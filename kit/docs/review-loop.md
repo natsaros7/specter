@@ -111,7 +111,8 @@ flowchart LR
           (`PUT …/merge`) through the merge requests API as the bot, both with `sha=<head sha>` (GitLab refuses a moved
           head with 409). The job runs under `resource_group: mr-<iid>`.
 
-   For `required` and `spot`, write the PR description to a file outside the repo (`/tmp/pr.md`): the `### Gates`
+   For `required` and `spot`, write the PR description to a file outside the repo (`/tmp/pr.md`): the `### Behaviour`
+   block, the `### Where to look` block from `sort_diff.py --range <base sha>...HEAD`, the `### Gates`
    block from `gates.py`, the `### Risk tier` block, the `### Review` block and, when there are artifacts, the
    `### Verification` block. Then check it with the trusted copy from step 3, in two modes:
 
@@ -132,6 +133,8 @@ flowchart LR
    it next to `### Gates` and `### Review`. A change to the Gates table itself is never ready: the human reviews the
    new gates, runs them, and merges on their own check. Check the change's `Deploy impact:` line: if it is not `none`, the people who
    run CI/CD hear before the merge. A job that runs from the default branch picks up every merge on its next run.
+   The human reads in this order: `### Behaviour` (does the visible change match the REQs?), then the hot spots in
+   `### Where to look`, then the logic they point at. A file listed as mechanical is approved by its proof, not read.
    At the merge, the human adds `Human-Findings: <n>` to the merge (or squash) commit message: the number of
    problems the human found that the gates and the reviewer missed, `0` when none. Write it on every merge, so
    `tiers.py --evidence` can tell "no findings" from "no data": human-caught % counts only merges that carry the trailer,
