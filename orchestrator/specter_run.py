@@ -3,6 +3,7 @@
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -83,12 +84,11 @@ def load_config(path):
 
 class Journal:
     def __init__(self, run_id, root=STATE):
-        d = Path(root) / "journal"
-        d.mkdir(parents=True, exist_ok=True)
-        self.path = d / f"{run_id}.jsonl"
+        self.path = Path(root) / "journal" / f"{run_id}.jsonl"  # the dir appears on the first write, so bad input leaves nothing
 
     def write(self, event, **fields):
         rec = {**fields, "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "event": event}  # ts and event win
+        self.path.parent.mkdir(parents=True, exist_ok=True)
         with open(self.path, "a") as f:
             f.write(json.dumps(rec) + "\n")
             f.flush()
@@ -161,6 +161,14 @@ def _show(repo, path):
     return r.stdout if r.returncode == 0 else None
 
 
+def _prune_state():
+    for d in (STATE / "work", STATE):  # only if empty: never touch a user's config or journal
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+
+
 def _lint(repo):
     """spec_lint from a detached worktree of HEAD (never the working tree), removed afterwards."""
     base = STATE / "work" / f"plan-{os.getpid()}" / "base"
@@ -173,17 +181,14 @@ def _lint(repo):
         if not script.is_file():
             return ["spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
         r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True)
-        fl = [l.strip() for l in (r.stdout + r.stderr).splitlines() if "FAIL" in l]
+        lines = [l.strip() for l in (r.stdout + r.stderr).splitlines() if l.strip()]
+        fl = [l for l in lines if "FAIL" in l] or lines[-1:]  # a crash has no FAIL line: name its last line
         return [f"spec_lint exit {r.returncode}: " + " | ".join(fl)] if r.returncode else []
     finally:
         if base.exists():
             _git(repo, "worktree", "remove", "--force", str(base))
         shutil.rmtree(base.parent, ignore_errors=True)
-        for d in (STATE / "work", STATE):  # only if empty: never touch a user's config or journal
-            try:
-                d.rmdir()
-            except OSError:
-                pass
+        _prune_state()
 
 
 def task_items(text):
@@ -265,6 +270,208 @@ def plan(repo, feature):
     return 0
 
 
+class Halt(Exception):
+    """Ends a task early: code 1 escalates to a human (worktrees kept as evidence), code 3 is a stop (cleaned up)."""
+    def __init__(self, code, reason):
+        super().__init__(reason)
+        self.code, self.reason = code, reason
+
+
+GUARD_EXTRA = ("orchestrator/*",)  # on top of tiers.py's GUARDED: the orchestrator is part of the trust layer
+IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "core.hooksPath=/dev/null",
+         "-c", "commit.gpgsign=false")
+
+
+class TaskRun:
+    """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
+    base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
+
+    def __init__(self, cfg, sandbox, feature, n, journal):
+        self.cfg, self.sandbox, self.feature, self.n, self.journal = cfg, sandbox, feature, n, journal
+        self.work = STATE / "work" / journal.path.stem
+        self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"
+        self.base = self.head = self.round0 = None
+        self.passlist = f".specs/features/{feature}/done.md"  # the pass list as committed in round 0; the worker may not edit it
+        self.round, self.dispatches, self.outputs = 0, 0, []
+
+    def git(self, *args):
+        r = _git(self.task_wt, *args)
+        if r.returncode:
+            raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}")
+        return r.stdout
+
+    def at_base(self, path):
+        r = _git(self.sandbox, "show", f"{self.base}:{path}")
+        if r.returncode:
+            raise Halt(1, f"{path} missing at base {self.base[:9]}")
+        return r.stdout
+
+    def setup(self):
+        self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
+        self.reports.mkdir(parents=True)
+        for wt in (self.base_wt, self.task_wt):
+            r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
+            head = _git(wt, "rev-parse", "HEAD").stdout.strip() if not r.returncode else None
+            if head != self.base:
+                raise Halt(1, f"cannot create a worktree at the base: {r.stderr.strip() or head}")
+        self.head = self.base
+        self.journal.write("task_start", feature=self.feature, n=self.n, base=self.base, work=str(self.work))
+
+    def spec(self):
+        base = f".specs/features/{self.feature}"
+        return "\n".join(f"### {base}/{f}\n{self.at_base(f'{base}/{f}')}" for f in ("requirements.md", "design.md", "tasks.md"))
+
+    def task_line(self):
+        tasks = self.at_base(f".specs/features/{self.feature}/tasks.md")
+        return next(item for n, _, item in task_items(tasks) if n == self.n)
+
+    def snapshot(self):
+        run = lambda repo, *a: _git(repo, *a).stdout
+        return {"head": run(self.task_wt, "rev-parse", "HEAD"), "refs": run(self.sandbox, "for-each-ref"),
+                "sandbox": run(self.sandbox, "status", "--porcelain"), "base": run(self.base_wt, "status", "--porcelain"),
+                "work": sorted(p.name for p in self.work.iterdir() if p.name != "reports"),
+                "task": run(self.task_wt, "status", "--porcelain")}
+
+    def dispatch(self, role, template, name, cwd, **fields):
+        """One agent run with the checks around it; returns the report text. Escalates on every misbehaviour."""
+        if stop_requested():
+            raise Halt(3, "STOP file present")
+        if self.dispatches >= self.cfg["max_dispatches"]:
+            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached")
+        brief = self.at_base(f".specs/kit/roles/{role}.md")
+        report, prompt = self.reports / f"{name}.md", self.reports / f"{name}.prompt.md"
+        values = {**fields, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
+        text = (Path(__file__).parent / "prompts" / f"{template}.md").read_text()
+        prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
+        before = self.snapshot()
+        self.dispatches += 1
+        try:
+            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal)
+        except Exception as e:  # dispatch_failed is already journaled by run_role
+            raise Halt(1, f"dispatch failed ({role}): {e}")
+        after = self.snapshot()
+        if after["head"] != before["head"]:
+            raise Halt(1, f"worker committed or moved HEAD ({role})")
+        # shortcut: refs, sandbox tree and the run dir are compared; edits to the sandbox's .git/config or hooks are not seen
+        # (the orchestrator's own commits ignore hooks), upgrade with the container runtime
+        keys = ("refs", "sandbox", "base", "work") + (("task",) if role == "reviewer" else ())
+        bad = [k for k in keys if after[k] != before[k]]
+        if bad:
+            raise Halt(1, f"worker changed something outside its worktree ({role}: {', '.join(bad)})")
+        if res["timed_out"]:
+            raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})")
+        if res["rc"] != 0 or not res["report_exists"]:
+            raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"))
+        return report.read_text()
+
+    def commit(self, message):
+        self.git("add", "-A")
+        self.git(*IDENT, "commit", "-q", "--allow-empty", "-m", message)
+        self.head = self.git("rev-parse", "HEAD").strip()
+        self.journal.write("commit", round=self.round, message=message, head=self.head)
+
+    def changed(self, since):
+        return [f for f in self.git("diff", "--name-only", "-z", f"{since}..{self.head}").split("\0") if f]
+
+    def trust_check(self):
+        script = self.base_wt / ".specs/kit/scripts/tiers.py"
+        if not script.is_file():
+            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base")
+        spec = importlib.util.spec_from_file_location("tiers_base", script)
+        tiers = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(tiers)  # the base's own program: the same globs the tier label uses, never the task's copy
+        rel = ".specs/steering/autonomy.md"
+        profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
+        globs = tiers.guarded_globs(profile.stdout if profile.returncode == 0 else "", rel) + list(GUARD_EXTRA)
+        files = [f for f in self.changed(self.base) if f != self.passlist]
+        hits = sorted([f for f in files if tiers.hit(f, globs)] + [f for f in self.changed(self.round0) if f == self.passlist])
+        self.journal.write("trust_check", files=len(files), guarded=hits)
+        if hits:
+            raise Halt(1, "trust path touched: " + ", ".join(hits))
+
+    def gates(self):
+        out = self.reports / f"gate-{len(self.outputs)}.out"
+        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        # gates.py runs the table at the base (trusted) against the task worktree; shortcut: no timeout, as gates.py has none
+        cmd = [sys.executable, "-I", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
+               "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
+        with open(out, "w") as f:
+            rc = subprocess.run(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env).returncode
+        self.outputs.append(out)
+        self.journal.write("gate", rc=rc, round=self.round, output=str(out))
+        if rc not in (0, 1):
+            raise Halt(1, f"gates exited {rc} (neither green nor red)")
+        return rc
+
+    def to_green(self):
+        self.setup()
+        done = self.dispatch("reviewer", "passlist", "passlist", self.reports).strip()
+        if not re.search(r"^\s*\d+[.)]\s+\S", done, re.M):
+            raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list")
+        (self.task_wt / self.passlist).write_text(done + "\n")
+        self.commit("round 0: pass list")
+        self.round0 = self.head
+        for role, template in (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix")):
+            diff = self.git("diff", f"{self.base}..{self.head}") if role == "planner" else ""
+            outputs = "\n\n".join(p.read_text() for p in self.outputs) or "(none)"
+            self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=done, diff=diff)
+            self.commit(f"round {self.round}: {role}")
+            self.trust_check()
+            if self.gates() == 0:
+                return self
+            self.round += 1
+        raise Halt(1, f"gates still red after {self.round - 1} fix rounds")
+
+
+def _cleanup(sandbox, work):
+    """Kit rule (parallel.md, Landing 5): remove the task's worktrees and the work dir."""
+    for wt in (work / "task", work / "base"):
+        if wt.exists():
+            _git(sandbox, "worktree", "remove", "--force", str(wt))
+    shutil.rmtree(work, ignore_errors=True)
+    _git(sandbox, "worktree", "prune")
+    _prune_state()
+
+
+def run_task(cfg, repo, feature, n, sandbox, journal):
+    """Run one task up to green gates (exit 0), or stop (3) or escalate (1). repo is the invocation's cwd, unused until
+    the PR step. Exits 2 on bad input before anything is created."""
+    def bad(msg):
+        print(f"task: {msg}", file=sys.stderr)
+        return 2
+    if not sandbox.is_dir() or _git(sandbox, "rev-parse", "--git-dir").returncode:
+        return bad(f"sandbox: {sandbox} is not a git repository")
+    if _git(sandbox, "status", "--porcelain").stdout.strip():
+        return bad("sandbox: the working tree must be clean")
+    fails = preconditions(sandbox, feature)
+    if fails:
+        print("preconditions: FAIL\n" + "\n".join(f"  - {f}" for f in fails))
+        return 1
+    if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
+        return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
+    run = TaskRun(cfg, sandbox, feature, n, journal)
+    try:
+        run.to_green()
+    except Halt as h:
+        journal.write("stopped" if h.code == 3 else "escalated", reason=h.reason, round=run.round)
+        if h.code == 3:
+            _cleanup(sandbox, run.work)
+            print(f"stopped: {h.reason}")
+            return 3
+        run.work.mkdir(parents=True, exist_ok=True)
+        lines = [f"# Escalation: {feature} task {n}", "", f"- reason: {h.reason}", f"- round: {run.round}",
+                 f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"worktree: {run.task_wt}",
+                 f"base worktree: {run.base_wt}", f"reports: {run.reports}", "", "## Gate outputs", ""]
+        (run.work / "escalation.md").write_text("\n".join(lines + [f"- {p}" for p in run.outputs] + [""]))
+        print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
+        return 1
+    journal.write("gates_green", round=run.round, base=run.base, head=run.head)
+    _cleanup(sandbox, run.work)  # shortcut: the next step will keep the worktrees until the PR is open
+    print(f"gates green after {run.round} fix round(s)")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="specter_run.py", description=__doc__)
     p.add_argument("--config", type=Path, default=STATE / "config.json")
@@ -276,11 +483,11 @@ def main(argv=None):
     t.add_argument("--sandbox", type=Path, required=True)
     args = p.parse_args(argv)
     _term_to_exit()
-    load_config(args.config)
+    cfg = load_config(args.config)
     if args.cmd == "plan":
         return plan(Path.cwd(), args.feature)
-    print(f"{args.cmd}: not implemented yet", file=sys.stderr)  # Tasks 3-6
-    return 2
+    journal = Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
+    return run_task(cfg, Path.cwd(), args.feature, args.n, args.sandbox.resolve(), journal)
 
 
 if __name__ == "__main__":
