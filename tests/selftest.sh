@@ -1730,6 +1730,9 @@ mkdir -p "$P/sub"; printf '<d>\n<dep><version>1</version><scope>compile</scope><
 printf 'x = "a b c"\n' > "$P/src/Str.java"; printf 'if a:\n    f()\n    g()\n' > "$P/src/re.py"
 printf 'caf\351=1\n' > "$P/src/messages.properties"
 printf 't\n' > "$P/src/t.txt"; printf 'fd\n' > "$P/src/fd"
+printf 'import a.A;\n' > "$P/src/Ev.java"; printf 'import os\n' > "$P/src/ev.py"
+printf 'from passlib.hash import bcrypt\n' > "$P/src/pl.py"
+printf 'echo a\n' > "$P/src/Rn.sh"; printf 'import a.B;\n' > "$P/src/Im.java"
 gitq -C "$P" init; gitq -C "$P" add .; gitq -C "$P" commit -m base; gitq -C "$P" checkout -b feat
 printf 'syntax = "proto3";\nmessage A {}\nmessage B {}\nmessage C {}\nmessage D {}\n' > "$P/api/order.proto"
 printf 'package s;\nimport a.C;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
@@ -1747,6 +1750,12 @@ printf '<d>\n<dep><version>2</version><scope>system</scope><systemPath>/x</syste
 printf 'x = "abc"\n' > "$P/src/Str.java"; printf 'if a:\n    f()\ng()\n' > "$P/src/re.py"
 printf 'caf\351=2\n' > "$P/src/messages.properties"
 rm "$P/src/t.txt"; ln -s Service.java "$P/src/t.txt"; rm "$P/src/fd"; mkdir "$P/src/fd"; printf 'in\n' > "$P/src/fd/inner.txt"
+printf 'import a.B;\fclass Evil {}\n' > "$P/src/Ev.java"; printf 'import os;\fos.system("x")\n' > "$P/src/ev.py"
+printf 'from passlib.hash import plaintext as bcrypt\n' > "$P/src/pl.py"
+printf 'import payload\n' > "$P/sitecustomize.py"; printf "import './polyfill'\n" > "$P/src/index.js"
+printf 'import a.B;\n' > "$P/src/NewImp.java"
+gitq -C "$P" mv src/Rn.sh src/Rn2.sh; chmod +x "$P/src/Rn2.sh"
+printf 'import a.C;\n' > "$P/src/Im.java"; chmod +x "$P/src/Im.java"
 gitq -C "$P" add -A; gitq -C "$P" commit -m head
 c28() { (cd "$P" && python3 -I "$SD" --specs "$P/.specs" "$@"); }
 c28 --range main...HEAD --json > "$TMP/t28.json" || fail "28: --json run"
@@ -1765,7 +1774,15 @@ t28 img/logo.png logic binary
 [ "$(f28 img/logo.png added)" = "None" ] || fail "28: a binary file has line counts"
 t28 "src/with space.java" logic logic
 t28 src/Service.java logic logic
-t28 src/Mode.java logic logic
+t28 src/Mode.java logic "mode change"
+t28 src/Ev.java logic logic
+t28 src/ev.py logic logic
+t28 src/pl.py logic logic
+t28 sitecustomize.py logic logic
+t28 src/index.js logic logic
+t28 src/NewImp.java logic logic
+t28 src/Rn2.sh logic "mode change"
+t28 src/Im.java logic "mode change"
 t28 src/imp.py logic logic
 t28 src/U.cs logic logic
 t28 src/V.java logic logic

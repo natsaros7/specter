@@ -6,8 +6,10 @@ Usage: python3 .specs/kit/scripts/sort_diff.py --range BASE...HEAD [--specs DIR]
 
 A reviewer reads the hot spots and the logic; the mechanical files are folded with the reason each is mechanical.
 Per file, first match wins: hot (a path the autonomy profile guards, or a `hot_globs` glob), generated (`generated_globs`),
-logic (deleted, binary), mechanical (pure rename, whitespace only, imports only, version bump), else logic: a file it
-cannot prove mechanical is logic. Hot beats mechanical. It never lowers a tier and feeds no cap; it only orders the review.
+logic (deleted, binary, mode change), mechanical (pure rename, whitespace only, imports only, version bump), else logic: a
+file it cannot prove mechanical is logic. Only a modified file can be mechanical (a pure rename aside, or a generated glob),
+so an added file is logic; "imports only" holds for java, kt, kts, scala, groovy, cs and go, where an import runs nothing.
+Hot beats mechanical. It never lowers a tier and feeds no cap; it only orders the review.
 Hot spots also list their changed line ranges on the head side.
 Config: `hot_globs` (replaces the built-in list) and `generated_globs` (default []) in spec-kit.json, read as committed at
 the base and never from the change under review, so a change cannot declare itself generated. The profile is read at the
@@ -32,21 +34,22 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tiers  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-HOT = ["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*",
-       "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]
+HOT = tiers.spec_lint.DEFAULTS["hot_globs"]
 N = r"[\w.*$]+"
-# a bare import statement and nothing else on the line: `import x; y()` and `using (var c = f()) {}` are not imports
+# a bare declaration and nothing else on the line: `import x; y()` and `using (var c = f()) {}` are not imports. No `as`
+# alias and no side-effect `import './x'`: those run or rebind code
 IMPORT = re.compile(
-    r"(?:(?:import|using|package)\s+(?:static\s+)?" + N + r"(?:\s+as\s+\w+)?(?:\s*,\s*" + N + r"(?:\s+as\s+\w+)?)*"
-    r"|from\s+[\w.]+\s+import\s+(?:\*|[\w, ]+|\([\w,\s]*\))"
-    r"|import\s+(?:[\w*{}, ]+\s+from\s+)?['\"][^'\"]+['\"]"
+    r"(?:(?:import|using|package)\s+(?:static\s+)?" + N + r"(?:\s*,\s*" + N + r")*"
+    r"|import\s+\"[^\"]*\""
     r"|using\s+\w+\s*=\s*[\w.]+)\s*;?")
+# only where a plain import cannot execute code: Python, JS, Ruby... run the imported module
+IMPORT_EXT = (".java", ".kt", ".kts", ".scala", ".groovy", ".cs", ".go")
 # the whole line is the version, so a scope or systemPath next to it is logic
 VERSION = re.compile(r'<version>[^<]*</version>|<[\w.-]+\.version>[^<]*</[\w.-]+\.version>|"version"\s*:\s*"[^"]*",?')
 BUILD = ("pom.xml", "build.gradle", "build.gradle.kts", "package.json")
 SPACE = ("*.py", "*.pyi", "*.yml", "*.yaml", "*.mk", "Makefile")  # indentation is syntax: never whitespace only
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
-QUIET = (*tiers.SUBS, "--no-ext-diff", "--no-textconv", "-M100%")
+QUIET = (*tiers.SUBS, "--no-color", "--no-ext-diff", "--no-textconv", "-M100%")
 
 
 def refuse(msg):
@@ -69,12 +72,12 @@ def hunks(block):
 
 
 def changed(text):
-    return [l for l in text.splitlines() if l[:1] in "+-" and l[1:].strip()]
+    return [l for l in text.split("\n") if l[:1] in "+-" and l[1:].strip()]
 
 
 def ranges(text):
     out = []
-    for l in text.splitlines():
+    for l in text.split("\n"):
         m = HUNK.match(l)
         if m:
             start, n = int(m.group(1)), 1 if m.group(2) is None else int(m.group(2))
@@ -141,6 +144,8 @@ def sort_files(root, base, head, config, guarded):
             cls, why = "mechanical", "generated " + gn
         elif code == "D" or r["added"] is None:
             cls, why = "logic", "deleted" if code == "D" else "binary"
+        elif re.search(r"(?m)^(?:old|new) mode ", block[:len(block) - len(body)]):
+            cls, why = "logic", "mode change"  # a pure rename or imports-only edit must not hide chmod +x
         elif code == "R":
             cls, why = "mechanical", "pure rename"
         elif code == "T":
@@ -151,9 +156,9 @@ def sort_files(root, base, head, config, guarded):
             # shortcut: -b still equates `a  b` with `a b` inside a string literal; per-token compare if a whitespace-only file ever hides a real change
             if code != "A" and path not in differ and not any(fnmatch.fnmatchcase(name, w) for w in SPACE):
                 cls, why = "mechanical", "whitespace only"
-            elif lines and all(IMPORT.fullmatch(l[1:].strip()) for l in lines):
+            elif code == "M" and path.endswith(IMPORT_EXT) and lines and all(IMPORT.fullmatch(l[1:].strip()) for l in lines):
                 cls, why = "mechanical", "imports only"
-            elif name in BUILD and lines and all(VERSION.fullmatch(l[1:].strip()) for l in lines):
+            elif code == "M" and name in BUILD and lines and all(VERSION.fullmatch(l[1:].strip()) for l in lines):
                 cls, why = "mechanical", "version bump"
         r["class"], r["reason"] = cls, why
         out.append(r)
