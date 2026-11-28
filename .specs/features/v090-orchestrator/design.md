@@ -325,6 +325,14 @@ own step does, after the kit's scripts say yes).
 | 6 | Reviewer family | Refused at dispatch when it equals the implementer's | Needs two vendors' CLIs to run at all; with one vendor, the review still runs but the run configuration must say so, and `ready.py` keeps warning |
 | 7 | Escalation | A label and a comment; it clears only when a maintainer removes the label | One more manual step; in exchange no agent retries what the cap stopped |
 | 8 | Gates | In the container path, with no network, once per round | Slower than the host on a fast machine; on a scanned laptop it is the faster path (the scanner lesson) |
+| 9 | O1 where it lives (2026-11-29) | (a) `orchestrator/` in this repo. Approved by the maintainer | As recommended |
+| 10 | O2 task landing (2026-11-29) | (a) one PR per task; the planner splits large work into several tasks, so a big feature becomes many PRs and no PR mixes two tasks. Approved | Many small PRs; the trust layer judges each |
+| 11 | O3 ticks (2026-11-29) | (a) one tick PR per batch. Approved | As recommended |
+| 12 | O4 identity (2026-11-29) | (a) own identity, done: a GitHub App on the sandbox repo and a Gitea bot user for work repos, both verified 2026-11-28. No App id or token in the repo. Approved | Credentials stay on the maintainer's machine |
+| 13 | O5 runners, amended (2026-11-29) | Claude only. The reviewer is a different Claude model from the implementer, in a fresh process, at the highest model and effort. Human `none` stays off for factory PRs until an eval justifies a rule change (E6 2026-11-29: 5 of 5 twice, 0 false blockers, judged too small a sample; see docs/evals/2026-11-29-acme.md) | Amends decision 6: no second vendor, so `ready.py` keeps warning |
+| 14 | O6 trigger (2026-11-29) | (a) the maintainer starts it by hand; a local scheduled run comes later, once trusted. No CI trigger | As recommended |
+| 15 | O7 thresholds (2026-11-29) | The stage-table numbers as written. Approved by the maintainer; revisit after the first R1 report | As recommended |
+| 16 | O8 order (2026-11-29) | (a) baseline first. E2 and E6 ran 2026-11-29 (docs/evals/2026-11-29-acme.md) | As recommended |
 
 ## Open decisions for the maintainer
 
