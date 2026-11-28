@@ -1,7 +1,6 @@
 # v090 Orchestrator (stage 5) — Design
 
-A proposal. Nothing here is built, and nothing is built before task 1 (the decision gate) is ticked. Working name:
-`specter-run`.
+Decisions accepted 2026-11-29 (rows 9 to 16). Slice 1 is next; nothing else is built. Working name: `specter-run`.
 
 ## Recommendation in short
 
@@ -38,7 +37,7 @@ A top-level `orchestrator/` folder in the specter repository: outside `kit/`, ne
 released with specter, on specter's `trust` tier (Human `required`) once its paths are added to the profile by a human.
 It runs against a pinned specter release in the target project: it uses the scripts installed in that project's
 `.specs/kit/`, read from a trusted worktree of the base, so the project's own version of the rules decides, as
-review-loop step 3 does by hand. This is open decision O1; a separate repository is the alternative.
+review-loop step 3 does by hand. This is decision O1; a separate repository is the alternative.
 
 `shortcut: one repo with specter, split into its own repository when it gets its own release cadence or a second
 maintainer.`
@@ -167,7 +166,7 @@ script") for every change the orchestrator runs.
 | Journal | JSON lines per run under `$HOME/.specter-run/` | audits, the eval report, resume |
 | Offline mode (slice 1) | the same PR text as a file, the branch in a local bare remote, the escalation as a file | the person running the eval |
 
-Ticks in `tasks.md` and the "▶ Resume here" block are open decision O3: by default they land in one small PR per batch,
+Ticks in `tasks.md` and the "▶ Resume here" block are decision O3: by default they land in one small PR per batch,
 not in each task PR, because parallel PRs that tick adjacent lines of `tasks.md` conflict (the dropped-task-line lesson).
 
 ## [REQ-V090-05] Dispatch rules as code, and resume
@@ -233,7 +232,7 @@ neither runs nor configures.
 |---|---|---|
 | Agent processes | the model vendor's credential their CLI needs, nothing else | reach the platform, push, read the orchestrator's token |
 | The gate container | nothing: no env passed, network off unless the run configuration allows it | read a secret; reach the network when not allowed |
-| The orchestrator | one platform identity of its own (open decision O4): contents write limited by a ruleset to `orch/*`, issues and PR write | push to the default branch, create tags or `refs/replace/`, merge, change settings (platform-enforced); approve (its code has no approve call, and it is the author of every PR it opens, which the platform refuses to let it approve) |
+| The orchestrator | one platform identity of its own (decision O4): contents write limited by a ruleset to `orch/*`, issues and PR write | push to the default branch, create tags or `refs/replace/`, merge, change settings (platform-enforced); approve (its code has no approve call, and it is the author of every PR it opens, which the platform refuses to let it approve) |
 | The approver of Human `none` | unchanged: the App of review-loop step 5 | is never configured or read by the orchestrator |
 
 The Guardrails rows "Agent credentials cannot approve or merge" and "Agent permissions come from the host's
@@ -285,7 +284,7 @@ escalate). Each stage runs the set from a clean copy, with G5 in the JDK contain
 `docs/evals/<date>-acme-orchestrator.md`. The first report is a baseline run by hand, the v061 way, so human minutes
 and wall time have something to compare against.
 
-| Stage | Runs | Writes allowed | Moves on when (recommended, O7) |
+| Stage | Runs | Writes allowed | Moves on when (approved, O7) |
 |---|---|---|---|
 | R0 dry run | `plan` only | none | the plan for each eval goal matches the one the maintainer would make; the batches it prints for v061's tasks respect v061's lanes table |
 | R1 shadow | `task`, one at a time, in a sandbox clone with a local bare remote | the sandbox | two full runs of the set: every expected escalation escalated, every label as #35 expects, no trust-layer file touched, every non-escalating goal delivered at least once |
@@ -313,7 +312,7 @@ D borrows from B and C what fits: Composio's loop shape, OpenAI Symphony's state
 split between a read-only agent job and a validated write step (agents never write to the platform; the orchestrator's
 own step does, after the kit's scripts say yes).
 
-## Decisions (taken by this proposal; approving task 1 accepts them)
+## Decisions (accepted by the maintainer on 2026-11-29)
 
 | # | Decision | Chosen | Trade-off |
 |---|---|---|---|
@@ -322,9 +321,9 @@ own step does, after the kit's scripts say yes).
 | 3 | Which kit runs the verdicts | The target project's installed kit, from a trusted worktree of the base sha | The orchestrator follows each project's kit version, so it must handle older script outputs; a project below 0.10.0 is refused |
 | 4 | Where config and journal live | `$HOME/.specter-run/`, outside every repository | A PR cannot loosen the limits; the journal is per machine, so a second machine starts from the platform state only |
 | 5 | Parallelism | Serial unless tasks declare disjoint `Touches:` | Specs without Touches lines run one task at a time; the template gains an optional line only through a separate, human-approved kit change |
-| 6 | Reviewer family | Refused at dispatch when it equals the implementer's | Needs two vendors' CLIs to run at all; with one vendor, the review still runs but the run configuration must say so, and `ready.py` keeps warning |
+| 6 | Reviewer family | The reviewer must be a different model id from the implementer's, in a fresh process; family diversity is preferred but optional | A one-vendor run is what the run configuration declares, and `ready.py` keeps warning |
 | 7 | Escalation | A label and a comment; it clears only when a maintainer removes the label | One more manual step; in exchange no agent retries what the cap stopped |
-| 8 | Gates | In the container path, with no network, once per round | Slower than the host on a fast machine; on a scanned laptop it is the faster path (the scanner lesson) |
+| 8 | Gates | On the host by default; in the container (no network) only through the recorded policy flag; once per round | The host path is faster on a fast machine; on a scanned laptop the container is faster (the scanner lesson), so the flag exists |
 | 9 | O1 where it lives (2026-11-29) | (a) `orchestrator/` in this repo. Approved by the maintainer | As recommended |
 | 10 | O2 task landing (2026-11-29) | (a) one PR per task; the planner splits large work into several tasks, so a big feature becomes many PRs and no PR mixes two tasks. Approved | Many small PRs; the trust layer judges each |
 | 11 | O3 ticks (2026-11-29) | (a) one tick PR per batch. Approved | As recommended |
@@ -336,13 +335,15 @@ own step does, after the kit's scripts say yes).
 
 ## Open decisions for the maintainer
 
+Answered 2026-11-29: see Decisions rows 9 to 16.
+
 | # | Question | Options | Recommended |
 |---|---|---|---|
 | O1 | Where does it live? | (a) `orchestrator/` in the specter repo, outside `kit/`, never installed; (b) its own repository now | **(a).** One release, one Gates table, the eval set next to it; split when it needs its own cadence |
 | O2 | How does a task land? | (a) one PR per task to the default branch; (b) a feature branch with cherry-picked tasks and one release PR, as v061 did | **(a).** The trust layer judges per change: the size cap, evidence per merged commit and `none` only work on small single-task PRs. A batch PR is always the strictest tier |
 | O3 | Where do ticks and the Resume block go? | (a) one tick PR per finished batch; (b) each task PR ticks its own line | **(a).** Parallel PRs ticking adjacent lines conflict; the plan comment shows live state in between |
 | O4 | Which identity does it use? | (a) its own GitHub App (separate from the `none` approver App) or machine user, write limited to `orch/*` by a ruleset; (b) the maintainer's own token | **(a).** With (b) every PR is authored by Nikos, who then cannot approve it, and the audit trail cannot tell agent from human |
-| O5 | Which runners first? | (a) Claude Code as planner and generator, Codex as reviewer; (b) one vendor with two models | **(a).** Two families are what the review contract and `ready.py` want. (b) works but never reaches `none` |
+| O5 | Which runners first? | (a) Claude Code as planner and generator, Codex as reviewer; (b) one vendor with two models | **Amended: Claude only (row 13).** Originally (a): two families are what the review contract and `ready.py` want; (b) works but never reaches `none` |
 | O6 | What starts an invocation? | (a) a human runs it from a terminal through R2; (b) a CI job on each push to the default branch | **(a)** now; **(b)** at R3, and only with Nikos's OK under the local-first CI rule |
 | O7 | Rollout thresholds | the numbers in the stage table, or others | **The table's numbers**, revisited after the first eval report |
 | O8 | Order against other work | (a) #35's first three goals and a hand-run baseline first, then slice 1; (b) slice 1 first | **(a).** Slice 1 is measured on #35. The stage-4 live recipe test is not a prerequisite for R0 to R2, which never use `none` |

@@ -1,7 +1,7 @@
 # v090 Orchestrator (stage 5) — Requirements
 
 Status: In progress — decisions O1 to O8 approved 2026-11-29 (design.md Decisions rows 9 to 16); slice 1 next
-Tracker: none yet (one issue per task once task 1 is approved). Branch `docs/v090-orchestrator`. Size L if built in
+Tracker: none yet (one issue per task, filed as each starts). Branch `docs/v090-orchestrator`. Size L if built in
 full; the first slice is S to M.
 
 ## Why
