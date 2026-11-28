@@ -19,7 +19,7 @@ MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
 FEATURE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # shortcut: own task-line and Status parsing (spec_lint's is not importable from an installed repo without path
 # guessing), so a change to the kit's grammar must be mirrored here; upgrade when the kit exposes a parser module
-TASK = re.compile(r"^\s*- \[([ xX])\] (\d+)\b(.*)$")
+TASK = re.compile(r"^\s*- \[([ xX])\] (\d+)\b")
 AFTER = re.compile(r"after:\s*(\d+(?:\s*,\s*\d+)*)\s*(?:—|$)")
 STATUS = re.compile(r"^\s*>?\s*(?:\*\*Status:\*\*|\*\*Status\*\*:|Status:)\s*(.*)$", re.I | re.M)
 
@@ -156,8 +156,9 @@ def _lint(repo):
         script = base / ".specs/kit/scripts/spec_lint.py"
         if not script.is_file():
             return ["spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
-        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=repo, capture_output=True, text=True)
-        return [f"spec_lint exit {r.returncode}: " + (r.stdout + r.stderr).strip().replace("\n", " | ")] if r.returncode else []
+        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True)
+        fl = [l.strip() for l in (r.stdout + r.stderr).splitlines() if "FAIL" in l]
+        return [f"spec_lint exit {r.returncode}: " + " | ".join(fl)] if r.returncode else []
     finally:
         if base.exists():
             _git(repo, "worktree", "remove", "--force", str(base))
@@ -167,6 +168,23 @@ def _lint(repo):
                 d.rmdir()
             except OSError:
                 pass
+
+
+def task_items(text):
+    """(n, ticked, whole item) per task: the checkbox line plus the non-blank, non-heading lines indented deeper
+    than it, joined by spaces (spec_lint.task_blocks' rule; tabs count as 4 spaces)."""
+    lines, items = text.splitlines(), []
+    for i, line in enumerate(lines):
+        t = TASK.match(line)
+        if not t:
+            continue
+        indent, block = len(line.expandtabs(4)) - len(line.lstrip()), [line.strip()]
+        for nxt in lines[i + 1:]:
+            if not nxt.strip() or re.match(r"#{1,6}(\s|$)", nxt.lstrip()) or len(nxt.expandtabs(4)) - len(nxt.lstrip()) <= indent:
+                break
+            block.append(nxt.strip())
+        items.append((int(t.group(2)), t.group(1) != " ", " ".join(block)))
+    return items
 
 
 def preconditions(repo, feature):
@@ -180,32 +198,38 @@ def preconditions(repo, feature):
     m = STATUS.search(req.split("\n## ")[0])
     if not m or not m.group(1).replace("**", "").strip().lower().startswith("in progress"):
         fails.append(f"Status: must be In progress (found {m.group(1).strip() if m else 'none'!r})")
-    for line in tasks.splitlines():
-        t = TASK.match(line)
-        if t and t.group(1) == " " and "DECISION" in line:
-            fails.append(f"DECISION: task {t.group(2)} is an unticked decision: {line.strip()}")
+    for n, ticked, item in task_items(tasks):
+        if not ticked and "DECISION" in item:
+            fails.append(f"DECISION: task {n} is an unticked decision: {item}")
     return fails + _lint(repo)
 
 
 def ready_tasks(tasks_md):
-    done, todo = set(), {}
-    for line in tasks_md.splitlines():
-        t = TASK.match(line)
-        if not t:
+    """Open tasks whose `after:` tasks are ticked; one without `after:` also waits for every lower-numbered open task
+    (next-task.md: the first unchecked task whose prerequisites are done). An unparseable `after:` is never ready."""
+    items = task_items(tasks_md)
+    done = {n for n, ticked, _ in items if ticked}
+    ready = []
+    for n, ticked, item in items:
+        if ticked:
             continue
-        n = int(t.group(2))
-        if t.group(1) != " ":
-            done.add(n)
-            continue
-        rest = t.group(3)
-        a = AFTER.search(rest)
-        todo[n] = [int(i) for i in re.findall(r"\d+", a.group(1))] if a else None if "after:" in rest else []
-    return [n for n, deps in todo.items() if deps is not None and all(d in done for d in deps)]
+        a = AFTER.search(item)
+        if a:
+            blocked = not all(int(i) in done for i in re.findall(r"\d+", a.group(1)))
+        elif "after:" in item:
+            blocked = True
+        else:
+            blocked = any(m < n and not t for m, t, _ in items)
+        if not blocked:
+            ready.append(n)
+    return ready
 
 
-def touches(design_md):
-    m = re.search(r"^\*\*Touches:\*\*\s*(.+)$", design_md or "", re.M)
-    return m.group(1).strip() if m else None
+def touches(design_md, n):
+    """The `- **Touches:**` bullet (and its indented continuation lines) of `### Task N` in design.md, or None."""
+    sec = re.search(rf"^### Task {n}\b.*?(?=^#{{1,3}} |\Z)", design_md or "", re.M | re.S)
+    m = sec and re.search(r"^[-*] \*\*Touches:\*\*[ \t]*(.*(?:\n[ \t]+\S.*)*)", sec.group(0), re.M)
+    return " ".join(m.group(1).split()) if m else None
 
 
 def plan(repo, feature):
@@ -219,10 +243,9 @@ def plan(repo, feature):
     ready = ready_tasks(_show(repo, f"{base}/tasks.md"))
     print("preconditions: ok")
     print("ready: " + (", ".join(map(str, ready)) or "none"))
-    # shortcut: Touches is one feature-wide line in design.md, per-task sets need a kit convention; upgrade with slice 2 parallelism
-    t = touches(_show(repo, f"{base}/design.md")) or "none declared (runs alone)"
+    design = _show(repo, f"{base}/design.md")
     for n in ready:
-        print(f"  task {n}: touches: {t}")
+        print(f"  task {n}: touches: {touches(design, n) or 'none declared (runs alone)'}")
     return 0
 
 

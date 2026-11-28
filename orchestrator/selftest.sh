@@ -95,11 +95,24 @@ GOOD='- [x] 1 first — [REQ-F-01]
 - [ ] 2 second · after: 1 — [REQ-F-01]
 - [ ] 3 third · after: 2 — [REQ-F-01]'
 R="$TMP/r"
-repo "$R/ok" "In progress" "$GOOD" '**Touches:** a.py, b.py'
+DESIGN='### Task 1: first
+
+- **Touches:** `z.py`
+
+### Task 2: second
+
+- **Touches:** `a.py`,
+  `b.py` (wrapped)
+- **Fix:** x
+
+### Task 3: third
+
+- **Fix:** nothing declared'
+repo "$R/ok" "In progress" "$GOOD" "$DESIGN"
 before=$(cd "$R/ok" && git status --porcelain; find . -path ./.git -prune -o -type f -print | sort | xargs cksum)
 plan_in "$R/ok"
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "ready: 2" && ! printf '%s\n' "$out" | grep -qE "ready:.*[13]" \
-  && printf '%s\n' "$out" | grep -qF "a.py, b.py" || fail "o2: good spec wanted exit 0, ready [2], touches (rc=$rc): $out"
+  && printf '%s\n' "$out" | grep -qF 'task 2: touches: `a.py`, `b.py` (wrapped)' && ! printf '%s\n' "$out" | grep -qF z.py || fail "o2: good spec wanted exit 0, ready [2], touches (rc=$rc): $out"
 after=$(cd "$R/ok" && git status --porcelain; find . -path ./.git -prune -o -type f -print | sort | xargs cksum)
 [ "$before" = "$after" ] || fail "o2: plan changed the repo tree"
 [ -z "$(ls -A "$HOME/.specter-run/work" 2>/dev/null)" ] || fail "o2: leftover work dir: $(ls "$HOME/.specter-run/work")"
@@ -115,9 +128,28 @@ repo "$R/dec" "In progress" "$GOOD
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "DECISION" || fail "o2: DECISION wanted exit 1 naming it (rc=$rc): $out"
 repo "$R/lint" "In progress" "- [ ] 1 first — [REQ-NOPE-99]"; plan_in "$R/lint"
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "spec_lint" || fail "o2: lint failure wanted exit 1 naming spec_lint (rc=$rc): $out"
-repo "$R/bad" "In progress" "- [ ] 1 first · after: soon — [REQ-F-01]
-- [ ] 2 second — [REQ-F-01]"; plan_in "$R/bad"
-printf '%s\n' "$out" | grep -qF "ready: 2" && ! printf '%s\n' "$out" | grep -qE "ready:.*1" || fail "o2: unparseable after: must not be ready (rc=$rc): $out"
+repo "$R/bad" "In progress" "- [x] 1 first — [REQ-F-01]
+- [ ] 2 second · after: soon — [REQ-F-01]"; plan_in "$R/bad"
+printf '%s\n' "$out" | grep -qx "ready: none" || fail "o2: unparseable after: must not be ready (rc=$rc): $out"
+# lint failure keeps only FAIL lines, no WARN noise
+! printf '%s\n' "$(cd "$R/lint" && run --config "$C" plan f 2>&1)" | grep -q WARN || fail "o2: lint message must keep only FAIL lines"
+# an uncommitted bad tasks.md must not fail plan when HEAD is clean
+repo "$R/dirty" "In progress" "$GOOD"; printf -- '- [ ] 1 x — [REQ-NOPE-99]\n' > "$R/dirty/.specs/features/f/tasks.md"; plan_in "$R/dirty"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx "ready: 2" || fail "o2: plan must judge HEAD, not the working tree (rc=$rc): $out"
+# wrapped task: after: on a continuation line still blocks; DECISION on a continuation line still refuses
+repo "$R/wrap" "In progress" "- [ ] 1 a — [REQ-F-01]
+- [ ] 2 b
+  · after: 1 — [REQ-F-01]"; plan_in "$R/wrap"
+printf '%s\n' "$out" | grep -qx "ready: 1" || fail "o2: wrapped after: must block task 2 (rc=$rc): $out"
+repo "$R/wdec" "In progress" "- [ ] 1 a
+  DECISION: pick one — [REQ-F-01]"; plan_in "$R/wdec"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "DECISION" || fail "o2: DECISION on a continuation line (rc=$rc): $out"
+# implicit order: without after:, a task waits for every lower-numbered open task
+repo "$R/seq" "In progress" "- [x] 1 a — [REQ-F-01]
+- [ ] 2 b — [REQ-F-01]
+- [ ] 3 c — [REQ-F-01]
+- [ ] 4 d — [REQ-F-01]"; plan_in "$R/seq"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx "ready: 2" || fail "o2: implicit order wanted ready [2] (rc=$rc): $out"
 rc=0; out=$(cd "$R/ok" && run --config "$C" plan nope 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "feature" || fail "o2: missing feature (rc=$rc): $out"
 rc=0; out=$(cd "$R/ok" && run --config "$C" plan ../x 2>&1) || rc=$?
