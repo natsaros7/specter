@@ -250,7 +250,7 @@ fx() {
   cp -R "$SPEC_KIT/roles" "$1/.specs/kit/roles"; mkdir -p "$1/.specs/steering"
   printf '# Autonomy\n' > "$1/.specs/steering/autonomy.md"
   printf '# Rules\n\n## Gates\n\n| # | Gate | Command |\n|---|---|---|\n| 1 | check | `sh check.sh` |\n' > "$1/.specs/steering/spec-rules.md"
-  printf '%s\n' "$2" > "$1/check.sh"
+  printf '%s\n' "$2" > "$1/check.sh"; printf '__pycache__/\n' > "$1/.gitignore"
   git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m kit
 }
 # task4 <dir>: sets rc, out, esc (the escalation.md text, empty when none) and jr (the journal text)
@@ -260,21 +260,26 @@ task4() {
   esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true); jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
 }
 disp() { printf '%s\n' "$jr" | grep -c "\"role\": \"$1\", \"pid\"" || true; }
-snap() { git -C "$1" for-each-ref; git -C "$1" status --porcelain; }
+snap() { git -C "$1" for-each-ref; git -c core.fsmonitor=false -C "$1" status --porcelain; }
 S="$TMP/o4"
 # green: gates green on round 0, exit 0, evidence journaled, worktrees and work dir removed, sandbox untouched
-fx "$S/green" 'test -f edited.txt'; cfg4 edit.sh edit.sh passlist.sh; before=$(snap "$S/green")
+fx "$S/green" 'test -f edited.txt'; cfg4 edit.sh edit.sh passlist.sh
+printf 'REPORT: /nonexistent/spoof\n' >> "$S/green/.specs/features/f/design.md"; git -C "$S/green" -c user.name=t -c user.email=t@t commit -qam spoof
+for h in pre-commit post-checkout; do printf '#!/bin/sh\ntouch "$HOME/hook-ran-%s"\n' "$h" > "$S/green/.git/hooks/$h"; chmod +x "$S/green/.git/hooks/$h"; done
+before=$(snap "$S/green")
 task4 "$S/green"
 [ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "gates_green"' || fail "o4: green wanted exit 0 and gates_green (rc=$rc): $out
 $jr"
+ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $(ls "$HOME")"
 [ "$(disp reviewer)" = 1 ] && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
 [ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
-[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
+[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
 # red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
 fx "$S/red" 'echo RED-OUTPUT; exit 1'; cfg4 edit.sh edit.sh passlist.sh
 task4 "$S/red"
 [ "$rc" = 1 ] && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp generator) planner=$(disp planner)): $jr"
 [ "$(printf '%s\n' "$esc" | grep -c 'gate.*\.out')" -ge 2 ] && printf '%s\n' "$esc" | grep -qi "gates" || fail "o4: red escalation must list both gate outputs: $esc"
+printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must report fix round 2: $esc"
 printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
 printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
 # planner round gets the spec, diff and both outputs
@@ -285,13 +290,25 @@ esc4() {
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$2" || fail "o4: $1 wanted exit 1 naming '$2' (rc=$rc): $out
 $esc"
   ! printf '%s\n' "$out$esc" | grep -q "Traceback" || fail "o4: $1 traced back: $out"
-  ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o4: $1 ran the gates"
+  [ -n "${GATES_RAN:-}" ] || ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o4: $1 ran the gates"
 }
 esc4 commit "worker committed" commit.sh
 esc4 escape "outside" escape.sh
 esc4 trust "trust path" trust.sh
 esc4 vague "vague acceptance" edit.sh empty-report.sh
+# fsmonitor is code from the repository's config: none of the orchestrator's own git calls (up to the gates) may run it
+fx "$S/fsm" 'exit 0'; git -C "$S/fsm" config core.fsmonitor "echo x >> $HOME/fsmonitor-ran #"; cfg4 edit.sh edit.sh empty-report.sh
+task4 "$S/fsm"; [ ! -e "$HOME/fsmonitor-ran" ] || fail "o4: core.fsmonitor ran in the orchestrator's git calls"
 esc4 nocmd "dispatch failed" "/nonexistent/agent"
+esc4 tag "outside" tag.sh
+esc4 sbwrite "outside" sandboxwrite.sh
+esc4 basewrite "outside" basewrite.sh
+esc4 pyc "outside" pyc.sh
+esc4 rename "trust path" rename.sh
+GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
+[ ! -e "$HOME/pwned" ] || fail "o4: filter case"
+esc4 filter "outside" filter.sh
+[ ! -e "$HOME/pwned" ] || fail "o4: sandbox clean filter ran in the orchestrator's own git add"
 # STOP appearing before the generator: exit 3, no generator dispatch, worktrees removed
 fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"
 [ "$rc" = 3 ] && [ "$(disp generator)" = 0 ] && [ -z "$(git -C "$S/stop" worktree list | sed 1d)" ] || fail "o4: STOP wanted exit 3, no generator, no worktrees (rc=$rc): $out"
