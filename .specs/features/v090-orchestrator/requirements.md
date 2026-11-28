@@ -94,8 +94,8 @@ the trust layer already requires.
 - The rules of [parallel.md](../../../kit/playbooks/parallel.md) SHALL be enforced by the orchestrator: at most 3 agents
   at once (a lower cap in the run configuration wins); no two tasks in a batch that declare the same file or function;
   a task that declares none runs alone; one worktree per worker under `$HOME`; `PYTHONDONTWRITEBYTECODE=1` and `mktemp`
-  for every temp file; a claim comment before dispatch; no polling loop; the Gates on the tip once per batch, in a
-  container, before the next batch.
+  for every temp file; a claim comment before dispatch; no polling loop; the Gates on the tip once per batch, on the
+  host (in a container when the policy flag is on), before the next batch.
 - It SHALL be a reconciler: each invocation reads the state (git, the platform, its journal), advances what it can, and
   exits. A run stopped at any point SHALL resume from that state in a new session. A state it cannot explain (an `orch/`
   branch with no journal entry, a journal entry with no branch) SHALL be an escalation, never a redo.
@@ -124,7 +124,7 @@ the trust layer already requires.
   secrets, and with no network unless the run configuration allows it for a gate that needs it.
 - Untrusted text: it SHALL build every prompt from the spec at the base sha and its own templates. Issue and PR text
   SHALL be read only for structured markers written by its own identity or labels set by a maintainer.
-- Limits: a per-task wall-clock limit, a per-run cap on dispatches and on reported tokens, one gate container at a time
+- Limits: a per-task wall-clock limit, a per-run cap on dispatches and on reported tokens, one gate container at a time when the policy flag is on,
   with a memory cap, and child processes tracked by PID.
 - A kill switch (a stop file and a `specter:stop` label on the plan issue) SHALL be checked before every dispatch and
   every platform write; `stop` SHALL kill the recorded PIDs, never by pattern.

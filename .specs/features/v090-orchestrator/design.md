@@ -58,7 +58,7 @@ review loop defines, and the gate verdict comes from `gates.py`.
 | Field | Example | Used for |
 |---|---|---|
 | `cmd` | the agent's headless mode (`claude -p …`, `codex exec …`), as a list, never through a shell | starting the role |
-| `model` | a full model id, never an alias (model-routing rule 5) | the `### Review` block and the family check |
+| `model` | a full model id, never an alias (model-routing rule 5) | the `### Review` block and the reviewer check |
 | `family` | defaults to the first `-` token of `model`, as `ready.py` reads it | recorded for the report; the refusal is on an equal `model` id, and a different family is preferred, not required |
 | `report` | how the runner returns: the file the prompt names | reading the result |
 
@@ -124,7 +124,7 @@ Per task:
    container the run configuration names (for acme-shop the JDK 21 image G5 uses), on a copy of the worktree, as
    `tests/gates.sh --docker` does; no secrets passed, network off unless the run
    configuration allows it for a gate that needs it (G5 fills a Maven cache on its first run). Output to a `mktemp`
-   file; read the exit code. Red: a fix round (step 8). No image named: it runs on the host and the journal says so.
+   file; read the exit code. Red: a fix round (step 8). Container selected but no image named: escalate.
 6. **Label.** `tiers.py --specs .specs --range <base sha>...<head sha>` from the trusted base worktree.
 7. **Review.** A reviewer runner whose model id differs from the implementer's (a different family is preferred, not required), in a fresh process, in a detached
    worktree of the head, with the rules read by `git show <base>:…` as review-loop step 3 says, at the tier the label
@@ -334,7 +334,7 @@ own step does, after the kit's scripts say yes).
 | 15 | O7 thresholds (2026-11-29) | The stage-table numbers as written. Approved by the maintainer; revisit after the first R1 report | As recommended |
 | 16 | O8 order (2026-11-29) | (a) baseline first. E2 and E6 ran 2026-11-29 (docs/evals/2026-11-29-acme.md) | As recommended |
 
-## Open decisions for the maintainer
+## Decisions (answered 2026-11-29)
 
 Answered 2026-11-29: see Decisions rows 9 to 16.
 
