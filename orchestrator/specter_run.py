@@ -6,11 +6,19 @@ import argparse
 import json
 import os
 import re
+import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
 MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
+FEATURE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
+# shortcut: own task-line and Status parsing (spec_lint's is not importable from an installed repo without path
+# guessing), so a change to the kit's grammar must be mirrored here; upgrade when the kit exposes a parser module
+TASK = re.compile(r"^\s*- \[([ xX])\] (\d+)\b(.*)$")
+AFTER = re.compile(r"after:\s*(\d+(?:\s*,\s*\d+)*)\s*(?:—|$)")
+STATUS = re.compile(r"^\s*>?\s*(?:\*\*Status:\*\*|\*\*Status\*\*:|Status:)\s*(.*)$", re.I | re.M)
 
 
 def die(key, reason):
@@ -84,6 +92,96 @@ def stop_requested(root=STATE):
     return (Path(root) / "STOP").exists()
 
 
+def _git(repo, *args):
+    return subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
+
+
+def _show(repo, path):
+    r = _git(repo, "show", f"HEAD:{path}")
+    return r.stdout if r.returncode == 0 else None
+
+
+def _lint(repo):
+    """spec_lint from a detached worktree of HEAD (never the working tree), removed afterwards."""
+    base = STATE / "work" / f"plan-{os.getpid()}" / "base"
+    base.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        r = _git(repo, "worktree", "add", "--detach", str(base), "HEAD")
+        if r.returncode:
+            return [f"spec_lint: cannot create base worktree: {r.stderr.strip()}"]
+        script = base / ".specs/kit/scripts/spec_lint.py"
+        if not script.is_file():
+            return ["spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
+        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=repo, capture_output=True, text=True)
+        return [f"spec_lint exit {r.returncode}: " + (r.stdout + r.stderr).strip().replace("\n", " | ")] if r.returncode else []
+    finally:
+        if base.exists():
+            _git(repo, "worktree", "remove", "--force", str(base))
+        shutil.rmtree(base.parent, ignore_errors=True)
+        for d in (STATE / "work", STATE):  # only if empty: never touch a user's config or journal
+            try:
+                d.rmdir()
+            except OSError:
+                pass
+
+
+def preconditions(repo, feature):
+    if not FEATURE.fullmatch(feature):
+        return [f"feature: {feature!r} is not a kebab-case feature name"]
+    base = f".specs/features/{feature}"
+    tasks, req = _show(repo, f"{base}/tasks.md"), _show(repo, f"{base}/requirements.md")
+    if tasks is None or req is None:
+        return [f"feature: {base}/ (requirements.md, tasks.md) not found at HEAD"]
+    fails = []
+    m = STATUS.search(req.split("\n## ")[0])
+    if not m or not m.group(1).replace("**", "").strip().lower().startswith("in progress"):
+        fails.append(f"Status: must be In progress (found {m.group(1).strip() if m else 'none'!r})")
+    for line in tasks.splitlines():
+        t = TASK.match(line)
+        if t and t.group(1) == " " and "DECISION" in line:
+            fails.append(f"DECISION: task {t.group(2)} is an unticked decision: {line.strip()}")
+    return fails + _lint(repo)
+
+
+def ready_tasks(tasks_md):
+    done, todo = set(), {}
+    for line in tasks_md.splitlines():
+        t = TASK.match(line)
+        if not t:
+            continue
+        n = int(t.group(2))
+        if t.group(1) != " ":
+            done.add(n)
+            continue
+        rest = t.group(3)
+        a = AFTER.search(rest)
+        todo[n] = [int(i) for i in re.findall(r"\d+", a.group(1))] if a else None if "after:" in rest else []
+    return [n for n, deps in todo.items() if deps is not None and all(d in done for d in deps)]
+
+
+def touches(design_md):
+    m = re.search(r"^\*\*Touches:\*\*\s*(.+)$", design_md or "", re.M)
+    return m.group(1).strip() if m else None
+
+
+def plan(repo, feature):
+    fails = preconditions(repo, feature)
+    if fails:
+        print("preconditions: FAIL")
+        for f in fails:
+            print(f"  - {f}")
+        return 1
+    base = f".specs/features/{feature}"
+    ready = ready_tasks(_show(repo, f"{base}/tasks.md"))
+    print("preconditions: ok")
+    print("ready: " + (", ".join(map(str, ready)) or "none"))
+    # shortcut: Touches is one feature-wide line in design.md, per-task sets need a kit convention; upgrade with slice 2 parallelism
+    t = touches(_show(repo, f"{base}/design.md")) or "none declared (runs alone)"
+    for n in ready:
+        print(f"  task {n}: touches: {t}")
+    return 0
+
+
 def main(argv=None):
     p = argparse.ArgumentParser(prog="specter_run.py", description=__doc__)
     p.add_argument("--config", type=Path, default=STATE / "config.json")
@@ -95,6 +193,8 @@ def main(argv=None):
     t.add_argument("--sandbox", type=Path, required=True)
     args = p.parse_args(argv)
     load_config(args.config)
+    if args.cmd == "plan":
+        return plan(Path.cwd(), args.feature)
     print(f"{args.cmd}: not implemented yet", file=sys.stderr)  # Tasks 3-6
     return 2
 
