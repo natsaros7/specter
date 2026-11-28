@@ -20,9 +20,11 @@ logic line start hiding real changes in the eval reports.
 shortcut: copies are not detected (an added file is logic); renames only at similarity 100.
 """
 import argparse
+import fnmatch
 import json
 import os
 import re
+import subprocess
 import sys
 
 sys.dont_write_bytecode = True
@@ -32,9 +34,17 @@ from pathlib import Path  # noqa: E402
 
 HOT = ["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*",
        "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]
-IMPORT = re.compile(r"^\s*(import\s|from\s+\S+\s+import\s|package\s|using\s)")
-VERSION = re.compile(r'<version>[^<]*</version>|<[\w.-]+\.version>[^<]*</[\w.-]+\.version>|"version"\s*:')
+N = r"[\w.*$]+"
+# a bare import statement and nothing else on the line: `import x; y()` and `using (var c = f()) {}` are not imports
+IMPORT = re.compile(
+    r"(?:(?:import|using|package)\s+(?:static\s+)?" + N + r"(?:\s+as\s+\w+)?(?:\s*,\s*" + N + r"(?:\s+as\s+\w+)?)*"
+    r"|from\s+[\w.]+\s+import\s+(?:\*|[\w, ]+|\([\w,\s]*\))"
+    r"|import\s+(?:[\w*{}, ]+\s+from\s+)?['\"][^'\"]+['\"]"
+    r"|using\s+\w+\s*=\s*[\w.]+)\s*;?")
+# the whole line is the version, so a scope or systemPath next to it is logic
+VERSION = re.compile(r'<version>[^<]*</version>|<[\w.-]+\.version>[^<]*</[\w.-]+\.version>|"version"\s*:\s*"[^"]*",?')
 BUILD = ("pom.xml", "build.gradle", "build.gradle.kts", "package.json")
+SPACE = ("*.py", "*.pyi", "*.yml", "*.yaml", "*.mk", "Makefile")  # indentation is syntax: never whitespace only
 HUNK = re.compile(r"^@@ -\S+ \+(\d+)(?:,(\d+))? @@")
 QUIET = (*tiers.SUBS, "--no-ext-diff", "--no-textconv", "-M100%")
 
@@ -44,18 +54,18 @@ def refuse(msg):
     return 2
 
 
-def diff(top, base, head, path, *flags):
-    """-U0 diff of one file (literal path), header included: a mode change has a header and no hunk."""
-    out = tiers.git(top, "--literal-pathspecs", "diff", *QUIET, "-U0", *flags, base, head, "--", path)
-    if out is None:
-        raise ValueError("git diff failed for " + path)
-    return out
+def gitd(top, *args):
+    """stdout of one `git diff` over the whole range as text (bytes decoded with surrogateescape: a Latin-1 file is normal)."""
+    run = subprocess.run(["git", "-C", str(top), "--literal-pathspecs", "diff", *QUIET, *args], capture_output=True)
+    if run.returncode:
+        raise ValueError("git diff failed in " + str(top) + ": " + run.stderr.decode("utf-8", "replace").strip())
+    return run.stdout.decode("utf-8", "surrogateescape")
 
 
-def patch(top, base, head, path):
-    """The hunks only, so a header line is never read as content."""
-    out = diff(top, base, head, path)
-    return out[out.find("@@"):] if "@@" in out else ""
+def hunks(block):
+    """The hunks of one file's patch, so a header line is never read as content."""
+    m = re.search(r"(?m)^@@", block)
+    return block[m.start():] if m else ""
 
 
 def changed(text):
@@ -97,17 +107,23 @@ def listing(top, base, head):
 def sort_files(root, base, head, config, guarded):
     top = tiers.git(root, "rev-parse", "--show-toplevel") or str(root)
     hot, gen = config["hot_globs"], config["generated_globs"]
+    rows = listing(top, base, head)
+    # one patch and one whitespace-insensitive file list for the whole range, split per file (blocks follow the listing's order)
+    blocks = re.split(r"(?m)^(?=diff --git )", gitd(top, "-U0", base, head))[1:] if rows else []
+    if len(blocks) != len(rows):
+        raise ValueError("git diff patch does not match its file list (%d vs %d)" % (len(blocks), len(rows)))
+    differ = set(tiers.gitz(top, "--literal-pathspecs", "diff", *QUIET, "-z", "--name-only", "-b", "--ignore-blank-lines", base, head) or [])
     out = []
-    for r in listing(top, base, head):
-        path, code = r["path"], r["status"][0]
+    for r, block in zip(rows, blocks):
+        path, code, body = r["path"], r["status"][0], hunks(block)
         g = tiers.hit(path, guarded) or tiers.hit(r["old_path"], guarded)
         h = None if g else tiers.hit(path, hot) or tiers.hit(r["old_path"], hot)
         gn = None if g or h else tiers.hit(path, gen)
         r["ranges"] = []
         if g or h:
             cls, why = "hot", "guarded path" if g else "hot glob " + h
-            if code != "D" and r["added"] is not None:
-                r["ranges"] = ranges(patch(top, base, head, path))
+            if code != "D":
+                r["ranges"] = ranges(body)
         elif gn:
             cls, why = "mechanical", "generated " + gn
         elif code == "D" or r["added"] is None:
@@ -115,13 +131,14 @@ def sort_files(root, base, head, config, guarded):
         elif code == "R":
             cls, why = "mechanical", "pure rename"
         else:
-            cls, why = "logic", "logic"
-            body = patch(top, base, head, path)
-            if code != "A" and not diff(top, base, head, path, "-w", "--ignore-blank-lines"):
+            cls, why, lines = "logic", "logic", changed(body)
+            name = os.path.basename(path)
+            # shortcut: -b still equates `a  b` with `a b` inside a string literal; per-token compare if a whitespace-only file ever hides a real change
+            if code != "A" and path not in differ and not any(fnmatch.fnmatchcase(name, w) for w in SPACE):
                 cls, why = "mechanical", "whitespace only"
-            elif body and all(IMPORT.match(l[1:]) for l in changed(body)) and changed(body):
+            elif lines and all(IMPORT.fullmatch(l[1:].strip()) for l in lines):
                 cls, why = "mechanical", "imports only"
-            elif os.path.basename(path) in BUILD and changed(body) and all(VERSION.search(l) for l in changed(body)):
+            elif name in BUILD and lines and all(VERSION.fullmatch(l[1:].strip()) for l in lines):
                 cls, why = "mechanical", "version bump"
         r["class"], r["reason"] = cls, why
         out.append(r)
@@ -129,7 +146,7 @@ def sort_files(root, base, head, config, guarded):
 
 
 def q(path):
-    return "`" + re.sub(r"[`\x00-\x1f\x7f]", "?", path) + "`"
+    return "`" + re.sub(r"[`\x00-\x1f\x7f\udc80-\udcff]", "?", path) + "`"
 
 
 def entry(r):

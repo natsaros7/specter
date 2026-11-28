@@ -1725,6 +1725,10 @@ printf '<project>\n<version>1.0</version>\n</project>\n' > "$P/pom.xml"
 printf 'class Gone {}\n' > "$P/src/Gone.java"; printf '\0\1' > "$P/img/logo.png"
 printf 'class W {\n  int x;\n}\n' > "$P/src/with space.java"; printf 'class S {\n  int x;\n}\n' > "$P/src/Service.java"
 printf 'class M {}\n' > "$P/src/Mode.java"
+printf 'import os\n' > "$P/src/imp.py"; printf 'using System;\n' > "$P/src/U.cs"; printf 'class V {}\n' > "$P/src/V.java"
+mkdir -p "$P/sub"; printf '<d>\n<dep><version>1</version><scope>compile</scope></dep>\n</d>\n' > "$P/sub/pom.xml"
+printf 'x = "a b c"\n' > "$P/src/Str.java"; printf 'if a:\n    f()\n    g()\n' > "$P/src/re.py"
+printf 'caf\351=1\n' > "$P/src/messages.properties"
 gitq -C "$P" init; gitq -C "$P" add .; gitq -C "$P" commit -m base; gitq -C "$P" checkout -b feat
 printf 'syntax = "proto3";\nmessage A {}\nmessage B {}\nmessage C {}\nmessage D {}\n' > "$P/api/order.proto"
 printf 'package s;\nimport a.C;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
@@ -1736,6 +1740,11 @@ printf '<project>\n<version>1.1</version>\n</project>\n' > "$P/pom.xml"
 git -C "$P" rm -q src/Gone.java; printf '\0\2\3' > "$P/img/logo.png"
 printf 'class W {\n  int z;\n}\n' > "$P/src/with space.java"; printf 'class S {\n  int y;\n}\n' > "$P/src/Service.java"
 printf 'b\n' > "$P/docs/gov.md"; chmod +x "$P/src/Mode.java"
+printf 'import os; os.system("x")\n' > "$P/src/imp.py"; printf 'using (var c = f()) { }\n' > "$P/src/U.cs"
+printf 'class V {}\nimport x; y();\n' > "$P/src/V.java"
+printf '<d>\n<dep><version>2</version><scope>system</scope><systemPath>/x</systemPath></dep>\n</d>\n' > "$P/sub/pom.xml"
+printf 'x = "abc"\n' > "$P/src/Str.java"; printf 'if a:\n    f()\ng()\n' > "$P/src/re.py"
+printf 'caf\351=2\n' > "$P/src/messages.properties"
 gitq -C "$P" add -A; gitq -C "$P" commit -m head
 c28() { (cd "$P" && python3 -I "$SD" --specs "$P/.specs" "$@"); }
 c28 --range main...HEAD --json > "$TMP/t28.json" || fail "28: --json run"
@@ -1755,6 +1764,13 @@ t28 img/logo.png logic binary
 t28 "src/with space.java" logic logic
 t28 src/Service.java logic logic
 t28 src/Mode.java logic logic
+t28 src/imp.py logic logic
+t28 src/U.cs logic logic
+t28 src/V.java logic logic
+t28 sub/pom.xml logic logic
+t28 src/Str.java logic logic
+t28 src/re.py logic logic
+t28 src/messages.properties logic logic
 c28 --range main...HEAD > "$TMP/t28.out" || fail "28: plain run"
 for h in "### Where to look" "Hot spots, read these (" "Logic (" "Mechanical, folded (" '- `src/with space.java`'; do grep -qF -- "$h" "$TMP/t28.out" || fail "28: block lacks '$h': $(cat "$TMP/t28.out")"; done
 grep -qF -- '- `api/order.proto` lines 3-5 (+3 -0): hot glob *.proto' "$TMP/t28.out" || fail "28: hot spot lacks its changed lines: $(cat "$TMP/t28.out")"
