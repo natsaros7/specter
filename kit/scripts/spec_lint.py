@@ -46,7 +46,8 @@ WARN: a REQ cited outside a feature's requirements/design/tasks.md and outside i
       a task checkbox without a REQ; a required section (spec-kit.json) is missing; an upstream
       requirement id used in a feature is not in system/traceability.md; setup is still incomplete; an unresolved
       Drift Register row (any table with a Drift column; Logged optional) is older than drift_max_age_days (default 90, null = off),
-      or, once per file, has open rows without a Logged date; a feature has no `Status:` line, an unknown status, or a status that
+      or, once per file, has open rows without a Logged date; a steering/*.md, or AGENTS.md / CLAUDE.md beside .specs, has more
+      than steering_max_lines (default 200, null = off) lines; a feature has no `Status:` line, an unknown status, or a status that
       disagrees with its tasks (all ticked but not Done, Done with unticked tasks, Done without a date); with tracker_pattern set,
       commits on merged_ref (else refs/remotes/origin/HEAD, then HEAD; a tag or ambiguous name is skipped; .specs-only commits ignored) name the feature's key while the spec says
       proposed or missing, or no task is ticked and it is not Done/Dropped.
@@ -93,7 +94,8 @@ DEFAULTS = {"req_id_pattern": "REQ-[A-Z0-9]+-[0-9]+", "upstream_req_pattern": No
             "layer": None, "members_root": None,
             "hot_globs": ["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*",
                           "*Crypto*", "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml",
-                          "*application*.properties"], "generated_globs": []}  # both read by sort_diff.py at the base commit
+                          "*application*.properties"], "generated_globs": [],  # both read by sort_diff.py at the base commit
+            "steering_max_lines": 200}
 STATUS = re.compile(r"^\s*>?\s*(?:\*\*Status:\*\*|\*\*Status\*\*:|Status:)\s*(.*)$", re.I)
 STATES = (("proposed", "Proposed"), ("in progress", "In progress"), ("blocked on", "Blocked"), ("done", "Done"), ("dropped", "Dropped"))
 MERGED = "merged work found"
@@ -700,6 +702,13 @@ def lint_all(specs, names=(), members_root=None):
             elif row["age_days"] > max_age:
                 warnings.append("WARN drift " + row["file"] + " " + row["id"] + ": open " + str(row["age_days"]) + " days")
         warnings += ["WARN drift " + f + ": " + str(n) + " open row(s) without a Logged date" for f, n in undated.items()]
+    limit = config.get("steering_max_lines")
+    if limit is not None:
+        root = specs.resolve().parent
+        for f in sorted((specs / "steering").glob("*.md")) + [root / "AGENTS.md", root / "CLAUDE.md"]:
+            n = len(f.read_text(errors="replace").splitlines()) if f.is_file() else 0
+            if n > limit:
+                warnings.append("WARN steering " + (f.name if f.parent == root else f.relative_to(specs).as_posix()) + ": " + str(n) + " lines, budget " + str(limit))
     total = sum(len(f["fails"]) for f in features) + len(links) + len(ref_fails)
     return {"features": features, "links": links, "refs": ref_fails, "drift": drift, "warnings": warnings, "fails": total}
 

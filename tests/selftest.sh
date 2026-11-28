@@ -1792,5 +1792,15 @@ printf '{"generated_globs": ["*"]}' > "$G/.specs/spec-kit.json"; gitq -C "$G" ad
 t28 gen/X.java mechanical "generated gen/*"
 t28 api/o.proto logic logic
 t28 Y.java logic logic
+fi; if sect 28b "spec_lint: steering files and root AGENTS.md pass a line budget"; then
+L="$KIT/kit/scripts/spec_lint.py"; P="$TMP/t28b"; mkdir -p "$P/.specs/steering"; printf '{}' > "$P/.specs/spec-kit.json"
+seq 201 > "$P/.specs/steering/big.md"; seq 200 > "$P/.specs/steering/ok.md"; seq 250 > "$P/AGENTS.md"
+out=$(python3 -I "$L" --specs "$P/.specs") || fail "28b: a budget WARN must not change the exit code: $out"
+for w in "WARN steering steering/big.md: 201 lines, budget 200" "WARN steering AGENTS.md: 250 lines, budget 200"; do
+  printf '%s\n' "$out" | grep -qF -- "$w" || fail "28b: lacks '$w': $out"; done
+! printf '%s\n' "$out" | grep -q "ok.md" || fail "28b: a file at the budget must not warn: $out"
+printf '{"steering_max_lines": null}' > "$P/.specs/spec-kit.json"
+out=$(python3 -I "$L" --specs "$P/.specs") || fail "28b: null run: $out"
+! printf '%s\n' "$out" | grep -q "WARN steering" || fail "28b: null turns the check off: $out"
 fi; sect_end
 echo "selftest: OK"

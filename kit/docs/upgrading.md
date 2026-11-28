@@ -14,11 +14,12 @@ Two line forms are machine-read; everything else is prose:
 
 ## 0.13.0
 
-No `action`. `sort_diff.py` sorts a change into hot spot, logic and mechanical; both keys are optional and read as
+No `action`. `sort_diff.py` sorts a change into hot spot, logic and mechanical; its two keys are optional and read as
 committed at the base.
 
 - key: `hot_globs` = `["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*", "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]`: replaces the built-in hot-spot list.
 - key: `generated_globs` = `[]`: paths always sorted as mechanical.
+- key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
 
 ## 0.12.0
 
