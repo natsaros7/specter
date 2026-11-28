@@ -16,7 +16,8 @@ trust-layer code. Reasoning lives in the
 
 Classes, in precedence order: hot spot, then logic, then mechanical. Mechanical needs proof: a 100% rename, an
 import-only or whitespace-only change, a build-file version bump, a generated-path glob, or a named recipe the script
-re-runs to the same result. Anything else is logic.
+re-runs to the same result. Anything else is logic. A mode change, an added file and an import in a language where
+imports execute code are logic, so a label never hides logic. The sort runs from the trusted base copy, like `tiers.py`.
 
 `shortcut: per-file, not per-hunk; a file with one logic hunk is all logic. Per-hunk when mechanical files with a stray
 logic line start hiding real changes in the eval reports.`

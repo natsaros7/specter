@@ -35,7 +35,7 @@ without a deprecation".>
    deliberately broken copy.
 4. **Implement** the task's REQs, and nothing else (`.specs/kit/playbooks/next-task.md`).
 5. **Behaviour and where to look.** Put a `### Behaviour` block (REQs implemented, visible change, proof) and the output of
-   `python3 .specs/kit/scripts/sort_diff.py --range <base>...HEAD` as `### Where to look` at the top of the PR description.
+   `python3 /tmp/specter-base/.specs/kit/scripts/sort_diff.py --specs .specs --range <base>...HEAD` (the trusted base copy) as `### Where to look` at the top of the PR description.
    Then **Gates.** Run `python3 .specs/kit/scripts/gates.py` from the repo root and paste its `### Gates` block into the PR
    description. It executes, through the shell, the commands in the Gates table of `steering/spec-rules.md`, in order,
    and stops at the first failure. Read that table before running it on a branch you didn't write.

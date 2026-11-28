@@ -48,8 +48,9 @@ human reader and `ready.py` does not require them yet.
 - Proof: <acceptance scenarios or tests by name> (gates: green)
 ```
 
-`### Where to look` is the output of `sort_diff.py --range <base>...<head>` (`python3 .specs/kit/scripts/sort_diff.py`):
-the diff sorted into hot spots (with head-side line ranges) and mechanical files, so the human starts where the logic is.
+`### Where to look` is the output of `sort_diff.py --range <base>...<head>`, run from the trusted base copy
+(`python3 /tmp/specter-base/.specs/kit/scripts/sort_diff.py --specs .specs`, like `tiers.py`): the diff sorted into hot
+spots (with head-side line ranges), logic and mechanical files, so the human starts where the logic is.
 
 ## The queue is the host's
 

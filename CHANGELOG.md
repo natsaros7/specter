@@ -9,9 +9,11 @@ Review scaling (v095), on branch `feat/review-scaling`.
 
 ### Added
 - `kit/scripts/sort_diff.py`: sorts a change into hot, logic and mechanical files, prints a `### Where to look` block
-  with hot-spot line ranges. Config keys `hot_globs` and `generated_globs` are read at the base; it fails closed.
+  with hot-spot line ranges. Config keys `hot_globs` and `generated_globs` are read at the base; it fails closed. Only a modified file can be mechanical
+  (an added file is logic), "imports only" holds for java, kt, scala, groovy, cs and go, a mode change is always logic,
+  and the docs run it from the trusted base copy.
 - `### Behaviour` and `### Where to look` PR blocks in the kit docs and templates. `ready.py` does not require them yet.
-- `spec_lint.py` WARN `steering_max_lines` (default 200) when a steering file passes the line budget.
+- `spec_lint.py` WARN `steering_max_lines` (default 200) when a steering file, the root `AGENTS.md` or `CLAUDE.md` passes the line budget.
 - Eval goal E6: five planted-bug patches to measure the reviewer's catch rate.
 
 ### Known limits

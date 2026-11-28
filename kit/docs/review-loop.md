@@ -112,14 +112,16 @@ flowchart LR
           head with 409). The job runs under `resource_group: mr-<iid>`.
 
    For `required` and `spot`, write the PR description to a file outside the repo (`/tmp/pr.md`): the `### Behaviour`
-   block, the `### Where to look` block from `sort_diff.py --range <base sha>...HEAD`, the `### Gates`
+   block, the `### Where to look` block from the trusted copy's `sort_diff.py` (below), the `### Gates`
    block from `gates.py`, the `### Risk tier` block, the `### Review` block and, when there are artifacts, the
    `### Verification` block. Then check it with the trusted copy from step 3, in two modes:
 
    ```sh
+   # the sort runs from the trusted base copy too: a change cannot loosen its own labels
+   python3 /tmp/specter-base/.specs/kit/scripts/sort_diff.py --specs .specs --range <base sha>...HEAD
    # preflight, staged, before the commit (a +dirty Gates block binds no content)
    python3 /tmp/specter-base/.specs/kit/scripts/ready.py --specs .specs --pr /tmp/pr.md
-   git commit                                            # then rerun gates.py and put its new block in /tmp/pr.md
+   git commit                                            # then rerun gates.py and sort_diff.py, put both new blocks in /tmp/pr.md
    # the binding check, after the commit: the label and the verdict for <base sha>...HEAD
    python3 /tmp/specter-base/.specs/kit/scripts/tiers.py --specs .specs --range <base sha>...HEAD
    python3 /tmp/specter-base/.specs/kit/scripts/ready.py --specs .specs --range <base sha>...HEAD --pr /tmp/pr.md
@@ -128,13 +130,14 @@ flowchart LR
 
    Only the `--range` run binds the blocks to a commit. `ready` means the declarations agree with the base's rules
    and the head commit; it does not prove the gates ran: rerun them, or run them in CI. The first change that
-   upgrades a project to 0.7.0 has no `ready.py` at its base: run both scripts from the specter release checkout
+   upgrades a project to 0.7.0 has no `ready.py` at its base (nor `sort_diff.py` before 0.12.1): run the scripts from the specter release checkout
    (`python3 <specter>/kit/scripts/ready.py --specs .specs …`). Paste the `### Readiness` block into the PR and read
    it next to `### Gates` and `### Review`. A change to the Gates table itself is never ready: the human reviews the
    new gates, runs them, and merges on their own check. Check the change's `Deploy impact:` line: if it is not `none`, the people who
    run CI/CD hear before the merge. A job that runs from the default branch picks up every merge on its next run.
    The human reads in this order: `### Behaviour` (does the visible change match the REQs?), then the hot spots in
-   `### Where to look`, then the logic they point at. A file listed as mechanical is approved by its proof, not read.
+   `### Where to look`, then the logic they point at. A file listed as mechanical is approved by its proof, not read, but only in a block regenerated from the trusted base copy;
+   until `ready.py` checks the block, the human reruns it.
    At the merge, the human adds `Human-Findings: <n>` to the merge (or squash) commit message: the number of
    problems the human found that the gates and the reviewer missed, `0` when none. Write it on every merge, so
    `tiers.py --evidence` can tell "no findings" from "no data": human-caught % counts only merges that carry the trailer,
