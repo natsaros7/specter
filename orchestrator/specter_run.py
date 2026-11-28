@@ -159,8 +159,10 @@ SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
 NOCONF = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # global and system config can define filters too
 
 
-def _git(repo, *args):
-    return subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, **NOCONF})
+def _git(repo, *args, adm=None):
+    """git in repo; with adm (a worktree's admin dir) the git dir is explicit, so a rewritten `.git` file is never followed."""
+    where = [f"--git-dir={adm}", f"--work-tree={repo}"] if adm else []
+    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, **NOCONF})
 
 
 def _show(repo, path):
@@ -298,6 +300,23 @@ print(json.dumps(sorted(f for f in d["files"] if tiers.hit(f, globs))))
 """
 
 
+def _manifest(root):
+    """sha256 over every directory, file (mode and bytes) and symlink under root, `.git` file included: git's own view
+    (status, even --ignored) hides skip-worktree and assume-unchanged files."""
+    h = hashlib.sha256()
+    try:
+        for dirpath, dirs, files in os.walk(root):
+            dirs.sort()
+            for name in sorted(dirs + files):
+                p = os.path.join(dirpath, name)
+                st = os.lstat(p)
+                body = os.readlink(p).encode() if os.path.islink(p) else b"" if os.path.isdir(p) else open(p, "rb").read()
+                h.update(os.path.relpath(p, root).encode() + b"\0" + str(st.st_mode).encode() + b"\0" + body + b"\0")
+    except OSError as e:
+        raise Halt(1, f"cannot read the base worktree: {e}")
+    return h.hexdigest()
+
+
 class TaskRun:
     """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
     base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
@@ -310,10 +329,10 @@ class TaskRun:
         self.passlist = f".specs/features/{feature}/done.md"  # the pass list as committed in round 0; the worker may not edit it
         self.round, self.dispatches, self.outputs = 0, 0, []
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
-        self.inv = None
+        self.inv, self.adm = None, {}
 
     def git(self, *args):
-        r = _git(self.task_wt, *args)
+        r = _git(self.task_wt, *args, adm=self.adm["task"])
         if r.returncode:
             raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}")
         return r.stdout
@@ -325,7 +344,9 @@ class TaskRun:
             raise Halt(1, f"cannot locate the git common dir: {r.stderr.strip()}")
         common, h = Path(r.stdout.strip()), hashlib.sha256()
         files = [common / "config", *sorted((common / "hooks").rglob("*")), *sorted((common / "info").rglob("*")),
-                 *sorted((common / "worktrees").glob("*/config*"))]
+                 *sorted((common / "worktrees").glob("*/config*")),
+                 *sorted((common / "worktrees").glob("*/commondir")), *sorted((common / "worktrees").glob("*/gitdir")),
+                 *sorted((common / "worktrees").glob("*/info/*"))]
         for f in files:
             if f.is_file():
                 h.update(str(f.relative_to(common)).encode() + b"\0" + f.read_bytes() + b"\0")
@@ -334,24 +355,27 @@ class TaskRun:
     def snapshot(self):
         """What must not change under the worker, read git state first: a changed config could make the next git call run code."""
         state = self.gitstate()
-        run = lambda repo, *a: _git(repo, *a).stdout
-        return {"gitdir": state, "head": run(self.task_wt, "rev-parse", "HEAD").strip(),
-                "base_head": run(self.base_wt, "rev-parse", "HEAD").strip(), "refs": run(self.sandbox, "for-each-ref"),
-                "sandbox": run(self.sandbox, "status", "--porcelain", "--ignored"),
-                "base": run(self.base_wt, "status", "--porcelain", "--ignored"),
-                "work": sorted(p.name for p in self.work.iterdir()), "task": run(self.task_wt, "status", "--porcelain")}
+        run = lambda repo, *a, adm=None: _git(repo, *a, adm=adm).stdout
+        task, base = self.adm["task"], self.adm["base"]
+        return {"gitdir": state, "head": run(self.task_wt, "rev-parse", "HEAD", adm=task).strip(),
+                "base_head": run(self.base_wt, "rev-parse", "HEAD", adm=base).strip(), "refs": run(self.sandbox, "for-each-ref"),
+                "sandbox": run(self.sandbox, "status", "--porcelain", "--ignored"), "base": _manifest(self.base_wt),
+                "taskgit": (self.task_wt / ".git").read_text() if (self.task_wt / ".git").is_file() else None,
+                "work": sorted(p.name for p in self.work.iterdir()), "task": run(self.task_wt, "status", "--porcelain", adm=task)}
 
-    def verify(self, who, task_clean=False):
-        """Compare with the invariants recorded at setup (never with the previous snapshot: a tampered state must not become the new normal)."""
+    def verify(self, who):
+        """Compare with the invariants recorded at setup (never with the previous snapshot: a tampered state must not become the new normal).
+        shortcut: host-mode containment detects a buggy or over-eager agent, not a deliberate same-uid adversary. Deferred to
+        the container runtime: setsid escape, network and git push with keychain credentials, writes elsewhere in $HOME,
+        tampering with the journal and reports, object-store tampering, same-uid process interference."""
         if self.gitstate() != self.inv["gitdir"]:  # first, before any other git call could run what the worker planted
             raise Halt(1, f"worker changed something outside its worktree ({who}: gitdir)")
         now = self.snapshot()
         if now["head"] != self.head:
             raise Halt(1, f"worker committed or moved HEAD ({who})")
-        want = {**self.inv, "base": ""}
         if now["base_head"] != self.base:  # a commit on the base's detached HEAD makes no ref and leaves status clean
             raise Halt(1, f"worker changed something outside its worktree ({who}: base HEAD)")
-        bad = [k for k in ("gitdir", "refs", "sandbox", "base", "work") if now[k] != want[k]]
+        bad = [k for k in ("gitdir", "refs", "sandbox", "base", "taskgit", "work") if now[k] != self.inv[k]]
         if bad:
             raise Halt(1, f"worker changed something outside its worktree ({who}: {', '.join(bad)})")
         return now
@@ -367,13 +391,15 @@ class TaskRun:
         self.reports.mkdir(parents=True)
         for wt in (self.base_wt, self.task_wt):
             r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
-            head = _git(wt, "rev-parse", "HEAD").stdout.strip() if not r.returncode else None
+            adm = _git(wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""
+            self.adm[wt.name] = adm
+            head = _git(wt, "rev-parse", "HEAD", adm=adm).stdout.strip() if adm else None
             if head != self.base:
                 raise Halt(1, f"cannot create a worktree at the base: {r.stderr.strip() or head}")
         self.head = self.base
         self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
-                    "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout,
-                    "work": ["base", "reports", "task"]}
+                    "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
+                    "taskgit": (self.task_wt / ".git").read_text(), "work": ["base", "reports", "task"]}
         self.journal.write("task_start", feature=self.feature, n=self.n, base=self.base, work=str(self.work))
 
     def spec(self):
@@ -450,12 +476,21 @@ class TaskRun:
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
         env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
-        # gates.py runs the table at the base (trusted) against the task worktree; shortcut: no timeout, as gates.py has none
+        env["PYTHONDONTWRITEBYTECODE"] = "1"  # git config stays: builds may need insteadOf or credential helpers
+        # gates.py runs the table at the base (trusted) against the task worktree
         cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
                "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
         with open(out, "w") as f:
-            rc = subprocess.run(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env).returncode
+            p = subprocess.Popen(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+            try:
+                rc = p.wait(timeout=self.cfg["timeout_s"])
+            except subprocess.TimeoutExpired:
+                rc = None
+            finally:
+                _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
+                p.wait()
+        if rc is None:
+            raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s")
         self.outputs.append(out)
         self.verify("gates")  # gate commands run worker code: they may not touch the base, the sandbox or any ref either
         self.journal.write("gate", rc=rc, round=self.round, output=str(out))

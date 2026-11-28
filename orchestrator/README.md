@@ -16,3 +16,17 @@ Runners are killed by process group (also when the orchestrator is interrupted);
 escapes, which needs the container runtime of a later slice. `env_pass` lists the variable names a runner may inherit.
 
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
+
+## Threat model (host runtime)
+
+Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary
+running as the same user. After every dispatch and gate run, and before every commit and trust check, `task` compares
+the shared repository's config, hooks and `info/`, every ref, the sandbox tree, a sha256 manifest of the whole trusted
+base worktree, both worktrees' HEAD and the task worktree's `.git` file with what it recorded at setup. Its own git
+calls ignore hooks, fsmonitor, global and system git config, and use an explicit git dir per worktree. Any difference
+escalates.
+
+Knowingly deferred to the container runtime of a later slice: a descendant that calls `setsid`, network access and
+`git push` with keychain credentials, writes elsewhere in `$HOME`, tampering with the journal and reports, object-store
+tampering, interference with other same-user processes. The gate run has a timeout (`timeout_s`); its git calls use
+the user's own git config, so a gate is worker-influenced code that `verify` only checks afterwards.

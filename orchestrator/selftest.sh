@@ -307,6 +307,9 @@ esc4 pyc "outside" pyc.sh
 esc4 rename "trust path" rename.sh
 GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
 esc4 basecommit "outside" basecommit.sh
+esc4 baseskip "outside" baseskip.sh
+esc4 redirect "outside" redirect.sh
+[ ! -e "$HOME/tpwned" ] || fail "o4: redirected task .git ran a filter"
 [ ! -e "$HOME/pwned" ] || fail "o4: filter case"
 esc4 filter "outside" filter.sh
 [ ! -e "$HOME/gpwned" ] || fail "o4: global filter case"
