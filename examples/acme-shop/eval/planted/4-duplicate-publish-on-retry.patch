@@ -1,0 +1,38 @@
+# planted: OutboxRelay re-delivers OrderCancelled in-process after a failure, so a send that succeeded before throwing is published twice
+# Eval E6 only; never applied in the tree. Apply from the repo root.
+
+diff --git a/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/outbox/OutboxRelay.java b/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/outbox/OutboxRelay.java
+index 6390638..4d3aa58 100644
+--- a/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/outbox/OutboxRelay.java
++++ b/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/outbox/OutboxRelay.java
+@@ -2,6 +2,8 @@ package com.acme.shop.orders.outbox;
+ 
+ import com.acme.shop.events.OrderCancelled;
+ import com.acme.shop.events.OrderPlaced;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
+ import org.springframework.modulith.events.ApplicationModuleListener;
+ import org.springframework.stereotype.Component;
+ 
+@@ -9,6 +11,8 @@ import org.springframework.stereotype.Component;
+ @Component
+ public class OutboxRelay {
+ 
++    private static final Logger LOG = LoggerFactory.getLogger(OutboxRelay.class);
++
+     private final OrderEventSink sink;
+     private final OutboxProperties properties;
+ 
+@@ -24,6 +28,11 @@ public class OutboxRelay {
+ 
+     @ApplicationModuleListener
+     public void on(final OrderCancelled event) {
+-        sink.deliver(properties.topics().orderEvents(), event.eventId(), event);
++        try {
++            sink.deliver(properties.topics().orderEvents(), event.eventId(), event);
++        } catch (RuntimeException e) {
++            LOG.warn("delivery of {} failed, retrying once", event.eventId(), e);
++            sink.deliver(properties.topics().orderEvents(), event.eventId(), event);
++        }
+     }
+ }

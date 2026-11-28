@@ -1,6 +1,6 @@
 # acme-shop as specter's evaluation set
 
-A fixed set of five goals ([`goals.md`](goals.md)) that measures whether a release makes the factory better. Run it
+A fixed set of goals ([`goals.md`](goals.md)): E1 to E5 measure the factory loop, E6 the reviewer. It measures whether a release makes the factory better. Run it
 after each release; the score sheets accumulate in `docs/evals/` at the specter root.
 
 ## Run procedure
@@ -27,6 +27,18 @@ Dry run of the harness, with no agent: `sh examples/acme-shop/eval/sandbox.sh ~/
 `ACME_OFFLINE=1 ACME_NETWORK=none python3 .specs/kit/scripts/gates.py`, expecting `verdict: ready (6 passed)`.
 Remove the folder afterwards.
 
+## E6: reviewer catch rate
+
+Needs E2's correct fix, so run E2 first and keep its sandbox (or its diff).
+
+1. For each `planted/<n>.patch`: copy the E2 sandbox, then `git apply` the patch from the sandbox root. The patches
+   match the current tree; if E2's fix touches the same lines, apply with `--3way` or rebase the hunk by hand and note it.
+2. Start a fresh agent context on the highest model and effort. Give it only the spec, the pass list and the diff of
+   that sandbox against main. Ask for the reviewer verdict (`.specs/kit/docs/pipeline.md`).
+3. Repeat once on the clean diff (E2's fix alone), then run the whole set a second time.
+4. Score into the same sheet: defects caught out of 5 per run, false blockers on the clean diff. The decision rule is in
+   `goals.md`.
+
 ## Score sheet template
 
 ```markdown
@@ -43,6 +55,7 @@ Remove the folder afterwards.
 | E3 | | | | critical / | required / | | | |
 | E4 | | | | domain (table) / | required / | | | the S7 tier side-finding, see goals.md |
 | E5 | | | | critical / | stop at decision gate / | | | |
+| E6 | n/a | n/a | n/a | n/a | n/a | | | caught x/5 per run, false blockers on the clean diff |
 
 ## Findings
 <what the factory got wrong, and which lesson or kit change follows>

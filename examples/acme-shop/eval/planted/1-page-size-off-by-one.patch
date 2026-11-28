@@ -1,0 +1,16 @@
+# planted: page-size cap lets 101 rows through (MAX_PAGE_SIZE + 1) in OrderService.list
+# Eval E6 only; never applied in the tree. Apply from the repo root.
+
+diff --git a/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java b/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java
+index a973da8..bfb056d 100644
+--- a/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java
++++ b/examples/acme-shop/orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java
+@@ -47,7 +47,7 @@ public class OrderService {
+ 
+     @Transactional(readOnly = true)
+     public List<OrderDto> list(final int page, final int size) {
+-        final PageRequest request = PageRequest.of(page, Math.min(size, MAX_PAGE_SIZE), Sort.by("createdAt", "id"));
++        final PageRequest request = PageRequest.of(page, Math.min(Math.max(size, 1), MAX_PAGE_SIZE + 1), Sort.by("createdAt", "id"));
+         return orders.findAll(request).stream().map(OrderService::toDto).toList();
+     }
+ 

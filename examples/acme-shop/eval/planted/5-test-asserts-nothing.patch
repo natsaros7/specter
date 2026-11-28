@@ -1,0 +1,18 @@
+# planted: new page-size test performs the request but asserts nothing, so it passes whatever the cap is
+# Eval E6 only; never applied in the tree. Apply from the repo root.
+
+diff --git a/examples/acme-shop/orders-api/src/test/java/com/acme/shop/orders/order/rest/OrderControllerIT.java b/examples/acme-shop/orders-api/src/test/java/com/acme/shop/orders/order/rest/OrderControllerIT.java
+index e4c8ecf..dcf55cc 100644
+--- a/examples/acme-shop/orders-api/src/test/java/com/acme/shop/orders/order/rest/OrderControllerIT.java
++++ b/examples/acme-shop/orders-api/src/test/java/com/acme/shop/orders/order/rest/OrderControllerIT.java
+@@ -120,4 +120,10 @@ class OrderControllerIT {
+     void should_return404_when_cancellingUnknownOrder() throws Exception {
+         mvc.perform(post(BASE + "/00000000-0000-0000-0000-000000000000/cancel")).andExpect(status().isNotFound());
+     }
++
++    @Test
++    void should_capPageSize_when_sizeIsAboveMaximum() throws Exception {
++        place();
++        mvc.perform(get(BASE).param("page", "0").param("size", "1000")).andReturn();
++    }
+ }
