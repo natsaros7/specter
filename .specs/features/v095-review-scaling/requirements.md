@@ -34,7 +34,7 @@ that I read little and miss no security-relevant change.
 - The sort SHALL never lower a tier and never feed `tiers.py` caps. A bad argument, an unreadable profile or a git
   failure exits 2. In this release it only informs the reader: nothing consumes it to block a merge.
 - Only a modified file (or a 100% rename, or a generated glob) can be mechanical: an added file is logic. "Imports only"
-  applies to java, kt, kts, scala, groovy, cs and go, never to a language where an import runs code, and never to an
+  applies to java, kt, kts, scala, groovy and cs, never to a language where an import runs code, and never to an
   `as` alias or a side-effect import. A mode change is logic. The block runs from the trusted base copy, like `tiers.py`.
 - Classification is per file: a file with any non-mechanical hunk is logic (fail closed).
 - For each hot-spot file the block SHALL print the head-side changed line ranges, e.g. `api/order.proto` lines 12-15,

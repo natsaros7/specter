@@ -50,7 +50,8 @@ human reader and `ready.py` does not require them yet.
 
 `### Where to look` is the output of `sort_diff.py --range <base>...<head>`, run from the trusted base copy
 (`python3 /tmp/specter-base/.specs/kit/scripts/sort_diff.py --specs .specs`, like `tiers.py`): the diff sorted into hot
-spots (with head-side line ranges), logic and mechanical files, so the human starts where the logic is.
+spots (with head-side line ranges), logic and mechanical files, so the human starts where the logic is. "Imports only" covers java, kt, scala, groovy and cs; an import swap that rebinds a
+name (`import a.B` to `import evil.B`) still sorts as imports only, so the hot globs are what catch security paths.
 
 ## The queue is the host's
 

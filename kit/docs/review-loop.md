@@ -130,7 +130,7 @@ flowchart LR
 
    Only the `--range` run binds the blocks to a commit. `ready` means the declarations agree with the base's rules
    and the head commit; it does not prove the gates ran: rerun them, or run them in CI. The first change that
-   upgrades a project to 0.7.0 has no `ready.py` at its base (nor `sort_diff.py` before 0.12.1): run the scripts from the specter release checkout
+   upgrades a project to 0.7.0 has no `ready.py` at its base (nor `sort_diff.py` before 0.13.0): run the scripts from the specter release checkout
    (`python3 <specter>/kit/scripts/ready.py --specs .specs …`). Paste the `### Readiness` block into the PR and read
    it next to `### Gates` and `### Review`. A change to the Gates table itself is never ready: the human reviews the
    new gates, runs them, and merges on their own check. Check the change's `Deploy impact:` line: if it is not `none`, the people who

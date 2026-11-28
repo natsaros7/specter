@@ -1732,7 +1732,7 @@ printf 'caf\351=1\n' > "$P/src/messages.properties"
 printf 't\n' > "$P/src/t.txt"; printf 'fd\n' > "$P/src/fd"
 printf 'import a.A;\n' > "$P/src/Ev.java"; printf 'import os\n' > "$P/src/ev.py"
 printf 'from passlib.hash import bcrypt\n' > "$P/src/pl.py"
-printf 'echo a\n' > "$P/src/Rn.sh"; printf 'import a.B;\n' > "$P/src/Im.java"
+printf 'echo a\n' > "$P/src/Rn.sh"; printf 'import a.B;\n' > "$P/src/Im.java"; printf 'import "crypto/rand"\n' > "$P/src/x.go"
 gitq -C "$P" init; gitq -C "$P" add .; gitq -C "$P" commit -m base; gitq -C "$P" checkout -b feat
 printf 'syntax = "proto3";\nmessage A {}\nmessage B {}\nmessage C {}\nmessage D {}\n' > "$P/api/order.proto"
 printf 'package s;\nimport a.C;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
@@ -1755,6 +1755,7 @@ printf 'from passlib.hash import plaintext as bcrypt\n' > "$P/src/pl.py"
 printf 'import payload\n' > "$P/sitecustomize.py"; printf "import './polyfill'\n" > "$P/src/index.js"
 printf 'import a.B;\n' > "$P/src/NewImp.java"
 gitq -C "$P" mv src/Rn.sh src/Rn2.sh; chmod +x "$P/src/Rn2.sh"
+printf 'import "evil/pkg"\n' > "$P/src/x.go"
 printf 'import a.C;\n' > "$P/src/Im.java"; chmod +x "$P/src/Im.java"
 gitq -C "$P" add -A; gitq -C "$P" commit -m head
 c28() { (cd "$P" && python3 -I "$SD" --specs "$P/.specs" "$@"); }
@@ -1781,6 +1782,7 @@ t28 src/pl.py logic logic
 t28 sitecustomize.py logic logic
 t28 src/index.js logic logic
 t28 src/NewImp.java logic logic
+t28 src/x.go logic logic
 t28 src/Rn2.sh logic "mode change"
 t28 src/Im.java logic "mode change"
 t28 src/imp.py logic logic

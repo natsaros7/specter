@@ -8,7 +8,8 @@ A reviewer reads the hot spots and the logic; the mechanical files are folded wi
 Per file, first match wins: hot (a path the autonomy profile guards, or a `hot_globs` glob), generated (`generated_globs`),
 logic (deleted, binary, mode change), mechanical (pure rename, whitespace only, imports only, version bump), else logic: a
 file it cannot prove mechanical is logic. Only a modified file can be mechanical (a pure rename aside, or a generated glob),
-so an added file is logic; "imports only" holds for java, kt, kts, scala, groovy, cs and go, where an import runs nothing.
+so an added file is logic; "imports only" holds for java, kt, kts, scala, groovy and cs, where an import runs nothing.
+An import swap that rebinds a name (Java `import a.B` to `import evil.B`) is still imports only: the hot globs catch security paths.
 Hot beats mechanical. It never lowers a tier and feeds no cap; it only orders the review.
 Hot spots also list their changed line ranges on the head side.
 Config: `hot_globs` (replaces the built-in list) and `generated_globs` (default []) in spec-kit.json, read as committed at
@@ -40,10 +41,9 @@ N = r"[\w.*$]+"
 # alias and no side-effect `import './x'`: those run or rebind code
 IMPORT = re.compile(
     r"(?:(?:import|using|package)\s+(?:static\s+)?" + N + r"(?:\s*,\s*" + N + r")*"
-    r"|import\s+\"[^\"]*\""
     r"|using\s+\w+\s*=\s*[\w.]+)\s*;?")
 # only where a plain import cannot execute code: Python, JS, Ruby... run the imported module
-IMPORT_EXT = (".java", ".kt", ".kts", ".scala", ".groovy", ".cs", ".go")
+IMPORT_EXT = (".java", ".kt", ".kts", ".scala", ".groovy", ".cs")
 # the whole line is the version, so a scope or systemPath next to it is logic
 VERSION = re.compile(r'<version>[^<]*</version>|<[\w.-]+\.version>[^<]*</[\w.-]+\.version>|"version"\s*:\s*"[^"]*",?')
 BUILD = ("pom.xml", "build.gradle", "build.gradle.kts", "package.json")
