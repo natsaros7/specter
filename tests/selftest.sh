@@ -1802,5 +1802,10 @@ for w in "WARN steering steering/big.md: 201 lines, budget 200" "WARN steering A
 printf '{"steering_max_lines": null}' > "$P/.specs/spec-kit.json"
 out=$(python3 -I "$L" --specs "$P/.specs") || fail "28b: null run: $out"
 ! printf '%s\n' "$out" | grep -q "WARN steering" || fail "28b: null turns the check off: $out"
+for bad in '"abc"' '"200"' '[]' '-1' 'true'; do
+  printf '{"steering_max_lines": %s}' "$bad" > "$P/.specs/spec-kit.json"; rc=0
+  out=$(python3 -I "$L" --specs "$P/.specs" 2>&1) || rc=$?
+  [ "$rc" != 0 ] && printf '%s\n' "$out" | grep -qF "steering_max_lines must be a non-negative integer or null, got $bad" || fail "28b: $bad must be rejected (rc=$rc): $out"
+done
 fi; sect_end
 echo "selftest: OK"

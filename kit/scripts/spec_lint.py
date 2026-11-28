@@ -132,6 +132,9 @@ def load_config(specs):
             config["drift_max_age_days"] = int(age)
         except (TypeError, ValueError):
             sys.exit("spec-kit.json: drift_max_age_days must be an integer or null, got " + json.dumps(age))
+    cap = config["steering_max_lines"]
+    if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 0):
+        sys.exit("spec-kit.json: steering_max_lines must be a non-negative integer or null, got " + json.dumps(cap))
     deny, dec = config["denylist_sha256"], config["decisions"]
     if not isinstance(deny, list) or not all(isinstance(d, str) for d in deny):
         sys.exit("spec-kit.json: denylist_sha256 must be a list of hex digests, got " + json.dumps(deny))
