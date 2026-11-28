@@ -116,7 +116,12 @@ def sort_files(root, base, head, config, guarded):
     hot, gen = config["hot_globs"], config["generated_globs"]
     rows = listing(top, base, head)
     # one patch and one whitespace-insensitive numstat for the whole range, split per file (blocks follow the listing's order)
-    blocks = re.split(r"(?m)^(?=diff --git )", gitd(top, "-U0", base, head))[1:] if rows else []
+    blocks = []
+    for b in re.split(r"(?m)^(?=diff --git )", gitd(top, "-U0", base, head))[1:] if rows else []:
+        if blocks and b.partition("\n")[0] == blocks[-1].partition("\n")[0]:  # a type change is a delete block then a create block
+            blocks[-1] += b
+        else:
+            blocks.append(b)
     if len(blocks) != len(rows):
         raise ValueError("git diff patch does not match its file list (%d vs %d)" % (len(blocks), len(rows)))
     # numstat, not --name-only: older git lists a whitespace-only file there; a mode change still lists (0 0)
@@ -138,6 +143,8 @@ def sort_files(root, base, head, config, guarded):
             cls, why = "logic", "deleted" if code == "D" else "binary"
         elif code == "R":
             cls, why = "mechanical", "pure rename"
+        elif code == "T":
+            cls, why = "logic", "type change"
         else:
             cls, why, lines = "logic", "logic", changed(body)
             name = os.path.basename(path)
