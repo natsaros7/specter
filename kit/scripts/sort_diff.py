@@ -82,25 +82,32 @@ def ranges(text):
     return out
 
 
-def listing(top, base, head):
-    """{path: {...}} from one numstat and one name-status, both -z and rename-aware."""
-    ns = tiers.gitz(top, "--literal-pathspecs", "diff", *QUIET, "-z", "--numstat", base, head)
-    st = tiers.gitz(top, "--literal-pathspecs", "diff", *QUIET, "-z", "--name-status", base, head)
-    if ns is None or st is None:
+def numstat(top, *flags):
+    """{new path: (added, deleted)} of one `git diff -z --numstat`; (None, None) for a binary file. Rename-aware."""
+    ns = tiers.gitz(top, "--literal-pathspecs", "diff", *QUIET, "-z", "--numstat", *flags)
+    if ns is None:
         raise ValueError("git diff failed in " + str(top))
-    rows, i, counts = [], 0, {}
+    out, i = {}, 0
     while i < len(ns):
         a, d, path = ns[i].split("\t", 2)
         i += 1
         if not path:  # a rename: the next two entries are old and new
             path, i = ns[i + 1], i + 2
-        counts[path] = (None, None) if a == "-" else (int(a), int(d))
-    i = 0
+        out[path] = (None, None) if a == "-" else (int(a), int(d))
+    return out
+
+
+def listing(top, base, head):
+    """Rows {path, old_path, status, added, deleted} from one numstat and one name-status."""
+    st = tiers.gitz(top, "--literal-pathspecs", "diff", *QUIET, "-z", "--name-status", base, head)
+    if st is None:
+        raise ValueError("git diff failed in " + str(top))
+    counts, rows, i = numstat(top, base, head), [], 0
     while i < len(st):
-        code = st[i][0]
-        old, new = (st[i + 1], st[i + 2]) if code in "RC" else (st[i + 1], st[i + 1])
-        i += 3 if code in "RC" else 2
-        rows.append({"path": new, "old_path": old, "status": st[i - (3 if code in "RC" else 2)], "added": counts[new][0], "deleted": counts[new][1]})
+        n = 3 if st[i][0] in "RC" else 2
+        old, new = st[i + 1], st[i + n - 1]
+        rows.append({"path": new, "old_path": old, "status": st[i], "added": counts[new][0], "deleted": counts[new][1]})
+        i += n
     return rows
 
 
@@ -108,11 +115,12 @@ def sort_files(root, base, head, config, guarded):
     top = tiers.git(root, "rev-parse", "--show-toplevel") or str(root)
     hot, gen = config["hot_globs"], config["generated_globs"]
     rows = listing(top, base, head)
-    # one patch and one whitespace-insensitive file list for the whole range, split per file (blocks follow the listing's order)
+    # one patch and one whitespace-insensitive numstat for the whole range, split per file (blocks follow the listing's order)
     blocks = re.split(r"(?m)^(?=diff --git )", gitd(top, "-U0", base, head))[1:] if rows else []
     if len(blocks) != len(rows):
         raise ValueError("git diff patch does not match its file list (%d vs %d)" % (len(blocks), len(rows)))
-    differ = set(tiers.gitz(top, "--literal-pathspecs", "diff", *QUIET, "-z", "--name-only", "-b", "--ignore-blank-lines", base, head) or [])
+    # numstat, not --name-only: older git lists a whitespace-only file there; a mode change still lists (0 0)
+    differ = numstat(top, "-b", "--ignore-blank-lines", base, head)
     out = []
     for r, block in zip(rows, blocks):
         path, code, body = r["path"], r["status"][0], hunks(block)
