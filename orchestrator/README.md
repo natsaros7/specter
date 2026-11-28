@@ -1,0 +1,10 @@
+# orchestrator
+
+`specter_run.py` runs a spec's tasks through planner, generator and reviewer agents (Claude only, reviewer on a
+different model than the generator). It is not installed: `install.sh` copies nothing from this directory.
+
+Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
+`~/.specter-run/STOP` halts the run before the next dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
+`plan` and `task` are stubs until the next tasks of slice 1 land.
+
+Selftest (gate G6): `sh orchestrator/selftest.sh`; `SELFTEST_ONLY=o1` runs one section.

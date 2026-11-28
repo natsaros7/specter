@@ -1,13 +1,13 @@
 #!/bin/sh
-# Runs G1-G4 (AGENTS.md) and prints "G<n> rc=<rc>". Exit: the first non-zero rc.
+# Runs G1-G4 and G6 (AGENTS.md) and prints "G<n> rc=<rc>". Exit: the first non-zero rc.
 # usage: sh tests/gates.sh [--docker] [--only G<n>]
 set -u
 only=; docker=0
 while [ $# -gt 0 ]; do
   case $1 in
     --docker) docker=1 ;;
-    --only) shift; only=${1:?--only needs G1..G4}
-      case $only in G1|G2|G3|G4) ;; *) echo "gates: unknown gate '$only' (G1..G4)" >&2; exit 2;; esac ;;
+    --only) shift; only=${1:?--only needs G1..G4 or G6}
+      case $only in G1|G2|G3|G4|G6) ;; *) echo "gates: unknown gate '$only' (G1..G4, G6)" >&2; exit 2;; esac ;;
     *) echo "usage: sh tests/gates.sh [--docker] [--only G<n>]" >&2; exit 2 ;;
   esac
   shift
@@ -42,10 +42,11 @@ gate() { # id command
   echo "$1 rc=$rc"
   [ "$first" != 0 ] || first=$rc
 }
-gate G1 'sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n .githooks/pre-push'
+gate G1 'sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n .githooks/pre-push && sh -n orchestrator/selftest.sh'
 gate G2 'python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
 gate G4 'python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
+gate G6 'sh orchestrator/selftest.sh'
 # A partial selftest is not a green G3: say so and fail overall.
 if [ -n "${SELFTEST_ONLY:-}" ] && { [ -z "$only" ] || [ "$only" = G3 ]; }; then
   echo "G3 PARTIAL (SELFTEST_ONLY=$SELFTEST_ONLY)"; [ "$first" != 0 ] || first=1

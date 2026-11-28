@@ -54,6 +54,7 @@ for f in .agents/skills/spec-first/SKILL.md .specs/kit/roles/reviewer.md .claude
 done
 grep -qx "report.html" "$P/.specs/.gitignore" && [ "$(grep -c report.html "$P/.specs/.gitignore")" = 1 ] || fail ".specs/.gitignore line"
 [ ! -e "$P/.specs/kit/scripts/install.py" ] || fail "installer copied into project"
+[ -z "$(find "$P" -path "$P/.git" -prune -o -iname "*orchestrator*" -print -o -name specter_run.py -print)" ] || fail "install copied an orchestrator file"
 
 mkdir -p "$P/.claude/agents"; echo "mine" > "$P/.claude/agents/planner.md"; "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null
 grep -q "^mine$" "$P/.claude/agents/planner.md" || fail "user agent overwritten"; rm "$P/.claude/agents/planner.md"; "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null
