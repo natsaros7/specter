@@ -15,7 +15,7 @@ and `--json` print those dicts, and `spec_report.py` imports the same functions.
 
 ## Citations — [REQ-V020-01] [REQ-V020-02] [REQ-V020-03] [REQ-V020-04]
 
-Replace `CITE` (`kit/scripts/spec_lint.py:121`) with one pattern that has an optional prefix and two line notations:
+Replace `CITE` (`kit/scripts/spec_lint.py:124`) with one pattern that has an optional prefix and two line notations:
 
 ```text
 `  [prefix:]  path.ext  ( :A[-B][,C[-D]]...  |  #LA[-[L]B] )  `
@@ -29,7 +29,7 @@ Replace `CITE` (`kit/scripts/spec_lint.py:121`) with one pattern that has an opt
   the message names the range. The citation counts once.
 - **Index** ([REQ-V020-03]): `root.glob("*/.git")` (`kit/scripts/spec_lint.py:105`) becomes `*/.git` plus `*/*/.git`,
   deduplicated. Each repo is listed with `git ls-files` and prefixed with its root-relative folder.
-- **Tie-break** ([REQ-V020-04]), applied after the domain rule (`kit/scripts/spec_lint.py:122`): if more than one hit is
+- **Tie-break** ([REQ-V020-04]), applied after the domain rule (`kit/scripts/spec_lint.py:124`): if more than one hit is
   left, drop hits matching `cite_ignore_globs`, and accept the result if exactly one remains.
 
 Order: exact path → prefix scope → suffix match → domain rule → ignore globs → one hit, or FAIL.

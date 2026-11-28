@@ -35,6 +35,24 @@ flowchart LR
 - **`Deploy impact` is not `none`.** The people who run CI/CD hear before the merge.
 - **A `demote:` line** in the evidence report: the human edits the profile (`tiers.py` never does).
 
+## The PR blocks
+
+A PR description carries these blocks, in this order: `### Behaviour`, `### Where to look`, `### Gates`,
+`### Risk tier`, `### Review`, `### Verification` (when there are artifacts), `### Readiness`. The first two are for the
+human reader and `ready.py` does not require them yet.
+
+```
+### Behaviour
+- Implements: REQ-ORD-03, REQ-ORD-04
+- Visible change: <what a user or an interfacing system notices, or "nothing visible">
+- Proof: <acceptance scenarios or tests by name> (gates: green)
+```
+
+`### Where to look` is the output of `sort_diff.py --range <base>...<head>`, run from the trusted base copy
+(`python3 /tmp/specter-base/.specs/kit/scripts/sort_diff.py --specs .specs`, like `tiers.py`): the diff sorted into hot
+spots (with head-side line ranges), logic and mechanical files, so the human starts where the logic is. "Imports only" covers java, kt, scala, groovy and cs; an import swap that rebinds a
+name (`import a.B` to `import evil.B`) still sorts as imports only, so the hot globs are what catch security paths.
+
 ## The queue is the host's
 
 Issues, draft PRs, CI and the platform's merge queue hold the work in flight. The kit ships no queue, scheduler,

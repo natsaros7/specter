@@ -1711,5 +1711,120 @@ printf '{}' > "$S/spec-kit.json"; out=$(tl '' '- [ ] foo: no number') || fail "2
 mkdir -p "$TMP/t27j/.specs/features/f"; printf '{}' > "$TMP/t27j/.specs/spec-kit.json"
 sed 's/<FEAT>/F/g' "$KIT/kit/templates/feature/tasks.md" > "$TMP/t27j/.specs/features/f/tasks.md"
 [ "$(grep -c '^ *- \[ \]' "$TMP/t27j/.specs/features/f/tasks.md")" = 6 ] || fail "27d(j): the template comment adds tasks"
+fi; if sect 28 "sort_diff.py: a change sorts into hot spot, logic and mechanical"; then
+SD="$KIT/kit/scripts/sort_diff.py"; P="$TMP/t28"; mkdir -p "$P/.specs/steering" "$P/api" "$P/src" "$P/img" "$P/docs"
+printf '# Autonomy\n\n## Knowledge\n| Knowledge | Where | Read |\n|---|---|---|\n| Gov | [gov](../../docs/gov.md) | always |\n' > "$P/.specs/steering/autonomy.md"
+printf '{}' > "$P/.specs/spec-kit.json"; printf 'a\n' > "$P/docs/gov.md"
+printf 'syntax = "proto3";\nmessage A {}\n' > "$P/api/order.proto"
+printf 'package s;\nimport a.B;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
+printf 'package s;\nimport a.B;\nclass A {}\n' > "$P/src/A.java"
+printf 'class B {\n  int x;\n}\n' > "$P/src/B.java"
+printf 'class Old {\n  int x;\n}\n' > "$P/src/Old.java"
+printf 'class Moved {\n  int x;\n}\n' > "$P/src/Moved.java"
+printf '<project>\n<version>1.0</version>\n</project>\n' > "$P/pom.xml"
+printf 'class Gone {}\n' > "$P/src/Gone.java"; printf '\0\1' > "$P/img/logo.png"
+printf 'class W {\n  int x;\n}\n' > "$P/src/with space.java"; printf 'class S {\n  int x;\n}\n' > "$P/src/Service.java"
+printf 'class M {}\n' > "$P/src/Mode.java"
+printf 'import os\n' > "$P/src/imp.py"; printf 'using System;\n' > "$P/src/U.cs"; printf 'class V {}\n' > "$P/src/V.java"
+mkdir -p "$P/sub"; printf '<d>\n<dep><version>1</version><scope>compile</scope></dep>\n</d>\n' > "$P/sub/pom.xml"
+printf 'x = "a b c"\n' > "$P/src/Str.java"; printf 'if a:\n    f()\n    g()\n' > "$P/src/re.py"
+printf 'caf\351=1\n' > "$P/src/messages.properties"
+printf 't\n' > "$P/src/t.txt"; printf 'fd\n' > "$P/src/fd"
+printf 'import a.A;\n' > "$P/src/Ev.java"; printf 'import os\n' > "$P/src/ev.py"
+printf 'from passlib.hash import bcrypt\n' > "$P/src/pl.py"
+printf 'echo a\n' > "$P/src/Rn.sh"; printf 'import a.B;\n' > "$P/src/Im.java"; printf 'import "crypto/rand"\n' > "$P/src/x.go"
+gitq -C "$P" init; gitq -C "$P" add .; gitq -C "$P" commit -m base; gitq -C "$P" checkout -b feat
+printf 'syntax = "proto3";\nmessage A {}\nmessage B {}\nmessage C {}\nmessage D {}\n' > "$P/api/order.proto"
+printf 'package s;\nimport a.C;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
+printf 'package s;\nimport a.C;\nimport a.D;\nclass A {}\n' > "$P/src/A.java"
+printf 'class B {\n    int x;\n}\n' > "$P/src/B.java"
+gitq -C "$P" mv src/Old.java src/New.java; gitq -C "$P" mv src/Moved.java src/Moved2.java
+printf 'class Moved {\n  int y;\n}\n' > "$P/src/Moved2.java"
+printf '<project>\n<version>1.1</version>\n</project>\n' > "$P/pom.xml"
+git -C "$P" rm -q src/Gone.java; printf '\0\2\3' > "$P/img/logo.png"
+printf 'class W {\n  int z;\n}\n' > "$P/src/with space.java"; printf 'class S {\n  int y;\n}\n' > "$P/src/Service.java"
+printf 'b\n' > "$P/docs/gov.md"; chmod +x "$P/src/Mode.java"
+printf 'import os; os.system("x")\n' > "$P/src/imp.py"; printf 'using (var c = f()) { }\n' > "$P/src/U.cs"
+printf 'class V {}\nimport x; y();\n' > "$P/src/V.java"
+printf '<d>\n<dep><version>2</version><scope>system</scope><systemPath>/x</systemPath></dep>\n</d>\n' > "$P/sub/pom.xml"
+printf 'x = "abc"\n' > "$P/src/Str.java"; printf 'if a:\n    f()\ng()\n' > "$P/src/re.py"
+printf 'caf\351=2\n' > "$P/src/messages.properties"
+rm "$P/src/t.txt"; ln -s Service.java "$P/src/t.txt"; rm "$P/src/fd"; mkdir "$P/src/fd"; printf 'in\n' > "$P/src/fd/inner.txt"
+printf 'import a.B;\fclass Evil {}\n' > "$P/src/Ev.java"; printf 'import os;\fos.system("x")\n' > "$P/src/ev.py"
+printf 'from passlib.hash import plaintext as bcrypt\n' > "$P/src/pl.py"
+printf 'import payload\n' > "$P/sitecustomize.py"; printf "import './polyfill'\n" > "$P/src/index.js"
+printf 'import a.B;\n' > "$P/src/NewImp.java"
+gitq -C "$P" mv src/Rn.sh src/Rn2.sh; chmod +x "$P/src/Rn2.sh"
+printf 'import "evil/pkg"\n' > "$P/src/x.go"
+printf 'import a.C;\n' > "$P/src/Im.java"; chmod +x "$P/src/Im.java"
+gitq -C "$P" add -A; gitq -C "$P" commit -m head
+c28() { (cd "$P" && python3 -I "$SD" --specs "$P/.specs" "$@"); }
+c28 --range main...HEAD --json > "$TMP/t28.json" || fail "28: --json run"
+f28() { python3 -I -c 'import json,sys; r=[x for x in json.load(open(sys.argv[1]))["files"] if x["path"]==sys.argv[2]]; print(*[r[0][k] for k in sys.argv[3:]], sep="|") if r else print("MISSING")' "$TMP/t28.json" "$@"; }
+t28() { [ "$(f28 "$1" class reason)" = "$2|$3" ] || fail "28($1): want $2|$3, got $(f28 "$1" class reason)"; }
+t28 api/order.proto hot "hot glob *.proto"
+t28 src/SecurityConfig.java hot "hot glob *Security*"
+t28 docs/gov.md hot "guarded path"
+t28 src/A.java mechanical "imports only"
+t28 src/B.java mechanical "whitespace only"
+t28 src/New.java mechanical "pure rename"
+t28 src/Moved2.java logic logic
+t28 pom.xml mechanical "version bump"
+t28 src/Gone.java logic deleted
+t28 img/logo.png logic binary
+[ "$(f28 img/logo.png added)" = "None" ] || fail "28: a binary file has line counts"
+t28 "src/with space.java" logic logic
+t28 src/Service.java logic logic
+t28 src/Mode.java logic "mode change"
+t28 src/Ev.java logic logic
+t28 src/ev.py logic logic
+t28 src/pl.py logic logic
+t28 sitecustomize.py logic logic
+t28 src/index.js logic logic
+t28 src/NewImp.java logic logic
+t28 src/x.go logic logic
+t28 src/Rn2.sh logic "mode change"
+t28 src/Im.java logic "mode change"
+t28 src/imp.py logic logic
+t28 src/U.cs logic logic
+t28 src/V.java logic logic
+t28 sub/pom.xml logic logic
+t28 src/Str.java logic logic
+t28 src/re.py logic logic
+t28 src/messages.properties logic logic
+t28 src/t.txt logic "type change"
+t28 src/fd logic deleted
+t28 src/fd/inner.txt logic logic
+c28 --range main...HEAD > "$TMP/t28.out" || fail "28: plain run"
+for h in "### Where to look" "Hot spots, read these (" "Logic (" "Mechanical, folded (" '- `src/with space.java`'; do grep -qF -- "$h" "$TMP/t28.out" || fail "28: block lacks '$h': $(cat "$TMP/t28.out")"; done
+grep -qF -- '- `api/order.proto` lines 3-5 (+3 -0): hot glob *.proto' "$TMP/t28.out" || fail "28: hot spot lacks its changed lines: $(cat "$TMP/t28.out")"
+rc=0; c28 --range nosuch...HEAD >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "28: bad range exit $rc, want 2"
+rc=0; c28 --range main..HEAD >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "28: two-dot range exit $rc, want 2"
+# config is read at the base: the change under review cannot declare itself generated; hot_globs replaces the defaults
+G="$TMP/t28g"; mkdir -p "$G/.specs" "$G/gen" "$G/api"
+printf '{"generated_globs": ["gen/*"], "hot_globs": ["nothing"]}' > "$G/.specs/spec-kit.json"
+printf 'class X {}\n' > "$G/gen/X.java"; printf 'message A {}\n' > "$G/api/o.proto"; printf 'class Y {}\n' > "$G/Y.java"
+gitq -C "$G" init; gitq -C "$G" add .; gitq -C "$G" commit -m base; gitq -C "$G" checkout -b feat
+printf 'class X { int a; }\n' > "$G/gen/X.java"; printf 'message A { int a = 1; }\n' > "$G/api/o.proto"; printf 'class Y { int a; }\n' > "$G/Y.java"
+printf '{"generated_globs": ["*"]}' > "$G/.specs/spec-kit.json"; gitq -C "$G" add -A; gitq -C "$G" commit -m head
+(cd "$G" && python3 -I "$SD" --specs "$G/.specs" --range main...HEAD --json) > "$TMP/t28.json" || fail "28: config run"
+t28 gen/X.java mechanical "generated gen/*"
+t28 api/o.proto logic logic
+t28 Y.java logic logic
+fi; if sect 28b "spec_lint: steering files and root AGENTS.md pass a line budget"; then
+L="$KIT/kit/scripts/spec_lint.py"; P="$TMP/t28b"; mkdir -p "$P/.specs/steering"; printf '{}' > "$P/.specs/spec-kit.json"
+seq 201 > "$P/.specs/steering/big.md"; seq 200 > "$P/.specs/steering/ok.md"; seq 250 > "$P/AGENTS.md"
+out=$(python3 -I "$L" --specs "$P/.specs") || fail "28b: a budget WARN must not change the exit code: $out"
+for w in "WARN steering steering/big.md: 201 lines, budget 200" "WARN steering AGENTS.md: 250 lines, budget 200"; do
+  printf '%s\n' "$out" | grep -qF -- "$w" || fail "28b: lacks '$w': $out"; done
+! printf '%s\n' "$out" | grep -q "ok.md" || fail "28b: a file at the budget must not warn: $out"
+printf '{"steering_max_lines": null}' > "$P/.specs/spec-kit.json"
+out=$(python3 -I "$L" --specs "$P/.specs") || fail "28b: null run: $out"
+! printf '%s\n' "$out" | grep -q "WARN steering" || fail "28b: null turns the check off: $out"
+for bad in '"abc"' '"200"' '[]' '-1' 'true'; do
+  printf '{"steering_max_lines": %s}' "$bad" > "$P/.specs/spec-kit.json"; rc=0
+  out=$(python3 -I "$L" --specs "$P/.specs" 2>&1) || rc=$?
+  [ "$rc" != 0 ] && printf '%s\n' "$out" | grep -qF "steering_max_lines must be a non-negative integer or null, got $bad" || fail "28b: $bad must be rejected (rc=$rc): $out"
+done
 fi; sect_end
 echo "selftest: OK"
