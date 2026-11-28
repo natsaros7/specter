@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
-MODEL = re.compile(r"^claude-[a-z]+-\d+-\d+$")
+MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
 
 
 def die(key, reason):
@@ -26,7 +26,7 @@ def _runner(runners, role):
     if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
         die(f"runners.{role}.cmd", "must be a non-empty list of strings")
     model = r.get("model")
-    if not isinstance(model, str) or not MODEL.match(model):
+    if not isinstance(model, str) or not MODEL.fullmatch(model):
         die(f"runners.{role}.model", "must be a full model id like claude-opus-5-5")
     if r.get("report", "file") != "file":
         die(f"runners.{role}.report", 'must be "file"')
@@ -56,9 +56,14 @@ def load_config(path):
         if not allowed:
             die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
         die("runtime", "container runtime arrives in a later slice")
+    md = raw.get("max_dispatches", 6)
+    if type(md) is not int or not 1 <= md <= 6:
+        die("max_dispatches", "must be an integer from 1 to 6")
+    image = raw.get("gate_image", "python:3.12")
+    if not isinstance(image, str) or not image:
+        die("gate_image", "must be a non-empty string")
     return {"runtime": runtime, "container_allowed": allowed, "timeout_s": t,
-            "max_dispatches": raw.get("max_dispatches", 6), "runners": runners,
-            "gate_image": raw.get("gate_image", "python:3.12")}
+            "max_dispatches": md, "runners": runners, "gate_image": image}
 
 
 class Journal:
@@ -68,7 +73,7 @@ class Journal:
         self.path = d / f"{run_id}.jsonl"
 
     def write(self, event, **fields):
-        rec = {"ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "event": event, **fields}
+        rec = {**fields, "ts": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "event": event}  # ts and event win
         with open(self.path, "a") as f:
             f.write(json.dumps(rec) + "\n")
             f.flush()

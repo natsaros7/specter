@@ -7,4 +7,4 @@ Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.s
 `~/.specter-run/STOP` halts the run before the next dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
 `plan` and `task` are stubs until the next tasks of slice 1 land.
 
-Selftest (gate G6): `sh orchestrator/selftest.sh`; `SELFTEST_ONLY=o1` runs one section.
+Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
