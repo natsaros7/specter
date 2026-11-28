@@ -7,7 +7,10 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
+import tempfile
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -86,6 +89,47 @@ class Journal:
             f.write(json.dumps(rec) + "\n")
             f.flush()
             os.fsync(f.fileno())
+
+
+ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
+
+
+def _killpg(pgid, sig):
+    try:
+        os.killpg(pgid, sig)
+    except ProcessLookupError:
+        pass
+
+
+def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
+    """Run one agent: allowlisted env, prompt on stdin, own process group, SIGTERM then SIGKILL after timeout_s."""
+    tmp = tempfile.mkdtemp(prefix="specter-run-")
+    env = {k: os.environ[k] for k in ENV_ALLOW + tuple(runner.get("env_pass", [])) if k in os.environ}
+    env.update(PYTHONDONTWRITEBYTECODE="1", TMPDIR=tmp)
+    report = Path(report)
+    t0, timed_out = time.monotonic(), False
+    try:
+        with open(prompt) as pin, open(f"{report}.stdout", "w") as out, open(f"{report}.stderr", "w") as err:
+            proc = subprocess.Popen(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
+            pgid = proc.pid  # session leader: pgid == pid
+            journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s)
+            try:
+                proc.wait(timeout=timeout_s)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                _killpg(pgid, signal.SIGTERM)
+                try:
+                    proc.wait(timeout=grace_s)
+                except subprocess.TimeoutExpired:
+                    pass
+            _killpg(pgid, signal.SIGKILL)  # also reaps stragglers that ignored SIGTERM or outlived the leader
+            proc.wait()
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    res = {"rc": proc.returncode, "seconds": round(time.monotonic() - t0, 2), "pid": proc.pid,
+           "timed_out": timed_out, "report_exists": report.is_file()}
+    journal.write("dispatched", role=role, **res)
+    return res
 
 
 def stop_requested(root=STATE):

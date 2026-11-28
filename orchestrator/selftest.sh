@@ -123,5 +123,43 @@ rc=0; out=$(cd "$R/ok" && run --config "$C" plan nope 2>&1) || rc=$?
 rc=0; out=$(cd "$R/ok" && run --config "$C" plan ../x 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "feature" || fail "o2: bad feature name (rc=$rc): $out"
 fi
+if sect o3 "runners: env, timeout, process groups"; then
+F="$O/fakes"; D="$TMP/o3"; mkdir -p "$D/cwd"; echo "REPORT: $D/report.md" > "$D/prompt"
+# drive <fake> <timeout_s> [env_pass]: runs run_role, prints the result dict as JSON
+drive() {
+  (cd "$O" && SECRET_O3=leak PASS_O3=ok python3 -c '
+import json, sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+fake, t, env_pass, d = sys.argv[1], int(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
+runner = {"cmd": ["sh", fake], "model": "claude-sonnet-5-5", "report": "file"}
+if env_pass: runner["env_pass"] = [env_pass]
+print(json.dumps(s.run_role("generator", runner, d / "prompt", d / "cwd", d / "report.md", t, s.Journal("o3", d / "state"), grace_s=0.5)))
+' "$F/$1" "$2" "${3:-}" "$D")
+}
+gone() { ! kill -0 "$1" 2>/dev/null; }
+jget() { printf '%s' "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$2"; }
+res=$(drive edit.sh 5 PASS_O3) || fail "o3: edit.sh"
+[ "$(jget "$res" rc)" = 0 ] && [ "$(jget "$res" report_exists)" = True ] && [ "$(jget "$res" timed_out)" = False ] || fail "o3: edit.sh result: $res"
+[ -f "$D/cwd/edited.txt" ] || fail "o3: edit.sh did not run in cwd"
+grep -qx "PASS_O3=ok" "$D/report.md.env" || fail "o3: env_pass var missing in child"
+grep -q "^SECRET_O3=" "$D/report.md.env" && fail "o3: non-allowlisted var leaked into child"
+grep -qx "PYTHONDONTWRITEBYTECODE=1" "$D/report.md.env" || fail "o3: PYTHONDONTWRITEBYTECODE not set"
+grep -q "^TMPDIR=.\+" "$D/report.md.env" || fail "o3: TMPDIR not set"
+tmpd=$(sed -n 's/^TMPDIR=//p' "$D/report.md.env"); [ ! -e "$tmpd" ] || fail "o3: per-dispatch TMPDIR not cleaned"
+grep -q '"event": "dispatch"' "$D/state/journal/o3.jsonl" && grep -q '"pgid"' "$D/state/journal/o3.jsonl" || fail "o3: pgid not journaled"
+rm -f "$D/report.md"
+res=$(drive fail.sh 5) || fail "o3: fail.sh"
+[ "$(jget "$res" rc)" = 1 ] && [ "$(jget "$res" report_exists)" = False ] || fail "o3: fail.sh result: $res"
+grep -q boom "$D/report.md.stderr" || fail "o3: stderr not captured next to report"
+res=$(drive no-report.sh 5) || fail "o3: no-report.sh"
+[ "$(jget "$res" rc)" = 0 ] && [ "$(jget "$res" report_exists)" = False ] || fail "o3: no-report.sh result: $res"
+res=$(drive hang.sh 1) || fail "o3: hang.sh"
+[ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" || fail "o3: hang.sh must time out and be gone (SIGTERM ignored): $res"
+res=$(drive fork-and-hang.sh 1) || fail "o3: fork-and-hang.sh"
+child=$(cat "$D/report.md.child")
+[ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" && gone "$child" || fail "o3: fork-and-hang.sh: parent and child must be gone: $res child=$child"
+fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"
