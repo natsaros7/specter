@@ -1711,5 +1711,65 @@ printf '{}' > "$S/spec-kit.json"; out=$(tl '' '- [ ] foo: no number') || fail "2
 mkdir -p "$TMP/t27j/.specs/features/f"; printf '{}' > "$TMP/t27j/.specs/spec-kit.json"
 sed 's/<FEAT>/F/g' "$KIT/kit/templates/feature/tasks.md" > "$TMP/t27j/.specs/features/f/tasks.md"
 [ "$(grep -c '^ *- \[ \]' "$TMP/t27j/.specs/features/f/tasks.md")" = 6 ] || fail "27d(j): the template comment adds tasks"
+fi; if sect 28 "sort_diff.py: a change sorts into hot spot, logic and mechanical"; then
+SD="$KIT/kit/scripts/sort_diff.py"; P="$TMP/t28"; mkdir -p "$P/.specs/steering" "$P/api" "$P/src" "$P/img" "$P/docs"
+printf '# Autonomy\n\n## Knowledge\n| Knowledge | Where | Read |\n|---|---|---|\n| Gov | [gov](../../docs/gov.md) | always |\n' > "$P/.specs/steering/autonomy.md"
+printf '{}' > "$P/.specs/spec-kit.json"; printf 'a\n' > "$P/docs/gov.md"
+printf 'syntax = "proto3";\nmessage A {}\n' > "$P/api/order.proto"
+printf 'package s;\nimport a.B;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
+printf 'package s;\nimport a.B;\nclass A {}\n' > "$P/src/A.java"
+printf 'class B {\n  int x;\n}\n' > "$P/src/B.java"
+printf 'class Old {\n  int x;\n}\n' > "$P/src/Old.java"
+printf 'class Moved {\n  int x;\n}\n' > "$P/src/Moved.java"
+printf '<project>\n<version>1.0</version>\n</project>\n' > "$P/pom.xml"
+printf 'class Gone {}\n' > "$P/src/Gone.java"; printf '\0\1' > "$P/img/logo.png"
+printf 'class W {\n  int x;\n}\n' > "$P/src/with space.java"; printf 'class S {\n  int x;\n}\n' > "$P/src/Service.java"
+printf 'class M {}\n' > "$P/src/Mode.java"
+gitq -C "$P" init; gitq -C "$P" add .; gitq -C "$P" commit -m base; gitq -C "$P" checkout -b feat
+printf 'syntax = "proto3";\nmessage A {}\nmessage B {}\nmessage C {}\nmessage D {}\n' > "$P/api/order.proto"
+printf 'package s;\nimport a.C;\nclass SecurityConfig {}\n' > "$P/src/SecurityConfig.java"
+printf 'package s;\nimport a.C;\nimport a.D;\nclass A {}\n' > "$P/src/A.java"
+printf 'class B {\n    int x;\n}\n' > "$P/src/B.java"
+gitq -C "$P" mv src/Old.java src/New.java; gitq -C "$P" mv src/Moved.java src/Moved2.java
+printf 'class Moved {\n  int y;\n}\n' > "$P/src/Moved2.java"
+printf '<project>\n<version>1.1</version>\n</project>\n' > "$P/pom.xml"
+git -C "$P" rm -q src/Gone.java; printf '\0\2\3' > "$P/img/logo.png"
+printf 'class W {\n  int z;\n}\n' > "$P/src/with space.java"; printf 'class S {\n  int y;\n}\n' > "$P/src/Service.java"
+printf 'b\n' > "$P/docs/gov.md"; chmod +x "$P/src/Mode.java"
+gitq -C "$P" add -A; gitq -C "$P" commit -m head
+c28() { (cd "$P" && python3 -I "$SD" --specs "$P/.specs" "$@"); }
+c28 --range main...HEAD --json > "$TMP/t28.json" || fail "28: --json run"
+f28() { python3 -I -c 'import json,sys; r=[x for x in json.load(open(sys.argv[1]))["files"] if x["path"]==sys.argv[2]]; print(*[r[0][k] for k in sys.argv[3:]], sep="|") if r else print("MISSING")' "$TMP/t28.json" "$@"; }
+t28() { [ "$(f28 "$1" class reason)" = "$2|$3" ] || fail "28($1): want $2|$3, got $(f28 "$1" class reason)"; }
+t28 api/order.proto hot "hot glob *.proto"
+t28 src/SecurityConfig.java hot "hot glob *Security*"
+t28 docs/gov.md hot "guarded path"
+t28 src/A.java mechanical "imports only"
+t28 src/B.java mechanical "whitespace only"
+t28 src/New.java mechanical "pure rename"
+t28 src/Moved2.java logic logic
+t28 pom.xml mechanical "version bump"
+t28 src/Gone.java logic deleted
+t28 img/logo.png logic binary
+[ "$(f28 img/logo.png added)" = "None" ] || fail "28: a binary file has line counts"
+t28 "src/with space.java" logic logic
+t28 src/Service.java logic logic
+t28 src/Mode.java logic logic
+c28 --range main...HEAD > "$TMP/t28.out" || fail "28: plain run"
+for h in "### Where to look" "Hot spots, read these (" "Logic (" "Mechanical, folded (" '- `src/with space.java`'; do grep -qF -- "$h" "$TMP/t28.out" || fail "28: block lacks '$h': $(cat "$TMP/t28.out")"; done
+grep -qF -- '- `api/order.proto` lines 3-5 (+3 -0): hot glob *.proto' "$TMP/t28.out" || fail "28: hot spot lacks its changed lines: $(cat "$TMP/t28.out")"
+rc=0; c28 --range nosuch...HEAD >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "28: bad range exit $rc, want 2"
+rc=0; c28 --range main..HEAD >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "28: two-dot range exit $rc, want 2"
+# config is read at the base: the change under review cannot declare itself generated; hot_globs replaces the defaults
+G="$TMP/t28g"; mkdir -p "$G/.specs" "$G/gen" "$G/api"
+printf '{"generated_globs": ["gen/*"], "hot_globs": ["nothing"]}' > "$G/.specs/spec-kit.json"
+printf 'class X {}\n' > "$G/gen/X.java"; printf 'message A {}\n' > "$G/api/o.proto"; printf 'class Y {}\n' > "$G/Y.java"
+gitq -C "$G" init; gitq -C "$G" add .; gitq -C "$G" commit -m base; gitq -C "$G" checkout -b feat
+printf 'class X { int a; }\n' > "$G/gen/X.java"; printf 'message A { int a = 1; }\n' > "$G/api/o.proto"; printf 'class Y { int a; }\n' > "$G/Y.java"
+printf '{"generated_globs": ["*"]}' > "$G/.specs/spec-kit.json"; gitq -C "$G" add -A; gitq -C "$G" commit -m head
+(cd "$G" && python3 -I "$SD" --specs "$G/.specs" --range main...HEAD --json) > "$TMP/t28.json" || fail "28: config run"
+t28 gen/X.java mechanical "generated gen/*"
+t28 api/o.proto logic logic
+t28 Y.java logic logic
 fi; sect_end
 echo "selftest: OK"
