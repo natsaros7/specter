@@ -60,7 +60,7 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
 
 - **Input:** E2's correct fix (the output of an E2 run in its sandbox) plus one planted defect at a time. The five
   patches are in [`planted/`](planted/); each starts with a `# planted:` line naming its defect, and each is written
-  against the current acme-shop tree, so apply it from the repo root. They are never applied in specter's own tree.
+  against the current acme-shop tree, so apply it from the specter root, or with `-p3` from a sandbox root. They are never applied in specter's own tree.
 
 | Patch | Defect class |
 |---|---|

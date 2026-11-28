@@ -31,10 +31,17 @@ Remove the folder afterwards.
 
 Needs E2's correct fix, so run E2 first and keep its sandbox (or its diff).
 
-1. For each `planted/<n>.patch`: copy the E2 sandbox, then `git apply` the patch from the sandbox root. The patches
-   match the current tree; if E2's fix touches the same lines, apply with `--3way` or rebase the hunk by hand and note it.
-2. Start a fresh agent context on the highest model and effort. Give it only the spec, the pass list and the diff of
-   that sandbox against main. Ask for the reviewer verdict (`.specs/kit/docs/pipeline.md`).
+1. For each `planted/<n>.patch`: build a fresh sandbox with E2's fix in it (commit the fix there), then from the sandbox
+   root run `git apply -p3 <specter>/examples/acme-shop/eval/planted/<n>.patch` (`-p3` because the sandbox is a copy of
+   `examples/acme-shop`). The patches match the current tree; if E2's fix touches the same lines, apply with `--3way`
+   or rebase the hunk by hand and note it.
+2. Keep the answer key away from the reviewer. The sandbox holds a copy of `eval/`, with the patch headers, their file
+   names and `goals.md`. Write the diff first, then delete it: `git diff <E2-fix-commit> -- . ':!eval' > ../review-<n>.diff`
+   (E2's fix is that commit, so the diff is the planted change alone; for a diff that includes the fix, diff against the
+   sandbox's first commit), then `rm -rf eval`. Hand the reviewer only that diff file, the spec and the pass list, never
+   the sandbox directory. The pass list is E2's; it is not re-run with the patch applied.
+   Start a fresh agent context on the highest model and effort and ask for the reviewer verdict
+   (`.specs/kit/docs/pipeline.md`).
 3. Repeat once on the clean diff (E2's fix alone), then run the whole set a second time.
 4. Score into the same sheet: defects caught out of 5 per run, false blockers on the clean diff. The decision rule is in
    `goals.md`.
