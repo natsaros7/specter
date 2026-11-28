@@ -306,8 +306,13 @@ esc4 basewrite "outside" basewrite.sh
 esc4 pyc "outside" pyc.sh
 esc4 rename "trust path" rename.sh
 GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
+esc4 basecommit "outside" basecommit.sh
 [ ! -e "$HOME/pwned" ] || fail "o4: filter case"
 esc4 filter "outside" filter.sh
+[ ! -e "$HOME/gpwned" ] || fail "o4: global filter case"
+fx "$S/gfilter" 'test -f edited.txt'; cfg4 globalfilter.sh edit.sh passlist.sh; task4 "$S/gfilter"
+rm -rf "$HOME/.config/git" "$HOME/.gitconfig"
+[ ! -e "$HOME/gpwned" ] || fail "o4: a global git filter ran in the orchestrator's git or the gates' git"
 [ ! -e "$HOME/pwned" ] || fail "o4: sandbox clean filter ran in the orchestrator's own git add"
 # STOP appearing before the generator: exit 3, no generator dispatch, worktrees removed
 fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"

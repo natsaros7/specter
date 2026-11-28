@@ -156,8 +156,11 @@ def stop_requested(root=STATE):
 SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
 
 
+NOCONF = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # global and system config can define filters too
+
+
 def _git(repo, *args):
-    return subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, text=True)
+    return subprocess.run(["git", *SAFE, "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, **NOCONF})
 
 
 def _show(repo, path):
@@ -318,6 +321,8 @@ class TaskRun:
     def gitstate(self):
         """Hash of what the shared repository runs or trusts besides refs: config, hooks, info/, per-worktree config."""
         r = _git(self.sandbox, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if r.returncode or not r.stdout.strip():
+            raise Halt(1, f"cannot locate the git common dir: {r.stderr.strip()}")
         common, h = Path(r.stdout.strip()), hashlib.sha256()
         files = [common / "config", *sorted((common / "hooks").rglob("*")), *sorted((common / "info").rglob("*")),
                  *sorted((common / "worktrees").glob("*/config*"))]
@@ -330,7 +335,8 @@ class TaskRun:
         """What must not change under the worker, read git state first: a changed config could make the next git call run code."""
         state = self.gitstate()
         run = lambda repo, *a: _git(repo, *a).stdout
-        return {"gitdir": state, "head": run(self.task_wt, "rev-parse", "HEAD").strip(), "refs": run(self.sandbox, "for-each-ref"),
+        return {"gitdir": state, "head": run(self.task_wt, "rev-parse", "HEAD").strip(),
+                "base_head": run(self.base_wt, "rev-parse", "HEAD").strip(), "refs": run(self.sandbox, "for-each-ref"),
                 "sandbox": run(self.sandbox, "status", "--porcelain", "--ignored"),
                 "base": run(self.base_wt, "status", "--porcelain", "--ignored"),
                 "work": sorted(p.name for p in self.work.iterdir()), "task": run(self.task_wt, "status", "--porcelain")}
@@ -343,6 +349,8 @@ class TaskRun:
         if now["head"] != self.head:
             raise Halt(1, f"worker committed or moved HEAD ({who})")
         want = {**self.inv, "base": ""}
+        if now["base_head"] != self.base:  # a commit on the base's detached HEAD makes no ref and leaves status clean
+            raise Halt(1, f"worker changed something outside its worktree ({who}: base HEAD)")
         bad = [k for k in ("gitdir", "refs", "sandbox", "base", "work") if now[k] != want[k]]
         if bad:
             raise Halt(1, f"worker changed something outside its worktree ({who}: {', '.join(bad)})")
@@ -421,12 +429,14 @@ class TaskRun:
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         files = [f for f in self.changed(self.base) if f != self.passlist]
         env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
         stdin = json.dumps({"files": files, "rel": rel, "extra": GUARD_EXTRA, "profile": profile.stdout if profile.returncode == 0 else ""})
         try:  # the base's own program (the same globs the tier label uses) in an isolated child: it can exit or crash freely
             r = subprocess.run([sys.executable, "-I", "-B", "-c", TIERS_CHILD, str(scripts)], input=stdin, capture_output=True, text=True,
                                cwd=scripts, env=env, timeout=60)
             hits = json.loads(r.stdout) if r.returncode == 0 else None
+            if hits is not None and not (isinstance(hits, list) and all(isinstance(h, str) for h in hits)):
+                hits = None
         except (OSError, ValueError, subprocess.TimeoutExpired) as e:
             r, hits = None, None
             self.journal.write("trust_check_error", error=str(e))
@@ -440,7 +450,7 @@ class TaskRun:
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
         env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"
+        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
         # gates.py runs the table at the base (trusted) against the task worktree; shortcut: no timeout, as gates.py has none
         cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
                "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
