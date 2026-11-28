@@ -18,9 +18,12 @@ Classes, in precedence order: hot spot, then logic, then mechanical. Mechanical 
 import-only or whitespace-only change, a build-file version bump, a generated-path glob, or a named recipe the script
 re-runs to the same result. Anything else is logic.
 
+`shortcut: per-file, not per-hunk; a file with one logic hunk is all logic. Per-hunk when mechanical files with a stray
+logic line start hiding real changes in the eval reports.`
+
 ## Tests
 
-- Section 28: rename with edits is logic; import-only change to a security class is a hot spot; deleted source file
+- Section 28: hot-spot line ranges printed (`+added -removed` counts); rename with edits is logic; import-only change to a security class is a hot spot; deleted source file
   and binary file are logic; path with spaces; bad argument and git failure exit 2.
 - Section 28b: 201-line steering file warns, 200 does not, root `AGENTS.md` of 250 warns, null turns it off.
 - E6: five patches apply cleanly; the catch rate itself is a measurement, run by hand.

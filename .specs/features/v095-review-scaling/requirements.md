@@ -31,9 +31,13 @@ that I read little and miss no security-relevant change.
 - A file it cannot prove mechanical SHALL be logic (fail closed). A rename with edits, a deleted source file and a
   binary file are logic; a path the risk tier guards, or a security, auth, crypto, migration or contract path, is a hot
   spot even when its change looks mechanical.
-- The sort SHALL only raise checking: it never lowers a tier and never feeds `tiers.py` caps. A bad argument, an
-  unreadable profile or a git failure exits 2.
-- Acceptance: selftest section 28 covers each case above and a path with spaces.
+- The sort SHALL never lower a tier and never feed `tiers.py` caps. A bad argument, an unreadable profile or a git
+  failure exits 2. In this release it only informs the reader: nothing consumes it to block a merge.
+- Classification is per file: a file with any non-mechanical hunk is logic (fail closed).
+- For each hot-spot file the block SHALL print the head-side changed line ranges, e.g. `api/order.proto` lines 12-15,
+  40 (+4 -1).
+- Acceptance: selftest section 28 covers each case above, a path with spaces, and the printed line ranges of a hot
+  spot.
 
 ### [REQ-V095-02] PR blocks
 
@@ -66,4 +70,7 @@ that I read little and miss no security-relevant change.
 ## Out of scope
 
 The PR size cap and the planner split (run configuration of the orchestrator, a later plan), skim calibration
-(by hand, in eval reports), `ready.py` enforcement of the new blocks, and the orchestrator itself (v090 slice 1).
+(by hand, in eval reports), `ready.py` enforcement of the new blocks, and the orchestrator itself (v090 slice 1). The two effects that make the sort raise checking, a hot spot in a `none`
+PR blocking auto-merge (it waits as `spot`) and a `security` category in the reviewer's verdict table that escalates to
+the maintainer, land with `ready.py` and the orchestrator. Until then factory PRs never auto-merge, because the
+reviewer is Claude only.
