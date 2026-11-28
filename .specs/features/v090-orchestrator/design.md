@@ -59,7 +59,7 @@ review loop defines, and the gate verdict comes from `gates.py`.
 |---|---|---|
 | `cmd` | the agent's headless mode (`claude -p …`, `codex exec …`), as a list, never through a shell | starting the role |
 | `model` | a full model id, never an alias (model-routing rule 5) | the `### Review` block and the family check |
-| `family` | defaults to the first `-` token of `model`, as `ready.py` reads it | refusing a reviewer in the implementer's family |
+| `family` | defaults to the first `-` token of `model`, as `ready.py` reads it | recorded for the report; the refusal is on an equal `model` id, and a different family is preferred, not required |
 | `report` | how the runner returns: the file the prompt names | reading the result |
 
 The exact headless flags of each CLI (non-interactive mode, permission settings, how a run reports tokens) are UNKNOWN
@@ -93,7 +93,7 @@ flowchart LR
   GT -- red, round 2 --> PL[Planner]
   PL --> K
   GT -- green --> T[tiers.py, trusted copy]
-  T --> R[Reviewer, other family,<br/>rules at base]
+  T --> R[Reviewer, other model,<br/>rules at base]
   R -- blockers, round 1 --> G1
   R -- blockers, round 2 --> PL
   R -- clean --> RD[ready.py --range]
@@ -120,12 +120,13 @@ Per task:
    `shortcut: the orchestrator keeps its own list, mirroring the guarded paths of tiers.py (profile, installed kit,
    Knowledge targets, agent files) plus the Gates table and lessons.md; tiers.py --json names only the strictest file
    (set_by), so ask the kit for a per-file guarded flag if the two lists ever drift.`
-5. **Gate.** `gates.py` inside the gate container the run configuration names (for acme-shop the JDK 21 image G5
-   uses), on a copy of the worktree, as `tests/gates.sh --docker` does; no secrets passed, network off unless the run
+5. **Gate.** `gates.py` on the host by default; when the recorded policy flag selects the container, inside the gate
+   container the run configuration names (for acme-shop the JDK 21 image G5 uses), on a copy of the worktree, as
+   `tests/gates.sh --docker` does; no secrets passed, network off unless the run
    configuration allows it for a gate that needs it (G5 fills a Maven cache on its first run). Output to a `mktemp`
    file; read the exit code. Red: a fix round (step 8). No image named: it runs on the host and the journal says so.
 6. **Label.** `tiers.py --specs .specs --range <base sha>...<head sha>` from the trusted base worktree.
-7. **Review.** A reviewer runner whose family differs from the implementer's, in a fresh process, in a detached
+7. **Review.** A reviewer runner whose model id differs from the implementer's (a different family is preferred, not required), in a fresh process, in a detached
    worktree of the head, with the rules read by `git show <base>:…` as review-loop step 3 says, at the tier the label
    gives. After it exits, `git status` in its worktree must be clean (a reviewer does not edit code); otherwise the
    review is void and the task escalates. The verdict table goes into `### Review`; complete blockers start a fix round;
@@ -185,7 +186,7 @@ not in each task PR, because parallel PRs that tick adjacent lines of `tasks.md`
 | No polling loops | the orchestrator never sleeps in a loop: it exits and is started again by a human (or, later, by a platform event) |
 | Gate output to a file, read the rc | step 5 above |
 | Landing by cherry-pick, count task lines | replaced: each task lands as its own PR; the tick PR is generated, so no task line can drop |
-| Gates once on the tip | preflight of each invocation, once per new tip sha (cached in the journal), in the container |
+| Gates once on the tip | preflight of each invocation, once per new tip sha (cached in the journal), on the host (in the container when the policy flag is on) |
 | Stop leftovers; kill by PID | the journal records each child PID; preflight kills recorded PIDs still alive from a dead run; never by pattern |
 
 ### Resume
@@ -231,7 +232,7 @@ neither runs nor configures.
 | Who | Holds | Cannot |
 |---|---|---|
 | Agent processes | the model vendor's credential their CLI needs, nothing else | reach the platform, push, read the orchestrator's token |
-| The gate container | nothing: no env passed, network off unless the run configuration allows it | read a secret; reach the network when not allowed |
+| The gate container (when the policy flag is on) | nothing: no env passed, network off unless the run configuration allows it | read a secret; reach the network when not allowed |
 | The orchestrator | one platform identity of its own (decision O4): contents write limited by a ruleset to `orch/*`, issues and PR write | push to the default branch, create tags or `refs/replace/`, merge, change settings (platform-enforced); approve (its code has no approve call, and it is the author of every PR it opens, which the platform refuses to let it approve) |
 | The approver of Human `none` | unchanged: the App of review-loop step 5 | is never configured or read by the orchestrator |
 
@@ -252,7 +253,7 @@ comments (checked by author). This is research guardrail E8 applied to the orche
 | Limit | Default (run configuration) | Why |
 |---|---|---|
 | Agents at once | 1 in slice 1, at most 3 later | parallel.md; scanners on the corporate laptop slow every process |
-| Gate containers at once | 1, `--memory 2g` | as `tests/gates.sh --docker` |
+| Gate containers at once (when the policy flag is on) | 1, `--memory 2g` | as `tests/gates.sh --docker` |
 | Wall clock per dispatch | 45 minutes | a stuck agent must not hold a slot for hours |
 | Dispatches per task | 6 (generator, its retry, the planner, up to 3 reviews) | the fix-round cap, plus a review after each round |
 | Dispatches and tokens per run | set per run; tokens only where the runner reports them | budget; a runner that reports nothing counts dispatches only |
@@ -303,7 +304,7 @@ orchestrator back one stage, and the fix ships with a selftest row that would ha
 | Option | Pros | Cons | Ops impact |
 |---|---|---|---|
 | A. Keep it a playbook (today) | No code; the human sees everything | The human is the scheduler; the lessons show the slips repeat; does not scale past one lead | Monitoring is the human's attention; nothing to roll back |
-| B. Adopt an agent framework (Composio Agent Orchestrator, Kiro Crew, OpenHands; an agent SDK) | The issue → worktree → PR → CI-fix loop exists; less code to write | None of them knows the trust layer's rules (rules at base, round cap, other-family reviewer, trusted kit copy), so they would be re-encoded as configuration or patches; a new dependency against "stdlib only"; young projects (Kiro Crew 0.1.x); an agent SDK ties the loop to one vendor | Another system to monitor and upgrade; debugging spans their code and ours; rollback is uninstalling it |
+| B. Adopt an agent framework (Composio Agent Orchestrator, Kiro Crew, OpenHands; an agent SDK) | The issue → worktree → PR → CI-fix loop exists; less code to write | None of them knows the trust layer's rules (rules at base, round cap, a reviewer of another model, trusted kit copy; the family rule was amended 2026-11-29, decision 6), so they would be re-encoded as configuration or patches; a new dependency against "stdlib only"; young projects (Kiro Crew 0.1.x); an agent SDK ties the loop to one vendor | Another system to monitor and upgrade; debugging spans their code and ours; rollback is uninstalling it |
 | C. CI-driven (GitHub Actions with Claude Code Action or gh-aw) | Platform permissions and safe outputs; logs per run; no laptop needed | Needs Nikos's OK for Actions (local-first CI); GitHub-only; secrets and agent runs in CI widen the attack surface the guardrails warn about; slow to debug | CI minutes and agent cost per event; rollback is disabling the workflow. Kept as a later trigger for the same CLI (O6) |
 | **D. Thin reconciler CLI on top of the kit (recommended)** | Reuses every kit verdict as a program; agent-neutral by configuration; no daemon, so no polling and resume for free; same code runs from a terminal now and from CI later; stdlib only | We own the code (an estimated 600 to 1,000 lines of Python plus a selftest for slices 1 to 3); each CLI's headless flags drift and must be probed | The journal and the plan comment are the monitoring; the journal and PR blocks the debugging; rollback is not running it, since it never holds merge rights |
 | E. Long-running service (a daemon, Temporal) | Durable workflows, retries, scale | Infrastructure for a solo maintainer; a daemon tempts polling; no measured bottleneck (the research: "only after a measured bottleneck") | A service to keep alive and secure |
@@ -348,7 +349,7 @@ Answered 2026-11-29: see Decisions rows 9 to 16.
 | O7 | Rollout thresholds | the numbers in the stage table, or others | **The table's numbers**, revisited after the first eval report |
 | O8 | Order against other work | (a) #35's first three goals and a hand-run baseline first, then slice 1; (b) slice 1 first | **(a).** Slice 1 is measured on #35. The stage-4 live recipe test is not a prerequisite for R0 to R2, which never use `none` |
 
-## First slice (after approval)
+## First slice
 
 Offline, one task at a time, no platform calls. It proves the loop, the round counting and the fail-closed paths on
 real code before the orchestrator gets any credential.

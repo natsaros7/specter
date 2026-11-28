@@ -24,7 +24,7 @@ orchestrator or merge bot in the kit; the platform merges" ([README](../../../RE
 `### Gates`, `### Review`, `### Risk tier` and `### Readiness` blocks, and `--evidence` after the merge. The research
 says to adopt before building and to build only the last layer ([research](../../../docs/research/2026-11-21-software-factories.md),
 "Orchestrators to adopt rather than build" and E10). Issue #35 (acme-shop as the evaluation set) is the test bed it
-names for this proposal.
+names.
 
 This file states what the orchestrator must do and must never do. [design.md](design.md) answers how, with the
 alternatives and the decisions left to the maintainer.
@@ -68,7 +68,7 @@ the trust layer already requires.
 - For one task it SHALL: create a worktree at the base sha and check `git rev-parse HEAD` equals it; dispatch the
   generator; freeze the diff to a patch file; run `gates.py` itself and read the exit code (never the worker's report);
   label the frozen diff with `tiers.py` from the trusted copy; dispatch a reviewer in a fresh process, from a runner
-  whose model family differs from the implementer's, with the rules read at the base; parse the verdict table.
+  whose model id differs from the implementer's (a different family is preferred, not required), with the rules read at the base; parse the verdict table.
 - A red gate or a complete blocker SHALL start a fix round: round 1 the generator with the full output, round 2 the
   planner with the spec, the diff and both outputs. After round 2 with a red gate or a complete blocker, the task SHALL
   escalate and no agent SHALL retry it until a human acts. The cap is 2, as [review-loop.md](../../../kit/docs/review-loop.md)
@@ -76,7 +76,7 @@ the trust layer already requires.
 - The orchestrator SHALL write `rounds:` from its own count, not from an agent's claim. Advisories SHALL become
   follow-up issues (or `tasks.md` follow-ups offline) and never block.
 - Acceptance: with fake runners, a gate red once then green gives `rounds: 1`; red three times gives an escalation after
-  the planner round and no third dispatch; a reviewer configured in the implementer's family is refused before dispatch.
+  the planner round and no third dispatch; a reviewer configured with the implementer's model id is refused before dispatch.
 
 ### [REQ-V090-04] Outputs a human can read and the trust layer can check
 
@@ -120,7 +120,7 @@ the trust layer already requires.
 
 - Credentials: agent processes SHALL get no platform token. The orchestrator's own token SHALL push only to `orch/*`
   branches and write issues and PRs; it SHALL have no merge, admin, tag or `refs/replace/` right, and pushing to the
-  default branch SHALL be refused by the platform, not only by the orchestrator. Gates SHALL run in a container with no
+  default branch SHALL be refused by the platform, not only by the orchestrator. Gates SHALL run on the host by default; when the recorded policy flag selects the container, in one with no
   secrets, and with no network unless the run configuration allows it for a gate that needs it.
 - Untrusted text: it SHALL build every prompt from the spec at the base sha and its own templates. Issue and PR text
   SHALL be read only for structured markers written by its own identity or labels set by a maintainer.
@@ -157,7 +157,6 @@ the trust layer already requires.
 - Any change to the kit's scripts or playbooks. Where a later slice needs one (an optional `Touches:` line in the
   design template), it is a separate kit change, human-approved.
 
-## Open decisions
+## Decisions
 
-The decisions are listed in [design.md](design.md) "Open decisions for the maintainer", each with a recommendation.
-Task 1 of [tasks.md](tasks.md) is the decision gate: nothing is built before it is ticked.
+Answered 2026-11-29, see [design.md](design.md) Decisions rows 9 to 16. Task 1 of [tasks.md](tasks.md) is ticked.
