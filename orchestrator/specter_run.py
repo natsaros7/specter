@@ -16,6 +16,7 @@ from pathlib import Path
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
 MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
+ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
 FEATURE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # shortcut: own task-line and Status parsing (spec_lint's is not importable from an installed repo without path
 # guessing), so a change to the kit's grammar must be mirrored here; upgrade when the kit exposes a parser module
@@ -41,7 +42,10 @@ def _runner(runners, role):
         die(f"runners.{role}.model", "must be a full model id like claude-opus-5-5")
     if r.get("report", "file") != "file":
         die(f"runners.{role}.report", 'must be "file"')
-    return {"cmd": cmd, "model": model, "report": "file"}
+    env_pass = r.get("env_pass", [])
+    if not isinstance(env_pass, list) or not all(isinstance(n, str) and ENV_NAME.fullmatch(n) for n in env_pass):
+        die(f"runners.{role}.env_pass", "must be a list of environment variable names like API_KEY")
+    return {"cmd": cmd, "model": model, "report": "file", "env_pass": env_pass}
 
 
 def load_config(path):
@@ -94,6 +98,10 @@ class Journal:
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
 
 
+def _term_to_exit():
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))  # so a polite kill unwinds through run_role's finally
+
+
 def _killpg(pgid, sig):
     try:
         os.killpg(pgid, sig)
@@ -101,29 +109,37 @@ def _killpg(pgid, sig):
         pass
 
 
+# shortcut: kill by pgid only; a descendant that calls setsid escapes, upgrade to a cgroup/container runtime in a later slice
 def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
     """Run one agent: allowlisted env, prompt on stdin, own process group, SIGTERM then SIGKILL after timeout_s."""
     tmp = tempfile.mkdtemp(prefix="specter-run-")
     env = {k: os.environ[k] for k in ENV_ALLOW + tuple(runner.get("env_pass", [])) if k in os.environ}
     env.update(PYTHONDONTWRITEBYTECODE="1", TMPDIR=tmp)
     report = Path(report)
-    t0, timed_out = time.monotonic(), False
+    t0, timed_out, pgid = time.monotonic(), False, None
     try:
-        with open(prompt) as pin, open(f"{report}.stdout", "w") as out, open(f"{report}.stderr", "w") as err:
-            proc = subprocess.Popen(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
-            pgid = proc.pid  # session leader: pgid == pid
-            journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s)
-            try:
-                proc.wait(timeout=timeout_s)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                _killpg(pgid, signal.SIGTERM)
+        try:
+            with open(prompt) as pin, open(f"{report}.stdout", "w") as out, open(f"{report}.stderr", "w") as err:
+                proc = subprocess.Popen(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
+                pgid = proc.pid  # session leader: pgid == pid
+                journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s)
                 try:
-                    proc.wait(timeout=grace_s)
+                    proc.wait(timeout=timeout_s)
                 except subprocess.TimeoutExpired:
-                    pass
-            _killpg(pgid, signal.SIGKILL)  # also reaps stragglers that ignored SIGTERM or outlived the leader
-            proc.wait()
+                    timed_out = True
+                    _killpg(pgid, signal.SIGTERM)
+                    try:
+                        proc.wait(timeout=grace_s)
+                    except subprocess.TimeoutExpired:
+                        pass
+        except OSError as e:
+            if pgid is None:
+                journal.write("dispatch_failed", role=role, reason=str(e))
+            raise
+        finally:
+            if pgid:  # also on KeyboardInterrupt, SystemExit or a journal error: never leave the agent running
+                _killpg(pgid, signal.SIGKILL)  # reaps stragglers that ignored SIGTERM or outlived the leader
+                proc.wait()
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     res = {"rc": proc.returncode, "seconds": round(time.monotonic() - t0, 2), "pid": proc.pid,
@@ -259,6 +275,7 @@ def main(argv=None):
     t.add_argument("n", type=int)
     t.add_argument("--sandbox", type=Path, required=True)
     args = p.parse_args(argv)
+    _term_to_exit()
     load_config(args.config)
     if args.cmd == "plan":
         return plan(Path.cwd(), args.feature)

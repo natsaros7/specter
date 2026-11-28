@@ -34,6 +34,10 @@ bad runners.reviewer 'del c["runners"]["reviewer"]'
 bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]=[]'
 bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]="claude -p"'
 bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]=["claude", 1]'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]="API_KEY"'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=["lower"]'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=["A B"]'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=[1]'
 bad runners.planner.model 'c["runners"]["planner"]["model"]="opus"'
 bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-5"'
 bad runners.reviewer.model 'c["runners"]["reviewer"]["model"]=c["runners"]["generator"]["model"]'
@@ -189,9 +193,39 @@ res=$(drive no-report.sh 5) || fail "o3: no-report.sh"
 [ "$(jget "$res" rc)" = 0 ] && [ "$(jget "$res" report_exists)" = False ] || fail "o3: no-report.sh result: $res"
 res=$(drive hang.sh 1) || fail "o3: hang.sh"
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" || fail "o3: hang.sh must time out and be gone (SIGTERM ignored): $res"
-res=$(drive fork-and-hang.sh 1) || fail "o3: fork-and-hang.sh"
+res=$(drive fork-and-hang.sh 2) || fail "o3: fork-and-hang.sh"
 child=$(cat "$D/report.md.child")
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" && gone "$child" || fail "o3: fork-and-hang.sh: parent and child must be gone: $res child=$child"
+# an interrupted or terminated orchestrator must not leave the agent alive in its own session
+for sig in INT TERM; do
+  rm -f "$D/report.md.child" "$D/state/journal/o3.jsonl"
+  (cd "$O"; python3 -c '
+import signal, sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+signal.signal(signal.SIGINT, signal.default_int_handler)  # a backgrounded sh starts python with SIGINT ignored
+s._term_to_exit()
+d = Path(sys.argv[1])
+s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3", d / "state"), grace_s=0.5)
+' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1 & echo $! > "$D/driver.pid")
+  i=0; while { [ ! -s "$D/report.md.child" ] || [ ! -s "$D/state/journal/o3.jsonl" ]; } && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  [ -s "$D/report.md.child" ] || fail "o3: $sig: fork-and-hang never started"
+  child=$(cat "$D/report.md.child"); lead=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["pid"])' "$D/state/journal/o3.jsonl")
+  kill -$sig "$(cat "$D/driver.pid")"; i=0
+  while { ! gone "$child" || ! gone "$lead"; } && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  gone "$child" && gone "$lead" || { kill -9 "$child" "$lead" 2>/dev/null; fail "o3: SIG$sig left the agent alive (leader $lead, child $child)"; }
+done
+# a runner that cannot start is journaled as dispatch_failed and the error propagates
+rc=0; (cd "$O" && python3 -c '
+import sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+d = Path(sys.argv[1])
+s.run_role("generator", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 5, s.Journal("o3f", d / "state"))
+' "$D" >/dev/null 2>&1) || rc=$?
+[ "$rc" != 0 ] && grep -q '"event": "dispatch_failed"' "$D/state/journal/o3f.jsonl" && grep -q '"reason"' "$D/state/journal/o3f.jsonl" || fail "o3: nonexistent cmd wanted a raise and a dispatch_failed journal line (rc=$rc)"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"

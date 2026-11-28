@@ -10,4 +10,7 @@ Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.s
 Fake runners in `fakes/` are POSIX sh: they read the prompt on stdin and take the report path from its
 `REPORT: <path>` line. Runner stdout/stderr land beside the report as `<report>.stdout` and `<report>.stderr`.
 
+Runners are killed by process group (also when the orchestrator is interrupted); a descendant that calls `setsid`
+escapes, which needs the container runtime of a later slice. `env_pass` lists the variable names a runner may inherit.
+
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
