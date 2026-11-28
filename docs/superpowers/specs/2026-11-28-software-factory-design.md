@@ -173,13 +173,18 @@ v090 slice 3 (batches). *(Builder-check call.)*
 - Obsidian: try it as a viewer.
 - `spot` PRs still wait for the maintainer's merge, read fast through the "Where to look" block; the factory keeps
   working on tasks that don't depend on them. `spot` auto-merge is not on the table.
-- Claude only: no second vendor's CLI. This amends v090 O5: the reviewer is a different Claude model from the
-  implementer (for example Opus reviews Sonnet's work), in a fresh process. Because `ready.py` requires another model
-  family for Human `none`, factory PRs never auto-merge; every factory PR waits for the maintainer at `spot` or
-  `required`. Section 3's pass list is derived by that other-model reviewer.
-- Still open: whether the factory can have its own GitHub identity (v090 O4). Without one, PRs are opened from the
-  maintainer's account and the platform won't let the maintainer approve them, so merges go through a ruleset that
-  doesn't require an approval for that account, or the identity question is settled first. Settle before v090 slice 2.
+- Claude only: no second vendor (cost, and the employer provides only Claude). This amends v090 O5: the reviewer is
+  Claude in a fresh context on the highest model and effort the account offers (today Opus at max effort), never the
+  implementer's session, with only the spec, the pass list and the diff as input. Fresh context is what fixes
+  self-grading; a second family would add only uncorrelated blind spots, a smaller effect.
+- Auto-merge (Human `none`) stays off for factory PRs while `ready.py` requires another model family. The eval set gets
+  a planted-bug goal class: known defects seeded into otherwise-correct diffs, and the report counts how many the
+  fresh-context reviewer catches. If it catches them reliably, a rule change (the maintainer approves it, as every
+  trust-layer change) lets "fresh context, top model and effort" stand in for "other family" at the `none` tier only.
+  `none` covers trivial diffs, so until then the cost is a few extra merges, not a different workload.
+- The factory gets its own platform identity (v090 O4: yes). GitHub: a GitHub App installed on the target repos, write
+  limited to `orch/*` by a ruleset. Work repos on Gitea: a dedicated bot user with a scoped access token, write on the
+  repo, branch protection on the default branch requiring the maintainer's approval. Setup steps are in the plan.
 
 ## Left to the builder
 
