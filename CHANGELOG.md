@@ -5,6 +5,20 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+Review scaling (v095), on branch `feat/review-scaling`.
+
+### Added
+- `kit/scripts/sort_diff.py`: sorts a change into hot, logic and mechanical files, prints a `### Where to look` block
+  with hot-spot line ranges. Config keys `hot_globs` and `generated_globs` are read at the base; it fails closed.
+- `### Behaviour` and `### Where to look` PR blocks in the kit docs and templates. `ready.py` does not require them yet.
+- `spec_lint.py` WARN `steering_max_lines` (default 200) when a steering file passes the line budget.
+- Eval goal E6: five planted-bug patches to measure the reviewer's catch rate.
+
+### Known limits
+- E6 is not run yet (token spend, the maintainer's OK, #65); its threshold (5 of 5 on two runs) comes from the plan
+  and the maintainer confirms it before any rule change.
+- A hot spot does not block auto-merge, and `ready.py` does not enforce the two blocks, until E6 reports.
+
 ## [0.12.0] - 2026-11-25
 
 Safe incremental upgrade (v075) and the platform layer's first slice (v080). The platform layer is off unless
