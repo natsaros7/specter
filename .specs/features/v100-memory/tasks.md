@@ -10,8 +10,8 @@ it never blocks (task 8).
   session finds the right next step. Tracker text and tool output pass an injection tripwire. Repeated findings become
   proposed checks. Issues #100 and #107. Pinned plan issue: #76.
 - **Branch.** `spec/v100-memory` (worktree `specter-wt-100`). Spec only, not pushed.
-- **Now.** Task 2: the scanner (#107). Status `In progress`; the maintainer approved on 2026-11-29.
-- **Next.** Task 3 onwards. Tasks 6 and 8 still need their own OK on the diff.
+- **Now.** Task 3: `gates.py` summary skips flagged lines. Task 2 done, review round 1 fixed: `kit/scripts/scan_text.py` and selftest section 29 (branch `feat/scan-text`, not pushed). Status `In progress`.
+- **Next.** Task 4 onwards. Tasks 6 and 8 still need their own OK on the diff.
 - **Open.** None; O1 to O6 are decided (design.md, Decisions).
 - **Gates.** `sh tests/gates.sh --docker` (G1 to G4, G6). Per task: `SELFTEST_ONLY=<29…29f> sh tests/selftest.sh`
   first. Spec only: `python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites`.
@@ -20,7 +20,7 @@ it never blocks (task 8).
   into design.md as a dated Decisions table, the losing options are deleted, every "per decision Ox" in
   requirements.md is replaced by the answer, and Status becomes `In progress`. Tasks 6 and 8 still need their own OK
   on the diff — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-04] [REQ-V100-05] [REQ-V100-06] [REQ-V100-07] [REQ-V100-08] [REQ-V100-09] [REQ-V100-10] [REQ-V100-11] [REQ-V100-12]
-- [ ] 2 `kit/scripts/scan_text.py`, red first: section 29 fixtures per class fail before the script exists, then pass;
+- [x] 2 `kit/scripts/scan_text.py`, red first: section 29 fixtures per class fail before the script exists, then pass;
   the tripwire `shortcut:` line in its docstring; trust tier, deep review — [REQ-V100-12] [REQ-V100-11]
 - [ ] 3 `gates.py` summary skips lines the scanner flags (#75 finding 1), red first in section 29b; the upgrading
   line — [REQ-V100-12]
