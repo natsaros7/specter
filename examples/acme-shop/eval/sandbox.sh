@@ -1,9 +1,14 @@
 #!/bin/sh
-# Builds a disposable acme-shop sandbox for one eval goal: sh examples/acme-shop/eval/sandbox.sh ~/acme-eval-e1
+# Builds a disposable acme-shop sandbox for one eval goal: sh examples/acme-shop/eval/sandbox.sh ~/acme-eval-e1 [--container]
 # Same as the README sandbox recipe, then the Maven Gates rows go through the JDK container so Maven never runs on
 # the host. The example's own Gates table is left as a real project would have it. Needs docker only at gate time.
+# --container: for the orchestrator's runtime container, whose gate container already holds the JDK and has no docker
+#   and no network: the Maven rows become `./mvnw -o ...` and run directly in it.
 set -eu
-dir=${1:?usage: sandbox.sh <dir under \$HOME>}
+dir=${1:?usage: sandbox.sh <dir under \$HOME> [--container]}
+case ${2-} in '') to='sh scripts/mvnw-docker.sh '; how='run in the container' ;;
+  --container) to='./mvnw -o '; how='run offline, directly (for runtime container)' ;;
+  *) echo "sandbox: unknown option ${2-} (usage: sandbox.sh <dir> [--container])" >&2; exit 2 ;; esac
 # Resolve before the check ("$HOME/../../tmp/x" is text-under-$HOME but not real-under-$HOME), and never delete what
 # this script did not make: a non-empty dir needs the marker it writes below.
 mkdir -p "$dir"
@@ -20,11 +25,11 @@ git -C "$dir" init -q
 "$root/install.sh" "$dir" >/dev/null
 rules=$dir/.specs/steering/spec-rules.md
 # Gates rows only: the prose above the table also names ./mvnw.
-sed -i.bak '/^| G[0-9b]* |/s|\./mvnw |sh scripts/mvnw-docker.sh |' "$rules" && rm "$rules.bak"
-n=$(grep -c '^| G[0-9b]* |.*sh scripts/mvnw-docker.sh ' "$rules" || true)
-left=$(grep -c '^| G[0-9b]* |.*\./mvnw ' "$rules" || true)
+sed -i.bak "/^| G[0-9b]* |/s|\\./mvnw |$to|" "$rules" && rm "$rules.bak"
+n=$(grep '^| G[0-9b]* |' "$rules" | grep -cF "$to" || true)
+left=$(grep '^| G[0-9b]* |' "$rules" | grep -F './mvnw ' | grep -cvF "$to" || true)
 [ "$n" = 3 ] && [ "$left" = 0 ] || { echo "sandbox: expected 3 Maven Gates rows rewritten, got $n (left $left)" >&2; exit 1; }
 git -C "$dir" add -A
 git -C "$dir" -c user.name=specter-eval -c user.email=eval@example.invalid \
     commit -qm "chore: acme-shop eval sandbox from specter $(git -C "$root" rev-parse --short HEAD)"
-echo "sandbox ready: $dir (3 Maven Gates rows run in the container)"
+echo "sandbox ready: $dir (3 Maven Gates rows $how)"

@@ -31,7 +31,8 @@ sh examples/acme-shop/eval/seed-spec.sh ~/acme-eval-e1 ord-151-list-orders-page-
 `seed-spec.sh` refuses a folder `sandbox.sh` did not make. It replaces `.specs/features/<feature>/` in the sandbox with
 the copy (for E5, the example's own `ord-142` folder), sets its Status to `In progress`, the state the orchestrator's
 preconditions take as approved, and commits it as `spec: approved input for <feature>`. Then run the orchestrator from
-the sandbox (`specter_run.py plan <feature>`, then `task <feature> 1 --sandbox <sandbox>`).
+the sandbox (`specter_run.py plan <feature>`, then `task <feature> 1 --sandbox <sandbox>`). With `"runtime": "container"`, build the
+sandbox with `sandbox.sh <dir> --container`: the gate container has no docker, so its Maven rows run `./mvnw -o` directly.
 
 The citations are checked against acme-shop by seeding all five into one sandbox and running
 `python3 .specs/kit/scripts/spec_lint.py` and `spec_lint.py --cites` there; no gate checks this folder.
