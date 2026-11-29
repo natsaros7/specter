@@ -92,11 +92,12 @@ def load_config(path):
             die("runtime", f"container needs {BOX_TOKEN} in the environment (see README, Container runtime)")
     if runtime == "host":  # the container example's runners (Bash, no permission prompts) must not run on the host
         for role, r in runners.items():
-            if any(a in BOX_ONLY or a.startswith("Bash(") for a in r["cmd"]):
+            if any(word in a for a in r["cmd"] for word in BOX_ONLY):  # substrings: --allowedTools=Bash, "Read,Bash", --x=bypassPermissions
                 die(f"runners.{role}.cmd", "Bash and permission bypass are for runtime container only")
-    box_image = raw.get("box_image", "specter-box:0.1")
-    if not isinstance(box_image, str) or not re.fullmatch(r"[a-z0-9][\w./:@-]*", box_image, re.A):  # a leading "-" would parse as a docker flag
-        die("box_image", "must be an image reference like specter-box:0.1 (no leading dash)")
+    images = {k: raw.get(k, d) for k, d in (("box_image", "specter-box:0.1"), ("gate_image", None))}
+    for k, v in images.items():
+        if v is not None and not (isinstance(v, str) and re.fullmatch(r"[a-z0-9][\w./:@-]*", v, re.A)):  # a leading "-" would parse as a docker flag
+            die(k, "must be an image reference like specter-box:0.1 (no leading dash)")
     box_memory = raw.get("box_memory", "4g")
     if not isinstance(box_memory, str) or not re.fullmatch(r"[1-9]\d*[mg]", box_memory):
         die("box_memory", 'must be a string like "4g" or "512m"')
@@ -106,15 +107,12 @@ def load_config(path):
     md = raw.get("max_dispatches", 7)
     if type(md) is not int or not 1 <= md <= 7:
         die("max_dispatches", "must be an integer from 1 to 7")
-    image = raw.get("gate_image", "python:3.12")  # shortcut: validated but still unused by this slice, wire it when something consumes it
-    if not isinstance(image, str) or not image:
-        die("gate_image", "must be a non-empty string")
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
     return {"runtime": runtime, "preflight": pre, "container_allowed": allowed, "timeout_s": t,
-            "max_dispatches": md, "runners": runners, "gate_image": image,
-            "box_image": box_image, "box_memory": box_memory, "box_cpus": box_cpus}
+            "max_dispatches": md, "runners": runners, "gate_image": images["gate_image"],
+            "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus}
 
 
 class Journal:
@@ -137,10 +135,11 @@ class Journal:
 
 
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
-BOX_ONLY = ("Bash", "bypassPermissions", "--dangerously-skip-permissions")
+BOX_ONLY = ("Bash", "bypassPermissions", "--dangerously-skip-permissions")  # refused anywhere in a host runner's args
 BOX_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # passed to the box by name (-e NAME): the value is never on argv, in a file or in the journal
 BOX_M2 = "specter-box-m2"  # the agent's own Maven cache; never the gates' specter-acme-m2 (a planted jar would run in the trusted gates)
-# shortcut: agent-written gate code gets the host docker daemon (and HOME), so this env split is hygiene, not isolation; upgrade with the container runtime (#103)
+# shortcut: in runtime host, agent-written gate code gets the host docker daemon (and HOME), so this env split is hygiene, not
+# isolation; upgrade by using runtime container, where only the gate container's docker client gets them
 GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates run containers; agents, tier and ready children never need a socket
 
 
@@ -156,8 +155,9 @@ def box_cmd(box, cmd, cwd, timeout_s):
 
 
 def _box_kill(name, env, confirm=True, wait_s=5):
-    """SIGKILL on the docker client leaves the container running: kill it by name, then (confirm) require that it is gone.
-    Raises RuntimeError when `docker container inspect` still finds it or cannot say."""
+    """SIGKILL on the docker client leaves the container running: kill it by name, then (confirm) require that it is gone or
+    stopped (--rm removes it a moment later; a stopped container runs nothing). Raises RuntimeError when `docker container
+    inspect` still finds it running or cannot say."""
     try:
         subprocess.run(["docker", "kill", name], env=env, capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
@@ -165,12 +165,13 @@ def _box_kill(name, env, confirm=True, wait_s=5):
     if not confirm:
         return
     deadline, r = time.monotonic() + wait_s, None
-    while True:  # --rm removes it a moment after it dies
+    while True:
         try:
-            r = subprocess.run(["docker", "container", "inspect", name], env=env, capture_output=True, text=True, timeout=30)
+            r = subprocess.run(["docker", "container", "inspect", "--format", "{{.State.Running}}", name], env=env, capture_output=True,
+                               text=True, timeout=30)
         except (OSError, subprocess.TimeoutExpired) as e:
             raise RuntimeError(f"cannot confirm container {name} is gone: {e}")
-        if r.returncode and "No such" in r.stderr:
+        if (r.returncode and "No such" in r.stderr) or (r.returncode == 0 and r.stdout.strip() == "false"):
             return
         if time.monotonic() >= deadline:
             raise RuntimeError(f"container {name} is still running or unconfirmed after docker kill: {(r.stderr or r.stdout).strip()[:120]}")

@@ -5,15 +5,14 @@ import hashlib
 import json
 import math
 import os
-import posixpath
 import re
-import shlex
 import shutil
 import signal
 import stat
 import subprocess
 from pathlib import Path
 
+import gatebox
 from specter_run import (ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
 
@@ -26,8 +25,8 @@ class Halt(Exception):
 
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
-# shortcut: the scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded because the gates run them on the host; upgrade to running
-# the gates in a gate container (gate_image, #103), after which a worker may edit them
+# The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
+# could still fake a green gate.
 GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
@@ -83,7 +82,7 @@ def env_fault(text):
 def read_report(path):
     """The agent's report: a regular file (never a symlink the box planted), at most REPORT_MAX bytes."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)  # NONBLOCK: a FIFO must not hang the open
     except OSError as e:
         raise Halt(1, f"report is not a regular file ({e.strerror}): {Path(path).name}")
     with os.fdopen(fd, "rb") as f:
@@ -120,6 +119,7 @@ class TaskRun:
         self.work = STATE / "work" / journal.path.stem
         self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the Foreman's own files, never mounted
         self.outbox, self.inputs = self.work / "outbox", self.work / "inputs"  # outbox/<dispatch>: the agent's one writable report dir; inputs: read-only for the reviewer
+        self.gatesdir = self.work / "gates"  # gates/<n>: the export one gate container checks; never mounted into an agent's box
         self.base = self.head = self.round0 = None
         self.passlist = f".specs/features/{feature}/done.md"  # the pass list as committed in round 0; the worker may not edit it
         self.round, self.dispatches, self.outputs = 0, 0, []
@@ -158,8 +158,15 @@ class TaskRun:
         return {"gitdir": state, "head": run(self.task_wt, "rev-parse", "HEAD", adm=task).strip(),
                 "base_head": run(self.base_wt, "rev-parse", "HEAD", adm=base).strip(), "refs": run(self.sandbox, "for-each-ref"),
                 "sandbox": run(self.sandbox, "status", "--porcelain", "--ignored"), "base": _manifest(self.base_wt),
-                "taskgit": (self.task_wt / ".git").read_text() if (self.task_wt / ".git").is_file() else None,
+                "taskgit": self.taskgit(),
                 "work": sorted(p.name for p in self.work.iterdir()), "task": run(self.task_wt, "status", "--porcelain", adm=task)}
+
+    def taskgit(self):
+        """The task worktree's `.git` file, never through a symlink the agent planted, and capped."""
+        try:
+            return read_report(self.task_wt / ".git")
+        except Halt as e:
+            return e.reason  # differs from the setup value, so verify halts on it
 
     def verify(self, who):
         """Compare with the invariants recorded at setup (never with the previous snapshot: a tampered state must not become the new normal).
@@ -188,7 +195,7 @@ class TaskRun:
     def setup(self):
         self.check_remote()
         self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
-        for d in (self.reports, self.outbox, self.inputs):
+        for d in (self.reports, self.outbox, self.inputs, self.gatesdir):
             d.mkdir(parents=True)
         for wt in (self.base_wt, self.task_wt):
             r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
@@ -200,7 +207,7 @@ class TaskRun:
         self.head = self.base
         self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
                     "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
-                    "taskgit": (self.task_wt / ".git").read_text(), "work": ["base", "inputs", "outbox", "reports", "task"]}
+                    "taskgit": self.taskgit(), "work": ["base", "gates", "inputs", "outbox", "reports", "task"]}
         self.journal.write("task_start", feature=self.feature, n=self.n, base=self.base, work=str(self.work))
 
     def spec(self):
@@ -298,6 +305,7 @@ class TaskRun:
         self.git("add", "-A")
         self.git(*IDENT, "commit", "-q", "--allow-empty", "-m", message)
         self.head = self.git("rev-parse", "HEAD").strip()
+        self.git("clean", "-ffdxq")  # what the commit left out (ignored or nested-repo plants) must not reach a gate or a later step
         self.journal.write("commit", round=self.round, message=message, head=self.head)
 
     def changed(self, since):
@@ -327,51 +335,20 @@ class TaskRun:
         return hits
 
     def check_gates(self):
-        """Fail closed: a Gates row that runs a repo-relative script must run one a worker cannot edit (guarded), because the gates
-        execute it on the host. shortcut: only `sh|bash|python[3] X` and `./X` at the start of a `&&`, `||`, `;` or `|` segment are
-        seen; upgrade by running the gates in a gate container (gate_image, #103)."""
-        text = self.at_base(".specs/steering/spec-rules.md")
-        head, rows = None, []
-        for line in text.splitlines():  # the Gate/Command table, as gates.py reads it (mirrored: it is not importable here)
-            if not line.lstrip().startswith("|"):
-                if rows:
-                    break
-                head = None
-                continue
-            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-            if head is None:
-                head = [c.lower() for c in cells]
-                head = head if "gate" in head and "command" in head else False
-            elif head and not set("".join(cells)) <= set("-: ") and head.index("command") < len(cells):
-                rows += re.findall(r"`([^`]+)`", cells[head.index("command")])
-        if not rows:
+        """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
+        cmds = gatebox.rows(self.at_base(".specs/steering/spec-rules.md"))
+        if not cmds:
             raise Halt(1, "gates: no Gate/Command table with a command at base")
-        found = {}
-        for cmd in rows:
-            for seg in re.split(r"&&|\|\||;|\|", cmd.replace("\\|", "|")):
-                try:
-                    words = shlex.split(seg)
-                except ValueError:
-                    raise Halt(1, f"gates: cannot parse the command {cmd!r}")
-                while words and re.fullmatch(r"[A-Za-z_]\w*=.*", words[0]):
-                    words.pop(0)
-                if not words:
-                    continue
-                if words[0] in ("sh", "bash", "python", "python3"):
-                    op = next((None if w in ("-c", "-m") else w for w in words[1:] if w in ("-c", "-m") or not w.startswith("-")), None)
-                elif words[0].startswith("./"):
-                    op = words[0]
-                else:
-                    op = None
-                if op and not op.startswith(("/", "~", "$")):
-                    found[posixpath.normpath(op)] = cmd
-        bad = [f for f in found if f not in self.guarded(list(found))]
-        if bad:
-            raise Halt(1, f"gates: row runs repo script(s) {', '.join(sorted(bad))} that are not guarded, so a worker could edit what the host runs "
-                          f"(guard them in GUARD_EXTRA or run the gates in a gate container, #103): {found[bad[0]]!r}")
+        why = gatebox.refusal(cmds, self.cfg["runtime"] == "container", self.guarded)
+        if why:
+            raise Halt(1, why)
 
     def trust_check(self):
         self.verify("before trust check")
+        raw = self.git("diff", "--raw", "--no-renames", "-z", f"{self.base}..{self.head}").split("\0")
+        links = [path for meta, path in zip(raw[::2], raw[1::2]) if meta.split()[1:2] == ["120000"]]
+        if links:  # a gate or a host step could follow it out of the worktree
+            raise Halt(1, "symlink added or changed in the committed diff: " + ", ".join(sorted(links)))
         files = [f for f in self.changed(self.base) if f != self.passlist]
         hits = self.guarded(files)
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
@@ -382,22 +359,10 @@ class TaskRun:
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
         env = self.gates_env()
-        # gates.py runs the table at the base (trusted) against the task worktree
-        cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
-               "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
-        with open(out, "w") as f:
-            # shortcut: bound before __init__ spawns, but a handler can still run between the fork and the pid store (orphaning the
-            # gates), upgrade with a deferring signal handler or the container runtime
-            p = subprocess.Popen.__new__(subprocess.Popen)
-            try:
-                p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
-                rc = p.wait(timeout=self.cfg["timeout_s"])
-            except subprocess.TimeoutExpired:
-                rc = None
-            finally:
-                if getattr(p, "pid", None) and p.returncode is None:  # spawned and not yet reaped
-                    _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
-                    p.wait()
+        if self.cfg["runtime"] == "container":
+            rc = self.gate_container(out, env)
+        else:
+            rc = self.gates_host(out, env)
         self.outputs.append(out)  # a timed-out run's output is evidence too
         if rc is None:
             raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s")
@@ -407,9 +372,43 @@ class TaskRun:
         if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
             line = re.sub(r"[\x00-\x1f\x7f]", "", fault)[:200]
             raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})")
+        if rc == -signal.SIGXFSZ:
+            raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})")
         if rc not in (0, 1):
             raise Halt(1, f"gates exited {rc} (neither green nor red)")
         return rc
+
+    def gate_container(self, out, env):
+        """The Gates in a throwaway container on a fresh export of the head (gatebox); None on timeout."""
+        c, n = self.cfg, len(self.outputs)
+        dest = self.gatesdir / str(n)
+        try:
+            gatebox.export(self.sandbox, self.head, dest)
+            name = f"specter-{self.journal.path.stem}-gates-{n}"
+            cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["box_cpus"], self.base_wt, dest, c["timeout_s"])
+            return gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+        except (OSError, RuntimeError) as e:
+            if out.exists():
+                self.outputs.append(out)
+            raise Halt(1, f"gate container: {e}")
+
+    def gates_host(self, out, env):
+        """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""
+        cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
+               "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
+        with open(out, "w") as f:
+            # shortcut: bound before __init__ spawns, but a handler can still run between the fork and the pid store (orphaning the
+            # gates), upgrade with a deferring signal handler or the container runtime
+            p = subprocess.Popen.__new__(subprocess.Popen)
+            try:
+                p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+                return p.wait(timeout=self.cfg["timeout_s"])
+            except subprocess.TimeoutExpired:
+                return None
+            finally:
+                if getattr(p, "pid", None) and p.returncode is None:  # spawned and not yet reaped
+                    _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
+                    p.wait()
 
     def kit(self, script, *args):
         """A kit script from the base worktree (never the task's copy) as an isolated child; None when the base lacks it."""

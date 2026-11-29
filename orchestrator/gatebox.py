@@ -1,0 +1,145 @@
+"""Gate policy and the gate container. In runtime container the project's Gates run in a throwaway container on a clean
+export of the committed head, never on the host in the worktree an agent wrote; the Foreman reads only the container's
+output. In runtime host they run on the host, so only an allowlist of row shapes may run there.
+
+    rows(text)                         the Gates table's commands
+    refusal(cmds, container, guarded)  why the rows may not run in this runtime, or None
+    export(sandbox, head, dest)        dest gets exactly head's tracked tree
+    argv(...) / run(...)               the gate container's docker command, and running it
+"""
+import sys
+sys.dont_write_bytecode = True
+import os
+import posixpath
+import re
+import resource
+import shlex
+import signal
+import subprocess
+
+from specter_run import _box_kill, _git, _killpg
+
+GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
+OUT_MAX = 10_000_000  # the gate container's output, all the Foreman reads from it
+OPS = {"&&", "||", ";", "|", "&"}
+# The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
+# /m2ro is absent only under the selftest's fake docker. safe.directory: the bind mount's files can show another owner in the
+# container (Colima), and git then refuses the export, so gates.py could not name the commit.
+PREP = ('mkdir -p "$HOME/.m2" && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+        '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
+
+
+def rows(text):
+    """The commands of the first Gate/Command table (gates.py's reading, mirrored: the base's copy is not importable here)."""
+    head, cmds = None, []
+    for line in text.splitlines():
+        if not line.lstrip().startswith("|"):
+            if cmds:
+                break
+            head = None
+            continue
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if head is None:
+            head = [c.lower() for c in cells]
+            head = head if "gate" in head and "command" in head else False
+        elif head and not set("".join(cells)) <= set("-: ") and head.index("command") < len(cells):
+            cmds += [c.replace("\\|", "|") for c in re.findall(r"`([^`]+)`", cells[head.index("command")])]
+    return cmds
+
+
+def _segments(cmd):
+    """The word lists between the shell's control operators (&&, ||, ;, |, &)."""
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex.whitespace_split = True
+    seg = []
+    for tok in lex:
+        if tok in OPS:
+            yield seg
+            seg = []
+        else:
+            seg.append(tok)
+    yield seg
+
+
+def _rel(path):
+    return not path.startswith(("-", "/", "~")) and ".." not in path.split("/")
+
+
+def refusal(cmds, container, guarded):
+    """Why these Gates rows may not run, or None. Container: the gate container has no docker, so a row naming docker is
+    refused. Host: every segment must be `sh|bash|python3 <guarded path> ...` or `mkdir -p <dir>...`, nothing else.
+    guarded(paths) returns the subset a worker may not edit.
+    shortcut: host mode is detection-only for build tools: a guarded script that runs a build tool on the host still runs
+    worker files (pom.xml plugins, Makefiles); upgrade by using runtime container, where the gates run in the gate container."""
+    if container:
+        row = next((c for c in cmds if re.search(r"\bdocker\b", c)), None)
+        return row and (f"gates: runtime container runs every Gates row inside the gate container, which has no docker; this row "
+                        f"needs it: {row!r} (use rows that run directly, e.g. a sandbox from eval/sandbox.sh --container)")
+    paths = {}
+    for cmd in cmds:
+        try:
+            segs = list(_segments(cmd))
+        except ValueError:
+            return f"gates: cannot parse the command {cmd!r}"
+        for w in filter(None, segs):
+            plain = not any(ch in t for t in w for ch in "`$()")  # no substitution or subshell
+            if plain and w[0] == "mkdir" and w[1:2] == ["-p"] and len(w) > 2 and all(map(_rel, w[2:])):
+                continue
+            if plain and w[0] in ("sh", "bash", "python3") and len(w) > 1 and _rel(w[1]):
+                paths[posixpath.normpath(w[1])] = cmd
+                continue
+            return (f"gates: runtime host runs only `sh|bash|python3 <guarded script> ...` and `mkdir -p <dir>` on the host, where a "
+                    f"build tool or interpreter would run files a worker can edit; refused {' '.join(w)!r} in {cmd!r} "
+                    f"(use runtime container, whose gate container runs any row)")
+    bad = sorted(set(paths) - set(guarded(list(paths)))) if paths else []
+    if bad:
+        return (f"gates: row runs repo script(s) {', '.join(bad)} that are not guarded, so a worker could edit what the host "
+                f"runs (guard them in GUARD_EXTRA or use runtime container): {paths[bad[0]]!r}")
+    return None
+
+
+def export(sandbox, head, dest):
+    """dest (new) gets head's tracked files and a one-commit .git, nothing else: an ignored or untracked file the agent
+    planted never reaches the gates. The .git lets gates.py name the commit it checked, which ready.py requires.
+    Raises RuntimeError when git fails."""
+    dest.mkdir()  # fails if it exists: nothing left over may pose as the export
+    for args in (("init", "-q"), ("fetch", "-q", "--no-tags", "--depth", "1", f"file://{sandbox}", head),
+                 ("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)):
+        r = _git(dest, *args)
+        if r.returncode:
+            raise RuntimeError(f"export: git {' '.join(a for a in args if not a.startswith(('-', 'file:')))} failed: {r.stderr.strip()[-200:]}")
+
+
+def argv(name, image, memory, cpus, base, export_dir, timeout_s):
+    """docker run for one gate run: no network, no capabilities, the host's uid, the export the only writable mount, the
+    trusted gates.py and Gates table from the base read-only, and `timeout` inside so it ends even without the Foreman."""
+    return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
+            "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", "none",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
+            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}", "-v", f"{GATE_M2}:/m2ro:ro", "-w", str(export_dir),
+            image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", PREP, "sh",
+            "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", f"{export_dir}/.specs",
+            "--file", f"{base}/.specs/steering/spec-rules.md"]
+
+
+def run(cmd, name, out, cwd, timeout_s, env):
+    """The gate container's exit code, or None on timeout. Its output goes to out (created here), capped at OUT_MAX bytes:
+    past that the docker client dies of SIGXFSZ. The container is killed by name and confirmed gone on every way out
+    (RuntimeError when it is not)."""
+    cap = lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (OUT_MAX, OUT_MAX))
+    with open(out, "x") as f:
+        p = subprocess.Popen.__new__(subprocess.Popen)  # bound before __init__ spawns, so the finally finds the pid
+        try:
+            p.__init__(cmd, cwd=cwd, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env,
+                       start_new_session=True, preexec_fn=cap)
+            return p.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            return None
+        finally:
+            if getattr(p, "pid", None):
+                try:
+                    _box_kill(name, env)
+                finally:
+                    if p.returncode is None:
+                        _killpg(p.pid, signal.SIGKILL)
+                        p.wait()

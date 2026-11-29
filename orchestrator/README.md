@@ -62,7 +62,7 @@ Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs 
 
 Principle: freedom inside the box, strict at the exit. With `"runtime": "container"` each agent dispatch runs in a throwaway
 `docker run --rm` and may use Bash and run the tests itself. Everything that decides trust stays on the host in the Foreman:
-the gates from the trusted base copy, the invariants (`verify`), the trust-file check, review parsing, the push guard.
+the invariants (`verify`), the trust-file check, review parsing, the push guard. The gates run in a gate container (item 7).
 `config.container.example.json` is the config; it needs `container_allowed` (a date and who approved it).
 
 1. Build the image (once, and after a version bump): `docker build -t specter-box:0.1 orchestrator/container`. It holds a
@@ -77,7 +77,7 @@ the gates from the trusted base copy, the invariants (`verify`), the trust-file 
    Docker reads the value from its own environment), so it is not on argv, in the config or in the journal. `load_config`
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.1`), `box_memory` (default `4g`),
-   `box_cpus` (default `2`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
+   `box_cpus` (default `2`), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network bridge --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN <mounts> -w <cwd>
    -v specter-box-m2:/home/agent/.m2 <image> timeout -k 10 <timeout_s+30> <cmd>`. `env_pass` reaches only the docker client,
@@ -90,16 +90,26 @@ the gates from the trusted base copy, the invariants (`verify`), the trust-file 
 5. Runner flags for the box (see the example): planner and generator use `--permission-mode bypassPermissions` plus `Bash`
    in the allowed tools; the reviewer stays as in host mode. If the org policy refuses bypass, the fallback is
    `--permission-mode acceptEdits` with `--allowedTools Read Edit Write Glob Grep Bash`. The trial shows which one works.
-   A host-mode config that lists `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` is refused.
+   A host-mode config with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` anywhere in a runner arg
+   (`--allowedTools=Bash`, `Read,Bash` too) is refused.
 6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the Foreman is gone. On a timeout,
    SIGTERM or Ctrl-C the Foreman runs `docker kill <name>`, then `docker container inspect` must say the box is gone, else the
    task escalates (`still running`) before anything else runs. STOP is only checked between dispatches, so it waits for the
    current one to end. A SIGKILLed Foreman cannot kill the box; the in-box `timeout` is what stops it.
-7. Gate scripts: the gates run on the host, so the scripts a Gates row runs are trust files. `scripts/*`, `mvnw`, `mvnw.cmd` and
-   `.mvn/*` are guarded (a change halts before any gate), and a Gates row that runs a repo-relative script (`sh X`, `./X`,
-   `bash X`, `python3 X`) that is not guarded is refused before the first dispatch. This is a stopgap for both runtimes;
-   the real fix is running the gates in a gate container (`gate_image`), tracked in #103. acme-shop's `mvnw-docker.sh` mounts
-   `specter-acme-m2` read-only and copies it per run; `ACME_M2_SEED=1` is the one run that fills it.
+7. Gates: after each round's commit the Foreman runs `git clean -ffdx` in the task worktree and halts if the committed diff
+   adds or changes a symlink (both runtimes). Then it exports exactly the head's tracked files (a fresh `gates/<n>/`, with a
+   one-commit `.git` so `gates.py` names the commit `ready.py` checks) and runs the base's `gates.py` and Gates table on it in
+   a throwaway container: `docker run --rm --init --name specter-<run>-gates-<n> --user <uid>:<gid> --memory .. --cpus ..
+   --pids-limit 1024 --network none --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -v <base>:<base>:ro
+   -v <export>:<export> -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
+   socket, no network; the export is the only writable mount. The gates' Maven cache is mounted read-only and copied into the
+   container per run, so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
+   Foreman reads only the container's output (capped at 10 MB), and kills and confirms it gone like a box. Rows run directly:
+   a row that needs docker (acme's `sh scripts/mvnw-docker.sh ...`) is refused before the first dispatch, so build the acme
+   sandbox with `sh examples/acme-shop/eval/sandbox.sh <dir> --container`, which makes the Maven rows `./mvnw -o ...`.
+   A box's `target/` does not reach the gates (the clean removes it), so a red G3's `target/build.log` stays in the export;
+   the agent reruns the tests itself. `scripts/*`, `mvnw`, `mvnw.cmd` and `.mvn/*` stay guarded: an edit could still fake a
+   green gate.
 
 Isolated: the host filesystem (only the mounts above), the
 operator's HOME, config and keychain, the docker socket, the gates' Maven cache, Linux capabilities, memory and CPU. Not
@@ -118,7 +128,12 @@ base worktree, both worktrees' HEAD and the task worktree's `.git` file with wha
 calls ignore hooks, fsmonitor, global and system git config, and use an explicit git dir per worktree. Any difference
 escalates.
 
-Knowingly left to the container runtime (below) in host mode: a descendant that calls `setsid`, network access and
+Gates in host mode run on the host, so a row may only be `sh|bash|python3 <guarded script> ...` or `mkdir -p <dir>`
+(redirections allowed); `./mvnw`, `make`, `npm`, `env`, `timeout`, `.`, `sh -c`, `python3 -m` and an unguarded script are
+refused before the first dispatch. shortcut: detection only for build tools: a guarded script that runs a build tool on the
+host still runs worker files (pom.xml plugins, Makefiles); use the container runtime, whose gate container runs any row.
+
+Knowingly left to the container runtime (above) in host mode: a descendant that calls `setsid`, network access and
 `git push` with keychain credentials, writes anywhere outside the sandbox and the run dir, tampering with the journal and
 reports, object-store tampering, interference with other same-user processes. The gate run has a timeout (`timeout_s`);
 the gates child honours the user's global and system git config, so a gate is worker-influenced code that `verify` only
