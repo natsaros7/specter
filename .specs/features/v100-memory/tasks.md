@@ -1,60 +1,73 @@
 # v100 Memory in the tracker and self-improvement — Tasks
 
-Deploy impact: none for installed projects (`memory` defaults to null). In specter, the pre-push hook makes a network
-call through `gh` and refuses a push while #76 is stale (task 6).
+Deploy impact: installed projects see one change without opting in: the `gates.py` summary skips a flagged last line
+(task 3). Memory stays off until `memory` is set. In specter, the pre-push hook makes `gh` calls and prints warnings;
+it never blocks (task 8).
 
 ## ▶ Resume here (2026-11-29)
 
 - **Goal.** The tracker becomes the memory, in specter and in every repo using the kit, so "continue" in a fresh
-  session finds the right next step. Repeated findings become proposed checks. Issue #100. Pinned plan issue: #76.
+  session finds the right next step. Tracker text and tool output pass an injection tripwire. Repeated findings become
+  proposed checks. Issues #100 and #107. Pinned plan issue: #76.
 - **Branch.** `spec/v100-memory` (worktree `specter-wt-100`). Spec only, not pushed.
-- **Now.** Spec written, Status `Proposed`.
-- **Next.** Task 1: the maintainer approves the spec and answers O1 to O6 in design.md. Nothing below starts before.
+- **Now.** Spec written and revised after review round 1. Status `Proposed`.
+- **Next.** Task 1: the maintainer approves the spec, confirms S1 to S6 and answers O1 to O6 in design.md. Nothing
+  below starts before.
 - **Open.** O1 to O6 (design.md, Open questions).
-- **Gates.** `sh tests/gates.sh --docker` (G1 to G4, G6). Per task: `SELFTEST_ONLY=29 sh tests/selftest.sh` first.
-  Spec only: `python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites`.
+- **Gates.** `sh tests/gates.sh --docker` (G1 to G4, G6). Per task: `SELFTEST_ONLY=<29…29f> sh tests/selftest.sh`
+  first. Spec only: `python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites`.
 
-- [ ] 1 DECISION: the maintainer approves or amends the spec and answers O1 to O6. The answers go into design.md as a
-  dated Decisions table, the losing options are deleted, and Status becomes `In progress`. This is also the approval
-  for task 6's rule change in principle; task 6 still needs its own OK on the diff — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-04] [REQ-V100-05] [REQ-V100-06] [REQ-V100-07] [REQ-V100-08] [REQ-V100-09] [REQ-V100-10] [REQ-V100-11]
-- [ ] 2 `kit/scripts/resume_check.py`, red first: selftest section 29 fixture rows fail before the script exists, then
-  the script makes them pass; trust tier, deep review — [REQ-V100-05] [REQ-V100-03] [REQ-V100-11]
-- [ ] 3 `kit/playbooks/memory.md`: Start, During, End, the body template, No tracker, Platforms (GitHub, Gitea, keychain
-  recipe), Trusted text; section 29 rows for its headings and the no-token-argument grep, red first; the `memory` key
-  line in `kit/docs/upgrading.md` — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-11]
-- [ ] 4 Setup Q13, GO's Memory row, `next-task.md` step 0 and the tasks template's Resume line point to memory.md —
-  [REQ-V100-04]
-- [ ] 5 memory.md's Learn section, and one close-out line in `sync.md` that runs it; section 29's heading row gains
-  Learn, red first — [REQ-V100-09]
-- [ ] 6 HUMAN-REQUIRED (rule change: the gate machinery and AGENTS.md; the maintainer approves this diff): specter's
-  pre-push hook runs the live check before the gates; AGENTS.md's "continue" paragraph runs it at session start;
-  `.specs/spec-kit.json` sets `memory` to GitHub and #76; #76's body is rewritten from the template with `Main at:`.
-  Probe by hand: a push with #76 current passes, a push after a merge and before the rewrite refuses, and the probe is
-  logged on #100 — [REQ-V100-06]
-- [ ] 7 v090 spec edits: the R3 row names specter first, the out-of-scope line is amended, and task 5's line cites the
-  memory constraints — [REQ-V100-08] [REQ-V100-10]
-- [ ] 8 Resume eval: `docs/evals/resume-eval.md`, then scenario A twice and B once, with the true next step sealed
-  outside the repo before each run; the report goes in `docs/evals/`; spends tokens, so the maintainer OKs it first —
+- [ ] 1 DECISION: the maintainer approves or amends the spec, confirms S1 to S6 and answers O1 to O6. The answers go
+  into design.md as a dated Decisions table, the losing options are deleted, every "per decision Ox" in
+  requirements.md is replaced by the answer, and Status becomes `In progress`. Tasks 6 and 8 still need their own OK
+  on the diff — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-04] [REQ-V100-05] [REQ-V100-06] [REQ-V100-07] [REQ-V100-08] [REQ-V100-09] [REQ-V100-10] [REQ-V100-11] [REQ-V100-12]
+- [ ] 2 `kit/scripts/scan_text.py`, red first: section 29 fixtures per class fail before the script exists, then pass;
+  the tripwire `shortcut:` line in its docstring; trust tier, deep review — [REQ-V100-12] [REQ-V100-11]
+- [ ] 3 `gates.py` summary skips lines the scanner flags (#75 finding 1), red first in section 29b; the upgrading
+  line — [REQ-V100-12]
+- [ ] 4 `kit/scripts/memory_read.py`, red first in section 29c: trust (`author_association`, `--writers`,
+  `trusted_bots`), scanning, freshness, in flight, `--refs`, exit codes — [REQ-V100-05] [REQ-V100-03] [REQ-V100-12] [REQ-V100-02]
+- [ ] 5 `kit/playbooks/memory.md`: Start, During, End (lead only), the body template, No tracker, Platforms (GitHub;
+  Gitea REST with the keychain recipe), Trusted text (with the tripwire note), Hook (the copyable lines), Learn; the
+  `memory` key line in `kit/docs/upgrading.md`; section 29d, red first — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-09] [REQ-V100-11]
+- [ ] 6 RULE CHANGE (the maintainer reviews the diff): setup Q13, GO's Memory row, `next-task.md` step 0, the tasks
+  template's Resume line and its no-tracker sections, `parallel.md` step 5 pointing at `claim:`, and `sync.md`'s
+  close-out line that runs Learn; section 29e greps, red first — [REQ-V100-04] [REQ-V100-01] [REQ-V100-09]
+- [ ] 7 `kit/hooks/resume-warn.sh` with `resume_warn`, red first in section 29f with stub `gh` and `git` on PATH: no gh
+  warns, the skip env skips, stale warns, fresh is quiet, the temp dir is removed, rc is always 0 — [REQ-V100-06]
+- [ ] 8 HUMAN-REQUIRED (rule change: the gate machinery and AGENTS.md; the maintainer approves this diff):
+  `.githooks/pre-push` sources and calls `resume_warn` before the gates; AGENTS.md's "continue" paragraph runs the
+  reader; `.specs/spec-kit.json` sets `memory` for #76; #76's body is rewritten from the template with `Main at:`; the
+  session-end rule per O1. Probe the live case by hand and log it on #100 — [REQ-V100-06]
+- [ ] 9 Orchestrator (containment code, the maintainer merges): scan each agent report before parsing and the PR text
+  before writing `pr.md`, handled per O6; G6 fixtures red first (a fake report with a tag character, a gate output with
+  the jqwik line), nothing pushed — [REQ-V100-12]
+- [ ] 10 v090 spec edits: the R3 row and the out-of-scope line per O5, and task 5's line citing the memory constraints
+  — [REQ-V100-08] [REQ-V100-10]
+- [ ] 11 Resume eval per O2: the protocol, then scenario A twice and B once, with the true next step sealed outside the
+  repo before each run; the report goes in `docs/evals/`; spends tokens, so the maintainer OKs it first —
   [REQ-V100-07]
-- [ ] 9 First Learn run on specter: PRs merged since v0.12.0 and `lessons.md`; `learn:` proposal issues with two or
-  more evidence links each; no file edited; the maintainer approves or closes each — [REQ-V100-09]
-- [ ] 10 Gitea probe, by the maintainer: run memory.md's `tea` and REST recipes read-only against a work tracker on
-  Gitea, with the token from the keychain; record which steps worked on #100, with no host name; fix the recipes in
-  memory.md — [REQ-V100-02]
-- [ ] 11 Close-out: CHANGELOG, `README.md` and `docs/reference.md` name memory.md, G1 to G4 and G6 green (capture each
-  rc), gate-review, PR with the Behaviour, Where to look, Gates and Review blocks and the Deploy impact line; rewrite
-  #76 — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-04] [REQ-V100-05] [REQ-V100-06] [REQ-V100-07] [REQ-V100-08] [REQ-V100-09] [REQ-V100-10] [REQ-V100-11]
+- [ ] 12 First Learn run on specter: PRs merged since v0.12.0 and `lessons.md`, read through the reader; proposals per
+  O4 with two or more evidence links each; no rule changed; the maintainer approves or closes each — [REQ-V100-09]
+- [ ] 13 Gitea probe, by the maintainer: run memory.md's REST recipes read-only against a work tracker on Gitea, token
+  from the keychain. Include `…/collaborators/{user}/permission` for a member who has access only through a team.
+  Record on #100 which steps worked, with no host name, and fix the recipes — [REQ-V100-02] [REQ-V100-03]
+- [ ] 14 Close-out: CHANGELOG, `README.md` and `docs/reference.md` name the new playbook and scripts, G1 to G4 and G6
+  green (capture each rc), gate-review, PR with the Behaviour, Where to look, Gates and Review blocks and the Deploy
+  impact line; tick #75 finding 1, close #107, rewrite #76 — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-04] [REQ-V100-05] [REQ-V100-06] [REQ-V100-07] [REQ-V100-08] [REQ-V100-09] [REQ-V100-10] [REQ-V100-11] [REQ-V100-12]
 
 ## Lanes
 
-Lanes run in parallel after task 1. Tasks inside a lane run in order, one merged before the next starts.
+Lanes run in parallel after task 1. Tasks inside a lane run in order, one merged before the next starts. Each task
+owns its own selftest section id, so no two lanes add rows under one id.
 
 | Lane | Files | Tasks, in order |
 |---|---|---|
-| A check | `kit/scripts/resume_check.py`; section 29 fixture rows | 2 |
-| B playbook | `kit/playbooks/memory.md`, `setup.md`, `next-task.md`, `sync.md`, `GO.md`, tasks template, `upgrading.md`; section 29 heading rows | 3 → 4 → 5 |
-| C v090 | `.specs/features/v090-orchestrator/` | 7 |
-| D probe | none (tracker only, then a memory.md fix after lane B) | 10, after 3 |
+| A scanner and reader | `scan_text.py`, `memory_read.py`, `kit/hooks/resume-warn.sh`; sections 29, 29c, 29f | 2 → 4 → 7 |
+| B gates summary | `gates.py`; section 29b | 3, after 2 |
+| C playbook | `memory.md`, `upgrading.md`; section 29d, then the rule-change files; section 29e | 5 → 6 |
+| D orchestrator | `orchestrator/task.py`, `orchestrator/selftest.sh` | 9, after 2 |
+| E v090 | `.specs/features/v090-orchestrator/` | 10 |
+| F probe | none (tracker only, then a memory.md fix) | 13, after 5 |
 
-Then, in order: 6 (after 2 and 3), 8 (after 6), 9 (after 5), 11 last. Lanes A and B both add rows to section 29 in
-separate blocks, so a rebase is a textual merge.
+Then, in order: 8 (after 4, 5 and 7), 11 (after 8), 12 (after 4 and 6), and 14 last.
