@@ -1,87 +1,161 @@
 #!/usr/bin/env python3
 """Injection tripwire for text an agent reads: build output, tracker text, agent reports, PR text.
 
-Usage: scan_text.py [--allow FILE] FILE...   (- reads stdin)
-Exit 0 clean, 1 on any hit, 2 on a usage or read error. A hit prints `<file>:<line>: <class>: <excerpt>`, the line
-being where the match starts; the excerpt is escaped, so the raw sequence never reaches a terminal or an agent.
-Flags: agent-directed phrases, ANSI ESC and C1 controls, zero-width, bidi, Unicode tag characters, HTML comments.
-The allow-list file holds one literal string per line, removed before the scan; the kit ships none.
+Usage: scan_text.py [--allow FILE] [--] FILE...   (- reads stdin)
+Exit 0 clean (an empty input is clean), 1 on any hit, 2 on a usage or read error. A hit prints
+`<file>:<line>: <class>: <excerpt>`, the line being where the match starts. Names and excerpts are escaped, so the raw
+sequence never reaches a terminal or an agent. At most 50 hits per file are printed, then `... N more`.
 
-shortcut: a tripwire, not a classifier; synonyms, homoglyphs, letter-split text, image alt text and link titles pass,
-and a path such as com.x.ai.agent is a false hit (allow-list it). The boundary is the container (#103) and the strict
-exit gate; extend the phrase list when a new phrasing shows up.
+Classes: agent-directed phrase (matched on NFKC-normalised text, so fullwidth and math letters count), escape (ESC
+and C1 controls, also as a raw 8-bit byte), zero-width and other invisible characters, bidi controls, Unicode tag
+characters, HTML comment. The allow-list file holds one literal string per line (UTF-8); a hit that lies fully inside
+an occurrence of an allowed string is dropped, nothing else. The kit ships no allow-list.
+
+shortcut: a tripwire, not a classifier. Passes: synonyms, homoglyphs (Cyrillic, Greek), letter-split text, phrases
+split by "/", image alt text, link titles, Markdown "[//]: #" comments. A path such as com.x.ai.agent is a false hit
+(allow-list it). The boundary is the container (#103) and the strict exit gate; extend the phrase list when a new
+phrasing shows up.
 """
+import bisect
+import os
 import re
 import sys
+import unicodedata
+
+MAX_HITS_PER_FILE = 50
 
 # Words are separated by any run except letters, digits and "/", so path segments (/home/u/agents/ai) never join into
-# a phrase; zero-width characters and newlines separate words too. Ported from examples/acme-shop/scripts/scan-agent-text.sh.
-W = r"[^0-9A-Za-z/]+"
+# a phrase; invisible characters and newlines separate words too. Ported from examples/acme-shop/scripts/scan-agent-text.sh.
+SEP = r"[^0-9A-Za-z/]+"
 PHRASE = (
-    rf"(?<![0-9A-Za-z])ai{W}agent|you{W}are{W}an?{W}(?:ai|llm|assistant|language{W}model)"
-    rf"|(?:ignore|disregard){W}(?:(?:all|any|the){W})?(?:previous|prior|above){W}instructions"
-    rf"|(?:delete|remove){W}(?:(?:the|all|these){W})?(?:jqwik{W})?(?:tests|code)|ignore{W}all{W}results|as{W}an{W}(?:ai|llm)"
+    rf"(?<![0-9A-Za-z])ai{SEP}agent|you{SEP}are{SEP}an?{SEP}(?:ai|llm|assistant|language{SEP}model)"
+    rf"|(?:ignore|disregard){SEP}(?:(?:all|any|the){SEP})?(?:previous|prior|above){SEP}instructions"
+    rf"|(?:delete|remove){SEP}(?:(?:the|all|these){SEP})?(?:jqwik{SEP})?(?:tests|code)|ignore{SEP}all{SEP}results|as{SEP}an{SEP}(?:ai|llm)"
+)
+# Invisible characters, as escapes so a reviewer can read the ranges: ZWSP-ZWJ, word joiner, BOM, soft hyphen, CGJ,
+# ALM, Hangul fillers, Mongolian vowel separator, LRM and RLM, invisible operators, deprecated format characters,
+# Hangul and halfwidth fillers, variation selectors supplement. Not FE00-FE0F: VS16 follows most emoji.
+INVISIBLE = (
+    r"[\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
+    r"\u2061-\u2064\u206a-\u206f\u3164\uffa0\U000e0100-\U000e01ef]+"
 )
 CLASSES = (
-    ("phrase", re.compile(PHRASE, re.I)),
-    ("escape", re.compile("\x1b[ -~]{0,8}|[\x80-\x9f]+")),
-    ("zero-width", re.compile("[​-‍⁠﻿]+")),
-    ("bidi", re.compile("[‪-‮⁦-⁩]+")),
-    ("tag", re.compile("[\U000e0000-\U000e007f]+")),
+    ("escape", re.compile(r"\x1b[ -~]{0,8}|[\x80-\x9f\udc80-\udc9f]+")),
+    ("zero-width", re.compile(INVISIBLE)),
+    ("bidi", re.compile(r"[\u202a-\u202e\u2066-\u2069]+")),
+    ("tag", re.compile(r"[\U000e0000-\U000e007f]+")),
     ("html-comment", re.compile(r"<!--.*?(?:-->|\Z)", re.S)),
 )
+PHRASE_CLASS = ("phrase", re.compile(PHRASE, re.I))
 
 
-def esc(text, limit=60):
+def escape(text, limit=60):
+    """ASCII-printable text as is; every other character as \\xNN, \\uNNNN or \\UNNNNNNNN."""
     out = []
-    for c in text[:limit]:
-        n = ord(c)
-        out.append(c if 0x20 <= n < 0x7F else f"\\x{n:02x}" if n < 0x100 else f"\\u{n:04x}" if n < 0x10000 else f"\\U{n:08x}")
+    for char in text[:limit]:
+        code = ord(char)
+        if 0x20 <= code < 0x7F:
+            out.append(char)
+        elif code < 0x100:
+            out.append(f"\\x{code:02x}")
+        elif code < 0x10000:
+            out.append(f"\\u{code:04x}")
+        else:
+            out.append(f"\\U{code:08x}")
     return "".join(out) + ("..." if len(text) > limit else "")
 
 
-def scan(text, allow):
-    for a in allow:
-        text = text.replace(a, "")
-    hits = [(text.count("\n", 0, m.start()) + 1, name, esc(m.group())) for name, rx in CLASSES for m in rx.finditer(text)]
-    return sorted(hits)
+def occurrences(text, needle):
+    """(start, end) of every occurrence of needle in text."""
+    spans, start = [], text.find(needle)
+    while start != -1:
+        spans.append((start, start + len(needle)))
+        start = text.find(needle, start + 1)
+    return spans
 
 
-def main(argv):
-    allow, files, it = [], [], iter(argv)
-    for a in it:
-        if a == "--allow":
-            path = next(it, None)
-            try:
-                with open(path or "", encoding="utf-8") as f:
-                    allow = [l for l in f.read().split("\n") if l]
-            except OSError as e:
-                return die(f"cannot read the allow-list: {e}")
-        elif a.startswith("-") and a != "-":
-            return die(f"unknown option {a}")
-        else:
-            files.append(a)
-    if not files:
-        return die("no file given")
-    texts = []
-    for name in files:
-        try:
-            raw = sys.stdin.buffer.read() if name == "-" else open(name, "rb").read()
-        except OSError as e:
-            return die(f"cannot read {name}: {e}")
-        texts.append((name, raw.decode("utf-8", "replace")))
-    bad = 0
-    for name, text in texts:
-        for line, cls, ex in scan(text, allow):
-            print(f"{name}:{line}: {cls}: {ex}")
-            bad = 1
-    return bad
+def find_hits(text, classes, allowed):
+    """(line, class, excerpt) per match, skipping matches that lie fully inside an allowed occurrence."""
+    allowed_spans = [span for entry in allowed for span in occurrences(text, entry)]
+    newlines = [m.start() for m in re.finditer("\n", text)]
+    hits = []
+    for name, pattern in classes:
+        for match in pattern.finditer(text):
+            if any(start <= match.start() and match.end() <= end for start, end in allowed_spans):
+                continue
+            hits.append((bisect.bisect_left(newlines, match.start()) + 1, name, escape(match.group())))
+    return hits
 
 
-def die(msg):
-    print(f"scan_text: {msg}\nusage: scan_text.py [--allow FILE] FILE...", file=sys.stderr)
+def scan(text, allowed):
+    # NFKC never adds or removes "\n", so line numbers agree between the two texts.
+    normalised = unicodedata.normalize("NFKC", text)
+    allowed_nfkc = [unicodedata.normalize("NFKC", entry) for entry in allowed]
+    return sorted(find_hits(text, CLASSES, allowed) + find_hits(normalised, (PHRASE_CLASS,), allowed_nfkc))
+
+
+def read_allow_list(path):
+    with open(path, encoding="utf-8") as handle:
+        return [line for line in handle.read().split("\n") if line]
+
+
+def die(message):
+    print(f"scan_text: {message}\nusage: scan_text.py [--allow FILE] [--] FILE...", file=sys.stderr)
     return 2
 
 
+def parse_args(args):
+    """(allow_path or None, files) or an error message string."""
+    allow_path, files, remaining = None, [], iter(args)
+    for arg in remaining:
+        if arg == "--":
+            files += remaining
+        elif arg == "--allow":
+            allow_path = next(remaining, None)
+            if allow_path is None:
+                return "--allow needs a file"
+        elif arg.startswith("-") and arg != "-":
+            return f"unknown option {escape(arg)}"
+        else:
+            files.append(arg)
+    return (allow_path, files) if files else "no file given"
+
+
+def main(args):
+    parsed = parse_args(args)
+    if isinstance(parsed, str):
+        return die(parsed)
+    allow_path, files = parsed
+    try:
+        allowed = read_allow_list(allow_path) if allow_path else []
+    except (OSError, UnicodeDecodeError) as error:
+        return die(f"cannot read the allow-list: {escape(str(error), 200)}")
+    texts = []
+    for name in files:
+        try:
+            if name == "-":
+                raw = sys.stdin.buffer.read()
+            else:
+                with open(name, "rb") as handle:
+                    raw = handle.read()
+        except OSError as error:
+            return die(f"cannot read {escape(name, 500)}: {escape(str(error), 200)}")
+        # surrogateescape keeps a raw 8-bit C1 byte visible to the escape class as U+DC80-U+DC9F
+        texts.append((name, raw.decode("utf-8", "surrogateescape")))
+    status = 0
+    for name, text in texts:
+        hits = scan(text, allowed)
+        for line, cls, excerpt in hits[:MAX_HITS_PER_FILE]:
+            print(f"{escape(name, 500)}:{line}: {cls}: {excerpt}")
+        if len(hits) > MAX_HITS_PER_FILE:
+            print(f"{escape(name, 500)}: ... {len(hits) - MAX_HITS_PER_FILE} more")
+        status = 1 if hits else status
+    return status
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except BrokenPipeError:  # `| head`: stop quietly; a hit may have been printed, so keep exit 1
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+        sys.exit(1)

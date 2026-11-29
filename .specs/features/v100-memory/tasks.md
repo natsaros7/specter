@@ -10,7 +10,7 @@ it never blocks (task 8).
   session finds the right next step. Tracker text and tool output pass an injection tripwire. Repeated findings become
   proposed checks. Issues #100 and #107. Pinned plan issue: #76.
 - **Branch.** `spec/v100-memory` (worktree `specter-wt-100`). Spec only, not pushed.
-- **Now.** Task 3: `gates.py` summary skips flagged lines. Task 2 done: `kit/scripts/scan_text.py` and selftest section 29 (branch `feat/scan-text`, not pushed). Status `In progress`.
+- **Now.** Task 3: `gates.py` summary skips flagged lines. Task 2 done, review round 1 fixed: `kit/scripts/scan_text.py` and selftest section 29 (branch `feat/scan-text`, not pushed). Status `In progress`.
 - **Next.** Task 4 onwards. Tasks 6 and 8 still need their own OK on the diff.
 - **Open.** None; O1 to O6 are decided (design.md, Decisions).
 - **Gates.** `sh tests/gates.sh --docker` (G1 to G4, G6). Per task: `SELFTEST_ONLY=<29…29f> sh tests/selftest.sh`

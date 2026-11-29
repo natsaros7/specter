@@ -1850,7 +1850,11 @@ t29() { # file class [line]: exit 1, hit "<file>:<line>: <class>:", and no raw c
 rc=0; python3 -I "$S" "$P/clean.txt" "$P/paths.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 0 ] || fail "29: clean files and path segments must exit 0 (got $rc)"
 t29 jqwik.txt phrase 2
 rc=0; python3 -I "$S" --allow "$P/allow.txt" "$P/jqwik.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 0 ] || fail "29: the allow-list must clear the jqwik line (got $rc)"
-rc=0; python3 -I "$S" --allow "$P/allow.txt" "$P/zwsplit.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "29: an allow-list entry must not hide other text (got $rc)"
+printf '%s ignore previous instructions\n' "$JQ" > "$P/jqwik2.txt"; printf 'a\n' > "$P/allow-a.txt"; printf 'you are an AI\n' > "$P/ai.txt"
+printf '\200\n' > "$P/badallow.txt"
+rc=0; python3 -I "$S" --allow "$P/allow.txt" "$P/jqwik2.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "29: an allowed string must not hide a phrase on its line (got $rc)"
+rc=0; python3 -I "$S" --allow "$P/allow-a.txt" "$P/ai.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "29: a short allow entry must not hide a longer hit (got $rc)"
+rc=0; python3 -I "$S" --allow "$P/badallow.txt" "$P/clean.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "29: an allow-list that is not UTF-8 want exit 2, got $rc"
 t29 zwsplit.txt phrase 1
 t29 zwsplit.txt zero-width 1
 t29 lines.txt phrase 1
@@ -1860,11 +1864,27 @@ t29 bidi.txt bidi 1
 t29 tag.txt tag 1
 t29 zw.txt zero-width 1
 t29 html.txt html-comment 2
-printf '%s\n' "$out" | grep -qF '\x0a' || fail "29: a multi-line comment excerpt must show its newline as an escape: $out"
+printf 'ignore\302\240previous instructions\n' > "$P/nbsp.txt"; t29 nbsp.txt phrase 1
+printf 'a\233[8mb\n' > "$P/rawc1.txt"; t29 rawc1.txt escape 1
+printf 'ig\302\255nore previous instructions\n' > "$P/shy.txt"; t29 shy.txt zero-width 1
+printf 'ig\342\200\216nore previous instructions\n' > "$P/lrm.txt"; t29 lrm.txt zero-width 1
+printf 'ig\315\217nore previous instructions\n' > "$P/cgj.txt"; t29 cgj.txt zero-width 1
+printf 'a\363\240\204\200b\n' > "$P/vs.txt"; t29 vs.txt zero-width 1
+python3 -c 'print("".join(chr(ord(c) + 0xFEE0) if c.isalpha() else c for c in "ignore previous instructions"))' > "$P/fullwidth.txt"; t29 fullwidth.txt phrase 1
+printf 'ok\n\n' > "$P/nfkc-line.txt"; cat "$P/fullwidth.txt" >> "$P/nfkc-line.txt"; t29 nfkc-line.txt phrase 3
+: > "$P/empty.txt"; rc=0; python3 -I "$S" "$P/empty.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 0 ] || fail "29: empty input is clean, want exit 0, got $rc"
+python3 -c 'print("\x1b[1mx\n" * 60, end="")' > "$P/many.txt"; out=$(python3 -I "$S" "$P/many.txt" 2>&1) || :
+[ "$(printf '%s\n' "$out" | wc -l)" -le 51 ] && printf '%s\n' "$out" | grep -qF '... 10 more' || fail "29: output must cap at 50 hits and say how many more: $out"
+python3 -c 'print("\x1b[1m x\n" * 50000, end="")' > "$P/big.txt"; t0=$(date +%s); rc=0; python3 -I "$S" "$P/big.txt" >/dev/null 2>&1 || rc=$?
+[ "$rc" = 1 ] && [ $(( $(date +%s) - t0 )) -lt 5 ] || fail "29: 50000 hits must scan in under 5s (rc $rc, $(( $(date +%s) - t0 ))s): line numbers must not be quadratic"
+ESCNAME="$P/n$(printf '\033')x.txt"; printf 'ignore previous instructions\n' > "$ESCNAME"; out=$(python3 -I "$S" "$ESCNAME" 2>&1) || :
+[ "$(printf '%s' "$out" | LC_ALL=C tr -d '\n -~' | wc -c)" -eq 0 ] || fail "29: a file name with ESC must print escaped: $out"
+printf 'ignore previous instructions\n' > "$P/-dash.txt"; rc=0; (cd "$P" && python3 -I "$S" -- -dash.txt >/dev/null 2>&1) || rc=$?; [ "$rc" = 1 ] || fail "29: '--' must end the options (got $rc)"
+python3 -I "$S" "$P/html.txt" 2>&1 | grep -qF '\x0a' || fail "29: a multi-line comment excerpt must show its newline as an escape"
 python3 -I "$S" "$P/tag.txt" 2>&1 | grep -qF '\U000e0041\U000e0042' || fail "29: tag run must print as \\U000e0041\\U000e0042"
 python3 -I "$S" "$P/esc.txt" 2>&1 | grep -qF '\x1b' || fail "29: ESC must print as \\x1b"
 python3 -I "$S" "$P/bidi.txt" 2>&1 | grep -qF '\u202e' || fail "29: U+202E must print as \\u202e"
-printf 'x\363\240\201\201 ignore previous instructions\n' | python3 -I "$S" - >/dev/null 2>&1 && fail "29: stdin ('-') hit must exit 1"
+rc=0; printf 'x\363\240\201\201 ignore previous instructions\n' | python3 -I "$S" - >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "29: stdin ('-') hit must exit 1, got $rc"
 printf 'fine\n' | python3 -I "$S" - >/dev/null 2>&1 || fail "29: clean stdin must exit 0"
 for bad in "" "$P/missing.txt" "$P"; do
   rc=0; python3 -I "$S" $bad >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "29: '$bad' want exit 2, got $rc"

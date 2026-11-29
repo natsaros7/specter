@@ -216,14 +216,16 @@ mistakes turn into proposed checks that I approve.
 
 - A stdlib script `kit/scripts/scan_text.py [--allow <file>] FILE...` (`-` for stdin) SHALL be ported from
   `examples/acme-shop/scripts/scan-agent-text.sh` and widened. It SHALL flag these classes:
-  - agent-directed phrases (the acme list; words separated by any non-alphanumeric run except `/`, zero-width
-    characters included, and lines joined);
-  - ANSI ESC and C1 controls (U+0080 to U+009F);
-  - zero-width characters (U+200B to U+200D, U+2060, U+FEFF);
+  - agent-directed phrases (the acme list, matched on NFKC-normalised text; words separated by any non-alphanumeric
+    run except `/`, zero-width characters included, and lines joined);
+  - ANSI ESC and C1 controls (U+0080 to U+009F, also as a raw 8-bit byte);
+  - zero-width and other invisible characters (U+200B to U+200D, U+2060, U+FEFF, and the ones that break a phrase
+    unseen: soft hyphen, CGJ, ALM, LRM, RLM, Hangul fillers, invisible operators, U+E0100 to U+E01EF);
   - bidi controls (U+202A to U+202E, U+2066 to U+2069);
   - Unicode tag characters (U+E0000 to U+E007F);
   - HTML comments.
-- The allow-list file holds one literal string per line, removed before the scan. A project keeps it in
+- The allow-list file holds one literal string per line. A hit that lies fully inside an
+  occurrence of an allowed string is dropped; the text is never edited, so a short entry cannot hide a longer hit. A project keeps it in
   `.specs/steering/scan-allow.txt`, which is a trust-layer file. The kit ships no default allow-list.
 - It SHALL exit 0 when clean, 1 on any hit and 2 on usage or read errors. It prints each hit as
   `<file>:<line>: <class>: <excerpt>`, with every non-printable character shown as an escape (`\x1b`, `​`,
