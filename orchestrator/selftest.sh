@@ -72,6 +72,9 @@ bad container_allowed 'c["container_allowed"]=True'
 bad container_allowed 'c["container_allowed"]=1'
 bad container_allowed 'c["container_allowed"]=["x"]'
 bad container_allowed 'c["container_allowed"]="yes"'
+bad container_allowed 'c["container_allowed"]="2026-99-99 x"'
+cp "$C" "$C.good"; mk 'c["runners"]["plannr"]={}'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
+printf '%s\n' "$out" | grep -qF "unknown key: runners.plannr" || fail "o1: unknown role must warn: $out"
 cp "$C" "$C.good"; mk 'c["bogus"]=1; c["runners"]["planner"]["extra"]=1'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
 printf '%s\n' "$out" | grep -qF "unknown key: bogus" && printf '%s\n' "$out" | grep -qF "unknown key: runners.planner.extra" && [ "$rc" = 2 ] || fail "o1: unknown keys must warn on stderr and continue (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runtime"]="container"'; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
@@ -226,7 +229,7 @@ s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5
   while { ! gone "$child" || ! gone "$lead"; } && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
   gone "$child" && gone "$lead" || { kill -9 "$child" "$lead" 2>/dev/null; fail "o3: SIG$sig left the agent alive (leader $lead, child $child)"; }
 done
-# a SIGTERM landing right after Popen returns must still kill the agent (no gap before the pgid is known)
+# a SIGTERM landing once the child exists, before Popen() returns, must still kill the agent (one-bytecode window after the fork stays, see run_role)
 rm -f "$D/report.md.child"; rc=0
 (cd "$O"; python3 -c '
 import os, signal, subprocess, sys
@@ -423,6 +426,8 @@ fx "$S/urlf" 'test -f edited.txt'; git -C "$S/urlf" remote add origin "file://$S
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlf.git" ] || fail "o5: urlf wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
 fx "$S/pushu" 'test -f edited.txt'; git -C "$S/pushu" remote add origin "$S/elsewhere.git"; git -C "$S/pushu" config remote.origin.pushurl "$S/pushu.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/pushu"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.pushurl" && [ ! -e "$S/pushu.git" ] || fail "o5: pushu wanted exit 1 naming remote.origin.pushurl and no remote made (rc=$rc): $out"
+fx "$S/ins" 'test -f edited.txt'; git -C "$S/ins" config "url.$S/elsewhere.git.pushInsteadOf" "$S/ins.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/ins"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "pushinsteadof" && [ ! -e "$S/ins.git" ] || fail "o5: ins wanted exit 1 naming pushinsteadof and no remote made (rc=$rc): $out"
 fx "$S/hook" 'test -f edited.txt'; git init -q --bare "$S/hook.git"; printf '%s\n' "$MARK" > "$S/hook.git/description"
 printf '#!/bin/sh\ntouch "$HOME/hook-ran-receive"\n' > "$S/hook.git/hooks/post-receive"; chmod +x "$S/hook.git/hooks/post-receive"
 git -C "$S/hook" config push.followTags true; git -C "$S/hook" -c user.name=t -c user.email=t@t tag -a v1 -m v1; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/hook"

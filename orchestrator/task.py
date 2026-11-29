@@ -227,14 +227,16 @@ class TaskRun:
         cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
                "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
         with open(out, "w") as f:
-            p = subprocess.Popen.__new__(subprocess.Popen)  # bound before __init__ spawns: a signal mid-spawn still finds the pid
+            # shortcut: bound before __init__ spawns, but a handler can still run between the fork and the pid store (orphaning the
+            # gates), upgrade with a deferring signal handler or the container runtime
+            p = subprocess.Popen.__new__(subprocess.Popen)
             try:
                 p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
                 rc = p.wait(timeout=self.cfg["timeout_s"])
             except subprocess.TimeoutExpired:
                 rc = None
             finally:
-                if getattr(p, "returncode", 0) is None:  # spawned and not yet reaped
+                if getattr(p, "pid", None) and p.returncode is None:  # spawned and not yet reaped
                     _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
                     p.wait()
         self.outputs.append(out)  # a timed-out run's output is evidence too
@@ -350,6 +352,9 @@ class TaskRun:
             key, _, url = line.partition(" ")
             if (self.sandbox / url.removeprefix("file://")).resolve() == remote.resolve():
                 raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it")
+        rewrites = _git(self.sandbox, "config", "--get-regexp", r"^url\..*\.(push)?insteadof$").stdout.split()
+        if rewrites:  # a rewrite can send the push to another repo; shortcut: any rewrite halts, upgrade to a prefix match if operators need them
+            raise Halt(1, f"sandbox config rewrites URLs ({rewrites[0]}): refusing to push, remove it or use another sandbox")
         desc = remote / "description"
         if remote.exists() and not (desc.is_file() and desc.read_text().strip() == REMOTE_MARK):
             raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path")

@@ -65,6 +65,8 @@ def load_config(path):
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image"))
+    if isinstance(raw.get("runners"), dict):
+        warn_unknown(raw["runners"], ("planner", "generator", "reviewer"), "runners.")
     runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
     if runners["reviewer"]["model"] == runners["generator"]["model"]:
         die("runners.reviewer.model", "must differ from runners.generator.model")
@@ -75,8 +77,13 @@ def load_config(path):
     if runtime not in ("host", "container"):
         die("runtime", "must be host or container")
     allowed = raw.get("container_allowed")
-    if allowed is not None and not (isinstance(allowed, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2} \S.*", allowed)):
-        die("container_allowed", 'must be a string "<YYYY-MM-DD> <who>"')
+    if allowed is not None:
+        try:
+            ok = bool(re.fullmatch(r"\d{4}-\d{2}-\d{2} \S.*", allowed)) and datetime.strptime(allowed[:10], "%Y-%m-%d")
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            die("container_allowed", 'must be a string "<YYYY-MM-DD> <who>" with a real date')
     # shortcut: validated now, unused until the container slice, wire it there
     if runtime == "container":
         if not allowed:
@@ -131,6 +138,8 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
     try:
         try:
             with open(prompt) as pin, open(f"{report}.stdout", "w") as out, open(f"{report}.stderr", "w") as err:
+                # shortcut: a handler can still run in the one bytecode between the fork and the pid store, orphaning the agent;
+                # upgrade with a deferring signal handler or the container runtime
                 try:
                     proc.__init__(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
                 finally:
