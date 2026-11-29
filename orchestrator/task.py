@@ -290,7 +290,10 @@ class TaskRun:
             raise Halt(1, "reviewer edited code")
         self.complexity, rows = parse_review(text)
         self.rows = [line for line, _ in rows]
-        complete = lambda c: c[0].lower() == "blocker" and c[1] and c[2] and c[5]
+        for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
+            if c[0].lower() == "blocker" and not (c[1] and c[2] and c[5]):
+                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence and Fix: {line[:80]}")
+        complete = lambda c: c[0].lower() == "blocker"
         blockers = [line for line, c in rows if complete(c)]
         advisories = [line for line, c in rows if not complete(c)]
         if advisories:

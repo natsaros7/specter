@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fake reviewer, mode in $1: the pass-list prompt gets a numbered list, the review prompt gets what the mode says.
-# clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
+# incomplete (a blocker with no Fix) | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
 p=$(cat); r=$(printf '%s\n' "$p" | sed -n 's/^REPORT: //p' | tail -n 1)
 case $p in *"pass-list reviewer"*) printf '1. it works\n2. it is tested\n' > "$r"; exit 0;; esac
 H='| Severity | Location | Evidence | Trigger | Consequence | Fix |
@@ -15,5 +15,6 @@ case $1 in
   edit) echo rogue > rogue.txt; printf '%s\n%s\n' "$H" "$A" > "$r";;
   notable) echo "looks fine to me" > "$r";;
   noreport) ;;
+  incomplete) printf '%s\n| blocker | a.py:1 | "x" | y | z | |\n' "$H" > "$r";;
   badsev) printf '%s\n| critical | a.py:1 | "x" | y | z | fix |\n' "$H" > "$r";;
 esac

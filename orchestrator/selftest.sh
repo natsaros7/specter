@@ -61,7 +61,7 @@ bad timeout_s 'c["timeout_s"]=True'
 bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-5-5\n"'
 bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-\u06645-5"'
 bad max_dispatches 'c["max_dispatches"]=0'
-bad max_dispatches 'c["max_dispatches"]=7'
+bad max_dispatches 'c["max_dispatches"]=8'
 bad max_dispatches 'c["max_dispatches"]=True'
 bad max_dispatches 'c["max_dispatches"]="6"'
 bad gate_image 'c["gate_image"]=""'
@@ -363,7 +363,8 @@ esc5 redit edit "reviewer edited code"
 esc5 notable notable "verdict table"
 esc5 noreport noreport "without a report"
 esc5 badsev badsev "severity"
-esc5 always blocker ""
+esc5 always blocker "review blockers remain after 2 fix rounds"
+esc5 incomplete incomplete "incomplete review"
 esc5 nobeh clean "behaviour" edit.sh
 [ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
 # a gate that dirties the tree makes ready.py say not ready: no push, escalate with the reason

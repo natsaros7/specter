@@ -71,9 +71,9 @@ def load_config(path):
         if not allowed:
             die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
         die("runtime", "container runtime arrives in a later slice")
-    md = raw.get("max_dispatches", 6)
-    if type(md) is not int or not 1 <= md <= 6:
-        die("max_dispatches", "must be an integer from 1 to 6")
+    md = raw.get("max_dispatches", 7)
+    if type(md) is not int or not 1 <= md <= 7:
+        die("max_dispatches", "must be an integer from 1 to 7")
     image = raw.get("gate_image", "python:3.12")
     if not isinstance(image, str) or not image:
         die("gate_image", "must be a non-empty string")
