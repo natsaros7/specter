@@ -4,6 +4,8 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6
 
 ## Diagrams
 
+[`factory.html`](factory.html): the factory explainer page (2026-11-29): who is an agent and who is a script, memory in the issue tracker, one task through the loop, where human attention goes, the rollout ladder, direction check, team scaling, docs loop, roadmap.
+
 ![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
 
 `workflow.svg`: the one-time setup and the loop every change follows.
