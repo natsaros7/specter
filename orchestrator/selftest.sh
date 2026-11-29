@@ -313,9 +313,10 @@ esc4 redirect "outside" redirect.sh
 [ ! -e "$HOME/pwned" ] || fail "o4: filter case"
 esc4 filter "outside" filter.sh
 [ ! -e "$HOME/gpwned" ] || fail "o4: global filter case"
+command -v ps >/dev/null || fail "o4: gfilter needs ps"
 fx "$S/gfilter" 'test -f edited.txt'; cfg4 globalfilter.sh edit.sh passlist.sh; task4 "$S/gfilter"
 rm -rf "$HOME/.config/git" "$HOME/.gitconfig"
-[ ! -e "$HOME/gpwned" ] || fail "o4: a global git filter ran in the orchestrator's git or the gates' git"
+[ ! -e "$HOME/gpwned" ] || fail "o4: a global git filter ran in the orchestrator's own git calls (the gates' git may run it by design)"
 [ ! -e "$HOME/pwned" ] || fail "o4: sandbox clean filter ran in the orchestrator's own git add"
 # STOP appearing before the generator: exit 3, no generator dispatch, worktrees removed
 fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"
