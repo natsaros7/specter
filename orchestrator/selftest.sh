@@ -499,7 +499,7 @@ fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh 
 $esc"
 rm -rf "$W"
 fi
-if sect o6 "board: outcome, rounds, cost cells, escaping, refresh only while live"; then
+if sect o6 "board: run graph, fix loop, panel, hash selection, escaping, refresh only while live, demo"; then
 H6="$TMP/o6home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
 ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
 { ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'
@@ -509,10 +509,10 @@ ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" 
   ev escalated 59 '"reason":"gates still red","round":1'; } > "$J6/20261129T100000-1.jsonl"
 b6() { HOME="$H6" python3 "$O/specter_run.py" board >/dev/null && cat "$H6/.specter-run/board.html"; }
 page=$(b6)
-printf '%s\n' "$page" | grep -qF '<td class="outcome">escalated' || fail "o6: outcome cell"
-printf '%s\n' "$page" | grep -qF '<td class="rounds">1<' || fail "o6: rounds cell"
-printf '%s\n' "$page" | grep -qF '<td class="cost">$0.35<' || fail "o6: cost cell"
-printf '%s\n' "$page" | grep -qF '&lt;script&gt;alert(1)' && ! printf '%s\n' "$page" | grep -qF '<script>' || fail "o6: journal text must be escaped"
+printf '%s\n' "$page" | grep -qF 'data-outcome="escalated"' || fail "o6: run outcome"
+printf '%s\n' "$page" | grep -qF 'data-rounds="1"' || fail "o6: run rounds"
+printf '%s\n' "$page" | grep -qF 'data-cost="0.35"' && printf '%s\n' "$page" | grep -qF '$0.35' || fail "o6: run cost"
+printf '%s\n' "$page" | grep -qF '&lt;script&gt;alert(1)' && ! printf '%s\n' "$page" | grep -qF '<script>alert' || fail "o6: journal text must be escaped"
 printf '%s\n' "$page" | grep -qF 'http-equiv="refresh"' && fail "o6: no refresh once every run is finished"
 printf '{"event":"task_start","ts":"%s","feature":"g","n":2}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$J6/20261129T110000-2.jsonl"
 b6 | grep -qF 'http-equiv="refresh"' || fail "o6: refresh while a run is unfinished"
@@ -522,8 +522,8 @@ jw() { HOME="$HB" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); impor
 j = s.Journal("20261129T120000-9", sys.argv[2]); exec(sys.argv[3])' "$O" "$JB" "$1"; }
 jw 'j.write("task_start", feature="f", n=1, work="/nope"); j.write("dispatch", role="planner"); j.write("dispatched", role="planner", rc=0, report_exists=True); j.write("dispatch_failed", role="generator", reason="x")'
 pb=$(cat "$JB/board.html" 2>/dev/null || true)
-printf '%s\n' "$pb" | grep -qF '<li class="ok">Architect</li>' || fail "o6: Journal.write must render the board with a done Architect chip (no counter): $pb"
-printf '%s\n' "$pb" | grep -qF '<li class="bad">' || fail "o6: a dispatch_failed chip must be bad"
+printf '%s\n' "$pb" | grep -qF 'class="node ok" data-kind="fix"' || fail "o6: Journal.write must render the board with a done Architect node: $pb"
+printf '%s\n' "$pb" | grep -qF 'class="node bad" data-kind="build"' || fail "o6: a dispatch_failed node must be bad"
 printf '%s\n' "$pb" | grep -q 'as of [0-9:]*' || fail "o6: the Now panel must say 'as of HH:MM:SS'"
 # garbage: a non-string work, and a board.html that cannot be replaced: the run's write must not raise
 printf '{"event":"task_start","feature":"g","n":1,"work":123}\n{"event":"escalated","reason":"r","ts":"2026-11-29T10:00:00Z"}\n' > "$JB/journal/20261129T130000-1.jsonl"
@@ -539,7 +539,48 @@ printf '%s\n' "$pb" | grep -qF 'a&quot;b&lt;x&gt;' && ! printf '%s\n' "$pb" | gr
 # a real escalation: the board lists it with its reason, though escalation.md is written after the journal line
 fx "$TMP/o6/red" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$TMP/o6/red"
 [ "$rc" = 1 ] && grep -qF 'Escalations' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" || fail "o6: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
-rm -rf "$H6" "$HB"
+# a live lane: pass list, round 0 red on G2, Builder in round 1 running; models from config.json; hostile gate row and reason
+HL="$TMP/o6l"; JL="$HL/.specter-run"; WL="$JL/work/20261129T140000-3"; mkdir -p "$JL/journal" "$WL/reports"
+cp "$C" "$JL/config.json"
+printf '>> G1 Shell syntax: sh -n x\n### Gates\n- G1 Shell syntax: pass (ok)\n- G2 Lint<img src=x onerror=alert(1)>: FAIL (exit 1)\n- G3 Selftest: not run\n- commit: abc\n- verdict: not ready (1 failed, 1 not run)\n' > "$WL/reports/gate-0.out"
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+el() { printf '{"event":"%s","ts":"%s",%s}\n' "$1" "$now" "$2"; }
+{ el task_start "\"feature\":\"f\",\"n\":3,\"work\":\"$WL\""
+  el dispatch '"role":"reviewer"'; el dispatched '"role":"reviewer","rc":0,"seconds":20,"report_exists":true'
+  el usage '"role":"reviewer","total_cost_usd":0.2'; el commit '"round":0'
+  el dispatch '"role":"generator"'; el dispatched '"role":"generator","rc":0,"seconds":40,"report_exists":true'
+  el usage '"role":"generator","total_cost_usd":0.5,"input_tokens":1000,"output_tokens":200'; el commit '"round":0'
+  el trust_check '"files":1,"guarded":[]'; el gate "\"rc\":1,\"round\":0,\"output\":\"$WL/reports/gate-0.out\""
+  el dispatch '"role":"generator"'; } > "$JL/journal/20261129T140000-3.jsonl"
+printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1}\n{"event":"escalated","ts":"2026-11-29T09:01:00Z","reason":"<img src=x onerror=alert(2)>"}\n' > "$JL/journal/20261129T090000-1.jsonl"
+# a poisoned journal (a 400-digit number, a year-9999 ts, deep nesting) must not hide the other runs
+{ printf '{"event":"task_start","ts":"9999-12-31T23:59:59Z","feature":"p","n":1}\n{"event":"dispatch","role":"generator","ts":"0001-01-01T00:00:00Z"}\n'
+  printf '{"event":"dispatched","rc":0,"report_exists":true,"seconds":1%0400d,"ts":"2026-11-29T09:00:00Z"}\n' 0
+  python3 -c 'print("[" * 200000)'; } > "$JL/journal/20261129T080000-7.jsonl"
+pl=$(HOME="$HL" python3 "$O/specter_run.py" board >/dev/null && cat "$JL/board.html")
+kinds=$(printf '%s\n' "$pl" | grep -o 'data-kind="[a-z]*"' | head -n 9 | sed 's/data-kind=//; s/"//g' | tr '\n' ' ')
+[ "$kinds" = "passlist build verify gates build verify gates review pr " ] || fail "o6: live run nodes, then the projected rest: $kinds"
+[ "$(printf '%s\n' "$pl" | grep -o 'aria-current="step"' | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$pl" | grep -qF 'class="node live" data-kind="build" aria-current="step"' || fail "o6: exactly one live node, the round 1 Builder"
+printf '%s\n' "$pl" | grep -qF 'class="loop" data-loop="gates r0 to build r1"' || fail "o6: a red gate loops back to the next round's Build"
+printf '%s\n' "$pl" | grep -qF 'class="run default" id="run-20261129T140000-3"' && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T140000-3" aria-current="page"' \
+  && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T090000-1"' || fail "o6: the live run is selected by default; every run is selectable by hash"
+printf '%s\n' "$pl" | grep -qF 'id="panel"' && printf '%s\n' "$pl" | grep -qF 'class="pc"' || fail "o6: step details for the side panel"
+printf '%s\n' "$pl" | grep -qF 'class="chip ok" title="G1 Shell syntax">G1<' && printf '%s\n' "$pl" | grep -qF 'class="chip bad"' && printf '%s\n' "$pl" | grep -qF 'class="chip todo" title="G3 Selftest">G3<' || fail "o6: gate chips from gate-0.out"
+printf '%s\n' "$pl" | grep -qF 'Lint&lt;img src=x onerror=alert(1)&gt;' && printf '%s\n' "$pl" | grep -qF '&lt;img src=x onerror=alert(2)&gt;' && ! printf '%s\n' "$pl" | grep -qF '<img' || fail "o6: a hostile gate row and reason must be escaped"
+printf '%s\n' "$pl" | grep -qF 'Builder (generator)' && printf '%s\n' "$pl" | grep -qF 'Inspector (reviewer)' && printf '%s\n' "$pl" | grep -qF 'claude-sonnet-5-5' || fail "o6: agents with role and model from config.json"
+printf '%s\n' "$pl" | grep -qF 'http-equiv="refresh" content="5"' || fail "o6: a live lane refreshes"
+python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import task, board_model as b
+assert b.FIX_ROLE == {i: r for i, (r, _) in enumerate(task.ROUNDS) if r == "planner"} and b.ROUNDS == len(task.ROUNDS)' "$O" \
+  || fail "o6: board_model.FIX_ROLE and ROUNDS must match task.ROUNDS"
+# board --demo writes board-demo.html and nothing else, and shows a live run
+HD="$TMP/o6d"; mkdir -p "$HD/.specter-run/journal"; printf '{"event":"task_start"}\n' > "$HD/.specter-run/journal/x.jsonl"; echo old > "$HD/.specter-run/board.html"
+snapd() { (cd "$HD" && find . -type f ! -name board-demo.html -exec cksum {} + | sort); }
+before=$(snapd)
+HOME="$HD" python3 "$O/specter_run.py" board --demo >/dev/null || fail "o6: board --demo failed"
+[ "$before" = "$(snapd)" ] && [ -s "$HD/.specter-run/board-demo.html" ] || fail "o6: board --demo must write only board-demo.html: $(snapd)"
+pd=$(cat "$HD/.specter-run/board-demo.html")
+printf '%s\n' "$pd" | grep -qF 'aria-current="step"' && printf '%s\n' "$pd" | grep -qF 'class="chip bad"' && printf '%s\n' "$pd" | grep -qF 'Builder (generator)' || fail "o6: the demo shows a live Builder and a red gate"
+rm -rf "$H6" "$HB" "$HL" "$HD"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"
