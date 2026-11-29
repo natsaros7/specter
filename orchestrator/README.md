@@ -133,7 +133,8 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    -v <export>:<export> -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
    socket, no network; the export is the only writable mount. The gates' Maven cache is mounted read-only and copied into the
    container per run, so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
-   Foreman reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block), and kills and confirms it gone like a box. Rows run directly:
+   Foreman reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block, so pull or
+   build the gate image first: a docker hint printed after the output fails the run safe), and kills and confirms it gone like a box. Rows run directly:
    a row that needs docker (acme's `sh scripts/mvnw-docker.sh ...`) is refused before the first dispatch, so build the acme
    sandbox with `sh examples/acme-shop/eval/sandbox.sh <dir> --container`, which makes the Maven rows `./mvnw -o ...`.
    An export that grows past 4 GB halts the task (checked after the run). A box's `target/` does not reach the gates (the clean removes it), so a red G3's `target/build.log` stays in the export;

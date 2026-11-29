@@ -303,8 +303,10 @@ class TaskRun:
     def nested_repos(self):
         """`.git` entries (dir or file, any case) below the task worktree root, found without following symlinks: `git add -A` would
         store such a repo as a gitlink, and the next git status recurses into it and runs its own config (a clean filter) on the host."""
+        def unreadable(e):  # a directory the walk cannot list could hide one
+            raise Halt(1, f"task worktree has an unreadable directory: {os.path.relpath(e.filename, self.task_wt)}")
         found = []
-        for dirpath, dirs, files in os.walk(self.task_wt):
+        for dirpath, dirs, files in os.walk(self.task_wt, onerror=unreadable):
             if dirpath != str(self.task_wt):
                 found += [os.path.relpath(os.path.join(dirpath, n), self.task_wt) for n in dirs + files if n.lower() == ".git"]
         return sorted(found)

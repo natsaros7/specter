@@ -403,7 +403,7 @@ esc4 sbwrite "outside" sandboxwrite.sh
 esc4 basewrite "outside" basewrite.sh
 esc4 pyc "outside" pyc.sh
 esc4 rename "trust path" rename.sh
-GATEBODY='[ ! -f payload.sh ] || sh payload.sh; exit 1' GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
+export GATEBODY='[ ! -f payload.sh ] || sh payload.sh; exit 1' GATES_RAN=1; esc4 gatetamper "outside" gatetamper.sh; unset GATEBODY GATES_RAN
 esc4 basecommit "outside" basecommit.sh
 esc4 baseskip "outside" baseskip.sh
 esc4 redirect "outside" redirect.sh
@@ -733,6 +733,12 @@ for mode in 4 6; do
   [ ! -e "$HOME/nested-ran" ] || fail "o7: runtime $mode: a host git ran the nested repo's clean filter"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "nested repository" && printf '%s\n' "$esc" | grep -qF "sub/.git" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
     || fail "o7: runtime $mode: a nested repo wanted a halt before git add (rc=$rc): $esc"
+  # the same repo behind an unlistable directory: the walk must halt, not skip it
+  rm -f "$HOME/nested-ran"; rm -rf "$S/n" "$S/n.git"; fx "$S/n" 'test -f edited.txt'; cfg$mode "/bin/sh $F/plant.sh xonly" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/n"
+  chmod -R u+rwx "$W"/work/*/task/d 2>/dev/null || true  # so the next run can remove the kept worktree
+  why="unreadable directory: d/sub"; [ "$(id -u)" != 0 ] || why="nested repository planted in the task worktree: d/sub/.git"  # root lists a 111 dir
+  [ ! -e "$HOME/nested-ran" ] && [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "$why" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
+    || fail "o7: runtime $mode: an unlistable directory wanted a halt before git add (rc=$rc): $esc"
 done
 [ "$(cat "$HOME/victim")" = orig ] || fail "o7: the victim file changed"
 # the export holds exactly the head's tracked files (and a .git at that commit), never an ignored or untracked plant

@@ -21,7 +21,8 @@ from specter_run import _box_kill, _git, _killpg
 
 GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
 OUT_MAX = 10_000_000  # the gate container's output, all the Foreman reads from it
-# shortcut: checked after the run, so a gate can fill the disk before the halt; upgrade to a size-capped volume
+# shortcut: checked after the run, so a gate can fill the disk before the halt, and a directory it made unreadable is neither
+# counted nor removed; upgrade to a size-capped volume
 EXPORT_MAX = 4_000_000_000
 OPS = {"&&", "||", ";", "|", "&"}
 # The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
