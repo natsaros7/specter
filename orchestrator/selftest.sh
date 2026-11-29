@@ -278,8 +278,8 @@ fx() {
   repo "$1" "In progress" "- [ ] 1 do it — [REQ-F-01]"
   cp -R "$SPEC_KIT/roles" "$1/.specs/kit/roles"; mkdir -p "$1/.specs/steering"
   printf '# Autonomy\n' > "$1/.specs/steering/autonomy.md"
-  printf '# Rules\n\n## Gates\n\n| # | Gate | Command |\n|---|---|---|\n| 1 | check | `sh check.sh` |\n' > "$1/.specs/steering/spec-rules.md"
-  printf '%s\n' "$2" > "$1/check.sh"; printf '__pycache__/\n' > "$1/.gitignore"
+  printf '# Rules\n\n## Gates\n\n| # | Gate | Command |\n|---|---|---|\n| 1 | check | `sh scripts/check.sh` |\n' > "$1/.specs/steering/spec-rules.md"
+  mkdir -p "$1/scripts"; printf '%s\n' "$2" > "$1/scripts/check.sh"; printf '__pycache__/\n' > "$1/.gitignore"
   git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m kit
 }
 # task4 <dir>: sets rc, out, esc (the escalation.md text, empty when none) and jr (the journal text)
@@ -321,7 +321,7 @@ cfgpre '["sh","-c","echo pre-$DOCKER_HOST > $HOME/pre.out"]'; rm -f "$HOME/pre.o
 DOCKER_HOST=unix:///o4.sock task4 "$S/denv"
 grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: gates child must get DOCKER_HOST: $(cat "$W"/work/*/reports/gate-0.out)"
 [ "$(cat "$HOME/pre.out" 2>/dev/null)" = "pre-unix:///o4.sock" ] || fail "o4: preflight must run with the gates env"
-[ -f "$W"/work/*/reports/generator-0.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/reports/generator-0.md.env || fail "o4: agent runner must not get DOCKER_HOST"
+[ -f "$W"/work/*/outbox/generator-0/report.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/outbox/generator-0/report.md.env || fail "o4: agent runner must not get DOCKER_HOST"
 fx "$S/pre" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["false"]'; task4 "$S/pre"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
 printf '%s\n' "$esc" | grep -qF "none run" || fail "o4: no gate ran, escalation must say so: $esc"
@@ -374,7 +374,7 @@ fx "$S/pre2" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["sh","-c","ech
 grep -q PRE-EVIDENCE "$W"/work/*/reports/preflight.out && printf '%s\n' "$esc" | grep -qF "preflight.out" || fail "o4: preflight output must be saved and cited: $esc"
 # esc <reason> <generator> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
 esc4() {
-  fx "$S/$1" 'exit 0'; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"
+  fx "$S/$1" "${GATEBODY:-exit 0}"; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$2" || fail "o4: $1 wanted exit 1 naming '$2' (rc=$rc): $out
 $esc"
   ! printf '%s\n' "$out$esc" | grep -q "Traceback" || fail "o4: $1 traced back: $out"
@@ -400,7 +400,7 @@ esc4 sbwrite "outside" sandboxwrite.sh
 esc4 basewrite "outside" basewrite.sh
 esc4 pyc "outside" pyc.sh
 esc4 rename "trust path" rename.sh
-GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
+GATEBODY='[ ! -f payload.sh ] || sh payload.sh; exit 1' GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
 esc4 basecommit "outside" basecommit.sh
 esc4 baseskip "outside" baseskip.sh
 esc4 redirect "outside" redirect.sh
@@ -504,94 +504,175 @@ S="$TMP/o6"; mkdir -p "$S/bin"; LOG="$S/docker.log"
 cat > "$S/bin/docker" <<'SH'
 #!/bin/sh
 # Fake docker: records one record per call (a "--- <subcommand>" line, then one argv per line); `run` executes what follows the image locally.
+# FAKE_DOCKER_HANG: the run hangs. FAKE_DOCKER_LIVE: `container inspect` says the box still exists. FAKE_DOCKER_KILLFAIL: `kill` fails.
 { echo "--- $1"; for a in "$@"; do echo "$a"; done; } >> "$FAKE_DOCKER_LOG"
-[ "$1" = run ] || exit 0
+case $1 in
+  kill) [ -z "${FAKE_DOCKER_KILLFAIL:-}" ] || { echo "Error: cannot kill" >&2; exit 1; }; exit 0;;
+  container) [ -z "${FAKE_DOCKER_LIVE:-}" ] || { echo '[{"State":{"Running":true}}]'; exit 0; }; echo "Error: No such container: $3" >&2; exit 1;;
+  run) ;;
+  *) exit 0;;
+esac
 while [ $# -gt 0 ] && [ "$1" != "specter-box:0.1" ]; do shift; done
 shift
+[ "$1" != timeout ] || shift 4
 [ -z "${FAKE_DOCKER_HANG:-}" ] || { cat > /dev/null; trap '' TERM; sleep 300; }
 exec "$@"
 SH
 chmod +x "$S/bin/docker"
 TOK=tok-secret-o6
 mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
-# cfg6 <generator fake> <planner fake> <reviewer fake>: cfg4's runners, container runtime, the fake's log passed through env_pass
+# cfg6 <generator fake> <planner fake> <reviewer fake>: cfg4's runners, container runtime, the fake's switches passed through env_pass
 cfg6() {
   cfg4 "$1" "$2" "$3"
   python3 - "$C.4" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1]))
 c["runtime"], c["container_allowed"] = "container", "2026-11-29 test"
-for r in c["runners"].values(): r["env_pass"] = ["FAKE_DOCKER_LOG"]
+for r in c["runners"].values(): r["env_pass"] = ["FAKE_DOCKER_LOG", "FAKE_DOCKER_LIVE", "FAKE_DOCKER_KILLFAIL"]
 json.dump(c, open(sys.argv[1], "w"))
 PY
 }
+task6() { PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$@"; }
 # config: container needs the token in the Foreman's env, and validates the box keys
 cp "$C" "$C.good"; mk 'c["runtime"]="container"; c["container_allowed"]="2026-11-29 test"'
 rc=0; out=$(env -u CLAUDE_CODE_OAUTH_TOKEN python3 "$O/specter_run.py" --config "$C" plan f 2>&1) || rc=$?
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: runtime" && printf '%s\n' "$out" | grep -q "CLAUDE_CODE_OAUTH_TOKEN" || fail "o6: container without the token wanted exit 2 naming it (rc=$rc): $out"
-for kv in 'box_image=""' 'box_image=3' 'box_memory="lots"' 'box_memory=4' 'box_memory="0g"' 'box_cpus=0' 'box_cpus="2"' 'box_cpus=True' 'box_cpus=65'; do
+for kv in 'box_image=""' 'box_image=3' 'box_image="--privileged"' 'box_memory="lots"' 'box_memory=4' 'box_memory="0g"' 'box_cpus=0' 'box_cpus="2"' 'box_cpus=True' 'box_cpus=65'; do
   k=${kv%%=*}; cp "$C.good" "$C"; mk "c['runtime']='container'; c['container_allowed']='2026-11-29 test'; c['$k']=${kv#*=}"
   rc=0; out=$(CLAUDE_CODE_OAUTH_TOKEN=$TOK run --config "$C" plan f 2>&1) || rc=$?
   [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: $k" || fail "o6: '$kv' wanted exit 2 naming $k (rc=$rc): $out"
 done
+# host mode refuses a runner that grants Bash or skips permissions (the container example pasted into a host config)
+for a in Bash bypassPermissions --dangerously-skip-permissions 'Bash(git:*)'; do
+  cp "$C.good" "$C"; mk "c['runners']['generator']['cmd']=['claude','-p','$a']"
+  rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?
+  [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: runners.generator.cmd" || fail "o6: host runner with '$a' wanted exit 2 naming runners.generator.cmd (rc=$rc): $out"
+done
 mv "$C.good" "$C"
-# a green run through the fake docker: every dispatch gets the same locked-down prefix
+# a green run through the fake docker: every dispatch gets exactly this prefix, split mounts included
 fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
-PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/green"
+task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"
-python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$HOME/.specter-run" <<'PY' || fail "o6: docker prefix"
+python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$F" <<'PY' || fail "o6: docker prefix"
 import re, sys
-log, tok, user, state = sys.argv[1:]
+log, tok, user, fakes = sys.argv[1:]
 text = open(log).read()
 recs = [r.split("\n")[:-1] for r in text.split("--- ")[1:]]
 runs = [r[1:] for r in recs if r[0] == "run"]
 assert len(runs) == 3, f"want 3 dispatches (passlist, generator, reviewer), got {len(runs)}"
-assert tok not in text, "token value on argv"
-assert "docker.sock" not in text and "specter-acme-m2" not in text
+assert tok not in text and "docker.sock" not in text and "specter-acme-m2" not in text
+rv, gen = ["/bin/sh", f"{fakes}/rv.sh", "clean"], ["sh", f"{fakes}/gen.sh"]
+seen = {}
 for a in runs:
-    pre = a[:a.index("specter-box:0.1")]
-    pair = lambda f, v: any(pre[j] == f and pre[j + 1] == v for j in range(len(pre) - 1))
-    for f in ("--rm", "-i", "--init", "--memory", "--cpus"): assert f in pre, f
-    assert pair("--user", user) and pair("--cap-drop", "ALL") and pair("--security-opt", "no-new-privileges"), pre
-    assert pair("--network", "bridge"), pre
-    envs = [pre[j + 1] for j in range(len(pre) - 1) if pre[j] == "-e"]
-    assert envs == ["CLAUDE_CODE_OAUTH_TOKEN"], f"only the token, by name: {envs}"
-    mounts = [pre[j + 1] for j in range(len(pre) - 1) if pre[j] == "-v"]
-    host = [m for m in mounts if not m.startswith("specter-box-m2:")]
-    assert "specter-box-m2:/home/agent/.m2" in mounts, mounts
-    assert len(host) == 1 and host[0].split(":")[0] == host[0].split(":")[1] and host[0].startswith(state + "/work/"), host
-    assert pre[pre.index("-w") + 1].startswith(host[0].split(":")[0]), "cwd inside the mount"
-    assert re.fullmatch(r"specter-[\w.-]+-(reviewer|generator|planner)-\d+", pre[pre.index("--name") + 1])
-assert len({a[a.index("--name") + 1] for a in runs}) == 3, "names must be unique per dispatch"
+    name = a[a.index("--name") + 1]
+    m = re.fullmatch(r"specter-([\w.-]+)-(reviewer|generator|planner)-(\d+)", name)
+    assert m, name
+    mounts = [a[j + 1] for j in range(len(a) - 1) if a[j] == "-v"]
+    work = mounts[0].split(":")[0].rsplit("/", 1)[0]  # the first mount is base
+    assert re.fullmatch(r".*/\.specter-run/work/" + re.escape(m.group(1)), work), work
+    leaf = next(x for x in mounts if "/outbox/" in x).split(":")[0].rsplit("/", 1)[1]
+    base, task, review, inputs, outbox = f"{work}/base", f"{work}/task", f"{work}/review", f"{work}/inputs", f"{work}/outbox/{leaf}"
+    ro = lambda p: f"{p}:{p}:ro"
+    rw = lambda p: f"{p}:{p}"
+    want_mounts, cwd, cmd = {
+        "passlist": ([ro(base), rw(outbox)], outbox, rv),
+        "generator-0": ([ro(base), rw(task), rw(outbox)], task, gen),
+        "review-0": ([ro(base), ro(review), ro(inputs), rw(outbox)], review, rv),
+    }[leaf]
+    expected = ["run", "--rm", "-i", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
+                "--network", "bridge", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN"]
+    for mnt in want_mounts: expected += ["-v", mnt]
+    expected += ["-w", cwd, "-v", "specter-box-m2:/home/agent/.m2", "specter-box:0.1", "timeout", "-k", "10", "2730", *cmd]
+    assert a == expected, f"prefix differs for {leaf}:\n got {a}\nwant {expected}"
+    seen[leaf] = name
+assert len(set(seen.values())) == 3 and len(seen) == 3, seen
 PY
 ! printf '%s\n' "$jr" | grep -qF "$TOK" || fail "o6: token value in the journal"
 # prompts: container mode lets the agent run the tests, host mode keeps "no shell"
 fx "$S/red" 'echo RED; exit 1'; cfg6 edit.sh edit.sh passlist.sh
-PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/red"
+task6 "$S/red"
 grep -q "MAY use Bash" "$W"/work/*/reports/generator-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6: container prompts must allow Bash"
 ! grep -q "You have no shell" "$W"/work/*/reports/generator-0.prompt.md || fail "o6: container prompt still says no shell"
 grep -q "Never run git commit" "$W"/work/*/reports/generator-0.prompt.md || fail "o6: container prompt dropped the git rule"
 fx "$S/host" 'echo RED; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/host"
 grep -q "You have no shell" "$W"/work/*/reports/generator-0.prompt.md && ! grep -q "MAY use Bash" "$W"/work/*/reports/generator-0.prompt.md || fail "o6: host prompt must keep 'no shell'"
-# timeout: the Foreman docker-kills the container by the name it ran with
-rm -f "$LOG"; mkdir -p "$S/cwd"; echo "REPORT: $S/report.md" > "$S/prompt"
-(cd "$O" && PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK python3 -c '
-import sys
+# report hygiene (both modes): a forged report left in a later dispatch's outbox, a symlinked report, an oversize report
+fx "$S/forge" 'test -f edited.txt'; cfg4 forge.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/forge"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "outbox" && [ "$(disp reviewer)" = 1 ] || fail "o6: a pre-existing report dir must halt the dispatch naming the outbox (rc=$rc): $esc"
+fx "$S/link" 'exit 0'; cfg4 link.sh edit.sh passlist.sh; task4 "$S/link"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "regular file" || fail "o6: a symlinked report must halt, 'regular file' (rc=$rc): $esc"
+fx "$S/big" 'exit 0'; cfg4 big.sh edit.sh passlist.sh; task4 "$S/big"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "too large" || fail "o6: an oversize report must halt, 'too large' (rc=$rc): $esc"
+# the box must be gone before the Foreman goes on: kill, then inspect; still there (or kill failing) halts before verify
+fx "$S/live" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
+PATH="$S/bin:$PATH" FAKE_DOCKER_LIVE=1 FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/live"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" && [ "$(disp generator)" = 0 ] || fail "o6: a lingering box must halt 'still running' (rc=$rc): $esc"
+PATH="$S/bin:$PATH" FAKE_DOCKER_LIVE=1 FAKE_DOCKER_KILLFAIL=1 FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/live"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" || fail "o6: a failing kill with the box alive must halt (rc=$rc): $esc"
+# timeout and SIGTERM mid-dispatch: the Foreman docker-kills the box by the name it ran with
+drivebox() { # <timeout_s> <log>: one boxed hanging dispatch; the driver's pid goes to $S/driver.pid
+  (cd "$O" && PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$2" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK python3 -c '
+import os, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
 import specter_run as s
+s._term_to_exit()
 d = Path(sys.argv[1])
-box = {"image": "specter-box:0.1", "memory": "4g", "cpus": "2", "mount": str(d), "name": "specter-o6-generator-1"}
-r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", 1, s.Journal("o6", d / "state"), grace_s=0.5, box=box)
+(d / "driver.pid").write_text(str(os.getpid()))
+box = {"image": "specter-box:0.1", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1"}
+r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", int(sys.argv[2]), s.Journal("o6", d / "state"), grace_s=0.5, box=box)
 assert r["timed_out"], r
-' "$S") || fail "o6: boxed hang run"
+' "$S" "$1")
+}
+rm -f "$LOG"; mkdir -p "$S/cwd"; echo "REPORT: $S/report.md" > "$S/prompt"
+drivebox 1 "$LOG" || fail "o6: boxed hang run"
 python3 - "$LOG" <<'PY' || fail "o6: kill by name"
 import sys
 recs = [r.split("\n")[:-1] for r in open(sys.argv[1]).read().split("--- ")[1:]]
 kills = [r for r in recs if r[0] == "kill"]
 assert kills and kills[0][1:] == ["kill", "specter-o6-generator-1"], kills
 PY
+rm -f "$LOG"; drivebox 60 "$LOG" >/dev/null 2>&1 &
+i=0; while [ ! -s "$S/driver.pid" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+i=0; while ! grep -q "^--- run" "$LOG" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+kill -TERM "$(cat "$S/driver.pid")"; i=0; while kill -0 "$(cat "$S/driver.pid")" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+grep -qx "specter-o6-generator-1" "$LOG" && grep -q "^--- kill" "$LOG" || fail "o6: SIGTERM mid-dispatch must docker kill the box: $(cat "$LOG")"
+rm -rf "$W"
+fi
+if sect o7 "gate scripts: guarded, or fail closed"; then
+S="$TMP/o7"
+# the scripts a Gates row runs are trust files: editing one halts before any gate runs (both runtimes' dispatch path)
+for edit in scripts/check.sh mvnw .mvn/wrapper.properties scripts/sub/x.sh; do
+  rm -rf "$S/e"; fx "$S/e" 'exit 0'; mkdir -p "$S/e/$(dirname "$edit")"; echo x > "$S/e/$edit"; git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm "add $edit"
+  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\nmkdir -p "$(dirname %s)"; echo y >> %s\necho done > "$r"\n' "$edit" "$edit" > "$S/edit-$$.sh"
+  cfg4 "/bin/sh $S/edit-$$.sh" edit.sh passlist.sh; task4 "$S/e"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $edit" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o7: editing $edit wanted a trust halt before the gates (rc=$rc): $esc"
+done
+[ ! -e "$HOME/gate-script-ran" ] || fail "o7: a gate script ran"
+# a Gates row that runs a repo-relative script nobody guards is refused before any dispatch
+for cmd in 'sh tools/check.sh' './tools/check.sh' 'bash tools/check.sh' 'python3 tools/check.py' 'sh scripts/check.sh && sh tools/other.sh' 'FOO=1 sh -e tools/check.sh'; do
+  rm -rf "$S/u"; fx "$S/u" 'exit 0'
+  python3 - "$S/u/.specs/steering/spec-rules.md" "$cmd" <<'PY'
+import sys
+p, cmd = sys.argv[1:]
+s = open(p).read().replace("`sh scripts/check.sh`", "`" + cmd + "`")
+open(p, "w").write(s)
+PY
+  git -C "$S/u" -c user.name=t -c user.email=t@t commit -qam "row"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/u"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "tools/" && printf '%s\n' "$esc" | grep -qiF "not guarded" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o7: row '$cmd' wanted a halt naming the unguarded script, no dispatch (rc=$rc): $esc"
+done
+# a row that runs only guarded scripts or no repo script passes the check
+fx "$S/ok" 'test -f edited.txt'
+python3 - "$S/ok/.specs/steering/spec-rules.md" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read().replace("`sh scripts/check.sh`", "`python3 -c \"print(1)\" && ./scripts/check.sh`")
+open(p, "w").write(s)
+PY
+git -C "$S/ok" -c user.name=t -c user.email=t@t commit -qam "row"; chmod +x "$S/ok/scripts/check.sh"; git -C "$S/ok" -c user.name=t -c user.email=t@t commit -qam "x" 2>/dev/null || true
+cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/ok"
+[ "$rc" = 0 ] || fail "o7: guarded script rows must pass (rc=$rc): $out $esc"
 rm -rf "$W"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"

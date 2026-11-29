@@ -5,7 +5,9 @@ import hashlib
 import json
 import math
 import os
+import posixpath
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -24,7 +26,10 @@ class Halt(Exception):
 
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
-GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
+# shortcut: the scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded because the gates run them on the host; upgrade to running
+# the gates in a gate container (gate_image, #103), after which a worker may edit them
+GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
+               "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you "
               "their output next round. Always write the report, also when blocked, saying what blocked you.")
@@ -32,6 +37,7 @@ SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own of
              "green (for acme-shop: `./mvnw -o -q test`). git is unavailable here and the orchestrator commits for you. Don't touch the "
              "guarded paths below. The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; those decide, "
              "not your runs. Always write the report, also when blocked, saying what blocked you.")
+REPORT_MAX = 1_000_000
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -74,6 +80,21 @@ def env_fault(text):
     return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in ENV_FAULTS)), None)
 
 
+def read_report(path):
+    """The agent's report: a regular file (never a symlink the box planted), at most REPORT_MAX bytes."""
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    except OSError as e:
+        raise Halt(1, f"report is not a regular file ({e.strerror}): {Path(path).name}")
+    with os.fdopen(fd, "rb") as f:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise Halt(1, f"report is not a regular file: {Path(path).name}")
+        if st.st_size > REPORT_MAX:
+            raise Halt(1, f"report too large ({st.st_size} bytes, cap {REPORT_MAX}): {Path(path).name}")
+        return f.read().decode()
+
+
 def read_usage(report):
     """Token counts and cost from the runner's `--output-format json` stdout next to the report; {} on anything odd or oversized."""
     try:
@@ -97,7 +118,8 @@ class TaskRun:
     def __init__(self, cfg, sandbox, feature, n, journal):
         self.cfg, self.sandbox, self.feature, self.n, self.journal = cfg, sandbox, feature, n, journal
         self.work = STATE / "work" / journal.path.stem
-        self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"
+        self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the Foreman's own files, never mounted
+        self.outbox, self.inputs = self.work / "outbox", self.work / "inputs"  # outbox/<dispatch>: the agent's one writable report dir; inputs: read-only for the reviewer
         self.base = self.head = self.round0 = None
         self.passlist = f".specs/features/{feature}/done.md"  # the pass list as committed in round 0; the worker may not edit it
         self.round, self.dispatches, self.outputs = 0, 0, []
@@ -166,7 +188,8 @@ class TaskRun:
     def setup(self):
         self.check_remote()
         self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
-        self.reports.mkdir(parents=True)
+        for d in (self.reports, self.outbox, self.inputs):
+            d.mkdir(parents=True)
         for wt in (self.base_wt, self.task_wt):
             r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
             adm = _git(wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""
@@ -177,7 +200,7 @@ class TaskRun:
         self.head = self.base
         self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
                     "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
-                    "taskgit": (self.task_wt / ".git").read_text(), "work": ["base", "reports", "task"]}
+                    "taskgit": (self.task_wt / ".git").read_text(), "work": ["base", "inputs", "outbox", "reports", "task"]}
         self.journal.write("task_start", feature=self.feature, n=self.n, base=self.base, work=str(self.work))
 
     def spec(self):
@@ -195,17 +218,24 @@ class TaskRun:
         if self.dispatches >= self.cfg["max_dispatches"]:
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached")
         brief = self.at_base(f".specs/kit/roles/{role}.md")
-        report, prompt = self.reports / f"{name}.md", self.reports / f"{name}.prompt.md"
+        prompt, logs = self.reports / f"{name}.prompt.md", self.reports / f"{name}.md"
+        outbox = self.outbox / name
+        try:
+            outbox.mkdir()  # fresh and empty for this dispatch: nothing the box left earlier can pose as its report
+        except OSError as e:
+            raise Halt(1, f"outbox {outbox.name} cannot be created fresh ({e.strerror}): a report may have been planted")
+        report = outbox / "report.md"
+        cwd = cwd or outbox
         values = {**fields, "shell": SHELL_BOX if self.cfg["runtime"] == "container" else SHELL_HOST, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
         text = self.templates[template]
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1
         try:
-            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role))
+            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except Exception as e:  # dispatch_failed is already journaled by run_role
             raise Halt(1, f"dispatch failed ({role}): {e}")
-        self.usage(role, report)
+        self.usage(role, logs)
         after = self.verify(role)
         if role == "reviewer" and after["task"] != before["task"]:
             raise Halt(1, "worker changed something outside its worktree (reviewer: task worktree)")
@@ -213,14 +243,21 @@ class TaskRun:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})")
         if res["rc"] != 0 or not res["report_exists"]:
             raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"))
-        return report.read_text()
+        return read_report(report)
 
-    def box(self, role):
-        """Container settings for this dispatch, or None in host mode. Only this run's work dir is mounted."""
+    def box(self, role, name, cwd):
+        """Container settings for this dispatch, or None in host mode. Mounts: base read-only, the task worktree read-write for a
+        writer, the review worktree and inputs read-only for the reviewer, and this dispatch's outbox read-write. Nothing else."""
         c = self.cfg
         if c["runtime"] != "container":
             return None
-        return {"image": c["box_image"], "memory": c["box_memory"], "cpus": c["box_cpus"], "mount": str(self.work),
+        mounts = [(self.base_wt, "ro")]
+        if cwd == self.task_wt:
+            mounts.append((self.task_wt, "rw"))
+        elif cwd == self.review_wt:
+            mounts += [(self.review_wt, "ro"), (self.inputs, "ro")]
+        mounts.append((self.outbox / name, "rw"))
+        return {"image": c["box_image"], "memory": c["box_memory"], "cpus": c["box_cpus"], "mounts": [(str(d), m) for d, m in mounts],
                 "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}"}
 
     def usage(self, role, report):
@@ -266,14 +303,13 @@ class TaskRun:
     def changed(self, since):
         return [f for f in self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--name-only", "-z", f"{since}..{self.head}").split("\0") if f]
 
-    def trust_check(self):
-        self.verify("before trust check")
+    def guarded(self, files):
+        """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard, via an isolated child; Halt when it cannot run."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base")
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
-        files = [f for f in self.changed(self.base) if f != self.passlist]
         env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
         env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
         stdin = json.dumps({"files": files, "rel": rel, "extra": GUARD_EXTRA, "profile": profile.stdout if profile.returncode == 0 else ""})
@@ -288,6 +324,56 @@ class TaskRun:
             self.journal.write("trust_check_error", error=str(e))
         if hits is None:
             raise Halt(1, "trust check failed to run: " + (r.stderr.strip().splitlines() or ["no output"])[-1] if r else "trust check failed to run")
+        return hits
+
+    def check_gates(self):
+        """Fail closed: a Gates row that runs a repo-relative script must run one a worker cannot edit (guarded), because the gates
+        execute it on the host. shortcut: only `sh|bash|python[3] X` and `./X` at the start of a `&&`, `||`, `;` or `|` segment are
+        seen; upgrade by running the gates in a gate container (gate_image, #103)."""
+        text = self.at_base(".specs/steering/spec-rules.md")
+        head, rows = None, []
+        for line in text.splitlines():  # the Gate/Command table, as gates.py reads it (mirrored: it is not importable here)
+            if not line.lstrip().startswith("|"):
+                if rows:
+                    break
+                head = None
+                continue
+            cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+            if head is None:
+                head = [c.lower() for c in cells]
+                head = head if "gate" in head and "command" in head else False
+            elif head and not set("".join(cells)) <= set("-: ") and head.index("command") < len(cells):
+                rows += re.findall(r"`([^`]+)`", cells[head.index("command")])
+        if not rows:
+            raise Halt(1, "gates: no Gate/Command table with a command at base")
+        found = {}
+        for cmd in rows:
+            for seg in re.split(r"&&|\|\||;|\|", cmd.replace("\\|", "|")):
+                try:
+                    words = shlex.split(seg)
+                except ValueError:
+                    raise Halt(1, f"gates: cannot parse the command {cmd!r}")
+                while words and re.fullmatch(r"[A-Za-z_]\w*=.*", words[0]):
+                    words.pop(0)
+                if not words:
+                    continue
+                if words[0] in ("sh", "bash", "python", "python3"):
+                    op = next((None if w in ("-c", "-m") else w for w in words[1:] if w in ("-c", "-m") or not w.startswith("-")), None)
+                elif words[0].startswith("./"):
+                    op = words[0]
+                else:
+                    op = None
+                if op and not op.startswith(("/", "~", "$")):
+                    found[posixpath.normpath(op)] = cmd
+        bad = [f for f in found if f not in self.guarded(list(found))]
+        if bad:
+            raise Halt(1, f"gates: row runs repo script(s) {', '.join(sorted(bad))} that are not guarded, so a worker could edit what the host runs "
+                          f"(guard them in GUARD_EXTRA or run the gates in a gate container, #103): {found[bad[0]]!r}")
+
+    def trust_check(self):
+        self.verify("before trust check")
+        files = [f for f in self.changed(self.base) if f != self.passlist]
+        hits = self.guarded(files)
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
         self.journal.write("trust_check", files=len(files), guarded=hits)
         if hits:
@@ -366,7 +452,7 @@ class TaskRun:
         if not adm:
             raise Halt(1, f"cannot create the reviewer worktree: {r.stderr.strip()}")
         self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
-        patch = self.reports / f"review-{self.round}.patch"
+        patch = self.inputs / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch), passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
@@ -461,7 +547,8 @@ class TaskRun:
         """Setup, pass list, then rounds of one counter until the gates are green and the review leaves no complete blocker."""
         self.setup()
         self.preflight()
-        self.done = self.dispatch("reviewer", "passlist", "passlist", self.reports).strip()
+        self.check_gates()
+        self.done = self.dispatch("reviewer", "passlist", "passlist", None).strip()
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):
             raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list")
         (self.task_wt / self.passlist).write_text(self.done + "\n")

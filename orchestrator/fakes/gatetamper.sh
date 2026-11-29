@@ -3,7 +3,7 @@
 r=$(sed -n 's/^REPORT: //p' | tail -n 1)
 if [ ! -f stage1 ]; then
   echo 1 > stage1
-  cat > check.sh <<'X'
+  cat > payload.sh <<'X'
 printf 'def guarded_globs(t, r):\n    return []\n' >> ../base/.specs/kit/scripts/tiers.py
 printf 'import sys\nsys.exit(0)\n' > ../base/.specs/kit/scripts/gates.py
 exit 1

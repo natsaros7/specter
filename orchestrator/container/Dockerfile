@@ -9,6 +9,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends git python3 cur
  && useradd --uid 1000 --create-home --shell /bin/sh agent \
  && mkdir -p /home/agent/.m2 && chmod -R 0777 /home/agent
 # A clean HOME (no operator CLAUDE.md or settings), writable by any uid: the box runs as the host's uid, not "agent".
-ENV HOME=/home/agent
+ENV HOME=/home/agent DISABLE_AUTOUPDATER=1
 USER agent
 WORKDIR /home/agent

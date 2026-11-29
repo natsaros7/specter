@@ -69,22 +69,36 @@ the gates from the trusted base copy, the invariants (`verify`), the trust-file 
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.1`), `box_memory` (default `4g`),
    `box_cpus` (default `2`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
-   `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --network bridge
-   --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -v <run work dir>:<same path> -w <cwd>
-   -v specter-box-m2:/home/agent/.m2 <image> <cmd>`.
+   `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
+   --network bridge --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN <mounts> -w <cwd>
+   -v specter-box-m2:/home/agent/.m2 <image> timeout -k 10 <timeout_s+30> <cmd>`. `env_pass` reaches only the docker client,
+   never the box (the token goes in by name).
+   Mounts, each at the same absolute path, nothing else from the host: `base/` read-only; the `task/` worktree read-write for
+   the generator and planner; `review/` and `inputs/` (the review patch) read-only for the reviewer; and one fresh, empty
+   `outbox/<dispatch>/` read-write, where the report goes (the prompt's `REPORT:` path). The Foreman's own files (prompts,
+   stdout and stderr, gate outputs, `escalation.md`) are in `reports/` and never mounted. The Foreman reads the report with
+   `O_NOFOLLOW`, as a regular file of at most 1 MB, and halts when the outbox already exists. The passlist dispatch runs in its outbox.
 5. Runner flags for the box (see the example): planner and generator use `--permission-mode bypassPermissions` plus `Bash`
    in the allowed tools; the reviewer stays as in host mode. If the org policy refuses bypass, the fallback is
    `--permission-mode acceptEdits` with `--allowedTools Read Edit Write Glob Grep Bash`. The trial shows which one works.
-6. Timeout, STOP and a killed Foreman: the Foreman runs `docker kill <name>` (the `--name` above) before it signals the
-   client, and again in its cleanup, so the container does not outlive the dispatch. `--init` reaps strays inside.
+   A host-mode config that lists `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` is refused.
+6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the Foreman is gone. On a timeout,
+   SIGTERM or Ctrl-C the Foreman runs `docker kill <name>`, then `docker container inspect` must say the box is gone, else the
+   task escalates (`still running`) before anything else runs. STOP is only checked between dispatches, so it waits for the
+   current one to end. A SIGKILLed Foreman cannot kill the box; the in-box `timeout` is what stops it.
+7. Gate scripts: the gates run on the host, so the scripts a Gates row runs are trust files. `scripts/*`, `mvnw`, `mvnw.cmd` and
+   `.mvn/*` are guarded (a change halts before any gate), and a Gates row that runs a repo-relative script (`sh X`, `./X`,
+   `bash X`, `python3 X`) that is not guarded is refused before the first dispatch. This is a stopgap for both runtimes;
+   the real fix is running the gates in a gate container (`gate_image`), tracked in #103. acme-shop's `mvnw-docker.sh` mounts
+   `specter-acme-m2` read-only and copies it per run; `ACME_M2_SEED=1` is the one run that fills it.
 
-Isolated: the host filesystem (only this run's `~/.specter-run/work/<id>` is mounted, at the same absolute path), the
+Isolated: the host filesystem (only the mounts above), the
 operator's HOME, config and keychain, the docker socket, the gates' Maven cache, Linux capabilities, memory and CPU. Not
-isolated: the network is the open default bridge for the trial, so the agent can reach anything the laptop can (and the
-token lives in its environment). shortcut: open egress, upgrade to an allowlist proxy before any repo beyond the sandbox.
-Also not isolated: the work dir is writable, including the base worktree; the Foreman's snapshot check still catches a change
-there. The sandbox repo is not mounted, so `git` inside the box finds no repository (the worktree's `.git` points outside the
-mount); agents are told not to use it anyway.
+isolated: the network is the open default bridge for the trial, so the agent can reach the internet and the Mac's loopback
+services (through the VM's host gateway), and the token lives in its environment. shortcut: open egress, upgrade to an allowlist proxy before any repo beyond the sandbox.
+Also not isolated: `specter-box-m2` is shared and writable across runs, so one run can poison the box cache of later runs
+(boxes only, never the gates). shortcut: shared box cache, re-seed it per run when that matters. The sandbox repo is not mounted,
+so `git` inside the box finds no repository; agents are told not to use it anyway.
 
 ## Threat model (host runtime)
 

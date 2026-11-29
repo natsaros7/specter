@@ -7,7 +7,7 @@ H='| Severity | Location | Evidence | Trigger | Consequence | Fix |
 |---|---|---|---|---|---|'
 B='| blocker | edited.txt:1 | "edited" | any run | it ships wrong | rewrite it |'
 A='| advisory | check.sh:1 | "test -f" | none | none | follow-up task |'
-n=$(ls "$(dirname "$r")"/review-[0-9].md 2>/dev/null | wc -l | tr -d ' ')
+n=$(($(ls -d "$(dirname "$r")"/../review-[0-9] 2>/dev/null | wc -l) - 1))  # each dispatch has its own outbox dir; this one exists already
 case $1 in
   clean) printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" > "$r";;
   blocker1) if [ "$n" = 0 ]; then printf '%s\n%s\n%s\n' "$H" "$B" "$A" > "$r"; else printf '%s\n%s\n' "$H" "$A" > "$r"; fi;;
