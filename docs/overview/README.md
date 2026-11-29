@@ -1,8 +1,10 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Next: a live test of the recipe, then a stage 5 proposal (not built).
+Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a sandbox). Next: shadow runs, then real PRs on a sandbox repository.
 
 ## Diagrams
+
+[`factory.html`](factory.html): the factory explainer page (2026-11-29): who is an agent and who is a script, memory in the issue tracker, one task through the loop, where human attention goes, the rollout ladder, direction check, team scaling, docs loop, roadmap.
 
 ![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
 
@@ -14,7 +16,7 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6
 
 ![Kiro stage ladder with specter's releases: 0.6.0 to 0.12.0 shipped, stage 4 built but off, next steps undecided, stage 5 later](roadmap.svg)
 
-`roadmap.svg`: shipped and next work against the Kiro five-stage ladder. Stage 5 is a later, separate layer, to start after stage 4 runs live.
+`roadmap.svg`: shipped and next work against the Kiro five-stage ladder, drawn at 0.12.0. Since then orchestrator slice 1 has landed; `factory.html` shows the current state. It is redrawn at the next release.
 
 ## Screenshots
 

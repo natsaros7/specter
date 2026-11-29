@@ -13,8 +13,9 @@ AI agents write specs that sound right and cite code that doesn't exist. Specter
 claim, and a stdlib Python lint fails the build when a citation names a missing file or a line that isn't there. It is
 for codebases that already run: setup reads your code, writes as-built docs, and logs what doesn't match in a dated
 Drift Register. Since 0.7 it also labels each change by risk and says when a human must look. The direction is a
-code factory that works from a goal and a spec, with a human in the loop only where the rules say so: see
-[where it is going](#where-it-is-going).
+code factory that works from a goal and a spec, with a human in the loop only where the rules say so. Its first
+piece, an orchestrator that runs one task at a time in a sandbox, is on `main`: see
+[where it is going](#where-it-is-going) and [the factory explainer](docs/overview/factory.html).
 
 <p align="center"><img src="docs/assets/lint-demo.svg" alt="The lint checks three citations an agent wrote: one is valid, one points past the end of the file, one names a file that doesn't exist. Exit code 1." width="100%"></p>
 
@@ -68,18 +69,19 @@ Say these to your agent. With the skill installed, `/spec-first …` (Claude Cod
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a
 planner → generator → reviewer loop: one agent plans, one writes the code and its failing test first, and a
-reviewer from a different model family checks it against the spec. A fix round is capped at two before a human
+reviewer in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two before a human
 decides.
 
 ### The trust layer
 
-Alongside the loop, three things run offline against your own profile, `.specs/steering/autonomy.md`. A **tier** is
+Alongside the loop, four things run offline against your own profile, `.specs/steering/autonomy.md`. A **tier** is
 a named group of paths (docs, domain code, build files…); each tier says how much human review its changes need:
 `required` (a human approves), `spot` (a human looks after) or `none` (it may merge with no human):
 
 1. **A risk label per change**: `tiers.py` gives each file the lowest tier whose glob matches, and the change its strictest file.
 2. **A rule for when a human must look**: `ready.py` reads the PR text (gates, review, verification) and says `ready` or not. `none` also needs a small change (3 files and 50 lines by default, tests only added), a branch based on the trunk's latest commit, and a reviewer who marks it `complexity: trivial`.
 3. **Autonomy earned from merged history**: `tiers.py --evidence` counts merged, reverted, escaped and human-caught changes per tier and says `eligible`, `hold` or `breach`. It edits nothing.
+4. **Review sized for a human** (on `main`, next release): `sort_diff.py` sorts a change into hot, logic and mechanical files and writes a `### Where to look` block with line ranges; the PR text opens with a `### Behaviour` block saying what changes for a user. A big change gets skimmed where it is safe and read where it matters.
 
 <p align="center"><img src="docs/overview/workflow.svg" alt="Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync" width="100%"></p>
 <p align="center"><img src="docs/overview/trust-layer.svg" alt="Trust layer: tiers and guardrails give a label; gates, review and verification feed a readiness verdict; evidence flows back from merged history" width="100%"></p>
@@ -101,17 +103,23 @@ earned from evidence:
 | Stage | Who coordinates | Status |
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.9 |
-| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | built in 0.9, hardened in 0.10 and 0.11; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; humans approve specs and handle escalations | later, as a separate layer on top of the kit |
+| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | built in 0.9, hardened in 0.10 to 0.12; review scaling on `main`; Human `none` stays off until it is verified live |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; humans approve specs and handle escalations | slice 1 on `main`: one task, offline, in a sandbox clone; shadow runs (R1) in progress |
 
-<p align="center"><img src="docs/overview/roadmap.svg" alt="Roadmap: the shipped releases, the release in progress, stage 4 built but off, stage 5 later" width="100%"></p>
+The orchestrator is a script, not an agent: it plans the batch, starts a planner, a generator and a fresh-context
+reviewer as separate headless runs, re-runs the gates from a trusted copy, checks the agents changed nothing outside
+their worktree, and escalates when anything is off. It earns each step on the eval set: dry run (R0), shadow runs in a
+sandbox (R1), real PRs on a sandbox repository with its own bot identity (R2), then real repositories (R3).
+
+<p align="center"><img src="docs/overview/roadmap.svg" alt="Roadmap drawn at 0.12.0: the shipped releases, stage 4 built but off, stage 5 later (slice 1 has landed since; see the factory explainer)" width="100%"></p>
 
 ## Decisions
 
 - Markdown and stdlib Python only: no service, no lock-in, nothing to pay for.
 - Citations are checked by a lint, not by trust in the agent.
 - Risk is read from paths and from the base commit, never from the change under review, so a change cannot rewrite its own rules.
-- No orchestrator or merge bot in the kit; the platform merges.
+- The kit stays orchestrator-free. The orchestrator lives beside it in [`orchestrator/`](orchestrator/README.md), is
+  optional, and never merges; the platform merges.
 - `human: none` is earned from merged history, per tier, and a human edits the profile to grant it. Even then it
   covers only small changes a reviewer calls trivial.
 
@@ -152,8 +160,9 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
   advisory first).
 - **The GitLab recipe is an untested sketch**, and the GitHub one has not run live
   ([`kit/docs/review-loop.md`](kit/docs/review-loop.md)).
-- **Stage 5 is not in the kit.** There is no coordinating agent, queue, scheduler or merge bot, and no plan to add one
-  before stage 4 runs live ([roadmap](docs/overview/README.md)).
+- **Stage 5 is not in the kit.** The kit has no orchestrator, queue, scheduler or merge bot. The orchestrator lives
+  beside it in [`orchestrator/`](orchestrator/README.md), runs one task at a time offline in a sandbox, and never merges
+  ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.

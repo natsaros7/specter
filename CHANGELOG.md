@@ -5,7 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-Review scaling (v095), on branch `feat/review-scaling`.
+Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
+
+### Added, orchestrator
+- `orchestrator/`: `specter_run.py plan` and `task` run one spec task at a time, offline, in a sandbox clone: a pass list, then the generator, then gates from a trusted base copy, then fix rounds (generator, generator, planner, escalate; cap 7), then a fresh-context review parsed fail closed, then the PR text, and a push to a local bare remote only. Gate G6 runs its selftest. Host mode detects a buggy or over-eager agent; stopping a hostile one needs the container runtime.
+- `docs/overview/factory.html`: a visual explainer of the factory.
+- `kit/playbooks/parallel.md`: remove worktrees after landing.
 
 ### Added
 - `kit/scripts/sort_diff.py`: sorts a change into hot, logic and mechanical files, prints a `### Where to look` block
@@ -17,9 +22,11 @@ Review scaling (v095), on branch `feat/review-scaling`.
 - Eval goal E6: five planted-bug patches to measure the reviewer's catch rate.
 
 ### Known limits
-- E6 is not run yet (token spend, the maintainer's OK, #65); its threshold (5 of 5 on two runs) comes from the plan
-  and the maintainer confirms it before any rule change.
-- A hot spot does not block auto-merge, and `ready.py` does not enforce the two blocks, until E6 reports.
+- E6 ran on 2026-11-29: the reviewer caught 5 of 5 planted bugs on both runs, with 0 false blockers
+  (`docs/evals/2026-11-29-acme.md`). That sample is too small to change a rule; the maintainer decides.
+- A hot spot does not block auto-merge, and `ready.py` does not enforce the two blocks yet.
+- The orchestrator is at rollout stage R1 (shadow runs). Its first run escalated, fail closed. Agents load the
+  operator's user-scope `CLAUDE.md` until the container runtime gives them a clean HOME.
 
 ## [0.12.0] - 2026-11-25
 
