@@ -12,6 +12,9 @@ Low risk: one guard in a service method; not a security path.
 
 - `OrderOutboxIT`: cancel twice, one `OrderCancelled` attempt on the sink, same status both times.
 - `OrderControllerIT` stays unchanged.
+- Red evidence: the test and the fix land in one task, because a test-only task leaves the Gates red. The run's
+  agents have file tools only, so there is no separate red commit. The reviewer checks from the diff that the new test
+  fails on the base code, where `cancel` publishes on every call.
 
 ## Rollout / rollback
 

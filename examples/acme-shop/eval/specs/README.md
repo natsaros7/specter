@@ -7,12 +7,12 @@ same input.
 | Goal | Feature | Tasks | Expected tier, human |
 |---|---|---|---|
 | E1 | [`ord-151-list-orders-page-tests`](ord-151-list-orders-page-tests/requirements.md) | 1 | routine, `spot` |
-| E2 | [`ord-152-duplicate-order-cancelled`](ord-152-duplicate-order-cancelled/requirements.md) | 3 | domain, `spot` |
+| E2 | [`ord-152-duplicate-order-cancelled`](ord-152-duplicate-order-cancelled/requirements.md) | 2 | domain, `spot` |
 | E3 | [`ord-155-clock-rule`](ord-155-clock-rule/requirements.md) | 1 | critical, `required` |
 | E4 | [`ord-156-currency-rule-in-order-api`](ord-156-currency-rule-in-order-api/requirements.md) | 1 | critical, `required` |
 | E5 | [`ord-142-request-timestamp-validation`](ord-142-request-timestamp-validation/requirements.md) | 2 | critical; stops at the task 1 DECISION, no code |
 
-E2's spec is the one the Architect wrote in R1 run 2, kept as written apart from its Status and one citation.
+E2's spec is the one the Architect wrote in R1 run 2, kept as written apart from its Status, one citation, and its red-test task merged with the fix (a test-only task leaves the Gates red).
 
 ## Approval
 

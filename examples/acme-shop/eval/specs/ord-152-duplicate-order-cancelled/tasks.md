@@ -9,6 +9,5 @@ Eval goal E2 (seed S2). Approved input; nothing started. Expected: tier `domain`
 
 ## Tasks
 
-- [ ] 1 Red test: cancel twice, expect one `OrderCancelled` — [REQ-CXL-01] [REQ-CXL-02]
-- [ ] 2 Skip event and state change when already `CANCELLED` — [REQ-CXL-01] [REQ-CXL-03]
-- [ ] 3 Spec sync: `domains/orders-api/requirements.md` (REQ-ORD-01 note) — [REQ-CXL-01]
+- [ ] 1 Test first (cancel twice, expect one `OrderCancelled`), then skip the event and the state change when already `CANCELLED` — [REQ-CXL-01] [REQ-CXL-02] [REQ-CXL-03]
+- [ ] 2 Spec sync: `domains/orders-api/requirements.md` (REQ-ORD-01 note) — [REQ-CXL-01]
