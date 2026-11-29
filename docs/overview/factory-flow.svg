@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 948" role="img" aria-labelledby="factory-task-title factory-task-desc"><title id="factory-task-title">One task through the factory</title><desc id="factory-task-desc">The Foreman picks a ready task, the Inspector writes the pass list, the Builder writes a failing test and the code, the Foreman verifies invariants and runs the gates from the trusted base copy, red gates go back to the Builder then the Architect, then the Inspector reviews in a fresh context, the Foreman writes the PR text and pushes, and the human acts per risk tier.</desc><style>
+svg text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+svg .bg,svg .mask{fill:#f5f5f5}
+svg .lane{fill:#ededed}
+svg .hr{stroke:#bfc0c0;stroke-width:1}
+svg .hr.strong{stroke:#4f5d75}
+svg .b{stroke:#2d3142;stroke-width:1;fill:#f5f5f5}
+svg .k-h{fill:#e2e2e2}svg .k-s{fill:#dfe3ec}
+svg .k-a{fill:#f0dcd6;stroke:#bf4520;stroke-width:1.5}
+svg .k-b{fill:#f5f5f5;stroke-dasharray:5 4}
+svg .k-off{fill:#f5f5f5;stroke:#bfc0c0;stroke-dasharray:5 4}
+svg .now{stroke-dasharray:6 4}
+svg .k-p{fill:#f5f5f5}
+svg .n{font-size:15px;font-weight:600;fill:#2d3142}
+svg .n.sm{font-size:15px}
+svg .s{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#5a6580}
+svg .s.xs{font-size:13px}
+svg .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;font-weight:600;fill:#2d3142}
+svg .l{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.06em;fill:#4f5d75}
+svg .e{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.12em;fill:#5a6580}
+svg .e.strong{fill:#2d3142;font-weight:600}
+svg .tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.1em;fill:#bf4520;font-weight:600}
+svg .here{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.14em;fill:#bf4520;font-weight:700}
+svg .big{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;font-style:italic;font-size:22px;fill:#bf4520}
+svg .a{fill:none;stroke:#4f5d75;stroke-width:1.5}
+svg .aa{stroke:#bf4520}
+svg .ad{stroke-dasharray:5 4}
+svg .mk{fill:#4f5d75}svg .mkac{fill:#bf4520}
+svg .meter,svg .pip{fill:#f5f5f5;stroke:#bfc0c0}
+svg .meter.on,svg .pip.on{fill:#2d3142;stroke:#2d3142}
+svg .bar.on{fill:#bf4520}svg .bar.mid{fill:#4f5d75}svg .bar.off{fill:#ededed;stroke:#bfc0c0;stroke-dasharray:4 3}
+svg .dot{fill:#4f5d75}svg .dot.on{fill:#bf4520}
+@media (prefers-color-scheme:dark){
+svg .bg,svg .mask{fill:#1a1c22}
+svg .lane{fill:#20232a}
+svg .hr{stroke:#3b3f4b;stroke-width:1}
+svg .hr.strong{stroke:#a3adc2}
+svg .b{stroke:#e4e6eb;stroke-width:1;fill:#1a1c22}
+svg .k-h{fill:#30333b}
+svg .k-s{fill:#26304a}
+svg .k-a{fill:#3d2720;stroke:#e2774f;stroke-width:1.5}
+svg .k-b{fill:#1a1c22;stroke-dasharray:5 4}
+svg .k-off{fill:#1a1c22;stroke:#3b3f4b;stroke-dasharray:5 4}
+svg .k-p{fill:#1a1c22}
+svg .n{font-size:15px;font-weight:600;fill:#e4e6eb}
+svg .s{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;fill:#9099ad}
+svg .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;font-weight:600;fill:#e4e6eb}
+svg .l{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.06em;fill:#a3adc2}
+svg .e{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.12em;fill:#9099ad}
+svg .e.strong{fill:#e4e6eb;font-weight:600}
+svg .tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.1em;fill:#e2774f;font-weight:600}
+svg .here{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;letter-spacing:.14em;fill:#e2774f;font-weight:700}
+svg .big{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;font-style:italic;font-size:22px;fill:#e2774f}
+svg .a{fill:none;stroke:#a3adc2;stroke-width:1.5}
+svg .aa{stroke:#e2774f}
+svg .mk{fill:#a3adc2}
+svg .mkac{fill:#e2774f}
+svg .meter,svg .pip{fill:#1a1c22;stroke:#3b3f4b}
+svg .meter.on,svg .pip.on{fill:#e4e6eb;stroke:#e4e6eb}
+svg .bar.on{fill:#e2774f}
+svg .bar.mid{fill:#a3adc2}
+svg .bar.off{fill:#20232a;stroke:#3b3f4b;stroke-dasharray:4 3}
+svg .dot{fill:#a3adc2}
+svg .dot.on{fill:#e2774f}
+}
+</style><defs><marker id="factory-task-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk" d="M0,1 L9,5 L0,9 z"/></marker><marker id="factory-task-mac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mkac" d="M0,1 L9,5 L0,9 z"/></marker></defs>
+<rect class="bg" width="840" height="948"/>
+<rect class="mask" x="120" y="24" width="300" height="74"/>
+<rect class="b k-s" x="120" y="24" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="48">Pick a task</text>
+<text class="e" x="408" y="48" text-anchor="end">FOREMAN · script</text>
+<text class="s" x="132" y="70">spec approved, task ready;</text>
+<text class="s" x="132" y="88">worktree at base</text>
+<rect class="mask" x="120" y="142" width="300" height="74"/>
+<rect class="b k-a" x="120" y="142" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="166">Inspector</text>
+<text class="e" x="408" y="166" text-anchor="end">AGENT · LLM</text>
+<text class="s" x="132" y="188">writes pass list: done before</text>
+<text class="s" x="132" y="206">code, decidable, no run</text>
+<rect class="mask" x="120" y="260" width="300" height="74"/>
+<rect class="b k-a" x="120" y="260" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="284">Builder</text>
+<text class="e" x="408" y="284" text-anchor="end">AGENT · LLM</text>
+<text class="s" x="132" y="306">failing test, then the code;</text>
+<text class="s" x="132" y="324">own worktree, no shell</text>
+<rect class="mask" x="120" y="378" width="300" height="74"/>
+<rect class="b k-s" x="120" y="378" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="402">Verify</text>
+<text class="e" x="408" y="402" text-anchor="end">FOREMAN · script</text>
+<text class="s" x="132" y="424">only the worktree moved; kit</text>
+<text class="s" x="132" y="442">copy and git config ok</text>
+<rect class="mask" x="120" y="496" width="300" height="74"/>
+<rect class="b k-s" x="120" y="496" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="520">Gates</text>
+<text class="e" x="408" y="520" text-anchor="end">GATES · script</text>
+<text class="s" x="132" y="542">G-table, exit 0, run from</text>
+<text class="s" x="132" y="560">trusted base copy</text>
+<rect class="mask" x="120" y="614" width="300" height="74"/>
+<rect class="b k-a" x="120" y="614" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="638">Inspector</text>
+<text class="e" x="408" y="638" text-anchor="end">AGENT · LLM</text>
+<text class="s" x="132" y="660">fresh context; odd verdict</text>
+<text class="s" x="132" y="678">table escalates</text>
+<rect class="mask" x="120" y="732" width="300" height="74"/>
+<rect class="b k-s" x="120" y="732" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="756">PR text + tier</text>
+<text class="e" x="408" y="756" text-anchor="end">FOREMAN · script</text>
+<text class="s" x="132" y="778">Behaviour, Where to look,</text>
+<text class="s" x="132" y="796">Gates, Review; ready.py</text>
+<rect class="mask" x="120" y="850" width="300" height="74"/>
+<rect class="b k-b" x="120" y="850" width="300" height="74" rx="6"/>
+<text class="n" x="132" y="874">Push</text>
+<text class="e" x="408" y="874" text-anchor="end">REMOTE · bot</text>
+<text class="s" x="132" y="896">R1: local bare remote.</text>
+<text class="s" x="132" y="914">R2: orch/* via the bot</text>
+<rect class="mask" x="540" y="378" width="276" height="74"/>
+<rect class="b k-h" x="540" y="378" width="276" height="74" rx="6"/>
+<text class="n" x="552" y="402">Escalation</text>
+<text class="e" x="804" y="402" text-anchor="end">HUMAN</text>
+<text class="s" x="552" y="424">you decide; everything kept,</text>
+<text class="s" x="552" y="442">no agent retries</text>
+<rect class="mask" x="540" y="496" width="276" height="74"/>
+<rect class="b k-a" x="540" y="496" width="276" height="74" rx="6"/>
+<text class="n" x="552" y="520">Architect</text>
+<text class="e" x="804" y="520" text-anchor="end">AGENT · LLM</text>
+<text class="s" x="552" y="542">last fix round: spec, diff</text>
+<text class="s" x="552" y="560">and both outputs</text>
+<rect class="mask" x="540" y="850" width="276" height="74"/>
+<rect class="b k-h" x="540" y="850" width="276" height="74" rx="6"/>
+<text class="n" x="552" y="874">You, per tier</text>
+<text class="e" x="804" y="874" text-anchor="end">HUMAN</text>
+<text class="s" x="552" y="896">required: approve</text>
+<text class="s" x="552" y="914">spot: fast read, then merge</text>
+<path class="a" d="M270,98 L270,140" marker-end="url(#factory-task-m)"/>
+<path class="a" d="M270,216 L270,258" marker-end="url(#factory-task-m)"/>
+<path class="a" d="M270,334 L270,376" marker-end="url(#factory-task-m)"/>
+<path class="a" d="M270,452 L270,494" marker-end="url(#factory-task-m)"/>
+<path class="a aa" d="M270,570 L270,612" marker-end="url(#factory-task-mac)"/>
+<path class="a aa" d="M270,688 L270,730" marker-end="url(#factory-task-mac)"/>
+<path class="a aa" d="M270,806 L270,848" marker-end="url(#factory-task-mac)"/>
+<path class="a aa ad" d="M420,400 L538,400" marker-end="url(#factory-task-mac)"/>
+<path class="a ad" d="M420,540 L538,540" marker-end="url(#factory-task-m)"/>
+<path class="a ad" d="M540,512 L480,512 L480,430 L422,430" marker-end="url(#factory-task-m)"/>
+<path class="a ad" d="M120,534 L72,534 L72,297 L118,297" marker-end="url(#factory-task-m)"/>
+<path class="a aa" d="M420,887 L538,887" marker-end="url(#factory-task-mac)"/>
+<text class="l" x="428" y="392" text-anchor="start">CAP 7 / ODD</text>
+<text class="l" x="428" y="532" text-anchor="start">RED AGAIN</text>
+<text class="l" x="24" y="414" text-anchor="start">RED:</text>
+<text class="l" x="24" y="432" text-anchor="start">RETRY</text>
+<text class="l" x="280" y="597" text-anchor="start">GREEN</text>
+<text class="l" x="280" y="833" text-anchor="start">READY</text>
+</svg>

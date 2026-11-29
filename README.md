@@ -69,8 +69,7 @@ Say these to your agent. With the skill installed, `/spec-first …` (Claude Cod
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a
 planner → generator → reviewer loop: one agent plans, one writes the code and its failing test first, and a
-reviewer in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two before a human
-decides.
+reviewer in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two before a human decides.
 
 ### The trust layer
 
@@ -111,7 +110,8 @@ reviewer as separate headless runs, re-runs the gates from a trusted copy, check
 their worktree, and escalates when anything is off. It earns each step on the eval set: dry run (R0), shadow runs in a
 sandbox (R1), real PRs on a sandbox repository with its own bot identity (R2), then real repositories (R3).
 
-<p align="center"><img src="docs/overview/roadmap.svg" alt="Roadmap drawn at 0.12.0: the shipped releases, stage 4 built but off, stage 5 later (slice 1 has landed since; see the factory explainer)" width="100%"></p>
+<p align="center"><img src="docs/overview/factory-cast.svg" alt="Who is who in the factory: one human, deterministic scripts (the Foreman, gates and trust-layer scripts), three LLM agents (Architect, Builder, Inspector) and three bot identities that are not agents" width="100%"></p>
+<p align="center"><img src="docs/overview/factory-flow.svg" alt="One task through the factory: the Foreman picks a ready task, the Inspector writes the pass list, the Builder writes a failing test and the code, the Foreman runs the gates from a trusted copy, a fresh-context Inspector reviews, the Foreman pushes, and the human acts per risk tier" width="100%"></p>
 
 ## Decisions
 
