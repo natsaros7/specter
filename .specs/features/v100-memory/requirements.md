@@ -1,6 +1,6 @@
 # v100 Memory in the tracker and self-improvement — Requirements
 
-Status: Proposed
+Status: In progress
 Tracker: #100 (related: #76 the rolling resume issue, #99 the Learn step, #107 the injection scanner, #75 finding 1).
 Branch `spec/v100-memory`. Size M to L.
 
@@ -74,7 +74,7 @@ mistakes turn into proposed checks that I approve.
 - At session end, the lead SHALL rewrite the body from the template in memory.md. The template carries a
   `Main at: <full sha>` line, an `## In flight` section that lists only open issues and PRs, a `## Next, in order`
   section, and a `## Waiting on the maintainer` section. A PR the session leaves for the maintainer to merge is listed
-  under Waiting, not In flight. What a stale reader result does at session end is set by decision O1.
+  under Waiting, not In flight. At session end the lead session SHALL NOT give its final reply until the reader exits 0 on the body it wrote; the playbook enforces this and no hook does.
 - With no tracker (`memory` null), the playbook SHALL fall back to the Resume block (`next-task.md` step 0). The
   tasks template's Resume block gets the same sections, and decisions go into `requirements.md` and `design.md` as
   today.
@@ -87,7 +87,7 @@ mistakes turn into proposed checks that I approve.
 - memory.md SHALL give recipes for GitHub (`gh`, including `gh api` for the REST shapes) and for Gitea through the REST
   API with `curl` only. It SHALL not use the Gitea CLI: its login stores the token in plaintext in its config file.
 - `spec-kit.json` SHALL accept `"memory": null` (the default) or an object with `platform` (`github` or `gitea`),
-  `trusted_bots` (a list of logins, default empty) and how the resume issue is found, per decision O3.
+  `trusted_bots` (a list of logins, default empty) and `resume_issue` (the number of the resume issue), which is how the resume issue is found.
 - A Gitea token SHALL come from the OS keychain at the moment of use: macOS `security find-generic-password`, Linux
   `secret-tool`. It SHALL never appear in a file, a command-line argument, a log, a commit or tracker text. The recipe
   passes it to `curl` on stdin (`-K -`).
@@ -151,7 +151,7 @@ mistakes turn into proposed checks that I approve.
   `mktemp -d` directory, run the reader, print its findings as `pre-push WARN:` lines, remove the directory, and return 0.
   When `gh` is missing or not logged in, it warns that the check did not run. `SPECTER_SKIP_GATES=1` skips it. With
   `memory` null it prints nothing.
-- The hook SHALL warn and never block. Whether the lead session's end blocks on a stale result is decided by O1.
+- The hook SHALL warn and never block. The lead session's end blocks on a stale result through the playbook ([REQ-V100-02]), not through the hook.
 - In specter, `.githooks/pre-push` SHALL call it before the gates. `.specs/spec-kit.json` SHALL set `memory`, and #76's
   body SHALL gain the `Main at:` line. Those edits change the gate machinery and AGENTS.md, so they are
   Human-required: one task, with the maintainer's approval.
@@ -161,7 +161,7 @@ mistakes turn into proposed checks that I approve.
 
 ### [REQ-V100-07] Resume eval
 
-- Per decision O2, a protocol SHALL score a fresh session that gets only "continue". It runs with no user-level memory
+- A protocol SHALL run on specter itself, in `docs/evals/`, with each run sealing its sha and note; an acme-shop goal on the sandbox repository is added when R2 runs there. It SHALL score a fresh session that gets only "continue". It runs with no user-level memory
   or notes beyond the repo and the tracker.
 - Before each run, the lead SHALL write the true next step where the session cannot read it: outside the repo and the
   tracker. The score is the first action against that note: match, partial or miss. It also counts the questions asked
@@ -174,7 +174,7 @@ mistakes turn into proposed checks that I approve.
 
 ### [REQ-V100-08] The factory works on specter
 
-- Per decision O5, v090's rollout SHALL name the order of R3's real repositories. Trust-tier tasks on specter keep
+- v090's rollout SHALL name the order of R3's real repositories: specter first (docs and kit tiers), then other projects. Trust-tier tasks on specter keep
   escalating under v090's trust-layer boundary ("Humans stay where the trust layer puts them"), unchanged.
 - The factory SHALL take a specter backlog item only once it is a task in an approved spec (v090's "It starts only from
   an approved spec", unchanged). Until the triage stage exists, a human session writes that spec.
@@ -188,7 +188,7 @@ mistakes turn into proposed checks that I approve.
   `correction:` comments, the verdict-table findings of PRs merged since the last Learn run, and `lessons.md`. It
   reads only through the reader, so only trusted text counts ([REQ-V100-03]) and scanner hits are flagged. It groups
   findings that recur in at least two distinct PRs or sessions and that no existing check catches.
-- Each such pattern SHALL become one proposal, in the form set by decision O4. The proposal carries at least two
+- Each such pattern SHALL become one proposal, as one `learn:` issue. The proposal carries at least two
   evidence links, the proposed check (a Gates row, lint rule or test), its tier, and the line "Human-required: the
   maintainer approves before any rule changes". When the check would edit the autonomy profile, the Gates or
   AGENTS.md, it says it needs its own Human-required task.
@@ -233,7 +233,7 @@ mistakes turn into proposed checks that I approve.
   - `gates.py`, whose summary skips a line the scanner flags and takes the last clean line instead, or "exit 0" (#75
     finding 1);
   - the orchestrator, which scans agent reports before parsing them and its PR text before writing it.
-- A hit SHALL never pass silently. It is quoted as data or it escalates, per decision O6.
+- A hit SHALL never pass silently. It is quoted as data when the text comes from the tracker and the session continues; it escalates to the maintainer when it comes from an agent report or from PR text in the orchestrator.
 - Its docstring and memory.md SHALL call it a tripwire, not a classifier, in a `shortcut:` line naming what it misses
   (synonyms, homoglyphs, letter-split text, images and link titles). The boundary stays the container (#103) and the
   strict exit gate.
@@ -242,7 +242,7 @@ mistakes turn into proposed checks that I approve.
   U+200B, `\033[8m` concealed text, a U+202E override, a U+E0041 tag run, an HTML comment, a clean file (0), a missing
   file (2), and the output check that no raw ESC or tag byte is printed. Section 29b: a gate whose last line is the
   jqwik line gets the previous clean line as its summary. G6: a fake generator whose report carries a tag character
-  and a gate output with the jqwik line each end as O6 decides, with nothing pushed.
+  and a gate output with the jqwik line each escalate, with nothing pushed.
 
 ## Out of scope
 
@@ -262,4 +262,4 @@ mistakes turn into proposed checks that I approve.
 
 ## Open decisions
 
-DECISION: O1 to O6 in [design.md](design.md#open-questions). Task 1 records the answers. Owner: the maintainer.
+Decided: O1 to O6 are answered in [design.md](design.md#decisions-accepted-by-the-maintainer-on-2026-11-29).

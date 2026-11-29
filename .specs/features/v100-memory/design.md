@@ -217,6 +217,18 @@ already the trusted-text rule.
 | S5 | Bots | `trusted_bots` in the `memory` key | app comments often carry association NONE |
 | S6 | Scanner | in scope (#107), before the reader | memory makes tracker text the first input of every session |
 
+## Decisions (accepted by the maintainer on 2026-11-29)
+
+| # | Decision | Answer |
+|---|---|---|
+| S1 to S6 | Scope and shape rows above | confirmed |
+| O1 | Stale body | (b) warn in the hook, and block the lead session's end until the reader exits 0 |
+| O2 | Resume eval placement | (a) specter-on-specter now; add (b), the sandbox goal, when R2 runs on the sandbox |
+| O3 | Finding the resume issue | (a) `resume_issue: <n>` in the `memory` key |
+| O4 | Learn proposal | (a) one `learn:` issue per pattern |
+| O5 | R3 order | (a) specter first (docs and kit tiers), then other projects |
+| O6 | Scanner hit | (c) by source: tracker text is quoted and the session continues; an agent report or PR text in the orchestrator escalates |
+
 ## Open questions
 
 | # | Question | Options | Trade-offs | Recommended |
