@@ -23,6 +23,20 @@ escapes, which needs the container runtime of a later slice. `env_pass` lists th
 
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
 
+## Headless `claude` CLI (probed 2026-11-29, claude 2.1.332)
+
+- Print mode: `claude -p` reads the prompt on stdin. `--model <full id>`, `--permission-mode acceptEdits`,
+  `--allowedTools Read Edit Write Glob Grep` (variadic, so keep it last), `--output-format json`.
+- Auth: the CLI reads its login from the macOS keychain, found through `HOME` plus **`USER`**. With only the default
+  allowlist (no `USER`) it prints `Not logged in`; `LOGNAME` alone does not help. So `config.example.json` sets
+  `env_pass: ["USER"]`. No API key or token variable is needed or passed. Never print or log a credential.
+- Print mode denies, it does not prompt: `Bash` (even `ls`) is denied under that allowlist and listed in
+  `permission_denials` of the JSON result. The agents get file tools only; the orchestrator runs the gates.
+- `--output-format json` reports tokens (`usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
+  `output_tokens`) and `total_cost_usd`; it lands in `<report>.stdout`. A stderr line about enterprise-blocked claude.ai
+  MCP servers is harmless noise in `<report>.stderr`.
+- No `--dangerously-skip-permissions` or other bypass flag anywhere.
+
 ## Threat model (host runtime)
 
 Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary

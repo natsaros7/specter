@@ -1,0 +1,73 @@
+{
+  "runners": {
+    "planner": {
+      "cmd": [
+        "claude",
+        "-p",
+        "--model",
+        "claude-opus-5-5",
+        "--permission-mode",
+        "acceptEdits",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "model": "claude-opus-5-5",
+      "report": "file",
+      "env_pass": [
+        "USER"
+      ]
+    },
+    "generator": {
+      "cmd": [
+        "claude",
+        "-p",
+        "--model",
+        "claude-sonnet-5-5",
+        "--permission-mode",
+        "acceptEdits",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "model": "claude-sonnet-5-5",
+      "report": "file",
+      "env_pass": [
+        "USER"
+      ]
+    },
+    "reviewer": {
+      "cmd": [
+        "claude",
+        "-p",
+        "--model",
+        "claude-opus-5-5",
+        "--permission-mode",
+        "acceptEdits",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "model": "claude-opus-5-5",
+      "report": "file",
+      "env_pass": [
+        "USER"
+      ]
+    }
+  }
+}
