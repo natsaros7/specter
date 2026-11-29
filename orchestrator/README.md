@@ -32,12 +32,37 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
 
 ## Factory board
 
-`python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals (and each escalated
-run's `escalation.md`): **Now** (the unfinished run as a step pipeline with elapsed time and cost), **Waiting on you**
-(escalations; open PRs when `~/.specter-run/prs.json` exists, the output of `gh pr list --json number,title,url,author`, which
-you refresh yourself: the board never runs `gh` or uses the network) and **Runs**. `Journal.write` rewrites it after every event (and
-escalation does once `escalation.md` exists); a failure there is swallowed. The page refreshes itself every 5 seconds while a run is
-unfinished; a run with no final event for 4 hours reads as stale. Journal text is HTML-escaped.
+`python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals, each escalated run's
+`escalation.md`, the `gate-N.out` files and the models in `config.json`. It is laid out like a GitHub Actions run page:
+
+- **Runs** (left): the newest 50 runs, running ones first, each with its status, feature, task and duration. The newest
+  running run is selected (otherwise the newest run); the selection lives in the URL hash, so it survives the reload.
+- **The selected run**: feature, task, run id, status, elapsed time and total cost, then its pipeline as a graph: Pass list,
+  Build, Verify, Gates, Review, then PR or Escalated. A red Gates (or a review with blockers) loops into a new row for the
+  next fix round (Build r1, Verify r1, Gates r1); the last fix round is an Architect fix. Each node shows its status, name and
+  duration; the running one has a pulsing ring, and the steps still to come are dashed.
+- **Side panel**: click a node for the agent (Architect = planner, Builder = generator, Inspector = reviewer, Foreman = the
+  orchestrator's own checks) and model, duration, tokens, cost, outcome, the gates by name (from `gate-N.out`; only the exit
+  code when it can't be parsed), the report and gate file paths, and the raw journal lines. Esc closes it. Without
+  JavaScript the same details sit under the graph.
+- **Waiting on you** (top bar): escalations with reason and work dir, and open PRs when `~/.specter-run/prs.json` exists (the
+  output of `gh pr list --json number,title,url,author`, which you refresh yourself: the board never runs `gh` or uses the
+  network).
+- **Queue** (left rail, when config.json has `"queue": {"owner": "<login>", "project": <number>}`): the GitHub Project's
+  items grouped by status (In progress, In review, Waiting on Nikos, Blocked, Backlog, then any other status), each with its
+  number, title, milestone and a linked-PR marker; Done shows only a count. The board reads `~/.specter-run/queue.json` and
+  never the network: `specter_run.py board --refresh-queue` runs `gh project item-list` once (read-only), keeps the items
+  without their bodies (at most 500; a larger project gets a warning and a note on the pane), writes the file
+  atomically and then the page. Only https://github.com/ links are kept, and a title
+  `kit/scripts/scan_text.py` flags is shown escaped with a "flagged" marker.
+
+`Journal.write` rewrites the page after every event (and escalation does once `escalation.md` exists); a failure there is
+swallowed, and a journal the board cannot read shows as one unreadable run without hiding the others. The page refreshes
+itself every 5 seconds while a run is unfinished and keeps the open panel and scroll position; a run with no final event
+for 4 hours reads as stale. Every journal, report and gate value is HTML-escaped, only http(s) links are kept, and a CSP
+blocks any script but the page's own. `board --demo` writes `board-demo.html` from synthetic runs, to review the design
+without a real run; it reads no state and writes nothing else. `board.py` writes the page, `board_model.py` turns journals
+into runs and steps, `board_view.py` renders them.
 
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
 

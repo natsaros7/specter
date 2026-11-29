@@ -65,7 +65,7 @@ def load_config(path):
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight",
-                     "box_image", "box_memory", "box_cpus"))
+                     "box_image", "box_memory", "box_cpus", "queue"))  # queue: read by board_queue.py
     if isinstance(raw.get("runners"), dict):
         warn_unknown(raw["runners"], ("planner", "generator", "reviewer"), "runners.")
     runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
@@ -386,15 +386,24 @@ def main(argv=None):
     t.add_argument("--sandbox", type=Path, required=True)
     b = sub.add_parser("board", help="write ~/.specter-run/board.html")
     b.add_argument("--open", action="store_true")
+    b.add_argument("--demo", action="store_true", help="write board-demo.html from a synthetic run instead")
+    b.add_argument("--refresh-queue", action="store_true", help="first fetch the project board into queue.json (runs gh)")
     args = p.parse_args(argv)
     _term_to_exit()
     if args.cmd == "board":
         import board
-        board.write(STATE)
-        print(STATE / "board.html")
+        if args.refresh_queue:
+            import board_queue
+            rc = board_queue.refresh(STATE, board.write_file)
+            if rc:
+                return rc
+        page = board.demo(STATE) if args.demo else STATE / "board.html"
+        if not args.demo:
+            board.write(STATE)
+        print(page)
         if args.open:
             import webbrowser
-            webbrowser.open((STATE / "board.html").as_uri())
+            webbrowser.open(page.as_uri())
         return 0
     cfg = load_config(args.config)
     if args.cmd == "plan":
