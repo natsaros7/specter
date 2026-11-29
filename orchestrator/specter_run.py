@@ -104,6 +104,7 @@ def load_config(path):
 
 class Journal:
     def __init__(self, run_id, root=STATE):
+        self.root = Path(root)
         self.path = Path(root) / "journal" / f"{run_id}.jsonl"  # the dir appears on the first write, so bad input leaves nothing
 
     def write(self, event, **fields):
@@ -113,6 +114,11 @@ class Journal:
             f.write(json.dumps(rec) + "\n")
             f.flush()
             os.fsync(f.fileno())
+        try:
+            import board
+            board.write_throttled(self.root, event in board.END)
+        except Exception:  # the board must never fail a run
+            pass
 
 
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
@@ -315,8 +321,18 @@ def main(argv=None):
     t.add_argument("feature")
     t.add_argument("n", type=int)
     t.add_argument("--sandbox", type=Path, required=True)
+    b = sub.add_parser("board", help="write ~/.specter-run/board.html")
+    b.add_argument("--open", action="store_true")
     args = p.parse_args(argv)
     _term_to_exit()
+    if args.cmd == "board":
+        import board
+        board.write(STATE)
+        print(STATE / "board.html")
+        if args.open:
+            import webbrowser
+            webbrowser.open((STATE / "board.html").as_uri())
+        return 0
     cfg = load_config(args.config)
     if args.cmd == "plan":
         return plan(Path.cwd(), args.feature)
