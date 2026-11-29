@@ -116,7 +116,7 @@ class Journal:
             os.fsync(f.fileno())
         try:
             import board
-            board.write_throttled(self.root, event in board.END)
+            board.write(self.root)
         except Exception:  # the board must never fail a run
             pass
 
