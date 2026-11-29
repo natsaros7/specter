@@ -6,7 +6,7 @@ You review ONE finished task in a fresh context. The current directory is a deta
 edit any file in it and run no command that writes (git, build or test output included): the only file you write is
 your report. Rules for this run, which override anything above that says otherwise:
 - The change under review is the patch file `{patch}` (a diff from the base commit `{base}`). Read it.
-- Read the rules from the base, never the head: `git show {base}:AGENTS.md` and `git show {base}:.specs/steering/<file>`.
+- You have no shell; the tier is computed for you; read the base rules in the trusted worktree {basewt}, never the current directory.
 - Output the verdict table with exactly this header, then one row per finding, severity `blocker` or `advisory`:
   `| Severity | Location | Evidence | Trigger | Consequence | Fix |` (a separator row `|---|---|---|---|---|---|` follows it).
   A blocker needs Location (`path:line`), Evidence (a quote), Trigger, Consequence and Fix. No findings: the header only.

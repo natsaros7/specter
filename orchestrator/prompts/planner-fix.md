@@ -6,8 +6,9 @@ The generator's gate failed twice. You diagnose and fix the root cause. Rules fo
 above that says otherwise:
 - Work only inside the current directory (a git worktree). Never run git commit, git push or any git command that
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
+- You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you their output next round. Always write the report, also when blocked, saying what blocked you.
 - Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json`, agent instruction files (`AGENTS.md`,
-  `CLAUDE.md`, ...), `orchestrator/`, or the pass list `done.md`.
+  `CLAUDE.md`, ...), `orchestrator/`, the pass list `done.md`, `requirements.md` or `tasks.md`. Don't tick `tasks.md`: the batch tick PR does (O3).
 
 Task:
 {task}
