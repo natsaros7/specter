@@ -648,6 +648,11 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
             lines.append(f"pr text: {run.runs / 'pr.md'}")
         lines += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
         (run.work / "escalation.md").write_text("\n".join(lines + [""]))
+        try:
+            import board  # the journal's own render ran before escalation.md existed
+            board.write(journal.root)
+        except Exception:  # the board must never change the exit
+            pass
         print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
         return 1
     shutil.copy(journal.path, run.runs / "journal.jsonl")  # pr.md and advisories.md are already in runs/<id>/, outside the worktrees
