@@ -1,0 +1,24 @@
+{role}
+
+---
+
+You review ONE finished task in a fresh context. The current directory is a detached worktree of the head commit. Do not
+edit any file in it and run no command that writes (git, build or test output included): the only file you write is
+your report. Rules for this run, which override anything above that says otherwise:
+- The change under review is the patch file `{patch}` (a diff from the base commit `{base}`). Read it.
+- Read the rules from the base, never the head: `git show {base}:AGENTS.md` and `git show {base}:.specs/steering/<file>`.
+- Output the verdict table with exactly this header, then one row per finding, severity `blocker` or `advisory`:
+  `| Severity | Location | Evidence | Trigger | Consequence | Fix |` (a separator row `|---|---|---|---|---|---|` follows it).
+  A blocker needs Location (`path:line`), Evidence (a quote), Trigger, Consequence and Fix. No findings: the header only.
+- Also write the line `- complexity: trivial` or `- complexity: non-trivial` in your report.
+
+Task:
+{task}
+
+The feature's spec, read at the base commit:
+{spec}
+
+Pass list (every item must hold):
+{passlist}
+
+REPORT: {report}

@@ -5,9 +5,14 @@ different model than the generator). It is not installed: `install.sh` copies no
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
-`plan` works. `task <feature> <n> --sandbox <dir>` runs the pass list, generator rounds and gates in worktrees under
-`~/.specter-run/work/<run-id>/` and stops after green gates (exit 0); on escalation (exit 1) it keeps the worktrees and
-writes `escalation.md` there. Tier, review and PR arrive in the next task.
+`plan` works. `task <feature> <n> --sandbox <dir>` (code in `task.py`) runs the pass list, generator rounds and gates in
+worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the reviewer runner in a separate
+detached worktree of the head, readiness (`ready.py`) and the PR text. Gate failures and review blockers spend the same
+fix-round counter (generator, generator, planner); gates run again before every re-review. When `ready.py` says ready,
+the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
+else is: exit 0, `pr.md`, `advisories.md` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
+dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. Every kit script
+(tiers, sort_diff, ready) runs from the base worktree as an isolated child.
 
 Fake runners in `fakes/` are POSIX sh: they read the prompt on stdin and take the report path from its
 `REPORT: <path>` line. Runner stdout/stderr land beside the report as `<report>.stdout` and `<report>.stderr`.
@@ -27,6 +32,7 @@ calls ignore hooks, fsmonitor, global and system git config, and use an explicit
 escalates.
 
 Knowingly deferred to the container runtime of a later slice: a descendant that calls `setsid`, network access and
-`git push` with keychain credentials, writes elsewhere in `$HOME`, tampering with the journal and reports, object-store
-tampering, interference with other same-user processes. The gate run has a timeout (`timeout_s`); its git calls use
-the user's own git config, so a gate is worker-influenced code that `verify` only checks afterwards.
+`git push` with keychain credentials, writes anywhere outside the sandbox and the run dir, tampering with the journal and
+reports, object-store tampering, interference with other same-user processes. The gate run has a timeout (`timeout_s`);
+the gates child honours the user's global and system git config, so a gate is worker-influenced code that `verify` only
+checks afterwards.

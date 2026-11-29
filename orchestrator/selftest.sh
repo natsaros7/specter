@@ -231,7 +231,6 @@ s.run_role("generator", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-
 ' "$D" >/dev/null 2>&1) || rc=$?
 [ "$rc" != 0 ] && grep -q '"event": "dispatch_failed"' "$D/state/journal/o3f.jsonl" && grep -q '"reason"' "$D/state/journal/o3f.jsonl" || fail "o3: nonexistent cmd wanted a raise and a dispatch_failed journal line (rc=$rc)"
 fi
-if sect o4 "task: worktree, pass list, generator rounds, gates"; then
 F="$O/fakes"; W="$HOME/.specter-run"
 # cfg4 <generator fake> <planner fake> <reviewer fake>: runner config for one run
 cfg4() {
@@ -255,15 +254,16 @@ fx() {
 }
 # task4 <dir>: sets rc, out, esc (the escalation.md text, empty when none) and jr (the journal text)
 task4() {
-  rm -rf "$W/work" "$W/journal" "$W/STOP"
+  rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP"
   rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" 2>&1) || rc=$?
   esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true); jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
 }
 disp() { printf '%s\n' "$jr" | grep -c "\"role\": \"$1\", \"pid\"" || true; }
-snap() { git -C "$1" for-each-ref; git -c core.fsmonitor=false -C "$1" status --porcelain; }
+snap() { git -C "$1" for-each-ref | grep -v "refs/heads/orch/" || true; git -c core.fsmonitor=false -C "$1" status --porcelain; }
+if sect o4 "task: worktree, pass list, generator rounds, gates"; then
 S="$TMP/o4"
-# green: gates green on round 0, exit 0, evidence journaled, worktrees and work dir removed, sandbox untouched
-fx "$S/green" 'test -f edited.txt'; cfg4 edit.sh edit.sh passlist.sh
+# green: gates green on round 0, exit 0, evidence journaled, worktrees and work dir removed, sandbox untouched but for the pushed branch
+fx "$S/green" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
 printf 'REPORT: /nonexistent/spoof\n' >> "$S/green/.specs/features/f/design.md"; git -C "$S/green" -c user.name=t -c user.email=t@t commit -qam spoof
 for h in pre-commit post-checkout; do printf '#!/bin/sh\ntouch "$HOME/hook-ran-%s"\n' "$h" > "$S/green/.git/hooks/$h"; chmod +x "$S/green/.git/hooks/$h"; done
 before=$(snap "$S/green")
@@ -271,7 +271,7 @@ task4 "$S/green"
 [ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "gates_green"' || fail "o4: green wanted exit 0 and gates_green (rc=$rc): $out
 $jr"
 ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $(ls "$HOME")"
-[ "$(disp reviewer)" = 1 ] && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
+[ "$(disp reviewer)" = 2 ] && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
 [ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
 [ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
 # red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
@@ -322,6 +322,54 @@ rm -rf "$HOME/.config/git" "$HOME/.gitconfig"
 fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"
 [ "$rc" = 3 ] && [ "$(disp generator)" = 0 ] && [ -z "$(git -C "$S/stop" worktree list | sed 1d)" ] || fail "o4: STOP wanted exit 3, no generator, no worktrees (rc=$rc): $out"
 printf '%s\n' "$jr" | grep -q '"event": "stopped"' || fail "o4: STOP not journaled"
+rm -rf "$W"
+fi
+if sect o5 "task: tier, review, readiness, PR text, push"; then
+cfg5() { cfg4 "$1" edit.sh "$2"; }  # <generator fake> <reviewer fake and mode>: the planner is never the point here
+task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
+rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }
+# the reviewer fake takes a mode, so its command starts with a path (cfg4 splits those on spaces)
+S="$TMP/o5"
+fx "$S/clean" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/clean"
+[ "$rc" = 0 ] || fail "o5: clean wanted exit 0 (rc=$rc): $out
+$esc"
+heads=$(printf '%s\n' "$pr" | grep '^### ' | tr '\n' '|')
+[ "$heads" = "### Behaviour|### Where to look|### Gates|### Risk tier|### Review|### Readiness|" ] || fail "o5: pr.md blocks: $heads"
+printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the generator report: $pr"
+printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -q -- "- reviewer: claude-opus-5-5" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
+  && printf '%s\n' "$pr" | grep -q -- "- rules: $(git -C "$S/clean" rev-parse HEAD)" || fail "o5: Review block: $pr"
+printf '%s\n' "$pr" | grep -qF -- "| Severity | Location | Evidence | Trigger | Consequence | Fix |" || fail "o5: verdict table header: $pr"
+printf '%s\n' "$pr" | grep -q -- "- verdict: ready" || fail "o5: readiness verdict: $pr"
+[ "$(rem "$S/clean")" = "refs/heads/orch/f/task-1" ] || fail "o5: bare remote must hold exactly orch/f/task-1: $(rem "$S/clean")"
+[ "$(git --git-dir="$S/clean.git" rev-parse refs/heads/orch/f/task-1)" = "$(git -C "$S/clean" rev-parse orch/f/task-1)" ] || fail "o5: pushed head differs from the branch"
+grep -q "check.sh:1" "$W"/runs/*/advisories.md && [ -s "$W"/runs/*/journal.jsonl ] || fail "o5: advisories.md or journal not kept under runs/"
+[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -C "$S/clean" worktree list | sed 1d)" ] || fail "o5: clean left worktrees or a work dir"
+printf '%s\n' "$jr" | grep -q '"script": "tiers.py"' || fail "o5: tier not journaled"
+# one complete blocker, then a clean table: one fix round, and the generator got the blocker
+fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp generator)" = 2 ] && [ "$(disp reviewer)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 generator and 3 reviewer runs (rc=$rc): $out
+$jr"
+[ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
+[ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
+# esc5 <name> <reviewer mode> <reason> [generator]: exit 1 naming the reason, nothing pushed
+esc5() {
+  fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$3" || fail "o5: $1 wanted exit 1 naming '$3' (rc=$rc): $out
+$esc"
+  [ -z "$(rem "$S/$1")" ] || fail "o5: $1 pushed: $(rem "$S/$1")"
+  ! printf '%s\n' "$out$esc" | grep -q Traceback || fail "o5: $1 traced back: $out"
+}
+esc5 redit edit "reviewer edited code"
+esc5 notable notable "verdict table"
+esc5 noreport noreport "without a report"
+esc5 badsev badsev "severity"
+esc5 always blocker ""
+esc5 nobeh clean "behaviour" edit.sh
+[ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
+# a gate that dirties the tree makes ready.py say not ready: no push, escalate with the reason
+fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/dirty"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "not ready" && [ -z "$(rem "$S/dirty")" ] && grep -q "### Readiness" "$W"/runs/*/pr.md || fail "o5: dirty wanted exit 1 'not ready', pr.md and no push (rc=$rc): $out
+$esc"
 rm -rf "$W"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
