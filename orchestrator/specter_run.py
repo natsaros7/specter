@@ -331,7 +331,7 @@ def main(argv=None):
         import board
         if args.refresh_queue:
             import board_queue
-            rc = board_queue.refresh(STATE)
+            rc = board_queue.refresh(STATE, board.write_file)
             if rc:
                 return rc
         page = board.demo(STATE) if args.demo else STATE / "board.html"

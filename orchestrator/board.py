@@ -10,7 +10,8 @@ import board_view
 
 
 def render(state_dir, now=None):
-    return board_view.render({**board_model.collect(state_dir, now or time.time()), "queue": board_queue.load(state_dir)})
+    b = board_model.collect(state_dir, now or time.time())
+    return board_view.render({**b, **board_queue.parts(board_queue.load(state_dir), bool(b["runs"]))})
 
 
 def write_file(path, text):
@@ -83,7 +84,7 @@ def _demo_queue(now):
     rows += [(150 + i, f"done item {i}", "Done", []) for i in range(23)]
     items = [{"number": n, "title": t, "url": f"{gh}issues/{n}", "status": s, "milestone": "1.4.0 — payments hardening", "prs": p}
              for n, t, s, p in rows]
-    return {"owner": "example", "project": 3, "fetched": now - 1500, "items": items}
+    return {"owner": "example", "project": 3, "fetched": now - 1500, "total": len(items), "items": items}
 
 
 def demo(state_dir, now=None):
@@ -93,5 +94,5 @@ def demo(state_dir, now=None):
     prs = [{"number": 117, "title": "feat(pay): export the ledger as CSV", "url": "https://example.invalid/pr/117", "author": "specter-factory"}]
     b = board_model.summarize(_demo_runs(now), now, prs, escalated=lambda r: True)
     out = Path(state_dir) / "board-demo.html"
-    write_file(out, board_view.render({**b, "models": models, "demo": True, "queue": _demo_queue(now)}))
+    write_file(out, board_view.render({**b, "models": models, "demo": True, **board_queue.parts(_demo_queue(now), True)}))
     return out

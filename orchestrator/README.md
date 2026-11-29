@@ -50,7 +50,8 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
   items grouped by status (In progress, In review, Waiting on Nikos, Blocked, Backlog, then any other status), each with its
   number, title, milestone and a linked-PR marker; Done shows only a count. The board reads `~/.specter-run/queue.json` and
   never the network: `specter_run.py board --refresh-queue` runs `gh project item-list` once (read-only), keeps the items
-  without their bodies, writes the file atomically and then the page. Only https://github.com/ links are kept, and a title
+  without their bodies (at most 500; a larger project gets a warning and a note on the pane), writes the file
+  atomically and then the page. Only https://github.com/ links are kept, and a title
   `kit/scripts/scan_text.py` flags is shown escaped with a "flagged" marker.
 
 `Journal.write` rewrites the page after every event (and escalation does once `escalation.md` exists); a failure there is
