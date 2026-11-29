@@ -23,7 +23,7 @@ escapes, which needs the container runtime of a later slice. `env_pass` lists th
 The gates child (and `preflight`) also inherits `DOCKER_HOST`, `DOCKER_CONTEXT` and `DOCKER_CONFIG` when set; agents and the
 tier and ready children do not. This split is hygiene, not isolation: agent-written gate code reaches the host daemon until the
 container runtime (#103). A gate that fails with a known container or runtime fault ("Cannot connect to the Docker
-daemon" and similar) escalates at once as `environment: <line>`, with no fix round. The optional `preflight` (a command as a
+daemon" and similar) escalates at once as `environment (gate output, quoted): '<line>' (gate-N.out)`, with no fix round. The optional `preflight` (a command as a
 list, e.g. `["docker", "info"]`) runs once with the gates environment before the first dispatch; a non-zero exit escalates
 `environment: preflight failed`. After each dispatch the journal gets a `usage` event (tokens and `total_cost_usd`, read from
 the runner's JSON stdout when present); `escalation.md` shows the run's cost so far.
