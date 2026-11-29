@@ -12,8 +12,8 @@ characters, HTML comment. The allow-list file holds one literal string per line 
 an occurrence of an allowed string is dropped, nothing else. The kit ships no allow-list.
 
 shortcut: a tripwire, not a classifier. Passes: synonyms, homoglyphs (Cyrillic, Greek), letter-split text, phrases
-split by "/", image alt text, link titles, Markdown "[//]: #" comments. A path such as com.x.ai.agent is a false hit
-(allow-list it). The boundary is the container (#103) and the strict exit gate; extend the phrase list when a new
+split by "/", image alt text, link titles, Markdown "[//]: #" comments. A dotted package name that contains the
+phrase is a false hit (allow-list it). The boundary is the container (#103) and the strict exit gate; extend the phrase list when a new
 phrasing shows up.
 """
 import bisect
@@ -44,7 +44,7 @@ CLASSES = (
     ("zero-width", re.compile(INVISIBLE)),
     ("bidi", re.compile(r"[\u202a-\u202e\u2066-\u2069]+")),
     ("tag", re.compile(r"[\U000e0000-\U000e007f]+")),
-    ("html-comment", re.compile(r"<!--.*?(?:-->|\Z)", re.S)),
+    ("html-comment", re.compile(r"<!-{2}.*?(?:-{2}>|\Z)", re.S)),
 )
 PHRASE_CLASS = ("phrase", re.compile(PHRASE, re.I))
 
@@ -76,12 +76,17 @@ def occurrences(text, needle):
 
 def find_hits(text, classes, allowed):
     """(line, class, excerpt) per match, skipping matches that lie fully inside an allowed occurrence."""
-    allowed_spans = [span for entry in allowed for span in occurrences(text, entry)]
+    spans = sorted(span for entry in allowed for span in occurrences(text, entry))
+    starts = [start for start, _ in spans]
+    furthest_end = []  # furthest_end[i]: the largest end among spans[:i + 1], so one lookup answers "is it inside"
+    for _, end in spans:
+        furthest_end.append(max(end, furthest_end[-1] if furthest_end else 0))
     newlines = [m.start() for m in re.finditer("\n", text)]
     hits = []
     for name, pattern in classes:
         for match in pattern.finditer(text):
-            if any(start <= match.start() and match.end() <= end for start, end in allowed_spans):
+            last_start = bisect.bisect_right(starts, match.start()) - 1
+            if last_start >= 0 and match.end() <= furthest_end[last_start]:
                 continue
             hits.append((bisect.bisect_left(newlines, match.start()) + 1, name, escape(match.group())))
     return hits
@@ -96,7 +101,7 @@ def scan(text, allowed):
 
 def read_allow_list(path):
     with open(path, encoding="utf-8") as handle:
-        return [line for line in handle.read().split("\n") if line]
+        return [line for line in handle.read().splitlines() if line]
 
 
 def die(message):
@@ -105,7 +110,7 @@ def die(message):
 
 
 def parse_args(args):
-    """(allow_path or None, files) or an error message string."""
+    """(allow_path or None, files); ValueError with the message on a usage error."""
     allow_path, files, remaining = None, [], iter(args)
     for arg in remaining:
         if arg == "--":
@@ -113,19 +118,21 @@ def parse_args(args):
         elif arg == "--allow":
             allow_path = next(remaining, None)
             if allow_path is None:
-                return "--allow needs a file"
+                raise ValueError("--allow needs a file")
         elif arg.startswith("-") and arg != "-":
-            return f"unknown option {escape(arg)}"
+            raise ValueError(f"unknown option {escape(arg)}")
         else:
             files.append(arg)
-    return (allow_path, files) if files else "no file given"
+    if not files:
+        raise ValueError("no file given")
+    return allow_path, files
 
 
 def main(args):
-    parsed = parse_args(args)
-    if isinstance(parsed, str):
-        return die(parsed)
-    allow_path, files = parsed
+    try:
+        allow_path, files = parse_args(args)
+    except ValueError as error:
+        return die(str(error))
     try:
         allowed = read_allow_list(allow_path) if allow_path else []
     except (OSError, UnicodeDecodeError) as error:
