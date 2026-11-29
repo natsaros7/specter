@@ -499,5 +499,24 @@ fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh 
 $esc"
 rm -rf "$W"
 fi
+if sect o6 "board: outcome, rounds, cost cells, escaping, refresh only while live"; then
+H6="$TMP/o6home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
+ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
+{ ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'
+  ev dispatch 01 '"role":"generator"'; ev dispatched 31 '"role":"generator","rc":0,"report_exists":true'
+  ev usage 31 '"role":"generator","total_cost_usd":0.1'; ev gate 40 '"rc":1,"round":0'
+  ev usage 50 '"role":"generator","total_cost_usd":0.25'; ev gate 55 '"rc":1,"round":1'
+  ev escalated 59 '"reason":"gates still red","round":1'; } > "$J6/20261129T100000-1.jsonl"
+b6() { HOME="$H6" python3 "$O/specter_run.py" board >/dev/null && cat "$H6/.specter-run/board.html"; }
+page=$(b6)
+printf '%s\n' "$page" | grep -qF '<td class="outcome">escalated' || fail "o6: outcome cell"
+printf '%s\n' "$page" | grep -qF '<td class="rounds">1<' || fail "o6: rounds cell"
+printf '%s\n' "$page" | grep -qF '<td class="cost">$0.35<' || fail "o6: cost cell"
+printf '%s\n' "$page" | grep -qF '&lt;script&gt;alert(1)' && ! printf '%s\n' "$page" | grep -qF '<script>' || fail "o6: journal text must be escaped"
+printf '%s\n' "$page" | grep -qF 'http-equiv="refresh"' && fail "o6: no refresh once every run is finished"
+printf '{"event":"task_start","ts":"%s","feature":"g","n":2}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$J6/20261129T110000-2.jsonl"
+b6 | grep -qF 'http-equiv="refresh"' || fail "o6: refresh while a run is unfinished"
+rm -rf "$H6"
+fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"
