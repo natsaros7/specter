@@ -26,4 +26,10 @@ The failing gate outputs, oldest first:
 
 When done, write a short report: the root cause, what you changed, whether you believe the gate is green.
 
+End the report with this block (the PR text copies it; keep the bullets one line each):
+### Behaviour
+- Implements: <REQ ids>
+- Visible change: <what a user or an interfacing system notices, or "nothing visible">
+- Proof: <tests or acceptance scenarios by name>
+
 REPORT: {report}

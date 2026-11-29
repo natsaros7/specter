@@ -23,6 +23,7 @@ class Halt(Exception):
 
 
 GUARD_EXTRA = ["orchestrator/*"]  # on top of tiers.py's GUARDED: the orchestrator is part of the trust layer
+REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -130,6 +131,7 @@ class TaskRun:
         return r.stdout
 
     def setup(self):
+        self.check_remote()
         self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
         self.reports.mkdir(parents=True)
         for wt in (self.base_wt, self.task_wt):
@@ -285,7 +287,7 @@ class TaskRun:
         patch = self.reports / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, patch=str(patch), passlist=self.done)
-        st = _git(self.review_wt, "status", "--porcelain", adm=adm)
+        st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code")
         self.complexity, rows = parse_review(text)
@@ -308,7 +310,7 @@ class TaskRun:
         """pr.md in the kit's block order, ready.py's verdict appended. Nothing is pushed unless it says ready."""
         rng, pr = f"{self.base}...{self.head}", self.runs / "pr.md"
         m = re.search(r"^### Behaviour[ \t]*\n(.*?)(?=^### |\Z)", self.last_report, re.M | re.S)
-        behaviour = m.group(1).strip() if m else ""
+        behaviour = "\n".join(l for l in (m.group(1).splitlines() if m else []) if l.startswith("- "))  # bullets only: no free prose in the PR text
         sd = self.kit("sort_diff.py", "--specs", ".specs", "--range", rng)
         if sd is not None and sd.returncode:
             raise Halt(1, f"sort_diff.py exited {sd.returncode}: {sd.stderr.strip()[-200:]}")
@@ -338,15 +340,31 @@ class TaskRun:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)
             raise Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]))
 
+    def check_remote(self):
+        """<sandbox>.git must be absent or the bare repo this orchestrator made (marker in `description`), and never a remote of the sandbox."""
+        remote = self.sandbox.with_name(self.sandbox.name + ".git")
+        for line in _git(self.sandbox, "config", "--get-regexp", r"^remote\..*\.url$").stdout.splitlines():
+            key, _, url = line.partition(" ")
+            if (self.sandbox / url).resolve() == remote.resolve():
+                raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it")
+        desc = remote / "description"
+        if remote.exists() and not (desc.is_file() and desc.read_text().strip() == REMOTE_MARK):
+            raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path")
+        return remote
+
     def push(self):
         """Branch orch/<feature>/task-<n> into <sandbox>.git, a local bare remote made here if absent. Only that ref goes."""
-        branch, remote = f"orch/{self.feature}/task-{self.n}", self.sandbox.with_name(self.sandbox.name + ".git")
+        branch, remote = f"orch/{self.feature}/task-{self.n}", self.check_remote()
         self.verify("before push")
-        steps = [("branch", branch, self.head), ("push", "-q", str(remote), f"refs/heads/{branch}:refs/heads/{branch}")]
         if not remote.exists():
-            steps.insert(0, ("init", "--bare", "-q", str(remote)))
-        for args in steps:
-            r = _git(self.sandbox.parent if args[0] == "init" else self.sandbox, *args)
+            r = _git(self.sandbox.parent, "init", "--bare", "-q", str(remote))
+            if r.returncode:
+                raise Halt(1, f"git init failed: {r.stderr.strip()}")
+            (remote / "description").write_text(REMOTE_MARK + "\n")
+        # receive-pack runs the remote's hooks whatever the client's hooksPath says: the flag turns them off there
+        refspec = f"refs/heads/{branch}:refs/heads/{branch}"
+        for args in (("branch", branch, self.head), ("push", "-q", "--no-follow-tags", "--receive-pack=git -c core.hooksPath=/dev/null receive-pack", str(remote), refspec)):
+            r = _git(self.sandbox, *args)
             if r.returncode:
                 raise Halt(1, f"git {args[0]} failed: {r.stderr.strip()}")
         self.journal.write("pushed", branch=branch, remote=str(remote), head=self.head)
@@ -382,9 +400,12 @@ def parse_review(text):
     """(complexity or None, [(row line, 6 cells)]) of the verdict table in a review report; Halt on no table, a short
     row or an unknown severity. shortcut: cells split on every `|`, so an escaped pipe in a cell is a malformed row."""
     lines = text.splitlines()
-    start = next((i for i, l in enumerate(lines) if " ".join(l.split()) == HEADER), None)
-    if start is None:
+    heads = [i for i, l in enumerate(lines) if " ".join(l.split()) == HEADER]
+    if not heads:
         raise Halt(1, f"the reviewer's report has no verdict table (header {HEADER})")
+    if len(heads) > 1:
+        raise Halt(1, "malformed review: the verdict table header appears more than once")
+    start = heads[0]
     rows = []
     for line in lines[start + 1:]:
         if not line.strip().startswith("|"):
@@ -397,6 +418,10 @@ def parse_review(text):
         if cells[0].lower() not in ("blocker", "advisory"):
             raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory")
         rows.append((line.strip(), cells))
+    first = lambda l: l.strip().strip("|").split("|")[0].replace("*", "").strip().lower()
+    every = [l for l in lines if l.strip().startswith("|") and first(l) in ("blocker", "advisory")]
+    if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
+        raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
     return (m.group(1).lower() if m else None), rows
 

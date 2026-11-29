@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fake reviewer, mode in $1: the pass-list prompt gets a numbered list, the review prompt gets what the mode says.
-# incomplete (a blocker with no Fix) | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
+# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
 p=$(cat); r=$(printf '%s\n' "$p" | sed -n 's/^REPORT: //p' | tail -n 1)
 case $p in *"pass-list reviewer"*) printf '1. it works\n2. it is tested\n' > "$r"; exit 0;; esac
 H='| Severity | Location | Evidence | Trigger | Consequence | Fix |
@@ -16,5 +16,9 @@ case $1 in
   notable) echo "looks fine to me" > "$r";;
   noreport) ;;
   incomplete) printf '%s\n| blocker | a.py:1 | "x" | y | z | |\n' "$H" > "$r";;
+  twotables) printf 'Advisories:\n%s\n%s\n\nBlockers:\n%s\n%s\n' "$H" "$A" "$H" "$B" > "$r";;
+  split) printf '%s\n%s\n\n%s\n' "$H" "$A" "$B" > "$r";;
+  fence) printf 'Format:\n```\n%s\n%s\n```\n%s\n%s\n' "$H" "$B" "$H" "$A" > "$r";;
+  pyc) mkdir __pycache__; echo x > __pycache__/a.pyc; printf '%s\n%s\n' "$H" "$A" > "$r";;
   badsev) printf '%s\n| critical | a.py:1 | "x" | y | z | fix |\n' "$H" > "$r";;
 esac

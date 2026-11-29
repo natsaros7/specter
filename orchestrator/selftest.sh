@@ -365,8 +365,30 @@ esc5 noreport noreport "without a report"
 esc5 badsev badsev "severity"
 esc5 always blocker "review blockers remain after 2 fix rounds"
 esc5 incomplete incomplete "incomplete review"
+esc5 twotables twotables "malformed review"
+esc5 split split "malformed review"
+esc5 fence fence "malformed review"
+esc5 pyc pyc "reviewer edited code"
+for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
 esc5 nobeh clean "behaviour" edit.sh
 [ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
+# only bullets of the generator's Behaviour section reach the PR text
+fx "$S/inj" 'test -f edited.txt'; cfg5 genx.sh "/bin/sh $F/rv.sh clean"; task5 "$S/inj"
+[ "$rc" = 0 ] && ! printf '%s\n' "$pr" | grep -q INJECTED && printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: inj wanted exit 0 and no prose line in Behaviour (rc=$rc): $pr"
+# no sort_diff.py at the base: the block says so
+fx "$S/nosort" 'test -f edited.txt'; git -C "$S/nosort" rm -q .specs/kit/scripts/sort_diff.py; git -C "$S/nosort" -c user.name=t -c user.email=t@t commit -qm nosort
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/nosort"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx "sort_diff.py not at base" || fail "o5: nosort wanted exit 0 and the fallback line (rc=$rc): $out"
+# the local remote: never an existing repo specter did not make, never a remote of the sandbox, no receive hooks, no tags
+MARK="specter-run local remote"
+fx "$S/coll" 'test -f edited.txt'; git init -q --bare "$S/coll.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/coll"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "not made by specter" && [ -z "$(rem "$S/coll")" ] || fail "o5: coll wanted exit 1 'not made by specter' and no push (rc=$rc): $out"
+fx "$S/urlc" 'test -f edited.txt'; git -C "$S/urlc" remote add origin "$S/urlc.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/urlc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlc.git" ] || fail "o5: urlc wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
+fx "$S/hook" 'test -f edited.txt'; git init -q --bare "$S/hook.git"; printf '%s\n' "$MARK" > "$S/hook.git/description"
+printf '#!/bin/sh\ntouch "$HOME/hook-ran-receive"\n' > "$S/hook.git/hooks/post-receive"; chmod +x "$S/hook.git/hooks/post-receive"
+git -C "$S/hook" config push.followTags true; git -C "$S/hook" -c user.name=t -c user.email=t@t tag -a v1 -m v1; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/hook"
+[ "$rc" = 0 ] && [ ! -e "$HOME/hook-ran-receive" ] && [ "$(rem "$S/hook")" = "refs/heads/orch/f/task-1" ] || fail "o5: hook wanted exit 0, no receive hook run, only the branch pushed (rc=$rc): $(rem "$S/hook") $out"
 # a gate that dirties the tree makes ready.py say not ready: no push, escalate with the reason
 fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/dirty"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "not ready" && [ -z "$(rem "$S/dirty")" ] && grep -q "### Readiness" "$W"/runs/*/pr.md || fail "o5: dirty wanted exit 1 'not ready', pr.md and no push (rc=$rc): $out

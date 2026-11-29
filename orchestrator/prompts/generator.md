@@ -23,4 +23,10 @@ Gate output from the previous round (empty on the first round; fix the root caus
 
 When done, write a short report: what changed, which pass-list items hold, open questions.
 
+End the report with this block (the PR text copies it; keep the bullets one line each):
+### Behaviour
+- Implements: <REQ ids>
+- Visible change: <what a user or an interfacing system notices, or "nothing visible">
+- Proof: <tests or acceptance scenarios by name>
+
 REPORT: {report}
