@@ -21,6 +21,8 @@ from specter_run import _box_kill, _git, _killpg
 
 GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
 OUT_MAX = 10_000_000  # the gate container's output, all the Foreman reads from it
+# shortcut: checked after the run, so a gate can fill the disk before the halt; upgrade to a size-capped volume
+EXPORT_MAX = 4_000_000_000
 OPS = {"&&", "||", ";", "|", "&"}
 # The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
 # /m2ro is absent only under the selftest's fake docker. safe.directory: the bind mount's files can show another owner in the
@@ -108,6 +110,18 @@ def export(sandbox, head, dest):
         r = _git(dest, *args)
         if r.returncode:
             raise RuntimeError(f"export: git {' '.join(a for a in args if not a.startswith(('-', 'file:')))} failed: {r.stderr.strip()[-200:]}")
+
+
+def disk_use(root):
+    """Bytes of disk under root (allocated blocks, symlinks not followed)."""
+    total = 0
+    for dirpath, dirs, files in os.walk(root):
+        for n in dirs + files:
+            try:
+                total += os.lstat(os.path.join(dirpath, n)).st_blocks * 512
+            except OSError:
+                pass
+    return total
 
 
 def argv(name, image, memory, cpus, base, export_dir, timeout_s):

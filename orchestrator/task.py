@@ -300,7 +300,19 @@ class TaskRun:
         if rc != 0:
             raise Halt(1, f"environment: preflight failed (output in {out.name})")
 
+    def nested_repos(self):
+        """`.git` entries (dir or file, any case) below the task worktree root, found without following symlinks: `git add -A` would
+        store such a repo as a gitlink, and the next git status recurses into it and runs its own config (a clean filter) on the host."""
+        found = []
+        for dirpath, dirs, files in os.walk(self.task_wt):
+            if dirpath != str(self.task_wt):
+                found += [os.path.relpath(os.path.join(dirpath, n), self.task_wt) for n in dirs + files if n.lower() == ".git"]
+        return sorted(found)
+
     def commit(self, message):
+        nested = self.nested_repos()  # before any git call that could recurse into one
+        if nested:
+            raise Halt(1, "nested repository planted in the task worktree: " + ", ".join(nested[:5]))
         self.verify("before commit")
         self.git("add", "-A")
         self.git(*IDENT, "commit", "-q", "--allow-empty", "-m", message)
@@ -309,7 +321,8 @@ class TaskRun:
         self.journal.write("commit", round=self.round, message=message, head=self.head)
 
     def changed(self, since):
-        return [f for f in self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--name-only", "-z", f"{since}..{self.head}").split("\0") if f]
+        return [f for f in self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "--name-only", "-z",
+                                    f"{since}..{self.head}").split("\0") if f]
 
     def guarded(self, files):
         """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard, via an isolated child; Halt when it cannot run."""
@@ -345,10 +358,10 @@ class TaskRun:
 
     def trust_check(self):
         self.verify("before trust check")
-        raw = self.git("diff", "--raw", "--no-renames", "-z", f"{self.base}..{self.head}").split("\0")
-        links = [path for meta, path in zip(raw[::2], raw[1::2]) if meta.split()[1:2] == ["120000"]]
-        if links:  # a gate or a host step could follow it out of the worktree
-            raise Halt(1, "symlink added or changed in the committed diff: " + ", ".join(sorted(links)))
+        raw = self.git("diff", "--raw", "--no-renames", "--ignore-submodules=none", "-z", f"{self.base}..{self.head}").split("\0")
+        links = [path for meta, path in zip(raw[::2], raw[1::2]) if meta.split()[1:2] in (["120000"], ["160000"])]
+        if links:  # a gate or a host step could follow a symlink out of the worktree, or recurse into a gitlink's repo
+            raise Halt(1, "symlink or gitlink added or changed in the committed diff: " + ", ".join(sorted(links)))
         files = [f for f in self.changed(self.base) if f != self.passlist]
         hits = self.guarded(files)
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
@@ -376,6 +389,10 @@ class TaskRun:
             raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})")
         if rc not in (0, 1):
             raise Halt(1, f"gates exited {rc} (neither green nor red)")
+        if rc == 0:  # a green gates.py prints no gate output, so a second block or text after the verdict came from elsewhere
+            lines = out.read_text(errors="replace").rstrip().splitlines()
+            if sum(l == "### Gates" for l in lines) != 1 or not lines[-1].startswith("- verdict: "):
+                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})")
         return rc
 
     def gate_container(self, out, env):
@@ -386,7 +403,12 @@ class TaskRun:
             gatebox.export(self.sandbox, self.head, dest)
             name = f"specter-{self.journal.path.stem}-gates-{n}"
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["box_cpus"], self.base_wt, dest, c["timeout_s"])
-            return gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+            rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+            used = gatebox.disk_use(dest)
+            if used > gatebox.EXPORT_MAX:  # after the run: a gate filled the host disk through the export's rw mount
+                shutil.rmtree(dest, ignore_errors=True)
+                raise RuntimeError(f"the export grew to {used} bytes (cap {gatebox.EXPORT_MAX}); removed")
+            return rc
         except (OSError, RuntimeError) as e:
             if out.exists():
                 self.outputs.append(out)

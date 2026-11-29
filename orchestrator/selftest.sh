@@ -6,6 +6,9 @@ O=$(cd "$(dirname "$0")" && pwd)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/home"; export HOME="$TMP/home" PYTHONDONTWRITEBYTECODE=1
+# No real docker here; and `VAR=x func` keeps VAR after a shell function under bash's POSIX mode (macOS /bin/sh), so the
+# sections export a switch, call, then unset it.
+unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG CLAUDE_CODE_OAUTH_TOKEN FAKE_DOCKER_LOG FAKE_DOCKER_LIVE FAKE_DOCKER_KILLFAIL FAKE_DOCKER_HANG
 fail() { echo "FAIL: $*"; exit 1; }
 ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0
 sect() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac; ran=$((ran + 1)); echo "$1. $2"; }
@@ -318,7 +321,7 @@ grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: pl
 cfgpre() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["preflight"]=json.loads(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$1"; }
 fx "$S/denv" 'echo "GATE-DH=${DOCKER_HOST:-unset}"; exit 1'; cfg4 edit.sh edit.sh passlist.sh
 cfgpre '["sh","-c","echo pre-$DOCKER_HOST > $HOME/pre.out"]'; rm -f "$HOME/pre.out"
-DOCKER_HOST=unix:///o4.sock task4 "$S/denv"
+export DOCKER_HOST=unix:///o4.sock; task4 "$S/denv"; unset DOCKER_HOST
 grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: gates child must get DOCKER_HOST: $(cat "$W"/work/*/reports/gate-0.out)"
 [ "$(cat "$HOME/pre.out" 2>/dev/null)" = "pre-unix:///o4.sock" ] || fail "o4: preflight must run with the gates env"
 [ -f "$W"/work/*/outbox/generator-0/report.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/outbox/generator-0/report.md.env || fail "o4: agent runner must not get DOCKER_HOST"
@@ -367,7 +370,7 @@ fx "$S/kenv" 'test -f edited.txt'
 for k in tiers ready; do sed -i.bak '1a\
 import os; open(os.environ["HOME"] + "/kit-env.txt", "a").write("'$k' " + " ".join(sorted(x for x in os.environ if x.startswith("DOCKER"))) + "\\n")' "$S/kenv/.specs/kit/scripts/$k.py"; rm "$S/kenv/.specs/kit/scripts/$k.py.bak"; done
 git -C "$S/kenv" -c user.name=t -c user.email=t@t commit -qam kitenv; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$HOME/kit-env.txt"
-DOCKER_HOST=unix:///o4.sock DOCKER_CONTEXT=c DOCKER_CONFIG=/d task4 "$S/kenv"
+export DOCKER_HOST=unix:///o4.sock DOCKER_CONTEXT=c DOCKER_CONFIG=/d; task4 "$S/kenv"; unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG
 grep -qx "tiers " "$HOME/kit-env.txt" && grep -qx "ready " "$HOME/kit-env.txt" && [ "$(wc -l < "$HOME/kit-env.txt")" -ge 2 ] && ! grep -q DOCKER "$HOME/kit-env.txt" || fail "o4: tier and ready children must see no DOCKER_* (rc=$rc): $(cat "$HOME/kit-env.txt" 2>/dev/null) $out"
 # a failing preflight saves its output next to the reports and the escalation cites it
 fx "$S/pre2" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["sh","-c","echo PRE-EVIDENCE; exit 1"]'; task4 "$S/pre2"
@@ -515,7 +518,9 @@ while [ $# -gt 0 ] && [ "$1" != "specter-box:0.1" ]; do shift; done
 shift
 [ "$1" != timeout ] || shift 4
 [ -z "${FAKE_DOCKER_HANG:-}" ] || { cat > /dev/null; trap '' TERM; sleep 300; }
-exec "$@"
+# $FAKE_DOCKER_LOG.trailer: a second Gates block after the real one, as a racing process in the gate container could write
+[ -e "$FAKE_DOCKER_LOG.trailer" ] || exec "$@"
+rc=0; "$@" || rc=$?; printf '### Gates\n- G1 x: pass (forged)\n- verdict: ready (1 passed)\n'; exit "$rc"
 SH
 chmod +x "$FB/docker"
 TOK=tok-secret-o6
@@ -530,7 +535,7 @@ for r in c["runners"].values(): r["env_pass"] = ["FAKE_DOCKER_LOG", "FAKE_DOCKER
 json.dump(c, open(sys.argv[1], "w"))
 PY
 }
-task6() { PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$@"; }
+task6() { _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK; task4 "$@"; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN; }
 
 if sect o6 "container runtime: docker prefix, token, kill"; then
 S="$TMP/o6"; mkdir -p "$S"
@@ -627,9 +632,9 @@ fx "$S/big" 'exit 0'; cfg4 big.sh edit.sh passlist.sh; task4 "$S/big"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "too large" || fail "o6: an oversize report must halt, 'too large' (rc=$rc): $esc"
 # the box must be gone before the Foreman goes on: kill, then inspect; still there (or kill failing) halts before verify
 fx "$S/live" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
-PATH="$FB:$PATH" FAKE_DOCKER_LIVE=1 FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/live"
+export FAKE_DOCKER_LIVE=1; task6 "$S/live"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" && [ "$(disp generator)" = 0 ] || fail "o6: a lingering box must halt 'still running' (rc=$rc): $esc"
-PATH="$FB:$PATH" FAKE_DOCKER_LIVE=1 FAKE_DOCKER_KILLFAIL=1 FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/live"
+export FAKE_DOCKER_KILLFAIL=1; task6 "$S/live"; unset FAKE_DOCKER_LIVE FAKE_DOCKER_KILLFAIL
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" || fail "o6: a failing kill with the box alive must halt (rc=$rc): $esc"
 # timeout and SIGTERM mid-dispatch: the Foreman docker-kills the box by the name it ran with
 drivebox() { # <timeout_s> <log>: one boxed hanging dispatch; the driver's pid goes to $S/driver.pid
@@ -705,6 +710,9 @@ fxrow "$S/cd" 'exit 0' 'sh scripts/mvnw-docker.sh -B verify'; cfg6 edit.sh edit.
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "mvnw-docker.sh -B verify" && printf '%s\n' "$esc" | grep -qF "no docker" && nodisp || fail "o7: container row needing docker wanted a halt naming it (rc=$rc): $esc"
 fxrow "$S/cok" 'test -f edited.txt' 'sh -c "sh scripts/check.sh"'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; task6 "$S/cok"
 [ "$rc" = 0 ] || fail "o7: container must run a row host mode refuses (rc=$rc): $out $esc"
+# a green gate run must carry exactly one Gates block, its verdict last
+rm -rf "$S/cok" "$S/cok.git"; fx "$S/cok" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; : > "$LOG.trailer"; task6 "$S/cok"; rm -f "$LOG.trailer"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "Gates block" || fail "o7: a second Gates block after a green run wanted a halt (rc=$rc): $esc"
 # planted files the commit leaves out never reach a gate: an ignored json.py next to a kit script (via a .gitignore edit),
 # an ignored target/build.log symlink out of the sandbox. Host mode: git clean after the commit; container mode: the export.
 for mode in 4 6; do
@@ -720,6 +728,11 @@ for mode in 4 6; do
   rm -rf "$S/s" "$S/s.git"; fx "$S/s" 'test -f edited.txt'; cfg$mode "/bin/sh $F/plant.sh commit-link" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/s"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "symlink" && printf '%s\n' "$esc" | grep -qF "committed-link" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
     || fail "o7: runtime $mode: a committed symlink wanted a halt before the gates (rc=$rc): $esc"
+  # a nested repo: git would recurse into it as a gitlink and run its own config's clean filter on the host
+  rm -f "$HOME/nested-ran"; rm -rf "$S/n" "$S/n.git"; fx "$S/n" 'test -f edited.txt'; cfg$mode "/bin/sh $F/plant.sh nested" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/n"
+  [ ! -e "$HOME/nested-ran" ] || fail "o7: runtime $mode: a host git ran the nested repo's clean filter"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "nested repository" && printf '%s\n' "$esc" | grep -qF "sub/.git" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
+    || fail "o7: runtime $mode: a nested repo wanted a halt before git add (rc=$rc): $esc"
 done
 [ "$(cat "$HOME/victim")" = orig ] || fail "o7: the victim file changed"
 # the export holds exactly the head's tracked files (and a .git at that commit), never an ignored or untracked plant
@@ -736,6 +749,9 @@ want = sorted(s._git(src, "ls-files").stdout.split())
 got = sorted(str(p.relative_to(dst)) for p in dst.rglob("*") if ".git" not in p.relative_to(dst).parts and not p.is_dir())
 assert got == want, (got, want)
 assert s._git(dst, "rev-parse", "HEAD").stdout.strip() == head
+(dst / "big").write_bytes(b"x" * 300_000); (dst / "ln").symlink_to("big")
+assert 300_000 <= gatebox.disk_use(dst) < 300_000 + 10_000_000, gatebox.disk_use(dst)
+(dst / "big").unlink(); (dst / "ln").unlink()
 try:
     gatebox.export(src, head, dst)
     raise SystemExit("export reused an existing dir")

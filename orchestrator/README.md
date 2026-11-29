@@ -12,7 +12,9 @@ detached worktree of the head, readiness (`ready.py`) and the PR text. Gate fail
 fix-round counter (generator, generator, planner); gates run again before every re-review. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
 else is: exit 0, `pr.md`, `advisories.md` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
-dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. Every kit script
+dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. A kept worktree may
+hold files an agent planted (a nested repo with its own config, a FIFO, symlinks): read it with plain file tools, or inside a
+container, never with git, a build or an IDE that runs repo config. Every kit script
 (tiers, sort_diff, ready) runs from the base worktree as an isolated child.
 
 Fake runners in `fakes/` are POSIX sh: they read the prompt on stdin and take the report path from its
@@ -96,18 +98,20 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    SIGTERM or Ctrl-C the Foreman runs `docker kill <name>`, then `docker container inspect` must say the box is gone, else the
    task escalates (`still running`) before anything else runs. STOP is only checked between dispatches, so it waits for the
    current one to end. A SIGKILLed Foreman cannot kill the box; the in-box `timeout` is what stops it.
-7. Gates: after each round's commit the Foreman runs `git clean -ffdx` in the task worktree and halts if the committed diff
-   adds or changes a symlink (both runtimes). Then it exports exactly the head's tracked files (a fresh `gates/<n>/`, with a
+7. Gates: before each round's commit the Foreman halts on any nested `.git` in the task worktree (git would run that repo's
+   own config); after it, it runs `git clean -ffdx` and halts if the committed diff adds or changes a symlink or gitlink
+   (both runtimes). Its own git calls never recurse into submodules (`diff.ignoreSubmodules=all`) and time out after 10
+   minutes. Then it exports exactly the head's tracked files (a fresh `gates/<n>/`, with a
    one-commit `.git` so `gates.py` names the commit `ready.py` checks) and runs the base's `gates.py` and Gates table on it in
    a throwaway container: `docker run --rm --init --name specter-<run>-gates-<n> --user <uid>:<gid> --memory .. --cpus ..
    --pids-limit 1024 --network none --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -v <base>:<base>:ro
    -v <export>:<export> -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
    socket, no network; the export is the only writable mount. The gates' Maven cache is mounted read-only and copied into the
    container per run, so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
-   Foreman reads only the container's output (capped at 10 MB), and kills and confirms it gone like a box. Rows run directly:
+   Foreman reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block), and kills and confirms it gone like a box. Rows run directly:
    a row that needs docker (acme's `sh scripts/mvnw-docker.sh ...`) is refused before the first dispatch, so build the acme
    sandbox with `sh examples/acme-shop/eval/sandbox.sh <dir> --container`, which makes the Maven rows `./mvnw -o ...`.
-   A box's `target/` does not reach the gates (the clean removes it), so a red G3's `target/build.log` stays in the export;
+   An export that grows past 4 GB halts the task (checked after the run). A box's `target/` does not reach the gates (the clean removes it), so a red G3's `target/build.log` stays in the export;
    the agent reruns the tests itself. `scripts/*`, `mvnw`, `mvnw.cmd` and `.mvn/*` stay guarded: an edit could still fake a
    green gate.
 

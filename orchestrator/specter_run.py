@@ -248,7 +248,7 @@ def stop_requested(root=STATE):
 
 
 # every git call: no repo hooks and no fsmonitor command (both run code from the repository's own config)
-SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false")
+SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all")  # no status recurses into a gitlink
 
 
 NOCONF = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # global and system config can define filters too
@@ -257,7 +257,8 @@ NOCONF = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # global
 def _git(repo, *args, adm=None):
     """git in repo; with adm (a worktree's admin dir) the git dir is explicit, so a rewritten `.git` file is never followed."""
     where = [f"--git-dir={adm}", f"--work-tree={repo}"] if adm else []
-    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, **NOCONF})
+    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, **NOCONF},
+                          timeout=600)  # a planted FIFO (.gitignore) blocks git; the timeout escalates instead of hanging
 
 
 def _show(repo, path):
