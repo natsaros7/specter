@@ -1,4 +1,5 @@
 {
+  "preflight": ["docker", "info"],
   "runners": {
     "planner": {
       "cmd": [
