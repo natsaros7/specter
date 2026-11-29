@@ -8,6 +8,7 @@ import re
 import time
 from html import escape
 
+import board_queue
 from board_model import gate_id
 
 AGENT = {"planner": "Architect", "generator": "Builder", "reviewer": "Inspector", None: "Foreman"}
@@ -219,6 +220,10 @@ ICONS = """<svg width="0" height="0" style="position:absolute" aria-hidden="true
 <symbol id="i-todo" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.6 2.5"/></symbol>
 <symbol id="i-skip" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 12L12 4" stroke="currentColor" stroke-width="1.5"/></symbol>
 <symbol id="i-loop" viewBox="0 0 16 16"><path d="M13 4.5H6.2a3.5 3.5 0 0 0 0 7H12m-2.5-2.5L12 11.5 9.5 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-review" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/></symbol>
+<symbol id="i-wait" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.3 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-pr" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="12.5" r="1.6"/><path d="M4 5.1v5.8M12 10.9V6.5a2 2 0 0 0-2-2H7.6M9.2 2.9 7.6 4.5l1.6 1.6"/></g></symbol>
+<symbol id="i-list" viewBox="0 0 16 16"><path d="M6 4h7.5M6 8h7.5M6 12h7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="3" cy="4" r="1" fill="currentColor"/><circle cx="3" cy="8" r="1" fill="currentColor"/><circle cx="3" cy="12" r="1" fill="currentColor"/></symbol>
 <symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8m0-8l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
 </svg>"""
 
@@ -265,7 +270,8 @@ a{color:inherit;text-decoration:none}
 :focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:6px}
 .muted{color:var(--muted)}.pad{padding:16px}
 .ic{width:16px;height:16px;flex:none}
-.ic.ok{color:var(--ok)}.ic.bad{color:var(--bad)}.ic.live{color:var(--live)}.ic.todo,.ic.skip,.ic.loop{color:var(--skip)}
+.ic.ok{color:var(--ok)}.ic.bad{color:var(--bad)}.ic.live,.ic.wait{color:var(--live)}.ic.review{color:var(--ok)}
+.ic.todo,.ic.skip,.ic.loop,.ic.list,.ic.pr{color:var(--skip)}
 .ic.live{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 @keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--live) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
@@ -358,6 +364,22 @@ a.node.on{outline:2px solid var(--focus);outline-offset:1px}
 .prs li{padding:4px 0}.prs a{text-decoration:underline;text-underline-offset:3px}
 .waiting{margin-top:32px}.waiting h2{font-size:16px}
 .empty{padding:32px;border:1px dashed var(--line);border-radius:6px;color:var(--muted)}
+/* queue pane */
+.qlink{margin-bottom:12px}.qlink .count{margin-left:auto;font-size:12px}
+.view-queue .ic.live{animation:none}
+.qgroup{margin-bottom:16px;background:var(--canvas)}.qgroup .box-head{align-items:center;gap:8px;background:var(--subtle);border-radius:6px 6px 0 0}
+.qgroup .count{font-size:12px}
+.qlist{list-style:none;margin:0;padding:0}
+.qi{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:8px;align-items:baseline;padding:8px 16px;
+  border-top:1px solid var(--line-muted)}.qi:first-child{border-top:0}
+.qi:hover{background:var(--subtle)}
+.qn{font:12px var(--mono);color:var(--muted)}
+.qtc{min-width:0;overflow-wrap:anywhere}.qt{font-weight:500}a.qt:hover{text-decoration:underline;text-underline-offset:3px}
+.qmeta{display:flex;align-items:center;justify-content:flex-end;gap:10px}
+.qm{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:2em;padding:0 7px;line-height:18px;white-space:nowrap}
+.qpr{display:flex;align-items:center;gap:2px;min-width:16px;font-size:12px;color:var(--muted)}a.qpr:hover .ic{color:var(--fg)}
+.flag{display:inline-block;margin-left:8px;vertical-align:1px;font-size:11px;font-weight:600;color:var(--bad);border:1px solid currentColor;border-radius:2em;padding:0 6px;line-height:16px}
+.qdone{display:flex;align-items:center;gap:8px;padding:8px 2px;color:var(--muted);font-size:13px}.qdone .ic{color:var(--skip)}
 /* which run shows: the script's selection, or without a script the default and any #fragment target */
 .run{display:none}
 .js .run.sel,html:not(.js) .run.default,html:not(.js) .run:target,html:not(.js) .run:has(:target){display:block}
@@ -377,6 +399,7 @@ html:not(.js) main:has(.run:target,.run :target) .run.default:not(:target):not(:
   .graph>:nth-child(n+3)::before{content:"";position:absolute;left:19px;top:-13px;height:12px;border-left:1.5px solid var(--line)}
   .graph .rowlabel{margin:4px 0 0 12px}.graph .rowlabel::before{left:7px}
   .panel{width:100%;border-left:0}
+  .qi{grid-template-columns:40px minmax(0,1fr);padding:8px 12px}.qmeta{grid-column:2;justify-content:flex-start;margin-top:4px}
 }"""
 
 
@@ -385,13 +408,16 @@ def render(b):
     runs = ([r for r in b["runs"] if r["live"]] + [r for r in b["runs"] if not r["live"]])[:MAX_RUNS]
     hidden = len(b["runs"]) - len(runs)
     today = f'Today: {len(b["runs_today"])} · {money(b["cost_today"])}'
-    rail = ('<nav class="rail" aria-label="Runs"><div class="rail-head"><h2>Runs</h2>'
+    q = b.get("queue")  # None: no queue key in config.json, so no pane
+    queue_entry = board_queue.rail_entry(q, not runs) if q is not None else ""
+    rail = (f'<nav class="rail" aria-label="Runs">{queue_entry}<div class="rail-head"><h2>Runs</h2>'
             f'<span>{esc(today)}</span></div><ul>{"".join(rail_item(r, i == 0) for i, r in enumerate(runs))}</ul>'
             + (f'<p class="more">{hidden} older runs not shown</p>' if hidden > 0 else "")
             + ("" if runs else '<p class="more">No runs yet.</p>') + "</nav>")
     empty = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
              '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
-    canvas = "".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or empty
+    canvas = "".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or ("" if q is not None else empty)
+    canvas += board_queue.pane(q, not runs) if q is not None else ""
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
             "Models come from the current config.json, not the one a past run used.")
     csp = f"default-src 'none'; style-src 'unsafe-inline'; script-src {CSP_HASHES}"

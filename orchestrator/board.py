@@ -5,14 +5,15 @@ import time
 from pathlib import Path
 
 import board_model
+import board_queue
 import board_view
 
 
 def render(state_dir, now=None):
-    return board_view.render(board_model.collect(state_dir, now or time.time()))
+    return board_view.render({**board_model.collect(state_dir, now or time.time()), "queue": board_queue.load(state_dir)})
 
 
-def _write(path, text):
+def write_file(path, text):
     """Atomic: a reader (the browser's refresh) never sees half a page; no tmp file is left on failure."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{os.getpid()}.tmp")
@@ -24,7 +25,7 @@ def _write(path, text):
 
 
 def write(state_dir):
-    _write(Path(state_dir) / "board.html", render(state_dir))
+    write_file(Path(state_dir) / "board.html", render(state_dir))
 
 
 # --- board --demo: a synthetic run in progress, so the design can be reviewed without spending on a real run ----------
@@ -69,6 +70,22 @@ def _demo_runs(now):
     return [board_model.build_run(rid, _demo_events(t0, plan), now, gate_reader=gates) for rid, t0, plan in plans]
 
 
+def _demo_queue(now):
+    gh = "https://github.com/example/shop/"
+    rows = [(204, "pay: refunds are idempotent per request id", "In progress", [gh + "pull/212"]),
+            (206, "pay: settle partial captures before the daily cut-off", "In progress", []),
+            (201, "pay: export the ledger as CSV", "In review", [gh + "pull/117"]),
+            (198, "pay: currency rounding follows the minor-unit table", "Waiting on Nikos", []),
+            (190, "ops: the sandbox registry needs a pull-through cache", "Blocked", []),
+            (210, "pay: chargeback webhook retries with backoff", "Backlog", []),
+            (211, "pay: reconcile payouts against the bank statement", "Backlog", []),
+            (214, "docs: ADR for the outbox retention window", "Backlog", [])]
+    rows += [(150 + i, f"done item {i}", "Done", []) for i in range(23)]
+    items = [{"number": n, "title": t, "url": f"{gh}issues/{n}", "status": s, "milestone": "1.4.0 — payments hardening", "prs": p}
+             for n, t, s, p in rows]
+    return {"owner": "example", "project": 3, "fetched": now - 1500, "items": items}
+
+
 def demo(state_dir, now=None):
     """Write board-demo.html from synthetic runs; reads no state and writes nothing else."""
     now = now or time.time()
@@ -76,5 +93,5 @@ def demo(state_dir, now=None):
     prs = [{"number": 117, "title": "feat(pay): export the ledger as CSV", "url": "https://example.invalid/pr/117", "author": "specter-factory"}]
     b = board_model.summarize(_demo_runs(now), now, prs, escalated=lambda r: True)
     out = Path(state_dir) / "board-demo.html"
-    _write(out, board_view.render({**b, "models": models, "demo": True}))
+    write_file(out, board_view.render({**b, "models": models, "demo": True, "queue": _demo_queue(now)}))
     return out
