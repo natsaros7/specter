@@ -11,7 +11,7 @@ import stat
 import subprocess
 from pathlib import Path
 
-from specter_run import (ENV_ALLOW, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
+from specter_run import (ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
 
 
@@ -28,6 +28,9 @@ REMOTE_MARK = "specter-run local remote"  # in the bare remote's description fil
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
+ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found",
+              "error during connect", "context .* not found")  # a gate failing with one of these is the host's fault, not the code's
+USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 # Run in an isolated child: the base's tiers.py says which of the changed files (JSON on stdin) are guarded.
 TIERS_CHILD = """
 import json, sys
@@ -72,7 +75,7 @@ class TaskRun:
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
         self.inv, self.adm = None, {}
         self.done = self.last_report = self.feedback = self.tier_text = ""
-        self.rows, self.complexity = [], None
+        self.rows, self.complexity, self.cost = [], None, 0.0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
 
     def git(self, *args):
@@ -173,6 +176,7 @@ class TaskRun:
             res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal)
         except Exception as e:  # dispatch_failed is already journaled by run_role
             raise Halt(1, f"dispatch failed ({role}): {e}")
+        self.usage(role, report)
         after = self.verify(role)
         if role == "reviewer" and after["task"] != before["task"]:
             raise Halt(1, "worker changed something outside its worktree (reviewer: task worktree)")
@@ -181,6 +185,38 @@ class TaskRun:
         if res["rc"] != 0 or not res["report_exists"]:
             raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"))
         return report.read_text()
+
+    def usage(self, role, report):
+        """Journal the runner's token use and cost from its --output-format json stdout; anything missing or unparsable is skipped."""
+        try:
+            data = json.loads(Path(f"{report}.stdout").read_text())
+            u = data.get("usage") or {}
+            f = {k: u[k] for k in USAGE if isinstance(u.get(k), int) and not isinstance(u[k], bool)}
+            c = data.get("total_cost_usd")
+            if isinstance(c, (int, float)) and not isinstance(c, bool):
+                f["total_cost_usd"] = c
+                self.cost += c
+        except (OSError, ValueError, AttributeError):
+            return
+        if f:
+            self.journal.write("usage", role=role, **f)
+
+    def gates_env(self):
+        env = {k: os.environ[k] for k in ENV_ALLOW + GATES_ENV_EXTRA if k in os.environ}
+        env["PYTHONDONTWRITEBYTECODE"] = "1"  # git config stays: builds may need insteadOf or credential helpers
+        return env
+
+    def preflight(self):
+        cmd = self.cfg.get("preflight")
+        if not cmd:
+            return
+        try:
+            rc = subprocess.run(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, capture_output=True, env=self.gates_env(), timeout=120).returncode
+        except (OSError, subprocess.TimeoutExpired) as e:
+            rc = str(e)
+        self.journal.write("preflight", cmd=cmd, rc=rc)
+        if rc != 0:
+            raise Halt(1, "environment: preflight failed")
 
     def commit(self, message):
         self.verify("before commit")
@@ -221,8 +257,7 @@ class TaskRun:
 
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
-        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"  # git config stays: builds may need insteadOf or credential helpers
+        env = self.gates_env()
         # gates.py runs the table at the base (trusted) against the task worktree
         cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
                "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
@@ -244,6 +279,9 @@ class TaskRun:
             raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s")
         self.verify("gates")  # gate commands run worker code: they may not touch the base, the sandbox or any ref either
         self.journal.write("gate", rc=rc, round=self.round, output=str(out))
+        fault = next((l.strip() for l in out.read_text(errors="replace").splitlines() if rc and any(re.search(p, l) for p in ENV_FAULTS)), None)
+        if fault:
+            raise Halt(1, f"environment: {fault}")
         if rc not in (0, 1):
             raise Halt(1, f"gates exited {rc} (neither green nor red)")
         return rc
@@ -383,6 +421,7 @@ class TaskRun:
     def to_green(self):
         """Setup, pass list, then rounds of one counter until the gates are green and the review leaves no complete blocker."""
         self.setup()
+        self.preflight()
         self.done = self.dispatch("reviewer", "passlist", "passlist", self.reports).strip()
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):
             raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list")
@@ -477,12 +516,11 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
             return 3
         run.work.mkdir(parents=True, exist_ok=True)
         lines = [f"# Escalation: {feature} task {n}", "", f"- reason: {h.reason}", f"- round: {run.round}",
-                 f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"worktree: {run.task_wt}",
+                 f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"- cost so far: ${run.cost:.4f}", f"worktree: {run.task_wt}",
                  f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
         if (run.runs / "pr.md").exists():
             lines.append(f"pr text: {run.runs / 'pr.md'}")
-        if run.outputs:
-            lines += ["", "## Gate outputs", ""] + [f"- {p}" for p in run.outputs]
+        lines += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
         (run.work / "escalation.md").write_text("\n".join(lines + [""]))
         print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
         return 1

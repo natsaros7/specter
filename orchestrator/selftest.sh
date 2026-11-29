@@ -64,6 +64,9 @@ bad max_dispatches 'c["max_dispatches"]=0'
 bad max_dispatches 'c["max_dispatches"]=8'
 bad max_dispatches 'c["max_dispatches"]=True'
 bad max_dispatches 'c["max_dispatches"]="6"'
+bad preflight 'c["preflight"]="docker info"'
+bad preflight 'c["preflight"]=[]'
+bad preflight 'c["preflight"]=["docker", 1]'
 bad gate_image 'c["gate_image"]=""'
 bad gate_image 'c["gate_image"]=3'
 bad runtime 'c["runtime"]="vm"'
@@ -311,6 +314,22 @@ printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/
 printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# docker env reaches the gates child only; a runtime fault escalates at once with no fix round; cost lands in the journal
+cfgpre() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["preflight"]=json.loads(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$1"; }
+fx "$S/denv" 'echo "GATE-DH=${DOCKER_HOST:-unset}"; exit 1'; cfg4 edit.sh edit.sh passlist.sh
+cfgpre '["sh","-c","echo pre-$DOCKER_HOST > $HOME/pre.out"]'; rm -f "$HOME/pre.out"
+DOCKER_HOST=unix:///o4.sock task4 "$S/denv"
+grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: gates child must get DOCKER_HOST: $(cat "$W"/work/*/reports/gate-0.out)"
+[ "$(cat "$HOME/pre.out" 2>/dev/null)" = "pre-unix:///o4.sock" ] || fail "o4: preflight must run with the gates env"
+! grep -q "^DOCKER_HOST=" "$W"/work/*/reports/generator-0.md.env || fail "o4: agent runner must not get DOCKER_HOST"
+fx "$S/pre" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["false"]'; task4 "$S/pre"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
+printf '%s\n' "$esc" | grep -qF "none run" || fail "o4: no gate ran, escalation must say so: $esc"
+fx "$S/envf" 'echo "ok"; echo "Cannot connect to the Docker daemon at unix:///x. Is it up?"; exit 1'; cfg4 usage.sh usage.sh usage.sh; task4 "$S/envf"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reason: environment: Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
+  && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: docker fault wanted exit 1, environment reason, round 0, one generator (rc=$rc): $esc"
+printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"output_tokens": 20' && printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"total_cost_usd": 0.25' || fail "o4: usage not journaled: $jr"
+printf '%s\n' "$esc" | grep -qF 'cost so far: $0.5000' || fail "o4: escalation must carry the run cost (2 dispatches x 0.25): $esc"
 # esc <reason> <generator> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
 esc4() {
   fx "$S/$1" 'exit 0'; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"

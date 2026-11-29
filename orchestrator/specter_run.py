@@ -64,7 +64,7 @@ def load_config(path):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image"))
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight"))
     if isinstance(raw.get("runners"), dict):
         warn_unknown(raw["runners"], ("planner", "generator", "reviewer"), "runners.")
     runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
@@ -95,7 +95,10 @@ def load_config(path):
     image = raw.get("gate_image", "python:3.12")  # shortcut: validated now, unused until the container slice, wire it there
     if not isinstance(image, str) or not image:
         die("gate_image", "must be a non-empty string")
-    return {"runtime": runtime, "container_allowed": allowed, "timeout_s": t,
+    pre = raw.get("preflight")
+    if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
+        die("preflight", "must be a non-empty list of strings (a command)")
+    return {"runtime": runtime, "preflight": pre, "container_allowed": allowed, "timeout_s": t,
             "max_dispatches": md, "runners": runners, "gate_image": image}
 
 
@@ -113,6 +116,7 @@ class Journal:
 
 
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
+GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates run containers; agents, tier and ready children never need a socket
 
 
 def _term_to_exit():
