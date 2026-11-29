@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 656" role="img" aria-labelledby="factory-cast-title factory-cast-desc"><title id="factory-cast-title">Who is who in the specter factory</title><desc id="factory-cast-desc">The cast in lanes: one human, deterministic scripts (the Foreman, six gates, five trust-layer scripts), three LLM agents, and three bot identities that are not agents.</desc><style>
+svg text{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','Helvetica Neue',Arial,sans-serif}
+svg .bg,svg .mask{fill:#f5f5f5}
+svg .lane{fill:#ededed}
+svg .hr{stroke:#bfc0c0;stroke-width:1}
+svg .hr.strong{stroke:#4f5d75}
+svg .b{stroke:#2d3142;stroke-width:1;fill:#f5f5f5}
+svg .k-h{fill:#e2e2e2}svg .k-s{fill:#dfe3ec}
+svg .k-a{fill:#f0dcd6;stroke:#bf4520;stroke-width:1.5}
+svg .k-b{fill:#f5f5f5;stroke-dasharray:5 4}
+svg .k-off{fill:#f5f5f5;stroke:#bfc0c0;stroke-dasharray:5 4}
+svg .now{stroke-dasharray:6 4}
+svg .k-p{fill:#f5f5f5}
+svg .n{font-size:14px;font-weight:600;fill:#2d3142}
+svg .n.sm{font-size:12.5px}
+svg .s{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;fill:#5a6580}
+svg .s.xs{font-size:10px}
+svg .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;font-weight:600;fill:#2d3142}
+svg .l{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;letter-spacing:.06em;fill:#4f5d75}
+svg .e{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.12em;fill:#5a6580}
+svg .e.strong{fill:#2d3142;font-weight:600}
+svg .tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:9.5px;letter-spacing:.1em;fill:#bf4520;font-weight:600}
+svg .here{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.14em;fill:#bf4520;font-weight:700}
+svg .big{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;font-style:italic;font-size:20px;fill:#bf4520}
+svg .a{fill:none;stroke:#4f5d75;stroke-width:1.5}
+svg .aa{stroke:#bf4520}
+svg .ad{stroke-dasharray:5 4}
+svg .mk{fill:#4f5d75}svg .mkac{fill:#bf4520}
+svg .meter,svg .pip{fill:#f5f5f5;stroke:#bfc0c0}
+svg .meter.on,svg .pip.on{fill:#2d3142;stroke:#2d3142}
+svg .bar.on{fill:#bf4520}svg .bar.mid{fill:#4f5d75}svg .bar.off{fill:#ededed;stroke:#bfc0c0;stroke-dasharray:4 3}
+svg .dot{fill:#4f5d75}svg .dot.on{fill:#bf4520}
+@media (prefers-color-scheme:dark){
+svg .bg,svg .mask{fill:#1a1c22}
+svg .lane{fill:#20232a}
+svg .hr{stroke:#3b3f4b;stroke-width:1}
+svg .hr.strong{stroke:#a3adc2}
+svg .b{stroke:#e4e6eb;stroke-width:1;fill:#1a1c22}
+svg .k-h{fill:#30333b}
+svg .k-s{fill:#26304a}
+svg .k-a{fill:#3d2720;stroke:#e2774f;stroke-width:1.5}
+svg .k-b{fill:#1a1c22;stroke-dasharray:5 4}
+svg .k-off{fill:#1a1c22;stroke:#3b3f4b;stroke-dasharray:5 4}
+svg .k-p{fill:#1a1c22}
+svg .n{font-size:14px;font-weight:600;fill:#e4e6eb}
+svg .s{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;fill:#9099ad}
+svg .code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;font-weight:600;fill:#e4e6eb}
+svg .l{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:10px;letter-spacing:.06em;fill:#a3adc2}
+svg .e{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.12em;fill:#9099ad}
+svg .e.strong{fill:#e4e6eb;font-weight:600}
+svg .tag{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:9.5px;letter-spacing:.1em;fill:#e2774f;font-weight:600}
+svg .here{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.14em;fill:#e2774f;font-weight:700}
+svg .big{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;font-style:italic;font-size:20px;fill:#e2774f}
+svg .a{fill:none;stroke:#a3adc2;stroke-width:1.5}
+svg .aa{stroke:#e2774f}
+svg .mk{fill:#a3adc2}
+svg .mkac{fill:#e2774f}
+svg .meter,svg .pip{fill:#1a1c22;stroke:#3b3f4b}
+svg .meter.on,svg .pip.on{fill:#e4e6eb;stroke:#e4e6eb}
+svg .bar.on{fill:#e2774f}
+svg .bar.mid{fill:#a3adc2}
+svg .bar.off{fill:#20232a;stroke:#3b3f4b;stroke-dasharray:4 3}
+svg .dot{fill:#a3adc2}
+svg .dot.on{fill:#e2774f}
+}
+</style><defs><marker id="factory-cast-m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mk" d="M0,1 L9,5 L0,9 z"/></marker><marker id="factory-cast-mac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="mkac" d="M0,1 L9,5 L0,9 z"/></marker></defs><rect class="bg" width="1040" height="656"/><rect class="lane" x="16" y="24" width="1008" height="124"/><line class="hr" x1="16" x2="1024" y1="148" y2="148"/><text class="e" x="26" y="48">HUMANS</text><line class="hr" x1="16" x2="1024" y1="388" y2="388"/><text class="e" x="26" y="172">SCRIPTS</text><text class="s" x="26" y="188">no AI</text><rect class="lane" x="16" y="388" width="1008" height="152"/><line class="hr" x1="16" x2="1024" y1="540" y2="540"/><text class="e" x="26" y="412">AGENTS</text><text class="s" x="26" y="428">LLM runs</text><line class="hr" x1="16" x2="1024" y1="640" y2="640"/><text class="e" x="26" y="564">BOTS</text><text class="s" x="26" y="580">identities</text><line class="hr" x1="16" x2="1024" y1="24" y2="24"/><rect class="mask" x="168" y="40" width="400" height="92"/><rect class="b k-h" x="168" y="40" width="400" height="92" rx="6"/><text class="n" x="182" y="63">The maintainer (human)</text><text class="s" x="182" y="81">sets goals; approves specs and rule changes</text><text class="s" x="182" y="96">approves and merges required and spot PRs</text><text class="s" x="182" y="111">handles escalations</text><rect class="mask" x="600" y="40" width="416" height="76"/><rect class="b k-off" x="600" y="40" width="416" height="76" rx="6"/><text class="n" x="614" y="63">No human (none)</text><text class="s" x="614" y="81">off for factory PRs until evals justify</text><text class="s" x="614" y="96">a rule change the maintainer approves</text><rect class="mask" x="168" y="164" width="240" height="128"/><rect class="b k-s" x="168" y="164" width="240" height="128" rx="6"/><text class="n" x="182" y="187">Foreman (orchestrator)</text><text class="s" x="182" y="205">specter_run.py + task.py</text><text class="s" x="182" y="220">deterministic Python,</text><text class="s" x="182" y="235">not an agent: dispatches,</text><text class="s" x="182" y="250">verifies, runs gates,</text><text class="s" x="182" y="265">commits, pushes</text><text class="s" x="168" y="320">FOREMAN STARTS EACH AGENT</text><text class="s" x="168" y="336">AS A SEPARATE claude -p</text><text class="e" x="432" y="178" text-anchor="start">GATES</text><rect class="mask" x="432" y="188" width="132" height="46"/><rect class="b k-s" x="432" y="188" width="132" height="46" rx="6"/><text class="n sm" x="442" y="207">G1 Yoda</text><text class="s xs" x="442" y="223">shell syntax</text><rect class="mask" x="572" y="188" width="132" height="46"/><rect class="b k-s" x="572" y="188" width="132" height="46" rx="6"/><text class="n sm" x="582" y="207">G2 Sherlock</text><text class="s xs" x="582" y="223">specs + citations</text><rect class="mask" x="432" y="242" width="132" height="46"/><rect class="b k-s" x="432" y="242" width="132" height="46" rx="6"/><text class="n sm" x="442" y="261">G3 Culling Game</text><text class="s xs" x="442" y="277">selftest</text><rect class="mask" x="572" y="242" width="132" height="46"/><rect class="b k-s" x="572" y="242" width="132" height="46" rx="6"/><text class="n sm" x="582" y="261">G4 Black Mirror</text><text class="s xs" x="582" y="277">own specs, README</text><rect class="mask" x="432" y="296" width="132" height="46"/><rect class="b k-s" x="432" y="296" width="132" height="46" rx="6"/><text class="n sm" x="442" y="315">G5 Capsule Corp</text><text class="s xs" x="442" y="331">build in Docker</text><rect class="mask" x="572" y="296" width="132" height="46"/><rect class="b k-s" x="572" y="296" width="132" height="46" rx="6"/><text class="n sm" x="582" y="315">G6 MAGI</text><text class="s xs" x="582" y="331">orchestrator test</text><text class="e" x="720" y="178" text-anchor="start">TRUST LAYER</text><rect class="mask" x="720" y="188" width="296" height="34"/><rect class="b k-s" x="720" y="188" width="296" height="34" rx="4"/><text class="code" x="730" y="202">tiers.py</text><text class="s xs" x="730" y="216">risk label: none / spot / required</text><rect class="mask" x="720" y="226" width="296" height="34"/><rect class="b k-s" x="720" y="226" width="296" height="34" rx="4"/><text class="code" x="730" y="240">ready.py</text><text class="s xs" x="730" y="254">readiness verdict from PR text</text><rect class="mask" x="720" y="264" width="296" height="34"/><rect class="b k-s" x="720" y="264" width="296" height="34" rx="4"/><text class="code" x="730" y="278">tiers.py --evidence</text><text class="s xs" x="730" y="292">autonomy earned from history</text><rect class="mask" x="720" y="302" width="296" height="34"/><rect class="b k-s" x="720" y="302" width="296" height="34" rx="4"/><text class="code" x="730" y="316">sort_diff.py</text><text class="s xs" x="730" y="330">hot / logic / mechanical</text><rect class="mask" x="720" y="340" width="296" height="34"/><rect class="b k-s" x="720" y="340" width="296" height="34" rx="4"/><text class="code" x="730" y="354">spec_lint.py</text><text class="s xs" x="730" y="368">structure + path:line cites</text><rect class="mask" x="168" y="404" width="212" height="92"/><rect class="b k-a" x="168" y="404" width="212" height="92" rx="6"/><text class="n" x="182" y="427">Architect (planner)</text><text class="s" x="182" y="445">Opus</text><text class="s" x="182" y="460">plans, splits big work,</text><text class="s" x="182" y="475">fixes the last round</text><rect class="mask" x="396" y="404" width="212" height="92"/><rect class="b k-a" x="396" y="404" width="212" height="92" rx="6"/><text class="n" x="410" y="427">Builder (generator)</text><text class="s" x="410" y="445">Sonnet</text><text class="s" x="410" y="460">failing test, then code,</text><text class="s" x="410" y="475">in its own worktree</text><rect class="mask" x="624" y="404" width="212" height="92"/><rect class="b k-a" x="624" y="404" width="212" height="92" rx="6"/><text class="n" x="638" y="427">Inspector (reviewer)</text><text class="s" x="638" y="445">Opus, fresh context</text><text class="s" x="638" y="460">pass list before code,</text><text class="s" x="638" y="475">then the review</text><text class="big" x="856" y="428">Only these three</text><text class="big" x="856" y="450">are agents.</text><text class="s" x="856" y="474">skills and prompts are</text><text class="s" x="856" y="489">instructions loaded into</text><text class="s" x="856" y="504">an agent, not agents</text><text class="s" x="168" y="524">each agent gets file tools only (Read, Edit, Write, Glob, Grep): no shell, no credential</text><rect class="mask" x="168" y="552" width="272" height="76"/><rect class="b k-b" x="168" y="552" width="272" height="76" rx="6"/><text class="n" x="182" y="575">Factory GitHub App</text><text class="s" x="182" y="593">writes orch/* branches, opens PRs;</text><text class="s" x="182" y="608">cannot approve or merge</text><rect class="mask" x="456" y="552" width="272" height="76"/><rect class="b k-b" x="456" y="552" width="272" height="76" rx="6"/><text class="n" x="470" y="575">Gitea bot user</text><text class="s" x="470" y="593">work repos; repo and issue scopes;</text><text class="s" x="470" y="608">cannot push to protected branches</text><rect class="mask" x="744" y="552" width="272" height="76"/><rect class="b k-b" x="744" y="552" width="272" height="76" rx="6"/><text class="n" x="758" y="575">Approver App</text><text class="s" x="758" y="593">separate identity, for the live</text><text class="s" x="758" y="608">auto-merge test of the none tier</text></svg>
