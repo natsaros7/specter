@@ -3,6 +3,7 @@ import sys
 sys.dont_write_bytecode = True
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -28,8 +29,9 @@ REMOTE_MARK = "specter-run local remote"  # in the bare remote's description fil
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
-ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found",
-              "error during connect", "context .* not found")  # a gate failing with one of these is the host's fault, not the code's
+ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found", "docker: not found",
+              "command not found: docker", "permission denied while trying to connect to the Docker daemon",
+              r'context "[^"]+": context not found', r'^(docker: )?error during connect: (Get|Post|Head|Delete) "')  # Docker's own wording: a gate failing with one is the host's fault, not the code's
 USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 # Run in an isolated child: the base's tiers.py says which of the changed files (JSON on stdin) are guarded.
 TIERS_CHILD = """
@@ -61,6 +63,27 @@ def _manifest(root):
     return h.hexdigest()
 
 
+def env_fault(text):
+    """The first line of gate output that matches a known container or runtime fault, or None."""
+    return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in ENV_FAULTS)), None)
+
+
+def read_usage(report):
+    """Token counts and cost from the runner's `--output-format json` stdout next to the report; {} on anything odd or oversized."""
+    try:
+        path = Path(f"{report}.stdout")
+        if path.stat().st_size > 1_000_000:
+            return {}
+        data = json.loads(path.read_text(), parse_constant=lambda _: None)
+        u, c = data.get("usage") or {}, data.get("total_cost_usd")
+        f = {k: u[k] for k in USAGE if type(u.get(k)) is int}
+        if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) and c >= 0:
+            f["total_cost_usd"] = c
+        return f
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return {}
+
+
 class TaskRun:
     """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
     base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
@@ -75,7 +98,7 @@ class TaskRun:
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
         self.inv, self.adm = None, {}
         self.done = self.last_report = self.feedback = self.tier_text = ""
-        self.rows, self.complexity, self.cost = [], None, 0.0
+        self.rows, self.complexity, self.cost, self.reported = [], None, 0.0, 0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
 
     def git(self, *args):
@@ -187,19 +210,12 @@ class TaskRun:
         return report.read_text()
 
     def usage(self, role, report):
-        """Journal the runner's token use and cost from its --output-format json stdout; anything missing or unparsable is skipped."""
-        try:
-            data = json.loads(Path(f"{report}.stdout").read_text())
-            u = data.get("usage") or {}
-            f = {k: u[k] for k in USAGE if isinstance(u.get(k), int) and not isinstance(u[k], bool)}
-            c = data.get("total_cost_usd")
-            if isinstance(c, (int, float)) and not isinstance(c, bool):
-                f["total_cost_usd"] = c
-                self.cost += c
-        except (OSError, ValueError, AttributeError):
-            return
+        f = read_usage(report)
         if f:
             self.journal.write("usage", role=role, **f)
+        if "total_cost_usd" in f:
+            self.cost += f["total_cost_usd"]
+            self.reported += 1
 
     def gates_env(self):
         env = {k: os.environ[k] for k in ENV_ALLOW + GATES_ENV_EXTRA if k in os.environ}
@@ -210,13 +226,21 @@ class TaskRun:
         cmd = self.cfg.get("preflight")
         if not cmd:
             return
-        try:
-            rc = subprocess.run(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, capture_output=True, env=self.gates_env(), timeout=120).returncode
-        except (OSError, subprocess.TimeoutExpired) as e:
-            rc = str(e)
-        self.journal.write("preflight", cmd=cmd, rc=rc)
+        out = self.reports / "preflight.out"
+        with open(out, "w") as f:
+            p = subprocess.Popen.__new__(subprocess.Popen)
+            try:
+                p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=self.gates_env(), start_new_session=True)
+                rc = p.wait(timeout=120)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                rc = str(e)
+            finally:
+                if getattr(p, "pid", None):
+                    _killpg(p.pid, signal.SIGKILL)  # a hung grandchild too
+                    p.wait()
+        self.journal.write("preflight", cmd=cmd, rc=rc, output=str(out))
         if rc != 0:
-            raise Halt(1, "environment: preflight failed")
+            raise Halt(1, f"environment: preflight failed (output in {out.name})")
 
     def commit(self, message):
         self.verify("before commit")
@@ -279,9 +303,10 @@ class TaskRun:
             raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s")
         self.verify("gates")  # gate commands run worker code: they may not touch the base, the sandbox or any ref either
         self.journal.write("gate", rc=rc, round=self.round, output=str(out))
-        fault = next((l.strip() for l in out.read_text(errors="replace").splitlines() if rc and any(re.search(p, l) for p in ENV_FAULTS)), None)
-        if fault:
-            raise Halt(1, f"environment: {fault}")
+        fault = rc and env_fault(out.read_text(errors="replace"))
+        if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
+            line = re.sub(r"[\x00-\x1f\x7f]", "", fault)[:200]
+            raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})")
         if rc not in (0, 1):
             raise Halt(1, f"gates exited {rc} (neither green nor red)")
         return rc
@@ -516,7 +541,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
             return 3
         run.work.mkdir(parents=True, exist_ok=True)
         lines = [f"# Escalation: {feature} task {n}", "", f"- reason: {h.reason}", f"- round: {run.round}",
-                 f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"- cost so far: ${run.cost:.4f}", f"worktree: {run.task_wt}",
+                 f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"- cost so far: ${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else ""), f"worktree: {run.task_wt}",
                  f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
         if (run.runs / "pr.md").exists():
             lines.append(f"pr text: {run.runs / 'pr.md'}")

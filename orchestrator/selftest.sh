@@ -321,15 +321,57 @@ cfgpre '["sh","-c","echo pre-$DOCKER_HOST > $HOME/pre.out"]'; rm -f "$HOME/pre.o
 DOCKER_HOST=unix:///o4.sock task4 "$S/denv"
 grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: gates child must get DOCKER_HOST: $(cat "$W"/work/*/reports/gate-0.out)"
 [ "$(cat "$HOME/pre.out" 2>/dev/null)" = "pre-unix:///o4.sock" ] || fail "o4: preflight must run with the gates env"
-! grep -q "^DOCKER_HOST=" "$W"/work/*/reports/generator-0.md.env || fail "o4: agent runner must not get DOCKER_HOST"
+[ -f "$W"/work/*/reports/generator-0.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/reports/generator-0.md.env || fail "o4: agent runner must not get DOCKER_HOST"
 fx "$S/pre" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["false"]'; task4 "$S/pre"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
 printf '%s\n' "$esc" | grep -qF "none run" || fail "o4: no gate ran, escalation must say so: $esc"
-fx "$S/envf" 'echo "ok"; echo "Cannot connect to the Docker daemon at unix:///x. Is it up?"; exit 1'; cfg4 usage.sh usage.sh usage.sh; task4 "$S/envf"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reason: environment: Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
+fx "$S/envf" 'echo "ok"; echo "Cannot connect to the Docker daemon at unix:///x. Is it up?"; exit 1'; cfg4 usage.sh usage.sh passlist.sh; task4 "$S/envf"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reason: environment (gate output, quoted): 'Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
   && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: docker fault wanted exit 1, environment reason, round 0, one generator (rc=$rc): $esc"
 printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"output_tokens": 20' && printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"total_cost_usd": 0.25' || fail "o4: usage not journaled: $jr"
-printf '%s\n' "$esc" | grep -qF 'cost so far: $0.5000' || fail "o4: escalation must carry the run cost (2 dispatches x 0.25): $esc"
+printf '%s\n' "$esc" | grep -qF 'cost so far: $0.2500 (1 of 2 dispatches reported cost)' || fail "o4: escalation must carry the cost and the undercount: $esc"
+printf '%s\n' "$esc" | grep -qF "gate-0.out" || fail "o4: environment reason must name the gate output file: $esc"
+# hostile gate output: control characters are stripped, the line is capped and quoted; every dispatch reported, so no undercount note
+fx "$S/envq" 'printf "\033[31mCannot connect to the Docker daemon %0300d\n" 0; exit 1'; cfg4 usage.sh usage.sh usage.sh; task4 "$S/envq"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reason: environment (gate output, quoted): '[31mCannot connect" || fail "o4: hostile fault line wanted quoted, control characters stripped (rc=$rc): $esc"
+printf '%s\n%s\n%s\n' "$out" "$esc" "$jr" | grep -q "$(printf '\033')" && fail "o4: a control character reached the terminal, escalation or journal"
+[ "$(printf '%s\n' "$esc" | sed -n 's/^- reason: //p' | wc -c)" -lt 330 ] || fail "o4: the fault line must be capped: $esc"
+printf '%s\n' "$esc" | grep -qF 'cost so far: $0.5000' && ! printf '%s\n' "$esc" | grep -qF "reported cost" || fail "o4: full cost wanted without an undercount note: $esc"
+# a Spring-style line is no environment fault: the red gate still gets its fix rounds
+fx "$S/spring" 'echo "Failed to load ApplicationContext: bean context for OrderService not found"; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/spring"
+[ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: a Spring context line must get fix rounds (rc=$rc gen=$(disp generator)): $esc"
+# every real runtime fault wording matches, and ordinary test output does not; hostile or oversized usage JSON is skipped
+(cd "$O" && python3 -c '
+import sys
+sys.dont_write_bytecode = True
+import specter_run
+import task
+for l in ["unable to resolve docker endpoint: context \"x\": context not found", "Cannot connect to the Docker daemon at unix:///v", "sh: 1: docker: not found",
+          "zsh: command not found: docker", "bash: docker: command not found", "permission denied while trying to connect to the Docker daemon socket",
+          "error during connect: Get \"http://x/v1.24/containers/json\": dial unix", "context \"colima-ms\": context not found"]:
+    assert task.env_fault(l), l
+for l in ["bean context for OrderService not found", "request context path /api not found", "expected security context but user not found", "error during connect: db"]:
+    assert not task.env_fault(l), l
+import os, tempfile
+d = tempfile.mkdtemp()
+def u(text):
+    open(d + "/r.stdout", "w").write(text)
+    return task.read_usage(d + "/r")
+assert u("{\"total_cost_usd\": 0.5, \"usage\": {\"output_tokens\": 3}}") == {"output_tokens": 3, "total_cost_usd": 0.5}
+assert u("{\"total_cost_usd\": NaN}") == {} and u("{\"total_cost_usd\": -1}") == {} and u("{\"total_cost_usd\": Infinity}") == {}
+assert u("[" * 200000) == {} and u("nope") == {} and u("[1]") == {} and u(" " * 2000000 + "{}") == {}
+assert task.read_usage(d + "/missing") == {}
+') || fail "o4: env_fault or read_usage unit checks"
+# the tier and ready children of a green run get no DOCKER_*; the kit scripts at base are told to log their env
+fx "$S/kenv" 'test -f edited.txt'
+for k in tiers ready; do sed -i.bak '1a\
+import os; open(os.environ["HOME"] + "/kit-env.txt", "a").write("'$k' " + " ".join(sorted(x for x in os.environ if x.startswith("DOCKER"))) + "\\n")' "$S/kenv/.specs/kit/scripts/$k.py"; rm "$S/kenv/.specs/kit/scripts/$k.py.bak"; done
+git -C "$S/kenv" -c user.name=t -c user.email=t@t commit -qam kitenv; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$HOME/kit-env.txt"
+DOCKER_HOST=unix:///o4.sock DOCKER_CONTEXT=c DOCKER_CONFIG=/d task4 "$S/kenv"
+grep -qx "tiers " "$HOME/kit-env.txt" && grep -qx "ready " "$HOME/kit-env.txt" && [ "$(wc -l < "$HOME/kit-env.txt")" -ge 2 ] && ! grep -q DOCKER "$HOME/kit-env.txt" || fail "o4: tier and ready children must see no DOCKER_* (rc=$rc): $(cat "$HOME/kit-env.txt" 2>/dev/null) $out"
+# a failing preflight saves its output next to the reports and the escalation cites it
+fx "$S/pre2" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["sh","-c","echo PRE-EVIDENCE; exit 1"]'; task4 "$S/pre2"
+grep -q PRE-EVIDENCE "$W"/work/*/reports/preflight.out && printf '%s\n' "$esc" | grep -qF "preflight.out" || fail "o4: preflight output must be saved and cited: $esc"
 # esc <reason> <generator> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
 esc4() {
   fx "$S/$1" 'exit 0'; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"

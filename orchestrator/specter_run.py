@@ -116,6 +116,7 @@ class Journal:
 
 
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
+# shortcut: agent-written gate code gets the host docker daemon (and HOME), so this env split is hygiene, not isolation; upgrade with the container runtime (#103)
 GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates run containers; agents, tier and ready children never need a socket
 
 
