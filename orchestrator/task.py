@@ -26,6 +26,12 @@ class Halt(Exception):
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
+SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you "
+              "their output next round. Always write the report, also when blocked, saying what blocked you.")
+SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own offline Maven cache. Run the tests yourself and go red then "
+             "green (for acme-shop: `./mvnw -o -q test`). git is unavailable here and the orchestrator commits for you. Don't touch the "
+             "guarded paths below. The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; those decide, "
+             "not your runs. Always write the report, also when blocked, saying what blocked you.")
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -190,13 +196,13 @@ class TaskRun:
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached")
         brief = self.at_base(f".specs/kit/roles/{role}.md")
         report, prompt = self.reports / f"{name}.md", self.reports / f"{name}.prompt.md"
-        values = {**fields, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
+        values = {**fields, "shell": SHELL_BOX if self.cfg["runtime"] == "container" else SHELL_HOST, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
         text = self.templates[template]
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1
         try:
-            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal)
+            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role))
         except Exception as e:  # dispatch_failed is already journaled by run_role
             raise Halt(1, f"dispatch failed ({role}): {e}")
         self.usage(role, report)
@@ -208,6 +214,14 @@ class TaskRun:
         if res["rc"] != 0 or not res["report_exists"]:
             raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"))
         return report.read_text()
+
+    def box(self, role):
+        """Container settings for this dispatch, or None in host mode. Only this run's work dir is mounted."""
+        c = self.cfg
+        if c["runtime"] != "container":
+            return None
+        return {"image": c["box_image"], "memory": c["box_memory"], "cpus": c["box_cpus"], "mount": str(self.work),
+                "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}"}
 
     def usage(self, role, report):
         f = read_usage(report)

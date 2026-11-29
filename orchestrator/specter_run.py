@@ -64,7 +64,8 @@ def load_config(path):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight"))
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight",
+                     "box_image", "box_memory", "box_cpus"))
     if isinstance(raw.get("runners"), dict):
         warn_unknown(raw["runners"], ("planner", "generator", "reviewer"), "runners.")
     runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
@@ -84,22 +85,32 @@ def load_config(path):
             ok = False
         if not ok:
             die("container_allowed", 'must be a string "<YYYY-MM-DD> <who>" with a real date')
-    # shortcut: validated now, unused until the container slice, wire it there
     if runtime == "container":
         if not allowed:
             die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
-        die("runtime", "container runtime arrives in a later slice")
+        if not os.environ.get(BOX_TOKEN):
+            die("runtime", f"container needs {BOX_TOKEN} in the environment (see README, Container runtime)")
+    box_image = raw.get("box_image", "specter-box:0.1")
+    if not isinstance(box_image, str) or not box_image:
+        die("box_image", "must be a non-empty string")
+    box_memory = raw.get("box_memory", "4g")
+    if not isinstance(box_memory, str) or not re.fullmatch(r"[1-9]\d*[mg]", box_memory):
+        die("box_memory", 'must be a string like "4g" or "512m"')
+    box_cpus = raw.get("box_cpus", 2)
+    if type(box_cpus) not in (int, float) or not 0 < box_cpus <= 64:
+        die("box_cpus", "must be a number above 0 and up to 64")
     md = raw.get("max_dispatches", 7)
     if type(md) is not int or not 1 <= md <= 7:
         die("max_dispatches", "must be an integer from 1 to 7")
-    image = raw.get("gate_image", "python:3.12")  # shortcut: validated now, unused until the container slice, wire it there
+    image = raw.get("gate_image", "python:3.12")  # shortcut: validated but still unused by this slice, wire it when something consumes it
     if not isinstance(image, str) or not image:
         die("gate_image", "must be a non-empty string")
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
     return {"runtime": runtime, "preflight": pre, "container_allowed": allowed, "timeout_s": t,
-            "max_dispatches": md, "runners": runners, "gate_image": image}
+            "max_dispatches": md, "runners": runners, "gate_image": image,
+            "box_image": box_image, "box_memory": box_memory, "box_cpus": box_cpus}
 
 
 class Journal:
@@ -116,8 +127,24 @@ class Journal:
 
 
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")
+BOX_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # passed to the box by name (-e NAME): the value is never on argv, in a file or in the journal
+BOX_M2 = "specter-box-m2"  # the agent's own Maven cache; never the gates' specter-acme-m2 (a planted jar would run in the trusted gates)
 # shortcut: agent-written gate code gets the host docker daemon (and HOME), so this env split is hygiene, not isolation; upgrade with the container runtime (#103)
 GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates run containers; agents, tier and ready children never need a socket
+
+
+def box_cmd(box, cmd, cwd):
+    """The runner cmd wrapped in a throwaway container that mounts only this run's work dir, at the same path."""
+    # shortcut: open egress on the default bridge network, upgrade to an allowlist proxy before any non-sandbox repo
+    return ["docker", "run", "--rm", "-i", "--init", "--name", box["name"], "--user", f"{os.getuid()}:{os.getgid()}",
+            "--memory", box["memory"], "--cpus", str(box["cpus"]), "--network", "bridge", "--cap-drop", "ALL",
+            "--security-opt", "no-new-privileges", "-e", BOX_TOKEN, "-v", f"{box['mount']}:{box['mount']}",
+            "-w", str(cwd), "-v", f"{BOX_M2}:/home/agent/.m2", box["image"], *cmd]
+
+
+def _box_kill(name, env):
+    """SIGKILL on the docker client leaves the container running: stop it by name (already gone is fine)."""
+    subprocess.run(["docker", "kill", name], env=env, capture_output=True)
 
 
 def _term_to_exit():
@@ -131,11 +158,13 @@ def _killpg(pgid, sig):
         pass
 
 
-# shortcut: kill by pgid only; a descendant that calls setsid escapes, upgrade to a cgroup/container runtime in a later slice
-def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
-    """Run one agent: allowlisted env, prompt on stdin, own process group, SIGTERM then SIGKILL after timeout_s."""
+# shortcut: host mode kills by pgid only; a descendant that calls setsid escapes. Container mode (box) kills by container name.
+def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10, box=None):
+    """Run one agent: allowlisted env, prompt on stdin, own process group, SIGTERM then SIGKILL after timeout_s.
+    With box (image, memory, cpus, mount, name) the runner runs inside `docker run`; the client gets the docker env and the token."""
     tmp = tempfile.mkdtemp(prefix="specter-run-")
-    env = {k: os.environ[k] for k in ENV_ALLOW + tuple(runner.get("env_pass", [])) if k in os.environ}
+    extra = (BOX_TOKEN,) + GATES_ENV_EXTRA if box else ()  # the docker client needs its endpoint; the agent inside never sees DOCKER_*
+    env = {k: os.environ[k] for k in ENV_ALLOW + extra + tuple(runner.get("env_pass", [])) if k in os.environ}
     env.update(PYTHONDONTWRITEBYTECODE="1", TMPDIR=tmp)
     report = Path(report)
     t0, timed_out, proc = time.monotonic(), False, subprocess.Popen.__new__(subprocess.Popen)
@@ -146,7 +175,7 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
                 # shortcut: a handler can still run in the one bytecode between the fork and the pid store, orphaning the agent;
                 # upgrade with a deferring signal handler or the container runtime
                 try:
-                    proc.__init__(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
+                    proc.__init__(box_cmd(box, runner["cmd"], cwd) if box else runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
                 finally:
                     pgid = getattr(proc, "pid", None) if getattr(proc, "returncode", 0) is None else None  # session leader: pgid == pid; a failed exec is already reaped
                 journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s)
@@ -154,6 +183,8 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
                     proc.wait(timeout=timeout_s)
                 except subprocess.TimeoutExpired:
                     timed_out = True
+                    if box:
+                        _box_kill(box["name"], env)
                     _killpg(pgid, signal.SIGTERM)
                     try:
                         proc.wait(timeout=grace_s)
@@ -165,6 +196,8 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
             raise
         finally:
             if pgid:  # also on KeyboardInterrupt, SystemExit or a journal error: never leave the agent running
+                if box:
+                    _box_kill(box["name"], env)
                 _killpg(pgid, signal.SIGKILL)  # reaps stragglers that ignored SIGTERM or outlived the leader
                 proc.wait()
     finally:

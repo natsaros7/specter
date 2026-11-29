@@ -19,7 +19,7 @@ Fake runners in `fakes/` are POSIX sh: they read the prompt on stdin and take th
 `REPORT: <path>` line. Runner stdout/stderr land beside the report as `<report>.stdout` and `<report>.stderr`.
 
 Runners are killed by process group (also when the orchestrator is interrupted); a descendant that calls `setsid`
-escapes, which needs the container runtime of a later slice. `env_pass` lists the variable names a runner may inherit.
+escapes (host mode; the container runtime kills by container name). `env_pass` lists the variable names a runner may inherit.
 The gates child (and `preflight`) also inherits `DOCKER_HOST`, `DOCKER_CONTEXT` and `DOCKER_CONFIG` when set; agents and the
 tier and ready children do not. This split is hygiene, not isolation: agent-written gate code reaches the host daemon until the
 container runtime (#103). A gate that fails with a known container or runtime fault ("Cannot connect to the Docker
@@ -49,6 +49,43 @@ Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs 
   and settings; the container runtime (clean HOME) removes it.
 - No `--dangerously-skip-permissions` or other bypass flag anywhere.
 
+## Container runtime (trial)
+
+Principle: freedom inside the box, strict at the exit. With `"runtime": "container"` each agent dispatch runs in a throwaway
+`docker run --rm` and may use Bash and run the tests itself. Everything that decides trust stays on the host in the Foreman:
+the gates from the trusted base copy, the invariants (`verify`), the trust-file check, review parsing, the push guard.
+`config.container.example.json` is the config; it needs `container_allowed` (a date and who approved it).
+
+1. Build the image (once, and after a version bump): `docker build -t specter-box:0.1 orchestrator/container`. It holds a
+   glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`). No docker CLI, no socket,
+   a clean `HOME` (`/home/agent`, so no operator CLAUDE.md or settings).
+2. Seed the box's Maven cache once, by copying the gates' cache into the box's own volume. The box never mounts
+   `specter-acme-m2` (an agent could plant a jar that the trusted gates would later run), only `specter-box-m2`:
+   `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.1 sh -c 'cp -a /from/. /to/'`
+   (the volume is created on first use; if it is root-owned, add `--user 0`). Re-seed it when the dependencies change.
+3. Set the token in your shell only, from Keychain, never in a file: `export CLAUDE_CODE_OAUTH_TOKEN=$(security
+   find-generic-password -s specter-factory-claude -w)`. The Foreman passes it as `-e CLAUDE_CODE_OAUTH_TOKEN` (name only,
+   Docker reads the value from its own environment), so it is not on argv, in the config or in the journal. `load_config`
+   exits 2 when it is unset.
+4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.1`), `box_memory` (default `4g`),
+   `box_cpus` (default `2`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
+   `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --network bridge
+   --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -v <run work dir>:<same path> -w <cwd>
+   -v specter-box-m2:/home/agent/.m2 <image> <cmd>`.
+5. Runner flags for the box (see the example): planner and generator use `--permission-mode bypassPermissions` plus `Bash`
+   in the allowed tools; the reviewer stays as in host mode. If the org policy refuses bypass, the fallback is
+   `--permission-mode acceptEdits` with `--allowedTools Read Edit Write Glob Grep Bash`. The trial shows which one works.
+6. Timeout, STOP and a killed Foreman: the Foreman runs `docker kill <name>` (the `--name` above) before it signals the
+   client, and again in its cleanup, so the container does not outlive the dispatch. `--init` reaps strays inside.
+
+Isolated: the host filesystem (only this run's `~/.specter-run/work/<id>` is mounted, at the same absolute path), the
+operator's HOME, config and keychain, the docker socket, the gates' Maven cache, Linux capabilities, memory and CPU. Not
+isolated: the network is the open default bridge for the trial, so the agent can reach anything the laptop can (and the
+token lives in its environment). shortcut: open egress, upgrade to an allowlist proxy before any repo beyond the sandbox.
+Also not isolated: the work dir is writable, including the base worktree; the Foreman's snapshot check still catches a change
+there. The sandbox repo is not mounted, so `git` inside the box finds no repository (the worktree's `.git` points outside the
+mount); agents are told not to use it anyway.
+
 ## Threat model (host runtime)
 
 Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary
@@ -58,7 +95,7 @@ base worktree, both worktrees' HEAD and the task worktree's `.git` file with wha
 calls ignore hooks, fsmonitor, global and system git config, and use an explicit git dir per worktree. Any difference
 escalates.
 
-Knowingly deferred to the container runtime of a later slice: a descendant that calls `setsid`, network access and
+Knowingly left to the container runtime (below) in host mode: a descendant that calls `setsid`, network access and
 `git push` with keychain credentials, writes anywhere outside the sandbox and the run dir, tampering with the journal and
 reports, object-store tampering, interference with other same-user processes. The gate run has a timeout (`timeout_s`);
 the gates child honours the user's global and system git config, so a gate is worker-influenced code that `verify` only

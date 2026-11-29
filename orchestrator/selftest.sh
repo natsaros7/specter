@@ -83,8 +83,8 @@ printf '%s\n' "$out" | grep -qF "unknown key: bogus" && printf '%s\n' "$out" | g
 cp "$C" "$C.good"; mk 'c["runtime"]="container"'; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF container_allowed && ! printf '%s\n' "$out" | grep -qF "later slice" || fail "o1: container without flag must name container_allowed, not 'later slice' (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runtime"]="container"; c["container_allowed"]="2026-11-29 nikos"'
-rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
-[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "container runtime arrives in a later slice" || fail "o1: container allowed (rc=$rc): $out"
+rc=0; out=$(env -u CLAUDE_CODE_OAUTH_TOKEN python3 "$O/specter_run.py" --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "CLAUDE_CODE_OAUTH_TOKEN" && ! printf '%s\n' "$out" | grep -qF "later slice" || fail "o1: container allowed but no token must name the token (rc=$rc): $out"
 # a good config passes validation and reaches task, which refuses a sandbox that is not a git repo (exit 2)
 rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "sandbox" || fail "o1: good config, bad sandbox (rc=$rc): $out"
@@ -497,6 +497,101 @@ git -C "$S/hook" config push.followTags true; git -C "$S/hook" -c user.name=t -c
 fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/dirty"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "not ready" && [ -z "$(rem "$S/dirty")" ] && grep -q "### Readiness" "$W"/runs/*/pr.md || fail "o5: dirty wanted exit 1 'not ready', pr.md and no push (rc=$rc): $out
 $esc"
+rm -rf "$W"
+fi
+if sect o6 "container runtime: docker prefix, token, kill"; then
+S="$TMP/o6"; mkdir -p "$S/bin"; LOG="$S/docker.log"
+cat > "$S/bin/docker" <<'SH'
+#!/bin/sh
+# Fake docker: records one record per call (a "--- <subcommand>" line, then one argv per line); `run` executes what follows the image locally.
+{ echo "--- $1"; for a in "$@"; do echo "$a"; done; } >> "$FAKE_DOCKER_LOG"
+[ "$1" = run ] || exit 0
+while [ $# -gt 0 ] && [ "$1" != "specter-box:0.1" ]; do shift; done
+shift
+[ -z "${FAKE_DOCKER_HANG:-}" ] || { cat > /dev/null; trap '' TERM; sleep 300; }
+exec "$@"
+SH
+chmod +x "$S/bin/docker"
+TOK=tok-secret-o6
+mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
+# cfg6 <generator fake> <planner fake> <reviewer fake>: cfg4's runners, container runtime, the fake's log passed through env_pass
+cfg6() {
+  cfg4 "$1" "$2" "$3"
+  python3 - "$C.4" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1]))
+c["runtime"], c["container_allowed"] = "container", "2026-11-29 test"
+for r in c["runners"].values(): r["env_pass"] = ["FAKE_DOCKER_LOG"]
+json.dump(c, open(sys.argv[1], "w"))
+PY
+}
+# config: container needs the token in the Foreman's env, and validates the box keys
+cp "$C" "$C.good"; mk 'c["runtime"]="container"; c["container_allowed"]="2026-11-29 test"'
+rc=0; out=$(env -u CLAUDE_CODE_OAUTH_TOKEN python3 "$O/specter_run.py" --config "$C" plan f 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: runtime" && printf '%s\n' "$out" | grep -q "CLAUDE_CODE_OAUTH_TOKEN" || fail "o6: container without the token wanted exit 2 naming it (rc=$rc): $out"
+for kv in 'box_image=""' 'box_image=3' 'box_memory="lots"' 'box_memory=4' 'box_memory="0g"' 'box_cpus=0' 'box_cpus="2"' 'box_cpus=True' 'box_cpus=65'; do
+  k=${kv%%=*}; cp "$C.good" "$C"; mk "c['runtime']='container'; c['container_allowed']='2026-11-29 test'; c['$k']=${kv#*=}"
+  rc=0; out=$(CLAUDE_CODE_OAUTH_TOKEN=$TOK run --config "$C" plan f 2>&1) || rc=$?
+  [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: $k" || fail "o6: '$kv' wanted exit 2 naming $k (rc=$rc): $out"
+done
+mv "$C.good" "$C"
+# a green run through the fake docker: every dispatch gets the same locked-down prefix
+fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
+PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/green"
+[ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
+$esc"
+python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$HOME/.specter-run" <<'PY' || fail "o6: docker prefix"
+import re, sys
+log, tok, user, state = sys.argv[1:]
+text = open(log).read()
+recs = [r.split("\n")[:-1] for r in text.split("--- ")[1:]]
+runs = [r[1:] for r in recs if r[0] == "run"]
+assert len(runs) == 3, f"want 3 dispatches (passlist, generator, reviewer), got {len(runs)}"
+assert tok not in text, "token value on argv"
+assert "docker.sock" not in text and "specter-acme-m2" not in text
+for a in runs:
+    pre = a[:a.index("specter-box:0.1")]
+    pair = lambda f, v: any(pre[j] == f and pre[j + 1] == v for j in range(len(pre) - 1))
+    for f in ("--rm", "-i", "--init", "--memory", "--cpus"): assert f in pre, f
+    assert pair("--user", user) and pair("--cap-drop", "ALL") and pair("--security-opt", "no-new-privileges"), pre
+    assert pair("--network", "bridge"), pre
+    envs = [pre[j + 1] for j in range(len(pre) - 1) if pre[j] == "-e"]
+    assert envs == ["CLAUDE_CODE_OAUTH_TOKEN"], f"only the token, by name: {envs}"
+    mounts = [pre[j + 1] for j in range(len(pre) - 1) if pre[j] == "-v"]
+    host = [m for m in mounts if not m.startswith("specter-box-m2:")]
+    assert "specter-box-m2:/home/agent/.m2" in mounts, mounts
+    assert len(host) == 1 and host[0].split(":")[0] == host[0].split(":")[1] and host[0].startswith(state + "/work/"), host
+    assert pre[pre.index("-w") + 1].startswith(host[0].split(":")[0]), "cwd inside the mount"
+    assert re.fullmatch(r"specter-[\w.-]+-(reviewer|generator|planner)-\d+", pre[pre.index("--name") + 1])
+assert len({a[a.index("--name") + 1] for a in runs}) == 3, "names must be unique per dispatch"
+PY
+! printf '%s\n' "$jr" | grep -qF "$TOK" || fail "o6: token value in the journal"
+# prompts: container mode lets the agent run the tests, host mode keeps "no shell"
+fx "$S/red" 'echo RED; exit 1'; cfg6 edit.sh edit.sh passlist.sh
+PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK task4 "$S/red"
+grep -q "MAY use Bash" "$W"/work/*/reports/generator-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6: container prompts must allow Bash"
+! grep -q "You have no shell" "$W"/work/*/reports/generator-0.prompt.md || fail "o6: container prompt still says no shell"
+grep -q "Never run git commit" "$W"/work/*/reports/generator-0.prompt.md || fail "o6: container prompt dropped the git rule"
+fx "$S/host" 'echo RED; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/host"
+grep -q "You have no shell" "$W"/work/*/reports/generator-0.prompt.md && ! grep -q "MAY use Bash" "$W"/work/*/reports/generator-0.prompt.md || fail "o6: host prompt must keep 'no shell'"
+# timeout: the Foreman docker-kills the container by the name it ran with
+rm -f "$LOG"; mkdir -p "$S/cwd"; echo "REPORT: $S/report.md" > "$S/prompt"
+(cd "$O" && PATH="$S/bin:$PATH" FAKE_DOCKER_LOG="$LOG" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK python3 -c '
+import sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+d = Path(sys.argv[1])
+box = {"image": "specter-box:0.1", "memory": "4g", "cpus": "2", "mount": str(d), "name": "specter-o6-generator-1"}
+r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", 1, s.Journal("o6", d / "state"), grace_s=0.5, box=box)
+assert r["timed_out"], r
+' "$S") || fail "o6: boxed hang run"
+python3 - "$LOG" <<'PY' || fail "o6: kill by name"
+import sys
+recs = [r.split("\n")[:-1] for r in open(sys.argv[1]).read().split("--- ")[1:]]
+kills = [r for r in recs if r[0] == "kill"]
+assert kills and kills[0][1:] == ["kill", "specter-o6-generator-1"], kills
+PY
 rm -rf "$W"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
