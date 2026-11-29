@@ -10,14 +10,13 @@ it never blocks (task 8).
   session finds the right next step. Tracker text and tool output pass an injection tripwire. Repeated findings become
   proposed checks. Issues #100 and #107. Pinned plan issue: #76.
 - **Branch.** `spec/v100-memory` (worktree `specter-wt-100`). Spec only, not pushed.
-- **Now.** Spec written and revised after review round 1. Status `Proposed`.
-- **Next.** Task 1: the maintainer approves the spec, confirms S1 to S6 and answers O1 to O6 in design.md. Nothing
-  below starts before.
-- **Open.** O1 to O6 (design.md, Open questions).
+- **Now.** Task 2: the scanner (#107). Status `In progress`; the maintainer approved on 2026-11-29.
+- **Next.** Task 3 onwards. Tasks 6 and 8 still need their own OK on the diff.
+- **Open.** None; O1 to O6 are decided (design.md, Decisions).
 - **Gates.** `sh tests/gates.sh --docker` (G1 to G4, G6). Per task: `SELFTEST_ONLY=<29…29f> sh tests/selftest.sh`
   first. Spec only: `python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites`.
 
-- [ ] 1 DECISION: the maintainer approves or amends the spec, confirms S1 to S6 and answers O1 to O6. The answers go
+- [x] 1 DECISION (approved in chat 2026-11-29): the maintainer approves or amends the spec, confirms S1 to S6 and answers O1 to O6. The answers go
   into design.md as a dated Decisions table, the losing options are deleted, every "per decision Ox" in
   requirements.md is replaced by the answer, and Status becomes `In progress`. Tasks 6 and 8 still need their own OK
   on the diff — [REQ-V100-01] [REQ-V100-02] [REQ-V100-03] [REQ-V100-04] [REQ-V100-05] [REQ-V100-06] [REQ-V100-07] [REQ-V100-08] [REQ-V100-09] [REQ-V100-10] [REQ-V100-11] [REQ-V100-12]
