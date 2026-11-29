@@ -31,25 +31,29 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
 ## Factory board
 
 `python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals, each escalated run's
-`escalation.md`, the `gate-N.out` files and the models in `config.json`. At the top, an overview strip: running now, waiting on
-you, cost today and runs today. Below it:
+`escalation.md`, the `gate-N.out` files and the models in `config.json`. It is laid out like a GitHub Actions run page:
 
-- **Now**: each unfinished run as a lane of stages: Pass list, Round 0 (Build, Verify, Gates), one fix round per red gate
-  run or review with blockers (the last one an Architect fix), Review, then PR or Escalated. Every step shows its agent
-  (Architect = planner, Builder = generator, Inspector = reviewer, Foreman = the orchestrator's own checks) and model, its
-  duration, cost and tokens, and its outcome. The step under way pulses; the steps still to come are dashed. A Gates step
-  shows one chip per gate (green, red, or outlined for not run), parsed from its `gate-N.out`; when that file can't be read,
-  only the rc is shown. Click a step to see its raw journal events and file paths.
-- **Waiting on you**: escalations with reason and work dir, and open PRs when `~/.specter-run/prs.json` exists (the output of
-  `gh pr list --json number,title,url,author`, which you refresh yourself: the board never runs `gh` or uses the network).
-- **History**: finished runs, one line each, the newest two open.
+- **Runs** (left): the newest 50 runs, running ones first, each with its status, feature, task and duration. The newest
+  running run is selected (otherwise the newest run); the selection lives in the URL hash, so it survives the reload.
+- **The selected run**: feature, task, run id, status, elapsed time and total cost, then its pipeline as a graph: Pass list,
+  Build, Verify, Gates, Review, then PR or Escalated. A red Gates (or a review with blockers) loops into a new row for the
+  next fix round (Build r1, Verify r1, Gates r1); the last fix round is an Architect fix. Each node shows its status, name and
+  duration; the running one has a pulsing ring, and the steps still to come are dashed.
+- **Side panel**: click a node for the agent (Architect = planner, Builder = generator, Inspector = reviewer, Foreman = the
+  orchestrator's own checks) and model, duration, tokens, cost, outcome, the gates by name (from `gate-N.out`; only the exit
+  code when it can't be parsed), the report and gate file paths, and the raw journal lines. Esc closes it. Without
+  JavaScript the same details sit under the graph.
+- **Waiting on you** (top bar): escalations with reason and work dir, and open PRs when `~/.specter-run/prs.json` exists (the
+  output of `gh pr list --json number,title,url,author`, which you refresh yourself: the board never runs `gh` or uses the
+  network).
 
 `Journal.write` rewrites the page after every event (and escalation does once `escalation.md` exists); a failure there is
-swallowed. The page refreshes itself every 5 seconds while a run is unfinished and keeps your scroll position and open steps
-across reloads; a run with no final event for 4 hours reads as stale. Every journal, report and gate value is HTML-escaped,
-only http(s) links are kept, and a CSP blocks any script but the page's own. `board --demo` writes `board-demo.html` from a
-synthetic run in progress, to review the design without a real run; it reads no state and writes nothing else.
-`board.py` writes the page, `board_model.py` turns journals into runs and steps, `board_view.py` renders them.
+swallowed, and a journal the board cannot read shows as one unreadable run without hiding the others. The page refreshes
+itself every 5 seconds while a run is unfinished and keeps the open panel and scroll position; a run with no final event
+for 4 hours reads as stale. Every journal, report and gate value is HTML-escaped, only http(s) links are kept, and a CSP
+blocks any script but the page's own. `board --demo` writes `board-demo.html` from synthetic runs, to review the design
+without a real run; it reads no state and writes nothing else. `board.py` writes the page, `board_model.py` turns journals
+into runs and steps, `board_view.py` renders them.
 
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
 

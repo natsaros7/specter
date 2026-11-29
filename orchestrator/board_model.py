@@ -11,28 +11,39 @@ STALE_S = 4 * 3600  # shortcut: a run killed without a final event reads as stal
 ROLE_OF = {"passlist": "reviewer", "build": "generator", "fix": "planner", "review": "reviewer"}
 LABEL = {"passlist": "Pass list", "build": "Build", "fix": "Architect fix", "verify": "Verify", "gates": "Gates",
          "review": "Review", "pr": "PR", "preflight": "Preflight", "escalated": "Escalated", "stopped": "Stopped"}
-FIX_ROLE = {2: "planner"}  # shortcut: mirrors task.ROUNDS (round 2 is the Architect), update both if the rounds change
+# mirrors task.ROUNDS without importing it (o6 fails when they drift): fix rounds by index, and which one the Architect takes
+FIX_ROLE, ROUNDS = {2: "planner"}, 3
 GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run)$")
 GATE_OUT = re.compile(r"^gate-\d+\.out$")
 GATE_TAIL = 64_000  # the ### Gates block is at the end; a huge output is read from its tail only
+USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
+
+# --- untrusted values ---------------------------------------------------------------------------------------------------
 
 def ts(s):
+    """Epoch seconds of a journal timestamp; None when odd or outside 2000-2100 (fromtimestamp fails near years 1 and 9999)."""
     try:
-        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc).timestamp()
+        d = datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
     except (TypeError, ValueError):
         return None
+    return d.replace(tzinfo=timezone.utc).timestamp() if 2000 <= d.year <= 2100 else None
 
 
 def num(v):
-    """A finite number from untrusted JSON (which allows NaN and Infinity), else None."""
-    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+    """A finite number from untrusted JSON (which allows NaN, Infinity and 400-digit ints), else None."""
+    try:
+        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
+    except OverflowError:
+        return None
 
 
 def gate_id(name):
-    """'G3' of 'G3 Full build: ...', for the chip; the full name stays in its title."""
+    """'G3' of 'G3 Full build: ...', for the chip; the full name stays beside it."""
     return (name.split() or ["?"])[0][:8]
 
+
+# --- files ----------------------------------------------------------------------------------------------------------------
 
 def load_events(path):
     out = []
@@ -40,8 +51,8 @@ def load_events(path):
         for line in Path(path).read_text(errors="replace").splitlines():
             try:
                 e = json.loads(line)
-            except ValueError:
-                continue  # a half-written last line
+            except (ValueError, RecursionError):
+                continue  # a half-written last line, or a hostile one
             if isinstance(e, dict):
                 out.append(e)
     except OSError:
@@ -54,7 +65,7 @@ def load_models(state):
     try:
         runners = json.loads((Path(state) / "config.json").read_text()).get("runners", {})
         return {r: str(c["model"]) for r, c in runners.items() if isinstance(c, dict) and isinstance(c.get("model"), str)}
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError, RecursionError):
         return {}
 
 
@@ -85,23 +96,160 @@ def parse_gate_rows(text):
     return rows or None
 
 
+def load_prs(state):
+    """Open PRs from the cached prs.json (gh pr list --json number,title,url,author); [] when absent or odd."""
+    try:
+        prs = json.loads((Path(state) / "prs.json").read_text())
+    except (OSError, ValueError, RecursionError):
+        return []
+    out = []
+    for p in prs if isinstance(prs, list) else []:
+        if isinstance(p, dict):
+            who = p["author"].get("login", "") if isinstance(p.get("author"), dict) else ""
+            out.append({"number": p.get("number", "?"), "title": p.get("title", ""), "url": str(p.get("url", "")), "author": who})
+    return out
+
+
+# --- journal events to steps: one handler per event family ----------------------------------------------------------------
+
 def _step(kind, rnd, e, state="live"):
     return {"kind": kind, "label": LABEL[kind], "role": ROLE_OF.get(kind), "round": rnd, "state": state, "note": "",
             "start": ts(e.get("ts")), "seconds": None, "cost": None, "tokens": None, "gates": None, "rc": None,
             "events": [e] if e else [], "paths": []}
 
 
-def _block(s):
-    k, r = s["kind"], s["round"]
-    if k in ("build", "fix", "verify", "gates"):
-        return "Round 0" if not r else f"Fix round {r}"
-    return {"passlist": "Pass list", "review": "Review", "preflight": "Setup"}.get(k, "Outcome")
+def _live(run):
+    return run["steps"][-1] if run["steps"] and run["steps"][-1]["state"] == "live" else None
 
 
 def _dispatch_kind(role, committed):
     if role == "reviewer":
         return "review" if committed else "passlist"  # the pass list is round 0's first commit
     return "fix" if role == "planner" else "build"
+
+
+def _open_dispatch(run, e, since):
+    kind = _dispatch_kind(e.get("role"), run["committed"])
+    run["steps"].append(_step(kind, None if kind == "passlist" else run["round"], e))
+
+
+def _close_dispatch(run, e, since):
+    s = _live(run)
+    if s is None:
+        return _attach(run, e, since)
+    s["events"].append(e)
+    s["seconds"], s["rc"] = num(e.get("seconds")), e.get("rc")
+    if e.get("timed_out"):
+        s["state"], s["note"] = "bad", "timed out"
+    elif e.get("rc") != 0 or e.get("report_exists") is not True:
+        s["state"], s["note"] = "bad", f"exit {e.get('rc')}" + ("" if e.get("report_exists") else ", no report")
+    else:
+        s["state"] = "ok"
+
+
+def _fail_dispatch(run, e, since):
+    s = _live(run)
+    if s is None:
+        run["steps"].append(s := _step(_dispatch_kind(e.get("role"), run["committed"]), run["round"], e))
+    else:
+        s["events"].append(e)
+    s["state"], s["note"] = "bad", f"failed: {e.get('reason', '?')}"
+
+
+def _add_usage(run, e, since):
+    s = next((x for x in reversed(run["steps"]) if x["role"] == e.get("role")), None) or (run["steps"] or [None])[-1]
+    if s is None:
+        return
+    s["events"].append(e)
+    cost, tokens = num(e.get("total_cost_usd")), sum(num(e.get(k)) or 0 for k in USAGE)
+    if cost is not None:
+        s["cost"] = (s["cost"] or 0) + cost
+    if tokens:
+        s["tokens"] = (s["tokens"] or 0) + tokens
+
+
+def _add_verify(run, e, since):
+    s = _step("verify", run["round"], e, "bad")
+    guarded = e.get("guarded") if isinstance(e.get("guarded"), list) else []
+    if e.get("event") == "trust_check" and not guarded:
+        n = e.get("files", "?")
+        s["state"], s["note"] = "ok", f"{n} file{'' if n == 1 else 's'}, clean"
+    elif guarded:
+        s["note"] = "guarded: " + ", ".join(map(str, guarded))
+    else:
+        s["note"] = f"error: {e.get('error', '?')}"
+    s["seconds"] = since
+    run["steps"].append(s)
+
+
+def _add_gate(run, e, since):
+    r = e.get("round") if isinstance(e.get("round"), int) else run["round"]
+    green = e.get("rc") == 0
+    s = _step("gates", r, e, "ok" if green else "bad")
+    s["seconds"], s["rc"], s["gates"] = since, e.get("rc"), run["gate_reader"](e.get("output"))
+    red = [gate_id(n) for n, st in s["gates"] or [] if st == "bad"]
+    s["note"] = "green" if green else "red: " + ", ".join(red) if red else f"rc {e.get('rc')}"
+    if isinstance(e.get("output"), str):
+        s["paths"].append(e["output"])
+    run["steps"].append(s)
+    if not green:
+        run["round"] = r + 1
+
+
+def _add_review(run, e, since):
+    s = next((x for x in reversed(run["steps"]) if x["kind"] == "review"), None)
+    if s is None:
+        return _attach(run, e, since)
+    s["events"].append(e)
+    blockers, advisories = int(num(e.get("blockers")) or 0), int(num(e.get("advisories")) or 0)
+    s["note"] = (f"{blockers} blockers" if blockers else "no blockers") + (f", {advisories} advisories" if advisories else "")
+    if blockers:
+        s["state"] = "bad"
+        run["round"] += 1
+
+
+def _add_preflight(run, e, since):
+    ok = e.get("rc") == 0
+    s = _step("preflight", None, e, "ok" if ok else "bad")
+    s["seconds"], s["note"] = since, "ok" if ok else f"rc {e.get('rc')}"
+    run["steps"].append(s)
+
+
+def _add_pr(run, e, since):
+    s = next((x for x in run["steps"] if x["kind"] == "pr"), None)
+    if s is None:
+        run["steps"].append(s := _step("pr", None, e, "ok"))
+    else:
+        s["events"].append(e)
+    if e.get("event") == "pushed":
+        s["state"], s["note"] = "ok", f"pushed {e.get('branch', '')}".strip()
+        return
+    s["state"], s["note"] = ("ok", "ready") if e.get("ready_rc") == 0 else ("bad", "not ready")
+    if isinstance(e.get("path"), str):
+        s["paths"].append(e["path"])
+
+
+def _end(run, e, since):
+    if _live(run):
+        _live(run)["state"] = "bad"
+    s = _step(e["event"], None, e, "bad")
+    s["note"] = str(e.get("reason", ""))
+    run["steps"].append(s)
+
+
+def _commit(run, e, since):
+    run["committed"] = True
+    _attach(run, e, since)
+
+
+def _attach(run, e, since):
+    if run["steps"] and e.get("event") != "task_start":
+        run["steps"][-1]["events"].append(e)  # gates_green, tier, kit, and any event this board does not know yet
+
+
+HANDLERS = {"dispatch": _open_dispatch, "dispatched": _close_dispatch, "dispatch_failed": _fail_dispatch, "usage": _add_usage,
+            "trust_check": _add_verify, "trust_check_error": _add_verify, "gate": _add_gate, "review": _add_review,
+            "preflight": _add_preflight, "pr": _add_pr, "pushed": _add_pr, "escalated": _end, "stopped": _end, "commit": _commit}
 
 
 def _report(work, s):
@@ -112,115 +260,39 @@ def _report(work, s):
 
 def build_steps(ev, work=None, gate_reader=read_gate_rows):
     """The real steps of one run, in journal order. A step stays 'live' until its closing event arrives."""
-    steps, rnd, committed, prev = [], 0, False, None
-    last = lambda kind=None: next((s for s in reversed(steps) if kind is None or s["kind"] == kind), None)
+    run, prev = {"steps": [], "round": 0, "committed": False, "gate_reader": gate_reader}, None
     for e in ev:
-        k, role, t = e.get("event"), e.get("role"), ts(e.get("ts"))
-        since = t - prev if t is not None and prev is not None else None
-        if k == "dispatch":
-            kind = _dispatch_kind(role, committed)
-            steps.append(_step(kind, rnd if kind != "passlist" else None, e))
-        elif k == "dispatched" and steps and steps[-1]["state"] == "live":
-            s = steps[-1]
-            s["events"].append(e)
-            s["seconds"], s["rc"] = num(e.get("seconds")), e.get("rc")
-            ok = e.get("rc") == 0 and e.get("report_exists") is True and not e.get("timed_out")
-            s["state"] = "ok" if ok else "bad"
-            s["note"] = "" if ok else "timed out" if e.get("timed_out") else f"exit {e.get('rc')}" + ("" if e.get("report_exists") else ", no report")
-        elif k == "dispatch_failed":
-            s = steps[-1] if steps and steps[-1]["state"] == "live" else None
-            if s is None:
-                steps.append(s := _step(_dispatch_kind(role, committed), rnd, e))
-            else:
-                s["events"].append(e)
-            s["state"], s["note"] = "bad", f"failed: {e.get('reason', '?')}"
-        elif k == "usage":
-            s = next((x for x in reversed(steps) if x["role"] == role), None) or last()
-            if s is not None:
-                s["events"].append(e)
-                c = num(e.get("total_cost_usd"))
-                s["cost"] = (s["cost"] or 0) + c if c is not None else s["cost"]
-                tok = sum(v for x in ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens") if (v := num(e.get(x))) is not None)
-                s["tokens"] = (s["tokens"] or 0) + tok if tok else s["tokens"]
-        elif k in ("trust_check", "trust_check_error"):
-            s = _step("verify", rnd, e, "bad")
-            guarded = e.get("guarded") if isinstance(e.get("guarded"), list) else []
-            if k == "trust_check" and not guarded:
-                n = e.get("files", "?")
-                s["state"], s["note"] = "ok", f"{n} file{'' if n == 1 else 's'}, clean"
-            else:
-                s["note"] = "guarded: " + ", ".join(map(str, guarded)) if guarded else f"error: {e.get('error', '?')}"
-            s["seconds"] = since
-            steps.append(s)
-        elif k == "gate":
-            r = e.get("round") if isinstance(e.get("round"), int) else rnd
-            s = _step("gates", r, e, "ok" if e.get("rc") == 0 else "bad")
-            s["seconds"], s["rc"], s["gates"] = since, e.get("rc"), gate_reader(e.get("output"))
-            red = [gate_id(n) for n, st in s["gates"] or [] if st == "bad"]
-            s["note"] = "green" if e.get("rc") == 0 else f"red: {', '.join(red)}" if red else f"rc {e.get('rc')}"
-            if isinstance(e.get("output"), str):
-                s["paths"].append(e["output"])
-            steps.append(s)
-            if e.get("rc") != 0:
-                rnd = r + 1
-        elif k == "review":
-            s = last("review") or last()
-            if s is not None:
-                s["events"].append(e)
-                b, a = num(e.get("blockers")) or 0, num(e.get("advisories")) or 0
-                s["state"] = "bad" if b else s["state"]
-                s["note"] = (f"{b} blockers" if b else "no blockers") + (f", {a} advisories" if a else "")
-                if b:
-                    rnd += 1
-        elif k == "preflight":
-            s = _step("preflight", None, e, "ok" if e.get("rc") == 0 else "bad")
-            s["seconds"], s["note"] = since, "ok" if e.get("rc") == 0 else f"rc {e.get('rc')}"
-            steps.append(s)
-        elif k in ("pr", "pushed"):
-            s = last("pr")
-            if s is None:
-                steps.append(s := _step("pr", None, e, "ok"))
-            else:
-                s["events"].append(e)
-            if k == "pr":
-                s["state"], s["note"] = ("ok", "ready") if e.get("ready_rc") == 0 else ("bad", "not ready")
-                if isinstance(e.get("path"), str):
-                    s["paths"].append(e["path"])
-            else:
-                s["state"], s["note"] = "ok", f"pushed {e.get('branch', '')}".strip()
-        elif k in ("escalated", "stopped"):
-            if steps and steps[-1]["state"] == "live":
-                steps[-1]["state"] = "bad"
-            s = _step(k, None, e, "bad")
-            s["note"] = str(e.get("reason", ""))
-            steps.append(s)
-        elif k == "commit":
-            committed = True
-            if steps:
-                steps[-1]["events"].append(e)
-        elif k != "task_start" and steps:
-            steps[-1]["events"].append(e)  # gates_green, tier, kit, and any event this board does not know yet
+        t = ts(e.get("ts"))
+        HANDLERS.get(e.get("event"), _attach)(run, e, t - prev if t is not None and prev is not None else None)
         prev = t if t is not None else prev
-    for s in steps:
+    for s in run["steps"]:
         path = _report(work, s)
         if path and Path(path).is_file():
             s["paths"].insert(0, path)
-    return steps
+    return run["steps"]
+
+
+# --- what comes next, for a live run ----------------------------------------------------------------------------------------
+
+def _next_round(r):
+    return None if r + 1 >= ROUNDS else ("fix" if FIX_ROLE.get(r + 1) else "build", r + 1)  # the last round escalates
 
 
 def _next(s):
-    """(kind, round) of the step that follows s on the happy path, or None after the PR."""
+    """(kind, round) of the step that follows s on the happy path, or None after the PR (or the last round)."""
     k, r = s["kind"], s["round"] or 0
-    if k in ("passlist", "preflight"):
-        return ("build", 0) if k == "passlist" else ("passlist", None)
+    if k == "preflight":
+        return ("passlist", None)
+    if k == "passlist":
+        return ("build", 0)
     if k in ("build", "fix"):
         return ("verify", r)
     if k == "verify":
         return ("gates", r)
     if k == "gates":
-        return ("review", r) if s["state"] == "ok" else (("fix" if FIX_ROLE.get(r + 1) else "build"), r + 1)
+        return ("review", r) if s["state"] == "ok" else _next_round(r)
     if k == "review":
-        return ("pr", None) if s["state"] != "bad" else (("fix" if FIX_ROLE.get(r + 1) else "build"), r + 1)
+        return ("pr", None) if s["state"] != "bad" else _next_round(r)
     return None
 
 
@@ -243,24 +315,7 @@ def project(steps, now):
     return out
 
 
-def blocks(steps):
-    """Consecutive steps that share a stage title: [(title, state, [steps])]."""
-    out = []
-    for s in steps:
-        title = _block(s)
-        if out and out[-1][0] == title:
-            out[-1][2].append(s)
-        else:
-            out.append((title, None, [s]))
-    return [(t, block_state(ss), ss) for t, _, ss in out]
-
-
-def block_state(ss):
-    if any(s["state"] == "live" for s in ss):
-        return "live"
-    done = [s["state"] for s in ss if s["state"] != "todo"]
-    return done[-1] if done else "todo"
-
+# --- runs and the board -----------------------------------------------------------------------------------------------------
 
 def build_run(run_id, ev, now, gate_reader=read_gate_rows):
     first = next((e for e in ev if e.get("event") == "task_start"), {})
@@ -277,7 +332,7 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows):
         if s["state"] == "live":  # a stale run: the step never got its closing event
             s["state"], s["note"] = "bad", "no closing event"
     outcome = {"pushed": "PR pushed", "escalated": "escalated", "stopped": "stopped"}[last["event"]] if last else "stale" if stale else "running"
-    costs = [(t, c) for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None for t in [ts(e.get("ts"))]]
+    costs = [(ts(e.get("ts")), c) for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None]
     return {"id": run_id, "feature": first.get("feature", "?"), "n": first.get("n", "?"), "outcome": outcome, "live": live,
             "start": times[0] if times else None, "wall": (now if live else t_end) - (times[0] if times else now),
             "rounds": max([e["round"] for e in ev if isinstance(e.get("round"), int)]
@@ -286,18 +341,11 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows):
             "steps": steps, "work": work, "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None}
 
 
-def load_prs(state):
-    """Open PRs from the cached prs.json (gh pr list --json number,title,url,author); [] when absent or odd."""
-    try:
-        prs = json.loads((Path(state) / "prs.json").read_text())
-    except (OSError, ValueError):
-        return []
-    out = []
-    for p in prs if isinstance(prs, list) else []:
-        if isinstance(p, dict):
-            who = p["author"].get("login", "") if isinstance(p.get("author"), dict) else ""
-            out.append({"number": p.get("number", "?"), "title": p.get("title", ""), "url": str(p.get("url", "")), "author": who})
-    return out
+def unreadable_run(run_id, err):
+    """A stub for a journal this board cannot model, so one poisoned journal never hides the others."""
+    return {"id": run_id, "feature": "unreadable journal", "n": "?", "outcome": "unreadable", "live": False, "start": None,
+            "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None,
+            "reason": f"{type(err).__name__}: {err}"[:200]}
 
 
 def summarize(runs, now, prs, escalated):
@@ -311,8 +359,11 @@ def summarize(runs, now, prs, escalated):
 
 
 def collect(state, now):
-    state = Path(state)
-    models = load_models(state)
-    runs = [build_run(p.stem, load_events(p), now) for p in sorted((state / "journal").glob("*.jsonl"), reverse=True)]
+    state, runs = Path(state), []
+    for p in sorted((state / "journal").glob("*.jsonl"), reverse=True):
+        try:
+            runs.append(build_run(p.stem, load_events(p), now))
+        except Exception as err:  # noqa: BLE001 - journal text is untrusted; the other runs must still render
+            runs.append(unreadable_run(p.stem, err))
     escalated = lambda r: bool(r["work"]) and (Path(r["work"]) / "escalation.md").is_file()
-    return {**summarize(runs, now, load_prs(state), escalated), "models": models}
+    return {**summarize(runs, now, load_prs(state), escalated), "models": load_models(state)}

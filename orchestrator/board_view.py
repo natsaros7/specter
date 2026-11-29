@@ -1,5 +1,6 @@
-"""Factory board HTML: board_model's dicts in, one self-contained page out. Every journal, report and gate value is
-untrusted: it reaches the page only through esc(), links only as http(s), and a CSP allows no script but SCRIPT."""
+"""Factory board HTML, after the GitHub Actions run page: a run list on the left, the selected run's graph of steps, and a
+side panel with one step's details. board_model's dicts in, one self-contained page out. Every journal, report and gate
+value is untrusted: it reaches the page only through esc(), links only as http(s), and a CSP allows no script but ours."""
 import base64
 import hashlib
 import json
@@ -7,11 +8,17 @@ import re
 import time
 from html import escape
 
-from board_model import blocks, gate_id, ts
+from board_model import gate_id
 
 AGENT = {"planner": "Architect", "generator": "Builder", "reviewer": "Inspector", None: "Foreman"}
-OPEN_HISTORY = 2  # the newest finished runs start open
-EVENT_TEXT = 300  # a raw event value is cut here: the file holds the rest
+STATUS = {"running": ("live", "Running"), "PR pushed": ("ok", "PR pushed"), "escalated": ("bad", "Escalated"),
+          "stopped": ("bad", "Stopped"), "stale": ("skip", "Stale"), "unreadable": ("skip", "Unreadable")}
+OUTCOME = {"ok": "Succeeded", "bad": "Failed", "live": "Running", "todo": "Not reached"}
+COL = {"preflight": 0, "passlist": 0, "build": 1, "fix": 1, "verify": 2, "gates": 3, "review": 4}  # PR or escalation: next free
+ROUNDED = ("build", "verify", "gates", "review")  # short names that carry " r1" in a fix round
+NODE_W, NODE_H, GAP_X, GAP_Y = 132, 52, 20, 40  # the CSS grid in .graph uses the same gaps
+MAX_RUNS = 50  # shortcut: older runs are left off the page to keep each render fast, upgrade to paging if they are needed
+RAW_LINE = 2000  # a raw journal line is cut here: the journal file holds the rest
 
 
 def esc(v):
@@ -32,331 +39,369 @@ def money(c):
     return "" if c is None else f"${c:.2f}"
 
 
-def run_cost(r):
-    return money(r["cost"]) if r["costs"] else "not reported"
-
-
 def clock(t, fmt="%H:%M"):
     return time.strftime(fmt, time.localtime(t)) if t is not None else ""
-
-
-def tokens(n):
-    return "" if not n else f"{n / 1000:.1f}k tok" if n >= 1000 else f"{n} tok"
 
 
 def dom_id(*parts):
     return re.sub(r"[^A-Za-z0-9_-]", "_", "-".join(map(str, parts)))
 
 
-def plural(n, word):
-    return f"{n} {word}" + ("" if n == 1 else "s")
+def icon(state):
+    return f'<svg class="ic {state}" aria-hidden="true"><use href="#i-{state}"/></svg>'
 
 
-# --- steps and stages -------------------------------------------------------------------------------------------------
-
-def agent_html(role, models, seen):
-    """'Builder (generator)' on its first mention in a lane, 'Builder' after; the model (or 'script') below it."""
-    name, first = AGENT.get(role, str(role)), role not in seen
-    seen.add(role)
-    sub = f' ({esc(role or "orchestrator")})' if first else ""
-    model = models.get(role, "model ?") if role else "script"
-    return f'<span class="agent">{esc(name)}{sub}</span><code class="model">{esc(model)}</code>'
+def short_name(s):
+    return s["label"] + (f' r{s["round"]}' if s["round"] and s["kind"] in ROUNDED else "")
 
 
-def chips(rows):
-    if not rows:
-        return ""
-    return '<span class="chips">' + "".join(
-        f'<span class="chip {st}" title="{esc(name)}">{esc(gate_id(name))}</span>' for name, st in rows) + "</span>"
+def step_title(s):
+    rnd = "" if s["round"] is None else " · round 0" if s["round"] == 0 else f' · fix round {s["round"]}'
+    return s["label"] + rnd
 
 
-def event_line(e):
-    rest = " ".join(f"{k}={v if isinstance(v, str) else json.dumps(v)}" for k, v in e.items() if k not in ("ts", "event"))
-    rest = rest if len(rest) <= EVENT_TEXT else rest[:EVENT_TEXT] + " …"
-    t = ts(e.get("ts"))
-    return f'<li><time>{esc(clock(t, "%H:%M:%S"))}</time> <b>{esc(e.get("event", "?"))}</b> {esc(rest)}</li>'
+# --- one step: its graph node, and the details the side panel shows ------------------------------------------------------
+
+def raw_line(e):
+    try:
+        line = json.dumps(e, ensure_ascii=False)
+    except (TypeError, ValueError, RecursionError):
+        line = repr(e)[:RAW_LINE]
+    return line if len(line) <= RAW_LINE else line[:RAW_LINE] + " …"
 
 
-def step_detail(s):
-    rows = "".join(f'<li class="{st}"><span class="lamp"></span>{esc(n)}</li>' for n, st in s["gates"] or [])
-    gates = f'<ul class="gate-rows">{rows}</ul>' if rows else \
-        '<p class="mut">No gate rows in the output: see the file.</p>' if s["kind"] == "gates" and s["events"] else ""
-    paths = "".join(f"<li><code>{esc(p)}</code></li>" for p in s["paths"])
-    events = "".join(event_line(e) for e in s["events"])
-    return (f'<div class="detail">{gates}' + (f'<ul class="paths">{paths}</ul>' if paths else "")
-            + (f'<ol class="events">{events}</ol>' if events else "") + "</div>")
+def step_panel(s, models):
+    """The panel body: who ran the step, its cost and outcome, then gates, files and the raw journal lines."""
+    role = s["role"]
+    props = [("Agent", f'{AGENT.get(role, role)} ({role or "orchestrator"})'),
+             ("Model", models.get(role, "unknown") if role else "script"), ("Duration", dur(s["seconds"])),
+             ("Tokens", f'{s["tokens"]:,}' if s["tokens"] else ""), ("Cost", money(s["cost"]))]
+    rows = "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in props if v)
+    rows += f'<div><dt>Outcome</dt><dd class="out {s["state"]}">{esc(s["note"] or OUTCOME[s["state"]])}</dd></div>'
+    h = [f'<dl class="props">{rows}</dl>']
+    if s["gates"]:
+        h.append('<h4>Gates</h4><ul class="gates">' + "".join(
+            f'<li><span class="chip {st}" title="{esc(n)}">{esc(gate_id(n))}</span><span>{esc(n[len(gate_id(n)):].strip())}</span></li>'
+            for n, st in s["gates"]) + "</ul>")
+    elif s["kind"] == "gates" and s["events"]:
+        h.append(f'<h4>Gates</h4><p class="muted">No gate rows in the output; exit code {esc(s["rc"])}.</p>')
+    if s["paths"]:
+        h.append('<h4>Files</h4><ul class="files">' + "".join(f"<li><code>{esc(p)}</code></li>" for p in s["paths"]) + "</ul>")
+    if s["events"]:
+        h.append('<h4>Journal</h4><pre class="raw">' + "\n".join(esc(raw_line(e)) for e in s["events"]) + "</pre>")
+    return f'<div class="pc">{"".join(h)}</div>'
 
 
-def step_html(s, run_id, i, models, seen):
+def node(s, ref, row, col):
     live = ' aria-current="step"' if s["state"] == "live" else ""
-    head = (f'<span class="lamp"></span><b class="label">{esc(s["label"])}</b><span class="t">{esc(dur(s["seconds"]))}</span>'
-            f'{agent_html(s["role"], models, seen)}<span class="meta">{esc(" · ".join(x for x in (money(s["cost"]), tokens(s["tokens"])) if x))}</span>'
-            f'<span class="note">{esc(s["note"])}</span>{chips(s["gates"])}')
-    attrs = f'class="step {s["state"]}" data-kind="{esc(s["kind"])}"{live}'
-    if not (s["events"] or s["paths"]):
-        return f'<li><div {attrs}><div class="sum">{head}</div></div></li>'
-    return f'<li><details {attrs} id="{dom_id("s", run_id, i)}"><summary class="sum">{head}</summary>{step_detail(s)}</details></li>'
+    attrs = f'class="node {s["state"]}" data-kind="{esc(s["kind"])}"{live} style="grid-area:{row + 1}/{col + 1}"'
+    body = f'{icon(s["state"])}<span class="nm">{esc(short_name(s))}</span><span class="du">{esc(dur(s["seconds"]))}</span>'
+    return f'<a {attrs} href="#{ref}">{body}</a>' if ref else f"<div {attrs}>{body}</div>"
 
 
-def track(run, models):
-    seen, out, i = set(), [], 0
-    for title, state, steps in blocks(run["steps"]):
-        cost = sum(s["cost"] or 0 for s in steps)
-        secs = sum(s["seconds"] or 0 for s in steps if s["state"] != "todo")
-        meta = " · ".join(x for x in (dur(secs) if secs else "", money(cost) if cost else "") if x)
-        items = []
-        for s in steps:
-            items.append(step_html(s, run["id"], i, models, seen))
-            i += 1
-        out.append(f'<li class="stage {state}"><h4><span>{esc(title)}</span><small>{esc(meta)}</small></h4>'
-                   f'<ol class="steps">{"".join(items)}</ol></li>')
-    return f'<ol class="track">{"".join(out)}</ol>' if out else '<p class="mut">No steps yet.</p>'
+# --- the graph: one row per round, and a curved connector from a red Gates (or a blocking Review) into the next round ----
+
+def layout(steps):
+    """[(step index, row, col)]: rows are rounds, columns are stages; a PR or escalation takes the next free column."""
+    out, row, rnd, col = [], 0, 0, -1
+    for i, s in enumerate(steps):
+        if isinstance(s["round"], int) and s["round"] > rnd:
+            row, rnd, col = row + 1, s["round"], -1
+        col = max(COL.get(s["kind"], 0), col + 1)
+        out.append((i, row, col))
+    return out
 
 
-# --- runs -------------------------------------------------------------------------------------------------------------
-
-def outcome_state(r):
-    return {"running": "live", "PR pushed": "ok"}.get(r["outcome"], "bad")
-
-
-def run_attrs(r):
-    return (f'data-outcome="{esc(r["outcome"])}" data-rounds="{esc(r["rounds"])}" data-cost="{r["cost"]:.2f}"')
-
-
-def run_facts(r):
-    facts = [("started", clock(r["start"])), ("elapsed" if r["live"] else "wall", dur(r["wall"])),
-             ("fix rounds", r["rounds"]), ("dispatches", r["dispatches"]), ("cost", run_cost(r))]
-    return '<dl class="facts">' + "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in facts) + "</dl>"
-
-
-def run_title(r):
-    return f'<b>{esc(r["feature"])}</b> <span class="task">task {esc(r["n"])}</span>'
+def connectors(steps, placed):
+    x = lambda c: c * (NODE_W + GAP_X)
+    y = lambda r: r * (NODE_H + GAP_Y)
+    h = []
+    for (i, ra, ca), (j, rb, cb) in zip(placed, placed[1:]):
+        dim = " todo" if steps[j]["state"] == "todo" else ""
+        if ra == rb:
+            h.append(f'<path class="edge{dim}" d="M{x(ca) + NODE_W} {y(ra) + NODE_H // 2}H{x(cb)}"/>')
+            continue
+        a, b = steps[i], steps[j]
+        x1, y1, x2, y2 = x(ca) + NODE_W // 2, y(ra) + NODE_H, x(cb) + NODE_W // 2, y(rb)
+        tag = esc(f'{a["kind"]} r{a["round"] or 0} to {b["kind"]} r{b["round"] or 0}')
+        h.append(f'<path class="loop" data-loop="{tag}" d="M{x1} {y1}C{x1} {y2} {x2} {y1} {x2} {y2 - 2}" marker-end="url(#arrow)"/>')
+    return h
 
 
-def where(s):
-    """'Build, fix round 1 · Builder · 1m 12s': the live step in one line."""
-    if s is None:
-        return "between steps"
-    rnd = "" if s["round"] is None else ", round 0" if s["round"] == 0 else f', fix round {s["round"]}'
-    return f'{s["label"]}{rnd} · {AGENT.get(s["role"], "")} · {dur(s["seconds"])}'
+def graph(r, refs):
+    steps = r["steps"]
+    if not steps:
+        return '<p class="muted pad">No steps yet.</p>'
+    placed = layout(steps)
+    cols, rows = max(c for _, _, c in placed) + 1, placed[-1][1] + 1
+    w, h = cols * NODE_W + (cols - 1) * GAP_X, rows * NODE_H + (rows - 1) * GAP_Y
+    svg = (f'<svg class="wires" width="{w}" height="{h}" viewBox="0 0 {w} {h}" aria-hidden="true">'
+           '<defs><marker id="arrow" viewBox="0 0 8 8" refX="5" refY="4" markerWidth="8" markerHeight="8" orient="auto">'
+           f'<path d="M1 1L5 4L1 7"/></marker></defs>{"".join(connectors(steps, placed))}</svg>')
+    items, seen = [], 0
+    for i, row, col in placed:
+        if row > seen:
+            seen = row
+            items.append(f'<span class="rowlabel" style="grid-area:{row + 1}/1">{icon("loop")}Fix round {esc(steps[i]["round"])}</span>')
+        items.append(node(steps[i], refs.get(i), row, col))
+    style = f"grid-template-columns:repeat({cols},{NODE_W}px);grid-template-rows:repeat({rows},{NODE_H}px);width:{w}px"
+    return f'<div class="graph-scroll"><div class="graph" style="{style}">{svg}{"".join(items)}</div></div>'
 
 
-def live_lane(r, models):
-    cur = next((s for s in r["steps"] if s["state"] == "live"), None)
-    now = f'<p class="now-line">Now: {esc(where(cur))}</p>' if cur else ""
-    return (f'<section class="run lane live" {run_attrs(r)}><header class="lane-head"><span class="lamp"></span>'
-            f'<h3>{run_title(r)}</h3><code class="rid">{esc(r["id"])}</code>{run_facts(r)}</header>{now}'
-            f'{track(r, models)}</section>')
+# --- one run: header, graph, and the step details (the panel's source, and the no-script fallback) -----------------------
+
+def run_cost(r):
+    return money(r["cost"]) if r["costs"] else "not reported"
 
 
-def mini_rail(r):
-    return '<span class="mini" aria-hidden="true">' + "".join(f'<i class="{st}"></i>' for _, st, _ in blocks(r["steps"])) + "</span>"
+def run_section(r, models, default):
+    state, word = STATUS.get(r["outcome"], ("bad", r["outcome"]))
+    refs = {i: dom_id("d", r["id"], i) for i, s in enumerate(r["steps"]) if s["events"] or s["paths"]}
+    details = "".join(
+        f'<details class="sd" id="{refs[i]}" data-title="{esc(step_title(s))}"><summary>{icon(s["state"])}'
+        f'{esc(step_title(s))}<span class="du">{esc(dur(s["seconds"]))}</span></summary>{step_panel(s, models)}</details>'
+        for i, s in enumerate(r["steps"]) if i in refs)
+    note = (f'<div class="annotation">{icon(state)}<div><b>{esc(word)}</b><p>{esc(r["reason"])}</p></div></div>'
+            if r["reason"] else "")
+    return (f'<section class="run{" default" if default else ""}" id="{dom_id("run", r["id"])}" data-outcome="{esc(r["outcome"])}" '
+            f'data-rounds="{esc(r["rounds"])}" data-cost="{r["cost"]:.2f}">'
+            f'<header class="run-head"><div class="rh-title">{icon(state)}<h2>{esc(r["feature"])}</h2>'
+            f'<span class="pill {state}">{esc(word)}</span></div>'
+            f'<p class="rh-sub">Task {esc(r["n"])} · <code>{esc(r["id"])}</code></p>'
+            f'<dl class="rh-stats"><div><dt>{"Elapsed" if r["live"] else "Duration"}</dt><dd>{esc(dur(r["wall"]))}</dd></div>'
+            f'<div><dt>Total cost</dt><dd{"" if r["costs"] else ' class="none"'}>{esc(run_cost(r))}</dd></div></dl></header>'
+            '<div class="box"><div class="box-head"><h3>Pipeline</h3><span class="muted">Select a step for its agent, cost and journal</span></div>'
+            f'{graph(r, refs)}</div>{note}<div class="steps-nojs"><h3>Steps</h3>{details}</div></section>')
 
 
-def history_run(r, models, open_):
-    st = outcome_state(r)
-    reason = f'<p class="reason">{esc(r["reason"])}</p>' if r["reason"] else ""
-    return (f'<details class="run hist {st}" id="{dom_id("run", r["id"])}" {run_attrs(r)}{" open" if open_ else ""}>'
-            f'<summary><span class="lamp"></span><span class="ttl">{run_title(r)}</span>'
-            f'<span class="out">{esc(r["outcome"])}</span>{mini_rail(r)}'
-            f'<span class="n">{esc(plural(r["rounds"], "fix round"))}</span><span class="n">{esc(run_cost(r) if r["costs"] else "no cost")}</span>'
-            f'<span class="n">{esc(dur(r["wall"]))}</span><span class="n when">{esc(clock(r["start"], "%d %b %H:%M"))}</span></summary>'
-            f'<div class="hist-body"><code class="rid">{esc(r["id"])}</code>{reason}{track(r, models)}</div></details>')
+def rail_item(r, selected):
+    state = STATUS.get(r["outcome"], ("bad", ""))[0]
+    cur = ' aria-current="page"' if selected else ""
+    return (f'<li><a href="#{dom_id("run", r["id"])}"{cur} class="ri">{icon(state)}<span class="ri-t"><b>{esc(r["feature"])}</b>'
+            f'<small>Task {esc(r["n"])} · {esc(clock(r["start"], "%d %b %H:%M"))}</small></span>'
+            f'<span class="du">{esc(dur(r["wall"]))}</span></a></li>')
 
 
-# --- page sections ----------------------------------------------------------------------------------------------------
+# --- page chrome ----------------------------------------------------------------------------------------------------------
 
 def topbar(b):
-    live = bool(b["live"])
-    state = "live · refreshes every 5 s" if live else "idle"
-    demo = '<span class="demo">demo data</span>' if b.get("demo") else ""
-    return (f'<header class="top"><h1>Factory board</h1>{demo}<p class="status {"live" if live else ""}"><span class="lamp"></span>'
-            f'{state} · as of {clock(b["now"], "%H:%M:%S")}</p></header>')
+    live, waits = bool(b["live"]), len(b["escalations"]) + len(b["prs"])
+    demo = '<span class="pill skip">demo data</span>' if b.get("demo") else ""
+    return (f'<header class="top"><h1>Factory board</h1>{demo}<div class="top-r">'
+            f'<span class="status">{icon("live" if live else "skip")}{"Live" if live else "Idle"} · as of {clock(b["now"], "%H:%M:%S")}</span>'
+            f'<a class="wait-btn" href="#waiting">Waiting on you <span class="count{" bad" if b["escalations"] else ""}">{waits}</span></a>'
+            "</div></header>")
 
 
-def overview(b):
-    cur = b["live"][0] if b["live"] else None
-    step = next((s for s in cur["steps"] if s["state"] == "live"), None) if cur else None
-    running = f'<dd>{run_title(cur)}</dd><dd class="sub">{esc(where(step))}</dd>' if cur else \
-        '<dd>Idle</dd><dd class="sub">nothing running</dd>'
-    more = f' <span class="sub">+{len(b["live"]) - 1} more</span>' if len(b["live"]) > 1 else ""
-    n_esc, n_pr = len(b["escalations"]), len(b["prs"])
-    waits = f'<dd class="{"bad" if n_esc else ""}">{n_esc + n_pr}</dd><dd class="sub">' + \
-        (" · ".join(x for x in (plural(n_esc, "escalation") if n_esc else "", plural(n_pr, "open PR") if n_pr else "") if x) or "nothing") + "</dd>"
-    counts = {}
-    for r in b["runs_today"]:
-        counts[r["outcome"]] = counts.get(r["outcome"], 0) + 1
-    mix = " · ".join(f"{v} {k}" for k, v in counts.items()) or "none yet"
-    cells = [("Running now", running + more), ("Waiting on you", waits),
-             ("Cost today", f'<dd>{esc(money(b["cost_today"]))}</dd><dd class="sub">{"reported by the agents" if b["cost_today"] else "no usage reported today"}</dd>'),
-             ("Runs today", f'<dd>{len(b["runs_today"])}</dd><dd class="sub">{esc(mix)}</dd>')]
-    return '<dl class="overview">' + "".join(f'<div><dt>{k}</dt>{v}</div>' for k, v in cells) + "</dl>"
-
-
-def pr_link(p):
+def pr_item(p):
     title = f'#{esc(p["number"])} {esc(p["title"])}'
     url = p["url"]
     link = f'<a href="{esc(url)}" rel="noopener noreferrer">{title}</a>' if url.startswith(("https://", "http://")) else title
-    return f'<li>{link} <small>{esc(p["author"])}</small></li>'
+    return f'<li>{link} <span class="muted">{esc(p["author"])}</span></li>'
 
 
 def waiting(b):
-    if not (b["escalations"] or b["prs"]):
-        return ""
-    h = ['<section class="wait"><h2>Waiting on you</h2>']
+    h = []
     if b["escalations"]:
-        h.append("<h3>Escalations</h3><ul class=\"esc\">" + "".join(
-            f'<li><span class="lamp bad"></span><div>{run_title(r)}<p class="reason">{esc(r["reason"])}</p>'
-            f'<code>{esc(r["work"])}/escalation.md</code></div></li>' for r in b["escalations"]) + "</ul>")
+        h.append('<h4>Escalations</h4><ul class="escalations">' + "".join(
+            f'<li>{icon("bad")}<div><b>{esc(r["feature"])}</b> <span class="muted">task {esc(r["n"])}</span>'
+            f'<p>{esc(r["reason"])}</p><code>{esc(r["work"])}/escalation.md</code></div></li>' for r in b["escalations"]) + "</ul>")
     if b["prs"]:
-        h.append('<h3>Open pull requests</h3><ul class="prs">' + "".join(pr_link(p) for p in b["prs"]) + "</ul>")
-    return "".join(h) + "</section>"
+        h.append('<h4>Open pull requests</h4><ul class="prs">' + "".join(pr_item(p) for p in b["prs"]) + "</ul>")
+    body = "".join(h) or '<p class="muted">Nothing is waiting on you.</p>'
+    return f'<section id="waiting" class="waiting" data-title="Waiting on you"><h2>Waiting on you</h2><div class="pc">{body}</div></section>'
 
 
-def now_section(b):
-    lanes = "".join(live_lane(r, b["models"]) for r in b["live"])
-    empty = ('<p class="empty">Idle. Start a task with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
-             '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</p>')
-    return f'<section class="now"><h2>Now</h2>{lanes or empty}</section>'
+ICONS = """<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<symbol id="i-ok" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M4.9 8.3l2.1 2.1 4.1-4.4" fill="none" style="stroke:var(--knock)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-bad" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7.5" fill="currentColor"/><path d="M5.6 5.6l4.8 4.8m0-4.8l-4.8 4.8" fill="none" style="stroke:var(--knock)" stroke-width="1.6" stroke-linecap="round"/></symbol>
+<symbol id="i-live" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-opacity=".28" stroke-width="2"/><path d="M8 1.5a6.5 6.5 0 0 1 6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+<symbol id="i-todo" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.6 2.5"/></symbol>
+<symbol id="i-skip" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 12L12 4" stroke="currentColor" stroke-width="1.5"/></symbol>
+<symbol id="i-loop" viewBox="0 0 16 16"><path d="M13 4.5H6.2a3.5 3.5 0 0 0 0 7H12m-2.5-2.5L12 11.5 9.5 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="i-x" viewBox="0 0 16 16"><path d="M4 4l8 8m0-8l-8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+</svg>"""
 
-
-def history(b):
-    done = [r for r in b["runs"] if not r["live"]]
-    if not done:
-        return ""
-    return '<section class="history"><h2>History</h2>' + "".join(
-        history_run(r, b["models"], i < OPEN_HISTORY) for i, r in enumerate(done)) + "</section>"
-
-
-SCRIPT = """(function(){var K='board:'+location.pathname,s={};
-try{s=JSON.parse(sessionStorage.getItem(K)||'{}')||{};}catch(e){}
-var o=s.open||{};Object.keys(o).forEach(function(id){var d=document.getElementById(id);if(d)d.open=!!o[id];});
-if(s.y)window.scrollTo(0,s.y);
-function save(){try{s.y=window.scrollY;s.open=o;sessionStorage.setItem(K,JSON.stringify(s));}catch(e){}}
-document.addEventListener('click',function(e){var m=e.target.closest&&e.target.closest('summary');var d=m&&m.parentElement;
-if(d&&d.id)setTimeout(function(){o[d.id]=d.open;save();},0);});
+HEAD_JS = "document.documentElement.className='js';"
+SCRIPT = """(function(){var d=document,K='board:'+location.pathname,st={};
+try{st=JSON.parse(sessionStorage.getItem(K)||'{}')||{};}catch(e){}
+function save(){try{st.y=scrollY;sessionStorage.setItem(K,JSON.stringify(st));}catch(e){}}
+var P=d.getElementById('panel'),B=P.querySelector('.panel-body'),T=d.getElementById('panel-title');
+function mark(id){d.querySelectorAll('a.node').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+id);});}
+function show(id,focus){var src=id&&d.getElementById(id),pc=src&&src.querySelector('.pc');if(!pc)return;
+T.textContent=src.getAttribute('data-title')||'';B.replaceChildren(pc.cloneNode(true));B.scrollTop=0;
+P.classList.add('open');P.setAttribute('aria-hidden','false');st.panel=id;mark(id);save();if(focus)P.querySelector('.close').focus();}
+function hide(){P.classList.remove('open');P.setAttribute('aria-hidden','true');st.panel=null;mark(null);save();}
+function select(){var h=location.hash.slice(1),r=h&&d.getElementById(h);
+if(!r||!r.classList.contains('run'))r=d.querySelector('.run.default');
+d.querySelectorAll('.run').forEach(function(x){x.classList.toggle('sel',x===r);});
+d.querySelectorAll('.rail a').forEach(function(a){if(r&&a.getAttribute('href')==='#'+r.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
+if(!location.hash&&st.sel&&d.getElementById(st.sel))history.replaceState(null,'','#'+st.sel);
+select();if(st.panel)show(st.panel,false);if(st.y)scrollTo(0,st.y);
+addEventListener('hashchange',function(){st.sel=location.hash.slice(1);hide();select();});
+d.addEventListener('click',function(e){var a=e.target.closest('a.node,a.wait-btn');
+if(a){e.preventDefault();show(a.getAttribute('href').slice(1),true);}else if(e.target.closest('.close'))hide();});
+d.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});
 addEventListener('pagehide',save);})();"""
-SCRIPT_HASH = base64.b64encode(hashlib.sha256(SCRIPT.encode()).digest()).decode()
+CSP_HASHES = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in (HEAD_JS, SCRIPT))
 
 CSS = """
 :root{color-scheme:light dark;
-  --bg:#f3f2ee;--panel:#fbfaf8;--ink:#1c1e21;--ink2:#4f535a;--ink3:#686c73;--rule:#dedbd3;--rule2:#c4c0b6;--hover:#ecebe5;
-  --ok:#1f7a4a;--bad:#b42630;--bad-bg:#f8e3e1;--live:#9a5800;--live-bg:#fbefd9;--focus:#2d5fb8;
-  --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  --canvas:#fff;--subtle:#f6f8fa;--inset:#eff2f5;--line:#d1d9e0;--line-muted:#d8dee4;--fg:#1f2328;--muted:#59636e;
+  --ok:#1a7f37;--bad:#d1242f;--live:#bf8700;--live-text:#9a6700;--skip:#818b98;--sel:#818b9826;--focus:#0969da;--knock:#fff;
+  --shadow:0 1px 0 #1f23280a;--overlay:0 8px 24px #424a5333;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,monospace}
 @media (prefers-color-scheme:dark){:root{
-  --bg:#111316;--panel:#171a1e;--ink:#e6e4de;--ink2:#a8aaab;--ink3:#8d9094;--rule:#25292e;--rule2:#3a3f46;--hover:#1e2227;
-  --ok:#55c48a;--bad:#f2666e;--bad-bg:#2c1719;--live:#f2ab45;--live-bg:#2b2213;--focus:#7aa7ff}}
+  --canvas:#0d1117;--subtle:#151b23;--inset:#010409;--line:#3d444d;--line-muted:#2f353d;--fg:#f0f6fc;--muted:#9198a1;
+  --ok:#3fb950;--bad:#f85149;--live:#d29922;--live-text:#d29922;--skip:#9198a1;--sel:#656c7633;--focus:#4493f8;--knock:#0d1117;
+  --shadow:0 0 transparent;--overlay:0 8px 24px #010409cc}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 var(--sans);font-variant-numeric:tabular-nums;
-  -webkit-text-size-adjust:100%}
-::selection{background:var(--live-bg);color:var(--ink)}
-main{max-width:1320px;margin:0 auto;padding:20px 24px 48px}
-h1{font-size:17px;margin:0;letter-spacing:-.01em}
-h2{font-size:13px;font-weight:600;color:var(--ink2);margin:32px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--rule)}
-h3{font-size:14px;margin:0}
-code,.mono{font-family:var(--mono);font-size:12px}
-a{color:inherit;text-underline-offset:3px;text-decoration-color:var(--rule2)}a:hover{text-decoration-color:currentColor}
-summary{cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}
-summary:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
-.mut,small{color:var(--ink3)}
-.lamp{flex:none;width:9px;height:9px;border-radius:50%;background:var(--ink3);position:relative;display:inline-block}
-.ok>.lamp,.ok>.sum>.lamp,.lamp.ok,li.ok>.lamp,.hist.ok>summary>.lamp{background:var(--ok)}
-.bad>.lamp,.bad>.sum>.lamp,.lamp.bad,li.bad>.lamp,.hist.bad>summary>.lamp{background:var(--bad)}
-.live>.lamp,.live>.sum>.lamp,.status.live .lamp,.lane.live>.lane-head>.lamp{background:var(--live)}
-.todo>.sum>.lamp,li.todo>.lamp{background:none;box-shadow:inset 0 0 0 1.5px var(--rule2)}
-.live>.sum>.lamp::after,.status.live .lamp::after{content:"";position:absolute;inset:-4px;border-radius:50%;
-  border:2px solid var(--live);opacity:0;animation:pulse 1.8s cubic-bezier(.16,1,.3,1) infinite}
-@keyframes pulse{0%{transform:scale(.5);opacity:.7}100%{transform:scale(1.5);opacity:0}}
-@media (prefers-reduced-motion:reduce){.live>.sum>.lamp::after,.status.live .lamp::after{animation:none;opacity:.5;transform:none}}
-/* top bar and overview */
-.top{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.status{margin:0 0 0 auto;display:flex;align-items:center;gap:8px;color:var(--ink2);font-size:13px}
-.demo{font-size:12px;font-weight:600;color:var(--live);border:1px solid currentColor;border-radius:4px;padding:0 6px}
-.overview{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;margin:16px 0 0;background:var(--panel);
-  border:1px solid var(--rule);border-radius:8px}
-.overview>div{padding:10px 14px;min-width:0}.overview>div+div{border-left:1px solid var(--rule)}
-.overview dt{font-size:12px;color:var(--ink3)}.overview dd{margin:2px 0 0;font-size:15px;font-weight:600;overflow-wrap:anywhere}
-.overview dd.sub,.overview .sub{font-size:12px;font-weight:400;color:var(--ink2)}.overview dd.bad{color:var(--bad)}
-.task{font-weight:400;color:var(--ink2)}
-/* waiting on you */
-.wait h3{font-size:12px;color:var(--ink3);font-weight:600;margin:12px 0 6px}
-.esc,.prs{list-style:none;margin:0;padding:0}
-.esc li{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--rule)}
-.reason{margin:2px 0;color:var(--bad);overflow-wrap:anywhere}
-.esc code{color:var(--ink2);overflow-wrap:anywhere}.prs li{padding:4px 0}
-/* lanes */
-.lane{background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:14px 16px 10px;margin-bottom:14px}
-.lane-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.lane-head h3{font-size:15px;overflow-wrap:anywhere}
-.rid{color:var(--ink3)}
-.facts{display:flex;flex-wrap:wrap;gap:4px 16px;margin:0 0 0 auto}
-.facts div{display:flex;gap:6px;align-items:baseline}.facts dt{font-size:12px;color:var(--ink3)}.facts dd{margin:0;font:12px var(--mono)}
-.now-line{margin:8px 0 0;font-size:13px;color:var(--live)}
-.track{list-style:none;margin:14px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px 12px}
-.stage{border-top:2px solid var(--ink3);padding-top:6px;min-width:0}
-.stage.bad{border-top-color:var(--bad)}.stage.live{border-top-color:var(--live)}
-.stage.todo{border-top:2px dashed var(--rule2)}
-.stage h4{display:flex;justify-content:space-between;gap:8px;margin:0 0 4px;font-size:12px;font-weight:600;color:var(--ink2)}
-.stage h4 small{font:11px var(--mono);white-space:nowrap}
-.steps{list-style:none;margin:0;padding:0}
-.sum{display:grid;grid-template-columns:9px minmax(0,1fr) auto;column-gap:8px;align-items:baseline;padding:6px 6px 7px;
-  border-radius:6px;margin:0 -6px}
-.sum .lamp{align-self:center}
-details.step>summary:hover{background:var(--hover)}
-.step.live>.sum{background:var(--live-bg)}
-.step.todo{color:var(--ink3)}
-.label{font-weight:600;grid-column:2}.t{grid-column:3;text-align:right;font:12px var(--mono);color:var(--ink2);white-space:nowrap}
-.agent{grid-column:2/4;font-size:13px;color:var(--ink2)}
-.model,.meta{grid-column:2/4;color:var(--ink3);font-size:11px;overflow-wrap:anywhere}.meta{font-family:var(--mono);color:var(--ink2)}
-.meta:empty{display:none}
-.note{grid-column:2/4;font-size:12px;color:var(--ink2);overflow-wrap:anywhere}.note:empty{display:none}
-.bad>.sum>.note{color:var(--bad)}.live>.sum>.note{color:var(--live)}
-.step.todo .agent,.step.todo .model,.step.todo .t{color:var(--ink3)}
-details.step>summary .label::after{content:"";display:inline-block;width:5px;height:5px;margin:0 0 2px 7px;
-  border:solid var(--ink3);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .15s}
-details.step[open]>summary .label::after{transform:rotate(45deg)}
-.chips{grid-column:2/4;display:flex;flex-wrap:wrap;gap:3px;margin-top:4px}
-.chip{font:600 11px/1 var(--mono);padding:3px 5px;border-radius:3px;background:var(--ok);color:var(--panel)}
-.chip.bad{background:var(--bad)}
-.chip.todo{background:none;color:var(--ink3);box-shadow:inset 0 0 0 1px var(--rule2)}
-.detail{margin:2px 0 8px 17px;font-size:12px}
-.gate-rows,.paths,.events{list-style:none;margin:6px 0;padding:0}
-.gate-rows li{display:flex;gap:7px;align-items:baseline;padding:1px 0;overflow-wrap:anywhere}
-.gate-rows .lamp{width:7px;height:7px}
-.paths code{color:var(--ink2);overflow-wrap:anywhere;font-size:11px}
-.events{border-left:1px solid var(--rule);padding-left:8px}
-.events li{font:11px/1.5 var(--mono);color:var(--ink2);overflow-wrap:anywhere}.events time{color:var(--ink3)}
-.events b{color:var(--ink);font-weight:600}
-/* history */
-.hist{border-bottom:1px solid var(--rule)}
-.hist>summary{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;padding:9px 6px;margin:0 -6px;border-radius:6px}
-.hist>summary:hover{background:var(--hover)}
-.ttl{flex:1 1 260px;min-width:0;overflow-wrap:anywhere}
-.out{font-size:12px;font-weight:600;min-width:72px}.hist.bad .out{color:var(--bad)}.hist.ok .out{color:var(--ok)}
-.n{font:12px var(--mono);color:var(--ink2);min-width:52px;text-align:right}.when{min-width:96px}
-.mini{display:flex;gap:2px}.mini i{width:14px;height:3px;background:var(--ink3);border-radius:1px}
-.mini i.bad{background:var(--bad)}.mini i.live{background:var(--live)}.mini i.todo{background:var(--rule2)}
-.hist-body{padding:2px 0 14px 23px}.hist-body .reason{font-size:13px}
-.empty{color:var(--ink2);margin:0;padding:14px 16px;border:1px dashed var(--rule2);border-radius:8px}
-footer{margin-top:28px;font-size:12px;color:var(--ink3)}
-@media (max-width:760px){
-  main{padding:14px 16px 40px}
-  .overview{grid-template-columns:1fr 1fr}.overview>div:nth-child(1){grid-column:1/3}
-  .overview>div+div{border-left:0;border-top:1px solid var(--rule)}.overview>div:nth-child(4){border-left:1px solid var(--rule)}
-  .facts{margin:0;width:100%}.lane{padding:12px}.hist-body{padding-left:0}
-  .when,.mini{display:none}.status{margin:0;width:100%}.hist .n,.out{min-width:0}
+body{margin:0;background:var(--canvas);color:var(--fg);font:14px/1.5 var(--sans);font-variant-numeric:tabular-nums}
+::selection{background:#0969da33}
+h1,h2,h3,h4,p{margin:0}
+code{font:12px var(--mono)}
+a{color:inherit;text-decoration:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:-2px;border-radius:6px}
+.muted{color:var(--muted)}.pad{padding:16px}
+.ic{width:16px;height:16px;flex:none}
+.ic.ok{color:var(--ok)}.ic.bad{color:var(--bad)}.ic.live{color:var(--live)}.ic.todo,.ic.skip,.ic.loop{color:var(--skip)}
+.ic.live{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes ring{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--live) 45%,transparent)}70%,100%{box-shadow:0 0 0 6px transparent}}
+/* top bar */
+.top{display:flex;align-items:center;gap:12px;padding:12px 24px;background:var(--subtle);border-bottom:1px solid var(--line)}
+.top h1{font-size:16px;font-weight:600}
+.top-r{margin-left:auto;display:flex;align-items:center;gap:16px}
+.status{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
+.wait-btn{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 4px 3px 10px;border:1px solid var(--line);
+  border-radius:6px;background:var(--canvas);box-shadow:var(--shadow)}
+.wait-btn:hover{background:var(--subtle)}
+.count{min-width:20px;padding:0 6px;border-radius:2em;background:var(--sel);text-align:center;font-weight:600}
+.count.bad{background:var(--bad);color:var(--knock)}
+.pill{display:inline-block;padding:0 7px;border:1px solid currentColor;border-radius:2em;font-size:12px;font-weight:500;line-height:20px}
+.pill.ok{color:var(--ok)}.pill.bad{color:var(--bad)}.pill.live{color:var(--live-text)}.pill.skip{color:var(--muted)}
+/* layout: run list and canvas */
+.layout{display:grid;grid-template-columns:264px minmax(0,1fr);min-height:calc(100vh - 49px)}
+.rail{border-right:1px solid var(--line);padding:16px 8px}
+.rail-head{display:flex;justify-content:space-between;align-items:baseline;padding:0 8px 8px}
+.rail-head h2{font-size:14px;font-weight:600}.rail-head span{font-size:12px;color:var(--muted)}
+.rail ul{list-style:none;margin:0;padding:0}
+.ri{position:relative;display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:6px}
+.ri:hover,.ri[aria-current]{background:var(--sel)}
+.ri[aria-current]::after{content:"";position:absolute;left:-8px;top:6px;bottom:6px;width:4px;border-radius:6px;background:var(--fg)}
+.ri-t{display:flex;flex-direction:column;min-width:0;flex:1}
+.ri-t b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ri-t small{font-size:12px;color:var(--muted)}
+.du{margin-left:auto;font-size:12px;color:var(--muted);white-space:nowrap}
+.more{font-size:12px;color:var(--muted);padding:8px}
+main{padding:24px;min-width:0}
+/* the selected run */
+.run-head{margin-bottom:16px}
+.rh-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rh-title h2{font-size:20px;font-weight:600;overflow-wrap:anywhere}
+.rh-title .ic{width:20px;height:20px}
+.rh-sub{color:var(--muted);margin-top:2px}.rh-sub code{color:var(--muted)}
+.rh-stats{display:flex;gap:32px;margin:12px 0 0}
+.rh-stats dt{font-size:12px;color:var(--muted)}.rh-stats dd{margin:0;font-size:16px;font-weight:600}
+.rh-stats dd.none{font-size:14px;font-weight:400;color:var(--muted);line-height:24px}
+.box{border:1px solid var(--line);border-radius:6px;background:var(--subtle)}
+.box-head{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:12px 16px;border-bottom:1px solid var(--line)}
+.box-head h3{font-size:14px;font-weight:600}.box-head span{font-size:12px}
+.graph-scroll{overflow-x:auto;padding:28px 24px}
+.graph{position:relative;display:grid;column-gap:20px;row-gap:40px}
+.wires{position:absolute;inset:0;overflow:visible}
+.wires path{fill:none;stroke:var(--line);stroke-width:1.5}
+.wires .todo{stroke-dasharray:4 4}
+.wires .loop,.wires marker path{stroke:var(--skip)}
+.wires marker path{stroke-linecap:round;stroke-linejoin:round}
+.node{position:relative;z-index:1;display:grid;grid-template-columns:16px minmax(0,1fr);column-gap:8px;align-content:center;
+  padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--canvas);box-shadow:var(--shadow)}
+.node .ic{grid-row:1/3;align-self:center}
+.nm{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.node .du{grid-column:2;margin:0;line-height:16px}.node .du:empty{display:none}
+a.node:hover{border-color:var(--muted)}
+a.node.on{outline:2px solid var(--focus);outline-offset:1px}
+.node.live{border-color:var(--live);animation:ring 2s cubic-bezier(.16,1,.3,1) infinite}
+.node.todo{background:transparent;border-style:dashed;box-shadow:none}.node.todo .nm{color:var(--muted);font-weight:500}
+.rowlabel{position:relative;z-index:1;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);white-space:nowrap}
+.graph .rowlabel{justify-self:start}
+.annotation{display:flex;gap:8px;margin-top:16px;padding:12px 16px;border:1px solid var(--line);border-radius:6px}
+.annotation .ic{margin-top:2px}.annotation p{color:var(--muted);overflow-wrap:anywhere}
+.steps-nojs{margin-top:24px}.steps-nojs h3{font-size:14px;margin-bottom:8px}
+.sd{border:1px solid var(--line);border-radius:6px;margin-bottom:8px}
+.sd>summary{display:flex;align-items:center;gap:8px;padding:8px 12px;cursor:pointer;font-weight:500}
+.sd>.pc{padding:0 16px 12px}
+/* side panel and its contents */
+.panel{display:none;position:fixed;z-index:10;top:0;right:0;bottom:0;width:min(440px,100%);flex-direction:column;background:var(--canvas);
+  border-left:1px solid var(--line);box-shadow:var(--overlay);transform:translateX(105%);visibility:hidden;
+  transition:transform .2s cubic-bezier(.16,1,.3,1),visibility 0s .2s}
+.panel.open{transform:none;visibility:visible;transition:transform .2s cubic-bezier(.16,1,.3,1)}
+.panel-head{display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--line)}
+.panel-head h2{font-size:16px;font-weight:600;flex:1;overflow-wrap:anywhere}
+.close{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:6px;background:none;color:var(--muted);cursor:pointer}
+.close:hover{background:var(--sel);color:var(--fg)}
+.panel-body{overflow-y:auto;padding:16px}
+.props{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0}
+.props div{display:contents}.props dt{color:var(--muted)}.props dd{margin:0;overflow-wrap:anywhere}
+.out.bad{color:var(--bad)}.out.live{color:var(--live-text)}
+.pc h4{font-size:12px;font-weight:600;color:var(--muted);margin:20px 0 8px}
+.gates,.files,.escalations,.prs{list-style:none;margin:0;padding:0}
+.gates li{display:flex;gap:8px;align-items:baseline;padding:3px 0;overflow-wrap:anywhere}
+.chip{flex:none;min-width:30px;text-align:center;font:600 11px/18px var(--mono);border-radius:6px;padding:0 5px;color:var(--knock);background:var(--ok)}
+.chip.bad{background:var(--bad)}.chip.todo{background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.files li{padding:2px 0}.files code{overflow-wrap:anywhere;color:var(--muted)}
+.raw{margin:0;padding:12px;border-radius:6px;background:var(--inset);border:1px solid var(--line-muted);font:11px/1.6 var(--mono);
+  white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.escalations li{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-muted)}
+.escalations .ic{margin-top:3px}.escalations p{color:var(--bad);overflow-wrap:anywhere}.escalations code{color:var(--muted);overflow-wrap:anywhere}
+.prs li{padding:4px 0}.prs a{text-decoration:underline;text-underline-offset:3px}
+.waiting{margin-top:32px}.waiting h2{font-size:16px}
+.empty{padding:32px;border:1px dashed var(--line);border-radius:6px;color:var(--muted)}
+/* which run shows: the script's selection, or without a script the default and any #fragment target */
+.run{display:none}
+.js .run.sel,html:not(.js) .run.default,html:not(.js) .run:target,html:not(.js) .run:has(:target){display:block}
+html:not(.js) main:has(.run:target,.run :target) .run.default:not(:target):not(:has(:target)){display:none}
+.js .steps-nojs,.js .waiting{display:none}.js .panel{display:flex}
+@media (prefers-reduced-motion:reduce){.ic.live,.node.live{animation:none}
+  .node.live{box-shadow:0 0 0 2px color-mix(in srgb,var(--live) 35%,transparent)}.panel,.panel.open{transition:none}}
+@media (max-width:720px){
+  .top{padding:10px 16px;flex-wrap:wrap}.top-r{gap:10px}
+  .layout{grid-template-columns:1fr;min-height:0;align-content:start}
+  .rail{border-right:0;border-bottom:1px solid var(--line);padding:12px 8px}.rail ul{max-height:184px;overflow-y:auto}
+  main{padding:16px}
+  .graph-scroll{padding:16px}
+  .graph{display:flex;flex-direction:column;gap:12px;width:auto!important}
+  .wires{display:none}
+  .node{min-height:48px}
+  .graph>:nth-child(n+3)::before{content:"";position:absolute;left:19px;top:-13px;height:12px;border-left:1.5px solid var(--line)}
+  .graph .rowlabel{margin:4px 0 0 12px}.graph .rowlabel::before{left:7px}
+  .panel{width:100%;border-left:0}
 }"""
 
 
 def render(b):
     live = bool(b["live"])
-    csp = f"default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{SCRIPT_HASH}'"
-    note = ("Synthetic run for reviewing the design; your journals are untouched." if b.get("demo") else
-            "From the run journals. Models come from the current config.json, not the one a past run used.")
-    return ("<!doctype html><html lang=en><meta charset=utf-8>"
+    runs = ([r for r in b["runs"] if r["live"]] + [r for r in b["runs"] if not r["live"]])[:MAX_RUNS]
+    hidden = len(b["runs"]) - len(runs)
+    today = f'Today: {len(b["runs_today"])} · {money(b["cost_today"])}'
+    rail = ('<nav class="rail" aria-label="Runs"><div class="rail-head"><h2>Runs</h2>'
+            f'<span>{esc(today)}</span></div><ul>{"".join(rail_item(r, i == 0) for i, r in enumerate(runs))}</ul>'
+            + (f'<p class="more">{hidden} older runs not shown</p>' if hidden > 0 else "")
+            + ("" if runs else '<p class="more">No runs yet.</p>') + "</nav>")
+    empty = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
+             '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
+    canvas = "".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or empty
+    note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
+            "Models come from the current config.json, not the one a past run used.")
+    csp = f"default-src 'none'; style-src 'unsafe-inline'; script-src {CSP_HASHES}"
+    return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
             f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
             + ('<meta http-equiv="refresh" content="5">' if live else "")
             + f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}</style>"
-            f"<main>{topbar(b)}{overview(b)}{now_section(b)}{waiting(b)}{history(b)}<footer>{note}</footer></main>"
-            f"<script>{SCRIPT}</script></html>")
+            f'<script>{HEAD_JS}</script></head><body>{ICONS}{topbar(b)}<div class="layout">{rail}'
+            f'<main>{canvas}{waiting(b)}<p class="more">{note}</p></main></div>'
+            '<aside id="panel" class="panel" aria-hidden="true" aria-labelledby="panel-title"><div class="panel-head">'
+            f'<h2 id="panel-title"></h2><button type="button" class="close" aria-label="Close">{icon("x")}</button></div>'
+            f'<div class="panel-body"></div></aside><script>{SCRIPT}</script></body></html>')
