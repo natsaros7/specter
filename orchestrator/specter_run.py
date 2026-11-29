@@ -323,15 +323,18 @@ def main(argv=None):
     t.add_argument("--sandbox", type=Path, required=True)
     b = sub.add_parser("board", help="write ~/.specter-run/board.html")
     b.add_argument("--open", action="store_true")
+    b.add_argument("--demo", action="store_true", help="write board-demo.html from a synthetic run instead")
     args = p.parse_args(argv)
     _term_to_exit()
     if args.cmd == "board":
         import board
-        board.write(STATE)
-        print(STATE / "board.html")
+        page = board.demo(STATE) if args.demo else STATE / "board.html"
+        if not args.demo:
+            board.write(STATE)
+        print(page)
         if args.open:
             import webbrowser
-            webbrowser.open((STATE / "board.html").as_uri())
+            webbrowser.open(page.as_uri())
         return 0
     cfg = load_config(args.config)
     if args.cmd == "plan":

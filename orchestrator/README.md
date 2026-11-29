@@ -30,12 +30,26 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
 
 ## Factory board
 
-`python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals (and each escalated
-run's `escalation.md`): **Now** (the unfinished run as a step pipeline with elapsed time and cost), **Waiting on you**
-(escalations; open PRs when `~/.specter-run/prs.json` exists, the output of `gh pr list --json number,title,url,author`, which
-you refresh yourself: the board never runs `gh` or uses the network) and **Runs**. `Journal.write` rewrites it after every event (and
-escalation does once `escalation.md` exists); a failure there is swallowed. The page refreshes itself every 5 seconds while a run is
-unfinished; a run with no final event for 4 hours reads as stale. Journal text is HTML-escaped.
+`python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals, each escalated run's
+`escalation.md`, the `gate-N.out` files and the models in `config.json`. At the top, an overview strip: running now, waiting on
+you, cost today and runs today. Below it:
+
+- **Now**: each unfinished run as a lane of stages: Pass list, Round 0 (Build, Verify, Gates), one fix round per red gate
+  run or review with blockers (the last one an Architect fix), Review, then PR or Escalated. Every step shows its agent
+  (Architect = planner, Builder = generator, Inspector = reviewer, Foreman = the orchestrator's own checks) and model, its
+  duration, cost and tokens, and its outcome. The step under way pulses; the steps still to come are dashed. A Gates step
+  shows one chip per gate (green, red, or outlined for not run), parsed from its `gate-N.out`; when that file can't be read,
+  only the rc is shown. Click a step to see its raw journal events and file paths.
+- **Waiting on you**: escalations with reason and work dir, and open PRs when `~/.specter-run/prs.json` exists (the output of
+  `gh pr list --json number,title,url,author`, which you refresh yourself: the board never runs `gh` or uses the network).
+- **History**: finished runs, one line each, the newest two open.
+
+`Journal.write` rewrites the page after every event (and escalation does once `escalation.md` exists); a failure there is
+swallowed. The page refreshes itself every 5 seconds while a run is unfinished and keeps your scroll position and open steps
+across reloads; a run with no final event for 4 hours reads as stale. Every journal, report and gate value is HTML-escaped,
+only http(s) links are kept, and a CSP blocks any script but the page's own. `board --demo` writes `board-demo.html` from a
+synthetic run in progress, to review the design without a real run; it reads no state and writes nothing else.
+`board.py` writes the page, `board_model.py` turns journals into runs and steps, `board_view.py` renders them.
 
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
 
