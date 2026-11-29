@@ -22,6 +22,7 @@ class Halt(Exception):
         self.code, self.reason = code, reason
 
 
+# shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
@@ -226,14 +227,18 @@ class TaskRun:
         cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
                "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
         with open(out, "w") as f:
-            p = subprocess.Popen(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+            # shortcut: bound before __init__ spawns, but a handler can still run between the fork and the pid store (orphaning the
+            # gates), upgrade with a deferring signal handler or the container runtime
+            p = subprocess.Popen.__new__(subprocess.Popen)
             try:
+                p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
                 rc = p.wait(timeout=self.cfg["timeout_s"])
             except subprocess.TimeoutExpired:
                 rc = None
             finally:
-                _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
-                p.wait()
+                if getattr(p, "pid", None) and p.returncode is None:  # spawned and not yet reaped
+                    _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
+                    p.wait()
         self.outputs.append(out)  # a timed-out run's output is evidence too
         if rc is None:
             raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s")
@@ -343,10 +348,13 @@ class TaskRun:
     def check_remote(self):
         """<sandbox>.git must be absent or the bare repo this orchestrator made (marker in `description`), and never a remote of the sandbox."""
         remote = self.sandbox.with_name(self.sandbox.name + ".git")
-        for line in _git(self.sandbox, "config", "--get-regexp", r"^remote\..*\.url$").stdout.splitlines():
+        for line in _git(self.sandbox, "config", "--get-regexp", r"^remote\..*\.(push)?url$").stdout.splitlines():  # a pushurl wins for pushes
             key, _, url = line.partition(" ")
-            if (self.sandbox / url).resolve() == remote.resolve():
+            if (self.sandbox / url.removeprefix("file://")).resolve() == remote.resolve():
                 raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it")
+        rewrites = _git(self.sandbox, "config", "--get-regexp", r"^url\..*\.(push)?insteadof$").stdout.split()
+        if rewrites:  # a rewrite can send the push to another repo; shortcut: any rewrite halts, upgrade to a prefix match if operators need them
+            raise Halt(1, f"sandbox config rewrites URLs ({rewrites[0]}): refusing to push, remove it or use another sandbox")
         desc = remote / "description"
         if remote.exists() and not (desc.is_file() and desc.read_text().strip() == REMOTE_MARK):
             raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path")
@@ -461,7 +469,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         run.pr()
         run.push()
     except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
-        h = e if isinstance(e, Halt) else Halt(1, f"internal error: {e!r}")
+        h = e if isinstance(e, Halt) else Halt(1, f"internal error: {type(e).__name__}: {e}")
         journal.write("stopped" if h.code == 3 else "escalated", reason=h.reason, round=run.round)
         if h.code == 3:
             _cleanup(sandbox, run.work)

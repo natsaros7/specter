@@ -332,11 +332,11 @@ own step does, after the kit's scripts say yes).
 | 14 | O6 trigger (2026-11-29) | (a) the maintainer starts it by hand; a local scheduled run comes later, once trusted. No CI trigger | As recommended |
 | 15 | O7 thresholds (2026-11-29) | The stage-table numbers as written. Approved by the maintainer; revisit after the first R1 report | As recommended |
 | 16 | O8 order (2026-11-29) | (a) baseline first. E2 and E6 ran 2026-11-29 (docs/evals/2026-11-29-acme.md) | As recommended |
-| 17 | Incomplete blocker (2026-11-29) | A complete blocker has all five cells (Location, Evidence, Trigger, Consequence, Fix) non-empty. A blocker row with any cell empty escalates as an incomplete review; it is never demoted to an advisory. A verdict row hidden behind a quote or list marker is a malformed review | Fail closed, as `ready.py` does |
+| 17 | Incomplete blocker (2026-11-29) | A complete blocker has all five cells (Location, Evidence, Trigger, Consequence, Fix) non-empty. A blocker row with any cell empty escalates as an incomplete review; it is never demoted to an advisory. A verdict row hidden behind a quote or list marker is a malformed review | Fail closed |
 
-## Decisions (answered 2026-11-29)
+### Open questions, answered 2026-11-29
 
-Answered 2026-11-29: see Decisions rows 9 to 17.
+See Decisions rows 9 to 17.
 
 | # | Question | Options | Recommended |
 |---|---|---|---|

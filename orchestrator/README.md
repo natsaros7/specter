@@ -35,6 +35,11 @@ Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs 
 - `--output-format json` reports tokens (`usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
   `output_tokens`) and `total_cost_usd`; it lands in `<report>.stdout`. A stderr line about enterprise-blocked claude.ai
   MCP servers is harmless noise in `<report>.stderr`.
+- Probed 2026-11-29: under that allowlist the agent can Read and Write files outside its cwd, both under `/private/tmp` and
+  under `~/.specter-run/`. No `--add-dir` is needed for the report path or `{basewt}`.
+- Known limit: the headless agent loads the operator's user-scope `~/.claude/CLAUDE.md` and settings (it addressed the
+  user by name), so factory agents inherit personal instructions. shortcut: agents load the operator's user-scope CLAUDE.md
+  and settings; the container runtime (clean HOME) removes it.
 - No `--dangerously-skip-permissions` or other bypass flag anywhere.
 
 ## Threat model (host runtime)

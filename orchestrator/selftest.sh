@@ -68,6 +68,15 @@ bad gate_image 'c["gate_image"]=""'
 bad gate_image 'c["gate_image"]=3'
 bad runtime 'c["runtime"]="vm"'
 bad runtime 'c["runtime"]="container"'
+bad container_allowed 'c["container_allowed"]=True'
+bad container_allowed 'c["container_allowed"]=1'
+bad container_allowed 'c["container_allowed"]=["x"]'
+bad container_allowed 'c["container_allowed"]="yes"'
+bad container_allowed 'c["container_allowed"]="2026-99-99 x"'
+cp "$C" "$C.good"; mk 'c["runners"]["plannr"]={}'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
+printf '%s\n' "$out" | grep -qF "unknown key: runners.plannr" || fail "o1: unknown role must warn: $out"
+cp "$C" "$C.good"; mk 'c["bogus"]=1; c["runners"]["planner"]["extra"]=1'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
+printf '%s\n' "$out" | grep -qF "unknown key: bogus" && printf '%s\n' "$out" | grep -qF "unknown key: runners.planner.extra" && [ "$rc" = 2 ] || fail "o1: unknown keys must warn on stderr and continue (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runtime"]="container"'; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF container_allowed && ! printf '%s\n' "$out" | grep -qF "later slice" || fail "o1: container without flag must name container_allowed, not 'later slice' (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runtime"]="container"; c["container_allowed"]="2026-11-29 nikos"'
@@ -220,6 +229,24 @@ s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5
   while { ! gone "$child" || ! gone "$lead"; } && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
   gone "$child" && gone "$lead" || { kill -9 "$child" "$lead" 2>/dev/null; fail "o3: SIG$sig left the agent alive (leader $lead, child $child)"; }
 done
+# a SIGTERM landing once the child exists, before Popen() returns, must still kill the agent (one-bytecode window after the fork stays, see run_role)
+rm -f "$D/report.md.child"; rc=0
+(cd "$O"; python3 -c '
+import os, signal, subprocess, sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+s._term_to_exit()
+class Racy(subprocess.Popen):
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        os.kill(os.getpid(), signal.SIGTERM)  # lands once the child exists, before Popen() returns
+subprocess.Popen = Racy
+d = Path(sys.argv[1])
+s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3r", d / "state"), grace_s=0.5)
+' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1) || rc=$?
+sleep 0.5; child=$(cat "$D/report.md.child" 2>/dev/null || true)
+[ "$rc" = 143 ] && { [ -z "$child" ] || gone "$child"; } || { [ -z "$child" ] || kill -9 "$child" 2>/dev/null; fail "o3: SIGTERM after Popen left the agent alive (rc=$rc, child=$child)"; }
 # a runner that cannot start is journaled as dispatch_failed and the error propagates
 rc=0; (cd "$O" && python3 -c '
 import sys
@@ -300,6 +327,7 @@ esc4 donewrite "trust path" donewrite.sh
 esc4 reqwrite "trust path" reqwrite.sh
 esc4 taskswrite "trust path" taskswrite.sh
 esc4 badbytes "internal error" badbytes.sh
+printf '%s\n' "$esc" | grep -q "internal error: UnicodeDecodeError: " || fail "o4: internal error must read 'Type: message', not a repr: $esc"
 printf '%s\n' "$jr" | grep -q '"event": "escalated"' || fail "o4: badbytes must journal the escalation: $jr"
 esc4 vague "vague acceptance" edit.sh empty-report.sh
 # fsmonitor is code from the repository's config: none of the orchestrator's own git calls (up to the gates) may run it
@@ -394,6 +422,12 @@ fx "$S/coll" 'test -f edited.txt'; git init -q --bare "$S/coll.git"; cfg5 gen.sh
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "not made by specter" && [ -z "$(rem "$S/coll")" ] || fail "o5: coll wanted exit 1 'not made by specter' and no push (rc=$rc): $out"
 fx "$S/urlc" 'test -f edited.txt'; git -C "$S/urlc" remote add origin "$S/urlc.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/urlc"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlc.git" ] || fail "o5: urlc wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
+fx "$S/urlf" 'test -f edited.txt'; git -C "$S/urlf" remote add origin "file://$S/urlf.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/urlf"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlf.git" ] || fail "o5: urlf wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
+fx "$S/pushu" 'test -f edited.txt'; git -C "$S/pushu" remote add origin "$S/elsewhere.git"; git -C "$S/pushu" config remote.origin.pushurl "$S/pushu.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/pushu"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.pushurl" && [ ! -e "$S/pushu.git" ] || fail "o5: pushu wanted exit 1 naming remote.origin.pushurl and no remote made (rc=$rc): $out"
+fx "$S/ins" 'test -f edited.txt'; git -C "$S/ins" config "url.$S/elsewhere.git.pushInsteadOf" "$S/ins.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/ins"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "pushinsteadof" && [ ! -e "$S/ins.git" ] || fail "o5: ins wanted exit 1 naming pushinsteadof and no remote made (rc=$rc): $out"
 fx "$S/hook" 'test -f edited.txt'; git init -q --bare "$S/hook.git"; printf '%s\n' "$MARK" > "$S/hook.git/description"
 printf '#!/bin/sh\ntouch "$HOME/hook-ran-receive"\n' > "$S/hook.git/hooks/post-receive"; chmod +x "$S/hook.git/hooks/post-receive"
 git -C "$S/hook" config push.followTags true; git -C "$S/hook" -c user.name=t -c user.email=t@t tag -a v1 -m v1; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/hook"

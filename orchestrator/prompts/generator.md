@@ -7,7 +7,7 @@ You implement ONE task. Rules for this run, which override anything above that s
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
 - You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you their output next round. Always write the report, also when blocked, saying what blocked you.
 - Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json`, agent instruction files (`AGENTS.md`,
-  `CLAUDE.md`, ...), `orchestrator/`, the pass list `done.md`, `requirements.md` or `tasks.md`. Don't tick `tasks.md`: the batch tick PR does (O3).
+  `CLAUDE.md`, ...), `orchestrator/`, the pass list `done.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: the batch tick PR does (O3).
 - Do only what the task says. Where the spec is silent, record an open question in your report and stop.
 
 Task:
