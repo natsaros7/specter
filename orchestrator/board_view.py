@@ -385,13 +385,14 @@ def render(b):
     runs = ([r for r in b["runs"] if r["live"]] + [r for r in b["runs"] if not r["live"]])[:MAX_RUNS]
     hidden = len(b["runs"]) - len(runs)
     today = f'Today: {len(b["runs_today"])} · {money(b["cost_today"])}'
-    rail = ('<nav class="rail" aria-label="Runs"><div class="rail-head"><h2>Runs</h2>'
+    rail = (f'<nav class="rail" aria-label="Runs">{b.get("queue_rail", "")}<div class="rail-head"><h2>Runs</h2>'
             f'<span>{esc(today)}</span></div><ul>{"".join(rail_item(r, i == 0) for i, r in enumerate(runs))}</ul>'
             + (f'<p class="more">{hidden} older runs not shown</p>' if hidden > 0 else "")
             + ("" if runs else '<p class="more">No runs yet.</p>') + "</nav>")
     empty = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
              '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
-    canvas = "".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or empty
+    queue = b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
+    canvas = ("".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or ("" if queue else empty)) + queue
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
             "Models come from the current config.json, not the one a past run used.")
     csp = f"default-src 'none'; style-src 'unsafe-inline'; script-src {CSP_HASHES}"
@@ -399,7 +400,7 @@ def render(b):
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
             f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
             + ('<meta http-equiv="refresh" content="5">' if live else "")
-            + f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}</style>"
+            + f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}{b.get('queue_css', '')}</style>"
             f'<script>{HEAD_JS}</script></head><body>{ICONS}{topbar(b)}<div class="layout">{rail}'
             f'<main>{canvas}{waiting(b)}<p class="more">{note}</p></main></div>'
             '<aside id="panel" class="panel" aria-hidden="true" aria-labelledby="panel-title"><div class="panel-head">'
