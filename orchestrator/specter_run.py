@@ -30,10 +30,17 @@ def die(key, reason):
     sys.exit(2)
 
 
+def warn_unknown(obj, known, prefix=""):
+    for k in obj:
+        if k not in known:
+            print(f"config: warning: unknown key: {prefix}{k} (ignored)", file=sys.stderr)
+
+
 def _runner(runners, role):
     r = runners.get(role) if isinstance(runners, dict) else None
     if not isinstance(r, dict):
         die(f"runners.{role}", "missing")
+    warn_unknown(r, ("cmd", "model", "report", "env_pass"), f"runners.{role}.")
     cmd = r.get("cmd")
     if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
         die(f"runners.{role}.cmd", "must be a non-empty list of strings")
@@ -57,6 +64,7 @@ def load_config(path):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image"))
     runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
     if runners["reviewer"]["model"] == runners["generator"]["model"]:
         die("runners.reviewer.model", "must differ from runners.generator.model")
@@ -66,7 +74,10 @@ def load_config(path):
     runtime = raw.get("runtime", "host")
     if runtime not in ("host", "container"):
         die("runtime", "must be host or container")
-    allowed = raw.get("container_allowed")  # shortcut: validated now, unused until the container slice, wire it there
+    allowed = raw.get("container_allowed")
+    if allowed is not None and not (isinstance(allowed, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2} \S.*", allowed)):
+        die("container_allowed", 'must be a string "<YYYY-MM-DD> <who>"')
+    # shortcut: validated now, unused until the container slice, wire it there
     if runtime == "container":
         if not allowed:
             die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
@@ -115,12 +126,15 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10):
     env = {k: os.environ[k] for k in ENV_ALLOW + tuple(runner.get("env_pass", [])) if k in os.environ}
     env.update(PYTHONDONTWRITEBYTECODE="1", TMPDIR=tmp)
     report = Path(report)
-    t0, timed_out, pgid = time.monotonic(), False, None
+    t0, timed_out, proc = time.monotonic(), False, subprocess.Popen.__new__(subprocess.Popen)
+    pgid = None  # proc is bound before __init__ spawns, so a signal landing mid-spawn still finds the pid
     try:
         try:
             with open(prompt) as pin, open(f"{report}.stdout", "w") as out, open(f"{report}.stderr", "w") as err:
-                proc = subprocess.Popen(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
-                pgid = proc.pid  # session leader: pgid == pid
+                try:
+                    proc.__init__(runner["cmd"], stdin=pin, stdout=out, stderr=err, cwd=cwd, env=env, start_new_session=True)
+                finally:
+                    pgid = getattr(proc, "pid", None) if getattr(proc, "returncode", 0) is None else None  # session leader: pgid == pid; a failed exec is already reaped
                 journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s)
                 try:
                     proc.wait(timeout=timeout_s)

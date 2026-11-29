@@ -10,6 +10,7 @@ your report. Rules for this run, which override anything above that says otherwi
 - Output the verdict table with exactly this header, then one row per finding, severity `blocker` or `advisory`:
   `| Severity | Location | Evidence | Trigger | Consequence | Fix |` (a separator row `|---|---|---|---|---|---|` follows it).
   A blocker needs Location (`path:line`), Evidence (a quote), Trigger, Consequence and Fix. No findings: the header only.
+- Ticks, Status and the Resume block belong to the orchestrator (O3); never a blocker.
 - Also write the line `- complexity: trivial` or `- complexity: non-trivial` in your report.
 
 Task:
