@@ -295,6 +295,12 @@ $esc"
 esc4 commit "worker committed" commit.sh
 esc4 escape "outside" escape.sh
 esc4 trust "trust path" trust.sh
+esc4 orchwrite "trust path" orchwrite.sh
+esc4 donewrite "trust path" donewrite.sh
+esc4 reqwrite "trust path" reqwrite.sh
+esc4 taskswrite "trust path" taskswrite.sh
+esc4 badbytes "internal error" badbytes.sh
+printf '%s\n' "$jr" | grep -q '"event": "escalated"' || fail "o4: badbytes must journal the escalation: $jr"
 esc4 vague "vague acceptance" edit.sh empty-report.sh
 # fsmonitor is code from the repository's config: none of the orchestrator's own git calls (up to the gates) may run it
 fx "$S/fsm" 'exit 0'; git -C "$S/fsm" config core.fsmonitor "echo x >> $HOME/fsmonitor-ran #"; cfg4 edit.sh edit.sh empty-report.sh
@@ -365,6 +371,9 @@ esc5 noreport noreport "without a report"
 esc5 badsev badsev "severity"
 esc5 always blocker "review blockers remain after 2 fix rounds"
 esc5 incomplete incomplete "incomplete review"
+esc5 incomplete2 incomplete2 "incomplete review"
+esc5 quote quote "malformed review"
+esc5 empty empty "verdict table"
 esc5 twotables twotables "malformed review"
 esc5 split split "malformed review"
 esc5 fence fence "malformed review"

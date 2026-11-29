@@ -66,7 +66,7 @@ def load_config(path):
     runtime = raw.get("runtime", "host")
     if runtime not in ("host", "container"):
         die("runtime", "must be host or container")
-    allowed = raw.get("container_allowed")
+    allowed = raw.get("container_allowed")  # shortcut: validated now, unused until the container slice, wire it there
     if runtime == "container":
         if not allowed:
             die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
@@ -74,7 +74,7 @@ def load_config(path):
     md = raw.get("max_dispatches", 7)
     if type(md) is not int or not 1 <= md <= 7:
         die("max_dispatches", "must be an integer from 1 to 7")
-    image = raw.get("gate_image", "python:3.12")
+    image = raw.get("gate_image", "python:3.12")  # shortcut: validated now, unused until the container slice, wire it there
     if not isinstance(image, str) or not image:
         die("gate_image", "must be a non-empty string")
     return {"runtime": runtime, "container_allowed": allowed, "timeout_s": t,

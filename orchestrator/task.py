@@ -22,7 +22,7 @@ class Halt(Exception):
         self.code, self.reason = code, reason
 
 
-GUARD_EXTRA = ["orchestrator/*"]  # on top of tiers.py's GUARDED: the orchestrator is part of the trust layer
+GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
@@ -286,15 +286,15 @@ class TaskRun:
         self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
         patch = self.reports / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
-        text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, patch=str(patch), passlist=self.done)
+        text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch), passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code")
         self.complexity, rows = parse_review(text)
         self.rows = [line for line, _ in rows]
         for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
-            if c[0].lower() == "blocker" and not (c[1] and c[2] and c[5]):
-                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence and Fix: {line[:80]}")
+            if c[0].lower() == "blocker" and not all(c[1:]):
+                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}")
         complete = lambda c: c[0].lower() == "blocker"
         blockers = [line for line, c in rows if complete(c)]
         advisories = [line for line, c in rows if not complete(c)]
@@ -360,7 +360,10 @@ class TaskRun:
             r = _git(self.sandbox.parent, "init", "--bare", "-q", str(remote))
             if r.returncode:
                 raise Halt(1, f"git init failed: {r.stderr.strip()}")
-            (remote / "description").write_text(REMOTE_MARK + "\n")
+            try:
+                (remote / "description").write_text(REMOTE_MARK + "\n")
+            except OSError as e:
+                raise Halt(1, f"cannot mark {remote}: {e}")
         # receive-pack runs the remote's hooks whatever the client's hooksPath says: the flag turns them off there
         refspec = f"refs/heads/{branch}:refs/heads/{branch}"
         for args in (("branch", branch, self.head), ("push", "-q", "--no-follow-tags", "--receive-pack=git -c core.hooksPath=/dev/null receive-pack", str(remote), refspec)):
@@ -418,8 +421,8 @@ def parse_review(text):
         if cells[0].lower() not in ("blocker", "advisory"):
             raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory")
         rows.append((line.strip(), cells))
-    first = lambda l: l.strip().strip("|").split("|")[0].replace("*", "").strip().lower()
-    every = [l for l in lines if l.strip().startswith("|") and first(l) in ("blocker", "advisory")]
+    row = lambda l: re.match(r"^[\s>*+-]*\|(.*)", l)  # a quote or list marker before the pipe does not hide a verdict row
+    every = [l for l in lines if row(l) and row(l).group(1).split("|")[0].replace("*", "").strip().lower() in ("blocker", "advisory")]
     if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
         raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
@@ -457,7 +460,8 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         run.to_green()
         run.pr()
         run.push()
-    except Halt as h:
+    except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
+        h = e if isinstance(e, Halt) else Halt(1, f"internal error: {e!r}")
         journal.write("stopped" if h.code == 3 else "escalated", reason=h.reason, round=run.round)
         if h.code == 3:
             _cleanup(sandbox, run.work)
@@ -466,8 +470,12 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         run.work.mkdir(parents=True, exist_ok=True)
         lines = [f"# Escalation: {feature} task {n}", "", f"- reason: {h.reason}", f"- round: {run.round}",
                  f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"worktree: {run.task_wt}",
-                 f"base worktree: {run.base_wt}", f"reports: {run.reports}", f"pr text: {run.runs / 'pr.md'}", "", "## Gate outputs", ""]
-        (run.work / "escalation.md").write_text("\n".join(lines + [f"- {p}" for p in run.outputs] + [""]))
+                 f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
+        if (run.runs / "pr.md").exists():
+            lines.append(f"pr text: {run.runs / 'pr.md'}")
+        if run.outputs:
+            lines += ["", "## Gate outputs", ""] + [f"- {p}" for p in run.outputs]
+        (run.work / "escalation.md").write_text("\n".join(lines + [""]))
         print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
         return 1
     shutil.copy(journal.path, run.runs / "journal.jsonl")  # pr.md and advisories.md are already in runs/<id>/, outside the worktrees
