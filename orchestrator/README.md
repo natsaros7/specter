@@ -33,8 +33,8 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
 `python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals (and each escalated
 run's `escalation.md`): **Now** (the unfinished run as a step pipeline with elapsed time and cost), **Waiting on you**
 (escalations; open PRs when `~/.specter-run/prs.json` exists, the output of `gh pr list --json number,title,url,author`, which
-you refresh yourself: the board never runs `gh` or uses the network) and **Runs**. `Journal.write` rewrites it at most once a
-second (always on a run's last event); a failure there is swallowed. The page refreshes itself every 5 seconds while a run is
+you refresh yourself: the board never runs `gh` or uses the network) and **Runs**. `Journal.write` rewrites it after every event (and
+escalation does once `escalation.md` exists); a failure there is swallowed. The page refreshes itself every 5 seconds while a run is
 unfinished; a run with no final event for 4 hours reads as stale. Journal text is HTML-escaped.
 
 Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.

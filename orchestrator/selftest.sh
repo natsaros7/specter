@@ -516,7 +516,30 @@ printf '%s\n' "$page" | grep -qF '&lt;script&gt;alert(1)' && ! printf '%s\n' "$p
 printf '%s\n' "$page" | grep -qF 'http-equiv="refresh"' && fail "o6: no refresh once every run is finished"
 printf '{"event":"task_start","ts":"%s","feature":"g","n":2}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$J6/20261129T110000-2.jsonl"
 b6 | grep -qF 'http-equiv="refresh"' || fail "o6: refresh while a run is unfinished"
-rm -rf "$H6"
+# round 1: Journal.write drives the board; real escalation.md; garbage state; hostile prs.json
+HB="$TMP/o6b"; JB="$HB/.specter-run"; mkdir -p "$HB"
+jw() { HOME="$HB" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import specter_run as s
+j = s.Journal("20261129T120000-9", sys.argv[2]); exec(sys.argv[3])' "$O" "$JB" "$1"; }
+jw 'j.write("task_start", feature="f", n=1, work="/nope"); j.write("dispatch", role="planner"); j.write("dispatched", role="planner", rc=0, report_exists=True); j.write("dispatch_failed", role="generator", reason="x")'
+pb=$(cat "$JB/board.html" 2>/dev/null || true)
+printf '%s\n' "$pb" | grep -qF '<li class="ok">Architect</li>' || fail "o6: Journal.write must render the board with a done Architect chip (no counter): $pb"
+printf '%s\n' "$pb" | grep -qF '<li class="bad">' || fail "o6: a dispatch_failed chip must be bad"
+printf '%s\n' "$pb" | grep -q 'as of [0-9:]*' || fail "o6: the Now panel must say 'as of HH:MM:SS'"
+# garbage: a non-string work, and a board.html that cannot be replaced: the run's write must not raise
+printf '{"event":"task_start","feature":"g","n":1,"work":123}\n{"event":"escalated","reason":"r","ts":"2026-11-29T10:00:00Z"}\n' > "$JB/journal/20261129T130000-1.jsonl"
+HOME="$HB" python3 "$O/specter_run.py" board >/dev/null || fail "o6: a non-string work crashed the board"
+rm -f "$JB/board.html"; mkdir "$JB/board.html"
+jw 'j.write("gate", rc=0, round=0)' || fail "o6: Journal.write must swallow a board failure"
+[ -z "$(ls "$JB" | grep tmp || true)" ] || fail "o6: a failed board write left a tmp file"
+rmdir "$JB/board.html"
+# hostile prs.json: a javascript: url and a quote stay inert
+printf '[{"number":1,"title":"a\\"b<x>","url":"javascript:alert(1)","author":{"login":"u"}}]\n' > "$JB/prs.json"
+pb=$(HOME="$HB" python3 "$O/specter_run.py" board >/dev/null && cat "$JB/board.html")
+printf '%s\n' "$pb" | grep -qF 'a&quot;b&lt;x&gt;' && ! printf '%s\n' "$pb" | grep -qi 'href="javascript' || fail "o6: prs.json must come out inert: $pb"
+# a real escalation: the board lists it with its reason, though escalation.md is written after the journal line
+fx "$TMP/o6/red" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$TMP/o6/red"
+[ "$rc" = 1 ] && grep -qF 'Escalations' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" || fail "o6: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
+rm -rf "$H6" "$HB"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"

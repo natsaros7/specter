@@ -50,9 +50,14 @@ def summarize(run_id, ev, now):
             committed = True
         elif k == "dispatch":
             label = "Pass list" if role == "reviewer" and not committed else "Inspector" if role == "reviewer" else \
-                    f"{'Architect' if role == 'planner' else 'Builder'} {built}"
-            built += role != "reviewer"
+                    "Architect" if role == "planner" else f"Builder {built}"
+            built += role == "generator"
             steps.append([label, "cur"])
+        elif k == "dispatch_failed":
+            if steps and steps[-1][1] == "cur":
+                steps[-1][1] = "bad"
+            else:
+                steps.append([f"{role} failed", "bad"])
         elif k == "dispatched" and steps and steps[-1][1] == "cur":
             steps[-1][1] = "ok" if e.get("rc") == 0 and e.get("report_exists") else "bad"
         elif k == "gate":
@@ -65,7 +70,7 @@ def summarize(run_id, ev, now):
     return {"id": run_id, "feature": first.get("feature", "?"), "n": first.get("n", "?"), "outcome": outcome,
             "live": last is None and not stale, "dispatches": sum(e.get("event") == "dispatch" for e in ev), "rounds": rounds,
             "cost": cost, "wall": (now if last is None and not stale else t_end) - (ts[0] if ts else now), "steps": steps,
-            "work": first.get("work"), "reason": last.get("reason") if last and last["event"] != "pushed" else None}
+            "work": first["work"] if isinstance(first.get("work"), str) else None, "reason": last.get("reason") if last and last["event"] != "pushed" else None}
 
 
 def _dur(s):
@@ -89,7 +94,8 @@ def _prs(state):
         url = str(p.get("url", ""))
         who = p.get("author", {}).get("login", "") if isinstance(p.get("author"), dict) else ""
         title = f"#{esc(p.get('number', '?'))} {esc(p.get('title', ''))}"
-        rows.append(f"<li>{f'<a href=\"{esc(url)}\">{title}</a>' if url.startswith(('https://', 'http://')) else title} <small>{esc(who)}</small></li>")
+        link = f'<a href="{esc(url)}">{title}</a>' if url.startswith(("https://", "http://")) else title
+        rows.append(f"<li>{link} <small>{esc(who)}</small></li>")
     return "<h3>Open PRs</h3><ul>" + "".join(rows) + "</ul>" if rows else ""
 
 
@@ -116,7 +122,7 @@ def render(state_dir, now=None):
     if live:
         cur = live["steps"][-1][0] if live["steps"] else "starting"
         h.append(f'<b>{esc(live["feature"])} task {esc(live["n"])}</b> <small>{esc(live["id"])}</small>'
-                 f'<ul class="pipe">{_chips(live["steps"])}</ul>elapsed {_dur(live["wall"])}, cost ${live["cost"]:.2f}, now: {esc(cur)}')
+                 f'<ul class="pipe">{_chips(live["steps"])}</ul>elapsed {_dur(live["wall"])} (as of {time.strftime("%H:%M:%S", time.localtime(now))}), cost ${live["cost"]:.2f}, now: {esc(cur)}')
     else:
         h.append('<span class="mut">idle</span>')
     h.append("</section><h2>Waiting on you</h2><section>")
@@ -134,18 +140,11 @@ def render(state_dir, now=None):
 
 
 def write(state_dir):
-    out = Path(state_dir) / "board.html"
-    tmp = out.with_name(f"board.html.{os.getpid()}.tmp")
-    tmp.write_text(render(state_dir))
-    os.replace(tmp, out)
-
-
-_last = 0.0
-
-
-def write_throttled(state_dir, final=False):
-    """For Journal.write: at most once a second, except the run's last event."""
-    global _last
-    if final or time.monotonic() - _last >= 1:
-        _last = time.monotonic()
-        write(state_dir)
+    state = Path(state_dir)
+    state.mkdir(parents=True, exist_ok=True)
+    out, tmp = state / "board.html", state / f"board.html.{os.getpid()}.tmp"
+    try:
+        tmp.write_text(render(state))
+        os.replace(tmp, out)
+    finally:
+        tmp.unlink(missing_ok=True)
