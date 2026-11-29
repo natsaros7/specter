@@ -1,6 +1,6 @@
 # v090 Orchestrator (stage 5) — Design
 
-Decisions accepted 2026-11-29 (rows 9 to 16). Slice 1 is next; nothing else is built. Working name: `specter-run`.
+Decisions accepted 2026-11-29 (rows 9 to 17). Slice 1 is next; nothing else is built. Working name: `specter-run`.
 
 ## Recommendation in short
 
@@ -59,7 +59,6 @@ review loop defines, and the gate verdict comes from `gates.py`.
 |---|---|---|
 | `cmd` | the agent's headless mode (`claude -p …`, `codex exec …`), as a list, never through a shell | starting the role |
 | `model` | a full model id, never an alias (model-routing rule 5) | the `### Review` block and the reviewer check |
-| `family` | defaults to the first `-` token of `model`, as `ready.py` reads it | recorded for the report; the refusal is on an equal `model` id, and a different family is preferred, not required |
 | `report` | how the runner returns: the file the prompt names | reading the result |
 
 The exact headless flags of each CLI (non-interactive mode, permission settings, how a run reports tokens) are UNKNOWN
@@ -255,7 +254,7 @@ comments (checked by author). This is research guardrail E8 applied to the orche
 | Agents at once | 1 in slice 1, at most 3 later | parallel.md; scanners on the corporate laptop slow every process |
 | Gate containers at once (when the policy flag is on) | 1, `--memory 2g` | as `tests/gates.sh --docker` |
 | Wall clock per dispatch | 45 minutes | a stuck agent must not hold a slot for hours |
-| Dispatches per task | 6 (generator, its retry, the planner, up to 3 reviews) | the fix-round cap, plus a review after each round |
+| Dispatches per task | 7 (pass list, generator, its retry, the planner, up to 3 reviews) | the fix-round cap, plus a review after each round (2026-11-29: the pass-list dispatch is counted) |
 | Dispatches and tokens per run | set per run; tokens only where the runner reports them | budget; a runner that reports nothing counts dispatches only |
 | Processes | one child per agent, tracked by PID | the stray-process lessons |
 
@@ -333,10 +332,11 @@ own step does, after the kit's scripts say yes).
 | 14 | O6 trigger (2026-11-29) | (a) the maintainer starts it by hand; a local scheduled run comes later, once trusted. No CI trigger | As recommended |
 | 15 | O7 thresholds (2026-11-29) | The stage-table numbers as written. Approved by the maintainer; revisit after the first R1 report | As recommended |
 | 16 | O8 order (2026-11-29) | (a) baseline first. E2 and E6 ran 2026-11-29 (docs/evals/2026-11-29-acme.md) | As recommended |
+| 17 | Incomplete blocker (2026-11-29) | A complete blocker has all five cells (Location, Evidence, Trigger, Consequence, Fix) non-empty. A blocker row with any cell empty escalates as an incomplete review; it is never demoted to an advisory. A verdict row hidden behind a quote or list marker is a malformed review | Fail closed, as `ready.py` does |
 
 ## Decisions (answered 2026-11-29)
 
-Answered 2026-11-29: see Decisions rows 9 to 16.
+Answered 2026-11-29: see Decisions rows 9 to 17.
 
 | # | Question | Options | Recommended |
 |---|---|---|---|
