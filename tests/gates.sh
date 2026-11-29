@@ -1,13 +1,13 @@
 #!/bin/sh
-# Runs G1-G4 (AGENTS.md) and prints "G<n> rc=<rc>". Exit: the first non-zero rc.
+# Runs G1-G4 and G6 (AGENTS.md) and prints "G<n> rc=<rc>". Exit: the first non-zero rc.
 # usage: sh tests/gates.sh [--docker] [--only G<n>]
 set -u
 only=; docker=0
 while [ $# -gt 0 ]; do
   case $1 in
     --docker) docker=1 ;;
-    --only) shift; only=${1:?--only needs G1..G4}
-      case $only in G1|G2|G3|G4) ;; *) echo "gates: unknown gate '$only' (G1..G4)" >&2; exit 2;; esac ;;
+    --only) shift; only=${1:?--only needs G1..G4 or G6}
+      case $only in G1|G2|G3|G4|G6) ;; *) echo "gates: unknown gate '$only' (G1..G4, G6)" >&2; exit 2;; esac ;;
     *) echo "usage: sh tests/gates.sh [--docker] [--only G<n>]" >&2; exit 2 ;;
   esac
   shift
@@ -27,7 +27,7 @@ if [ "$docker" = 1 ]; then
   # Only tracked and unignored files go in (a stray __pycache__ must not reach G3). The list is made on the host because a
   # worktree's .git file points outside the mount; -z keeps odd names whole, --ignore-failed-read skips a tracked file
   # deleted in the work tree. .git stays out: no gate reads it in the container (BASE_VERSION is passed in).
-  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -v "$here":/src:ro python:3.12 sh -c \
+  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -v "$here":/src:ro python:3.12 sh -c \
     '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
      mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh ${only:+--only "$only"}
   exit $?
@@ -42,12 +42,16 @@ gate() { # id command
   echo "$1 rc=$rc"
   [ "$first" != 0 ] || first=$rc
 }
-gate G1 'sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n .githooks/pre-push'
+gate G1 'sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n .githooks/pre-push && sh -n orchestrator/selftest.sh'
 gate G2 'python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
 gate G4 'python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
+gate G6 'sh orchestrator/selftest.sh'
 # A partial selftest is not a green G3: say so and fail overall.
 if [ -n "${SELFTEST_ONLY:-}" ] && { [ -z "$only" ] || [ "$only" = G3 ]; }; then
   echo "G3 PARTIAL (SELFTEST_ONLY=$SELFTEST_ONLY)"; [ "$first" != 0 ] || first=1
+fi
+if [ -n "${ORCH_SELFTEST_ONLY:-}" ] && { [ -z "$only" ] || [ "$only" = G6 ]; }; then
+  echo "G6 PARTIAL (ORCH_SELFTEST_ONLY=$ORCH_SELFTEST_ONLY)"; [ "$first" != 0 ] || first=1
 fi
 exit "$first"

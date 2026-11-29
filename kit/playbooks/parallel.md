@@ -32,12 +32,18 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 3. Run the project's Gates (in a container where scanners slow the host) once on the tip, not per worker. Read each
    gate's `rc`.
 4. Close the issues (`Closes #n` in the commit) and update the `▶ Resume here` block with what landed and what is next.
+5. **Clean up the worktrees.** Once a worker's commit has landed or its task is dropped: `git worktree remove <dir>`,
+   delete the parent folder if it is now empty, then `git worktree prune`. Use `-f -f` only after checking nothing in it
+   is worth keeping (`git status`, unpushed commits). Keep a worktree only while a human still needs it, such as an
+   escalated task's evidence, and say so on the board.
 
 ## Stopping
 
 - At the end of each batch and at session start, list running processes from earlier work (leftover selftests, polling
   loops, agents from another session) and stop them.
 - Kill by PID, never by a pattern: a pattern your own command contains matches that command too.
+- At the end of a session, `git worktree list` shows only worktrees still in use, and no empty `*-wt*` or `worktrees/`
+  folder is left behind.
 
 ## Changing this file
 

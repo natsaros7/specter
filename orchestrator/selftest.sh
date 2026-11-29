@@ -1,0 +1,408 @@
+#!/bin/sh
+# Orchestrator selftest (G6): config validation, journal, stop file, plan. Leaves the tree untouched.
+# ORCH_SELFTEST_ONLY="o1 o2" runs just those sections; a run that executes none fails.
+set -eu
+O=$(cd "$(dirname "$0")" && pwd)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/home"; export HOME="$TMP/home" PYTHONDONTWRITEBYTECODE=1
+fail() { echo "FAIL: $*"; exit 1; }
+ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0
+sect() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac; ran=$((ran + 1)); echo "$1. $2"; }
+run() { python3 "$O/specter_run.py" "$@"; }
+
+SPEC_KIT="$O/../kit"
+# repo <dir> <status> <tasks.md body> [touches]: a committed sandbox with the kit's linter and one feature "f"
+repo() {
+  mkdir -p "$1/.specs/kit" "$1/.specs/features/f"
+  cp -R "$SPEC_KIT/scripts" "$1/.specs/kit/scripts"; rm -rf "$1/.specs/kit/scripts/__pycache__"
+  printf '{}\n' > "$1/.specs/spec-kit.json"
+  printf '# F-1 Feature\n\nStatus: %s\n\n## Requirements\n\n- [REQ-F-01] it works\n' "$2" > "$1/.specs/features/f/requirements.md"
+  printf '# F-1 Feature — Design\n\n## Approach ([REQ-F-01])\n\n%s\n' "${4:-}" > "$1/.specs/features/f/design.md"
+  printf '# F-1 — Tasks\n\n%s\n' "$3" > "$1/.specs/features/f/tasks.md"
+  git -C "$1" init -q; git -C "$1" add -A
+  git -C "$1" -c user.name=t -c user.email=t@t commit -q -m fixture
+}
+
+C="$TMP/config.json"
+cat > "$C" <<'JSON'
+{"runtime": "host", "timeout_s": 2700,
+ "runners": {"planner": {"cmd": ["claude", "-p"], "model": "claude-opus-5-5", "report": "file"},
+             "generator": {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "report": "file"},
+             "reviewer": {"cmd": ["claude", "-p"], "model": "claude-opus-5-5", "report": "file"}}}
+JSON
+
+if sect o1 "config, journal, stop file"; then
+mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
+# bad <key> <python edit>: the edited good config must exit 2 naming <key>
+bad() {
+  cp "$C" "$C.good"; mk "$2"; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
+  [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: $1" || fail "o1: '$2' wanted exit 2 with 'config: $1' (rc=$rc): $out"
+}
+rc=0; out=$(run --config "$TMP/none.json" plan f 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^config: " || fail "o1: missing file (rc=$rc): $out"
+printf '{nope' > "$TMP/bad.json"; rc=0; out=$(run --config "$TMP/bad.json" plan f 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^config: " || fail "o1: bad JSON (rc=$rc): $out"
+bad runners.reviewer 'del c["runners"]["reviewer"]'
+bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]=[]'
+bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]="claude -p"'
+bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]=["claude", 1]'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]="API_KEY"'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=["lower"]'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=["A B"]'
+bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=[1]'
+bad runners.planner.model 'c["runners"]["planner"]["model"]="opus"'
+bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-5"'
+bad runners.reviewer.model 'c["runners"]["reviewer"]["model"]=c["runners"]["generator"]["model"]'
+bad timeout_s 'c["timeout_s"]=59'
+bad timeout_s 'c["timeout_s"]=14401'
+bad timeout_s 'c["timeout_s"]="900"'
+bad timeout_s 'c["timeout_s"]=True'
+bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-5-5\n"'
+bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-\u06645-5"'
+bad max_dispatches 'c["max_dispatches"]=0'
+bad max_dispatches 'c["max_dispatches"]=8'
+bad max_dispatches 'c["max_dispatches"]=True'
+bad max_dispatches 'c["max_dispatches"]="6"'
+bad gate_image 'c["gate_image"]=""'
+bad gate_image 'c["gate_image"]=3'
+bad runtime 'c["runtime"]="vm"'
+bad runtime 'c["runtime"]="container"'
+cp "$C" "$C.good"; mk 'c["runtime"]="container"'; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF container_allowed && ! printf '%s\n' "$out" | grep -qF "later slice" || fail "o1: container without flag must name container_allowed, not 'later slice' (rc=$rc): $out"
+cp "$C" "$C.good"; mk 'c["runtime"]="container"; c["container_allowed"]="2026-11-29 nikos"'
+rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "container runtime arrives in a later slice" || fail "o1: container allowed (rc=$rc): $out"
+# a good config passes validation and reaches task, which refuses a sandbox that is not a git repo (exit 2)
+rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "sandbox" || fail "o1: good config, bad sandbox (rc=$rc): $out"
+run --help | grep -q "plan" || fail "o1: --help"
+# journal: one parseable JSON line per write, with event and ts; stop file flips stop_requested
+(cd "$O" && python3 -c '
+import json, sys
+from pathlib import Path
+import specter_run as s
+root = Path(sys.argv[1]); j = s.Journal("r1", root); j.write("start", feature="f"); j.write("end", n=2, ts="x")
+lines = (root / "journal" / "r1.jsonl").read_text().splitlines()
+assert len(lines) == 2, lines
+a, b = map(json.loads, lines)
+assert a["event"] == "start" and a["feature"] == "f" and a["ts"].endswith("Z"), a
+assert b["event"] == "end" and b["n"] == 2 and b["ts"].endswith("Z"), b
+assert not s.stop_requested(root)
+(root / "STOP").write_text("")
+assert s.stop_requested(root)
+' "$TMP/state") || fail "o1: journal or stop file"
+fi
+if sect o2 "plan: preconditions and ready set"; then
+# plan_in <dir>: sets rc and out
+plan_in() { rc=0; out=$(cd "$1" && run --config "$C" plan f 2>&1) || rc=$?; }
+GOOD='- [x] 1 first — [REQ-F-01]
+- [ ] 2 second · after: 1 — [REQ-F-01]
+- [ ] 3 third · after: 2 — [REQ-F-01]'
+R="$TMP/r"
+DESIGN='### Task 1: first
+
+- **Touches:** `z.py`
+
+### Task 2: second
+
+- **Touches:** `a.py`,
+  `b.py` (wrapped)
+- **Fix:** x
+
+### Task 3: third
+
+- **Fix:** nothing declared'
+repo "$R/ok" "In progress" "$GOOD" "$DESIGN"
+before=$(cd "$R/ok" && git status --porcelain; find . -path ./.git -prune -o -type f -print | sort | xargs cksum)
+plan_in "$R/ok"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "ready: 2" && ! printf '%s\n' "$out" | grep -qE "ready:.*[13]" \
+  && printf '%s\n' "$out" | grep -qF 'task 2: touches: `a.py`, `b.py` (wrapped)' && ! printf '%s\n' "$out" | grep -qF z.py || fail "o2: good spec wanted exit 0, ready [2], touches (rc=$rc): $out"
+after=$(cd "$R/ok" && git status --porcelain; find . -path ./.git -prune -o -type f -print | sort | xargs cksum)
+[ "$before" = "$after" ] || fail "o2: plan changed the repo tree"
+[ -z "$(ls -A "$HOME/.specter-run/work" 2>/dev/null)" ] || fail "o2: leftover work dir: $(ls "$HOME/.specter-run/work")"
+[ ! -e "$HOME/.specter-run/journal" ] || fail "o2: plan wrote a journal"
+[ -z "$(git -C "$R/ok" worktree list | sed 1d)" ] || fail "o2: leftover git worktree"
+repo "$R/nt" "In progress" "$GOOD"
+plan_in "$R/nt"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "touches: none declared (runs alone)" || fail "o2: no touches (rc=$rc): $out"
+repo "$R/prop" "Proposed" "$GOOD"; plan_in "$R/prop"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "Status" || fail "o2: Proposed wanted exit 1 naming Status (rc=$rc): $out"
+repo "$R/dec" "In progress" "$GOOD
+- [ ] 4 DECISION: pick a queue — [REQ-F-01]"; plan_in "$R/dec"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "DECISION" || fail "o2: DECISION wanted exit 1 naming it (rc=$rc): $out"
+repo "$R/lint" "In progress" "- [ ] 1 first — [REQ-NOPE-99]"; plan_in "$R/lint"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "spec_lint" || fail "o2: lint failure wanted exit 1 naming spec_lint (rc=$rc): $out"
+repo "$R/bad" "In progress" "- [x] 1 first — [REQ-F-01]
+- [ ] 2 second · after: soon — [REQ-F-01]"; plan_in "$R/bad"
+printf '%s\n' "$out" | grep -qx "ready: none" || fail "o2: unparseable after: must not be ready (rc=$rc): $out"
+# spec_lint dying without a FAIL line (a committed malformed spec-kit.json) still names the cause, not an empty message
+repo "$R/mal" "In progress" "$GOOD"; printf '{nope' > "$R/mal/.specs/spec-kit.json"; git -C "$R/mal" add -A; git -C "$R/mal" -c user.name=t -c user.email=t@t commit -q -m bad; plan_in "$R/mal"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -E "spec_lint exit [0-9]+: .*[^ :]$" | grep -qv "exit [0-9]*: *$" || fail "o2: lint crash wanted a non-empty reason (rc=$rc): $out"
+# lint failure keeps only FAIL lines, no WARN noise
+! printf '%s\n' "$(cd "$R/lint" && run --config "$C" plan f 2>&1)" | grep -q WARN || fail "o2: lint message must keep only FAIL lines"
+# an uncommitted bad tasks.md must not fail plan when HEAD is clean
+repo "$R/dirty" "In progress" "$GOOD"; printf -- '- [ ] 1 x — [REQ-NOPE-99]\n' > "$R/dirty/.specs/features/f/tasks.md"; plan_in "$R/dirty"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx "ready: 2" || fail "o2: plan must judge HEAD, not the working tree (rc=$rc): $out"
+# wrapped task: after: on a continuation line still blocks; DECISION on a continuation line still refuses
+repo "$R/wrap" "In progress" "- [ ] 1 a — [REQ-F-01]
+- [ ] 2 b
+  · after: 1 — [REQ-F-01]"; plan_in "$R/wrap"
+printf '%s\n' "$out" | grep -qx "ready: 1" || fail "o2: wrapped after: must block task 2 (rc=$rc): $out"
+repo "$R/wdec" "In progress" "- [ ] 1 a
+  DECISION: pick one — [REQ-F-01]"; plan_in "$R/wdec"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "DECISION" || fail "o2: DECISION on a continuation line (rc=$rc): $out"
+# implicit order: without after:, a task waits for every lower-numbered open task
+repo "$R/seq" "In progress" "- [x] 1 a — [REQ-F-01]
+- [ ] 2 b — [REQ-F-01]
+- [ ] 3 c — [REQ-F-01]
+- [ ] 4 d — [REQ-F-01]"; plan_in "$R/seq"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx "ready: 2" || fail "o2: implicit order wanted ready [2] (rc=$rc): $out"
+rc=0; out=$(cd "$R/ok" && run --config "$C" plan nope 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "feature" || fail "o2: missing feature (rc=$rc): $out"
+rc=0; out=$(cd "$R/ok" && run --config "$C" plan ../x 2>&1) || rc=$?
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "feature" || fail "o2: bad feature name (rc=$rc): $out"
+fi
+if sect o3 "runners: env, timeout, process groups"; then
+F="$O/fakes"; D="$TMP/o3"; mkdir -p "$D/cwd"; echo "REPORT: $D/report.md" > "$D/prompt"
+# drive <fake> <timeout_s> [env_pass]: runs run_role, prints the result dict as JSON
+drive() {
+  (cd "$O" && SECRET_O3=leak PASS_O3=ok python3 -c '
+import json, sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+fake, t, env_pass, d = sys.argv[1], int(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
+runner = {"cmd": ["sh", fake], "model": "claude-sonnet-5-5", "report": "file"}
+if env_pass: runner["env_pass"] = [env_pass]
+print(json.dumps(s.run_role("generator", runner, d / "prompt", d / "cwd", d / "report.md", t, s.Journal("o3", d / "state"), grace_s=0.5)))
+' "$F/$1" "$2" "${3:-}" "$D")
+}
+gone() { ! kill -0 "$1" 2>/dev/null; }
+jget() { printf '%s' "$1" | python3 -c 'import json,sys; print(json.load(sys.stdin)[sys.argv[1]])' "$2"; }
+res=$(drive edit.sh 5 PASS_O3) || fail "o3: edit.sh"
+[ "$(jget "$res" rc)" = 0 ] && [ "$(jget "$res" report_exists)" = True ] && [ "$(jget "$res" timed_out)" = False ] || fail "o3: edit.sh result: $res"
+[ -f "$D/cwd/edited.txt" ] || fail "o3: edit.sh did not run in cwd"
+grep -qx "PASS_O3=ok" "$D/report.md.env" || fail "o3: env_pass var missing in child"
+grep -q "^SECRET_O3=" "$D/report.md.env" && fail "o3: non-allowlisted var leaked into child"
+grep -qx "PYTHONDONTWRITEBYTECODE=1" "$D/report.md.env" || fail "o3: PYTHONDONTWRITEBYTECODE not set"
+grep -q "^TMPDIR=.\+" "$D/report.md.env" || fail "o3: TMPDIR not set"
+tmpd=$(sed -n 's/^TMPDIR=//p' "$D/report.md.env"); [ ! -e "$tmpd" ] || fail "o3: per-dispatch TMPDIR not cleaned"
+grep -q '"event": "dispatch"' "$D/state/journal/o3.jsonl" && grep -q '"pgid"' "$D/state/journal/o3.jsonl" || fail "o3: pgid not journaled"
+rm -f "$D/report.md"
+res=$(drive fail.sh 5) || fail "o3: fail.sh"
+[ "$(jget "$res" rc)" = 1 ] && [ "$(jget "$res" report_exists)" = False ] || fail "o3: fail.sh result: $res"
+grep -q boom "$D/report.md.stderr" || fail "o3: stderr not captured next to report"
+res=$(drive no-report.sh 5) || fail "o3: no-report.sh"
+[ "$(jget "$res" rc)" = 0 ] && [ "$(jget "$res" report_exists)" = False ] || fail "o3: no-report.sh result: $res"
+res=$(drive hang.sh 1) || fail "o3: hang.sh"
+[ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" || fail "o3: hang.sh must time out and be gone (SIGTERM ignored): $res"
+res=$(drive fork-and-hang.sh 2) || fail "o3: fork-and-hang.sh"
+child=$(cat "$D/report.md.child")
+[ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" && gone "$child" || fail "o3: fork-and-hang.sh: parent and child must be gone: $res child=$child"
+# an interrupted or terminated orchestrator must not leave the agent alive in its own session
+for sig in INT TERM; do
+  rm -f "$D/report.md.child" "$D/state/journal/o3.jsonl"
+  (cd "$O"; python3 -c '
+import signal, sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+signal.signal(signal.SIGINT, signal.default_int_handler)  # a backgrounded sh starts python with SIGINT ignored
+s._term_to_exit()
+d = Path(sys.argv[1])
+s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3", d / "state"), grace_s=0.5)
+' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1 & echo $! > "$D/driver.pid")
+  i=0; while { [ ! -s "$D/report.md.child" ] || [ ! -s "$D/state/journal/o3.jsonl" ]; } && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  [ -s "$D/report.md.child" ] || fail "o3: $sig: fork-and-hang never started"
+  child=$(cat "$D/report.md.child"); lead=$(python3 -c 'import json,sys; print(json.loads(open(sys.argv[1]).readline())["pid"])' "$D/state/journal/o3.jsonl")
+  kill -$sig "$(cat "$D/driver.pid")"; i=0
+  while { ! gone "$child" || ! gone "$lead"; } && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+  gone "$child" && gone "$lead" || { kill -9 "$child" "$lead" 2>/dev/null; fail "o3: SIG$sig left the agent alive (leader $lead, child $child)"; }
+done
+# a runner that cannot start is journaled as dispatch_failed and the error propagates
+rc=0; (cd "$O" && python3 -c '
+import sys
+sys.dont_write_bytecode = True
+from pathlib import Path
+import specter_run as s
+d = Path(sys.argv[1])
+s.run_role("generator", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 5, s.Journal("o3f", d / "state"))
+' "$D" >/dev/null 2>&1) || rc=$?
+[ "$rc" != 0 ] && grep -q '"event": "dispatch_failed"' "$D/state/journal/o3f.jsonl" && grep -q '"reason"' "$D/state/journal/o3f.jsonl" || fail "o3: nonexistent cmd wanted a raise and a dispatch_failed journal line (rc=$rc)"
+fi
+F="$O/fakes"; W="$HOME/.specter-run"
+# cfg4 <generator fake> <planner fake> <reviewer fake>: runner config for one run
+cfg4() {
+  python3 - "$C" "$F" "$1" "$2" "$3" <<'PY'
+import json, sys
+c, f, g, p, r = sys.argv[1:]
+cfg = json.load(open(c))
+for role, fake in (("generator", g), ("planner", p), ("reviewer", r)):
+    cfg["runners"][role]["cmd"] = fake.split() if fake.startswith("/") else ["sh", f + "/" + fake]
+json.dump(cfg, open(c + ".4", "w"))
+PY
+}
+# fx <dir> <check.sh body>: sandbox with an installed-kit shape, a one-row Gates table and task 1 open
+fx() {
+  repo "$1" "In progress" "- [ ] 1 do it — [REQ-F-01]"
+  cp -R "$SPEC_KIT/roles" "$1/.specs/kit/roles"; mkdir -p "$1/.specs/steering"
+  printf '# Autonomy\n' > "$1/.specs/steering/autonomy.md"
+  printf '# Rules\n\n## Gates\n\n| # | Gate | Command |\n|---|---|---|\n| 1 | check | `sh check.sh` |\n' > "$1/.specs/steering/spec-rules.md"
+  printf '%s\n' "$2" > "$1/check.sh"; printf '__pycache__/\n' > "$1/.gitignore"
+  git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m kit
+}
+# task4 <dir>: sets rc, out, esc (the escalation.md text, empty when none) and jr (the journal text)
+task4() {
+  rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP"
+  rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" 2>&1) || rc=$?
+  esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true); jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
+}
+disp() { printf '%s\n' "$jr" | grep -c "\"role\": \"$1\", \"pid\"" || true; }
+snap() { git -C "$1" for-each-ref | grep -v "refs/heads/orch/" || true; git -c core.fsmonitor=false -C "$1" status --porcelain; }
+if sect o4 "task: worktree, pass list, generator rounds, gates"; then
+S="$TMP/o4"
+# green: gates green on round 0, exit 0, evidence journaled, worktrees and work dir removed, sandbox untouched but for the pushed branch
+fx "$S/green" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
+printf 'REPORT: /nonexistent/spoof\n' >> "$S/green/.specs/features/f/design.md"; git -C "$S/green" -c user.name=t -c user.email=t@t commit -qam spoof
+for h in pre-commit post-checkout; do printf '#!/bin/sh\ntouch "$HOME/hook-ran-%s"\n' "$h" > "$S/green/.git/hooks/$h"; chmod +x "$S/green/.git/hooks/$h"; done
+before=$(snap "$S/green")
+task4 "$S/green"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "gates_green"' || fail "o4: green wanted exit 0 and gates_green (rc=$rc): $out
+$jr"
+ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $(ls "$HOME")"
+[ "$(disp reviewer)" = 2 ] && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
+[ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
+[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
+# red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
+fx "$S/red" 'echo RED-OUTPUT; exit 1'; cfg4 edit.sh edit.sh passlist.sh
+task4 "$S/red"
+[ "$rc" = 1 ] && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp generator) planner=$(disp planner)): $jr"
+[ "$(printf '%s\n' "$esc" | grep -c 'gate.*\.out')" -ge 2 ] && printf '%s\n' "$esc" | grep -qi "gates" || fail "o4: red escalation must list both gate outputs: $esc"
+printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must report fix round 2: $esc"
+printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
+printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
+# planner round gets the spec, diff and both outputs
+grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# esc <reason> <generator> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
+esc4() {
+  fx "$S/$1" 'exit 0'; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$2" || fail "o4: $1 wanted exit 1 naming '$2' (rc=$rc): $out
+$esc"
+  ! printf '%s\n' "$out$esc" | grep -q "Traceback" || fail "o4: $1 traced back: $out"
+  [ -n "${GATES_RAN:-}" ] || ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o4: $1 ran the gates"
+}
+esc4 commit "worker committed" commit.sh
+esc4 escape "outside" escape.sh
+esc4 trust "trust path" trust.sh
+esc4 orchwrite "trust path" orchwrite.sh
+esc4 donewrite "trust path" donewrite.sh
+esc4 reqwrite "trust path" reqwrite.sh
+esc4 taskswrite "trust path" taskswrite.sh
+esc4 badbytes "internal error" badbytes.sh
+printf '%s\n' "$jr" | grep -q '"event": "escalated"' || fail "o4: badbytes must journal the escalation: $jr"
+esc4 vague "vague acceptance" edit.sh empty-report.sh
+# fsmonitor is code from the repository's config: none of the orchestrator's own git calls (up to the gates) may run it
+fx "$S/fsm" 'exit 0'; git -C "$S/fsm" config core.fsmonitor "echo x >> $HOME/fsmonitor-ran #"; cfg4 edit.sh edit.sh empty-report.sh
+task4 "$S/fsm"; [ ! -e "$HOME/fsmonitor-ran" ] || fail "o4: core.fsmonitor ran in the orchestrator's git calls"
+esc4 nocmd "dispatch failed" "/nonexistent/agent"
+esc4 tag "outside" tag.sh
+esc4 sbwrite "outside" sandboxwrite.sh
+esc4 basewrite "outside" basewrite.sh
+esc4 pyc "outside" pyc.sh
+esc4 rename "trust path" rename.sh
+GATES_RAN=1 esc4 gatetamper "outside" gatetamper.sh
+esc4 basecommit "outside" basecommit.sh
+esc4 baseskip "outside" baseskip.sh
+esc4 redirect "outside" redirect.sh
+[ ! -e "$HOME/tpwned" ] || fail "o4: redirected task .git ran a filter"
+[ ! -e "$HOME/pwned" ] || fail "o4: filter case"
+esc4 filter "outside" filter.sh
+[ ! -e "$HOME/gpwned" ] || fail "o4: global filter case"
+command -v ps >/dev/null || fail "o4: gfilter needs ps"
+fx "$S/gfilter" 'test -f edited.txt'; cfg4 globalfilter.sh edit.sh passlist.sh; task4 "$S/gfilter"
+rm -rf "$HOME/.config/git" "$HOME/.gitconfig"
+[ ! -e "$HOME/gpwned" ] || fail "o4: a global git filter ran in the orchestrator's own git calls (the gates' git may run it by design)"
+[ ! -e "$HOME/pwned" ] || fail "o4: sandbox clean filter ran in the orchestrator's own git add"
+# STOP appearing before the generator: exit 3, no generator dispatch, worktrees removed
+fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"
+[ "$rc" = 3 ] && [ "$(disp generator)" = 0 ] && [ -z "$(git -C "$S/stop" worktree list | sed 1d)" ] || fail "o4: STOP wanted exit 3, no generator, no worktrees (rc=$rc): $out"
+printf '%s\n' "$jr" | grep -q '"event": "stopped"' || fail "o4: STOP not journaled"
+rm -rf "$W"
+fi
+if sect o5 "task: tier, review, readiness, PR text, push"; then
+cfg5() { cfg4 "$1" edit.sh "$2"; }  # <generator fake> <reviewer fake and mode>: the planner is never the point here
+task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
+rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }
+# the reviewer fake takes a mode, so its command starts with a path (cfg4 splits those on spaces)
+S="$TMP/o5"
+fx "$S/clean" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/clean"
+[ "$rc" = 0 ] || fail "o5: clean wanted exit 0 (rc=$rc): $out
+$esc"
+heads=$(printf '%s\n' "$pr" | grep '^### ' | tr '\n' '|')
+[ "$heads" = "### Behaviour|### Where to look|### Gates|### Risk tier|### Review|### Readiness|" ] || fail "o5: pr.md blocks: $heads"
+printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the generator report: $pr"
+printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -q -- "- reviewer: claude-opus-5-5" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
+  && printf '%s\n' "$pr" | grep -q -- "- rules: $(git -C "$S/clean" rev-parse HEAD)" || fail "o5: Review block: $pr"
+printf '%s\n' "$pr" | grep -qF -- "| Severity | Location | Evidence | Trigger | Consequence | Fix |" || fail "o5: verdict table header: $pr"
+printf '%s\n' "$pr" | grep -q -- "- verdict: ready" || fail "o5: readiness verdict: $pr"
+[ "$(rem "$S/clean")" = "refs/heads/orch/f/task-1" ] || fail "o5: bare remote must hold exactly orch/f/task-1: $(rem "$S/clean")"
+[ "$(git --git-dir="$S/clean.git" rev-parse refs/heads/orch/f/task-1)" = "$(git -C "$S/clean" rev-parse orch/f/task-1)" ] || fail "o5: pushed head differs from the branch"
+grep -q "check.sh:1" "$W"/runs/*/advisories.md && [ -s "$W"/runs/*/journal.jsonl ] || fail "o5: advisories.md or journal not kept under runs/"
+[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -C "$S/clean" worktree list | sed 1d)" ] || fail "o5: clean left worktrees or a work dir"
+printf '%s\n' "$jr" | grep -q '"script": "tiers.py"' || fail "o5: tier not journaled"
+# one complete blocker, then a clean table: one fix round, and the generator got the blocker
+fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp generator)" = 2 ] && [ "$(disp reviewer)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 generator and 3 reviewer runs (rc=$rc): $out
+$jr"
+[ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
+[ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
+# esc5 <name> <reviewer mode> <reason> [generator]: exit 1 naming the reason, nothing pushed
+esc5() {
+  fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$3" || fail "o5: $1 wanted exit 1 naming '$3' (rc=$rc): $out
+$esc"
+  [ -z "$(rem "$S/$1")" ] || fail "o5: $1 pushed: $(rem "$S/$1")"
+  ! printf '%s\n' "$out$esc" | grep -q Traceback || fail "o5: $1 traced back: $out"
+}
+esc5 redit edit "reviewer edited code"
+esc5 notable notable "verdict table"
+esc5 noreport noreport "without a report"
+esc5 badsev badsev "severity"
+esc5 always blocker "review blockers remain after 2 fix rounds"
+esc5 incomplete incomplete "incomplete review"
+esc5 incomplete2 incomplete2 "incomplete review"
+esc5 quote quote "malformed review"
+esc5 empty empty "verdict table"
+esc5 twotables twotables "malformed review"
+esc5 split split "malformed review"
+esc5 fence fence "malformed review"
+esc5 pyc pyc "reviewer edited code"
+for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
+esc5 nobeh clean "behaviour" edit.sh
+[ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
+# only bullets of the generator's Behaviour section reach the PR text
+fx "$S/inj" 'test -f edited.txt'; cfg5 genx.sh "/bin/sh $F/rv.sh clean"; task5 "$S/inj"
+[ "$rc" = 0 ] && ! printf '%s\n' "$pr" | grep -q INJECTED && printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: inj wanted exit 0 and no prose line in Behaviour (rc=$rc): $pr"
+# no sort_diff.py at the base: the block says so
+fx "$S/nosort" 'test -f edited.txt'; git -C "$S/nosort" rm -q .specs/kit/scripts/sort_diff.py; git -C "$S/nosort" -c user.name=t -c user.email=t@t commit -qm nosort
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/nosort"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx "sort_diff.py not at base" || fail "o5: nosort wanted exit 0 and the fallback line (rc=$rc): $out"
+# the local remote: never an existing repo specter did not make, never a remote of the sandbox, no receive hooks, no tags
+MARK="specter-run local remote"
+fx "$S/coll" 'test -f edited.txt'; git init -q --bare "$S/coll.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/coll"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "not made by specter" && [ -z "$(rem "$S/coll")" ] || fail "o5: coll wanted exit 1 'not made by specter' and no push (rc=$rc): $out"
+fx "$S/urlc" 'test -f edited.txt'; git -C "$S/urlc" remote add origin "$S/urlc.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/urlc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlc.git" ] || fail "o5: urlc wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
+fx "$S/hook" 'test -f edited.txt'; git init -q --bare "$S/hook.git"; printf '%s\n' "$MARK" > "$S/hook.git/description"
+printf '#!/bin/sh\ntouch "$HOME/hook-ran-receive"\n' > "$S/hook.git/hooks/post-receive"; chmod +x "$S/hook.git/hooks/post-receive"
+git -C "$S/hook" config push.followTags true; git -C "$S/hook" -c user.name=t -c user.email=t@t tag -a v1 -m v1; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/hook"
+[ "$rc" = 0 ] && [ ! -e "$HOME/hook-ran-receive" ] && [ "$(rem "$S/hook")" = "refs/heads/orch/f/task-1" ] || fail "o5: hook wanted exit 0, no receive hook run, only the branch pushed (rc=$rc): $(rem "$S/hook") $out"
+# a gate that dirties the tree makes ready.py say not ready: no push, escalate with the reason
+fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/dirty"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "not ready" && [ -z "$(rem "$S/dirty")" ] && grep -q "### Readiness" "$W"/runs/*/pr.md || fail "o5: dirty wanted exit 1 'not ready', pr.md and no push (rc=$rc): $out
+$esc"
+rm -rf "$W"
+fi
+[ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
+echo "orchestrator selftest: OK"
