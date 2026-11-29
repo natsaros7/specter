@@ -69,12 +69,12 @@ Say these to your agent. With the skill installed, `/spec-first …` (Claude Cod
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a
 planner → generator → reviewer loop: one agent plans, one writes the code and its failing test first, and a
-reviewer in a fresh context, on a different model, checks it against the spec. A fix round is capped at two before a human
+reviewer in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two before a human
 decides.
 
 ### The trust layer
 
-Alongside the loop, three things run offline against your own profile, `.specs/steering/autonomy.md`. A **tier** is
+Alongside the loop, four things run offline against your own profile, `.specs/steering/autonomy.md`. A **tier** is
 a named group of paths (docs, domain code, build files…); each tier says how much human review its changes need:
 `required` (a human approves), `spot` (a human looks after) or `none` (it may merge with no human):
 
@@ -111,7 +111,7 @@ reviewer as separate headless runs, re-runs the gates from a trusted copy, check
 their worktree, and escalates when anything is off. It earns each step on the eval set: dry run (R0), shadow runs in a
 sandbox (R1), real PRs on a sandbox repository with its own bot identity (R2), then real repositories (R3).
 
-<p align="center"><img src="docs/overview/roadmap.svg" alt="Roadmap: the shipped releases, the release in progress, stage 4 built but off, stage 5 later" width="100%"></p>
+<p align="center"><img src="docs/overview/roadmap.svg" alt="Roadmap drawn at 0.12.0: the shipped releases, stage 4 built but off, stage 5 later (slice 1 has landed since; see the factory explainer)" width="100%"></p>
 
 ## Decisions
 
@@ -160,8 +160,9 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
   advisory first).
 - **The GitLab recipe is an untested sketch**, and the GitHub one has not run live
   ([`kit/docs/review-loop.md`](kit/docs/review-loop.md)).
-- **Stage 5 is not in the kit.** There is no coordinating agent, queue, scheduler or merge bot, and no plan to add one
-  before stage 4 runs live ([roadmap](docs/overview/README.md)).
+- **Stage 5 is not in the kit.** The kit has no orchestrator, queue, scheduler or merge bot. The orchestrator lives
+  beside it in [`orchestrator/`](orchestrator/README.md), runs one task at a time offline in a sandbox, and never merges
+  ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.
