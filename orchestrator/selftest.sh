@@ -1164,7 +1164,7 @@ want(out.startswith("Withheld: ") and ev == [("withheld", 6)], "6 flagged lines 
 # the reviewer reads the text as delivered (NFKC): a fullwidth HTML comment becomes a real one after normalisation, so the
 # delivered text is scanned too and its hits masked (#154 re-review R1)
 out, ev = screen("sc-acme", "ok\n\uff1c\uff01\uff0d\uff0d hidden \uff0d\uff0d\uff1e\nfine")
-want("<!--" not in out and out.split("\n") == ["ok", M, "fine"], "a fullwidth comment must not reach the reviewer as a real one", out)
+want("<!--" not in out and out.split("\n") == ["ok", M, "fine"] and ev == [("masked", 1)], "a fullwidth comment must not reach the reviewer as a real one, and one event is written", (out, ev))
 for repo, why in (("sc-badre", "re:"), ("sc-short", "shorter than 40")):
     try:
         screen(repo, "fine")

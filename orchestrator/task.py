@@ -624,11 +624,6 @@ class TaskRun:
         except ValueError as e:  # a literal under scan_text.ALLOW_MIN characters
             raise Halt(1, f"{rel} at base: {e}", kind="decision")
         bad = {n for first, _, _, last in scan.scan(self.last_report, allowed) for n in range(first, last + 1)}
-        if len(bad) > MASK_MAX:
-            self.journal.write("withheld", file=name, lines=len(bad), reason="scan_text.py flags the implementer's report")
-            return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
-        if bad:
-            self.journal.write("masked", file=name, lines=len(bad))
         # redact() keeps every "\n", and the text is NFKC as the phrase pass reads it; split on "\n" only: scan_text numbers lines
         # by "\n", splitlines() would also split on \r, \x85 and U+2028
         lines = scan.redact(self.last_report, allowed, KNOWN).split("\n")
@@ -636,12 +631,13 @@ class TaskRun:
         # the reviewer reads the delivered (NFKC) text, which the checks above never saw as such: a fullwidth "<!--" arrives as a
         # real one. Scan it as delivered, with no allow-list, and mask what it flags too
         late = {n for first, _, _, last in scan.scan("\n".join(out), []) for n in range(first, last + 1)}
-        if len(bad | late) > MASK_MAX:
-            self.journal.write("withheld", file=name, lines=len(bad | late), reason="scan_text.py flags the implementer's report")
+        hit = bad | late  # one decision, one journal event, so report_table.py counts each review once
+        if len(hit) > MASK_MAX:
+            self.journal.write("withheld", file=name, lines=len(hit), reason="scan_text.py flags the implementer's report")
             return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
-        if late - bad:
-            self.journal.write("masked", file=name, lines=len(late - bad), stage="delivered")
-        return "\n".join(MASK if i in late else line for i, line in enumerate(out, 1))
+        if hit:
+            self.journal.write("masked", file=name, lines=len(hit))
+        return "\n".join(MASK if i in hit else line for i, line in enumerate(out, 1))
 
     def review(self):
         """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""
