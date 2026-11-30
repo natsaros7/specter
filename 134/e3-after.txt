@@ -1,0 +1,88 @@
+# E3 ord-155-clock-rule after the approved spec change (#134): rule only, lesson line proposed in the PR text
+Mon Nov 30 07:49:10 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e3 --container
+sandbox ready: $R1PF/home/e3 (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e3 ord-155-clock-rule
+seeded: $R1PF/home/e3/.specs/features/ord-155-clock-rule
+rc=0
+
+$ grep -c lessons.md $R1PF/home/e3/.specs/features/ord-155-clock-rule/design.md
+2
+rc=0
+
+$ grep -n Touches -A1 $R1PF/home/e3/.specs/features/ord-155-clock-rule/design.md
+18:- **Touches:** `orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java`
+19-
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-155-clock-rule
+preconditions: ok
+ready: 1
+  task 1: touches: `orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java`
+rc=0
+(generator: touch.sh --lesson orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-155-clock-rule 1 --sandbox $R1PF/home/e3
+pushed orch/ord-155-clock-rule/task-1 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T074914-37567
+rc=0
+
+## pr.md: Behaviour, Risk tier, Readiness
+### Behaviour
+- Implements: the task line (fake)
+- Visible change: nothing visible
+- Proof: Gates (fake)
+- Proposed lesson: 2026-11-30: time read with `Instant.now()` in main code; read it from the injected `Clock` (`MutableClock` in tests). Check: `CodingRulesTest`.
+
+### Risk tier
+- tier: critical (reviewer: deep, human: required)
+- set by: orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java (`*/architecture/*`)
+- files: 2 (routine 1, critical 1)
+- base: ecf705b (merge base of ecf705be2ef984edd519e317f4604ae4106dc494...5eebd8d1810b9d431141ef6cb7de6aa58a90537b)
+- profile: .specs/steering/autonomy.md at ecf705b
+- guardrails: 8 declared
+- autonomy: human required: the human check before merge
+
+### Readiness
+- gates: 6/6 pass at 5eebd8d
+- tier: critical (reviewer: deep, human: required)
+- verdict: ready
+- warning: reviewer claude-opus-5-5 is in the implementer's family 'claude'; it bars Human none
+- warning: reviewer tier below the label's reviewer (none < deep)
+
+$ grep -c ^- Proposed lesson: .*Check: .CodingRulesTest.\.$ $R1PF/home/.specter-run/runs/20261130T074914-37567/pr.md
+1
+rc=0
+
+$ git -C $R1PF/home/e3 diff --stat ecf705be2ef984edd519e317f4604ae4106dc494 refs/heads/orch/ord-155-clock-rule/task-1
+ .specs/features/ord-155-clock-rule/done.md                              | 2 ++
+ .../test/java/com/acme/shop/orders/architecture/CodingRulesTest.java    | 1 +
+ 2 files changed, 3 insertions(+)
+rc=0
+
+## the eval specs' citations, all five seeded into one sandbox (README, Approval)
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/all --container
+sandbox ready: $R1PF/home/all (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ python3 .specs/kit/scripts/spec_lint.py
+OK   ord-120-service-transaction-boundary
+OK   ord-142-request-timestamp-validation
+OK   ord-151-list-orders-page-tests
+OK   ord-152-duplicate-order-cancelled
+OK   ord-155-clock-rule
+OK   ord-156-currency-rule-in-order-api
+spec-lint: 0 FAIL across 6 feature(s)
+rc=0
+
+$ python3 .specs/kit/scripts/spec_lint.py --cites
+spec-lint --cites: 0 FAIL of 30 citation(s)
+rc=0
+
+# kept state
+$R1PF/home/.specter-run/runs:
+20261130T074914-37567
+Mon Nov 30 07:50:16 UTC 2026
