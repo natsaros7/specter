@@ -11,7 +11,7 @@ retro from this file. The plan issue #76 (pinned) holds the current sprint.
 | Plan | start of a sprint | Pick the sprint goal and its items from #76 "Next". Every item is an issue on the [project board](https://github.com/users/natsaros7/projects/6) | #76 body, board |
 | Build | during | One issue per item, its status kept current. Each PR carries an `### Evidence` block (#122) | issues, PRs |
 | Review | each PR, and at sprint end | A fresh reviewer checks the diff and the evidence. The sprint demo is the eval report or the screenshots | PR body, `docs/evals/` |
-| Retro | sprint end, or right after a factory run escalates | A new entry below | this file, `retro` issues |
+| Retro | sprint end, or right after a factory run escalates | The facilitator drafts the entry. Then a retro board of five agents, one lens each, writes independently ([`board-brief.md`](board-brief.md)), and the facilitator merges the results | this file, `retro` issues |
 | Check | start of the next retro | `gh issue list --label retro --state all`: was each action done, and did it work? Close it, or carry it forward with a reason | this file |
 
 A sprint is one wave of work toward one goal, usually one to three days.
@@ -25,6 +25,8 @@ A sprint is one wave of work toward one goal, usually one to three days.
    - Review passes and the findings per PR: the PR or issue comments.
    - Corrections from the maintainer: quote them and log each quote on its issue. A count from memory doesn't count.
 3. Went well; then a table of pain, root cause and action. Copy Retro 1's layout.
+   Every agent report of the sprint ends with `### Retro notes` (went well, went wrong, improve, each with evidence); read them.
+   Then run the retro board and add its "Board pass" section.
 4. Each action gets one of three homes:
    - an issue with the label `retro`;
    - a check or tool, named;
@@ -43,6 +45,12 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 4. While waiting on a run, start the next independent item, and say in one line what is being waited on. (Retro 1)
 5. Rebase a stacked PR onto main before merging its base. Merging with `--delete-branch` closes the stacked PR. This
    moves into `kit/playbooks/parallel.md` with #110's Markdown review. (Retro 1)
+6. Every PR body states "Reviewed at `<sha>` by `<tier>`" and "Gates re-run by the controller at `<sha>`". Merge only
+   when the PR head equals both SHAs. A fix wave after a review gets its own scoped review. (Retro 1 board, #137)
+7. A real factory run ends with a committed eval report and a comment on its issue. A journal alone is not a durable
+   record. (Retro 1 board)
+8. A UI or tracking change shows the maintainer a preview before it is built. (Retro 1 board)
+9. Every dispatch brief asks the agent to end its report with `### Retro notes`. (Retro 1 board, #130)
 
 ---
 
@@ -93,6 +101,40 @@ Corrections from the maintainer in this sprint:
 | 9 | Containment fix rounds 0 and 1 ran on the standard tier, and each re-review found a new critical; the fix implementer moved to the deep tier only at round 2 | The implementer's tier was picked by diff size, not by risk | Working rule 3 |
 | 10 | The agent went silent while waiting on a run | It waited instead of starting the next independent item | Working rule 4 |
 
+### Board pass (pilot, #130)
+Five agents, one lens each, reviewed the sprint without seeing each other's output or this draft
+([`board-brief.md`](board-brief.md)). Themes, with the lenses that raised each:
+
+| Theme | Lenses | Action |
+|---|---|---|
+| Dry-run inputs and the task-2 handoff with fakes before a paid run | architect, foreman | #134, **blocks R1** |
+| Proof as executed facts: the run setup, the agents' tool use, red then green, in the journal | builder, inspector, foreman | #135 (measurement before R1; prompt changes after) |
+| Tracking and resume accuracy: one `track` command, stale blockers, stale Resume blocks | foreman, maintainer, architect | #127, widened |
+| A Foreman threat model; reviews say whether a fix closes the class or only the instance | architect, inspector | #136 |
+| Provenance: the reviewed SHA and the gate SHA match the merged head | inspector | #137, working rule 6 |
+| Approval load: about 8 merge instructions in one evening, and a 9 h idle wait for a merge | maintainer, foreman | proposed to the maintainer: a standing merge rule for orchestrator PRs with a clean deep-tier review |
+| Code health: split the selftest, report every failure, one hostile-input helper, spec stubs | builder, architect | parked into #110 |
+| A definition of done for what the maintainer sees | maintainer | working rules 7 and 8 |
+
+What the draft missed, and what it got wrong:
+- **Root cause of the container criticals.** The draft blamed the implementer's tier (pain 9). The board traced most of
+  them to two design choices made before any code: the brief's whole-work-dir mount, and the opening ruling that kept
+  gates on the host. The fix that worked was a redesign (`gatebox.py`), which no implementer tier would have found
+  by patching. Pain 9's rule still holds, but it treats a symptom. The threat model (#136) goes at the cause.
+- **The sprint's central question is unanswered.** The draft said the goal was met, but nothing shows whether the Builder
+  ran its test red, then green. The journal has no tool events, and the Inspector's "red evidence holds" was reasoning, not a run.
+- **The E2 input spec was unrunnable as approved**, and the next R1 run would have hit the undefined task-2 handoff.
+- **Unreviewed final code:** four fix waves merged with no review of the final SHA. 12 of 16 PRs name no SHA in their Gates line.
+- **Fixes causing criticals:** 2 of the 4 criticals on #103 came from the previous round's fix.
+- **Cost:** $1.41 of the $2.01 spent on real runs went on escalations caused by infrastructure.
+- **Staleness the draft called done:** #76 said "running now" 25 minutes after the trial ended. #110 sat in Blocked after
+  its blockers closed. The v090 and v095 Resume blocks contradict #76.
+- **Growth:** `task.py` went from 484 to 684 lines, and `orchestrator/selftest.sh` from 302 to 906. 28 of 78 non-merge commits are `fix`.
+
+Verdict on the pilot: keep the board. Each lens found at least two items the draft missed, and one of them (#134) would have
+wasted a paid run.
+
 ### Carried into sprint 2
 Goal: **R1, two full runs of E1 to E5 in the box (#65)**, with escalations a human can act on. Then the #110 quality pass.
-Open actions to check at retro 2: #124, #125, #127, #110, and working rules 1 to 5.
+Before R1: #134, then #135's measurement part, then #125's layer 1. Open actions to check at retro 2: #125, #127, #110, #134
+to #137, and working rules 1 to 9. #124 was done in #126.
