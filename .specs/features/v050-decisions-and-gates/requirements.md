@@ -7,7 +7,7 @@ Tracker: none. Branch `feat/0.5.0`. Size M.
 
 Verified on `main` 2026-11-06 (`6578fb1`), and on a multi-team refactor plan written with specter 0.4.1:
 
-- `kit/scripts/spec_lint.py:139-142` resolves a REQ only inside its own feature (plus `domains/`). A REQ cited from
+- `kit/scripts/spec_lint.py` (lines 126-129 at `0e396a3`) resolves a REQ only inside its own feature (plus `domains/`). A REQ cited from
   `system/`, `steering/` or a router is never checked, and nothing knows about decision ids. The refactor needed its
   own checker for settled decisions (`D-<id>` rows, about 160 of them) to keep cited ids, landing REQs and back-links
   consistent.

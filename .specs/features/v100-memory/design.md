@@ -22,7 +22,7 @@ session reads that text first, and the orchestrator's change is containment code
 | `.specs/features/v090-orchestrator/` | R3 row, out-of-scope line, task 5 line | [REQ-V100-08] [REQ-V100-10] |
 | `kit/docs/upgrading.md`, `CHANGELOG.md`, `README.md`, `docs/reference.md` | The `memory` key line; the new playbook and scripts | [REQ-V100-11] |
 
-No change to `spec_lint.py`. It ignores unknown top-level keys (`kit/scripts/spec_lint.py:128`), and only the reader
+No change to `spec_lint.py`. It ignores unknown top-level keys (`kit/scripts/spec_lint.py#load_config`), and only the reader
 and memory.md read `memory`.
 
 ### The memory model

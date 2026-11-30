@@ -10,7 +10,7 @@ Verified on `main` 2026-10-28 (`96b4cd8`):
 - Closing a feature is a rule but not a step anyone checks. `kit/playbooks/sync.md:17` says to tick `tasks.md` and record
   the merge, and `kit/templates/steering/spec-rules.md:48` repeats it in the Definition of Done. Nothing verifies either.
 - There is no status field. `kit/templates/feature/requirements.md:3` has an optional "Blocked on" note only, so
-  `kit/scripts/spec_report.py:49` has to guess Done/Blocked from prose and checkboxes.
+  `kit/scripts/spec_report.py` (line 49 at `95376d9`) has to guess Done/Blocked from prose and checkboxes.
 - The pre-commit hook is the only enforcement, and it doesn't run in multi-repo workspaces, where commits happen in the
   child repos. An audit of a mature workspace (2026-10-28) found:
   - a feature merged with **0 of 10** tasks ticked;

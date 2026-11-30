@@ -25,7 +25,7 @@ and reads every change. Verified on `main` 2026-11-21 (`7c7f4f1`):
 - Warm start exists, but only as one fixed entry point: `kit/AGENT_RULES.md:3` sends every agent to the router
   `.specs/README.md`. Where this repo keeps its ADRs, architecture tests or lessons is prose in the router or in
   spec-rules §4; no script can read it.
-- Memory is per feature only: the `▶ Resume here` block (`kit/playbooks/new-feature.md:45`,
+- Memory is per feature only: the `▶ Resume here` block (`kit/playbooks/new-feature.md` (line 45 at `aabed8b`),
   `kit/playbooks/next-task.md:5`). A correction the human gives in one session has no place to land for the next one.
 - Nothing runs on a schedule: `kit/playbooks/refresh.md:3` says "run this periodically", and nothing does.
 - The one dashboard is spec health: `kit/scripts/spec_report.py` (before slice 1) shows features, drift, coverage and citations.
@@ -38,17 +38,17 @@ and reads every change. Verified on `main` 2026-11-21 (`7c7f4f1`):
   tier could earn autonomy on numbers. Searched `grep -rniE 'autonom|auto-merge|codeowners|audit' kit`: the only hit
   is "Work autonomously" in `kit/templates/feature/AGENT_PROMPT.md:2`.
 
-Pieces this spec reuses rather than rebuilds: the Gates table runner (`kit/scripts/gates.py:33`, it already skips
-tables without Gate and Command columns), changed-file listing and fnmatch globs (`kit/scripts/spec_sync_check.py:18-27`),
-the relative-link check that already resolves paths outside `.specs/` (`kit/scripts/spec_lint.py:188-200`), the
-merged-commit log (`kit/scripts/spec_lint.py:556`), the decisions table parser (`kit/scripts/spec_lint.py:237`) and
-the list of agent files the installer writes (`kit/scripts/install.py:20-26`).
+Pieces this spec reuses rather than rebuilds: the Gates table runner (`kit/scripts/gates.py#gate_rows`, it already skips
+tables without Gate and Command columns), changed-file listing and fnmatch globs (`kit/scripts/spec_sync_check.py#changed_files`),
+the relative-link check that already resolves paths outside `.specs/` (`kit/scripts/spec_lint.py#broken_links`), the
+merged-commit log (`kit/scripts/spec_lint.py#merged_commits`), the decisions table parser (`kit/scripts/spec_lint.py#decision_rows`) and
+the list of agent files the installer writes (`kit/scripts/install.py` (lines 20-26 at `aabed8b`)).
 
 Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`), for the research rows:
 
 - A red gate hides what did not run: `gates.py` stops at the first failure and writes only to stderr
-  (`kit/scripts/gates.py:103-106`); the `### Gates` block exists only when every row passed (`kit/scripts/gates.py:109`).
-  The selftest pins today's block lines (`tests/selftest.sh:374`).
+  (`kit/scripts/gates.py` (lines 103-106 at `8698559`)); the `### Gates` block exists only when every row passed (`kit/scripts/gates.py` (line 109 at `8698559`)).
+  The selftest pins today's block lines (`tests/selftest.sh` (line 370 at `8698559`)).
 - The reviewer reads "the project rules" with no commit named, so in practice the working tree, which the diff may
   have edited (review-loop.md lines 23-25 at aabed8b). Its findings are `blocker/major/minor` with no evidence required
   (review-loop.md lines 38 at aabed8b, the 0.6 `kit/roles/reviewer.md` output line), and every finding goes back to the worker

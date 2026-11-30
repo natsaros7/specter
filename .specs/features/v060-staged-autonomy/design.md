@@ -179,7 +179,7 @@ alone). Unknown label: FAIL with `file:line`. No column: no check, so 0.5.0 outp
 ### Readiness verdict ([REQ-V060-12])
 
 `gates.py` keeps its runner and changes its report. Today it writes the block only when every row passed
-(`kit/scripts/gates.py:109`) and a red run leaves stdout empty (`kit/scripts/gates.py:103-106`). Now it builds the
+(`kit/scripts/gates.py` (line 109 at `8698559`)) and a red run leaves stdout empty (`kit/scripts/gates.py` (lines 103-106 at `8698559`)). Now it builds the
 block row by row and prints it on exit 0 and on exit 1; the failing gate's output still goes to stderr:
 
 ```text
@@ -196,7 +196,7 @@ Review fix: the `commit:` line is read after the gates ran, and a run that chang
 HEAD adds `- tree changed during gates`, which `ready.py` refuses: a gate that rewrites a file (a formatter) would
 otherwise report a commit that is not what the gates checked.
 
-`tests/selftest.sh:374` pins `- G1 ok: one`; it becomes `- G1 ok: pass (one)`, and the case also checks the verdict
+`tests/selftest.sh` (line 370 at `8698559`) pins `- G1 ok: one`; it becomes `- G1 ok: pass (one)`, and the case also checks the verdict
 line. The spec-rules template §7.1 (`kit/templates/steering/spec-rules.md:48-49`) gains "put the cheapest rows first:
 the run stops at the first failure". No script reorders rows.
 
