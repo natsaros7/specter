@@ -174,7 +174,7 @@ The lens outputs are in `sprint-2/`.
 | #125 escalation briefs | layer 1 done (#148); layer 2 with slice 2 |
 | #127 one `track` command | open |
 | #110 quality pass | open; grew this sprint (below) |
-| #134 to #137 | #134 done (#145); #135 measurement done (#149), prompt part open; #136 and #137 open, rule 6 applied by hand |
+| #134 to #137 | #134 done (#145); #135 measurement done (#149), prompt part open; #136 and #137 open, rule 6 applied by hand and held for 5 of 12 PRs |
 | Working rules 1 to 10 | **not all applied**: rule 6 held for 5 of 12 PRs (#137), rule 10 wasn't applied (PRs were opened seconds before merging), and rule 4 broke once (a 40 min stall, below) |
 
 | Numbers | Value | Source |
@@ -202,7 +202,7 @@ working rule 17 fixes that.
   6. **The pre-flight passed E4.** Cause: its fake generator never did the spec's structural move. Action: a pre-flight fake performs the design's moves, or a static check flags a citation into a moved file.
 
 ### Board pass
-Five lens agents (Sonnet) reviewed the sprint independently ([`sprint-2/`](sprint-2/)). Themes, with the lenses that raised each:
+Five lens agents (Sonnet) reviewed the sprint independently of each other ([`sprint-2/`](sprint-2/)). Themes, with the lenses that raised each:
 
 | Theme | Lenses | Action |
 |---|---|---|
@@ -236,8 +236,9 @@ What the draft missed:
 - **A follow-up dropped silently** (#157). Retro 1's rule says every action gets a home; a "queued after X" in chat isn't one.
 - **#76 drifted again**, after retro 1 marked pain 5 as partly done.
 
-Verdict on the board: keep it. The foreman and inspector lenses, the two the draft didn't see first, found items it
-missed, two of them real gaps (#161, #157). The other three can't be judged against a draft they preceded.
+Verdict on the board: keep it. The lenses found real gaps that the facilitator's notes didn't have: #161 (maintainer lens)
+and #157 (architect lens). The foreman and inspector lenses, which saw the draft, added the hand-written reports (#158),
+the provenance gap and the review coverage gap.
 
 ### Carried into sprint 3
 Goal: **the R1 clean-up and the factory's own tooling, then the #110 quality pass.**
