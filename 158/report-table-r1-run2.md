@@ -21,13 +21,13 @@ The five ids are the journals between 10:42Z and 10:56Z (E1, E2 t1, E2 t2, E3, E
     
     ### Tool use
     
-    | Run | Dispatch | Bash calls | Red then green |
+    | Run | Dispatch | Bash calls | A test failed, then passed (call numbers) |
     |---|---|---|---|
     | 20261130T104217-69984 | passlist | 0 | not shown |
     | 20261130T104217-69984 | generator-0 | 5 | not shown |
     | 20261130T104217-69984 | review-0 | 0 | not shown |
     | 20261130T104542-75561 | passlist | 0 | not shown |
-    | 20261130T104542-75561 | generator-0 | 13 | red at 5, green at 12 |
+    | 20261130T104542-75561 | generator-0 | 13 | 5 → 12 (OrderControllerIT) |
     | 20261130T104542-75561 | review-0 | 0 | not shown |
     | 20261130T105014-78087 | passlist | 0 | not shown |
     | 20261130T105014-78087 | generator-0 | 1 | not shown |
@@ -36,11 +36,12 @@ The five ids are the journals between 10:42Z and 10:56Z (E1, E2 t1, E2 t2, E3, E
     | 20261130T105312-80460 | generator-0 | 1 | not shown |
     | 20261130T105312-80460 | review-0 | 0 | not shown |
     | 20261130T105542-82251 | passlist | 0 | not shown |
-    | 20261130T105542-82251 | generator-0 | 11 | red at 3, green at 7 |
+    | 20261130T105542-82251 | generator-0 | 11 | 3 → 7 (PartnerOrdersCommitTest) |
     | 20261130T105542-82251 | review-0 | 0 | not shown |
     
-    Bash call numbers are numbered from 1, in the order of the dispatch's `.stdout`; red = a result with a test failure or `BUILD FAILURE`,
-    green = a later result with `Failures: 0, Errors: 0` or `BUILD SUCCESS`, in the same dispatch. The `tools` event is reported by the box: evidence, not a verdict.
+    Call numbers are numbered from 1, in the order of the dispatch's `.stdout`: `5 → 12 (X)` is a failing test run naming class X at Bash call 5 (a result with a failure or `BUILD FAILURE`),
+    then a passing run (`Failures: 0, Errors: 0` or `BUILD SUCCESS`) at call 12, in the same dispatch; `not shown` when there is none. The `tools` event is reported by the box: evidence, not a verdict.
+    **This is not evidence of a new test failing on the base.** The failing class may be an existing test broken by the change. The report author confirms it from `dispatch/*.stdout`, or writes "not shown".
     
     - masked: 0 (0 lines); withheld: 2
     - reviewer denials: 0
@@ -63,8 +64,8 @@ The five ids are the journals between 10:42Z and 10:56Z (E1, E2 t1, E2 t2, E3, E
 | Withheld | 2 (E3, E4) | 2 | same |
 | Reviewer denials | 0 | 0 | same |
 | Bash counts | 5, 13, 1, 1, 11 | 5, 13, 1, 1, 11 | same |
-| E4 red then green | red #3, green #7 | red at 3, green at 7 | same |
-| E2 t1 red then green | "Not shown for the new test": the error is the test's own cleanup SQL, not red on base | red at 5, green at 12 | **definition gap**: the script's rule is "a Bash result with a test failure, then a later passing run". Call 5 shows `OrderControllerIT` failing (the leaked CANCELLED order, `Failures: 1`), calls 10 and 11 show `Errors: 1`, call 12 passes. That is red then green in the output, but not red of the new test on the base. The script cannot tell which test failed relative to the base; the report's judgment stays human, and the numbers it cites are now generated |
+| E4 a test failed, then passed | red #3, green #7 | `3 → 7 (PartnerOrdersCommitTest)` | same |
+| E2 t1 a test failed, then passed | "Not shown for the new test": the error is the test's own cleanup SQL, not red on base | `5 → 12 (OrderControllerIT)` | **definition gap, now handled**: the column is renamed "a test failed, then passed" with the failing class and a footnote that this is not evidence of a new test failing on the base. The rule is "a Bash result with a test failure, then a later passing run". Call 5 shows `OrderControllerIT` failing (the leaked CANCELLED order, `Failures: 1`), calls 10 and 11 show `Errors: 1`, call 12 passes. That is red then green in the output, but not red of the new test on the base. The script cannot tell which test failed relative to the base; the report's judgment stays human, and the numbers it cites are now generated |
 | E1, E2 t2, E3 red then green | not shown | not shown | same |
 | Inspector coverage | not stated as a share | unmasked 3 of 5, masked 0, withheld 2 | new number; run 2 predates `masked` events (#154), so no run shows masked |
 | Fix rounds | 0 in every row | 0 | same |
