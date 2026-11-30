@@ -675,9 +675,9 @@ class TaskRun:
         self.complexity, rows = parse_review(text)
         self.rows = [line for line, _ in rows]
         for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
-            if c[0].lower() == "blocker" and not all(c[1:]):
+            if c[0] == "blocker" and not all(c[1:]):
                 raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}", kind="review-shape")
-        complete = lambda c: c[0].lower() == "blocker"
+        complete = lambda c: c[0] == "blocker"
         blockers = [line for line, c in rows if complete(c)]
         advisories = [line for line, c in rows if not complete(c)]
         if advisories:
@@ -804,7 +804,7 @@ def gates_text(block):
 
 def parse_review(text):
     """(complexity or None, [(row line, 6 cells)]) of the verdict table in a review report; Halt on no table, a short
-    row or an unknown severity. shortcut: cells split on every `|`, so an escaped pipe in a cell is a malformed row."""
+    row or an unknown severity. Cells split on unescaped `|` only, as gates.split_row does; `\\|` stays as written."""
     lines = text.splitlines()
     heads = [i for i, l in enumerate(lines) if " ".join(l.split()) == HEADER]
     if not heads:
@@ -816,16 +816,18 @@ def parse_review(text):
     for line in lines[start + 1:]:
         if not line.strip().startswith("|"):
             break
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
         if "-" in line and set("".join(cells)) <= set("-: "):
             continue  # the |---| separator
         if len(cells) != 6:
             raise Halt(1, f"the reviewer's verdict row has {len(cells)} cells, not 6: {line.strip()[:80]}", kind="review-shape")
-        if cells[0].lower() not in ("blocker", "advisory"):
+        cells[0] = cells[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
+        if cells[0] not in ("blocker", "advisory"):
             raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory", kind="review-shape")
-        rows.append((line.strip(), cells))
-    row = lambda l: re.match(r"^[\s>*+-]*\|(.*)", l)  # a quote or list marker before the pipe does not hide a verdict row
-    every = [l for l in lines if row(l) and row(l).group(1).split("|")[0].replace("*", "").strip().lower() in ("blocker", "advisory")]
+        rows.append(("| " + " | ".join(cells) + " |", cells))  # rebuilt, so pr.md and the feedback carry the clean severity
+    # any line with a pipe and a severity word anywhere (no \b: `_advisory_` has no word boundary); every table row is one,
+    # the header is not. Prose with both halts: fail closed beats chasing row shapes
+    every = [l for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I)]
     if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
         raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table", kind="review-shape")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
