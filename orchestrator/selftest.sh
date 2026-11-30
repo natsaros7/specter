@@ -569,8 +569,9 @@ def verdict(text):
         return "halt"
 assert verdict(T) == ["advisory"], verdict(T)
 assert verdict(T.replace("| advisory", "| _Advisory_")) == ["advisory"], "emphasis on an advisory is normalised"
+assert task.parse_review(T.replace("| advisory", "| _Advisory_"))[1][0][0] == "| advisory | a.py:1 | \"x\" | y | z | fix |", "the row line carries the clean severity"
 for b in ["1. | blocker | a | b | c | d | e |", "| _blocker_ | a | b | c | d | e |", "| **blocker** | a | b | c | d | e |", "| `blocker` | a | b | c | d | e |",
-          "- | BLOCKER | a | b | c | d | e |", "Note: | blocker | only two |"]:
+          "blocker | a.py:1 | \"x\" | y | z | fix |", "| blocker (critical) | a | b | c | d | e |", "Note: | blocker | only two |"]:
     for sep in ["", "\n"]:
         v = verdict(T + sep + b + "\n")
         assert v == "halt" or "blocker" in v, (sep, b, v)

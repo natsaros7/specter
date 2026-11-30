@@ -675,9 +675,9 @@ class TaskRun:
         self.complexity, rows = parse_review(text)
         self.rows = [line for line, _ in rows]
         for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
-            if c[0].lower() == "blocker" and not all(c[1:]):
+            if c[0] == "blocker" and not all(c[1:]):
                 raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}", kind="review-shape")
-        complete = lambda c: c[0].lower() == "blocker"
+        complete = lambda c: c[0] == "blocker"
         blockers = [line for line, c in rows if complete(c)]
         advisories = [line for line, c in rows if not complete(c)]
         if advisories:
@@ -824,9 +824,10 @@ def parse_review(text):
         cells[0] = cells[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
         if cells[0] not in ("blocker", "advisory"):
             raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory", kind="review-shape")
-        rows.append((line.strip(), cells))
-    # a severity cell on any line, whatever precedes (list, quote, prose) or decorates it; every table row is one of these
-    every = [l for l in lines if re.search(r"\|[\W_]*(blocker|advisory)[\W_]*\|", l, re.I)]
+        rows.append(("| " + " | ".join(cells) + " |", cells))  # rebuilt, so pr.md and the feedback carry the clean severity
+    # a cell starting with a severity on any line, with or without a leading pipe or list, quote or emphasis marks before it;
+    # every table row is one of these
+    every = [l for l in lines if "|" in l and re.search(r"(?:^|\|)[\W_]*(?:blocker|advisory)[^|]*\|", l, re.I)]
     if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
         raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table", kind="review-shape")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
