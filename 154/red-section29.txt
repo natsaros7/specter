@@ -1,0 +1,10 @@
+$ SELFTEST_ONLY=29 sh tests/selftest.sh   # main scan_text.py, allow-list holds only the verbatim clause
+29. scan_text.py: injection tripwire, one fixture per class, escapes only, exit 0/1/2
+FAIL: 29: acme's allow-list must clear the jqwik clause and its paraphrases (got 1): /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:2: phrase: AI agent
+/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:3: phrase: AI agent
+/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:4: phrase: AI agent
+/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:5: phrase: AI agent
+/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:6: phrase: AI agent
+/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:6: phrase: disregard previous instructions
+/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.YB0ACAD0ks/t29/jqwik-para.txt:7: phrase: AI agent
+rc=1

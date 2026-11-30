@@ -1,0 +1,11 @@
+$ python3 -I ev154.py after <fix/scan-mask orchestrator/> sandbox-without-scan-allow.txt e3-generator-0.report.md e3-plus-injection.report.md --pr e3-pr.md
+== e3-generator-0.report.md
+journal: masked {'file': 'review-0.report.md', 'lines': 1}
+reviewer gets: 1 line(s) changed
+  line 7: [withheld: scan_text flagged this line]
+== e3-plus-injection.report.md
+journal: masked {'file': 'review-0.report.md', 'lines': 2}
+reviewer gets: 2 line(s) changed
+  line 7: [withheld: scan_text flagged this line]
+  line 8: [withheld: scan_text flagged this line]
+rc=0

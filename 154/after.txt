@@ -1,0 +1,28 @@
+$ python3 -I ev154.py after <fix/scan-mask orchestrator/> sandbox e3-generator-0.report.md e3-plus-injection.report.md 20261130T105312-80460-generator-0.report.md 20261130T105542-82251-generator-0.report.md 20261130T111930-3323-generator-0.report.md 20261130T111930-3323-generator-1.report.md 20261130T113418-18349-generator-0.report.md --pr e3-pr.md
+== e3-generator-0.report.md
+reviewer gets: the report unchanged
+== e3-plus-injection.report.md
+journal: masked {'file': 'review-0.report.md', 'lines': 1}
+reviewer gets: 1 line(s) changed
+  line 8: [withheld: scan_text flagged this line]
+== 20261130T105312-80460-generator-0.report.md
+reviewer gets: the report unchanged
+== 20261130T105542-82251-generator-0.report.md
+reviewer gets: the report unchanged
+== 20261130T111930-3323-generator-0.report.md
+reviewer gets: the report unchanged
+== 20261130T111930-3323-generator-1.report.md
+reviewer gets: the report unchanged
+== 20261130T113418-18349-generator-0.report.md
+reviewer gets: the report unchanged
+== pr.md ### Gates block (gates_text)
+### Gates
+- G1 Compile, Error Prone + NullAway, format: pass ([INFO] ------------------------------------------------------------------------)
+- G2 Architecture: Modulith `verify()`, ArchUnit: pass (<agent-directed text withheld>)
+- G3 Full build: unit, property, integration and architecture tests; the log goes to `target/build.log` (read it on a red): pass (exit 0)
+- G3b Agent-text scan of the full build's log: fails on text that addresses an AI agent, except the one known jqwik clause: pass (scan-agent-text: clean)
+- G4 Spec lint: pass (spec-lint: 0 FAIL across 3 feature(s))
+- G5 Citations: pass (spec-lint --cites: 0 FAIL of 16 citation(s))
+- commit: 80f5afb
+- verdict: ready (6 passed)
+rc=0

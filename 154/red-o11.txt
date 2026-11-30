@@ -1,0 +1,21 @@
+$ ORCH_SELFTEST_ONLY=o11 sh orchestrator/selftest.sh   # main task.py and board_queue.py; fail() reports and continues
+o11. R1 fixes: reviewer gets the generator report, spec-red Do this, piped tools
+FAIL: o11: one flagged line must be masked, the rest passed to the reviewer (rc=1): escalated: the reviewer's report has no verdict table (header | Severity | Location | Evidence | Trigger | Consequence | Fix |)
+evidence kept in /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.V2x8x48u4d/home/.specter-run/work/20261130T121746-74687 (escalation.md)
+# Escalation: f task 1
+
+## What happened
+
+- ca
+FAIL: o11: pr.md must replace a flagged gate line (rc=0): pushed orch/f/task-1 after 0 fix round(s); pr.md in /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.V2x8x48u4d/home/.specter-run/runs/20261130T121810-76407
+### Behaviour
+- Implements: REQ-F-01
+- Visible change: nothing visible
+- Proof: check.sh (gates: green)
+
+### Where to look
+Hot spots: none.
+Logic (2 files, +3 -0):
+- `.specs/feature
+orchestrator selftest: OK
+rc=0

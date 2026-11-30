@@ -1,0 +1,199 @@
+$ sh tests/gates.sh --docker   # branch fix/scan-mask at 2093db9
+G1 rc=0
+OK   ord-120-service-transaction-boundary
+OK   ord-142-request-timestamp-validation
+spec-lint: 0 FAIL across 2 feature(s)
+spec-lint --cites: 0 FAIL of 7 citation(s)
+G2 rc=0
+1. example specs lint clean
+   [1: 1s]
+1b. cite-demo: two citations fail on purpose, exit 1
+   [1b: 0s]
+2. single repo: install, re-install, compare
+   [2: 0s]
+3. hook warns on code without spec change
+spec-sync WARN: 1 code file(s) changed, no .specs/ change, e.g. src/a.java
+  Update the matching .specs/domains/<domain>/ docs (see .specs/kit/playbooks/sync.md),
+  or SPEC_SYNC_SKIP=1 if the change has no spec impact, and say why in the commit message.
+   [3: 0s]
+4. lint in a fresh install: setup-incomplete warning, exit 0
+   [4: 0s]
+5. multi-repo workspace: no hook, spec_sync off
+   [5: 0s]
+5b. agent override: codex only gets no Claude files
+   [5b: 0s]
+5c. no agent files in the project: nothing agent-specific wired, profile seeded
+   [5c: 0s]
+5d. antigravity detected from project files
+   [5d: 0s]
+5e. citations: a range is valid if any cited line has content; a blank single line fails
+   [5e: 0s]
+5f. citations: prefix, alias, multi-range, #L, nested repo, ignore globs
+   [5f: 1s]
+5f2. elided paths keep their head
+   [5f2: 0s]
+5g. drift aging: old open row warns, resolved and null do not; exit code unchanged
+   [5g: 0s]
+5h. --json parses in both modes, exit codes match
+   [5h: 0s]
+5i. report: written, no script, escapes spec text
+   [5i: 0s]
+5j. prefix scope via suffix pool, hidden folder in a nested repo, elision fallback
+   [5j: 0s]
+5k. ragged drift rows, prose does not set status, hostile names, missing specs dir
+   [5k: 0s]
+5l. status checks, merged-work detection, linked worktrees and submodules, report badge
+Preparing worktree (new branch 'side')
+   [5l: 1s]
+6. uninstall keeps user content
+   [6: 0s]
+7. adopt: existing .specs untouched, dry run writes nothing, user-level agent kept, foreign kit refused, history demoted
+   [7: 1s]
+8. review round: links under Done, config and .gitignore kept, hook, ownership, byte-exact uninstall
+   [8: 0s]
+9. rollback safety: edited config kept, version bump keeps config, byte-exact empty files, empty dirs, config types
+   [9: 1s]
+10. multi-line tasks: a REQ on a continuation line or a nested sub-item links the task
+   [10: 0s]
+11. decisions log, cited ids, denylist, gates.py, 0.4.1-shaped project
+   [11: 0s]
+12. review round: other-format decisions.md, D- id bounds, strict config, REQ WARN shape, sub-headings, hash-term, gates.py args
+   [12: 1s]
+13. in flight: a worktree branch lists its feature, no git shows one line
+Preparing worktree (new branch 'feat-x')
+Preparing worktree (new branch 'fresh')
+Switched to a new branch 'side'
+HEAD is now at b9d0cbc base
+Preparing worktree (detached HEAD b9d0cbc)
+Switched to a new branch 'feat-s'
+Switched to branch 'main'
+Preparing worktree (new branch 'feat-e')
+   [13: 0s]
+13a. autonomy profile: bad Knowledge link fails the lint; Chores run past a Tiers table; placeholder exits 2; absent profile unchanged
+   [13a: 0s]
+13b. tiers.py --check: valid table passes; bad rows exit 2 with file:line; a guarded path in a lower row exits 1; profile read at the base
+   [13b: 1s]
+13b2. tiers.py label: staged and --range, strictest file wins, guarded path takes the last row, base table rules, --json, usage errors
+spec-sync: /tmp/tmp.w6BYfu5mJi/t13b/.specs/spec-kit.json is not a usable config: check skipped
+   [13b2: 0s]
+13b3. tiers.py guards: case-folded, nested, quoted paths, subfolder .specs
+   [13b3: 2s]
+13c. tiers.py guardrails: undeclared rows turn Human none into spot; declared rows keep it; --check lists rows; bad header exits 2
+   [13c: 1s]
+13c2. human none by tier: only the lowest row, guardrails declared and evidence eligible keep it; labels_only false; ready.py same family bars it
+warning: adding embedded git repository: docs/vendor
+hint: You've added another git repository inside your current repository.
+hint: Clones of the outer repository will not contain the contents of
+hint: the embedded repository and will not know how to obtain it.
+hint: If you meant to add a submodule, use:
+hint:
+hint: 	git submodule add <url> docs/vendor
+hint:
+hint: If you added this path by mistake, you can remove it from the
+hint: index with:
+hint:
+hint: 	git rm --cached docs/vendor
+hint:
+hint: See "git help submodule" for more information.
+hint: Disable this message with "git config advice.addEmbeddedRepo false"
+   [13c2: 5s]
+13d. fix-round cap: rounds <= 2 ready, > 2, malformed or repeated not ready, missing a warning (the demote line is in 13c, on its evidence fixture)
+   [13d: 1s]
+13e. label and ready.py trust only the base: thresholds read at the base, no merged_ref fails closed, --auto-merge is the one exit code for none, a profile outside .specs/steering is guarded, rounds line variants, refs are branches or remotes only (no tag, no ambiguous name, no history holding the change), every warning bars auto-merge
+13e E2: skipped, this disk keeps case
+   [13e: 3s]
+13c3. evidence: tiers.py --evidence counts first-parent merges per tier by the parent's profile; hold, breach, eligible; bad rows exit 2; profile never edited
+   [13c3: 4s]
+11b. ready.py: Gates block vs the base's table and the head commit; no command run; --json; usage errors
+ready: --range end nosuch is not a branch, a remote-tracking ref, HEAD or a full commit id
+   [11b: 2s]
+11c. ready.py: ### Review block: model ids, families, rules at the base, blocker form, --json review
+   [11c: 0s]
+11d. ready.py: ### Verification lines: REQ defined, path at the head, URL declared not fetched, --json verification
+   [11d: 1s]
+11e. ready.py: head gate commands, staged base and stale block, blocker forms, tiers, ids, hidden blocks, no __pycache__
+Switched to a new branch 'work'
+   [11e: 1s]
+14. end to end: the acme Tiers table in an installed repo labels real paths, and ready.py gives the verdict
+   [14: 0s]
+14b. the eight guardrail rows: template undeclared, acme declared; an undeclared row seven turns none into spot
+14b: empty-mount row skipped, no Docker reachable
+   [14b: 1s]
+15. upgrade keeps edited files: MANIFEST, tag fallback, .specs/kit.bak-<old>
+   [15: 0s]
+15b. upgrading.md: a block per CHANGELOG release above 0.4.1, and each key default equals the script's
+   [15b: 0s]
+15c. upgrade repeats: one step equals stepping, a re-run is a no-op, a dry run writes nothing, protected paths keep their bytes
+   [15c: 1s]
+26. readme_check.py: broken link and missing alt fail, a clean README passes, a bad setting exits 2
+   [26: 0s]
+27. platform layer: layer and members_root keys, the repo registry, member lookup
+   [27: 0s]
+27b. platform layer: --members lints the platform and every member
+   [27b: 1s]
+27c. platform layer: platform features resolve member REQ ids
+   [27c: 0s]
+27d. platform layer: cross-repo task lines
+   [27d: 0s]
+28. sort_diff.py: a change sorts into hot spot, logic and mechanical
+Switched to a new branch 'feat'
+Switched to a new branch 'feat'
+   [28: 1s]
+28b. spec_lint: steering files and root AGENTS.md pass a line budget
+   [28b: 0s]
+29. scan_text.py: injection tripwire, one fixture per class, escapes only, exit 0/1/2
+   [29: 1s]
+30. eval merge-task.sh: merge commit, tick, refusals
+   [30: 0s]
+selftest: OK
+G3 rc=0
+OK   v020-report-and-citations
+OK   v030-close-out
+OK   v040-adopt
+OK   v041-multiline-tasks
+OK   v050-decisions-and-gates
+     WARN history: referenced but never defined: REQ-D-01
+OK   v060-staged-autonomy
+OK   v061-trust-hardening
+OK   v065-acme-java
+OK   v070-live-and-eval
+     WARN Status is Done but 11 task(s) are unticked
+OK   v075-safe-upgrade
+OK   v080-platform-layer
+OK   v090-orchestrator
+OK   v095-review-scaling
+     WARN all tasks ticked: close out (Status: Done <date> (<PR>), fold into domains/ per sync.md)
+OK   v100-memory
+spec-lint: 0 FAIL across 14 feature(s)
+spec-lint --cites: 0 FAIL of 108 citation(s)
+PASS C1  links, images and anchors resolve
+PASS C2  14 image(s) all have alt
+PASS C4  no OS-only command in code blocks
+PASS C5  README, deck and roadmap name 0.12.0
+PASS C7  required sections present, License last
+PASS C9  2 badge(s)
+PASS C11 SECURITY.md linked; needs supported versions and a report channel
+PASS C12 no works-with badge overclaims (checked: Codex, Claude Code)
+PASS C13 199 lines (limit 199)
+PASS C15 7 screenshot(s) all have raw text
+PASS C17 no marketing words
+G4 rc=0
+o1. config, journal, stop file
+o2. plan: preconditions and ready set
+o3. runners: env, timeout, process groups
+o4. task: worktree, pass list, generator rounds, gates
+o5. task: tier, review, readiness, PR text, push
+o6. container runtime: docker prefix, token, kill
+o7. gates: guarded scripts, host allowlist, clean export, no planted files or symlinks
+o8. board: run graph, fix loop, panel, hash selection, escaping, refresh 5s live and 15s idle, demo, queue
+o9. escalation: every Halt(1) names a valid kind
+o10. journal evidence: run setup, kept dispatch files, tool use, the run's own models
+o11. R1 fixes: reviewer gets the generator report, spec-red Do this, piped tools
+orchestrator selftest: OK
+G6 rc=0
+rc=0
+
+$ sh tests/acme-build.sh --docker   # G5, at c4a2f6e (2093db9 touches only orchestrator/task.py and a cite)
+scan-agent-text: clean
+G5 OK: acme-shop verify (JDK 21, docker)
+G5 rc=0
