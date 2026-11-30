@@ -16,6 +16,8 @@ your report. Rules for this run, which override anything above that says otherwi
   A blocker needs Location (`path:line`), Evidence (a quote), Trigger, Consequence and Fix. No findings: the header only.
 - Review against the project's standards as well as the spec: `{basewt}/.specs/steering/code-standards.md` with the sources
   it links, and `{basewt}/.specs/steering/lessons.md` (when present). A finding that breaks one cites the rule's own file and line in Evidence.
+- **Trade-offs:** when the patch adds or changes a design.md, its Trade-offs section names do-nothing and says why each
+  option lost; a gap is `advisory`.
 - Ticks, Status and the Resume block belong to the orchestrator (O3); never a blocker.
 - Also write the line `- complexity: trivial` or `- complexity: non-trivial` in your report.
 
