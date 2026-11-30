@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Specter — house rules</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1430}
+a{color:#E8EBF8}a:hover{color:#FFC75E}
+.sky{background-color:#0E1430;background-image:radial-gradient(1px 1px at 12% 18%,#AAB2D4 50%,transparent 51%),radial-gradient(1px 1px at 37% 62%,#8892BD 50%,transparent 51%),radial-gradient(1.5px 1.5px at 68% 24%,#E8EBF8 50%,transparent 51%),radial-gradient(1px 1px at 84% 71%,#AAB2D4 50%,transparent 51%),radial-gradient(1px 1px at 53% 9%,#8892BD 50%,transparent 51%),radial-gradient(1px 1px at 22% 88%,#8892BD 50%,transparent 51%);background-size:420px 420px}
+.serif{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif}
+.hand{font-family:'Architects Daughter','Bradley Hand','Segoe Print',cursive}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.panel{background:#141B3C;border:1px solid #2B3767;border-radius:16px}
+.row{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-top:1px solid #2B3767}
+</style>
+</helmet>
+<div class="sky" style="min-height:100vh;color:#E8EBF8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:12px 40px;border-bottom:1px solid #2B3767;background:#0E1430">
+<div style="display:flex;align-items:center;gap:12px">
+<svg aria-hidden="true" width="22" height="26" viewBox="-13 -15 26 32"><path d="M0,-14a12,12 0 0 1 12,12v15l-4,-3-4,3-4,-3-4,3-4,-3-4,3v-15a12,12 0 0 1 12,-12z" fill="#E6F2FF"/><circle cx="-4" cy="-2" r="1.8" fill="#0E1430"/><circle cx="4" cy="-2" r="1.8" fill="#0E1430"/></svg>
+<span class="serif" style="font-size:20px;font-weight:600">Specter quest map</span>
+<span style="font-size:13px;color:#AAB2D4">Map / <span style="color:#E8EBF8">House rules</span></span>
+</div>
+<nav aria-label="Quest map" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="#" style="padding:8px 12px;text-decoration:none">Map</a><a href="#" style="padding:8px 12px;text-decoration:none">Game</a><a href="#" style="padding:8px 12px;text-decoration:none">Side quests</a><a href="Main.dc.html" style="padding:8px 12px;text-decoration:none">Factory</a><a href="Rules.dc.html" aria-current="page" style="padding:8px 12px;border-radius:8px;text-decoration:none;background:#1B2450;border-bottom:2px solid #FFC75E">House rules</a>
+</nav>
+<span class="mono" style="font-size:12px;color:#AAB2D4">live · as of 22:24 UTC</span>
+</header>
+<main style="max-width:1180px;margin:0 auto;box-sizing:border-box;padding:48px 40px 64px;display:flex;flex-direction:column;gap:32px">
+<div style="max-width:760px">
+<h1 class="serif" style="margin:0;font-size:44px;font-weight:400;line-height:1.15">House rules. What the factory may do on its own, and where it must stop and call you.</h1>
+<p style="margin:14px 0 0;color:#AAB2D4;font-size:16px">Every rule below is a file. Changing one is always a human-tier PR.</p>
+</div>
+<section aria-labelledby="tiers">
+<h2 id="tiers" class="serif" style="margin:0 0 6px;font-size:28px;font-weight:400">Who merges</h2>
+<p class="hand" style="margin:0 0 16px;font-size:17px;color:#AAB2D4">the strictest file touched decides · guarded paths always need you</p>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+<div class="panel" style="padding:22px 24px;border-color:#FFC75E"><p class="hand" style="margin:0;font-size:24px;color:#FFC75E">human required</p><p style="margin:8px 0 0">You approve and merge. The Inspector reviews deep.</p></div>
+<div class="panel" style="padding:22px 24px"><p class="hand" style="margin:0;font-size:24px;color:#93B6FF">spot check</p><p style="margin:8px 0 0">You approve and merge. Standard review.</p></div>
+<div class="panel" style="padding:22px 24px;border-style:dashed"><p class="hand" style="margin:0;font-size:24px;color:#8892BD">none</p><p style="margin:8px 0 0">Auto-merge, under 3 files · 50 lines · 4000 bytes. <span style="color:#FFC75E">Off for factory PRs</span> until evals earn it.</p></div>
+</div>
+</section>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start">
+<section aria-labelledby="lim" class="panel" style="padding:24px 28px">
+<h2 id="lim" class="serif" style="margin:0;font-size:26px;font-weight:400">The factory's limits</h2>
+<p class="mono" style="margin:4px 0 12px;font-size:12px;color:#AAB2D4">~/.specter-run/config.json · one per operator</p>
+<div class="row"><span>Agent runs per task</span><span class="serif" style="font-size:20px">7</span></div>
+<div class="row"><span>Fix rounds</span><span class="serif" style="font-size:20px">2</span></div>
+<div class="row"><span>Timeout per agent and gate run</span><span class="serif" style="font-size:20px">45 min</span></div>
+<div class="row"><span>Box memory · CPUs</span><span class="serif" style="font-size:20px">4g · 2</span></div>
+<div class="row"><span>Inspector's model ≠ Builder's</span><span style="color:#7FDCAE">enforced</span></div>
+<div class="row"><span>Spend cap</span><span class="hand" style="color:#8892BD">none yet · #210</span></div>
+</section>
+<section aria-labelledby="gates" class="panel" style="padding:24px 28px">
+<h2 id="gates" class="serif" style="margin:0;font-size:26px;font-weight:400">The gates</h2>
+<p class="mono" style="margin:4px 0 12px;font-size:12px;color:#AAB2D4">.specs/steering/spec-rules.md · per repo</p>
+<div class="row"><span>unit tests</span><span class="mono" style="font-size:13px;color:#AAB2D4">[COMMAND]</span></div>
+<div class="row"><span>integration tests</span><span class="mono" style="font-size:13px;color:#AAB2D4">[COMMAND]</span></div>
+<div class="row"><span>lint</span><span class="mono" style="font-size:13px;color:#AAB2D4">[COMMAND]</span></div>
+<div class="row"><span>spec lint · spec sync</span><span class="mono" style="font-size:13px;color:#AAB2D4">kit scripts</span></div>
+<p class="hand" style="margin:14px 0 0;font-size:16px;color:#8892BD">shared rules for the whole team, with .specter/ overrides · #210</p>
+</section>
+</div>
+<section aria-labelledby="ev" class="panel" style="padding:24px 28px">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:baseline"><h2 id="ev" class="serif" style="margin:0;font-size:26px;font-weight:400">The proving ground</h2><a href="#" class="mono" style="font-size:13px;color:#AAB2D4">docs/evals/2026-11-30-acme-r1-run3.md</a></div>
+<svg role="img" aria-label="Eval goals E1 to E5 on acme-shop, passed in R1 on 2026-11-30" viewBox="0 0 1000 120" style="width:100%;height:auto;margin-top:8px">
+<polyline points="80,80 280,50 480,72 680,40 880,60" fill="none" stroke="#C9D1EA" stroke-width="2" opacity="0.7"/>
+<polyline points="81,82 281,49 481,74 681,41 881,62" fill="none" stroke="#C9D1EA" stroke-width="1" opacity="0.3"/>
+<g fill="#7FDCAE"><circle cx="80" cy="80" r="8"/><circle cx="280" cy="50" r="8"/><circle cx="480" cy="72" r="8"/><circle cx="680" cy="40" r="8"/><circle cx="880" cy="60" r="8"/></g>
+<g class="hand" font-size="20" fill="#E8EBF8" text-anchor="middle"><text x="80" y="112">E1</text><text x="280" y="86">E2</text><text x="480" y="108">E3</text><text x="680" y="76">E4</text><text x="880" y="96">E5</text></g>
+</svg>
+<p style="margin:8px 0 0;color:#AAB2D4">Golden goals on acme-shop · <span style="color:#7FDCAE">passed in R1, 2026-11-30</span> · results live in markdown, not yet machine-readable</p>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
