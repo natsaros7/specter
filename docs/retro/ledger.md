@@ -107,7 +107,8 @@ Corrections from the maintainer in this sprint:
 
 ### Board pass (pilot, #130)
 Five agents (Sonnet, one lens each) reviewed the sprint without seeing each other's output or this draft
-([`board-brief.md`](board-brief.md)). Their outputs are archived in [`sprint-1/`](sprint-1/), the source for every number below. Themes, with the lenses that raised each:
+([`board-brief.md`](board-brief.md)). Their outputs are archived in [`sprint-1/`](sprint-1/). They cite the sprint's agent reports and reviews, which were scratch
+files and are not archived. From sprint 2 on, step 1 of the brief copies them too. Themes, with the lenses that raised each:
 
 | Theme | Lenses | Action |
 |---|---|---|
@@ -133,7 +134,7 @@ What the draft missed, and what it got wrong:
 - **Unreviewed final code:** four fix waves merged with no review of the final SHA. 12 of 16 PRs name no SHA in their Gates line.
 - **Fixes causing criticals:** 2 of the 4 criticals on #103 came from the previous round's fix.
 - **Cost:** $1.41 of the $2.01 spent on real runs went on escalations caused by the setup ($0.42 and $0.99), not by the task.
-- **Draft items the board corrected:** the previews win (they came only after a rejected build), the count of corrections (6, not 5), and pain 5's "done".
+- **Draft items the board corrected:** the previews win (they came only after a rejected build), the count of corrections (7, up from 5), and pain 5's "done".
 - **Staleness the draft called done:** #76 said "running now" 25 minutes after the trial ended. #110 sat in Blocked after
   its blockers closed. The v090 and v095 Resume blocks contradict #76.
 - **Growth:** `task.py` went from 484 to 684 lines, and `orchestrator/selftest.sh` from 302 to 906. 28 of 78 non-merge commits are `fix`.
