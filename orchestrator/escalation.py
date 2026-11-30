@@ -1,42 +1,50 @@
-"""The Foreman's escalation brief: no AI. Maps every halt reason to a category and one next action, and builds escalation.md."""
+"""The Foreman's escalation brief: no AI. Every Halt(1, ...) names its kind; the kind gives the category and the one next action."""
+import os
 import re
+import shlex
+from pathlib import Path
 
 INFRA, DECISION, GATES, REVIEW, TRIP, UNEXPECTED = ("infra fault", "decision needed", "gates red after the cap", "review blockers",
                                                     "trust or security tripwire", "unexpected state")
-RERUN = "python3 orchestrator/specter_run.py task {feature} {n} --sandbox {sandbox}"
-AGAIN = "A rerun starts a new run from the pass list at the sandbox's current base; this run's worktrees stay as evidence."
-FIX_RERUN = "read the evidence below and the reports; fix the spec or the code by hand, or rerun after a fix"
-INSPECT = "inspect the named path in the kept worktree; do not rerun until you know who put it there"
-DOCKER = "run `docker context use colima` (or start Docker), then rerun `" + RERUN + "`"
-RETRY = "fix the cause named above, then rerun `" + RERUN + "`"
-# (reason regex matched at the start, category, next action, shows the last gate output). First match wins.
-TABLE = [
-    (r"environment", INFRA, DOCKER, True),
-    (r"gate container:|gates timed out|gate output over|gates exited", INFRA, "check Docker and the gate output named above (`docker info`), then rerun `" + RERUN + "`", True),
-    (r"gates still red after", GATES, FIX_RERUN, True),
-    (r"review blockers remain after", REVIEW, "read the last review's blocker rows in reports/ (review-N.md); fix them by hand or amend the spec, then rerun `" + RERUN + "`", False),
-    (r"(worker (changed|committed)|nested repository planted|task worktree has an unreadable|symlink or gitlink|trust path touched|reviewer edited code"
-     r"|report is not a regular file|report too large|outbox .* planted|green gate output must end)", TRIP, INSPECT, False),
-    (r"(max_dispatches|STOP file|vague acceptance|gates:|.*missing at base|not ready|the generator's report has no ### Behaviour"
-     r"|.* is the sandbox's|sandbox config rewrites|.* exists and was not made by specter)", DECISION,
-     "decide what the task or sandbox needs (spec wording, a raised limit, another sandbox path), then rerun `" + RERUN + "`", False),
-    (r"(malformed review|incomplete review|the reviewer's|the last gate output has no)", UNEXPECTED,
-     "the reviewer's report is not in the expected shape: read the last review-N.md in reports/, then rerun `" + RERUN + "` (it is a fresh review)", False),
-    (r"(cannot read the base|git .* failed|cannot locate the git common|cannot create (a|the reviewer) worktree|dispatch failed|timeout after"
-     r"|\w+ exited |.* failed to run|tiers.py exited|sort_diff.py exited|cannot mark|trust check failed to run)", INFRA, RETRY, False),
-]
-FALLBACK = (UNEXPECTED, "read the reports and journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis before rerunning", False)
-ERROR_LINE = re.compile(r"error|FAIL|Exception|BUILD FAILURE", re.I)
+RUN = "python3 " + shlex.quote(str(Path(__file__).with_name("specter_run.py"))) + " task {feature} {n} --sandbox {sandbox}"
+AGAIN = ("A rerun (`{rerun}`; add `--config` if this run used one) starts a new run from the sandbox's current base. Fix things in the "
+         "sandbox and commit them: the kept worktree is lost on rerun. Read the kept worktree with plain file tools only, never git, "
+         "a build or an IDE: an agent may have planted repo config in it.")
+# kind -> (category, next action, evidence file). Evidence: "gate" = the last gate output, "preflight" = reports/preflight.out.
+KINDS = {
+    "infra": (INFRA, "fix the cause named in the reason", None),
+    "docker": (INFRA, "{docker}", "gate"),
+    "preflight": (INFRA, "read the preflight output below and fix what it reports", "preflight"),
+    "gates": (GATES, "read the failing output below; fix the spec or the code in the sandbox", "gate"),
+    "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate"),
+    "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None),
+    "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md in reports/", None),
+    "tripwire": (TRIP, "do not rerun until you know who put the named path there; look at it in the kept worktree", None),
+    "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None),
+    "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis", None),
+}
+ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
+UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]")  # C0 and C1 controls (newline too), bidi overrides
 
 
-def classify(reason):
-    """(category, action template, shows gate output) of a halt reason; unmapped reasons are an unexpected state."""
-    return next(((c, a, g) for p, c, a, g in TABLE if re.match(p, reason)), FALLBACK)
+def clean(text, cap=None):
+    """Agent- or gate-derived text: control and bidi characters stripped, optionally capped."""
+    text = UNSAFE.sub("", text)
+    return text[:cap] if cap else text
 
 
-def clean(text, cap):
-    """Agent- or gate-derived text: control characters (newline too) stripped, capped."""
-    return re.sub(r"[\x00-\x1f\x7f]", "", text)[:cap]
+def docker_action():
+    """Which Docker override is set, never its value: a stale one makes `docker context use` a no-op."""
+    set_ = [v for v in ("DOCKER_HOST", "DOCKER_CONTEXT") if os.environ.get(v)]
+    return ((" and ".join(set_) + " is set in this shell and overrides the Docker context: unset or fix it, then ") if set_ else "")\
+        + "run `docker context ls`, `docker context use <your Docker context>` (or start Docker)"
+
+
+def action(kind):
+    """(category, next action) of a kind; a kind nobody mapped is an unexpected state."""
+    category, text, _ = KINDS.get(kind) or KINDS["unexpected"]
+    text = text.replace("{docker}", docker_action())
+    return category, text[0].upper() + text[1:] + "."
 
 
 def _fence(text):
@@ -44,25 +52,39 @@ def _fence(text):
 
 
 def evidence(out_text):
-    """The failing command's output (gates.py merges its stderr into gate-N.out, ahead of the "### Gates" summary): the
-    GATE FAILED line, then the first 15 error-looking lines, else the last 15 lines. Without command output, the summary block is shown."""
+    """The failing command's output (gates.py merges its stderr into gate-N.out, ahead of the "### Gates" summary): its first 15
+    error-looking lines, else its last 15, then the last GATE FAILED line. Without command output the summary block is shown."""
     lines = [clean(l, 200) for l in out_text.splitlines()]
-    body = lines[:lines.index("### Gates")] if "### Gates" in lines else lines
-    body = [l for l in body if l.strip() and not l.startswith(">> ")] or lines
-    failed = [l for l in body if l.startswith("GATE FAILED")][:1]
-    rest = [l for l in body if l not in failed]
-    return (([l for l in rest if ERROR_LINE.search(l)][:15] or rest[-15:]) + failed)
+    last = len(lines) - 1 - lines[::-1].index("### Gates") if "### Gates" in lines else len(lines)  # the last one: worker output comes first
+    body = [l for l in lines[:last] if l.strip() and not l.startswith((">> ", "GATE FAILED"))]
+    failed = [l for l in lines if l.startswith("GATE FAILED")][-1:]
+    if not body and not failed:
+        return lines[-15:]
+    return ([l for l in body if ERROR_LINE.search(l)][:15] or body[-15:]) + failed
 
 
-def brief(feature, n, reason, rnd, dispatches, cost, sandbox, last_gate, lines_tail):
-    """escalation.md text. cost is a ready string; sandbox the repo path; last_gate (name, text) or None."""
-    category, action, gate = classify(reason)
-    do = action.format(feature=feature, n=n, sandbox=sandbox)
+def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail):
+    """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines."""
+    category, do = action(kind)
+    rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox)))
+    ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
     out = [f"# Escalation: {feature} task {n}", "", "## What happened", "", f"- category: {category}", f"- round: {rnd}",
            f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(clean(reason, 300)), "",
-           "## Do this", "", do[0].upper() + do[1:] + ".", "", AGAIN, "", "## Evidence", ""]
-    if gate and last_gate:
-        out += [f"Last gate output: {last_gate[0]}", "", _fence("\n".join(evidence(last_gate[1])))]
-    else:
-        out.append("No gate evidence for this reason; see the reports below.")
-    return category, do, "\n".join(out + [""] + lines_tail + [""])
+           "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
+    out += [f"Output: {ev[0]}", "", _fence("\n".join(evidence(ev[1])))] if ev else ["No command output for this reason; see the reports below."]
+    return "\n".join(out + [""] + tail + [""])
+
+
+def safe_brief(feature, n, reason, kind, *rest):
+    """brief(), or a minimal text when it fails (an unreadable gate output, a bug here): the escalation is never lost."""
+    try:
+        return brief(feature, n, reason, kind, *rest)
+    except Exception as e:
+        category, do = action(kind)
+        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", f"- reason: {clean(reason, 300)}",
+                          f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])
+
+
+def evidence_file(kind, outputs, reports):
+    """Where a kind's evidence lives: the last gate output, or the preflight output; None when it has none."""
+    return {"gate": outputs[-1] if outputs else None, "preflight": reports / "preflight.out"}.get(KINDS.get(kind, (0, 0, None))[2])

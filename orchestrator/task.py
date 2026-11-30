@@ -20,9 +20,10 @@ from specter_run import (ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killp
 
 class Halt(Exception):
     """Ends a task early: code 1 escalates to a human (worktrees kept as evidence), code 3 is a stop (cleaned up)."""
-    def __init__(self, code, reason):
+    def __init__(self, code, reason, kind=None):
+        reason = escalation.clean(reason)  # every sink (terminal, journal, board, escalation.md) gets the same stripped text
         super().__init__(reason)
-        self.code, self.reason = code, reason
+        self.code, self.reason, self.kind = code, reason, kind  # kind (a key of escalation.KINDS) is required for code 1
 
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
@@ -71,7 +72,7 @@ def _manifest(root):
                 body = os.readlink(p).encode() if stat.S_ISLNK(st.st_mode) else open(p, "rb").read() if stat.S_ISREG(st.st_mode) else b""
                 h.update(os.path.relpath(p, root).encode() + b"\0" + str(st.st_mode).encode() + b"\0" + body + b"\0")
     except OSError as e:
-        raise Halt(1, f"cannot read the base worktree: {e}")
+        raise Halt(1, f"cannot read the base worktree: {e}", kind="infra")
     return h.hexdigest()
 
 
@@ -85,13 +86,13 @@ def read_report(path):
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)  # NONBLOCK: a FIFO must not hang the open
     except OSError as e:
-        raise Halt(1, f"report is not a regular file ({e.strerror}): {Path(path).name}")
+        raise Halt(1, f"report is not a regular file ({e.strerror}): {Path(path).name}", kind="tripwire")
     with os.fdopen(fd, "rb") as f:
         st = os.fstat(f.fileno())
         if not stat.S_ISREG(st.st_mode):
-            raise Halt(1, f"report is not a regular file: {Path(path).name}")
+            raise Halt(1, f"report is not a regular file: {Path(path).name}", kind="tripwire")
         if st.st_size > REPORT_MAX:
-            raise Halt(1, f"report too large ({st.st_size} bytes, cap {REPORT_MAX}): {Path(path).name}")
+            raise Halt(1, f"report too large ({st.st_size} bytes, cap {REPORT_MAX}): {Path(path).name}", kind="tripwire")
         return f.read().decode()
 
 
@@ -133,14 +134,14 @@ class TaskRun:
     def git(self, *args):
         r = _git(self.task_wt, *args, adm=self.adm["task"])
         if r.returncode:
-            raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}")
+            raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}", kind="infra")
         return r.stdout
 
     def gitstate(self):
         """Hash of what the shared repository runs or trusts besides refs: config, hooks, info/, per-worktree config."""
         r = _git(self.sandbox, "rev-parse", "--path-format=absolute", "--git-common-dir")
         if r.returncode or not r.stdout.strip():
-            raise Halt(1, f"cannot locate the git common dir: {r.stderr.strip()}")
+            raise Halt(1, f"cannot locate the git common dir: {r.stderr.strip()}", kind="infra")
         common, h = Path(r.stdout.strip()), hashlib.sha256()
         files = [common / "config", *sorted((common / "hooks").rglob("*")), *sorted((common / "info").rglob("*")),
                  *sorted((common / "worktrees").glob("*/config*")),
@@ -176,21 +177,21 @@ class TaskRun:
         sandbox and the run dir, tampering with the journal and reports, object-store tampering, same-uid process
         interference; the gates child honours the user's global and system git config."""
         if self.gitstate() != self.inv["gitdir"]:  # first, before any other git call could run what the worker planted
-            raise Halt(1, f"worker changed something outside its worktree ({who}: gitdir)")
+            raise Halt(1, f"worker changed something outside its worktree ({who}: gitdir)", kind="tripwire")
         now = self.snapshot()
         if now["head"] != self.head:
-            raise Halt(1, f"worker committed or moved HEAD ({who})")
+            raise Halt(1, f"worker committed or moved HEAD ({who})", kind="tripwire")
         if now["base_head"] != self.base:  # a commit on the base's detached HEAD makes no ref and leaves status clean
-            raise Halt(1, f"worker changed something outside its worktree ({who}: base HEAD)")
+            raise Halt(1, f"worker changed something outside its worktree ({who}: base HEAD)", kind="tripwire")
         bad = [k for k in ("gitdir", "refs", "sandbox", "base", "taskgit", "work") if now[k] != self.inv[k]]
         if bad:
-            raise Halt(1, f"worker changed something outside its worktree ({who}: {', '.join(bad)})")
+            raise Halt(1, f"worker changed something outside its worktree ({who}: {', '.join(bad)})", kind="tripwire")
         return now
 
     def at_base(self, path):
         r = _git(self.sandbox, "show", f"{self.base}:{path}")
         if r.returncode:
-            raise Halt(1, f"{path} missing at base {self.base[:9]}")
+            raise Halt(1, f"{path} missing at base {self.base[:9]}", kind="decision")
         return r.stdout
 
     def setup(self):
@@ -204,7 +205,7 @@ class TaskRun:
             self.adm[wt.name] = adm
             head = _git(wt, "rev-parse", "HEAD", adm=adm).stdout.strip() if adm else None
             if head != self.base:
-                raise Halt(1, f"cannot create a worktree at the base: {r.stderr.strip() or head}")
+                raise Halt(1, f"cannot create a worktree at the base: {r.stderr.strip() or head}", kind="infra")
         self.head = self.base
         self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
                     "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
@@ -224,14 +225,14 @@ class TaskRun:
         if stop_requested():
             raise Halt(3, "STOP file present")
         if self.dispatches >= self.cfg["max_dispatches"]:
-            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached")
+            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
         brief = self.at_base(f".specs/kit/roles/{role}.md")
         prompt, logs = self.reports / f"{name}.prompt.md", self.reports / f"{name}.md"
         outbox = self.outbox / name
         try:
             outbox.mkdir()  # fresh and empty for this dispatch: nothing the box left earlier can pose as its report
         except OSError as e:
-            raise Halt(1, f"outbox {outbox.name} cannot be created fresh ({e.strerror}): a report may have been planted")
+            raise Halt(1, f"outbox {outbox.name} cannot be created fresh ({e.strerror}): a report may have been planted", kind="tripwire")
         report = outbox / "report.md"
         cwd = cwd or outbox
         values = {**fields, "shell": SHELL_BOX if self.cfg["runtime"] == "container" else SHELL_HOST, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
@@ -242,15 +243,15 @@ class TaskRun:
         try:
             res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except Exception as e:  # dispatch_failed is already journaled by run_role
-            raise Halt(1, f"dispatch failed ({role}): {e}")
+            raise Halt(1, f"dispatch failed ({role}): {e}", kind="infra")
         self.usage(role, logs)
         after = self.verify(role)
         if role == "reviewer" and after["task"] != before["task"]:
-            raise Halt(1, "worker changed something outside its worktree (reviewer: task worktree)")
+            raise Halt(1, "worker changed something outside its worktree (reviewer: task worktree)", kind="tripwire")
         if res["timed_out"]:
-            raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})")
+            raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
         if res["rc"] != 0 or not res["report_exists"]:
-            raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"))
+            raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"), kind="infra")
         return read_report(report)
 
     def box(self, role, name, cwd):
@@ -299,13 +300,13 @@ class TaskRun:
                     p.wait()
         self.journal.write("preflight", cmd=cmd, rc=rc, output=str(out))
         if rc != 0:
-            raise Halt(1, f"environment: preflight failed (output in {out.name})")
+            raise Halt(1, f"environment: preflight failed (output in {out.name})", kind="preflight")
 
     def nested_repos(self):
         """`.git` entries (dir or file, any case) below the task worktree root, found without following symlinks: `git add -A` would
         store such a repo as a gitlink, and the next git status recurses into it and runs its own config (a clean filter) on the host."""
         def unreadable(e):  # a directory the walk cannot list could hide one
-            raise Halt(1, f"task worktree has an unreadable directory: {os.path.relpath(e.filename, self.task_wt)}")
+            raise Halt(1, f"task worktree has an unreadable directory: {os.path.relpath(e.filename, self.task_wt)}", kind="tripwire")
         found = []
         for dirpath, dirs, files in os.walk(self.task_wt, onerror=unreadable):
             if dirpath != str(self.task_wt):
@@ -315,7 +316,7 @@ class TaskRun:
     def commit(self, message):
         nested = self.nested_repos()  # before any git call that could recurse into one
         if nested:
-            raise Halt(1, "nested repository planted in the task worktree: " + ", ".join(nested[:5]))
+            raise Halt(1, "nested repository planted in the task worktree: " + ", ".join(nested[:5]), kind="tripwire")
         self.verify("before commit")
         self.git("add", "-A")
         self.git(*IDENT, "commit", "-q", "--allow-empty", "-m", message)
@@ -331,7 +332,7 @@ class TaskRun:
         """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard, via an isolated child; Halt when it cannot run."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
-            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base")
+            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
@@ -347,30 +348,30 @@ class TaskRun:
             r, hits = None, None
             self.journal.write("trust_check_error", error=str(e))
         if hits is None:
-            raise Halt(1, "trust check failed to run: " + (r.stderr.strip().splitlines() or ["no output"])[-1] if r else "trust check failed to run")
+            raise Halt(1, "trust check failed to run: " + (r.stderr.strip().splitlines() or ["no output"])[-1] if r else "trust check failed to run", kind="infra")
         return hits
 
     def check_gates(self):
         """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
         cmds = gatebox.rows(self.at_base(".specs/steering/spec-rules.md"))
         if not cmds:
-            raise Halt(1, "gates: no Gate/Command table with a command at base")
+            raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision")
         why = gatebox.refusal(cmds, self.cfg["runtime"] == "container", self.guarded)
         if why:
-            raise Halt(1, why)
+            raise Halt(1, why, kind="decision")
 
     def trust_check(self):
         self.verify("before trust check")
         raw = self.git("diff", "--raw", "--no-renames", "--ignore-submodules=none", "-z", f"{self.base}..{self.head}").split("\0")
         links = [path for meta, path in zip(raw[::2], raw[1::2]) if meta.split()[1:2] in (["120000"], ["160000"])]
         if links:  # a gate or a host step could follow a symlink out of the worktree, or recurse into a gitlink's repo
-            raise Halt(1, "symlink or gitlink added or changed in the committed diff: " + ", ".join(sorted(links)))
+            raise Halt(1, "symlink or gitlink added or changed in the committed diff: " + ", ".join(sorted(links)), kind="tripwire")
         files = [f for f in self.changed(self.base) if f != self.passlist]
         hits = self.guarded(files)
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
         self.journal.write("trust_check", files=len(files), guarded=hits)
         if hits:
-            raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)))
+            raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)), kind="tripwire")
 
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
@@ -381,21 +382,21 @@ class TaskRun:
             rc = self.gates_host(out, env)
         self.outputs.append(out)  # a timed-out run's output is evidence too
         if rc is None:
-            raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s")
+            raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s", kind="gate-limit")
         self.verify("gates")  # gate commands run worker code: they may not touch the base, the sandbox or any ref either
         self.journal.write("gate", rc=rc, round=self.round, output=str(out))
         fault = rc and env_fault(out.read_text(errors="replace"))
         if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
             line = escalation.clean(fault, 200)
-            raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})")
+            raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
         if rc == -signal.SIGXFSZ:
-            raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})")
+            raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
         if rc not in (0, 1):
-            raise Halt(1, f"gates exited {rc} (neither green nor red)")
+            raise Halt(1, f"gates exited {rc} (neither green nor red)", kind="unexpected")
         if rc == 0:  # a green gates.py prints no gate output, so a second block or text after the verdict came from elsewhere
             lines = out.read_text(errors="replace").rstrip().splitlines()
             if sum(l == "### Gates" for l in lines) != 1 or not lines[-1].startswith("- verdict: "):
-                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})")
+                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="unexpected")
         return rc
 
     def gate_container(self, out, env):
@@ -415,7 +416,7 @@ class TaskRun:
         except (OSError, RuntimeError) as e:
             if out.exists():
                 self.outputs.append(out)
-            raise Halt(1, f"gate container: {e}")
+            raise Halt(1, f"gate container: {e}", kind="infra")
 
     def gates_host(self, out, env):
         """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""
@@ -446,7 +447,7 @@ class TaskRun:
         try:
             r = subprocess.run([sys.executable, "-I", "-B", str(path), *args], cwd=self.base_wt, capture_output=True, text=True, env=env, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as e:
-            raise Halt(1, f"{script} failed to run: {e}")
+            raise Halt(1, f"{script} failed to run: {e}", kind="infra")
         self.verify(script)
         self.journal.write("kit", script=script, rc=r.returncode)
         return r
@@ -455,14 +456,14 @@ class TaskRun:
         rng = f"{self.base}...{self.head}"
         j, t = (self.kit("tiers.py", "--specs", ".specs", "--range", rng, *a) for a in (("--json",), ()))
         if j is None:
-            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base")
+            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
         try:
             data = json.loads(j.stdout)
         except ValueError:
             data = None
         self.journal.write("tier", rc=j.returncode, tier=data)
         if j.returncode or t.returncode:
-            raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:])
+            raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
 
     def review(self):
@@ -474,19 +475,19 @@ class TaskRun:
         r = _git(self.sandbox, "worktree", "add", "--detach", str(self.review_wt), self.head)
         adm = _git(self.review_wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""
         if not adm:
-            raise Halt(1, f"cannot create the reviewer worktree: {r.stderr.strip()}")
+            raise Halt(1, f"cannot create the reviewer worktree: {r.stderr.strip()}", kind="infra")
         self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
         patch = self.inputs / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch), passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
-            raise Halt(1, "reviewer edited code")
+            raise Halt(1, "reviewer edited code", kind="tripwire")
         self.complexity, rows = parse_review(text)
         self.rows = [line for line, _ in rows]
         for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
             if c[0].lower() == "blocker" and not all(c[1:]):
-                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}")
+                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}", kind="review-shape")
         complete = lambda c: c[0].lower() == "blocker"
         blockers = [line for line, c in rows if complete(c)]
         advisories = [line for line, c in rows if not complete(c)]
@@ -505,10 +506,10 @@ class TaskRun:
         behaviour = "\n".join(l for l in (m.group(1).splitlines() if m else []) if l.startswith("- "))  # bullets only: no free prose in the PR text
         sd = self.kit("sort_diff.py", "--specs", ".specs", "--range", rng)
         if sd is not None and sd.returncode:
-            raise Halt(1, f"sort_diff.py exited {sd.returncode}: {sd.stderr.strip()[-200:]}")
+            raise Halt(1, f"sort_diff.py exited {sd.returncode}: {sd.stderr.strip()[-200:]}", kind="infra")
         gates = list(re.finditer(r"^### Gates\n", self.outputs[-1].read_text(), re.M))
         if not gates:
-            raise Halt(1, "the last gate output has no ### Gates block")
+            raise Halt(1, "the last gate output has no ### Gates block", kind="unexpected")
         runners = self.cfg["runners"]
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
                   f"- rules: {self.base}\n- rounds: {self.round}"]
@@ -522,15 +523,15 @@ class TaskRun:
         pr.write_text("\n\n".join(blocks) + "\n")
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
         if rd is None:
-            raise Halt(1, ".specs/kit/scripts/ready.py missing at base")
+            raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision")
         with open(pr, "a") as f:
             f.write("\n" + rd.stdout.strip() + "\n")
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode)
         if not behaviour:
-            raise Halt(1, "the generator's report has no ### Behaviour section (pr.md written, nothing pushed)")
+            raise Halt(1, "the generator's report has no ### Behaviour section (pr.md written, nothing pushed)", kind="decision")
         if rd.returncode:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)
-            raise Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]))
+            raise Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision")
 
     def check_remote(self):
         """<sandbox>.git must be absent or the bare repo this orchestrator made (marker in `description`), and never a remote of the sandbox."""
@@ -538,13 +539,13 @@ class TaskRun:
         for line in _git(self.sandbox, "config", "--get-regexp", r"^remote\..*\.(push)?url$").stdout.splitlines():  # a pushurl wins for pushes
             key, _, url = line.partition(" ")
             if (self.sandbox / url.removeprefix("file://")).resolve() == remote.resolve():
-                raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it")
+                raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it", kind="decision")
         rewrites = _git(self.sandbox, "config", "--get-regexp", r"^url\..*\.(push)?insteadof$").stdout.split()
         if rewrites:  # a rewrite can send the push to another repo; shortcut: any rewrite halts, upgrade to a prefix match if operators need them
-            raise Halt(1, f"sandbox config rewrites URLs ({rewrites[0]}): refusing to push, remove it or use another sandbox")
+            raise Halt(1, f"sandbox config rewrites URLs ({rewrites[0]}): refusing to push, remove it or use another sandbox", kind="decision")
         desc = remote / "description"
         if remote.exists() and not (desc.is_file() and desc.read_text().strip() == REMOTE_MARK):
-            raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path")
+            raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path", kind="decision")
         return remote
 
     def push(self):
@@ -554,17 +555,17 @@ class TaskRun:
         if not remote.exists():
             r = _git(self.sandbox.parent, "init", "--bare", "-q", str(remote))
             if r.returncode:
-                raise Halt(1, f"git init failed: {r.stderr.strip()}")
+                raise Halt(1, f"git init failed: {r.stderr.strip()}", kind="infra")
             try:
                 (remote / "description").write_text(REMOTE_MARK + "\n")
             except OSError as e:
-                raise Halt(1, f"cannot mark {remote}: {e}")
+                raise Halt(1, f"cannot mark {remote}: {e}", kind="infra")
         # receive-pack runs the remote's hooks whatever the client's hooksPath says: the flag turns them off there
         refspec = f"refs/heads/{branch}:refs/heads/{branch}"
         for args in (("branch", branch, self.head), ("push", "-q", "--no-follow-tags", "--receive-pack=git -c core.hooksPath=/dev/null receive-pack", str(remote), refspec)):
             r = _git(self.sandbox, *args)
             if r.returncode:
-                raise Halt(1, f"git {args[0]} failed: {r.stderr.strip()}")
+                raise Halt(1, f"git {args[0]} failed: {r.stderr.strip()}", kind="infra")
         self.journal.write("pushed", branch=branch, remote=str(remote), head=self.head)
 
     def to_green(self):
@@ -574,7 +575,7 @@ class TaskRun:
         self.check_gates()
         self.done = self.dispatch("reviewer", "passlist", "passlist", None).strip()
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):
-            raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list")
+            raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list", kind="decision")
         (self.task_wt / self.passlist).write_text(self.done + "\n")
         self.commit("round 0: pass list")
         self.round0 = self.head
@@ -592,7 +593,7 @@ class TaskRun:
                     return self
                 why = "review blockers remain"
             if self.round == len(ROUNDS) - 1:
-                raise Halt(1, f"{why} after {self.round} fix rounds")
+                raise Halt(1, f"{why} after {self.round} fix rounds", kind="gates" if why == "gates still red" else "review")
             self.round += 1  # the shared counter: gate failures and review blockers both spend a fix round
 
 
@@ -602,9 +603,9 @@ def parse_review(text):
     lines = text.splitlines()
     heads = [i for i, l in enumerate(lines) if " ".join(l.split()) == HEADER]
     if not heads:
-        raise Halt(1, f"the reviewer's report has no verdict table (header {HEADER})")
+        raise Halt(1, f"the reviewer's report has no verdict table (header {HEADER})", kind="review-shape")
     if len(heads) > 1:
-        raise Halt(1, "malformed review: the verdict table header appears more than once")
+        raise Halt(1, "malformed review: the verdict table header appears more than once", kind="review-shape")
     start = heads[0]
     rows = []
     for line in lines[start + 1:]:
@@ -614,14 +615,14 @@ def parse_review(text):
         if "-" in line and set("".join(cells)) <= set("-: "):
             continue  # the |---| separator
         if len(cells) != 6:
-            raise Halt(1, f"the reviewer's verdict row has {len(cells)} cells, not 6: {line.strip()[:80]}")
+            raise Halt(1, f"the reviewer's verdict row has {len(cells)} cells, not 6: {line.strip()[:80]}", kind="review-shape")
         if cells[0].lower() not in ("blocker", "advisory"):
-            raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory")
+            raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory", kind="review-shape")
         rows.append((line.strip(), cells))
     row = lambda l: re.match(r"^[\s>*+-]*\|(.*)", l)  # a quote or list marker before the pipe does not hide a verdict row
     every = [l for l in lines if row(l) and row(l).group(1).split("|")[0].replace("*", "").strip().lower() in ("blocker", "advisory")]
     if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
-        raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table")
+        raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table", kind="review-shape")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
     return (m.group(1).lower() if m else None), rows
 
@@ -658,21 +659,22 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         run.pr()
         run.push()
     except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
-        h = e if isinstance(e, Halt) else Halt(1, f"internal error: {type(e).__name__}: {e}")
+        h = e if isinstance(e, Halt) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
         if h.code == 3:
             journal.write("stopped", reason=h.reason, round=run.round)
             _cleanup(sandbox, run.work)
             print(f"stopped: {h.reason}")
             return 3
         run.work.mkdir(parents=True, exist_ok=True)
-        gate = (run.outputs[-1].name, run.outputs[-1].read_text(errors="replace")) if run.outputs and run.outputs[-1].is_file() else None
-        cost = (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) if run.reported else "unknown"
+        category, do = escalation.action(h.kind)
+        journal.write("escalated", reason=h.reason, round=run.round, category=category, action=do)  # first: the board reads these, not escalation.md
         tail = ["## Paths", "", f"- run: {journal.path.stem}", f"worktree: {run.task_wt}", f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
         if (run.runs / "pr.md").exists():
             tail.append(f"pr text: {run.runs / 'pr.md'}")
         tail += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
-        category, action, text = escalation.brief(feature, n, h.reason, run.round, run.dispatches, cost, sandbox, gate, tail)
-        journal.write("escalated", reason=h.reason, round=run.round, category=category, action=action)  # the board reads these, not escalation.md
+        cost = (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) if run.reported else "unknown"
+        text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox,
+                                     escalation.evidence_file(h.kind, run.outputs, run.reports), tail)
         (run.work / "escalation.md").write_text(text)
         try:
             import board  # the journal's own render ran before escalation.md existed

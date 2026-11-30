@@ -16,7 +16,7 @@ dir go. On escalation (exit 1) everything is kept and `escalation.md` is written
 top down: `## What happened` (category, round, dispatches, cost so far or "unknown", the reason), `## Do this` (one fixed next action
 and what a rerun does), `## Evidence` (the first error lines of the last gate output, for gate-related reasons), then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
-the table is `escalation.py`, and the selftest fails if a `Halt` reason in `task.py` is unmapped. Agent- and gate-derived text sits in
+every `Halt(1, ...)` in `task.py` passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 A kept worktree may
 hold files an agent planted (a nested repo with its own config, a FIFO, symlinks): read it with plain file tools, or inside a
