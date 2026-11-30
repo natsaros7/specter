@@ -4,11 +4,13 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6
 
 ## Diagrams
 
-[`factory.html`](factory.html): the factory explainer page (2026-11-29): who is an agent and who is a script, memory in the issue tracker, one task through the loop, where human attention goes, the rollout ladder, direction check, team scaling, docs loop, roadmap.
+[`factory.html`](factory.html): the factory told in seven short chapters (2026-11-30), one diagram each: the idea, one task minute by minute from the container trial, the box, when it gets stuck, how it learns (sprint loop and retro board), where we are on the ladder, what is next. A rail on the left (a strip on phones) moves between them.
 
-[`factory-cast.svg`](factory-cast.svg): who is who in the factory (human, scripts, agents, bots). Exported from `factory.html`.
+[`factory-appendix.html`](factory-appendix.html): the reference behind the story: the stage table, the pain table, the direction check, scaling to a team and docs mode. [`factory.css`](factory.css) is the style both pages share.
 
-[`factory-flow.svg`](factory-flow.svg): one task through the factory, from ready task to human check. Exported from `factory.html`.
+[`factory-cast.svg`](factory-cast.svg): who is who in the factory (human, scripts, agents, bots). Exported from `factory.html` before explainer v2; the page has moved on.
+
+[`factory-flow.svg`](factory-flow.svg): one task through the factory, from ready task to human check. Exported from `factory.html` before explainer v2; the page has moved on.
 
 ![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
 
