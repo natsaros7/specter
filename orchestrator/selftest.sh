@@ -363,6 +363,15 @@ printf '%s\n' "$ev" | grep -qF "[ERROR] OrderServiceTest.should_x:12 expected 1 
 fx "$S/unr" 'for f in "$HOME"/.specter-run/work/*/reports/gate-*.out; do rm -f "$f"; mkdir "$f"; done; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/unr"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qx -- "- category: unexpected state" && printf '%s\n' "$jr" | grep -qF '"event": "escalated"' && ! printf '%s\n' "$out" | grep -q Traceback || fail "o4: an unreadable gate output must still escalate (rc=$rc): $out
 $esc"
+# journal first: with the brief's own read forced to raise, the escalated line must still be written (f5aa335 wrote it after the brief)
+fx "$S/ord" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP"; rc=0
+out=$(cd "$S/ord" && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import escalation
+def boom(*a, **k): raise OSError("forced")
+escalation.brief = boom
+import specter_run; sys.exit(specter_run.main(sys.argv[2:]))' "$O" --config "$C.4" task f 1 --sandbox "$S/ord" 2>&1) || rc=$?
+jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true); esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true)
+[ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -F '"event": "escalated"' | grep -qF '"category"' && printf '%s\n' "$esc" | grep -qF "the brief failed (OSError)" || fail "o4: a failing brief must not lose the journal line or escalation.md (rc=$rc): $out
+$jr"
 # a Spring-style line is no environment fault: the red gate still gets its fix rounds
 fx "$S/spring" 'echo "Failed to load ApplicationContext: bean context for OrderService not found"; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/spring"
 [ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: a Spring context line must get fix rounds (rc=$rc gen=$(disp generator)): $esc"
@@ -942,13 +951,23 @@ sys.path.insert(0, sys.argv[1])
 import escalation
 tree = ast.parse(open(sys.argv[1] + "/task.py").read())
 calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Halt" and isinstance(n.args[0], ast.Constant) and n.args[0].value == 1]
-kinds_of = lambda n: [n.value] if isinstance(n, ast.Constant) and isinstance(n.value, str) else []
-def kinds(c):  # every value the kind= keyword can take: a string, or both branches of an if
+def kinds(c):  # every value the kind= keyword can take; None marks anything that is not a string constant
+    def of(n):
+        if isinstance(n, ast.IfExp): return of(n.body) + of(n.orelse)
+        return [n.value] if isinstance(n, ast.Constant) and isinstance(n.value, str) else [None]
     kw = next((k.value for k in c.keywords if k.arg == "kind"), None)
-    if kw is None: return []
-    if isinstance(kw, ast.IfExp): return kinds_of(kw.body) + kinds_of(kw.orelse)
-    return kinds_of(kw)
-bad = [f"line {c.lineno}: kind {kinds(c)}" for c in calls if not kinds(c) or any(k not in escalation.KINDS for k in kinds(c))]
+    return of(kw) if kw is not None else [None]
+def lead(n):  # the literal start of a reason
+    if isinstance(n, ast.Constant): return str(n.value)
+    if isinstance(n, ast.JoinedStr): return lead(n.values[0]) if n.values else ""
+    if isinstance(n, ast.BinOp): return lead(n.left)
+    return ""
+# a reason that says something other than the Foreman wrote a file, or a worker reached outside its box, is a tripwire
+CONTAINMENT = ("green gate output must end", "the last gate output has no", "nested repository planted", "symlink or gitlink", "trust path touched",
+               "worker changed something", "worker committed", "reviewer edited code", "report is not a regular file", "report too large",
+               "outbox ", "task worktree has an unreadable")
+bad = [f"line {c.lineno}: kind {kinds(c)}" for c in calls if any(k not in escalation.KINDS for k in kinds(c))]
+bad += [f"line {c.lineno}: containment reason {lead(c.args[1])!r} must be a tripwire" for c in calls if lead(c.args[1]).startswith(CONTAINMENT) and kinds(c) != ["tripwire"]]
 assert len(calls) > 40, len(calls)
 for b in bad: print("bad:", b)
 # the brief survives its own failure, and strips C0, C1 and bidi characters
@@ -958,6 +977,8 @@ class Boom:
     def read_text(self, **kw): raise OSError("unreadable")
 t = escalation.safe_brief("f", 1, "x\u202e\x9b[2Jy", "gates", 0, 1, "unknown", "/sb", Boom(), ["## Paths"])
 assert "the brief failed (OSError)" in t and "Do this" not in t and "\u202e" not in t and "\x9b" not in t, t
+assert "```text\nx" in t, t  # the reason sits in a fence
+assert "\u200b" not in escalation.clean("a\u200bb\ufeff"), "zero-width characters must be stripped"
 sys.exit(1 if bad else 0)
 PY
 fi

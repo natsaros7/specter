@@ -19,12 +19,12 @@ KINDS = {
     "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate"),
     "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None),
     "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md in reports/", None),
-    "tripwire": (TRIP, "do not rerun until you know who put the named path there; look at it in the kept worktree", None),
+    "tripwire": (TRIP, "do not rerun until you know who put the path named in the reason there (worktree paths are in the kept task worktree; report and outbox paths are under outbox/ and reports/ in the work dir)", None),
     "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None),
     "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis", None),
 }
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
-UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]")  # C0 and C1 controls (newline too), bidi overrides
+UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u200b-\u200f\u2060-\u2064\ufeff]")  # C0 and C1 controls (newline too), bidi overrides, zero-width characters
 
 
 def clean(text, cap=None):
@@ -81,7 +81,7 @@ def safe_brief(feature, n, reason, kind, *rest):
         return brief(feature, n, reason, kind, *rest)
     except Exception as e:
         category, do = action(kind)
-        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", f"- reason: {clean(reason, 300)}",
+        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", "- reason:", "", _fence(clean(reason, 300)), "",
                           f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])
 
 

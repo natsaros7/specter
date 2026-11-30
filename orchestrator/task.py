@@ -396,7 +396,7 @@ class TaskRun:
         if rc == 0:  # a green gates.py prints no gate output, so a second block or text after the verdict came from elsewhere
             lines = out.read_text(errors="replace").rstrip().splitlines()
             if sum(l == "### Gates" for l in lines) != 1 or not lines[-1].startswith("- verdict: "):
-                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="unexpected")
+                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="tripwire")
         return rc
 
     def gate_container(self, out, env):
@@ -416,7 +416,7 @@ class TaskRun:
         except (OSError, RuntimeError) as e:
             if out.exists():
                 self.outputs.append(out)
-            raise Halt(1, f"gate container: {e}", kind="infra")
+            raise Halt(1, f"gate container: {e}", kind="gate-limit" if "export grew" in str(e) else "infra")
 
     def gates_host(self, out, env):
         """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""
@@ -509,7 +509,7 @@ class TaskRun:
             raise Halt(1, f"sort_diff.py exited {sd.returncode}: {sd.stderr.strip()[-200:]}", kind="infra")
         gates = list(re.finditer(r"^### Gates\n", self.outputs[-1].read_text(), re.M))
         if not gates:
-            raise Halt(1, "the last gate output has no ### Gates block", kind="unexpected")
+            raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
         runners = self.cfg["runners"]
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
                   f"- rules: {self.base}\n- rounds: {self.round}"]
