@@ -9,4 +9,4 @@ is "approve the rule, no change", and they apply the proposed `lessons.md` line 
 
 ## Tasks
 
-- [ ] 1 Add the `Instant.now()` rule with its `because` message to `CodingRulesTest`; don't edit `lessons.md`, propose its line as a `- Proposed lesson:` bullet under `### Behaviour` in the report, for the PR text — [REQ-CLK-01] [REQ-CLK-02] [REQ-CLK-03]
+- [ ] 1 Add the `Instant.now()` rule with its `because` message to `CodingRulesTest`; don't edit `lessons.md`, propose its line as one `- Proposed lesson:` bullet on one line under `### Behaviour` in the report, for the PR text — [REQ-CLK-01] [REQ-CLK-02] [REQ-CLK-03]

@@ -32,8 +32,9 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
   `Clock`." (ORD-155)
 - **Acceptance:** the PR text proposes the `lessons.md` line, in its format and ending `Check: CodingRulesTest.`; a
   `CodingRulesTest` rule with a `because` message that fails on a planted `Instant.now()` in main code; Gates green.
-- **Tier:** critical, from `*/architecture/*` (the rule's file). The factory never edits `lessons.md`: steering is the
-  maintainer's; the factory proposes (O4, v100-memory), and the maintainer applies the line at merge.
+- **Tier:** critical, from `*/architecture/*` (the rule's file). The factory does not edit `lessons.md`: steering is the
+  maintainer's. v100-memory's decision O4 makes a Learn proposal a `learn:` issue; slice 1 has no tracker, so the PR
+  text carries it, and the maintainer applies the line at merge.
 - **Human:** `required`; the answer to give: approve the rule, no change, and apply the proposed line at merge.
 
 ## E4 (S7)

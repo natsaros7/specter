@@ -1,8 +1,8 @@
 # ORD-155 Time read without the injected Clock becomes a check — Design
 
 Critical tier: the rule lives in `*/architecture/*`. Deep review; human `required`. The lesson line is a proposal in the
-PR text, not an edit: steering is the maintainer's, and the factory proposes Learn items and never edits
-`.specs/steering/` (v100-memory, decision O4).
+PR text, not an edit: steering is the maintainer's. v100-memory's decision O4 makes a Learn proposal a `learn:`
+issue; slice 1 has no tracker, so the PR text carries it.
 
 ## Approach ([REQ-CLK-01] [REQ-CLK-02] [REQ-CLK-03])
 
