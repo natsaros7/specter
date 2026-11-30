@@ -15,9 +15,9 @@ Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature-d
       key of cite_aliases (spec-kit.json: {"NS": "tools/load-sim"}) or the folder name of an indexed repo. Git repos are
       indexed up to two levels below the project. Elided paths (`.../web/Foo.java:12`) match by suffix; if several files
       match, those matching cite_ignore_globs are dropped. Every listed range is checked on its own.
-      `path#symbol` (any prefix and path form; not .md or .html, where # is an anchor) must name exactly one definition line
-      in the file: Python def/class, a shell name() head (not in .py files, where that is a call), or a
-      class/interface/record/enum/function declaration.
+      `path#symbol` (any prefix and path form; not .md/.markdown/.html/.htm, where # is an anchor) must name exactly one
+      definition line in the file: in .py a def or `class X(`/`class X:`; elsewhere a class/interface/record/enum/function
+      declaration, and in .sh/.bash/.zsh/.ksh also a name() head. A URL (`https://…`) is not a citation.
       `path` (lines 9-19 at `<sha>`), the plain-text form pinned to a commit, is counted as pinned and never resolved.
       FAIL: no such file, ambiguous, unknown repo prefix, past EOF, a blank cited range, symbol not found or ambiguous.
       WARN (exit code unaffected), only in a feature whose Status is not Done or Dropped: a line citation into a file its
@@ -723,20 +723,25 @@ def lint_all(specs, names=(), members_root=None):
     return {"features": features, "links": links, "refs": ref_fails, "drift": drift, "warnings": warnings, "fails": total}
 
 
-# `doc.md#heading` and `page.html#id` are link anchors, not symbols: they stay plain text, as before
-CITE = re.compile(r"`(?:([\w.-]+):)?([^`\s:#]*?[\w-]+\.[A-Za-z0-9]+)"
-                  r"(?::(\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)|#L(\d+)(?:-L?(\d+))?|(?<!\.md)(?<!\.html)#([A-Za-z_][\w-]*))`")
+CITE = re.compile(r"`(?:([\w.-]+):(?!//))?([^`\s:#]*?[\w-]+\.[A-Za-z0-9]+)"
+                  r"(?::(\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)|#L(\d+)(?:-L?(\d+))?|#([A-Za-z_][\w-]*))`")
+ANCHORED = (".md", ".markdown", ".html", ".htm")  # `doc.md#heading` is a link anchor, not a symbol: plain text, as before
+SHELLS = (".sh", ".bash", ".zsh", ".ksh")  # elsewhere `name()` at a line start is a call
 PINNED = re.compile(r"`[^`\s]+` \(lines? \d+(?:-\d+)? at `[0-9a-f]{7,40}`")  # the playbook's plain-text form
 TOUCHES = re.compile(r"^[-*] \*\*Touches:\*\*[ \t]*(.*(?:\n[ \t]+\S.*)*)", re.M)  # orchestrator's touches() reads the same
 MODS = r"(?:(?:public|private|protected|internal|static|final|abstract|sealed|non-sealed|export|default|async|data|open)\s+)*"
 
 
-def definitions(lines, symbol, python):
-    """1-based lines defining symbol: def/class, a declaration keyword, or (outside Python, where it is a call) a name() head."""
+def definitions(lines, symbol, path):
+    """1-based lines defining symbol: Python def/class; elsewhere a declaration keyword, plus a name() head in shell."""
     s = re.escape(symbol)
-    head = "" if python else r"|(?:function\s+)?" + s + r"\s*\(\s*\)"
-    pattern = re.compile(r"^\s*(?:(?:async\s+)?def\s+" + s + r"\s*\(|" + MODS
-                         + r"(?:class|interface|record|enum|function)\s+" + s + r"\b" + head + ")")
+    if path.endswith(".py"):
+        form = r"(?:async\s+)?def\s+" + s + r"\s*\(|class\s+" + s + r"\s*[(:]"  # not prose such as "class X is"
+    else:
+        form = MODS + r"(?:class|interface|record|enum|function)\s+" + s + r"\b"
+        if path.endswith(SHELLS):
+            form += r"|" + s + r"\s*\(\s*\)"
+    pattern = re.compile(r"^\s*(?:" + form + ")")
     return [i + 1 for i, line in enumerate(lines) if pattern.match(line)]
 
 
@@ -825,6 +830,8 @@ def cites(specs):
         text = FENCE.sub("", md.read_text())
         pinned += len(PINNED.findall(text))
         for m in CITE.finditer(text):
+            if m.group(6) and m.group(2).lower().endswith(ANCHORED):
+                continue
             count += 1
             prefix, path, symbol = m.group(1), m.group(2), m.group(6)
             cite, file = m.group(0).strip("`"), str(md.relative_to(specs))
@@ -838,7 +845,7 @@ def cites(specs):
                 problems.append({"file": file, "cite": cite, "reason": "no such file"})
                 continue
             if symbol:
-                found = definitions(lines, symbol, path.endswith(".py"))
+                found = definitions(lines, symbol, path)
                 if len(found) != 1:
                     why = "ambiguous symbol (lines " + ", ".join(map(str, found[:3])) + ")" if found else "symbol not found"
                     problems.append({"file": file, "cite": cite, "reason": why})

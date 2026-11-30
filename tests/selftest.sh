@@ -254,19 +254,22 @@ L --specs "$M/.specs" --cites >/dev/null || fail "submodule-style repo not index
 fi; if sect 5m "citations: path#symbol, the pinned plain-text form, WARNs on line citations into touched code or another feature (#159)"; then
 L() { python3 "$KIT/kit/scripts/spec_lint.py" "$@"; }
 S="$TMP/sym"; FA="$S/.specs/features/f-a"; mkdir -p "$FA" "$S/.specs/features/f-b" "$S/.specs/domains" "$S/src"; gitq -C "$S" init
-printf 'import os\n\ndef run(x):\n    run2()\n\nclass Box:\n    def twice(self):\n        pass\n\ndef twice():\n    pass\n' > "$S/src/m.py"
-printf '#!/bin/sh\nhelp() {\n  echo hi\n}\nhelp\n' > "$S/src/t.sh"
+printf 'import os\n\ndef run(x):\n    run2()\n\nclass Box:\n    def twice(self):\n        pass\n\ndef twice():\n    pass\n"""Notes.\nclass Box is described here.\n"""\n' > "$S/src/m.py"
+printf '#!/bin/sh\nhelp() {\n  echo hi\n}\nhelp\nfunction bye {\n  :\n}\n' > "$S/src/t.sh"
 printf 'package x;\n\npublic final class Order {\n}\nrecord Line(int n) {}\n' > "$S/src/Order.java"
+printf 'class Call {\n  void go() {\n    run();\n  }\n}\n' > "$S/src/Call.java"; printf 'function init() {}\ninit();\n' > "$S/src/app.js"
 seq 1 3 > "$S/src/touched.txt"; seq 1 3 > "$S/src/other.txt"; gitq -C "$S" add .
 printf '# B\n\nStatus: In progress\n' > "$S/.specs/features/f-b/requirements.md"
 printf '# A\n\n- **Touches:** `src/other.py`, `t.sh` (`help`),\n  `src/touched.txt` (all of it)\n' > "$FA/design.md"
 st() { printf '# A\n\nStatus: %s\n' "$1" > "$FA/requirements.md"; }
 sc() { printf '%s\n' "$1" > "$FA/tasks.md"; rc=0; out=$(L --specs "$S/.specs" --cites) || rc=$?; }
 st "In progress"
-sc '`src/m.py#run` `src/m.py#Box` `src/t.sh#help` `src/Order.java#Order` `src/Order.java#Line` `src/m.py#L3` `docs/x.md#intro` `site/a.html#top`'
-[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 6 citation(s)" && ! echo "$out" | grep -q WARN || fail "5m(a) symbols found: rc=$rc $out"
-sc '`src/m.py#nope` `src/t.sh#echo` `src/m.py#run2`'
-[ "$rc" = 1 ] && [ "$(echo "$out" | grep -c 'symbol not found')" = 3 ] || fail "5m(b) missing symbols: rc=$rc $out"
+sc '`src/m.py#run` `src/m.py#Box` `src/t.sh#help` `src/Order.java#Order` `src/Order.java#Line` `src/m.py#L3` `src/t.sh#bye` `src/app.js#init`'
+[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 8 citation(s)" && ! echo "$out" | grep -q WARN || fail "5m(a) symbols found: rc=$rc $out"
+sc 'anchors and URLs stay text: `docs/x.md#intro` `site/a.html#top` `README.MD#intro` `page.htm#top` `https://example.com/guide.txt#setup`'
+[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 0 citation(s)" || fail "5m(a) an anchor or URL was read as a citation: rc=$rc $out"
+sc '`src/m.py#nope` `src/t.sh#echo` `src/m.py#run2` `src/Call.java#run`'
+[ "$rc" = 1 ] && [ "$(echo "$out" | grep -c 'symbol not found')" = 4 ] || fail "5m(b) missing symbols: rc=$rc $out"
 sc '`src/m.py#twice`'
 [ "$rc" = 1 ] && echo "$out" | grep -q "src/m.py#twice.* ambiguous" || fail "5m(c) ambiguous symbol: rc=$rc $out"
 sc 'gone: `src/gone.py` (lines 3-9 at `abc1234`) and `src/m.py` (line 99 at `abc1234`, moved by this feature)'
