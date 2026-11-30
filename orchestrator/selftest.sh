@@ -510,6 +510,7 @@ esc5 split split "malformed review"
 esc5 fence fence "malformed review"
 esc5 pyc pyc "reviewer edited code"
 for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
+for t in generator planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done
 for t in generator planner-fix reviewer; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
 grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/reviewer.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
 esc5 nobeh clean "behaviour" edit.sh

@@ -29,6 +29,7 @@ The failing gate outputs, oldest first:
 {outputs}
 
 When done, write a short report: the root cause, what you changed, whether you believe the gate is green.
+If the gates stay red for a cause you may not edit (the spec, the steering files), add a `## Proposed fix` section just above the Behaviour block: the exact edit, for a human.
 
 End the report with this block (the PR text copies it; keep the bullets one line each):
 ### Behaviour
