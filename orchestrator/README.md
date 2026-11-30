@@ -14,7 +14,11 @@ the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare 
 else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
 dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. `escalation.md` reads
 top down: `## What happened` (category, round, dispatches, cost so far or "unknown", the reason), `## Do this` (one fixed next action
-and what a rerun does), `## Evidence` (the first error lines of the last gate output, for gate-related reasons), then the paths.
+and what a rerun does; gates red after the cap whose last red gate is a spec-lint or citation check, by its row name or a
+`spec-lint` / `FAIL cite` line, say "edit the spec" and quote its first FAIL line), `## Evidence` (the first error lines of
+the last gate output, for gate-related reasons), for gates red after the cap `## Proposed fix (the agents' proposal,
+unverified)` (that section of the last generator or planner report: 30 lines, fenced and stripped; withheld when
+`kit/scripts/scan_text.py` flags it), then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in `task.py` passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
@@ -48,7 +52,9 @@ Builder ran its test red, then green.
 - `tools`, one per dispatch (`dispatch` names it): `source` is `stream-json`, `json` or `none`; `counts` per tool name (null
   unless `stream-json`; 64 names, the rest under `other`); `bash`, each command (whitespace collapsed, control characters
   stripped, 200 characters, at most 200 entries, `bash_dropped` counts the rest) with `ok` (null when no result came back,
-  as on a timeout) and, on a failure, the `rc` from the CLI's `Exit code N` (a `denied` flag when the call was refused);
+  as on a timeout) and, on a failure, the `rc` from the CLI's `Exit code N` (a `denied` flag when the call was refused).
+  `ok` is the Bash tool's success, not the inner command's exit status: `./mvnw test | tail` that fails reads ok, so a command
+  with a pipe outside quotes (`|`, `|&`; not `||`) also carries `piped: true`;
   `denials` from the result's `permission_denials`; `stream_ok` says the final line was the CLI's result object. A stdout over
   32 MB skips the tool parsing (`truncated`, `counts` null) but still reads its last line. Tool calls need
   `--output-format stream-json --verbose` (the example configs use it); with `json` only the denials are there.
@@ -144,7 +150,8 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    -v specter-box-m2:/home/agent/.m2 <image> timeout -k 10 <timeout_s+30> <cmd>`. `env_pass` reaches only the docker client,
    never the box (the token goes in by name).
    Mounts, each at the same absolute path, nothing else from the host: `base/` read-only; the `task/` worktree read-write for
-   the generator and planner; `review/` and `inputs/` (the review patch) read-only for the reviewer; and one fresh, empty
+   the generator and planner; `review/` and `inputs/` (the review patch and a copy of the
+   generator's last report) read-only for the reviewer; and one fresh, empty
    `outbox/<dispatch>/` read-write, where the report goes (the prompt's `REPORT:` path). The Foreman's own files (prompts,
    stdout and stderr, gate outputs, `escalation.md`) are in `reports/` and never mounted. The Foreman reads the report with
    `O_NOFOLLOW`, as a regular file of at most 1 MB, and halts when the outbox already exists. The passlist dispatch runs in its outbox.

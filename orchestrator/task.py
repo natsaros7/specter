@@ -6,6 +6,7 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
 import signal
 import stat
@@ -167,6 +168,8 @@ def read_stdout(report):
                 if name == "Bash" and len(bash) < BASH_MAX:
                     inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                     bash.append({"cmd": _clip(inp.get("command"), 200), "ok": None})  # None: no result came back (a timeout)
+                    if piped(inp.get("command")):
+                        bash[-1]["piped"] = True  # ok is then the pipeline's (its last command's), not the inner command's
                     if sid(b.get("id")):
                         calls[b["id"]] = bash[-1]
             elif b.get("type") == "tool_result" and sid(b.get("tool_use_id")) in calls:
@@ -190,6 +193,16 @@ def read_stdout(report):
     if truncated:
         tools["truncated"] = True
     return usage, tools
+
+
+def piped(cmd):
+    """True when a shell command has a pipe (| or |&, not ||) outside quotes; an unparsable one with any | counts."""
+    if not isinstance(cmd, str) or "|" not in cmd:
+        return False
+    try:
+        return any(t in ("|", "|&") for t in shlex.shlex(cmd, posix=True, punctuation_chars=True))
+    except ValueError:  # an unclosed quote: say piped rather than vouch for ok
+        return True
 
 
 def _clip(v, cap):
@@ -601,7 +614,10 @@ class TaskRun:
         self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
         patch = self.inputs / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
-        text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch), passlist=self.done)
+        genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
+        genreport.write_text(self.last_report)
+        text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
+                             genreport=str(genreport), passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code", kind="tripwire")
@@ -796,15 +812,15 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
             print(f"stopped: {h.reason}")
             return 3
         run.work.mkdir(parents=True, exist_ok=True)
-        category, do = escalation.action(h.kind)
+        src = escalation.evidence_file(h.kind, run.outputs, run.reports)
+        category, do = escalation.action(h.kind, escalation.evidence_text(src))
         journal.write("escalated", reason=h.reason, round=run.round, category=category, action=do)  # first: the board reads these, not escalation.md
         tail = ["## Paths", "", f"- run: {journal.path.stem}", f"worktree: {run.task_wt}", f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
         if (run.runs / "pr.md").exists():
             tail.append(f"pr text: {run.runs / 'pr.md'}")
         tail += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
         cost = (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) if run.reported else "unknown"
-        text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox,
-                                     escalation.evidence_file(h.kind, run.outputs, run.reports), tail)
+        text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox, src, tail, report=run.last_report)
         (run.work / "escalation.md").write_text(text)
         _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
         try:

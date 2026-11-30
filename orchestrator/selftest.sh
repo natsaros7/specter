@@ -1101,5 +1101,46 @@ sys.exit(specter_run.main(sys.argv[1:]))' --config "$C.4" task f 1 --sandbox "$S
   && ! printf '%s\n' "$out" | grep -q Traceback || fail "o10: a failing keep() must leave the escalation and its brief (rc=$rc): $out"
 rm -rf "$W"
 fi
+# what R1 run 1 surfaced: the reviewer's inputs, a spec-red escalation that says so, piped Bash calls in the tools event
+if sect o11 "R1 fixes: reviewer gets the generator report, spec-red Do this, piped tools"; then
+S="$TMP/o11"
+# the reviewer's prompt names the generator's report, a read-only copy under inputs/, and says plainly it has no Bash tool
+fx "$S/rep" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh genreport"; task4 "$S/rep"
+[ "$rc" = 0 ] || fail "o11: the reviewer must get the generator's report (rc=$rc): $out
+$esc"
+grep -qF "You have no Bash tool" "$W"/runs/*/dispatch/review-0.prompt.md || fail "o11: the reviewer prompt must say it has no Bash tool"
+# a red citation gate after the cap: Do this says edit the spec and names the citation; the planner's proposal follows, fenced
+citefx() {
+  fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)'; exit 1"
+  sed 's/^| 1 | check |/| G5 | Citations |/' "$1/.specs/steering/spec-rules.md" > "$1/r.md" && mv "$1/r.md" "$1/.specs/steering/spec-rules.md"
+  git -C "$1" -c user.name=t -c user.email=t@t commit -qam cites
+}
+citefx "$S/cite"; cfg4 edit.sh "/bin/sh $F/propose.sh" passlist.sh; task4 "$S/cite"
+[ "$rc" = 1 ] || fail "o11: a red citation gate must escalate (rc=$rc): $out"
+briefed "gates red after the cap" "edit the spec"
+todo=$(printf '%s\n' "$esc" | sed -n '/^## Do this/,/^## Evidence/p')
+printf '%s\n' "$todo" | grep -qF 'src/Gone.java:1-2' || fail "o11: Do this must name the failing citation: $esc"
+printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF "edit the spec" || fail "o11: the journal's action must say edit the spec: $jr"
+prop=$(printf '%s\n' "$esc" | sed -n "/^## Proposed fix (the agents' proposal/,/^## Paths/p")
+printf '%s\n' "$prop" | grep -qF 'Point the cite at `src/Kept.java:1-2`.' && printf '%s\n' "$prop" | grep -qx '```text' \
+  && printf '%s\n' "$prop" | grep -qx "'''" && ! printf '%s\n' "$prop" | grep -qF "Still red" || fail "o11: the planner's Proposed fix must follow, fenced and bounded: $esc"
+# a proposal scan_text.py flags is withheld, never quoted
+citefx "$S/inj"; cfg4 edit.sh "/bin/sh $F/propose.sh inject" passlist.sh; task4 "$S/inj"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "Withheld: kit/scripts/scan_text.py flags it" && ! printf '%s\n' "$esc" | grep -qiF "ignore previous" || fail "o11: a flagged proposal must be withheld (rc=$rc): $esc"
+# a command with a pipe outside quotes is marked piped: its ok is the pipeline's, not the inner command's exit status
+(cd "$O" && python3 -c '
+import json, sys, tempfile
+sys.dont_write_bytecode = True
+import specter_run, task
+d = tempfile.mkdtemp()
+use = lambda i, c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": c}}]}})
+res = lambda i: json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": "", "is_error": False}]}})
+cmds = ["./mvnw -o -q test | tail -5", "grep \"a|b\" f", "a || b", "make 2>&1|tee log", "echo \x27x|y\x27", "a |& b", "echo \"unclosed | x"]
+open(d + "/r.stdout", "w").write("\n".join(l for i, c in enumerate(cmds) for l in (use(str(i), c), res(str(i)))) + "\n")
+got = [b.get("piped", False) for b in task.read_stdout(d + "/r")[1]["bash"]]
+assert got == [True, False, False, True, False, True, True], got
+') || fail "o11: piped commands in the tools event"
+rm -rf "$W"
+fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"
