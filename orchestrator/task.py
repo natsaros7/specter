@@ -45,6 +45,7 @@ STREAM_MAX, LINE_MAX, BASH_MAX, KEEP_MAX = 32_000_000, 1_000_000, 200, 2_000_000
 NAMES_MAX = 64  # tool names counted by name; the rest go under "other"
 MASK = "[withheld: scan_text flagged this line]"
 MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it
+KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of text the base allow-list clears
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -607,12 +608,13 @@ class TaskRun:
 
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
-        one-line note past MASK_MAX of them. Fails open when the scanner is missing, as board_queue.flagged() does."""
+        one-line note past MASK_MAX of them, and every text the allow-list clears replaced by KNOWN, so an allowed match never
+        reaches the reviewer in the worker's words. Fails open when the scanner is missing, as board_queue.flagged() does."""
         from board_queue import scanner
         scan, rel = scanner(), ".specs/steering/scan-allow.txt"
         if scan is None:
             return self.last_report
-        r = _git(self.sandbox, "show", f"{self.base}:{rel}")
+        r = _git(self.sandbox, "show", f"{self.base}:{rel}")  # a non-UTF-8 file raises in _git: an "internal error" halt, fails closed
         try:
             allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
         except re.error as e:
@@ -623,8 +625,10 @@ class TaskRun:
             return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
         if bad:
             self.journal.write("masked", file=name, lines=len(bad))
-        # split on "\n" only: scan_text numbers lines by "\n", splitlines() would also split on \r, \x85 and U+2028
-        return "\n".join(MASK if i in bad else line for i, line in enumerate(self.last_report.split("\n"), 1))
+        # redact() keeps every "\n", and the text is NFKC as the phrase pass reads it; split on "\n" only: scan_text numbers lines
+        # by "\n", splitlines() would also split on \r, \x85 and U+2028
+        lines = scan.redact(self.last_report, allowed, KNOWN).split("\n")
+        return "\n".join(MASK if i in bad else line for i, line in enumerate(lines, 1))
 
     def review(self):
         """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""

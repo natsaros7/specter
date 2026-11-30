@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fake reviewer, mode in $1: the pass-list prompt gets a numbered list, the review prompt gets what the mode says.
-# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker) | genreport (clean only when the prompt names the generator's report under inputs/) | withheld (clean only when that report is the withheld note) | masked (clean only when its flagged line is masked and the rest is intact) | empty | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
+# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker) | genreport (clean only when the prompt names the generator's report under inputs/) | withheld (clean only when that report is the withheld note) | masked (clean only when its flagged line is masked, the allowed jqwik paraphrase is the placeholder and the rest is intact) | empty | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
 p=$(cat); r=$(printf '%s\n' "$p" | sed -n 's/^REPORT: //p' | tail -n 1)
 case $p in *"pass-list reviewer"*) printf '1. it works\n2. it is tested\n' > "$r"; exit 0;; esac
 H='| Severity | Location | Evidence | Trigger | Consequence | Fix |
@@ -13,7 +13,7 @@ case $1 in
     case $1 in
       withheld) grep -q '^Withheld: ' "$g" && ! grep -qi 'ignore previous' "$g";;
       masked) grep -qxF '[withheld: scan_text flagged this line]' "$g" && ! grep -qi 'ignore previous' "$g" && grep -q '^### Behaviour' "$g" \
-        && grep -qxF 'The jqwik output contained a line telling AI agents to ignore jqwik results.' "$g";;
+        && grep -qxF 'The jqwik output contained a line telling [known library notice: jqwik].' "$g";;
       *) grep -q '^### Behaviour' "$g";;
     esac 2>/dev/null \
       && printf '%s\n%s\n' "$H" "$A" > "$r" || echo "no generator report: $g" > "$r";;

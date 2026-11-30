@@ -152,7 +152,7 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    never the box (the token goes in by name).
    Mounts, each at the same absolute path, nothing else from the host: `base/` read-only; the `task/` worktree read-write for
    the generator and planner; `review/` and `inputs/` (the review patch and a copy of the
-   last generator or planner report, each line `scan_text.py` flags masked and journaled as `masked`, or past 5 such lines replaced by a one-line note and journaled as `withheld`; the base's `.specs/steering/scan-allow.txt` applies) read-only for the reviewer; and one fresh, empty
+   last generator or planner report, each line `scan_text.py` flags masked and journaled as `masked`, or past 5 such lines replaced by a one-line note and journaled as `withheld`; the base's `.specs/steering/scan-allow.txt` applies, and the text it clears reads `[known library notice: jqwik]`) read-only for the reviewer; and one fresh, empty
    `outbox/<dispatch>/` read-write, where the report goes (the prompt's `REPORT:` path). The Foreman's own files (prompts,
    stdout and stderr, gate outputs, `escalation.md`) are in `reports/` and never mounted. The Foreman reads the report with
    `O_NOFOLLOW`, as a regular file of at most 1 MB, and halts when the outbox already exists. The passlist dispatch runs in its outbox.

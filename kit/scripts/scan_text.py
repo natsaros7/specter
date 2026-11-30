@@ -108,6 +108,20 @@ def nfkc_entries(allowed):
     return [entry if isinstance(entry, re.Pattern) else unicodedata.normalize("NFKC", entry) for entry in allowed]
 
 
+def redact(text, allowed, token):
+    """NFKC text with each occurrence or match of an allow-list entry replaced by token, its newlines kept so line numbers agree."""
+    normalised = unicodedata.normalize("NFKC", text)
+    out, at = [], 0
+    for start, end in sorted(span for entry in nfkc_entries(allowed) for span in occurrences(normalised, entry)):
+        if end <= at or start == end:  # inside the last one, or an empty regex match
+            continue
+        if start >= at:
+            out += [normalised[at:start], token]
+        out.append("\n" * normalised.count("\n", max(start, at), end))
+        at = end
+    return "".join(out) + normalised[at:]
+
+
 def parse_allow(text):
     """Allow-list entries from its text: strings, and compiled regexes for "re:" lines; re.error on a bad regex."""
     return [re.compile(line[3:], re.I) if line.startswith("re:") else line for line in text.splitlines() if line]
