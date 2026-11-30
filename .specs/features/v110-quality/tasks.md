@@ -135,8 +135,9 @@ Everything else is specter's own code and tests.
   loads `track.py` fail-soft, as `scanner` loads the scanner; `track.gh` turns a `RecursionError` from `json.loads` into
   `Fail`, so a deeply nested reply still fails soft. Behaviour (trust), the maintainer merges. Deltas:
   timeouts stay per caller (60 s board, 120 s kit); the error line becomes `track.gh`'s for all three; the PR lists
-  the before and after. Characterise first: sections 32 and 33 and the board's
-  refresh case unchanged except for the listed deltas. Proves it: G3, G6 — [REQ-V110-08]
+  the before and after. Characterise first: a deeply nested gh reply fails soft in `refresh` and raises `Fail` in
+  `track.gh` (red first for `track.gh`); sections 32 and 33 and the board's refresh case unchanged except for the
+  listed deltas. Proves it: G3, G6 — [REQ-V110-08]
 - [ ] 23 Run a fresh whole-repo audit by a reviewer that wrote none of this code, file it in `docs/reviews/`, and lower
   every pinned budget to the new sizes; done when it finds no Must-fix or Should-fix issue. The controller merges;
   the maintainer reads the report. Proves it: G1 to G4 and G6 — [REQ-V110-19] [REQ-V110-13]
