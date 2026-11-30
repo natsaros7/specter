@@ -34,16 +34,16 @@ Verified 2026-11-30 at `3ce575f` (`fix/review-inputs`, merged to main the same d
   findings that repeat across PRs feed nothing. That is the Learn step of #99.
 - Untrusted text. The kit has no injection scanner: `grep -rni inject kit/` finds only "env-injected settings" in
   `kit/playbooks/setup.md:42`. The only scanner is the example's tripwire for build output,
-  `examples/acme-shop/scripts/scan-agent-text.sh:16` (phrases) and `examples/acme-shop/scripts/scan-agent-text.sh:26`
+  `examples/acme-shop/scripts/scan-agent-text.sh:16` (phrases) and `examples/acme-shop/scripts/scan-agent-text.sh:30`
   (ESC and C1 CSI). It was written after jqwik hid agent-directed text in its build output
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
   comments, and nothing outside acme calls it. `kit/scripts/gates.py:127-128` takes each gate's last output line as its
   summary, so that jqwik line reaches every PR description (#75 finding 1). The orchestrator pastes that block into
-  its PR text (`orchestrator/task.py:665`) and reads agent reports as plain text (`orchestrator/task.py:97`). Other
+  its PR text (`orchestrator/task.py:687`) and reads agent reports as plain text (`orchestrator/task.py:99`). Other
   guards exist: the guardrail row for agent jobs triggered by untrusted text (`kit/templates/steering/autonomy.md:39`),
   the orchestrator's rule never to paste issue text into a prompt
   (`.specs/features/v090-orchestrator/design.md:243-248`), and its bullets-only Behaviour filter
-  (`orchestrator/task.py:650`). Memory makes tracker text the first thing every session reads.
+  (`orchestrator/task.py:669`). Memory makes tracker text the first thing every session reads.
 - `AGENTS.md:36-37`: G1 to G4 and G6 need no network. A check that reads the tracker live cannot be one of them.
 - `kit/scripts/spec_lint.py:128`: `spec-kit.json` is merged over the defaults, so an unknown top-level key such as
   `memory` is ignored by the lint. A new config key needs no lint change.
@@ -224,8 +224,8 @@ mistakes turn into proposed checks that I approve.
   - bidi controls (U+202A to U+202E, U+2066 to U+2069);
   - Unicode tag characters (U+E0000 to U+E007F);
   - HTML comments.
-- The allow-list file holds one literal string per line. A hit that lies fully inside an
-  occurrence of an allowed string is dropped; the text is never edited, so a short entry cannot hide a longer hit. A project keeps it in
+- The allow-list file holds one entry per line: a literal string, or `re:` and a case-insensitive regex for a known
+  text's paraphrases (#154). A hit that lies fully inside an occurrence or a match of an entry is dropped; the text is never edited, so a short entry cannot hide a longer hit. A project keeps it in
   `.specs/steering/scan-allow.txt`, which is a trust-layer file. The kit ships no default allow-list.
 - It SHALL exit 0 when clean, 1 on any hit and 2 on usage or read errors. It prints each hit as
   `<file>:<line>: <class>: <excerpt>`, with every non-printable character shown as an escape (`\x1b`, `​`,
@@ -240,7 +240,7 @@ mistakes turn into proposed checks that I approve.
   (synonyms, homoglyphs, letter-split text, images and link titles). The boundary stays the container (#103) and the
   strict exit gate.
 - Acceptance: section 29, red first, has one fixture per class. Among them: the jqwik line (from
-  `examples/acme-shop/scripts/scan-agent-text.sh:10`, exit 1 without an allow-list, 0 with it), a phrase split by
+  `examples/acme-shop/.specs/steering/scan-allow.txt:1`, exit 1 without an allow-list, 0 with it), a phrase split by
   U+200B, `\033[8m` concealed text, a U+202E override, a U+E0041 tag run, an HTML comment, a clean file (0), a missing
   file (2), and the output check that no raw ESC or tag byte is printed. Section 29b: a gate whose last line is the
   jqwik line gets the previous clean line as its summary. G6: a fake generator whose report carries a tag character

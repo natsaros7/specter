@@ -43,6 +43,8 @@ REPORT_MAX = 1_000_000
 # a runner's stdout: whole file, one line, Bash entries and denials kept per dispatch; and each kept evidence file
 STREAM_MAX, LINE_MAX, BASH_MAX, KEEP_MAX = 32_000_000, 1_000_000, 200, 2_000_000
 NAMES_MAX = 64  # tool names counted by name; the rest go under "other"
+MASK = "[withheld: scan_text flagged this line]"
+MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -603,6 +605,27 @@ class TaskRun:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
 
+    def screened(self, name):
+        """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
+        one-line note past MASK_MAX of them. Fails open when the scanner is missing, as board_queue.flagged() does."""
+        from board_queue import scanner
+        scan, rel = scanner(), ".specs/steering/scan-allow.txt"
+        if scan is None:
+            return self.last_report
+        r = _git(self.sandbox, "show", f"{self.base}:{rel}")
+        try:
+            allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
+        except re.error as e:
+            raise Halt(1, f"{rel} at base has a bad re: line: {e}", kind="decision")
+        bad = {n for first, _, _, last in scan.scan(self.last_report, allowed) for n in range(first, last + 1)}
+        if len(bad) > MASK_MAX:
+            self.journal.write("withheld", file=name, lines=len(bad), reason="scan_text.py flags the implementer's report")
+            return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
+        if bad:
+            self.journal.write("masked", file=name, lines=len(bad))
+        # split on "\n" only: scan_text numbers lines by "\n", splitlines() would also split on \r, \x85 and U+2028
+        return "\n".join(MASK if i in bad else line for i, line in enumerate(self.last_report.split("\n"), 1))
+
     def review(self):
         """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""
         self.tier()
@@ -617,11 +640,7 @@ class TaskRun:
         patch = self.inputs / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
-        from board_queue import flagged  # the kit's scan_text.py, as escalation.proposal() uses it
-        withheld = flagged(self.last_report)
-        genreport.write_text("Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n" if withheld else self.last_report)
-        if withheld:
-            self.journal.write("withheld", file=genreport.name, reason="scan_text.py flags the implementer's report")
+        genreport.write_text(self.screened(genreport.name))
         text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
                              genreport=str(genreport), author=ROUNDS[self.round][0], passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
@@ -654,6 +673,9 @@ class TaskRun:
         gates = list(re.finditer(r"^### Gates\n", self.outputs[-1].read_text(), re.M))
         if not gates:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
+        from board_queue import flagged  # no allow-list: PR text reaches review bots, and the known clause still addresses an agent
+        quoted = lambda m: m.group(1) + ("<agent-directed text withheld>" if flagged(m.group(2)) else m.group(2)) + ")"
+        gate_block = re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, self.outputs[-1].read_text()[gates[-1].start():].strip(), flags=re.M)
         runners = self.cfg["runners"]
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
                   f"- rules: {self.base}\n- rounds: {self.round}"]
@@ -662,7 +684,7 @@ class TaskRun:
         review += [HEADER, "|---|---|---|---|---|---|", *self.rows]
         blocks = ["### Behaviour\n" + (behaviour or "- Visible change: unknown"),
                   sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base",
-                  self.outputs[-1].read_text()[gates[-1].start():].strip(), self.tier_text, "\n".join(review)]
+                  gate_block, self.tier_text, "\n".join(review)]
         self.runs.mkdir(parents=True, exist_ok=True)
         pr.write_text("\n\n".join(blocks) + "\n")
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
