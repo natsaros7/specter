@@ -673,9 +673,7 @@ class TaskRun:
         gates = list(re.finditer(r"^### Gates\n", self.outputs[-1].read_text(), re.M))
         if not gates:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
-        from board_queue import flagged  # no allow-list: PR text reaches review bots, and the known clause still addresses an agent
-        quoted = lambda m: m.group(1) + ("<agent-directed text withheld>" if flagged(m.group(2)) else m.group(2)) + ")"
-        gate_block = re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, self.outputs[-1].read_text()[gates[-1].start():].strip(), flags=re.M)
+        gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
                   f"- rules: {self.base}\n- rounds: {self.round}"]
@@ -761,6 +759,14 @@ class TaskRun:
             if self.round == len(ROUNDS) - 1:
                 raise Halt(1, f"{why} after {self.round} fix rounds", kind="gates" if why == "gates still red" else "review")
             self.round += 1  # the shared counter: gate failures and review blockers both spend a fix round
+
+
+def gates_text(block):
+    """The ### Gates block for pr.md: a passing row's quoted last line that kit/scripts/scan_text.py flags reads
+    <agent-directed text withheld>. No allow-list: PR text reaches review bots, and an allowed clause still addresses an agent."""
+    from board_queue import flagged
+    quoted = lambda m: m.group(1) + ("<agent-directed text withheld>" if flagged(m.group(2)) else m.group(2)) + ")"
+    return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
 
 
 def parse_review(text):
