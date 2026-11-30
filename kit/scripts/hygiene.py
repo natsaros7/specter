@@ -4,16 +4,17 @@
 Usage: python3 .specs/kit/scripts/hygiene.py [--specs DIR] | --help
        default DIR = the .specs/ this script is installed in; the project is the folder holding it.
 
-It walks the project itself (no git; `.git`, `target`, `node_modules` and nested repos are skipped) and reads every
-`*.py` and `*.sh` file and every file a `budgets` glob matches. Settings: the `hygiene` key of DIR/spec-kit.json.
+It walks the project itself (no git; `.git`, `target`, `node_modules`, nested repos and virtualenvs are skipped) and
+reads every `*.py` and `*.sh` file and every file a `budgets` glob matches. Settings: the `hygiene` key of
+DIR/spec-kit.json. Every pin is exact: a file that grows FAILs, and so does one that shrinks until its pin follows.
   budgets    {glob: lines}, first match wins (fnmatch, `*` crosses `/`). A file over its budget FAILs unless pinned.
-  pins       {path: lines}: a file pinned at its size may only shrink; a new file gets its budget.
+  pins       {path: lines}: a file over its budget, pinned at its size; a new file gets its budget.
   function_lines (80)  a Python function's own lines (nested defs counted once, in themselves).
   functions  ["module.qualname"]: allowed over the function budget, each with a `# shortcut:` comment in its body.
   line_chars (160) and long_lines {path: count}: lines longer than line_chars, a ratchet on the count per file (default 0).
 `NAME=value… func` at the start of a command, where func is defined in the same shell file, FAILs: some shells keep
 NAME set after a function returns. Inside `$( )` or `( )` on the same line it is ADVISORY, since the subshell contains it.
-Exit 0: no FAIL (NOTE and ADVISORY lines may print). Exit 1: a FAIL, or no file to check. Exit 2: bad settings.
+Exit 0: no FAIL (ADVISORY lines may print). Exit 1: a FAIL, or no file to check. Exit 2: bad settings.
 """
 import ast
 import fnmatch
@@ -32,7 +33,9 @@ ASSIGN_CALL = re.compile(r"(?:^|[;&|({`]|\b(?:then|do|else|elif|if|while|until)\
 
 def walk(root):
     for top, dirs, files in os.walk(root):
-        dirs[:] = sorted(d for d in dirs if d not in SKIP and not os.path.exists(os.path.join(top, d, ".git")))
+        # a nested repo (worktree, submodule) is another tree; a pyvenv.cfg marks a virtualenv's installed packages
+        dirs[:] = sorted(d for d in dirs if d not in SKIP
+                         and not any(os.path.exists(os.path.join(top, d, m)) for m in (".git", "pyvenv.cfg")))
         for f in sorted(files):
             yield os.path.relpath(os.path.join(top, f), root).replace(os.sep, "/")
 
@@ -63,18 +66,15 @@ def own_lines(node):
 
 def check(path, text, cfg, out):
     lines = text.splitlines()
-    budget, pin = budget_of(path, cfg["budgets"]), cfg["pins"].get(path)
-    if pin is not None and len(lines) > pin:
-        out.append("FAIL %s: %d lines, pinned at %d (a pinned file may only shrink)" % (path, len(lines), pin))
-    elif pin is not None and len(lines) < pin:
-        out.append("NOTE %s: pinned at %d, now %d: lower its pin" % (path, pin, len(lines)))
-    elif pin is None and budget is not None and len(lines) > budget:
-        out.append("FAIL %s: %d lines, budget %d (split it, or pin it on purpose)" % (path, len(lines), budget))
+    budget, pin, n = budget_of(path, cfg["budgets"]), cfg["pins"].get(path), len(lines)
+    if pin is not None and n != pin:  # pins stay exact, so a shrink locks in at once
+        out.append("FAIL %s: %d lines, pinned at %d (%s)" % (path, n, pin, "a pinned file may only shrink" if n > pin else "lower its pin"))
+    elif pin is None and budget is not None and n > budget:
+        out.append("FAIL %s: %d lines, budget %d (split it)" % (path, n, budget))
     long_n, long_pin = sum(len(l) > cfg["line_chars"] for l in lines), cfg["long_lines"].get(path, 0)
-    if long_n > long_pin:
-        out.append("FAIL %s: %d line(s) over %d characters, pinned at %d" % (path, long_n, cfg["line_chars"], long_pin))
-    elif long_n < long_pin:
-        out.append("NOTE %s: %d line(s) over %d characters, pinned at %d: lower its pin" % (path, long_n, cfg["line_chars"], long_pin))
+    if long_n != long_pin:
+        out.append("FAIL %s: %d line(s) over %d characters, pinned at %d (%s)"
+                   % (path, long_n, cfg["line_chars"], long_pin, "shorten them" if long_n > long_pin else "lower its pin"))
     if path.endswith(".py"):
         check_py(path, text, lines, cfg, out)
     else:
@@ -92,7 +92,7 @@ def check_py(path, text, lines, cfg, out):
         own, key = own_lines(node), module + "." + name
         if len(own) <= cfg["function_lines"]:
             if key in cfg["functions"]:
-                out.append("NOTE %s:%d: %s is %d lines now: take it off the functions list" % (path, node.lineno, key, len(own)))
+                out.append("FAIL %s:%d: %s is %d lines now: take it off the functions list" % (path, node.lineno, key, len(own)))
             continue
         what = "%s:%d: %s is %d lines, budget %d" % (path, node.lineno, key, len(own), cfg["function_lines"])
         if key not in cfg["functions"]:
@@ -118,10 +118,13 @@ def check_sh(path, lines, out):
 
 def settings(specs):
     try:
-        raw = json.loads((specs / "spec-kit.json").read_text(encoding="utf-8")).get("hygiene", {})
+        whole = json.loads((specs / "spec-kit.json").read_text(encoding="utf-8"))
     except FileNotFoundError:
-        raw = {}
-    cfg = {"budgets": {}, "pins": {}, "function_lines": 80, "functions": [], "line_chars": 160, "long_lines": {}}
+        whole = {}
+    raw = whole.get("hygiene", {}) if isinstance(whole, dict) else None
+    if not isinstance(raw, dict):
+        raise ValueError("hygiene must be an object")
+    cfg ={"budgets": {}, "pins": {}, "function_lines": 80, "functions": [], "line_chars": 160, "long_lines": {}}
     unknown = set(raw) - set(cfg)
     if unknown:
         raise ValueError("unknown hygiene key(s): " + ", ".join(sorted(unknown)))
@@ -148,14 +151,17 @@ def main(argv):
     except (ValueError, OSError) as err:
         print("hygiene: %s/spec-kit.json: %s" % (specs, err), file=sys.stderr)
         return 2
-    root, out, n = specs.parent, [], 0
+    root, out, seen = specs.parent, [], set()
     for path in walk(str(root)):
         if not (path.endswith((".py", ".sh")) or budget_of(path, cfg["budgets"]) is not None):
             continue
-        n += 1
+        seen.add(path)
         check(path, (root / path).read_text(encoding="utf-8", errors="replace"), cfg, out)
+    n = len(seen)
     if not n:
         out.append("FAIL no files to check under %s" % root)
+    for path in sorted((set(cfg["pins"]) | set(cfg["long_lines"])) - seen):
+        out.append("FAIL %s: pinned, but not a checked file: drop its pin" % path)
     for line in out:
         print(line)
     fails = sum(l.startswith("FAIL") for l in out)

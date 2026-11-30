@@ -180,8 +180,8 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
 | `orchestrator/*.py` | 400 lines | `task.py` 884 (300 after task 14), `board_view.py` 424, `specter_run.py` 420 (60 after task 11) |
 | `kit/scripts/*.py`, docstring counted | 500 lines | `spec_lint.py` 899 (450 after task 17), `tiers.py` 793 (600 after task 18), `install.py` 645 |
 | test section files, `*/tests/*.sh` and `tests/sections/*.sh` | 400 lines | the two monoliths until tasks 7 and 9 |
-| other shell scripts | 150 lines | none over today |
-| one Python function (`ast`) | 80 lines | none pinned: a named exception list, `tiers.evidence` (155) and `lint_all` (95), each function carrying `# shortcut: <n> lines, mixed jobs; v110 task 19 splits it`. Task 19 empties the list |
+| other shell scripts | 150 lines | `tests/live/github/sandbox.sh` 179 |
+| one Python function (`ast`, its own lines: a nested def counts once, in itself) | 80 lines | none pinned: a named exception list of five, each carrying a `# shortcut:` comment. `tiers.evidence` (149) and `spec_lint.lint_all` (96) name task 19 (#191, deferred); `install.install` (137), `ready.check_review` (87) and `ready.main` (114), over at `7b6c341` but missed by the audit, name #203. The list empties when those land |
 | one line | 160 characters | a ratchet on the count per file |
 
 The `VAR=x func` lint collects the names a shell file defines as `name() {` and flags `NAME=value… name` at the start

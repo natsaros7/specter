@@ -2308,8 +2308,10 @@ pyf() { # file, body lines, extra first body line: a Python function of 1 + n (+
 B='"budgets": {"*.sh": 5, "lib/*.py": 3}'; P='"pins": {"s.sh": 10}'
 ( fresh; lines s.sh 6; hy "{$B}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 6 lines, budget 5" \
   || fail "34: a file over its budget wants FAIL (rc=$rc): $out" ) || r=1
-( fresh; lines s.sh 8; hy "{$B, $P}"; [ "$rc" = 0 ] && saw "NOTE s.sh: pinned at 10, now 8" \
-  || fail "34: a pinned file that shrinks passes and says so (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 8; hy "{$B, $P}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 8 lines, pinned at 10 (lower its pin)" \
+  || fail "34: a pinned file that shrinks FAILs until its pin follows, so pins stay exact (rc=$rc): $out"
+  hy "{$B, \"pins\": {\"s.sh\": 8, \"gone.sh\": 9}}"; [ "$rc" = 1 ] && saw "FAIL gone.sh: pinned, but not a checked file" && ! saw "FAIL s.sh" \
+    || fail "34: an exact pin passes and a pin on a missing file FAILs (rc=$rc): $out" ) || r=1
 ( fresh; lines s.sh 11; hy "{$B, $P}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 11 lines, pinned at 10" \
   || fail "34: a pinned file that grows wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; lines s.sh 10; lines lib/n.py 4; hy "{$B, $P}"; [ "$rc" = 1 ] && saw "FAIL lib/n.py: 4 lines, budget 3" && ! saw "FAIL s.sh" \
@@ -2321,9 +2323,12 @@ B='"budgets": {"*.sh": 5, "lib/*.py": 3}'; P='"pins": {"s.sh": 10}'
   || fail "34: an unlisted long function wants FAIL (rc=$rc): $out"
   hy '{"functions": ["f.f"]}'; [ "$rc" = 1 ] && saw "no shortcut: comment" \
     || fail "34: a listed function with no shortcut: comment wants FAIL (rc=$rc): $out"
-  pyf lib/f.py 80 "# shortcut: 82 lines; task 19 splits it"; hy '{"functions": ["f.f"]}'; [ "$rc" = 0 ] \
+  pyf lib/f.py 80 "# shortcut: 82 lines; #191 splits it"; hy '{"functions": ["f.f"]}'; [ "$rc" = 0 ] \
     || fail "34: a listed function with its shortcut: comment passes (rc=$rc): $out" ) || r=1
-( fresh; hy '{}'; [ "$rc" = 1 ] && saw "no files" || fail "34: an empty tree wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; mkdir -p "$H/.venv/lib"; : > "$H/.venv/pyvenv.cfg"; lines .venv/lib/v.py 4  # a virtualenv is not the project's code
+  hy '{}'; [ "$rc" = 1 ] && saw "no files" || fail "34: an empty tree (a virtualenv aside) wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 1; for bad in '[]' '"x"' '{"pins": {"s.sh": "10"}}' '{"oops": 1}'; do hy "$bad"
+  [ "$rc" = 2 ] && saw "hygiene" && ! saw "Traceback" || fail "34: malformed settings $bad want exit 2, no traceback (rc=$rc): $out"; done ) || r=1
 ( fresh; printf 'run() { :; }\nA=1 run\nx=$(B=2 run)\nC=3 git status\n' > "$H/v.sh"; hy '{}'
   [ "$rc" = 1 ] && saw "FAIL v.sh:2: A=… run" && saw "ADVISORY v.sh:3: B=… run" && saw "( export A=…; run )" && ! saw "v.sh:4" \
     || fail "34: VAR=x func hit, advisory and miss (rc=$rc): $out"
@@ -2342,6 +2347,11 @@ for shape in "without .git" "with .git"; do
   done
   ( printf 'if then\n' > "$C/tests/a b.sh"; g1 "$C"; rm "$C/tests/a b.sh"; [ "$rc" != 0 ] \
     || fail "34b: a syntax error in a file whose name has a space left G1 green $shape: $out" ) || r=1
+  # A valid one must pass and count once more: a G1 that splits the name into "tests/a" and "b.sh" goes red here.
+  ( count() { printf '%s\n' "$out" | sed -n 's/^G1: \([0-9][0-9]*\) shell files parse$/\1/p'; }
+    g1 "$C"; n0=$(count); printf 'x=1\n' > "$C/tests/a b.sh"; g1 "$C"; rm "$C/tests/a b.sh"; n1=$(count)
+    [ "$rc" = 0 ] && [ -n "$n0" ] && [ "$n1" = "$((n0 + 1))" ] \
+      || fail "34b: a valid file whose name has a space wants rc 0 and count $n0+1 $shape (rc=$rc, count=$n1): $out" ) || r=1
   gitq -C "$C" init
 done
 E="$TMP/g1e"; mkdir -p "$E/tests"; cp "$KIT/tests/gates.sh" "$E/tests/gates"  # no .sh, so find does not list the runner itself

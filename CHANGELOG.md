@@ -13,8 +13,8 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 - `kit/playbooks/parallel.md`: remove worktrees after landing.
 
 ### Added
-- `kit/scripts/hygiene.py` (v110 task 5): size budgets as a ratchet (a file over its budget is pinned and may only
-  shrink, a new file gets its budget), an 80-line Python function budget with a named exception list (each listed
+- `kit/scripts/hygiene.py` (v110 task 5): size budgets as a ratchet (a file over its budget is pinned at its exact
+  size, so it may only shrink and its pin follows; a new file gets its budget), an 80-line Python function budget with a named exception list (each listed
   function carries a `shortcut:` comment), a ratchet on lines over 160 characters, and the `VAR=x func` shell lint
   (advisory inside a subshell). Configured by `hygiene` in `spec-kit.json`; does nothing until run. Specter's G1 now
   checks every shell file through `find … -exec` (no `.git` needed, names with spaces survive, 0 files fails) and runs

@@ -271,7 +271,7 @@ def refuse(msg):
 
 
 def main(argv):
-    # shortcut: 117 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 114 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     if "-h" in argv or "--help" in argv:
         print(__doc__.strip())
         return 0

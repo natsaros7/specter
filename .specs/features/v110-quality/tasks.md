@@ -50,7 +50,8 @@ Everything else is specter's own code and tests.
   entry under it), and with a MANIFEST that has no hook row (an edited hook is kept), all red first.
   Proves it: G3 · after: 1 — [REQ-V110-02]
 - [ ] 5 Add `kit/scripts/hygiene.py` (size ratchet with today's sizes pinned, a function budget of 80 with the named
-  exceptions `tiers.evidence` and `lint_all`, each with a `shortcut:` comment naming task 19, and the `VAR=x func`
+  exceptions `tiers.evidence` and `lint_all` (task 19, #191, deferred) and three more for #203, each with a
+  `shortcut:` comment, and the `VAR=x func`
   lint); make G1 check every shell file through `find … -exec`, fail on an empty list and run hygiene; make AGENTS.md's G1 to G4
   and G6 rows `sh tests/gates.sh --only Gn`, keep G5's own command as a stated exception, and add the G4 check.
   Behaviour (trust), the maintainer merges; HUMAN-REQUIRED for AGENTS.md (`/writing-for-agents`). Characterise first:
