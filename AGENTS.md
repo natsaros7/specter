@@ -41,12 +41,12 @@ pre-push hook that runs them: `git config core.hooksPath .githooks`. The hook un
 
 | # | Gate | Command |
 |---|---|---|
-| G1 | Shell syntax | `sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n examples/acme-shop/eval/seed-spec.sh && sh -n examples/acme-shop/eval/merge-task.sh && sh -n .githooks/pre-push && sh -n orchestrator/selftest.sh` |
-| G2 | Example specs lint and citations | `python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites` |
-| G3 | Selftest (installer idempotency, hook, citations, drift, report, uninstall) | `sh tests/selftest.sh` |
-| G4 | Specter's own specs and README | `python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py` |
-| G5 | Example build (optional; Maven runs in a container, never on the host; needs Docker and, on the first run, network, then offline; must run, not skip, when the diff touches `examples/acme-shop/` outside `.specs/`) | `sh tests/acme-build.sh --docker` |
-| G6 | Orchestrator selftest | `sh orchestrator/selftest.sh` |
+| G1 | Shell syntax of every shell file, and `hygiene.py` | `sh tests/gates.sh --only G1` |
+| G2 | Example specs lint and citations | `sh tests/gates.sh --only G2` |
+| G3 | Selftest (installer idempotency, hook, citations, drift, report, uninstall) | `sh tests/gates.sh --only G3` |
+| G4 | Specter's own specs, README, and these rows | `sh tests/gates.sh --only G4` |
+| G5 | Example build (optional; the one exception: `gates.sh` does not run it, so it keeps its own command; Maven runs in a container, never on the host; needs Docker and, on the first run, network, then offline; must run, not skip, when the diff touches `examples/acme-shop/` outside `.specs/`) | `sh tests/acme-build.sh --docker` |
+| G6 | Orchestrator selftest | `sh tests/gates.sh --only G6` |
 
 A release also refreshes `docs/overview/`: the deck, the roadmap, and any screenshot whose output changed.
 
