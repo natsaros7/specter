@@ -321,7 +321,7 @@ def p6(t):
     # looser than parse_review's own test: every line with a severity word between pipes is a verdict row, and the rows come back
     # rebuilt (clean severity), so count them rather than match text: kept or the report is refused
     loose = [l for l in t.splitlines() if re.search(r"\|[\W_]*(blocker|advisory)[\W_]*\|", l, re.I)]
-    assert len(loose) <= len(rows), f"parse_review returned {len(rows)} rows for {len(loose)} verdict lines: {loose}"
+    assert len(loose) == len(rows), f"parse_review returned {len(rows)} rows for {len(loose)} verdict lines: {loose}"
 
 
 check("6 parse_review raises only Halt, loses no verdict row", gen6, p6, n=1000)
