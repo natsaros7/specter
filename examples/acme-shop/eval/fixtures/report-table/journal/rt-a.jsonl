@@ -1,0 +1,15 @@
+{"run_id": "x", "runtime": "container", "event": "run_setup", "ts": "2026-01-01T00:00:00Z"}
+{"feature": "f-one", "n": 1, "event": "task_start", "ts": "2026-01-01T00:00:01Z"}
+{"role": "reviewer", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T00:00:10Z", "event": "dispatched"}
+{"role": "reviewer", "dispatch": "passlist", "source": "stream-json", "counts": {"Write": 1}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T00:00:10Z", "event": "tools"}
+{"role": "x", "total_cost_usd": 0.2002, "ts": "2026-01-01T00:00:10Z", "event": "usage"}
+{"role": "generator", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T00:01:00Z", "event": "dispatched"}
+{"role": "generator", "dispatch": "generator-0", "source": "stream-json", "counts": {"Bash": 4}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T00:01:00Z", "event": "tools"}
+{"role": "x", "total_cost_usd": 0.1001, "ts": "2026-01-01T00:01:00Z", "event": "usage"}
+{"event": "tier", "rc": 0, "tier": {"tier": "domain", "human": "spot"}, "ts": "2026-01-01T00:00:30Z"}
+{"file": "review-0.report.md", "lines": 2, "event": "masked", "ts": "2026-01-01T00:01:05Z"}
+{"role": "reviewer", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T00:02:00Z", "event": "dispatched"}
+{"role": "reviewer", "dispatch": "review-0", "source": "stream-json", "counts": {"Read": 3}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T00:02:00Z", "event": "tools"}
+{"role": "x", "total_cost_usd": 0.1001, "ts": "2026-01-01T00:02:00Z", "event": "usage"}
+{"round": 0, "blockers": 0, "advisories": 1, "event": "review", "ts": "2026-01-01T00:02:01Z"}
+{"branch": "orch/f-one/task-1", "event": "pushed", "ts": "2026-01-01T00:03:13Z"}
