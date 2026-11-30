@@ -34,7 +34,7 @@ Verified 2026-11-30 at `3ce575f` (`fix/review-inputs`, merged to main the same d
   findings that repeat across PRs feed nothing. That is the Learn step of #99.
 - Untrusted text. The kit has no injection scanner: `grep -rni inject kit/` finds only "env-injected settings" in
   `kit/playbooks/setup.md:42`. The only scanner is the example's tripwire for build output,
-  `examples/acme-shop/scripts/scan-agent-text.sh:16` (phrases) and `examples/acme-shop/scripts/scan-agent-text.sh:30`
+  `examples/acme-shop/scripts/scan-agent-text.sh:16` (phrases) and `examples/acme-shop/scripts/scan-agent-text.sh:31`
   (ESC and C1 CSI). It was written after jqwik hid agent-directed text in its build output
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
   comments, and nothing outside acme calls it. `kit/scripts/gates.py:127-128` takes each gate's last output line as its
@@ -225,7 +225,7 @@ mistakes turn into proposed checks that I approve.
   - Unicode tag characters (U+E0000 to U+E007F);
   - HTML comments.
 - The allow-list file holds one entry per line: a literal string, or `re:` and a case-insensitive regex for a known
-  text's paraphrases (#154). A hit that lies fully inside an occurrence or a match of an entry is dropped; the text is never edited, so a short entry cannot hide a longer hit. A project keeps it in
+  text's paraphrases (#154). A hit that lies fully inside an occurrence or a match of an entry is dropped; the text is never edited, so a short entry cannot hide a longer hit. A `re:` entry clears phrases only, never a control or invisible character. A project keeps it in
   `.specs/steering/scan-allow.txt`, which is a trust-layer file. The kit ships no default allow-list.
 - It SHALL exit 0 when clean, 1 on any hit and 2 on usage or read errors. It prints each hit as
   `<file>:<line>: <class>: <excerpt>`, with every non-printable character shown as an escape (`\x1b`, `​`,

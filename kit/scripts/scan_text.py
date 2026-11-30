@@ -10,7 +10,7 @@ Classes: agent-directed phrase (matched on NFKC-normalised text, so fullwidth an
 and C1 controls, also as a raw 8-bit byte), zero-width and other invisible characters, bidi controls, Unicode tag
 characters, HTML comment. The allow-list file holds one entry per line (UTF-8): a literal string, or "re:" and a
 case-insensitive regex for a known text's paraphrases; a hit that lies fully inside an occurrence or a match of an entry
-is dropped, nothing else. The kit ships no allow-list; a project keeps it in .specs/steering/scan-allow.txt.
+is dropped, nothing else, and a regex entry drops phrase hits only. The kit ships no allow-list; a project keeps it in .specs/steering/scan-allow.txt.
 
 shortcut: a tripwire, not a classifier. Passes: synonyms, homoglyphs (Cyrillic, Greek), letter-split text, phrases
 split by "/", image alt text, link titles, Markdown "[//]: #" comments. A dotted package name that contains the
@@ -99,8 +99,13 @@ def find_hits(text, classes, allowed):
 def scan(text, allowed):
     # NFKC never adds or removes "\n", so line numbers agree between the two texts.
     normalised = unicodedata.normalize("NFKC", text)
-    allowed_nfkc = [entry if isinstance(entry, re.Pattern) else unicodedata.normalize("NFKC", entry) for entry in allowed]
-    return sorted(find_hits(text, CLASSES, allowed) + find_hits(normalised, (PHRASE_CLASS,), allowed_nfkc))
+    literals = [entry for entry in allowed if isinstance(entry, str)]  # a regex is for phrasing: it never clears a raw-text class
+    return sorted(find_hits(text, CLASSES, literals) + find_hits(normalised, (PHRASE_CLASS,), nfkc_entries(allowed)))
+
+
+def nfkc_entries(allowed):
+    """The allow-list as the phrase pass matches it: literals NFKC-normalised, regexes as they are."""
+    return [entry if isinstance(entry, re.Pattern) else unicodedata.normalize("NFKC", entry) for entry in allowed]
 
 
 def parse_allow(text):

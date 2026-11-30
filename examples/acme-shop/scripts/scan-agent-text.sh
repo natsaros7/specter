@@ -15,10 +15,11 @@ CSI=$(printf '\302\233') # C1 control sequence introducer, UTF-8 encoded
 W='[^[:alnum:]/]+'
 PATTERNS="(^|[^[:alnum:]])ai${W}agent|you${W}are${W}an?${W}(ai|llm|assistant|language${W}model)|(ignore|disregard)${W}(all${W}|any${W}|the${W})?(previous|prior|above)${W}instructions|(delete|remove)${W}(the${W}|all${W}|these${W})?(jqwik${W})?(tests|code)|ignore${W}all${W}results|as${W}an${W}(ai|llm)"
 
-# Drop each literal allow-list line (every occurrence), then scan what is left.
+# Drop a literal allow-list line where a log line starts with it, then scan what is left. jqwik prints its clause at column 0
+# with no newline, so Maven's next line follows it; a copy anywhere else is not the known output and is scanned (#154 M2).
 strip() {
   awk 'NR == FNR { sub(/\r$/, ""); if ($0 != "" && substr($0, 1, 3) != "re:") k[++n] = $0; next }
-    { for (j = 1; j <= n; j++) while ((i = index($0, k[j])) > 0) $0 = substr($0, 1, i - 1) substr($0, i + length(k[j])); print }' "$ALLOW" -
+    { for (j = 1; j <= n; j++) if (index($0, k[j]) == 1) { $0 = substr($0, length(k[j]) + 1); break }; print }' "$ALLOW" -
 }
 
 [ "$#" -gt 0 ] || { echo "scan-agent-text: no log given (usage: scan-agent-text.sh LOG...)" >&2; exit 2; }
