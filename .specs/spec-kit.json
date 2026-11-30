@@ -15,11 +15,11 @@
       "kit/scripts/spec_lint.py": 972,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/selftest.sh": 1376,
+      "orchestrator/selftest.sh": 1379,
       "orchestrator/specter_run.py": 431,
       "orchestrator/task.py": 906,
       "tests/live/github/sandbox.sh": 179,
-      "tests/selftest.sh": 2405
+      "tests/selftest.sh": 2407
     },
     "long_lines": {
       ".githooks/pre-push": 3,

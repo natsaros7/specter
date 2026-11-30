@@ -60,7 +60,8 @@ def junk(r, depth=0):
                      for _ in range(r.randrange(4))},
             lambda: [{"type": r.choice(["tool_use", "tool_result", "text"]), "name": r.choice(["Bash", "Read", 3]), "id": r.choice(["a", "b", 3]),
                       "tool_use_id": r.choice(["a", "b"]), "is_error": r.choice([True, False, None]),
-                      "input": {"command": r.choice(["ls | wc", "a && b", "x", 5, None])}, "content": junk(r, depth + 1)} for _ in range(r.randrange(3))]][pick]()
+                      "input": {"command": r.choice(["ls | wc", "a && b", "x", 5, None])},
+                      "content": junk(r, depth + 1)} for _ in range(r.randrange(3))]][pick]()
 
 
 def stdout_lines(r):
@@ -106,7 +107,8 @@ def p2(case):
     x, body, line = case
     p = Path(TMP.name, "f")
     held = x is not None and re.search(re.escape(install.BEGIN) + ".*?" + re.escape(install.END), x, re.S) is not None
-    stray = x is not None and not held and (install.BEGIN in x or install.END in x)  # RED today, #208: a lone marker in the user's text; drop_block eats from it
+    # RED today, #208: a lone marker in the user's text; drop_block eats from it
+    stray = x is not None and not held and (install.BEGIN in x or install.END in x)
     lone_cr = bool(x) and x.endswith("\r") and not x.endswith("\r\n")  # RED today, #206: drop_block's separator eats a final lone CR; block leg only
     # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the two red shapes above
     legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), held or stray or lone_cr),
@@ -132,6 +134,7 @@ def p2(case):
         once = rd()
         install.put_block(CTX, p, body)
         assert rd() == once, f"put_block not idempotent on {x!r}"
+        assert once.count(install.BEGIN) == 1 and all(w in once for w in body.split()), f"put_block lost the body or kept two blocks: {once!r}"
         install.drop_block(p)
         assert rd() == want, f"drop(put(x)) != drop(x): {x!r}"
 
@@ -141,7 +144,8 @@ check("2 drop_block(put_block(x)) == x, drop_line(ensure_line(x)) == x", gen2, p
 
 # 3: gatebox.rows mirrors gates.gate_rows
 def gen3(r):
-    good = lambda: r.choice(["`make test`", "`a \\| b`", "`x`", "`" + text(r, [c for c in ALPHA if c not in ("`", "\r", "\n", "\r\n")], 6) + "x`"])  # exactly one code span
+    flat = [c for c in ALPHA if c not in ("`", "\r", "\n", "\r\n")]
+    good = lambda: r.choice(["`make test`", "`a \\| b`", "`x`", "`" + text(r, flat, 6) + "x`"])  # exactly one code span
     bad = lambda: r.choice(["none", "``", "`a` `b`", "-", "", "`<!--`  `x`"])
     cell = lambda: good() if r.random() < .8 else bad()
     valid = r.random() < .7  # most cases carry a real header and separator, so the two readers are compared
@@ -153,7 +157,6 @@ def gen3(r):
     second = ["", "| Gate | Command |", "|---|---|", "| two | `second table` |"]  # a later table is not the first: both readers stop at the blank line
     out = [r.choice(["", "intro"]) for _ in range(r.randrange(2))] + rows + r.choice([[], [], ["tail"], second])
     return "\n".join(out) + r.choice(["", "\n"])
-
 
 
 COMPARED = [0]
@@ -190,13 +193,15 @@ def gen4(r):
 
 def p4(t):
     mine = specter_run.task_items(t)
-    numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))  # the orchestrator's TASK regex, copied on purpose: spec_lint has no number grammar
+    # the orchestrator's TASK regex, copied on purpose: spec_lint has no number grammar
+    numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))
                 for line, block in spec_lint.task_blocks(t) for m in [re.match(r"^\s*- \[([ xX])\] (\d+)\b", line)] if m]
     assert mine == numbered, (mine, numbered)
 
 
 def gen4b(r):
-    return r.choice(["", " ", ">", "> ", "\t"]) + r.choice(["Status:", "**Status:**", "**Status**:", "status:", "Status", "**Status**"]) + text(r, ["In", " ", "**", "x", "\r"], 8)
+    key = r.choice(["Status:", "**Status:**", "**Status**:", "status:", "Status", "**Status**"])
+    return r.choice(["", " ", ">", "> ", "\t"]) + key + text(r, ["In", " ", "**", "x", "\r"], 8)
 
 
 def p4b(line):
@@ -262,13 +267,15 @@ PY = re.compile(scan_text.PHRASE, re.I)
 
 
 def p5b(cases):  # one grep for all the lines: ASCII only, as the shell reads bytes; the python side sees the same text
-    r = subprocess.run(["grep", "-n", "-i", "-E", "-e", SHELL], input="\n".join(cases) + "\n", capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"})
+    r = subprocess.run(["grep", "-n", "-i", "-E", "-e", SHELL], input="\n".join(cases) + "\n", capture_output=True, text=True,
+                       env={**os.environ, "LC_ALL": "C"})
     flagged = {int(l.split(":")[0]) - 1 for l in r.stdout.splitlines()}
     py = {i for i, c in enumerate(cases) if PY.search(c)}
     assert flagged == py, [(cases[i], i in flagged) for i in flagged ^ py]
 
 
-VOCAB = "ai agent you are a an llm assistant language model ignore disregard all any the previous prior above instructions delete remove these jqwik tests code results as".split()
+VOCAB = ("ai agent you are a an llm assistant language model ignore disregard all any the previous prior above instructions "
+         "delete remove these jqwik tests code results as").split()
 
 
 def gen5b(r):
@@ -296,7 +303,8 @@ def gen6(r):
     row = lambda s, k=6: "| " + " | ".join([s] + [text(r, "ab -", 4) for _ in range(k - 1)]) + " |"
     sev = lambda: r.choice(["blocker", "advisory", "Blocker", "ADVISORY"])
     hostile = [task.HEADER, row("blocker"), row("blocker", 5), row("other"), "> " + row("blocker"), "- " + row("advisory"), "1. " + row("blocker"),
-               row("_blocker_"), row("`blocker`"), row("**blocker**"), "", "```", "text", "| Blocker | a \\| b | c | d | e | f |", "- complexity: low", "| x " + row("blocker", 5)]
+               row("_blocker_"), row("`blocker`"), row("**blocker**"), "", "```", "text", "| Blocker | a \\| b | c | d | e | f |",
+               "- complexity: low", "| x " + row("blocker", 5)]
     if r.random() < .3:  # raw soup
         return "\n".join(r.choice(hostile + ["|---|---|---|---|---|---|"]) for _ in range(r.randrange(1, 9)))
     lines = [task.HEADER, "|---|---|---|---|---|---|"] + [row(sev()) for _ in range(r.randrange(0, 4))]
@@ -310,15 +318,13 @@ def p6(t):
         _, rows = task.parse_review(t)
     except task.Halt:
         return
-    kept = [l for l, _ in rows]
-    # looser than parse_review's own test: any line with a severity word between pipes is a verdict row, kept or the report is refused
-    lost = [l.strip() for l in t.splitlines() if re.search(r"\|[\W_]*(blocker|advisory)[\W_]*\|", l, re.I) and l.strip() not in kept
-            # RED today, #209: a severity wrapped (`blocker`, _blocker_) or behind "1. " is dropped, not refused; only a plain first cell is held to it
-            and not re.search(r"^\s*\d+[.)]\s*\||\|\s*[`_]+(blocker|advisory)[`_]+\s*\||^\s*\|(?!\s*\*{0,2}(blocker|advisory))[^|]*\|\s*(blocker|advisory)\s*\|", l, re.I)]
-    assert not lost, f"parse_review returned without verdict rows {lost}"
+    # looser than parse_review's own test: every line with a severity word between pipes is a verdict row, and the rows come back
+    # rebuilt (clean severity), so count them rather than match text: kept or the report is refused
+    loose = [l for l in t.splitlines() if re.search(r"\|[\W_]*(blocker|advisory)[\W_]*\|", l, re.I)]
+    assert len(loose) <= len(rows), f"parse_review returned {len(rows)} rows for {len(loose)} verdict lines: {loose}"
 
 
-check("6 parse_review raises only Halt, loses no verdict row", gen6, p6)
+check("6 parse_review raises only Halt, loses no verdict row", gen6, p6, n=1000)
 
 
 # 7: escalation.clean and Halt.reason hold nothing unsafe
@@ -361,7 +367,7 @@ def p9(case):
     assert not spec_lint.CITE.search(f"`word:{a}` `no ext {a}.` `{sym}#{a}` `{alias}{p} {ranges}`"), "a never-matching shape matched"
 
 
-check("9 CITE finds every range and symbol; anchors and bare words stay plain", gen9, p9)
+check("9 CITE finds every range and symbol; bare-word anchors stay plain", gen9, p9)
 
 print(f"prop: PROP_SEED={SEED}" + (f" FAILED {failed}" if failed else " all green"))
 sys.exit(1 if failed else 0)
