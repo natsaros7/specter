@@ -10,7 +10,8 @@ task: the pass list, three generator or planner rounds and three reviews. Exit c
 worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the reviewer runner in a separate
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
 `scan_text.py` flags reads `<agent-directed text withheld>`). Gate failures and review blockers spend the same
-fix-round counter (generator, generator, planner); gates run again before every re-review. When `ready.py` says ready,
+fix-round counter (generator, generator, planner); gates run again before every re-review. A fix prompt carries the
+last gate output's last 64 000 bytes, and the planner's also the diff from the base, cut at 200 000 bytes. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
 else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
 dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. `escalation.md` reads
@@ -94,7 +95,8 @@ Builder ran its test red, then green.
   atomically and then the page. Only https://github.com/ links are kept, and a title
   `kit/scripts/scan_text.py` flags is shown escaped with a "flagged" marker.
 
-`Journal.write` rewrites the page after every event (and escalation does once `escalation.md` exists); a failure there is
+`Journal.write` rewrites the page on each event that closes a step (`dispatched`, `dispatch_failed`, `gate`, `review`, `pr` and the
+end events), from the newest 50 journals, and escalation does once `escalation.md` exists; a failure there is
 swallowed, and a journal the board cannot read shows as one unreadable run without hiding the others. The page refreshes
 itself every 5 seconds while a run is unfinished (15 when idle, so a run started later shows up) and keeps the open
 panel and scroll position; a live run's Elapsed and running-step times count up each second in the browser; a run with no final event
@@ -198,7 +200,8 @@ Containment on the host detects a buggy or over-eager agent. It is not a guarant
 running as the same user. After every dispatch and gate run, and before every commit and trust check, `task` compares
 the shared repository's config, hooks and `info/`, every ref, the sandbox tree, a sha256 manifest of the whole trusted
 base worktree, both worktrees' HEAD and the task worktree's `.git` file with what it recorded at setup. Its own git
-calls ignore hooks, fsmonitor, global and system git config, and use an explicit git dir per worktree. Any difference
+calls ignore hooks, fsmonitor, global and system git config, start no background maintenance, and use an explicit git dir per
+worktree. Any difference
 escalates.
 
 Gates in host mode run on the host, so a row may only be `sh|bash|python3 <guarded script> ...` or `mkdir -p <dir>`

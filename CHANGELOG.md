@@ -52,6 +52,15 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   to `.specter-uninstalled/git-hooks/pre-commit`. Install records the hook in MANIFEST; a hook with no row is removed
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
+### Fixed, orchestrator
+- v110 task 2 (#171): a cost or token count past float range (a 400-digit int) in the agent CLI's result line is
+  dropped instead of escalating as an internal error (`num` now lives in `orchestrator/stream.py`). A fix round sends
+  only the last gate output, its last 64 000 bytes read with `errors="replace"`, and the planner's diff is cut at
+  200 000 bytes with a `[diff cut at 200000 bytes]` line, so a huge or non-UTF-8 output no longer floods the prompt or
+  fails the run. The board builds at most 50 runs and is rendered only on events that close a step.
+- The Foreman's own git calls no longer start background maintenance: from 100 loose objects, git 2.54's repack wrote
+  `info/refs` after a round commit and tripped the Foreman's own gitdir check.
+
 ### Known limits
 - E6 ran on 2026-11-29: the reviewer caught 5 of 5 planted bugs on both runs, with 0 false blockers
   (`docs/evals/2026-11-29-acme.md`). That sample is too small to change a rule; the maintainer decides.

@@ -8,7 +8,7 @@ import re
 import time
 from html import escape
 
-from board_model import gate_id
+from board_model import MAX_RUNS, gate_id
 
 AGENT = {"planner": "Architect", "generator": "Builder", "reviewer": "Inspector", None: "Foreman"}
 STATUS = {"running": ("live", "Running"), "PR pushed": ("ok", "PR pushed"), "escalated": ("bad", "Escalated"),
@@ -17,7 +17,6 @@ OUTCOME = {"ok": "Succeeded", "bad": "Failed", "live": "Running", "todo": "Not r
 COL = {"preflight": 0, "passlist": 0, "build": 1, "fix": 1, "verify": 2, "gates": 3, "review": 4}  # PR or escalation: next free
 ROUNDED = ("build", "verify", "gates", "review")  # short names that carry " r1" in a fix round
 NODE_W, NODE_H, GAP_X, GAP_Y = 132, 52, 20, 40  # the CSS grid in .graph uses the same gaps
-MAX_RUNS = 50  # shortcut: older runs are left off the page to keep each render fast, upgrade to paging if they are needed
 RAW_LINE = 2000  # a raw journal line is cut here: the journal file holds the rest
 
 

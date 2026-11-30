@@ -327,6 +327,32 @@ printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fai
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# a 20 MB gate output with undecodable bytes, and a 300 kB diff of a file that is not UTF-8: no internal error; a fix prompt
+# carries only the last output's tail (its GATE FAILED line and Gates block intact) and the planner's diff cut with a marker
+cat > "$S/bigdiff.sh" <<'SH'
+#!/bin/sh
+r=$(sed -n 's/^REPORT: //p' | tail -n 1)
+python3 -c 'open("big.txt", "wb").write((b"\xff\xfe latin-1 " + b"x" * 88 + b"\n") * 3000)'
+echo done > "$r"
+SH
+fx "$S/big" 'python3 -c "import sys; sys.stdout.buffer.write((b\"\xff\" + b\"x\" * 998 + b\"\n\") * 20000)"; echo BIG-END; exit 1'
+cfg4 "/bin/sh $S/bigdiff.sh" edit.sh passlist.sh; task4 "$S/big"
+[ "$rc" = 1 ] && [ "$(disp planner)" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "internal error" || fail "o4: big output wanted the planner round and no internal error (rc=$rc): $esc"
+briefed "gates red after the cap" "fix the spec or the code in the sandbox"
+python3 - "$W" <<'PY' || fail "o4: fix prompts must carry the last gate output's tail and a capped diff"
+import sys
+from pathlib import Path
+rep = next(Path(sys.argv[1]).glob("work/*/reports"))
+def part(name, head, tail="\n\nWhen done, write a short report"):
+    text = (rep / name).read_bytes()
+    return text.split(head.encode(), 1)[1].rsplit(tail.encode(), 1)[0]
+for name, head in (("generator-1.prompt.md", "fix the root cause):\n"), ("planner-fix-2.prompt.md", "The last gate output (its tail when long) and any review feedback:\n")):
+    out = part(name, head)
+    assert len(out) <= 64_000 and out.count(b"### Gates\n") == 1 and b"GATE FAILED: 1 check (exit 1)" in out and b"BIG-END" in out, (name, len(out), out[-300:])
+diff = part("planner-fix-2.prompt.md", "The change so far (git diff from the base):\n", "\n\nThe last gate output")
+mark = b"\n[diff cut at 200000 bytes]"
+assert diff.endswith(mark) and len(diff) - len(mark) <= 200_000 and b"big.txt" in diff, (len(diff), diff[-100:])
+PY
 # docker env reaches the gates child only; a runtime fault escalates at once with no fix round; cost lands in the journal
 cfgpre() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["preflight"]=json.loads(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$1"; }
 fx "$S/denv" 'echo "GATE-DH=${DOCKER_HOST:-unset}"; exit 1'; cfg4 edit.sh edit.sh passlist.sh
@@ -842,6 +868,30 @@ rm -f "$JB/board.html"; mkdir "$JB/board.html"
 jw 'j.write("gate", rc=0, round=0)' || fail "o8: Journal.write must swallow a board failure"
 [ -z "$(ls "$JB" | grep tmp || true)" ] || fail "o8: a failed board write left a tmp file"
 rmdir "$JB/board.html"
+# 60 journals: collect builds the newest 50 runs; 40 events of which 6 close a step render the board exactly 6 times
+python3 - "$O" "$TMP/o8n" <<'PY' || fail "o8: collect must slice to MAX_RUNS, and Journal.write render on step-closing events only"
+import sys
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+import board, board_model, specter_run
+st = Path(sys.argv[2]); (st / "journal").mkdir(parents=True)
+for i in range(60):
+    (st / "journal" / f"20261129T{i:06d}-1.jsonl").write_text('{"event":"task_start","ts":"2026-11-29T10:00:00Z","feature":"f","n":1}\n')
+runs = board_model.collect(st, 1764410000)["runs"]
+assert [r["id"] for r in runs] == [f"20261129T{i:06d}-1" for i in range(59, 9, -1)], [r["id"] for r in runs]
+renders = []
+board.write = renders.append
+closing = ["dispatched", "gate", "review", "pr", "pushed", "escalated"]
+other = ["task_start", "run_setup", "dispatch", "usage", "tools", "commit", "trust_check", "gates_green", "kit", "tier", "masked", "withheld"]
+events = [other[i % len(other)] for i in range(34)]
+for i, e in enumerate(closing):
+    events.insert(i * 6 + 3, e)
+assert len(events) == 40
+j = specter_run.Journal("20261129T999999-1", st)
+for e in events:
+    j.write(e)
+assert len(renders) == 6, (len(renders), events)
+PY
 # hostile prs.json: a javascript: url and a quote stay inert
 printf '[{"number":1,"title":"a\\"b<x>","url":"javascript:alert(1)","author":{"login":"u"}}]\n' > "$JB/prs.json"
 pb=$(HOME="$HB" python3 "$O/specter_run.py" board >/dev/null && cat "$JB/board.html")
@@ -1087,6 +1137,20 @@ got = sorted(p.name for p in (k / "runs/dispatch").iterdir())
 assert got == ["c.md.stdout", "c.report.md"], got
 assert (k / "runs/dispatch/c.md.stdout").read_bytes().endswith(b"TAIL\n")
 ') || fail "o10: read_stdout unit checks"
+# a cost and a token count past float range (401 digits) are dropped, never an internal error, and the task carries on
+cat > "$S/huge.sh" <<'SH'
+#!/bin/sh
+r=$(sed -n 's/^REPORT: //p' | tail -n 1)
+echo edited > edited.txt
+printf 'done\n\n### Behaviour\n- Implements: REQ-F-01\n- Visible change: nothing visible\n- Proof: check.sh\n' > "$r"
+big=$(printf '1%0400d' 0)
+echo "{\"type\":\"result\",\"total_cost_usd\":$big,\"usage\":{\"input_tokens\":$big,\"output_tokens\":5}}"
+SH
+fx "$S/huge" 'test -f edited.txt'; cfg4 "/bin/sh $S/huge.sh" edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/huge"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "gates_green"' || fail "o10: a 401-digit cost must not stop the run (rc=$rc): $out
+$esc"
+u=$(printf '%s\n' "$jr" | grep -F '"event": "usage"' || true)
+printf '%s\n' "$u" | grep -q '"output_tokens": 5' && ! printf '%s\n' "$u" | grep -qE 'total_cost_usd|input_tokens' || fail "o10: a 401-digit cost or token count must be dropped: $u"
 # an escalated run keeps dispatch/ too; a keep() that raises never costs the escalation record or the brief
 fx "$S/vague" 'exit 0'; cfg4 edit.sh edit.sh empty-report.sh; task4 "$S/vague"
 [ "$rc" = 1 ] && ls "$W"/runs/*/dispatch/passlist.md.stdout >/dev/null 2>&1 && [ -n "$esc" ] || fail "o10: an escalated run must keep dispatch/ and the brief (rc=$rc): $esc"

@@ -3,7 +3,6 @@ import sys
 sys.dont_write_bytecode = True
 import hashlib
 import json
-import math
 import os
 import re
 import shlex
@@ -15,6 +14,7 @@ from pathlib import Path
 
 import escalation
 import gatebox
+from stream import num
 from specter_run import (BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
 
@@ -40,6 +40,8 @@ SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own of
              "guarded paths below. The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; those decide, "
              "not your runs. Always write the report, also when blocked, saying what blocked you.")
 REPORT_MAX = 1_000_000
+# a fix prompt: the last gate output's tail (the GATE FAILED line and the ### Gates block are at its end), the planner's diff's head
+GATE_OUT_MAX, DIFF_MAX = 64_000, 200_000
 # a runner's stdout: whole file, one line, Bash entries and denials kept per dispatch; and each kept evidence file
 STREAM_MAX, LINE_MAX, BASH_MAX, KEEP_MAX = 32_000_000, 1_000_000, 200, 2_000_000
 NAMES_MAX = 64  # tool names counted by name; the rest go under "other"
@@ -110,6 +112,13 @@ def read_report(path):
         return f.read().decode()
 
 
+def tail_text(path, cap):
+    """The last cap bytes of a regular file as text, undecodable bytes replaced, at most cap bytes once encoded again."""
+    with _open_regular(path) as f:
+        f.seek(max(0, os.fstat(f.fileno()).st_size - cap))
+        return f.read().decode(errors="replace").encode()[-cap:].decode(errors="ignore")  # each replaced byte grows to 3
+
+
 def _stream(path):
     """(events, last, truncated) of a runner's stdout: its JSON objects one per line (none when the file is over STREAM_MAX, then
     truncated is True), and the final non-empty line as an object (None when it is not one, or over LINE_MAX)."""
@@ -149,8 +158,8 @@ def read_stdout(report):
     ok = last is not None and last.get("type", "result") == "result"
     data = last if ok else {}
     u, c = data.get("usage") if isinstance(data.get("usage"), dict) else {}, data.get("total_cost_usd")
-    usage = {k: u[k] for k in USAGE if type(u.get(k)) is int}
-    if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) and c >= 0:
+    usage = {k: u[k] for k in USAGE if type(u.get(k)) is int and num(u[k]) is not None}
+    if num(c) is not None and c >= 0:
         usage["total_cost_usd"] = c
     sid = lambda v: v if isinstance(v, str) else None  # ids are matched as keys: never an unhashable value from the stream
     pd = data.get("permission_denials")
@@ -246,8 +255,8 @@ class TaskRun:
         self.rows, self.complexity, self.cost, self.reported = [], None, 0.0, 0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
 
-    def git(self, *args):
-        r = _git(self.task_wt, *args, adm=self.adm["task"])
+    def git(self, *args, errors=None):
+        r = _git(self.task_wt, *args, adm=self.adm["task"], errors=errors)
         if r.returncode:
             raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}", kind="infra")
         return r.stdout
@@ -758,8 +767,11 @@ class TaskRun:
         self.round0 = self.head
         while True:
             role, template = ROUNDS[self.round]
-            diff = self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}") if role == "planner" else ""
-            outputs = "\n\n".join([p.read_text() for p in self.outputs] + [self.feedback] * bool(self.feedback)) or "(none)"
+            diff = self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}", errors="replace") \
+                if role == "planner" else ""
+            if len(diff.encode()) > DIFF_MAX:
+                diff = diff.encode()[:DIFF_MAX].decode(errors="ignore") + f"\n[diff cut at {DIFF_MAX} bytes]"
+            outputs = "\n\n".join([tail_text(p, GATE_OUT_MAX) for p in self.outputs[-1:]] + [self.feedback] * bool(self.feedback)) or "(none)"
             self.last_report = self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=self.done, diff=diff)
             self.commit(f"round {self.round}: {role}")
             self.trust_check()
