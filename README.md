@@ -78,7 +78,7 @@ a named group of paths (docs, domain code, build files…); each tier says how m
 `required` (a human approves), `spot` (a human looks after) or `none` (it may merge with no human):
 
 1. **A risk label per change**: `tiers.py` gives each file the lowest tier whose glob matches, and the change its strictest file.
-2. **A rule for when a human must look**: `ready.py` reads the PR text (gates, review, verification) and says `ready` or not. `none` also needs a small change (3 files and 50 lines by default, tests only added), a branch based on the trunk's latest commit, and a reviewer who marks it `complexity: trivial`.
+2. **A rule for when a human must look**: `ready.py` reads the PR text (gates, review, verification) and says `ready` or not. `none` also needs a small change (3 files and 50 lines by default, tests only added), a branch based on the trunk's latest commit, and a reviewer who marks it `complexity: trivial`. At the merge, `provenance.py` checks that the head is the one the PR body says was reviewed and gated (on `main`, next release): the body agrees with git, which catches drift, not a false claim.
 3. **Autonomy earned from merged history**: `tiers.py --evidence` counts merged, reverted, escaped and human-caught changes per tier and says `eligible`, `hold` or `breach`. It edits nothing.
 4. **Review sized for a human** (on `main`, next release): `sort_diff.py` sorts a change into hot, logic and mechanical files and writes a `### Where to look` block with line ranges; the PR text opens with a `### Behaviour` block saying what changes for a user. A big change gets skimmed where it is safe and read where it matters.
 

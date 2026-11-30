@@ -2011,39 +2011,76 @@ tk --audit; [ "$rc" = 1 ] && [ -z "$(writes)" ] || fail "31: an audit with misma
 python3 -c 'import json, sys; p = sys.argv[1]; json.dump([i for i in json.load(open(p)) if i["number"] in (1, 6, 7, 8, 11)], open(p, "w"))' "$G/d/issues.json"
 tk --audit; [ "$rc" = 0 ] || fail "31: a clean audit wants exit 0 (rc=$rc): $out"
 PATH=$_p; unset GH_DIR GH_LOG
-fi; if sect 32 "provenance.py: reviewed and gated SHAs match the head, or only clean merges of main follow (fake gh)"; then
+fi; if sect 32 "provenance.py: the PR body's Gates and Review blocks agree with git at the head, or only clean merges of the base follow (fake gh)"; then
 PV="$KIT/kit/scripts/provenance.py"; S="$TMP/prov"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
 sha() { git -C "$S" rev-parse HEAD; }
-gitq init -q "$S"; echo a > "$S/a.txt"; echo m > "$S/m.txt"; gitq -C "$S" add -A; gitq -C "$S" commit -m base
+gitq init -q "$S"; mkdir -p "$S/.specs/steering"; echo a > "$S/a.txt"; echo m > "$S/m.txt"
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | Lint | `true` |\n| G2 | Test | `true` |\n' > "$S/.specs/steering/spec-rules.md"
+gitq -C "$S" add -A; gitq -C "$S" commit -m base; B0=$(sha)
 gitq -C "$S" checkout -q -b side; echo o > "$S/o.txt"; gitq -C "$S" add o.txt; gitq -C "$S" commit -m side
 gitq -C "$S" checkout -q main; gitq -C "$S" checkout -q -b feat; echo a2 > "$S/a.txt"; gitq -C "$S" commit -am feat; A=$(sha)
-gitq -C "$S" checkout -q main; echo m2 > "$S/m.txt"; gitq -C "$S" commit -am main2; gitq -C "$S" update-ref refs/remotes/origin/main HEAD
+gitq -C "$S" checkout -q main; echo m2 > "$S/m.txt"; gitq -C "$S" commit -am main2; MAIN=$(sha)  # no origin/main: the base is gh's baseRefOid
 gitq -C "$S" checkout -q -b merged "$A"; gitq -C "$S" merge --no-edit main; M=$(sha)
 gitq -C "$S" checkout -q -b evil "$A"; gitq -C "$S" merge --no-edit main; echo evil >> "$S/a.txt"; gitq -C "$S" commit -a --amend --no-edit; E=$(sha)
 gitq -C "$S" checkout -q -b fix "$A"; echo a3 > "$S/a.txt"; gitq -C "$S" commit -am fix; F=$(sha)
 gitq -C "$S" checkout -q -b sidemerge "$A"; gitq -C "$S" merge --no-edit side; X=$(sha)
 gitq -C "$S" checkout -q -b conf "$A"; echo mc > "$S/m.txt"; gitq -C "$S" commit -am conf; C=$(sha)
 gitq -C "$S" merge --no-edit main 2>/dev/null && fail "32: the conflict fixture must conflict"; echo m3 > "$S/m.txt"; gitq -C "$S" commit -am resolved; R=$(sha)
+# main with the reviewed commit merged in, and a head that reaches it only through that merge (first parent: the old base)
+gitq -C "$S" checkout -q -b mainA "$MAIN"; gitq -C "$S" merge --no-ff --no-edit "$A"; MA=$(sha)
+gitq -C "$S" checkout -q -b viamain "$B0"; gitq -C "$S" merge --no-ff --no-edit "$MA"; V=$(sha)
 s7() { printf '%.7s' "$1"; }
-# pr <n> <reviewed sha> <gated sha> <head sha>: the PR body names short SHAs, as PR bodies do
-pr() { python3 -c 'import json, sys; json.dump({"body": sys.argv[2], "headRefOid": sys.argv[3], "baseRefName": "main"}, open(sys.argv[1], "w"))' \
-  "$G/d/pr-$1.json" "### Gates
-Re-run by the controller at $(s7 "$3") (\`sh tests/gates.sh\`): rc=0.
+# prb <n> <body> <head sha> [<base sha>]: gh's view of PR n, its base main at <base sha> (default the main tip)
+prb() { python3 -c 'import json, sys; json.dump({"body": sys.argv[2], "headRefOid": sys.argv[3], "baseRefName": "main", "baseRefOid": sys.argv[4]}, open(sys.argv[1], "w"))' \
+  "$G/d/pr-$1.json" "$2" "$3" "${4:-$MAIN}"; }
+gb() { printf '### Gates\n- G1 Lint: pass (ok)\n- G2 Test: %s\n- commit: %s\n- verdict: ready (2 passed)\n' "${2:-pass (ok)}" "$(s7 "$1")"; }
+rb() { printf '### Review\n- implementer: m-a\n- reviewer: m-b\n- reviewed at: %s\n' "$(s7 "$1")"; }
+# pr <n> <reviewed sha> <gated sha> <head sha> [<base sha>]: the kit's Gates and Review blocks, short SHAs as PR bodies carry them
+pr() { prb "$1" "$(gb "$3")
 
-### Review
-Reviewed at \`$(s7 "$2")\` by the deep tier." "$4"; }
-pv() { rc=0; out=$(cd "$S" && python3 -I "$PV" "$1" 2>&1) || rc=$?; }
-pr 1 "$A" "$A" "$A"; pv 1; [ "$rc" = 0 ] || fail "32: head = reviewed = gated wants exit 0 (rc=$rc): $out"
+$(rb "$2")" "$4" "${5:-}"; }
+pv() { rc=0; out=$(cd "$S" && python3 -I "$PV" --specs "$S/.specs" "$@" 2>&1) || rc=$?; }
+pr 1 "$A" "$A" "$A"; pv 1; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF -- "--match-head-commit $A" \
+  || fail "32: head = reviewed = gated wants exit 0 and the full head for gh pr merge --match-head-commit (rc=$rc): $out"
 pr 2 "$A" "$F" "$F"; pv 2; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "$(s7 "$F")" || fail "32: an unreviewed fix commit wants exit 1, naming it (rc=$rc): $out"
 pr 3 "$A" "$M" "$M"; pv 3; [ "$rc" = 0 ] || fail "32: only a clean merge of main after the review wants exit 0 (rc=$rc): $out"
 pr 4 "$A" "$E" "$E"; pv 4; [ "$rc" = 1 ] || fail "32: a merge of main with an extra edit wants exit 1 (rc=$rc): $out"
-pr 5 "$A" "$X" "$X"; pv 5; [ "$rc" = 1 ] || fail "32: a merge of a branch other than main wants exit 1 (rc=$rc): $out"
+pr 5 "$A" "$X" "$X"; pv 5; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "not in main at $(printf '%.10s' "$MAIN")" || fail "32: a merge of a branch other than main wants exit 1 (rc=$rc): $out"
 pr 6 "$A" "$A" "$M"; pv 6; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qi gate || fail "32: gates not re-run at the head want exit 1 (rc=$rc): $out"
 pr 7 "$F" "$A" "$A"; pv 7; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "does not contain" || fail "32: a head that dropped the reviewed commit wants exit 1 (rc=$rc): $out"
-python3 -c 'import json, sys; json.dump({"body": "Gates re-run at abc1234.", "headRefOid": sys.argv[2], "baseRefName": "main"}, open(sys.argv[1], "w"))' "$G/d/pr-8.json" "$A"
-pv 8; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "Reviewed at" || fail "32: no Reviewed line wants exit 1, naming it (rc=$rc): $out"
+prb 8 "$(gb "$A")" "$A"; pv 8; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qi "reviewed at" || fail "32: no reviewed at item wants exit 1, naming it (rc=$rc): $out"
 pr 9 deadbee "$A" "$A"; pv 9; [ "$rc" = 2 ] || fail "32: a reviewed SHA not in this clone wants exit 2 (rc=$rc): $out"
 pr 10 "$C" "$R" "$R"; pv 10; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "conflict" || fail "32: a merge that resolves a conflict wants exit 1 (rc=$rc): $out"
+prb 11 "$(gb "$A" "FAIL (exit 1)")
+
+$(rb "$A")" "$A"; pv 11; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "G2 Test" || fail "32: a failed gate at the head wants exit 1, naming it (rc=$rc): $out"
+prb 12 "### Gates
+- G2 Test: pass (ok)
+- commit: $(s7 "$A")
+- verdict: ready (1 passed)
+
+$(rb "$A")" "$A"; pv 12; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "G1 Lint" || fail "32: a run of some of the gates wants exit 1, naming the missing one (rc=$rc): $out"
+prb 13 "Gates re-run by the controller at $(s7 "$A"): rc=0.
+
+$(rb "$A")" "$A"; pv 13; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "### Gates" || fail "32: a gate claim in prose wants exit 1 (rc=$rc): $out"
+prb 14 "$(gb "$A")
+
+Reviewed at: \`$(s7 "$A")\` by the deep tier." "$A"; pv 14; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qi deprecated \
+  || fail "32: the ledger's Reviewed at line still passes, with a deprecation note (rc=$rc): $out"
+prb 15 "$(gb "$A")
+
+This was not reviewed at $(s7 "$A") yet." "$A"; pv 15; [ "$rc" = 1 ] || fail "32: 'reviewed at' inside a sentence is no claim (rc=$rc): $out"
+pr 16 "$A" "$M" "$M" 0123456789abcdef0123456789abcdef01234567; pv 16; [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "git fetch origin main" \
+  || fail "32: a base this clone lacks wants exit 2 and a fetch hint (rc=$rc): $out"
+pr 17 "$A" "$M" "$M" "$B0"; pv 17; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "not in main" || fail "32: a merge of commits past gh's base wants exit 1 (rc=$rc): $out"
+prb 18 "$(gb "$A")
+
+### Review
+- reviewed at: HEAD" "$A"; pv 18; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "is not a sha" || fail "32: a reviewed at item that is not a sha wants exit 1 (rc=$rc): $out"
+pv 1 --base-ref HEAD; [ "$rc" = 2 ] || fail "32: --base-ref is gone, the base is gh's (rc=$rc): $out"
+pr 19 "$A" "$V" "$V" "$MA"; pv 19; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "merged branch" || fail "32: a head that reaches the reviewed commit only through main wants exit 1 (rc=$rc): $out"
+mkdir -p "$G/gitshim"; printf '#!/bin/sh\n[ "$1" = merge-tree ] && exit 0\nexec %s "$@"\n' "$(command -v git)" > "$G/gitshim/git"; chmod +x "$G/gitshim/git"
+_q=$PATH; PATH="$G/gitshim:$PATH"; pv 3; PATH=$_q; [ "$rc" = 2 ] || fail "32: empty git merge-tree output is a tool error, exit 2 (rc=$rc): $out"
 for bad in 0 x "1 2"; do pv "$bad"; [ "$rc" = 2 ] || fail "32: PR '$bad' wants exit 2 (rc=$rc): $out"; done
 PATH=$_p; unset GH_DIR GH_LOG
 fi; sect_end

@@ -1,20 +1,31 @@
 #!/usr/bin/env python3
-"""Check a PR's provenance: the head it merges is the head that was reviewed and gated. Python 3.8+, stdlib, git 2.38+
-and the gh CLI.
+"""Check a PR's provenance: the PR body agrees with git that the head it merges is the head that was reviewed and
+gated. Python 3.8+, stdlib, git 2.38+ and the gh CLI.
 
-Usage: python3 .specs/kit/scripts/provenance.py PR [--repo OWNER/NAME] [--base-ref REF]
-       run it in a clone that has the PR's commits (git fetch origin pull/<PR>/head) and a fresh REF
-       REF defaults to origin/<the PR's base branch>
+Usage: python3 .specs/kit/scripts/provenance.py PR [--repo OWNER/NAME] [--specs DIR]
+       run it in a clone that has the PR's commits (git fetch origin pull/<PR>/head) and its base (git fetch origin
+       <base>); DIR = the .specs/ this script is installed in. A PASS prints the full head SHA: merge exactly that
+       head with `gh pr merge PR --match-head-commit <sha>`, so a push after the check makes the merge fail.
 
-It reads headRefOid and the PR body's last "Reviewed at <sha>" and last "re-run by the controller at <sha>" (or
-"Gates re-run ... at <sha>") with `gh pr view`. It passes when the gated SHA is the head, and the reviewed SHA is the
-head too or every commit after it is a clean merge of the base: the walk along first parents from the head reaches the
-reviewed commit through merge commits only, each with a second parent in REF and a tree that is exactly what
-`git merge-tree` makes of its two parents (no conflict, no extra edit). The reviewed commits are then unchanged byte for
-byte, which is what `git range-diff` would show for this shape, so none is run. Gates must still run at the head: a merge
-can break what both sides passed alone.
-The PR body is untrusted: it is only searched for hex SHAs, which git resolves. git merge-tree writes tree objects into
-the clone's object store; nothing else is written.
+It reads body, headRefOid, baseRefName and baseRefOid with `gh pr view`. The gate claim is the body's `### Gates`
+block (gates.py's output), judged by ready.py's check_gates against the Gates table of steering/spec-rules.md at
+baseRefOid: every table row `pass`, `- commit:` the head and not dirty, `- verdict: ready (N passed)`, no tree change.
+A failed, `not run` or missing row fails, so a run of some of the gates fails too. The review claim is the
+`- reviewed at: <sha>` item of the `### Review` block (ready.py's check_review). A line that starts with
+"Reviewed at <sha>" (specter's old ledger rule 6) is still read, with a deprecation note. HTML comments and fenced
+code count for nothing, as in ready.py.
+It passes when the gates hold at the head, and the reviewed SHA is the head too or every commit after it is a clean
+merge of the base: the walk along first parents from the head reaches the reviewed commit through merge commits only,
+each with a second parent in baseRefOid and a tree that is exactly what `git merge-tree` makes of its two parents (no
+conflict, no extra edit). The reviewed commits are then unchanged byte for byte, which is what `git range-diff` would
+show for this shape, so none is run. Gates must still pass at the head: a merge can break what both sides passed alone.
+
+What a PASS proves: the PR body's claims agree with git. Given the SHAs the body names, the head holds the reviewed
+commit unchanged plus only clean merges of the base, and the gates block was written for the head. That catches drift:
+a fix pushed after the review, a merge of the base that was not re-gated. It does not prove that a review or a gate run
+happened: whoever writes the body writes the SHAs.
+The PR body is untrusted: it is parsed, never run, and its SHAs are resolved by git. git merge-tree writes tree objects
+into the clone's object store; nothing else is written.
 Exit 0: provenance holds. Exit 1: it does not, reason on stdout. Exit 2: bad argument, a gh or git failure, or a SHA
 this clone does not have.
 """
@@ -23,9 +34,17 @@ import json
 import re
 import subprocess
 import sys
+from pathlib import Path
 
-REVIEWED = re.compile(r"\breviewed at\s+`?([0-9a-f]{7,40})\b", re.I)
-GATED = re.compile(r"(?:\bre-run by the controller at|\bgates re-run\b[^\n]*?\bat)\s+`?([0-9a-f]{7,40})\b", re.I)
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gates  # noqa: E402
+import ready  # noqa: E402
+import tiers  # noqa: E402
+
+# shortcut: the SHAs are self-reported in the PR body. Slice 2 takes the reviewed SHA from a GitHub review's commit_id
+# posted by the approver identity, and the gate SHA from a commit status the controller posts on the head.
+LEGACY = re.compile(r"^[ \t]*(?:[-*][ \t]+)?reviewed at:?[ \t]+`?([0-9a-f]{7,40})\b", re.I | re.M)
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 
 
@@ -48,34 +67,58 @@ def git(*args, ok=(0,)):
     return run(["git", *args], ok)
 
 
-def commit(rev, what):
+def commit(rev, what, fetch="pull/<PR>/head"):
     rc, out = git("rev-parse", "--verify", "--quiet", "--end-of-options", rev + "^{commit}", ok=(0, 1))
     if rc:
-        raise Fail("%s %s is not a commit in this clone (fetch it: git fetch origin pull/<PR>/head)" % (what, rev))
+        raise Fail("%s %s is not a commit in this clone (fetch it: git fetch origin %s)" % (what, rev, fetch))
     return out
 
 
-def check(pr, repo, base_ref):
+def reviewed_sha(text):
+    """(sha, note) from the Review block's `- reviewed at:` item, else the legacy line; (None, why) when neither."""
+    r = ready.check_review(text, None)
+    bad = [p for p in r["problems"] if p.startswith("review reviewed at")]
+    if bad:
+        return None, bad[0]
+    if r["reviewed_at"]:
+        return r["reviewed_at"], ""
+    legacy = LEGACY.findall(text)
+    if len(legacy) == 1:
+        return legacy[0], ' (deprecated: a "Reviewed at <sha>" line; put `- reviewed at: <sha>` in ### Review)'
+    if legacy:
+        return None, '%d "Reviewed at <sha>" lines: put one `- reviewed at: <sha>` item in ### Review' % len(legacy)
+    return None, "no `- reviewed at: <sha>` item in the ### Review block"
+
+
+def check(pr, repo, specs):
     """(True, why) or (False, why)."""
-    _, out = run(["gh", "pr", "view", str(pr), "--json", "body,headRefOid,baseRefName", *repo])
+    _, out = run(["gh", "pr", "view", str(pr), "--json", "body,headRefOid,baseRefName,baseRefOid", *repo])
     try:
         v = json.loads(out)
-        body, head, base = v["body"] or "", v["headRefOid"], v["baseRefName"]
+        body, head, base, base_oid = v["body"] or "", v["headRefOid"], v["baseRefName"], v["baseRefOid"]
     except (ValueError, KeyError, TypeError) as e:
         raise Fail("unexpected gh output: %s" % e)
-    rv, gt = REVIEWED.findall(body), GATED.findall(body)
-    if not rv:
-        return False, 'no "Reviewed at <sha>" line in the PR body'
-    if not gt:
-        return False, 'no "re-run by the controller at <sha>" (or "Gates re-run ... at <sha>") line in the PR body'
+    text = ready.visible(body)
     head = commit(head, "the head")
-    reviewed, gated = commit(rv[-1], "the reviewed SHA"), commit(gt[-1], "the gated SHA")
-    ref = commit(base_ref or "origin/" + base, "the base ref")
+    base_oid = commit(base_oid, "the base %s at" % base, base)
     s = lambda x: x[:10]
-    if gated != head:
-        return False, "gates ran at %s, the head is %s: re-run them at the head" % (s(gated), s(head))
+    rel = specs.name + "/steering/spec-rules.md"
+    try:
+        rows = gates.gate_rows(tiers.profile_at(specs.parent, base_oid, rel) or "")
+    except ValueError as e:
+        raise Fail("%s at %s: %s" % (rel, s(base_oid), e))
+    if not rows:
+        raise Fail("no Gates table in %s at the base %s" % (rel, s(base_oid)))
+    g = ready.check_gates(text, [r[0] for r in rows], head, True)
+    if not g["ok"]:
+        return False, "the ### Gates block does not hold at the head %s: %s" % (s(head), "; ".join(g["problems"]))
+    sha, note = reviewed_sha(text)
+    if sha is None:
+        return False, note
+    reviewed = commit(sha, "the reviewed SHA")
+    merge = "; merge it with: gh pr merge %d --match-head-commit %s" % (pr, head)
     if reviewed == head:
-        return True, "reviewed and gated at the head %s" % s(head)
+        return True, "reviewed and gated at the head %s%s%s" % (head, note, merge)
     if git("merge-base", "--is-ancestor", reviewed, head, ok=(0, 1))[0]:
         return False, "the head %s does not contain the reviewed commit %s: review it again" % (s(head), s(reviewed))
     chain = git("rev-list", "--first-parent", "%s..%s" % (reviewed, head))[1].split()
@@ -83,8 +126,9 @@ def check(pr, repo, base_ref):
         parents = git("rev-list", "--parents", "-n", "1", c)[1].split()[1:]
         if len(parents) != 2:
             return False, "%s after the review is not a merge: it was never reviewed" % s(c)
-        if git("merge-base", "--is-ancestor", parents[1], ref, ok=(0, 1))[0]:
-            return False, "%s merges %s, which is not in %s" % (s(c), s(parents[1]), base_ref or "origin/" + base)
+        if git("merge-base", "--is-ancestor", parents[1], base_oid, ok=(0, 1))[0]:
+            return False, "%s merges %s, which is not in %s at %s (gh's baseRefOid; if %s moved, update the PR)" % (
+                s(c), s(parents[1]), base, s(base_oid), base)
         rc, tree = git("merge-tree", "--write-tree", parents[0], parents[1], ok=(0, 1))
         if rc:
             return False, "%s resolves a conflict: review the resolution" % s(c)
@@ -92,21 +136,25 @@ def check(pr, repo, base_ref):
             return False, "%s changes more than a clean merge would: review it" % s(c)
     if git("rev-parse", chain[-1] + "^1")[1] != reviewed:
         return False, "the head reaches the reviewed commit %s only through a merged branch" % s(reviewed)
-    return True, "reviewed at %s, then only %d clean merge(s) of %s up to the head %s" % (s(reviewed), len(chain), base, s(head))
+    return True, "reviewed at %s, then only %d clean merge(s) of %s up to the head %s%s%s" % (
+        s(reviewed), len(chain), base, head, note, merge)
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="provenance.py", description="Check that a PR's head is the reviewed and gated head.")
     p.add_argument("pr", type=int)
     p.add_argument("--repo")
-    p.add_argument("--base-ref")
+    p.add_argument("--specs", type=Path, default=Path(__file__).resolve().parents[2])
     a = p.parse_args(argv)
     if a.pr <= 0 or (a.repo is not None and not REPO.fullmatch(a.repo)):
         p.error("PR wants a positive number, --repo OWNER/NAME")
     try:
-        good, why = check(a.pr, ["-R", a.repo] if a.repo else [], a.base_ref)
+        good, why = check(a.pr, ["-R", a.repo] if a.repo else [], a.specs.resolve())
     except Fail as e:
         print("provenance: %s" % e, file=sys.stderr)
+        return 2
+    except IndexError as e:  # git printed nothing where a line was due: a tool error, not a verdict
+        print("provenance: unexpected git output (%s)" % e, file=sys.stderr)
         return 2
     print("provenance: %s #%d: %s" % ("PASS" if good else "FAIL", a.pr, why))
     return 0 if good else 1

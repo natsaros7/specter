@@ -14,9 +14,14 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 
 ### Added
 - `kit/scripts/track.py` (#127): `track.py <issue> <status>` sets the `status:` label and the GitHub Project board column in
-  one call, adding a missing issue to the board; `--audit` lists label, board and blocker mismatches and exits 1 on any.
-- `kit/scripts/provenance.py` (#137): `provenance.py <pr>` exits 0 only when the PR head was gated, and was reviewed or
-  differs from the reviewed SHA by clean merges of the base alone (no conflict resolution, no extra edit).
+  one call, adding a missing issue to the board, and changes nothing when the repo lacks a status label; `--audit` lists
+  label, board and blocker mismatches (GitHub's blocked-by links first) and exits 1 on any.
+- `kit/scripts/provenance.py` (#137): `provenance.py <pr>` exits 0 only when the PR body agrees with git: its `### Gates`
+  block (`ready.py`'s check, every gate `pass`) is for the head, and the head is its `- reviewed at:` SHA or that SHA plus
+  clean merges of the base (gh's `baseRefOid`) alone. It catches drift after a review, not a false claim in the body.
+  A PASS prints the full head for `gh pr merge --match-head-commit`.
+- `### Review` block: an optional `- reviewed at: <sha>` item; `ready.py` refuses one that is not a sha, and the
+  orchestrator writes it.
 - `kit/scripts/sort_diff.py`: sorts a change into hot, logic and mechanical files, prints a `### Where to look` block
   with hot-spot line ranges. Config keys `hot_globs` and `generated_globs` are read at the base; it fails closed. Only a modified file can be mechanical
   (an added file is logic), "imports only" holds for java, kt, scala, groovy and cs, a mode change is always logic,

@@ -656,7 +656,7 @@ class TaskRun:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
         runners = self.cfg["runners"]
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
-                  f"- rules: {self.base}\n- rounds: {self.round}"]
+                  f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head
         if self.complexity:
             review.append(f"- complexity: {self.complexity}")
         review += [HEADER, "|---|---|---|---|---|---|", *self.rows]

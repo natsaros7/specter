@@ -170,6 +170,7 @@ Verdict table (the lead copies it into the PR as the `### Review` block; `ready.
 - implementer: <model id>
 - reviewer: <model id>
 - rules: <base sha>
+- reviewed at: <head sha>
 - rounds: <n>
 - complexity: <trivial|non-trivial>
 | Severity | Location | Evidence | Trigger | Consequence | Fix |
@@ -183,7 +184,10 @@ Verdict table (the lead copies it into the PR as the `### Review` block; `ready.
 | `blocker` | A defect with all four cells filled | `ready.py` says `not ready`; goes back to the worker |
 | `advisory` | Anything else, including a blocker missing a cell | Filed as a follow-up; does not block |
 
-`rules:` is the base sha (a prefix of at least 7 characters). `rounds:` is the fix rounds this task used (0 to 2). Verification lines are
+`rules:` is the base sha (a prefix of at least 7 characters). `reviewed at:` is the commit the reviewer read; at the
+merge, `provenance.py <PR>` checks that the head is that commit, or that commit plus clean merges of the base, and that
+the `### Gates` block passed at the head. It checks that the PR body agrees with git, not that the review happened.
+`rounds:` is the fix rounds this task used (0 to 2). Verification lines are
 `- [REQ-<FEAT>-NN] <path or URL>: <what it shows>`; a path must exist at the head, a URL is not fetched.
 
 ## Running parallel workers safely

@@ -18,8 +18,8 @@ flowchart LR
 |---|---|---|
 | Triage | planner, [`new-feature.md`](../playbooks/new-feature.md) (a small change skips it) | approved spec and tasks, or "small change" |
 | Implement | generator, [`next-task.md`](../playbooks/next-task.md) | the frozen patch and the `### Gates` block (`gates.py`) |
-| Review | reviewer at the label's tier, [`review-loop.md`](review-loop.md) | the verdict table and the `### Review` block with `rounds: <n>`; the `### Risk tier` block (`tiers.py`) and the `### Readiness` block (`ready.py`) |
-| Merge | a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
+| Review | reviewer at the label's tier, [`review-loop.md`](review-loop.md) | the verdict table and the `### Review` block with `reviewed at: <sha>` and `rounds: <n>`; the `### Risk tier` block (`tiers.py`) and the `### Readiness` block (`ready.py`) |
+| Merge | `provenance.py <PR>` first (the head is the reviewed and gated one; merge with `gh pr merge --match-head-commit <the sha it prints>`), then a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
 | Evidence (after merge) | `tiers.py --evidence` over the trailers `Human-Findings:` and `Fixes:` ([sync.md](../playbooks/sync.md) § Trailers) | per tier: eligible, hold or breach; on breach, a `demote:` line |
 
 ## When the human enters
@@ -58,5 +58,7 @@ name (`import a.B` to `import evil.B`) still sorts as imports only, so the hot g
 Issues, draft PRs, CI and the platform's merge queue hold the work in flight. The kit ships no queue, scheduler,
 orchestrator or merge bot, and nothing in it merges: the merge is the platform's, on the Gates as required checks.
 
-An orchestrator you build or buy reads the blocks above: `### Gates`, `### Review` (`rounds:`), `### Risk tier` and
+An orchestrator you build or buy reads the blocks above: `### Gates`, `### Review` (`reviewed at:`, `rounds:`), `### Risk tier` and
 `### Readiness`, plus `--evidence` after the merge. A pipeline that works by hand comes before an orchestrator.
+On a GitHub Project board, `track.py <issue> <status>` moves the column and the `status:` label together at every
+status change, and `track.py --audit` lists where they disagree.
