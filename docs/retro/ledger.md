@@ -146,3 +146,45 @@ wasted a paid run.
 Goal: **R1, two full runs of E1 to E5 in the box (#65)**, with escalations a human can act on. Then the #110 quality pass.
 Before R1: #134, then #135's measurement part, then #125's layer 1. Open actions to check at retro 2: #125, #127, #110, #134
 to #137, and working rules 1 to 10. #124 was done in #126.
+
+---
+
+## Retro 2: 2026-11-30 06:30Z to 12:00Z, "R1 in the box"
+
+Scope: from the container trial (#140) to R1's pass (runs 1 to 3, #152, #155, and the run 3 report). Inputs: `sprint-2/inputs/`.
+The lens outputs are in `sprint-2/`.
+
+**Goal:** R1, two clean full runs of E1 to E5 in the box, with escalations a human can act on. **Result:** R1 passed
+(runs 2 and 3). The second half of the goal is untested on a real run (see the board pass).
+
+### Check: retro 1's carried actions
+| Action | State |
+|---|---|
+| #124 board refresh | done (#126) |
+| #125 escalation briefs | layer 1 done (#148); layer 2 with slice 2 |
+| #127 one `track` command | open |
+| #110 quality pass | open; grew this sprint (below) |
+| #134 to #137 | #134 done (#145); #135 measurement done (#149), prompt part open; #136 and #137 open, rule 6 applied by hand |
+| Working rules 1 to 10 | applied, apart from rule 7 (a report for every real run) and rule 4 (a 40 min stall, below) |
+
+| Numbers | Value | Source |
+|---|---|---|
+| PRs merged | 16 (#123 to #156) | `gh pr list --state merged --search "merged:>=2026-11-30T06:30:00Z"` |
+| Real factory runs | 16 task runs over 3 full R1 runs, plus the trial | journals `20261130T0[6-9]*`, `T1[01]*` |
+| Cost of the R1 runs | $3.33, $3.34, $3.60 | the three R1 reports |
+| Escalations | 1 (run 1 E4, a spec defect, diagnosed by the factory's own Architect) | run 1 report |
+
+### Draft (the facilitator's notes, written before reading the lens outputs)
+- **Went well:**
+  - The factory delivered 4 of 5 goals on run 1, first try.
+  - The factory's Architect diagnosed E4's spec defect and wrote the fix line.
+  - The fake-runner pre-flight (#134) caught two input defects for $0.
+  - The journal proof (#135) answered "did the Builder go red, then green?" (only in E4).
+- **Pain, cause, action:**
+  1. **The trial agent sat idle about 40 min** after its run ended. Cause: a background command's completion notice did not wake the teammate. Action: done, the stall watch (memory and #76), and briefs that run long commands in the foreground.
+  2. **I relayed unreviewed run summaries to the maintainer twice, and both were wrong in details.** Cause: speed over the review step. Action: until a report's review is in, the maintainer gets only the verdict line.
+  3. **A fix round sent on a wrong premise** ("stderr is dropped"). Cause: I read gates.py, not gatebox.run. Action: check the premise in the code before sending a fix round.
+  4. **Line citations into code broke three times:** E4's spec, the v100 cites after a task.py edit, and a v090 design insertion. Cause: `path:line` into a moving file. Action: a check in #110 (cite by symbol or pin to a sha).
+  5. **The explainer needed 3 versions,** and the board twice. Cause: no reading budget in UI briefs. Action: working rule 8 (preview first) worked on v3. Add a word budget to UI briefs.
+  6. **The pre-flight passed E4.** Cause: its fake generator never did the spec's structural move. Action: a pre-flight fake performs the design's moves, or a static check flags a citation into a moved file.
+
