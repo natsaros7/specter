@@ -1372,5 +1372,8 @@ assert spec == ["G5 Citations", "Cite", "Specs lint", "spec-lint", "G2 Example s
 ') || fail "o11: piped commands in the tools event, or SPEC_GATE matching"
 rm -rf "$W"
 fi
+if sect o12 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
+python3 "$O/../tests/prop.py" || fail "o12: a property failed, replay with the PROP_SEED it printed"
+fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"
