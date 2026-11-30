@@ -1,0 +1,30 @@
+# E4 ord-156-currency-rule-in-order-api
+Mon Nov 30 07:29:54 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e4 --container
+sandbox ready: $R1PF/home/e4 (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e4 ord-156-currency-rule-in-order-api
+seeded: $R1PF/home/e4/.specs/features/ord-156-currency-rule-in-order-api
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-156-currency-rule-in-order-api
+preconditions: ok
+ready: 1
+  task 1: touches: `orders-api/src/main/java/com/acme/shop/orders/order/`, `orders-api/src/main/java/com/acme/shop/orders/partner/grpc/PartnerOrdersService.java`, `orders-api/src/test/java/com/acme/shop/orders/partner/PartnerOrdersCommitTest.java`, `orders-api/src/test/java/com/acme/shop/orders/order/`, `orders-api/src/test/java/com/acme/shop/orders/architecture/ServiceBoundaryTest.java`, `.specs/system/data-flows.md`
+rc=0
+(generator: touch.sh orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java orders-api/src/main/java/com/acme/shop/orders/partner/grpc/PartnerOrdersService.java orders-api/src/test/java/com/acme/shop/orders/partner/PartnerOrdersCommitTest.java orders-api/src/test/java/com/acme/shop/orders/architecture/ServiceBoundaryTest.java .specs/system/data-flows.md)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-156-currency-rule-in-order-api 1 --sandbox $R1PF/home/e4
+pushed orch/ord-156-currency-rule-in-order-api/task-1 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T072956-1758
+rc=0
+### Risk tier
+- tier: critical (reviewer: deep, human: required)
+- set by: orders-api/src/test/java/com/acme/shop/orders/architecture/ServiceBoundaryTest.java (`*/architecture/*`)
+- files: 6 (routine 3, domain 2, critical 1)
+
+# kept state
+$R1PF/home/.specter-run/runs:
+20261130T072956-1758
+Mon Nov 30 07:30:51 UTC 2026

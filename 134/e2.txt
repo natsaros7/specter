@@ -1,0 +1,115 @@
+# E2 ord-152-duplicate-order-cancelled: two tasks, the handoff (fresh BASE)
+Mon Nov 30 07:31:57 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e2 --container
+sandbox ready: $R1PF/home/e2 (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e2 ord-152-duplicate-order-cancelled
+seeded: $R1PF/home/e2/.specs/features/ord-152-duplicate-order-cancelled
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-152-duplicate-order-cancelled
+preconditions: ok
+ready: 1
+  task 1: touches: none declared (runs alone)
+rc=0
+
+## today: task 2 before task 1
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-152-duplicate-order-cancelled 2 --sandbox $R1PF/home/e2
+task: task 2 is not ready (ticked, blocked by after:, or missing)
+rc=2
+
+## task 1 (generator touches the order service and its outbox IT)
+(generator: touch.sh orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java orders-api/src/test/java/com/acme/shop/orders/outbox/OrderOutboxIT.java)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-152-duplicate-order-cancelled 1 --sandbox $R1PF/home/e2
+pushed orch/ord-152-duplicate-order-cancelled/task-1 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T073201-5867
+rc=0
+### Risk tier
+- tier: domain (reviewer: standard, human: spot)
+- set by: orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java (`*/src/main/java/*`)
+- files: 3 (routine 2, domain 1)
+
+## today: task 1 pushed, not merged, task 2 again
+
+$ git -C $R1PF/home/e2 log --oneline -3
+c88f510 spec: approved input for ord-152-duplicate-order-cancelled
+1efbf2d chore: acme-shop eval sandbox from specter 7a1dc06
+rc=0
+
+$ git -C $R1PF/home/e2 branch --list orch/*
+  orch/ord-152-duplicate-order-cancelled/task-1
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-152-duplicate-order-cancelled 2 --sandbox $R1PF/home/e2
+task: task 2 is not ready (ticked, blocked by after:, or missing)
+rc=2
+
+## the handoff: simulate the maintainer's merge and the batch tick
+
+$ sh $SPECTER/examples/acme-shop/eval/merge-task.sh $R1PF/home/e2 ord-152-duplicate-order-cancelled 1
+merged: orch/ord-152-duplicate-order-cancelled/task-1 into main and ticked task 1
+rc=0
+
+$ git -C $R1PF/home/e2 log --oneline --graph -5
+* b913c02 chore(ord-152-duplicate-order-cancelled): tick task 1 (batch tick, O3)
+*   53bf834 Merge orch/ord-152-duplicate-order-cancelled/task-1 (maintainer merge, simulated)
+|\  
+| * 1138a15 round 0: generator
+| * 0dfc67a round 0: pass list
+|/  
+* c88f510 spec: approved input for ord-152-duplicate-order-cancelled
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-152-duplicate-order-cancelled
+preconditions: ok
+ready: 2
+  task 2: touches: none declared (runs alone)
+rc=0
+
+## task 2 on top of task 1 (generator touches the domain requirements)
+(generator: touch.sh .specs/domains/orders-api/requirements.md)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-152-duplicate-order-cancelled 2 --sandbox $R1PF/home/e2
+pushed orch/ord-152-duplicate-order-cancelled/task-2 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T073259-7417
+rc=0
+task 2 base: b913c02eee06742dc4e7417c66692ce6f8ae52ce
+
+$ git -C $R1PF/home/e2 merge-base --is-ancestor refs/heads/orch/ord-152-duplicate-order-cancelled/task-1 b913c02eee06742dc4e7417c66692ce6f8ae52ce
+rc=0
+
+$ git -C $R1PF/home/e2 diff --stat b913c02eee06742dc4e7417c66692ce6f8ae52ce refs/heads/orch/ord-152-duplicate-order-cancelled/task-2
+ .specs/domains/orders-api/requirements.md | 2 ++
+ 1 file changed, 2 insertions(+)
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/merge-task.sh $R1PF/home/e2 ord-152-duplicate-order-cancelled 2
+merged: orch/ord-152-duplicate-order-cancelled/task-2 into main and ticked task 2
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-152-duplicate-order-cancelled
+preconditions: ok
+ready: none
+rc=0
+
+$ git -C $R1PF/home/e2 log --oneline -- .specs/features/ord-152-duplicate-order-cancelled/done.md
+0dfc67a round 0: pass list
+rc=0
+
+## negative: merge-task refuses a ticked task and a non-sandbox
+
+$ sh $SPECTER/examples/acme-shop/eval/merge-task.sh $R1PF/home/e2 ord-152-duplicate-order-cancelled 1
+merge-task: task 1 is not an open task in $R1PF/home/e2/.specs/features/ord-152-duplicate-order-cancelled/tasks.md
+rc=2
+
+$ sh $SPECTER/examples/acme-shop/eval/merge-task.sh $R1PF/home ord-152-duplicate-order-cancelled 1
+merge-task: $R1PF/home is not an eval sandbox (run sandbox.sh)
+rc=2
+
+# kept state
+$R1PF/home/.specter-run/runs:
+20261130T073201-5867
+20261130T073259-7417
+Mon Nov 30 07:33:57 UTC 2026

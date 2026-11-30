@@ -1,0 +1,59 @@
+# E3 ord-155-clock-rule
+Mon Nov 30 07:28:36 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e3 --container
+sandbox ready: $R1PF/home/e3 (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e3 ord-155-clock-rule
+seeded: $R1PF/home/e3/.specs/features/ord-155-clock-rule
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-155-clock-rule
+preconditions: ok
+ready: 1
+  task 1: touches: `orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java`, `.specs/steering/lessons.md`
+rc=0
+
+## task 1 as specified: the rule and the lessons.md line
+(generator: touch.sh orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java .specs/steering/lessons.md)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-155-clock-rule 1 --sandbox $R1PF/home/e3
+escalated: trust path touched: .specs/steering/lessons.md
+evidence kept in $R1PF/home/.specter-run/work/20261130T072839-95546 (escalation.md)
+rc=1
+
+# kept state
+$R1PF/home/.specter-run/work:
+20261130T072839-95546
+## $R1PF/home/.specter-run/work/20261130T072839-95546/escalation.md
+# Escalation: ord-155-clock-rule task 1
+
+- reason: trust path touched: .specs/steering/lessons.md
+- round: 0
+- run: 20261130T072839-95546
+- dispatches: 2
+- cost so far: $0.0000 (0 of 2 dispatches reported cost)
+worktree: $R1PF/home/.specter-run/work/20261130T072839-95546/task
+base worktree: $R1PF/home/.specter-run/work/20261130T072839-95546/base
+reports: $R1PF/home/.specter-run/work/20261130T072839-95546/reports
+
+## Gate outputs
+
+none run
+
+## the same task without the lessons.md line (what a split input would leave the agent)
+(generator: touch.sh orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-155-clock-rule 1 --sandbox $R1PF/home/e3
+pushed orch/ord-155-clock-rule/task-1 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T072848-96249
+rc=0
+### Risk tier
+- tier: critical (reviewer: deep, human: required)
+- set by: orders-api/src/test/java/com/acme/shop/orders/architecture/CodingRulesTest.java (`*/architecture/*`)
+- files: 2 (routine 1, critical 1)
+
+# kept state
+$R1PF/home/.specter-run/runs:
+20261130T072848-96249
+Mon Nov 30 07:29:44 UTC 2026

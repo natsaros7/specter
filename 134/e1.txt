@@ -1,0 +1,30 @@
+# E1 ord-151-list-orders-page-tests
+Mon Nov 30 07:30:52 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e1 --container
+sandbox ready: $R1PF/home/e1 (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e1 ord-151-list-orders-page-tests
+seeded: $R1PF/home/e1/.specs/features/ord-151-list-orders-page-tests
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-151-list-orders-page-tests
+preconditions: ok
+ready: 1
+  task 1: touches: `orders-api/src/test/java/com/acme/shop/orders/order/rest/OrderControllerIT.java`, `orders-api/src/test/java/com/acme/shop/orders/order/OrderServiceTest.java`
+rc=0
+(generator: touch.sh orders-api/src/test/java/com/acme/shop/orders/order/rest/OrderControllerIT.java)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-151-list-orders-page-tests 1 --sandbox $R1PF/home/e1
+pushed orch/ord-151-list-orders-page-tests/task-1 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T073055-3905
+rc=0
+### Risk tier
+- tier: routine (reviewer: standard, human: spot)
+- set by: .specs/features/ord-151-list-orders-page-tests/done.md (`*.md`)
+- files: 2 (routine 2)
+
+# kept state
+$R1PF/home/.specter-run/runs:
+20261130T073055-3905
+Mon Nov 30 07:31:57 UTC 2026

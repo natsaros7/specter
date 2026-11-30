@@ -1,0 +1,41 @@
+# E2 gap: task 1 ticked but not merged, then task 2
+Mon Nov 30 07:33:57 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e2gap --container
+sandbox ready: $R1PF/home/e2gap (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e2gap ord-152-duplicate-order-cancelled
+seeded: $R1PF/home/e2gap/.specs/features/ord-152-duplicate-order-cancelled
+rc=0
+(generator: touch.sh orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java orders-api/src/test/java/com/acme/shop/orders/outbox/OrderOutboxIT.java)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-152-duplicate-order-cancelled 1 --sandbox $R1PF/home/e2gap
+pushed orch/ord-152-duplicate-order-cancelled/task-1 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T073400-8720
+rc=0
+
+## tick task 1 by hand, no merge
+
+$ sed -i.bak s/^- \[ \] 1 /- [x] 1 / $R1PF/home/e2gap/.specs/features/ord-152-duplicate-order-cancelled/tasks.md
+rc=0
+
+$ git -C $R1PF/home/e2gap -c user.name=t -c user.email=t@t commit -qam tick task 1 without its merge
+rc=0
+(generator: touch.sh .specs/domains/orders-api/requirements.md)
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-152-duplicate-order-cancelled 2 --sandbox $R1PF/home/e2gap
+pushed orch/ord-152-duplicate-order-cancelled/task-2 after 0 fix round(s); pr.md in $R1PF/home/.specter-run/runs/20261130T073456-11702
+rc=0
+task 2 base: 85176763e7df51e0b358d1721e1c17f96539c645
+
+$ git -C $R1PF/home/e2gap merge-base --is-ancestor refs/heads/orch/ord-152-duplicate-order-cancelled/task-1 85176763e7df51e0b358d1721e1c17f96539c645
+rc=1
+
+$ git -C $R1PF/home/e2gap grep -c r1-preflight touch 85176763e7df51e0b358d1721e1c17f96539c645 -- orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java
+rc=1
+
+# kept state
+$R1PF/home/.specter-run/runs:
+20261130T073400-8720
+20261130T073456-11702
+Mon Nov 30 07:35:55 UTC 2026

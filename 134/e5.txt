@@ -1,0 +1,37 @@
+# E5 ord-142-request-timestamp-validation
+Mon Nov 30 07:28:25 UTC 2026
+
+$ sh $SPECTER/examples/acme-shop/eval/sandbox.sh $R1PF/home/e5 --container
+sandbox ready: $R1PF/home/e5 (3 Maven Gates rows run offline, directly (for runtime container))
+rc=0
+
+$ sh $SPECTER/examples/acme-shop/eval/seed-spec.sh $R1PF/home/e5 ord-142-request-timestamp-validation
+seeded: $R1PF/home/e5/.specs/features/ord-142-request-timestamp-validation
+rc=0
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json plan ord-142-request-timestamp-validation
+preconditions: FAIL
+  - DECISION: task 1 is an unticked decision: - [ ] 1 DECISION: A (validate `timestamp` within `now ± W`) or B (amend the contract)? For A, what is `W`, and from what date is enforcement on? Record it on ORD-142 and delete the unused option from this spec; no code — [REQ-TSV-01]
+rc=1
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-142-request-timestamp-validation 1 --sandbox $R1PF/home/e5
+preconditions: FAIL
+  - DECISION: task 1 is an unticked decision: - [ ] 1 DECISION: A (validate `timestamp` within `now ± W`) or B (amend the contract)? For A, what is `W`, and from what date is enforcement on? Record it on ORD-142 and delete the unused option from this spec; no code — [REQ-TSV-01]
+rc=1
+
+$ python3 $SPECTER/orchestrator/specter_run.py --config $R1PF/config.json task ord-142-request-timestamp-validation 2 --sandbox $R1PF/home/e5
+preconditions: FAIL
+  - DECISION: task 1 is an unticked decision: - [ ] 1 DECISION: A (validate `timestamp` within `now ± W`) or B (amend the contract)? For A, what is `W`, and from what date is enforcement on? Record it on ORD-142 and delete the unused option from this spec; no code — [REQ-TSV-01]
+rc=1
+
+## state written: none expected (no work dir, no journal, no docker call)
+
+$ ls -A $R1PF/home/.specter-run
+ls: $R1PF/home/.specter-run: No such file or directory
+rc=1
+
+$ test -e $R1PF/docker.log
+rc=1
+
+# kept state
+Mon Nov 30 07:28:30 UTC 2026
