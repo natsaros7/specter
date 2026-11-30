@@ -391,12 +391,12 @@ import os, tempfile
 d = tempfile.mkdtemp()
 def u(text):
     open(d + "/r.stdout", "w").write(text)
-    return task.read_usage(d + "/r")
+    return task.read_stdout(d + "/r")[0]
 assert u("{\"total_cost_usd\": 0.5, \"usage\": {\"output_tokens\": 3}}") == {"output_tokens": 3, "total_cost_usd": 0.5}
 assert u("{\"total_cost_usd\": NaN}") == {} and u("{\"total_cost_usd\": -1}") == {} and u("{\"total_cost_usd\": Infinity}") == {}
 assert u("[" * 200000) == {} and u("nope") == {} and u("[1]") == {} and u(" " * 2000000 + "{}") == {}
-assert task.read_usage(d + "/missing") == {}
-') || fail "o4: env_fault or read_usage unit checks"
+assert task.read_stdout(d + "/missing")[0] == {}
+') || fail "o4: env_fault or read_stdout usage unit checks"
 # the tier and ready children of a green run get no DOCKER_*; the kit scripts at base are told to log their env
 fx "$S/kenv" 'test -f edited.txt'
 for k in tiers ready; do sed -i.bak '1a\
@@ -989,6 +989,71 @@ assert "```text\nx" in t, t  # the reason sits in a fence
 assert "\u200b" not in escalation.clean("a\u200bb\ufeff"), "zero-width characters must be stripped"
 sys.exit(1 if bad else 0)
 PY
+fi
+if sect o10 "journal evidence: run setup, kept dispatch files, tool use, the run's own models"; then
+S="$TMP/o10"
+# a green container run whose Builder runs the check red, then green (stream-json stdout, 2.5 MB of stderr)
+fx "$S/green" 'test -f edited.txt'; cfg6 "/bin/sh $F/stream.sh big" edit.sh "/bin/sh $F/rv.sh clean"; task6 "$S/green"
+[ "$rc" = 0 ] || fail "o10: green wanted exit 0 (rc=$rc): $out
+$esc"
+python3 - "$W" "$TOK" "$C.4" "$O" <<'PY' || fail "o10: run_setup, tools or the kept dispatch files"
+import json, re, subprocess, sys
+from pathlib import Path
+w, tok, cfgp, o = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+text = next((w / "journal").glob("*.jsonl")).read_text()
+assert tok not in text, "token value in the journal"
+ev = [json.loads(l) for l in text.splitlines()]
+kinds = [e["event"] for e in ev]
+assert kinds.count("run_setup") == 1 and kinds.index("run_setup") < kinds.index("task_start"), kinds
+s, cfg = ev[kinds.index("run_setup")], json.load(open(cfgp))
+assert s["runtime"] == "container" and s["box_image"] == "specter-box:0.1" and s["gate_image"] is None and s["config"] == cfgp, s
+assert s["runners"] == {r: {"model": c["model"], "cmd": c["cmd"], "env_pass": c["env_pass"]} for r, c in cfg["runners"].items()}, s["runners"]
+in_git = subprocess.run(["git", "-C", o, "rev-parse"], capture_output=True).returncode == 0  # gates.sh --docker copies no .git
+assert re.fullmatch(r"[0-9a-f]{40}(-dirty)?", s["specter"]) if in_git else s["specter"] is None, s["specter"]
+tools = [e for e in ev if e["event"] == "tools"]
+assert len(tools) == kinds.count("dispatch") == 3, tools
+g = next(e for e in tools if e["role"] == "generator")
+assert g["dispatch"] == "generator-0" and g["source"] == "stream-json", g
+assert g["counts"] == {"Bash": 2, "Write": 1, "WebFetch": 1}, g["counts"]
+assert g["bash"] == [{"cmd": "sh scripts/check.sh echo red first", "ok": False, "rc": 1}, {"cmd": "sh scripts/check.sh", "ok": True}], g["bash"]
+assert g["denials"] == [{"tool": "WebFetch"}], g["denials"]
+assert all(e["source"] == "none" and e["counts"] is None for e in tools if e is not g), tools
+u = next(e for e in ev if e["event"] == "usage" and e["role"] == "generator")
+assert u["total_cost_usd"] == 0.5 and u["output_tokens"] == 2, u
+d = next((w / "runs").glob("*/dispatch"))
+names = {p.name for p in d.iterdir()}
+want = {"passlist.prompt.md", "passlist.md.stdout", "passlist.md.stderr", "passlist.report.md", "generator-0.prompt.md",
+        "generator-0.md.stdout", "generator-0.md.stderr", "generator-0.report.md", "review-0.report.md", "gate-0.out"}
+assert want <= names, sorted(names)
+assert '"tool_use"' in (d / "generator-0.md.stdout").read_text() and "### Behaviour" in (d / "generator-0.report.md").read_text()
+big = (d / "generator-0.md.stderr").read_bytes()
+assert 2_000_000 < len(big) < 2_000_100 and big.endswith(b"[specter-run: cut at 2000000 bytes]\n"), len(big)
+assert not any((w / "work").glob("*")), "work dir left"
+PY
+# the board names the models the run used, not the ones config.json says after an edit
+python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); c["runners"]["generator"]["model"] = "claude-haiku-5-5"; json.dump(c, open(sys.argv[2], "w"))' "$C.4" "$W/config.json"
+run board >/dev/null || fail "o10: board"
+grep -qF claude-sonnet-5-5 "$W/board.html" && ! grep -qF claude-haiku-5-5 "$W/board.html" || fail "o10: the board must show the run's own generator model"
+# the parser: json output (no tool calls), a denied Bash, a long command with control characters, odd lines, no file
+(cd "$O" && python3 -c '
+import json, sys, tempfile
+sys.dont_write_bytecode = True
+import specter_run
+import task
+d = tempfile.mkdtemp()
+def t(*lines):
+    open(d + "/r.stdout", "w").write("\n".join(lines) + "\n")
+    return task.read_stdout(d + "/r")[1]
+res = {"type": "result", "total_cost_usd": 0.1, "permission_denials": [{"tool_name": "Bash", "tool_use_id": "x", "tool_input": {"command": "rm -rf /\u001b[0m"}}]}
+assert t(json.dumps(res)) == {"source": "json", "counts": None, "bash": [], "denials": [{"tool": "Bash", "cmd": "rm -rf /[0m"}]}
+use = lambda i, c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": c}}]}})
+out = lambda i, c, err: json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": [{"type": "text", "text": c}], "is_error": err}]}})
+r = t(use("x", "\u0007" + "y" * 300), out("x", "Claude requested permissions", True), "[" * 200000, "nope", "[1]", " " * 2000000, json.dumps(res))
+assert r["source"] == "stream-json" and r["counts"] == {"Bash": 1}, r
+assert r["bash"] == [{"cmd": "y" * 200, "ok": False, "denied": True}], r["bash"]
+assert task.read_stdout(d + "/missing") == ({}, {"source": "none", "counts": None, "bash": [], "denials": []})
+') || fail "o10: read_stdout unit checks"
+rm -rf "$W"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"

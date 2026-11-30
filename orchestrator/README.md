@@ -11,7 +11,7 @@ worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review b
 detached worktree of the head, readiness (`ready.py`) and the PR text. Gate failures and review blockers spend the same
 fix-round counter (generator, generator, planner); gates run again before every re-review. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
-else is: exit 0, `pr.md`, `advisories.md` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
+else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
 dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. `escalation.md` reads
 top down: `## What happened` (category, round, dispatches, cost so far or "unknown", the reason), `## Do this` (one fixed next action
 and what a rerun does), `## Evidence` (the first error lines of the last gate output, for gate-related reasons), then the paths.
@@ -36,10 +36,28 @@ list, e.g. `["docker", "info"]`) runs once with the gates environment before the
 `environment: preflight failed`. After each dispatch the journal gets a `usage` event (tokens and `total_cost_usd`, read from
 the runner's JSON stdout when present); `escalation.md` shows the run's cost so far.
 
+## What a run records
+
+Enough to say, from the journal and `~/.specter-run/runs/<run-id>/` alone, the mode, the models, the cost and whether the
+Builder ran its test red, then green.
+
+- `run_setup` (the first event): `runtime`, each runner's `model`, `cmd` and `env_pass` names (never a value; an argument
+  holding the box token is redacted), `box_image`, `gate_image`, `config` (the path) and `specter` (this repo's commit,
+  `-dirty` when the tree has changes). The board takes each run's models from it, and from `config.json` only for older journals.
+- `tools`, one per dispatch (`dispatch` names it): `source` is `stream-json`, `json` or `none`; `counts` per tool name (null
+  unless `stream-json`); `bash`, each command (whitespace collapsed, control characters stripped, 200 characters, at most
+  200 entries, `bash_dropped` counts the rest) with `ok` and, on a failure, the `rc` from the CLI's `Exit code N` (a
+  `denied` flag when the call was refused); `denials` from the result's `permission_denials`. Tool calls need
+  `--output-format stream-json --verbose` (the example configs use it); with `json` only the denials are there.
+- `usage`, one per dispatch with a result line (as above).
+- `runs/<run-id>/dispatch/`: on every outcome, each dispatch's prompt, `.stdout`, `.stderr`, its report as
+  `<dispatch>.report.md`, and the `gate-N.out` and `preflight.out` files, each capped at 2 MB (a cut file ends with a
+  `[specter-run: cut at ...]` line). Only regular files are copied, never through a symlink.
+
 ## Factory board
 
 `python3 orchestrator/specter_run.py board [--open]` writes `~/.specter-run/board.html` from the journals, each escalated run's
-`escalation.md`, the `gate-N.out` files and the models in `config.json`. It is laid out like a GitHub Actions run page:
+`escalation.md`, the `gate-N.out` files and each run's models (its `run_setup` event; `config.json` for older journals). It is laid out like a GitHub Actions run page:
 
 - **Runs** (left): the newest 50 runs, running ones first, each with its status, feature, task and duration. The newest
   running run is selected (otherwise the newest run); the selection lives in the URL hash, so it survives the reload.
@@ -76,13 +94,15 @@ Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs 
 ## Headless `claude` CLI (probed 2026-11-29, claude 2.1.332)
 
 - Print mode: `claude -p` reads the prompt on stdin. `--model <full id>`, `--permission-mode acceptEdits`,
-  `--allowedTools Read Edit Write Glob Grep` (variadic, so keep it last), `--output-format json`.
+  `--allowedTools Read Edit Write Glob Grep` (variadic, so keep it last), `--output-format stream-json --verbose` (without
+  `--verbose` print mode refuses stream-json; probed 2026-11-30 in `specter-box:0.1`). Its last line is the same result object
+  `json` prints; the lines before it carry every tool call and result.
 - Auth: the CLI reads its login from the macOS keychain, found through `HOME` plus **`USER`**. With only the default
   allowlist (no `USER`) it prints `Not logged in`; `LOGNAME` alone does not help. So `config.example.json` sets
   `env_pass: ["USER"]`. No API key or token variable is needed or passed. Never print or log a credential.
 - Print mode denies, it does not prompt: `Bash` (even `ls`) is denied under that allowlist and listed in
   `permission_denials` of the JSON result. The agents get file tools only; the orchestrator runs the gates.
-- `--output-format json` reports tokens (`usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
+- The result object reports tokens (`usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
   `output_tokens`) and `total_cost_usd`; it lands in `<report>.stdout`. A stderr line about enterprise-blocked claude.ai
   MCP servers is harmless noise in `<report>.stderr`.
 - Probed 2026-11-29: under that allowlist the agent can Read and Write files outside its cwd, both under `/private/tmp` and
