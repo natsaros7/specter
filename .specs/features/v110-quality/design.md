@@ -1,11 +1,12 @@
 # v110 Whole-repo quality pass — Design
 
-Twenty-one PRs from the phase A audit ([report](../../../docs/reviews/2026-11-30-whole-repo-audit.md)). Nine go to
-the maintainer: the fixes (1 to 4, 20), the gate changes (5), the selftest runner (10), the `Workspace` class (15) and
-the parser merge (16). Twelve go to the controller: the property tests (6), ten pure moves and splits (7, 8, 9, 11 to
-14, 17 to 19) and the re-audit (21). The audit's sequence is kept. Every behaviour piece it had placed inside a move PR
-became its own task (the timed git of finding 13 and the `run_group`/`child_env` convergence in 20, the selftest runner
-in 10, the `Workspace` class in 15), so every move PR is a pure move.
+Twenty-three PRs from the phase A audit ([report](../../../docs/reviews/2026-11-30-whole-repo-audit.md)). Eleven go
+to the maintainer: the fixes (1 to 4), the gate changes (5), the selftest runner (10), the `Workspace` class (15), the
+parser merge (16) and the hardening in three parts (20 kit, 21 orchestrator processes, 22 gh wrapper). Twelve go to the
+controller: the property tests (6), ten pure moves and splits (7, 8, 9, 11 to 14, 17 to 19) and the re-audit (23). The
+audit's sequence is kept. Every behaviour piece it had placed inside a move PR became its own task (the timed git of
+finding 13 in 20, the `run_group`/`child_env` convergence in 21, the selftest runner in 10, the `Workspace` class in
+15), so every move PR is a pure move.
 
 ## Kinds of PR and who merges them
 
@@ -39,9 +40,11 @@ The audit marks its PR 1 "trust: no", but every change in it lands in `orchestra
 | 16 | 10 | One `### Gates` block parser, one table-row reader, one capped read; properties 8, 10 | Behaviour (trust): the copies differ today | maintainer |
 | 17 | 11 | `spec_lint.py` into `gitrefs.py`, `cites.py`, `members.py` | Move | controller |
 | 18 | 12 | `tiers.py` into `evidence.py` | Move | controller |
-| 19 | 16 | Split `evidence` and `lint_all` under the 80-line function budget | Move (split) | controller |
-| 20 | 13 | Finding 13 timed git, the spawn and env convergence, the gh-wrapper and worktree-add merges, dead code (17), findings 18 and 20 | Behaviour (trust) | maintainer |
-| 21 | 14 | Fresh audit, lower every pinned budget | Tests and config (budgets only tighten) | controller |
+| 19 | 16 | Split `evidence` and `lint_all` under the 80-line function budget, under a seeded old-against-new differential test | Move (split) | controller |
+| 20 | 13 | Kit hardening: finding 13 timed git, finding 18 (`spec_sync_check`), finding 20 (the 3.8 compile), the kit's dead code (17) | Behaviour (trust) | maintainer |
+| 21 | 13 | Orchestrator processes: `run_group`, `child_env`, `preflight`, `_lint`, the worktree-add merge, `run_task`'s `repo`, the `report` key | Behaviour (trust) | maintainer |
+| 22 | 13 | The gh-wrapper merge | Behaviour (trust) | maintainer |
+| 23 | 14 | Fresh audit, lower every pinned budget | Tests and config (budgets only tighten) | controller |
 
 ## Order constraints
 
@@ -56,7 +59,9 @@ The audit marks its PR 1 "trust: no", but every change in it lands in `orchestra
 - Task 16 needs `review.py` (12) and the gate running in `gatebox.py` (13). Task 17 needs task 16, which moves
   `spec_lint`'s table readers onto `gates.split_row` before `spec_lint` is split. Task 18 needs `gitrefs.py` (17).
   Task 19 needs `evidence.py` (18).
-- Task 20 needs `procs.py` (11) and `gitrefs.py` (17).
+- Task 20 needs `gitrefs.py` (17). Tasks 20, 21 and 22 run in that order: 21 needs `procs.py` (11) and edits
+  `task.py` after the moves, 22 touches `track` and `provenance` after 20's git changes in the same files. Task 23
+  comes last.
 - Task 4 touches only `install.py`, selftest section 6 and `upgrading.md`, so it runs beside tasks 2 and 3 (`after: 1`). Every other
   task waits for the open tasks numbered below it (`next-task.md`'s rule).
 
@@ -67,7 +72,7 @@ flowchart LR
   T5 --> T6[6 properties] --> T7[7 tests split] --> T8[8 fixtures] --> T9[9 orch tests split] --> T10[10 runner]
   T10 --> T11[11 specter_run split] --> T12[12 stream, review] --> T13[13 gatebox] --> T14[14 verify, publish]
   T14 --> T15[15 Workspace] --> T16[16 one parser] --> T17[17 spec_lint split] --> T18[18 evidence] --> T19[19 long functions]
-  T19 --> T20[20 hardening, dead code] --> T21[21 re-audit]
+  T19 --> T20[20 kit hardening] --> T21[21 orchestrator processes] --> T22[22 gh wrapper] --> T23[23 re-audit]
 ```
 
 ## Module map
@@ -78,7 +83,7 @@ flowchart LR
 |---|---|---|
 | `stream.py` (pure, ~170) | `_open_regular`, `read_report`, `_stream`, `_text`, `read_stdout`, `piped`, `_clip`, the `*_MAX` caps, `USAGE` (`board_model` imports it instead of its copy), plus `num` and `ts` from `board_model` | Hostile-input parsers with no state: unit and property tests reach them directly |
 | `review.py` (pure, ~120) | `parse_review`, `HEADER`, `gates_text`, `MASK*`, `KNOWN`; `screened` moves as a function that takes the run, unchanged | Verdict and PR-text parsing; the Foreman keeps only the journal writes |
-| `verify.py` (~200) | task 14: `_manifest`, `gitstate`, `snapshot`, `taskgit`, `verify`, `nested_repos`, `changed`, `guarded`, `trust_check`, `TIERS_CHILD`, `GUARD_EXTRA`, verbatim, the methods as functions that take the run. Task 15: a `Workspace` (sandbox, base_wt, task_wt, adm, work, inv) holding them | The containment contract in one place: what may not change under a worker |
+| `verify.py` (~200) | task 14: `_manifest`, `gitstate`, `snapshot`, `taskgit`, `verify`, `nested_repos`, `changed`, `guarded`, `trust_check`, `TIERS_CHILD`, `GUARD_EXTRA`, verbatim, the methods as functions that take the run: a state read `self.x` becomes `run.x`, and a call between two moved methods, `self.f(a)`, becomes the plain call `f(run, a)`. Task 15: a `Workspace` (sandbox, base_wt, task_wt, adm, work, inv) holding them | The containment contract in one place: what may not change under a worker |
 | `gatebox.py` (+~110) | `gates`, `gate_container`, `gates_host`, `env_fault`, `ENV_FAULTS`, `preflight`, `gates_env`, `check_gates` | gatebox is already gate policy and the gate container; host runs belong beside it |
 | `publish.py` (~110) | `pr`, `check_remote`, `push`, `REMOTE_MARK`, `IDENT`, `run_setup` | What leaves the run: PR text and the one pushed ref |
 | `task.py` (~300) | `Halt`, `TaskRun` (setup, dispatch, box, usage, keep, commit, review orchestration, `to_green`), `run_task`, `_cleanup`, `_keep` | The loop only |
@@ -87,7 +92,7 @@ flowchart LR
 
 | New module | Moves there | Why |
 |---|---|---|
-| `procs.py` | `SAFE`, `NOCONF`, `ENV_ALLOW`, `GATES_ENV_EXTRA`, `_git` as `git`, `_show` as `show`, `_killpg`; task 20 adds `run_group`, `child_env` and the one worktree-add helper | One audited copy of the process and git rules |
+| `procs.py` | `SAFE`, `NOCONF`, `ENV_ALLOW`, `GATES_ENV_EXTRA`, `_git` as `git`, `_show` as `show`, `_killpg`; task 21 adds `run_group`, `child_env` and the one worktree-add helper | One audited copy of the process and git rules |
 | `config.py` | `die`, `warn_unknown`, `_runner`, `load_config`, `MODEL`, `ENV_NAME`, `BOX_ONLY`, `BOX_TOKEN` | Pure validation, its own tests (o1, o6) |
 | `journal.py` | `STATE`, `Journal` (with task 2's step-closing render), `stop_requested`, `_prune_state` | The record the board and escalations read |
 | `runner.py` | `box_cmd`, `_box_kill`, `run_role`, `_term_to_exit`, `BOX_M2` | Running one agent |
@@ -116,17 +121,20 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
   `exit 1`; task 10 makes it end the section only.
 - `tests/sections/`: `install.sh` (sections 2-9, 15, 15b, 15c), `lint.sh` (1, 1b, 4, 5e-5l, 10-13a, 26, 28b),
   `platform.sh` (27-27d), `tiers.sh` (13b-13e, 13c3, 14, 14b), `ready.sh` (11b-11e), `sort_diff.sh` (28),
-  `scan_text.sh` (29), `eval.sh` (30, 31), `gh_tools.sh` (32, 33). No `DEPS` chain crosses a file, so `DEPS` goes.
+  `scan_text.sh` (29), `eval.sh` (30, 31), `gh_tools.sh` (32, 33). One `DEPS` chain crosses a file: `13c3:13` (tiers.sh
+  needs lint.sh), so `DEPS` stays.
 - Task 7: `tests/selftest.sh` sources `tests/lib.sh` and then each section file into the one shell, in the files'
   order. `fail`, `DEPS` and `SELFTEST_ONLY` behave as today; only the layout and the order change, so the check is the
   sorted section-id list.
 - Task 9: the same for `orchestrator/selftest.sh`: `orchestrator/tests/o1.sh` to `o11.sh`, with `repo`, `cfg4`,
   `cfg6`, the fake docker and `fx` in `orchestrator/tests/lib.sh`. The fake gh is the one in `tests/lib.sh`.
-- Task 10: one runner, `tests/run.sh`, used by both. It runs every section as `( . <lib>; <section> )`, so environment,
-  `PATH` and helpers cannot leak between sections and one red check never hides the rest of its file. It prints every
-  failing section and check, the skips, `N failed of M`, and exits 1 when any check failed. `SELFTEST_ONLY` and
-  `ORCH_SELFTEST_ONLY` select section ids, and a run they leave empty fails ([REQ-V110-12]). `DEPS` goes, since no
-  chain crosses a file and each section now sets up its own state.
+- Task 10: one runner, `tests/run.sh`, used by both. It runs every section as `( . <lib>; <needed…>; <section> )`, so
+  environment, `PATH` and helpers cannot leak between sections and one red check never hides the rest of its file.
+  `DEPS` stays in the runner: the sections a needer needs (transitively, in `DEPS` order) run inside the needer's
+  subshell before it, wherever they live, so no section body changes. A needed section that runs again inside a
+  needer costs time; the PR reports the full run's time before and after. It prints every failing section and check,
+  the skips, `N failed of M`, and exits 1 when any check failed. `SELFTEST_ONLY` and `ORCH_SELFTEST_ONLY` select
+  section ids, and a run they leave empty fails ([REQ-V110-12]).
 - The runner's own meta-check runs it over planted files in a temp dir: one file with two failing sections and one
   with a failing section print three failures, the summary says 3, rc 1. A runner that swallows failures would make
   every gate green, so this check stays in the suite for good.
@@ -136,15 +144,20 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
 | REQ | Change |
 |---|---|
 | [REQ-V110-01] | `num` moves from `board_model` into a new `orchestrator/stream.py`; `read_stdout` and `board_model` import it. |
-| [REQ-V110-02] | `install_hook` appends the hook to `OWNED`, so MANIFEST gets its blob. `uninstall` compares each file with its MANIFEST blob (`recorded` reads it) and removes only unedited files; edited ones are listed under `Kept (edited)`. With no MANIFEST it cannot tell edited from unedited, so it deletes nothing it recognises: each such file moves to `.specter-uninstalled/<same path>` and is listed. `ROOT`, `UP`, `OWNED`, `ARGS` become one context object passed down (finding 19). |
+| [REQ-V110-02] | `install_hook` appends the hook to `OWNED`, so MANIFEST gets its blob; a hooks dir outside the repo gets no row (`shown` would print an absolute path). `uninstall` compares each file with its MANIFEST blob (`recorded` reads it) and removes only unedited files; edited ones are listed under `Kept (edited)`. With no MANIFEST it cannot tell edited from unedited, so it deletes nothing it recognises: each such file moves to `.specter-uninstalled/<same path>` and is listed; the hook
+moves to the flat `.specter-uninstalled/git-hooks/pre-commit`, because `.specter-uninstalled/.git/hooks/…` would hold a
+`.git` entry that `nested_repos` (`*/.git`, any case) and a later install read as a nested repo. A hook with no
+MANIFEST row (every install before this change, or a hooks dir outside the repo) is removed only when its bytes equal
+the installed `.specs/kit/hooks/pre-commit`, compared before `.specs/kit/` goes; otherwise it is kept and listed under
+`Kept (edited)`. `ROOT`, `UP`, `OWNED`, `ARGS` become one context object passed down (finding 19). |
 | [REQ-V110-03] | `CITE` gains a `#symbol` tail. A symbol resolves to a definition line: Python `def`/`class`, a shell `name()` head, or a `class`/`interface`/`record`/`enum`/`function` declaration. None is "symbol not found", more than one is "ambiguous". The playbook's sha-pinned plain-text form, `` `path` (lines a-b at `<sha>`) ``, is recognised and left alone: never resolved against the tree, never warned on. The WARN, in features not Done or Dropped, covers a `path:line` into a file named in the feature's own `- **Touches:**` lines and one into `.specs/features/<other>/`, nothing wider. `#L12` stays a line citation. The conversion rewrites every `path:line` into a file in any task's Touches below, history features included, because citations FAIL in every feature; citations into shell section files, which have no `name()` head, take the plain-text form. |
 | [REQ-V110-04] | A 20-line `orchestrator/scan.py` holds the loader. `screened` raises `Halt(1, "the injection scanner did not load (kit/scripts/scan_text.py): report withheld", kind="decision")` when the scanner does not load; `gates_text` and `proposal` withhold the report's text. `board_queue` keeps its own fail-open call. |
 | [REQ-V110-05] | `scan_text.UNSAFE`, one character class (C0, C1, bidi, zero-width, tags, U+2028/2029); `sort_diff.q`, `tiers.label` and `ready` use it. `escalation.clean` keeps its own copy, pinned equal by a test: it builds Halt reasons, including the one above, so it must work when the scanner does not load. |
-| [REQ-V110-06] | `to_green` sends the last gate output only, through `escalation.evidence`, cut to `GATE_OUT_MAX = 64_000` bytes, read with `errors="replace"`; the planner's diff is cut to `DIFF_MAX = 200_000` bytes. |
+| [REQ-V110-06] | `to_green` sends the last gate output only, through `escalation.evidence`, keeping its last `GATE_OUT_MAX = 64_000` bytes (the `GATE FAILED` line and the `### Gates` block are at the end; o4 asserts both survive), read with `errors="replace"`; the planner's diff is cut to `DIFF_MAX = 200_000` bytes and a `[diff cut at 200000 bytes]` line marks the cut. |
 | [REQ-V110-07] | `collect` slices the reverse-sorted journal list to `MAX_RUNS` (50, `board_view`'s constant) before `build_run`. `Journal.write` renders on step-closing events only, with no clock, so o8 counts renders exactly. |
-| [REQ-V110-08] | `gitrefs.git(root, *args, binary=False, timeout=600)`, used by every kit git call; a timeout exits 2 naming the command. The selftest passes `timeout=2`, so no env knob is needed. `procs.run_group(cmd, timeout, **popen)` replaces the four signal-safe spawns, `procs.child_env(*extra)` the six env dicts. Deltas: `preflight` no longer kills the group after a clean exit, its rc is always an int, `_lint` gets the scrubbed env and a timeout. |
+| [REQ-V110-08] | Task 20: `gitrefs.git(root, *args, binary=False, timeout=600)`, used by every kit git call; a timeout exits 2 naming the command. The selftest passes `timeout=2`, so no env knob is needed. Task 21: `procs.run_group(cmd, timeout, **popen)` replaces the four signal-safe spawns, `procs.child_env(*extra)` the six env dicts. Deltas: `preflight` no longer kills the group after a clean exit, its rc is always an int, `_lint` gets the scrubbed env and a timeout. Task 22: one gh wrapper for `track`, `provenance` and `board_queue.refresh`. |
 | [REQ-V110-09] | `spec_sync_check` exits 1 on an unreadable config in block mode and 2 on a bare `--range`. |
-| [REQ-V110-10] | The dead code the audit lists goes; `_runner` ignores `report`. |
+| [REQ-V110-10] | The dead code the audit lists goes: the kit's in task 20, `run_task`'s `repo` in task 21; `_runner` ignores `report` (21). |
 
 ## The new checks
 
@@ -165,10 +178,13 @@ of a command. Inside `$( )` or `( )` it is advisory, since the subshell contains
 task 7 contain any leak to one file.
 
 G1 lists its files with `find . \( -name .git -o -name target -o -name node_modules \) -prune -o -type f \( -name '*.sh'
--o -path './.githooks/*' -o -path './kit/hooks/*' \) -print`, never `git ls-files`: `gates.sh --docker` copies the
-tree without `.git`, where `git ls-files` prints a fatal error and an `xargs` pipeline still exits 0. One `sh -c`
-loop runs `sh -n` on each file (`sh -n a b` checks only `a`, and one loop keeps the process count down on hosts with
-scanners), counts them, and exits 1 with `G1: no shell files found` when the count is 0. Then `hygiene.py`, which walks
+-o -path './.githooks/*' -o -path './kit/hooks/*' \) -exec sh -c '<loop>' sh {} +`, never `git ls-files`:
+`gates.sh --docker` copies the tree without `.git`, where `git ls-files` prints a fatal error and an `xargs` pipeline
+still exits 0. Names reach the loop as arguments, never through `$(find …)`, so a name with a space survives. The loop
+(`for f do sh -n "$f" || exit 1; …; done`) runs `sh -n` on each file (`sh -n a b` checks only `a`, and one loop per
+batch keeps the process count down on hosts with scanners) and prints its batch's count; `find` exits non-zero when a
+batch fails, and G1 sums the counts and exits 1 with `G1: no shell files found` when the sum is 0. The selftest runs G1
+on a copy of the tree without `.git`, the shape the Docker run sees. Then `hygiene.py`, which walks
 the tree the same way. In task 20 the host side of `gates.sh --docker` starts a second container, `python:3.8-slim`,
 for the `py_compile` of `kit/scripts/*.py` ([REQ-V110-15]). AGENTS.md's G1 to G4 and G6 rows become
 `sh tests/gates.sh --only Gn`, and a G4 check fails on any other command in those rows. G5 keeps
@@ -256,7 +272,7 @@ first (red first for a fix).
 ### Task 10: one runner that reports every failure
 
 - **Touches:** new `tests/run.sh`, `tests/selftest.sh`, `orchestrator/selftest.sh`, `tests/lib.sh` (`fail`, `check`,
-  `skip`), `orchestrator/tests/lib.sh`, `tests/sections/*.sh` and `orchestrator/tests/o*.sh` (`DEPS` goes),
+  `skip`), `orchestrator/tests/lib.sh` (the section bodies do not change; `DEPS` moves into the runner),
   `tests/gates.sh` (`SELFTEST_ONLY`, `ORCH_SELFTEST_ONLY`), `.githooks/pre-push`, `AGENTS.md` map rows (through
   `/writing-for-agents`).
 
@@ -307,24 +323,37 @@ first (red first for a fix).
 ### Task 19: the two long functions
 
 - **Touches:** `kit/scripts/evidence.py` (`evidence`), `kit/scripts/spec_lint.py` (`lint_all`),
-  `.specs/spec-kit.json` (the function exception list).
+  `.specs/spec-kit.json` (the function exception list), `tests/selftest.sh` or `tests/sections/*.sh` (the differential
+  test).
+- **Why the controller merges:** both are decision-script code, so the split counts as a move only on a seeded
+  differential test: it loads the old function from the base commit (`git show <base>:<path>` into a temp module) and
+  compares its output with the new one's on generated fixtures (the `tiers` evidence windows, `lint_all` over the
+  example and planted specs). Without that test the task is a behaviour change and goes to the maintainer.
 
-### Task 20: trust-layer hardening, the remaining merges and dead code
+### Task 20: kit hardening
 
 - **Touches:** `kit/scripts/gitrefs.py` (timeout), the git calls in `kit/scripts/tiers.py`, `gates.py`, `ready.py`,
-  `spec_lint.py`, `sort_diff.py`, `spec_sync_check.py`, `install.py`; `kit/scripts/track.py` (`gh`),
-  `kit/scripts/provenance.py` (`run`), `orchestrator/board_queue.py` (`refresh`); `orchestrator/procs.py`
-  (`run_group`, `child_env`, the worktree-add helper), `orchestrator/runner.py`, `orchestrator/gatebox.py`,
-  `orchestrator/specs.py` (`_lint`), `orchestrator/config.py` (`report`), `orchestrator/config.example.json`,
-  `orchestrator/task.py` (`run_task`, `setup`, `review`), `tests/readme_check.py`, `tests/gates.sh` (the 3.8 compile),
-  `tests/sections/*.sh`, `orchestrator/tests/*.sh`.
+  `spec_lint.py`, `sort_diff.py`, `spec_sync_check.py`, `install.py`; `tests/readme_check.py`, `tests/gates.sh` (the 3.8
+  compile), `tests/sections/*.sh`.
+
+### Task 21: orchestrator processes
+
+- **Touches:** `orchestrator/procs.py` (`run_group`, `child_env`, the worktree-add helper), `orchestrator/runner.py`,
+  `orchestrator/gatebox.py`, `orchestrator/specs.py` (`_lint`), `orchestrator/config.py` (`report`),
+  `orchestrator/config.example.json`, `orchestrator/task.py` (`run_task`, `setup`, `review`), `orchestrator/tests/*.sh`.
+- **Deltas:** the worktree-add copies differ today: `task.setup` checks the new worktree's HEAD, `task.review` checks
+  only the admin dir, `_lint` checks only the rc; after, all three run `setup`'s checks. The PR lists the exact before
+  and after.
+
+### Task 22: one gh wrapper
+
+- **Touches:** `kit/scripts/track.py` (`gh`), `kit/scripts/provenance.py` (`run`), `orchestrator/board_queue.py`
+  (`refresh`), `tests/sections/gh_tools.sh`, `orchestrator/tests/*.sh`.
 - **Deltas:** the gh call's timeout and error line become one: `board_queue.refresh` waits 60 s today and `track.gh`
   and `provenance.run` 120 s, and the two kit wrappers word their errors differently; `board_queue` keeps failing soft.
-  The worktree-add copies differ today: `task.setup` checks the new worktree's HEAD, `task.review` checks only the
-  admin dir, `_lint` checks only the rc; after, all three run `setup`'s checks. The PR lists the exact before and
-  after of each.
+  The PR lists the exact before and after.
 
-### Task 21: fresh audit and lowered budgets
+### Task 23: fresh audit and lowered budgets
 
 - **Touches:** new `docs/reviews/<date>-whole-repo-re-audit.md`, `.specs/spec-kit.json` (`hygiene` pins).
 
@@ -342,7 +371,7 @@ first (red first for a fix).
 Each task is its own PR and reverts on its own. Moves revert cleanly in reverse order (15, 14, 13, 12; 19, 18, 17).
 An installed project sees seven behaviour changes on upgrade, listed in tasks.md's deploy impact: uninstall (task 4),
 citations (1), cleaned file names (3), one `### Gates` reader in `ready` (16), and timed git, `spec_sync_check` block
-mode and one gh wrapper (20). The five new kit files (`hygiene.py`, `gitrefs.py`, `cites.py`, `members.py`,
+mode (20) and one gh wrapper (22). The five new kit files (`hygiene.py`, `gitrefs.py`, `cites.py`, `members.py`,
 `evidence.py`) ship inside `kit/scripts/`, so the installer needs no change. `hygiene.py` does nothing until a project
 runs it.
 
@@ -361,7 +390,7 @@ runs it.
 
 | # | Decision | Answer |
 |---|---|---|
-| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 9 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, with task 4 the maintainer's until O1 says otherwise), the controller 12. #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git and spawn convergence) became its own maintainer task |
+| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22, with task 4 the maintainer's until O1 says otherwise), the controller 12. #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git, the spawn convergence and the gh-wrapper merge) became its own maintainer task |
 
 ## Open decisions
 
@@ -380,16 +409,16 @@ runs it.
 | [REQ-V110-05] | The fixes | 3 |
 | [REQ-V110-06] | The fixes | 2 |
 | [REQ-V110-07] | The fixes | 2 |
-| [REQ-V110-08] | The fixes | 20 |
+| [REQ-V110-08] | The fixes | 20, 21, 22 |
 | [REQ-V110-09] | The fixes | 20 |
-| [REQ-V110-10] | The fixes | 20 |
+| [REQ-V110-10] | The fixes | 20, 21 |
 | [REQ-V110-11] | Kinds of PR, Module map | 7 to 9, 11 to 19 |
 | [REQ-V110-12] | Selftests, Tests | 10 |
-| [REQ-V110-13] | The new checks | 5, 14, 17, 18, 19, 21 |
+| [REQ-V110-13] | The new checks | 5, 14, 17, 18, 19, 23 |
 | [REQ-V110-14] | The new checks | 5 |
 | [REQ-V110-15] | The new checks | 5, 20 |
 | [REQ-V110-16] | The new checks | 5 |
 | [REQ-V110-17] | Property tests | 6, 12, 16, 17 |
 | [REQ-V110-18] | Property tests | 6, 11, 16 |
-| [REQ-V110-19] | Kinds of PR | 21 |
+| [REQ-V110-19] | Kinds of PR | 23 |
 | [REQ-V110-20] | Module map, Property tests, Task 16 | 16 |
