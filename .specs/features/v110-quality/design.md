@@ -60,8 +60,8 @@ The audit marks its PR 1 "trust: no", but every change in it lands in `orchestra
   `spec_lint`'s table readers onto `gates.split_row` before `spec_lint` is split. Task 18 needs `gitrefs.py` (17).
   Task 19 needs `evidence.py` (18).
 - Task 20 needs `gitrefs.py` (17). Tasks 20, 21 and 22 run in that order: 21 needs `procs.py` (11) and edits
-  `task.py` after the moves, 22 touches `track` and `provenance` after 20's git changes in the same files. Task 23
-  comes last.
+  `task.py` after the moves, and 22 edits `provenance.py` after 20 moves its git calls onto `gitrefs.git`, which leaves
+  `provenance.run` with gh calls only. Task 23 comes last.
 - Task 4 touches only `install.py`, selftest section 6 and `upgrading.md`, so it runs beside tasks 2 and 3 (`after: 1`). Every other
   task waits for the open tasks numbered below it (`next-task.md`'s rule).
 
@@ -119,10 +119,16 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
 
 - `tests/lib.sh`: `gitq`, `sect`, `fail`, `pr_text` and `profile` (task 8), the fake gh. In task 7 `fail` is still
   `exit 1`; task 10 makes it end the section only.
-- `tests/sections/`: `install.sh` (sections 2-9, 15, 15b, 15c), `lint.sh` (1, 1b, 4, 5e-5l, 10-13a, 26, 28b),
-  `platform.sh` (27-27d), `tiers.sh` (13b-13e, 13c3, 14, 14b), `ready.sh` (11b-11e), `sort_diff.sh` (28),
-  `scan_text.sh` (29), `eval.sh` (30, 31), `gh_tools.sh` (32, 33). One `DEPS` chain crosses a file: `13c3:13` (tiers.sh
-  needs lint.sh), so `DEPS` stays.
+- `tests/sections/`, every id listed:
+  - `install.sh`: 2, 3, 4, 5, 5b, 5c, 5d, 6, 7, 8, 9, 15, 15b, 15c (4 lints a fresh install and needs 2).
+  - `lint.sh`: 1, 1b, 5e, 5f, 5f2, 5g, 5h, 5i, 5j, 5k, 5l, 10, 11, 12, 13, 13a, 26, 28b.
+  - `tiers.sh`: 13b, 13b2, 13b3, 13c, 13c2, 13c3, 13d, 13e, 14, 14b.
+  - `ready.sh`: 11b, 11c, 11d, 11e.
+  - `platform.sh`: 27, 27b, 27c, 27d.
+  - The rest: `sort_diff.sh` (28), `scan_text.sh` (29), `eval.sh` (30, 31), `gh_tools.sh` (32, 33).
+
+  Checked against `DEPS` at `7b6c341`, exactly one chain crosses a file: `13c3:13` (tiers.sh needs lint.sh). So
+  `DEPS` stays.
 - Task 7: `tests/selftest.sh` sources `tests/lib.sh` and then each section file into the one shell, in the files'
   order. `fail`, `DEPS` and `SELFTEST_ONLY` behave as today; only the layout and the order change, so the check is the
   sorted section-id list.
@@ -130,13 +136,18 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
   `cfg6`, the fake docker and `fx` in `orchestrator/tests/lib.sh`. The fake gh is the one in `tests/lib.sh`.
 - Task 10: one runner, `tests/run.sh`, used by both. It runs every section as `( . <lib>; <needed…>; <section> )`, so
   environment, `PATH` and helpers cannot leak between sections and one red check never hides the rest of its file.
+  A subshell isolates variables, not files, so sourcing `<lib>` creates a fresh `TMP` (and `HOME` under it) for each
+  subshell and removes it on exit. Without that, a needed section that already ran alone would rerun on its own
+  leftovers (section 13's `commit -m base` finds nothing to commit).
   `DEPS` stays in the runner: the sections a needer needs (transitively, in `DEPS` order) run inside the needer's
   subshell before it, wherever they live, so no section body changes. A needed section that runs again inside a
   needer costs time; the PR reports the full run's time before and after. It prints every failing section and check,
   the skips, `N failed of M`, and exits 1 when any check failed. `SELFTEST_ONLY` and `ORCH_SELFTEST_ONLY` select
   section ids, and a run they leave empty fails ([REQ-V110-12]).
 - The runner's own meta-check runs it over planted files in a temp dir: one file with two failing sections and one
-  with a failing section print three failures, the summary says 3, rc 1. A runner that swallows failures would make
+  with a failing section print three failures, the summary says 3, rc 1. A second planted pair covers `DEPS` on a
+  full run: a needed section that writes a file and fails if the file already exists, and its needer in another file.
+  The pair passes both when the needed section runs alone and when it runs again inside the needer. A runner that swallows failures would make
   every gate green, so this check stays in the suite for good.
 
 ## The fixes
@@ -333,7 +344,8 @@ first (red first for a fix).
 ### Task 20: kit hardening
 
 - **Touches:** `kit/scripts/gitrefs.py` (timeout), the git calls in `kit/scripts/tiers.py`, `gates.py`, `ready.py`,
-  `spec_lint.py`, `sort_diff.py`, `spec_sync_check.py`, `install.py`; `tests/readme_check.py`, `tests/gates.sh` (the 3.8
+  `spec_lint.py`, `sort_diff.py`, `spec_sync_check.py`, `install.py`, `provenance.py` (`git`) and `spec_report.py`
+  (which keeps its 30 s by passing `timeout=30`); `tests/readme_check.py`, `tests/gates.sh` (the 3.8
   compile), `tests/sections/*.sh`.
 
 ### Task 21: orchestrator processes
@@ -348,10 +360,14 @@ first (red first for a fix).
 ### Task 22: one gh wrapper
 
 - **Touches:** `kit/scripts/track.py` (`gh`), `kit/scripts/provenance.py` (`run`), `orchestrator/board_queue.py`
-  (`refresh`), `tests/sections/gh_tools.sh`, `orchestrator/tests/*.sh`.
-- **Deltas:** the gh call's timeout and error line become one: `board_queue.refresh` waits 60 s today and `track.gh`
-  and `provenance.run` 120 s, and the two kit wrappers word their errors differently; `board_queue` keeps failing soft.
-  The PR lists the exact before and after.
+  (`refresh`, a `track` loader), `tests/sections/gh_tools.sh`, `orchestrator/tests/*.sh`.
+- **Where it lives:** `track.gh`, which gains a `timeout` argument (default 120). `provenance` already imports `track`
+  for `REPO` (task 17), so `provenance.run` becomes a call to `track.gh`. `board_queue` loads `kit/scripts/track.py`
+  the same way `scanner` loads `scan_text.py`: if the load fails, `refresh` says so once and returns 1, so it fails soft as
+  today. It catches `track.Fail` the same way. `board_queue.OWNER` stays a copy under its equality check.
+- **Deltas:** timeouts stay per caller (60 s for the board, 120 s for the kit), passed as the argument. The error line
+  becomes `track.gh`'s for all three: today `provenance.run` prints `gh exited N` with the first three words of the
+  command and `board_queue` prints `queue: gh exited N`. The PR lists the exact before and after.
 
 ### Task 23: fresh audit and lowered budgets
 

@@ -78,8 +78,9 @@ Everything else is specter's own code and tests.
   failure; `DEPS` stays in the runner, which runs a needed section inside the needer's subshell, so no section body
   changes; update `tests/gates.sh`, `.githooks/pre-push` and AGENTS.md's map rows. Behaviour (trust), the maintainer
   merges; HUMAN-REQUIRED for AGENTS.md (`/writing-for-agents`). Characterise first: the meta-check (two failing
-  sections in one file plus a failing file print three failures, rc 1; an empty `ORCH_SELFTEST_ONLY` run fails; a
-  needer whose needed section sits in another file, as `13c3:13` does, passes alone), red on the old runner. Proves it: G1, G3, G6 — [REQ-V110-12]
+  sections in one file plus a failing file print three failures, rc 1; an empty `ORCH_SELFTEST_ONLY` run fails; on a
+  full run, a needed section that fails on its own leftovers passes both alone and again inside its needer in another
+  file, because each subshell gets a fresh `TMP`), red on the old runner. Proves it: G1, G3, G6 — [REQ-V110-12]
 - [ ] 11 Split `specter_run.py` into `procs.py`, `config.py`, `journal.py`, `runner.py`, `specs.py` and a thin CLI,
   with public names and no circular import; code moves verbatim; `board_queue.OWNER` stays a copy under an equality
   check against `track.OWNER`. Move, the controller merges. Characterise first: o1 to o3 and o6 green unchanged; o9's
@@ -119,7 +120,8 @@ Everything else is specter's own code and tests.
   13e, 14 and sections 1 to 13a unchanged; G2. Proves it: G1, G2, G3 — [REQ-V110-11] [REQ-V110-13]
 - [ ] 20 Kit hardening: add a timeout and the scrubbed environment to every kit git call through `gitrefs.git`, fix
   `spec_sync_check` block mode and the bare `--range`, add the Python 3.8 compile to the Docker G1, and delete the kit's
-  dead code (the tiers git env block, `drift_rows`' `max_age`, `readme_check`'s stale branches). Behaviour (trust), the
+  dead code (the tiers git env block, `drift_rows`' `max_age`, `readme_check`'s stale branches). `provenance` and
+  `spec_report` git calls included (`spec_report` keeps its 30 s). Behaviour (trust), the
   maintainer merges. Characterise first: `gitrefs.git` with `timeout=2` on a `.gitignore` FIFO exits 2 (red first);
   the sync-check block-mode and bare `--range` cases (red first); a 3.9-only construct turns the Docker G1 red; the
   readme section. Proves it: G1, G2, G3, G4 — [REQ-V110-08] [REQ-V110-09] [REQ-V110-10] [REQ-V110-15]
@@ -129,10 +131,10 @@ Everything else is specter's own code and tests.
   Deltas beyond REQ-V110-08 and 10: `task.review` and `_lint` gain `task.setup`'s HEAD check after `worktree add`.
   Characterise first: `preflight` after a clean exit and its rc type (red first); an old config with `"report":
   "file"` loads; o4, o6 and o7 unchanged. Proves it: G6 — [REQ-V110-08] [REQ-V110-10]
-- [ ] 22 Merge the gh wrappers of `track`, `provenance` and `board_queue.refresh` into one call with one timeout and one
-  error line; `board_queue` keeps failing soft. Behaviour (trust), the maintainer merges. Deltas: the timeout is 60 s
-  in `board_queue.refresh` and 120 s in `track.gh` and `provenance.run` today, and the two kit wrappers word their
-  errors differently; the PR lists the before and after. Characterise first: sections 32 and 33 and the board's
+- [ ] 22 Make `track.gh` (with a `timeout` argument) the one gh wrapper: `provenance.run` calls it, and `board_queue`
+  loads `track.py` fail-soft, as `scanner` loads the scanner. Behaviour (trust), the maintainer merges. Deltas:
+  timeouts stay per caller (60 s board, 120 s kit); the error line becomes `track.gh`'s for all three; the PR lists
+  the before and after. Characterise first: sections 32 and 33 and the board's
   refresh case unchanged except for the listed deltas. Proves it: G3, G6 — [REQ-V110-08]
 - [ ] 23 Run a fresh whole-repo audit by a reviewer that wrote none of this code, file it in `docs/reviews/`, and lower
   every pinned budget to the new sizes; done when it finds no Must-fix or Should-fix issue. The controller merges;
