@@ -49,8 +49,9 @@ def action(kind, out_text=""):
     text = text.replace("{docker}", docker_action())
     spec = spec_red(out_text) if kind == "gates" else None
     if spec:
+        line = spec[1].replace("`", "'")  # inline code below; a hoisted local keeps this valid before Python 3.12
         text = (f"edit the spec, not the code: the last red gate ({spec[0]}) is a spec check, and the agents cannot edit the spec "
-                f"(guarded). Fix this line, then commit it in the sandbox: `{spec[1].replace('`', "'")}`")
+                f"(guarded). Fix this line, then commit it in the sandbox: `{line}`")
     return category, text[0].upper() + text[1:] + "."
 
 
@@ -75,7 +76,8 @@ def spec_red(out_text):
     gates.py prints GATE FAILED after the command output, and output lines (worker-controlled) must not pick the advice."""
     lines = evidence(out_text) if out_text else []
     failed = [re.sub(r" \(exit \d+\)$", "", l.removeprefix("GATE FAILED: ")) for l in lines if l.startswith("GATE FAILED")]
-    if not (failed and SPEC_GATE.search(failed[-1])):
+    # the parenthesised description is dropped: specter's own G3 label mentions citations but is the selftest
+    if not (failed and SPEC_GATE.search(re.sub(r"\(.*?\)", "", failed[-1]))):
         return None
     return failed[-1], next((l.strip() for l in lines if l.lstrip().startswith("FAIL ")), lines[-1])
 

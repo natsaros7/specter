@@ -10,7 +10,7 @@ The maintainer, 2026-11-29: the point of the factory is to improve itself, in sp
 Memory and context live in the issue tracker, so that any new session keeps the work going without the maintainer
 explaining much. The same day he added: "of course also add prompt injection scanner" (#107).
 
-Verified on `main` 2026-11-30 (`7f767bc`):
+Verified 2026-11-30 at `3ce575f` (`fix/review-inputs`, merged to main the same day):
 
 - `kit/playbooks/next-task.md:5-6`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
   project has a tracker". No kit file says how to keep that issue, what goes in it, or that decisions are logged there.
