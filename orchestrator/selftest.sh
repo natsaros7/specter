@@ -571,12 +571,15 @@ assert verdict(T) == ["advisory"], verdict(T)
 assert verdict(T.replace("| advisory", "| _Advisory_")) == ["advisory"], "emphasis on an advisory is normalised"
 assert task.parse_review(T.replace("| advisory", "| _Advisory_"))[1][0][0] == "| advisory | a.py:1 | \"x\" | y | z | fix |", "the row line carries the clean severity"
 for b in ["1. | blocker | a | b | c | d | e |", "| _blocker_ | a | b | c | d | e |", "| **blocker** | a | b | c | d | e |", "| `blocker` | a | b | c | d | e |",
-          "blocker | a.py:1 | \"x\" | y | z | fix |", "| blocker (critical) | a | b | c | d | e |", "Note: | blocker | only two |"]:
+          "blocker | a.py:1 | \"x\" | y | z | fix |", "| blocker (critical) | a | b | c | d | e |", "Note: | blocker | only two |",
+          "1. blocker | a.py:1 | \"x\" | y | z | fix |", "| P1 blocker | a | b | c | d | e |", "- | BLOCKER | a | b | c | d | e |", "| blockers | a | b | c | d | e |"]:
     for sep in ["", "\n"]:
         v = verdict(T + sep + b + "\n")
         assert v == "halt" or "blocker" in v, (sep, b, v)
 assert verdict(T + "| **blocker** | a | b | c | d | e |\n") == ["advisory", "blocker"], "emphasis on a table blocker is normalised"
 assert verdict(T + "\nNote: | blocker | only two |\n") == "halt", "a loose verdict row outside the table halts"
+E = "| advisory | a.py:1 | \"a \\| b\" | y | z | fix |"
+assert task.parse_review(T.replace("| advisory | a.py:1 | \"x\" | y | z | fix |", E))[1][0][0] == E, "an escaped pipe stays in its cell"
 ') || fail "o5: parse_review must fail closed on decorated or malformed verdict rows (#209)"
 for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
 for t in generator planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done

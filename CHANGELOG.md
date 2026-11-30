@@ -43,8 +43,9 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 ### Security
 - The review parser fails closed on decorated verdict rows (#209): a blocker row written as `1. | blocker |` or
   `| _blocker_ |`, with no leading pipe (`blocker | a.py:1 | ...`) or as `| blocker (critical) |` outside the table was
-  dropped and the review passed. Now any line with a cell starting with `blocker` or `advisory` outside the table halts as
+  dropped and the review passed. Now any line outside the table with a pipe and the word `blocker` or `advisory` halts as
   a malformed review, and `_`, `*` or backticks around a table row's severity are stripped (pr.md carries the clean row).
+  Cells split on unescaped pipes only, so `\|` in a cell stays one cell.
 - The Foreman's injection screen fails closed (#172): when `kit/scripts/scan_text.py` does not load, `specter_run.py task`
   halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
   reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to
