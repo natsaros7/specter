@@ -1,8 +1,16 @@
 # Retro board brief
 
-The facilitator (the controller session) fills in the `<...>` fields and sends this brief to five fresh agents in
-parallel, one lens each. The agents can't see each other's output, so no one anchors on anyone else. See
+The facilitator (the controller session) runs the board at the end of a sprint, after drafting the ledger entry. See
 [`ledger.md`](ledger.md) for the cycle and [#130](https://github.com/natsaros7/specter/issues/130) for the design.
+
+How to run it:
+1. Make the input directory `docs/retro/sprint-<n>/`. Copy the sprint's agent briefs, reports and reviews into it, with
+   machine paths replaced by `<scratch>` or `~` and no private project names. This is the `<retro input dir>`; the lens
+   outputs land there too, so the numbers stay checkable after the scratch files are gone.
+2. For each of the five lenses, dispatch a fresh agent (standard tier, e.g. Sonnet, with Read, Bash and Write) in parallel. Send it
+   the text between the two `---` lines below. Fill every `<...>` field, and replace `<judges>` with that lens's row from the
+   table.
+3. Then follow "Facilitating" at the end.
 
 | Lens | Output file | Judges |
 |---|---|---|
@@ -14,7 +22,7 @@ parallel, one lens each. The agents can't see each other's output, so no one anc
 
 ---
 
-You sit on the retro board for specter's sprint `<n>` (`<start>` to `<end>`), and your lens is `<lens>`. Specter is a spec-first
+You sit on the retro board for specter's sprint `<n>` (`<start>` to `<end>`), and your lens is `<lens>`: you judge `<judges>`. Specter is a spec-first
 kit plus a software factory (the orchestrator) that improves itself. Other agents review the same sprint through other
 lenses. Your job is an honest view of the sprint through your lens only, with evidence for every point.
 
