@@ -2290,5 +2290,80 @@ mkdir -p "$G/gitshim"; printf '#!/bin/sh\n[ "$1" = merge-tree ] && exit 0\nexec 
 _q=$PATH; PATH="$G/gitshim:$PATH"; pv 3; PATH=$_q; [ "$rc" = 2 ] || fail "33: empty git merge-tree output is a tool error, exit 2 (rc=$rc): $out"
 for bad in 0 x "1 2"; do pv "$bad"; [ "$rc" = 2 ] || fail "33: PR '$bad' wants exit 2 (rc=$rc): $out"; done
 PATH=$_p; unset GH_DIR GH_LOG
+
+fi; if sect 34 "hygiene.py: size ratchet, function budget, VAR=x func lint (REQ-V110-13, REQ-V110-14)"; then
+# Each case runs in its own subshell so a red run names every failing case, not only the first.
+H="$TMP/hyg"; r=0
+fresh() { rm -rf "$H"; mkdir -p "$H/.specs" "$H/lib"; }
+hy() { # hygiene settings as JSON: run hygiene.py in $H; sets out and rc
+  printf '{"hygiene": %s}\n' "$1" > "$H/.specs/spec-kit.json"
+  out=$(cd "$H" && python3 "$KIT/kit/scripts/hygiene.py" 2>&1) && rc=0 || rc=$?
+}
+lines() { awk -v n="$2" 'BEGIN { for (i = 1; i <= n; i++) print "x=" i }' > "$H/$1"; }  # file, n short lines
+func() { # file, body lines, extra first body line: a Python function of 1 + n (+1) lines
+  awk -v n="$2" -v x="${3:-}" 'BEGIN { print "def f():"; if (x != "") print "    " x; for (i = 1; i <= n; i++) print "    x = 1" }' > "$H/$1"
+}
+B='"budgets": {"*.sh": 5, "lib/*.py": 3}'
+( fresh; lines s.sh 6; hy "{$B}"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL s.sh: 6 lines, budget 5" \
+  || fail "34: a file over its budget wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 8; hy "{$B, \"pins\": {\"s.sh\": 10}}"; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "NOTE s.sh: pinned at 10, now 8" \
+  || fail "34: a pinned file that shrinks passes and says so (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 11; hy "{$B, \"pins\": {\"s.sh\": 10}}"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL s.sh: 11 lines, pinned at 10" \
+  || fail "34: a pinned file that grows wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 10; lines lib/n.py 4; hy "{$B, \"pins\": {\"s.sh\": 10}}"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL lib/n.py: 4 lines, budget 3" \
+  && ! printf '%s\n' "$out" | grep -q "FAIL s.sh" || fail "34: a new file over its default wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; awk 'BEGIN { s = ""; for (i = 0; i < 161; i++) s = s "y"; print "x=" s }' > "$H/l.sh"; hy '{}'
+  [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL l.sh: 1 line(s) over 160 characters, pinned at 0" || fail "34: a new long line wants FAIL (rc=$rc): $out"
+  hy '{"long_lines": {"l.sh": 1}}'; [ "$rc" = 0 ] || fail "34: a long line within its pin passes (rc=$rc): $out" ) || r=1
+( fresh; func lib/f.py 80; hy '{}'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL lib/f.py:1: f.f is 81 lines, budget 80" \
+  || fail "34: an unlisted long function wants FAIL (rc=$rc): $out"
+  hy '{"functions": ["f.f"]}'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "no shortcut: comment" || fail "34: a listed function with no shortcut: comment wants FAIL (rc=$rc): $out"
+  func lib/f.py 80 "# shortcut: 82 lines; task 19 splits it"; hy '{"functions": ["f.f"]}'; [ "$rc" = 0 ] || fail "34: a listed function with its shortcut: comment passes (rc=$rc): $out" ) || r=1
+( fresh; hy '{}'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "no files" || fail "34: an empty tree wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; printf 'run() { :; }\nA=1 run\nx=$(B=2 run)\nC=3 git status\n' > "$H/v.sh"; hy '{}'
+  [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL v.sh:2: A=… run" && printf '%s\n' "$out" | grep -qF "ADVISORY v.sh:3: B=… run" \
+  && printf '%s\n' "$out" | grep -qF "( export A=…; run )" && ! printf '%s\n' "$out" | grep -q "v.sh:4" || fail "34: VAR=x func hit, advisory and miss (rc=$rc): $out"
+  printf 'run() { :; }\nx=$(B=2 run)\n' > "$H/v.sh"; hy '{}'; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "ADVISORY v.sh:2" \
+  || fail "34: an advisory alone passes (rc=$rc): $out" ) || r=1
+[ "$r" = 0 ] || fail "34: see the FAIL lines above"
+
+fi; if sect 34b "G1: every shell file by find, with and without .git; a space in a name; an empty tree fails (REQ-V110-15)"; then
+C="$TMP/g1"; mkdir -p "$C"; cp -R "$KIT"/* "$KIT"/.githooks "$KIT"/.specs "$C"/; r=0  # no .git: the shape --docker sees
+g1() { out=$(cd "$1" && BASE_VERSION= sh tests/gates.sh --only G1 2>&1) && rc=0 || rc=$?; }
+plant() { cp "$C/$1" "$TMP/plant.bak"; printf '\nif then\n' >> "$C/$1"; g1 "$C"; cp "$TMP/plant.bak" "$C/$1"; }  # restored before the check
+for shape in "without .git" "with .git"; do
+  ( g1 "$C"; [ "$rc" = 0 ] || fail "34b: G1 red on a clean copy $shape (rc=$rc): $out" ) || r=1
+  for f in kit/hooks/pre-commit orchestrator/fakes/rv.sh; do
+    ( plant "$f"; [ "$rc" != 0 ] || fail "34b: a syntax error in $f left G1 green $shape: $out" ) || r=1
+  done
+  ( printf 'if then\n' > "$C/tests/a b.sh"; g1 "$C"; rm "$C/tests/a b.sh"; [ "$rc" != 0 ] \
+    || fail "34b: a syntax error in a file whose name has a space left G1 green $shape: $out" ) || r=1
+  gitq -C "$C" init
+done
+E="$TMP/g1e"; mkdir -p "$E/tests"; cp "$KIT/tests/gates.sh" "$E/tests/gates"  # no .sh, so find does not list the runner itself
+( out=$(cd "$E" && BASE_VERSION= sh tests/gates --only G1 2>&1) && rc=0 || rc=$?
+  [ "$rc" != 0 ] && printf '%s\n' "$out" | grep -qF "G1: no shell files found" || fail "34b: G1 in an empty tree wants rc 1 and the message (rc=$rc): $out" ) || r=1
+[ "$r" = 0 ] || fail "34b: see the FAIL lines above"
+
+fi; if sect 34c "the G4 check on AGENTS.md's Gates rows: gates.sh is their one source, G5 excepted (REQ-V110-16)"; then
+A="$TMP/agents"; mkdir -p "$A"; r=0
+# The rows proposed for AGENTS.md (PR body), so the pasted table is known to pass.
+cat > "$A/good.md" <<'EOF'
+| # | Gate | Command |
+|---|---|---|
+| G1 | Shell syntax of every shell file, and `hygiene.py` | `sh tests/gates.sh --only G1` |
+| G2 | Example specs lint and citations | `sh tests/gates.sh --only G2` |
+| G3 | Selftest (installer idempotency, hook, citations, drift, report, uninstall) | `sh tests/gates.sh --only G3` |
+| G4 | Specter's own specs, README, and these rows | `sh tests/gates.sh --only G4` |
+| G5 | Example build (optional; the one exception: `gates.sh` does not run it, so it keeps its own command; Maven runs in a container, never on the host; needs Docker and, on the first run, network, then offline; must run, not skip, when the diff touches `examples/acme-shop/` outside `.specs/`) | `sh tests/acme-build.sh --docker` |
+| G6 | Orchestrator selftest | `sh tests/gates.sh --only G6` |
+EOF
+ag() { out=$(python3 "$KIT/tests/agents_gates.py" "$1" 2>&1) && rc=0 || rc=$?; }
+( ag "$A/good.md"; [ "$rc" = 0 ] || fail "34c: the proposed rows fail (rc=$rc): $out" ) || r=1
+( sed 's#`sh tests/gates.sh --only G3`#`sh tests/selftest.sh`#' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"
+  [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "G3" || fail "34c: a G3 row with its own command wants FAIL (rc=$rc): $out" ) || r=1
+( grep -v '^| G6 ' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "G6" \
+  || fail "34c: a missing G6 row wants FAIL (rc=$rc): $out" ) || r=1
+[ "$r" = 0 ] || fail "34c: see the FAIL lines above"
 fi; sect_end
 echo "selftest: OK"
