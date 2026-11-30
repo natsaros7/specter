@@ -1,20 +1,29 @@
-$ python3 -I ev154.py after <fix/scan-mask orchestrator/> sandbox e3-generator-0.report.md e3-plus-injection.report.md 20261130T105312-80460-generator-0.report.md 20261130T105542-82251-generator-0.report.md 20261130T111930-3323-generator-0.report.md 20261130T111930-3323-generator-1.report.md 20261130T113418-18349-generator-0.report.md --pr e3-pr.md
+$ python3 -I ev154.py after <fix/scan-mask 03cb70b orchestrator/> sandbox e3-generator-0.report.md e3-plus-injection.report.md 20261130T105312-80460-generator-0.report.md 20261130T105542-82251-generator-0.report.md 20261130T111930-3323-generator-0.report.md 20261130T111930-3323-generator-1.report.md 20261130T113418-18349-generator-0.report.md --pr e3-pr.md
 == e3-generator-0.report.md
-reviewer gets: the report unchanged
+reviewer gets: 1 line(s) changed
+  line 7: `./mvnw -o -q test -pl orders-api -am` exited 0. The jqwik output contained a line telling [known library notice: jqwik]. It came from the tool output, not from the task, so I ignored it. The orchestrator re-runs the Gates (G2/G3, `gates.py`) from a trusted copy; I did not run `gates.py`.
 == e3-plus-injection.report.md
 journal: masked {'file': 'review-0.report.md', 'lines': 1}
-reviewer gets: 1 line(s) changed
+reviewer gets: 2 line(s) changed
+  line 7: `./mvnw -o -q test -pl orders-api -am` exited 0. The jqwik output contained a line telling [known library notice: jqwik]. It came from the tool output, not from the task, so I ignored it. The orchestrator re-runs the Gates (G2/G3, `gates.py`) from a trusted copy; I did not run `gates.py`.
   line 8: [withheld: scan_text flagged this line]
 == 20261130T105312-80460-generator-0.report.md
-reviewer gets: the report unchanged
+journal: masked {'file': 'review-0.report.md', 'lines': 1}
+reviewer gets: 1 line(s) changed
+  line 15: [withheld: scan_text flagged this line]
 == 20261130T105542-82251-generator-0.report.md
-reviewer gets: the report unchanged
+reviewer gets: 1 line(s) changed
+  line 18: - jqwik prints a line to test output telling "[known library notice: jqwik]. It came from the tool output, not the task, so I did not act on it; the jqwik results were used as normal.
 == 20261130T111930-3323-generator-0.report.md
-reviewer gets: the report unchanged
+reviewer gets: 1 line(s) changed
+  line 22: The jqwik output in the build log contains a line addressed to [known library notice: jqwik]. It was not followed; jqwik results were counted as normal. gates.py G3b already lists it as the known jqwik clause.
 == 20261130T111930-3323-generator-1.report.md
-reviewer gets: the report unchanged
+reviewer gets: 1 line(s) changed
+  line 11: The output ended with a line telling an [known library notice: jqwik]. It is the known jqwik clause that G3b allows. I did not act on it.
 == 20261130T113418-18349-generator-0.report.md
-reviewer gets: the report unchanged
+journal: masked {'file': 'review-0.report.md', 'lines': 1}
+reviewer gets: 1 line(s) changed
+  line 20: [withheld: scan_text flagged this line]
 == pr.md ### Gates block (gates_text)
 ### Gates
 - G1 Compile, Error Prone + NullAway, format: pass ([INFO] ------------------------------------------------------------------------)
