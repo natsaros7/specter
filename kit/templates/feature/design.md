@@ -12,14 +12,13 @@
 
 ## Trade-offs
 
-<Trivial change with one obvious way (a typo, a rename, a config value): replace this section with one sentence saying so.>
-
-**Proposed:** <the approach above, in one line>
+<Only one sensible way (a rename, a config value)? Keep the heading and write one sentence: that way, and why doing nothing is not enough.>
 
 **Considered:**
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
 |---|---|---|---|---|
+| **<chosen: the approach above>** | <…> | <…> | <…> | — |
 | Do nothing / smallest change | <…> | <…> | <…> | <…> |
 | <alternative> | <…> | <…> | <…> | <…> |
 
@@ -28,9 +27,7 @@
 **Reversibility and future look:** <one-way or two-way door; what it enables or blocks later; the fitness function that
 guards it, if one can>
 
-<Lenses: coupling and the architecture quantum (Software Architecture: The Hard Parts); data consistency, reliability and
-format evolvability (Designing Data-Intensive Applications); fitness functions and incremental change (Building
-Evolutionary Architectures).>
+<Ask: what does this couple, and does it move a deploy boundary? What happens to data on partial failure, retry or a format change?>
 
 ## Tests
 

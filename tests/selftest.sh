@@ -196,9 +196,9 @@ cfg() { printf '{"tracker_pattern": "ABC-[0-9]+"%s}\n' "$1" > "$M/.specs/spec-ki
 req() { printf '# X\n\n%s\n\n[REQ-X-01] a\n' "$1" > "$F/requirements.md"; }
 tasks() { printf -- '%s\n' "$1" > "$F/tasks.md"; }
 warns() { L --specs "$M/.specs" --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join(d["warnings"] + [f["name"] + ": " + w for f in d["features"] for w in f["warns"]]))'; }
-cfg ""; req "Status: In progress"; tasks '- [ ] 1 a [REQ-X-01]'; echo REQ-X-01 > "$F/design.md"
-printf '# Y\n\nStatus: In progress\n\n[REQ-X-01] a\n' > "$F2/requirements.md"; printf 'REQ-X-01\n## Trade-offs\n' > "$F2/design.md"; cp "$F/tasks.md" "$F2/"
-warns | grep -q "abc-7-x: design.md has no '## Trade-offs' section" && ! warns | grep -q "abc-70-y: design.md has no" || fail "Trade-offs WARN: $(warns)"
+cfg ""; req "Status: In progress"; tasks '- [ ] 1 a [REQ-X-01]'; printf 'REQ-X-01\n```\n## Trade-offs\n```\n' > "$F/design.md"; cp "$F/tasks.md" "$F2/"
+printf '# Y\n\nStatus: In progress\n\n[REQ-X-01] a\n' > "$F2/requirements.md"; printf 'REQ-X-01\n### trade-offs (D5)\n' > "$F2/design.md"
+warns | grep -q "abc-7-x: design.md has no '## Trade-offs' section" && ! warns | grep -q "abc-70-y: design.md has no" || fail "fenced, ###: $(warns)"
 echo a > "$M/a.txt"; gitq -C "$M" add a.txt; gitq -C "$M" commit -m "feat: thing (ABC-7)"
 warns | grep -q "abc-7-x: merged work found (1 commit(s) in .) but the spec says In progress, 0/1 tasks" || fail "merged work not reported: $(warns)"
 echo b > "$M/b.txt"; gitq -C "$M" add b.txt; gitq -C "$M" commit -m "feat: other (ABC-70)"

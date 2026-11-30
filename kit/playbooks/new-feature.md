@@ -25,7 +25,8 @@ Copy the template. Keep the sections in this order:
    `- **Touches:**` lines name or into another feature's spec.
 2. **User story.** One or two lines.
 3. **Decisions that block implementation.** An options table (option, meaning, code effect). If one exists,
-   the first task in `tasks.md` is the gate that records the decision.
+   the first task in `tasks.md` is the gate that records the decision. Once decided, carry its options into the
+   design's **Trade-offs** table, then delete the section.
 4. **Requirements.** A table of `[REQ-<FEAT>-NN]`, requirement and acceptance. The acceptance must be testable:
    name the test or the observable behaviour. EARS phrasing ("When …, the system shall …") helps; see `.specs/kit/docs/spec-driven.md`.
    On a platform root a bracketed id here still defines it: cite a member repo's id without brackets (`REQ-ORD-01`); design and tasks bracket it as usual.
@@ -36,7 +37,7 @@ Copy the template. Keep the sections in this order:
 
 - Trace **every** REQ to concrete components, files and interfaces. Tables beat prose.
 - One section per option when a decision is still open. After the decision, the losing option becomes a row in **Trade-offs**.
-- Fill **Trade-offs** (proposed, considered with do-nothing, fit, reversibility); the lint WARNs when it is missing.
+- Fill **Trade-offs** (the chosen option first, do-nothing among the others; fit; reversibility); the lint WARNs when it is missing.
 - Use **Mermaid** for current-vs-target or sequence diagrams where they help.
 - Include **Tests** (edges, both modes, property-style where the input space is wide), **Rollout / rollback**
   (feature flag or config default, how to undo) and **Spec and doc impact** (which `domains/` files change, and which
