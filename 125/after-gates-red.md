@@ -23,20 +23,19 @@ A rerun starts a new run from the pass list at the sandbox's current base; this 
 Last gate output: gate-2.out
 
 ```text
+RED-OUTPUT
 GATE FAILED: 1 check (exit 1)
-- 1 check: FAIL (exit 1)
-- verdict: not ready (1 failed, 0 not run)
 ```
 
 ## Paths
 
-- run: 20261130T072245-71793
-worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.O311W0Nm0y/home/.specter-run/work/20261130T072245-71793/task
-base worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.O311W0Nm0y/home/.specter-run/work/20261130T072245-71793/base
-reports: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.O311W0Nm0y/home/.specter-run/work/20261130T072245-71793/reports
+- run: 20261130T074116-23560
+worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/task
+base worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/base
+reports: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports
 
 ## Gate outputs
 
-- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.O311W0Nm0y/home/.specter-run/work/20261130T072245-71793/reports/gate-0.out
-- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.O311W0Nm0y/home/.specter-run/work/20261130T072245-71793/reports/gate-1.out
-- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.O311W0Nm0y/home/.specter-run/work/20261130T072245-71793/reports/gate-2.out
+- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports/gate-0.out
+- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports/gate-1.out
+- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports/gate-2.out
