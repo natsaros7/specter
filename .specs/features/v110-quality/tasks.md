@@ -132,7 +132,8 @@ Everything else is specter's own code and tests.
   Characterise first: `preflight` after a clean exit and its rc type (red first); an old config with `"report":
   "file"` loads; o4, o6 and o7 unchanged. Proves it: G6 — [REQ-V110-08] [REQ-V110-10]
 - [ ] 22 Make `track.gh` (with a `timeout` argument) the one gh wrapper: `provenance.run` calls it, and `board_queue`
-  loads `track.py` fail-soft, as `scanner` loads the scanner. Behaviour (trust), the maintainer merges. Deltas:
+  loads `track.py` fail-soft, as `scanner` loads the scanner; `track.gh` turns a `RecursionError` from `json.loads` into
+  `Fail`, so a deeply nested reply still fails soft. Behaviour (trust), the maintainer merges. Deltas:
   timeouts stay per caller (60 s board, 120 s kit); the error line becomes `track.gh`'s for all three; the PR lists
   the before and after. Characterise first: sections 32 and 33 and the board's
   refresh case unchanged except for the listed deltas. Proves it: G3, G6 — [REQ-V110-08]

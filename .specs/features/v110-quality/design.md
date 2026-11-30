@@ -364,7 +364,9 @@ first (red first for a fix).
 - **Where it lives:** `track.gh`, which gains a `timeout` argument (default 120). `provenance` already imports `track`
   for `REPO` (task 17), so `provenance.run` becomes a call to `track.gh`. `board_queue` loads `kit/scripts/track.py`
   the same way `scanner` loads `scan_text.py`: if the load fails, `refresh` says so once and returns 1, so it fails soft as
-  today. It catches `track.Fail` the same way. `board_queue.OWNER` stays a copy under its equality check.
+  today. It catches `track.Fail` the same way. `refresh` also fails soft today on a `RecursionError` from a deeply
+  nested reply, so `track.gh` catches `(ValueError, RecursionError)` from `json.loads` and raises `Fail`, which hardens
+  `provenance` too; the board's refresh check gains a deeply nested reply. `board_queue.OWNER` stays a copy under its equality check.
 - **Deltas:** timeouts stay per caller (60 s for the board, 120 s for the kit), passed as the argument. The error line
   becomes `track.gh`'s for all three: today `provenance.run` prints `gh exited N` with the first three words of the
   command and `board_queue` prints `queue: gh exited N`. The PR lists the exact before and after.
