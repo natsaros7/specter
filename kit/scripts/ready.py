@@ -15,7 +15,8 @@ needs a `- <label>: pass (...)` row; a missing, `not run` or FAIL row, a repeate
 `- tree changed during gates` line, or a verdict other than `ready (N passed)` is not ready. A row whose label is not
 in the base's table is a warning, never trusted. The block's Risk tier (tiers.py) is printed.
 Exit 0 ready, 1 not ready, 2 bad argument or unreadable input (a bad spec-kit.json included).
-Review: both model ids (families = first `-` token, same family is a warning), `rules:` a prefix of the base, `- rounds: <n>` (any list item, `-`, `*` or `+`, any case, spaces around the colon; at most 2
+Review: both model ids (families = first `-` token, same family is a warning), `rules:` a prefix of the base, an optional
+`- reviewed at: <sha>` (the commit the review read, which provenance.py checks at the merge; not a sha is not ready), `- rounds: <n>` (any list item, `-`, `*` or `+`, any case, spaces around the colon; at most 2
 fix rounds: more, a value that is not a non-negative integer or a rounds item that does not parse is not ready; a missing line is a warning), one
 verdict table; a blocker with file:line, evidence, trigger and consequence is open and not ready; an empty cell makes
 it advisory; a Location that is not file:line is not ready.
@@ -138,7 +139,7 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
-    r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
+    r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
     lines, cur, n = [], False, 0
     for line in text.splitlines():
@@ -153,12 +154,12 @@ def check_review(text, base, want="standard"):
         return r
     seen = set()
     for line in lines:
-        m = re.fullmatch(r"- (implementer|reviewer|rules): *(\S*)(?: *\((\w+)\))?.*", line)
+        m = re.fullmatch(r"- (implementer|reviewer|rules|reviewed at): *(\S*)(?: *\((\w+)\))?.*", line)
         if m:
             if m.group(1) in seen:
                 r["problems"].append("review " + m.group(1) + " repeated: one line per Review block")
             seen.add(m.group(1))
-            r[m.group(1)] = m.group(2) or None
+            r[m.group(1).replace(" ", "_")] = m.group(2) or None
             if m.group(1) == "reviewer":
                 r["reviewer_tier"] = (m.group(3) or "").lower() or None
         elif re.match(r"- complexity\b", line, re.I):
@@ -216,6 +217,8 @@ def check_review(text, base, want="standard"):
         r["warnings"].append("review has no `rounds: <n>` line (fix rounds per task, at most 2)")
     elif r["rounds"] is not None and r["rounds"] > 2:
         r["problems"].append("fix-round cap: rounds " + str(r["rounds"]) + " > 2; the task goes to the human")
+    if "reviewed at" in seen and not re.fullmatch(r"[0-9a-f]{7,40}", r["reviewed_at"] or ""):
+        r["problems"].append("review reviewed at " + (r["reviewed_at"] or "(none)")[:20] + " is not a sha")
     rules = r["rules"] or ""
     if not re.fullmatch(r"[0-9a-f]{7,40}", rules) or not (base or "").startswith(rules):
         r["problems"].append("review rules " + (rules or "(none)") + " is not the base " + (base or "?")[:7])
