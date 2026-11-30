@@ -10,7 +10,7 @@ The maintainer, 2026-11-29: the point of the factory is to improve itself, in sp
 Memory and context live in the issue tracker, so that any new session keeps the work going without the maintainer
 explaining much. The same day he added: "of course also add prompt injection scanner" (#107).
 
-Verified 2026-11-30 at `3ce575f` (`fix/review-inputs`, merged to main the same day):
+Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
 
 - `kit/playbooks/next-task.md:5-6`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
   project has a tracker". No kit file says how to keep that issue, what goes in it, or that decisions are logged there.
@@ -39,11 +39,11 @@ Verified 2026-11-30 at `3ce575f` (`fix/review-inputs`, merged to main the same d
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
   comments, and nothing outside acme calls it. `kit/scripts/gates.py:127-128` takes each gate's last output line as its
   summary, so that jqwik line reaches every PR description (#75 finding 1). The orchestrator pastes that block into
-  its PR text (`orchestrator/task.py:693`) and reads agent reports as plain text (`orchestrator/task.py:100`). Other
+  its PR text (`orchestrator/task.py:689`) and reads agent reports as plain text (`orchestrator/task.py:100`). Other
   guards exist: the guardrail row for agent jobs triggered by untrusted text (`kit/templates/steering/autonomy.md:39`),
   the orchestrator's rule never to paste issue text into a prompt
   (`.specs/features/v090-orchestrator/design.md:243-248`), and its bullets-only Behaviour filter
-  (`orchestrator/task.py:677`). Memory makes tracker text the first thing every session reads.
+  (`orchestrator/task.py:673`). Memory makes tracker text the first thing every session reads.
 - `AGENTS.md:36-37`: G1 to G4 and G6 need no network. A check that reads the tracker live cannot be one of them.
 - `kit/scripts/spec_lint.py:128`: `spec-kit.json` is merged over the defaults, so an unknown top-level key such as
   `memory` is ignored by the lint. A new config key needs no lint change.
