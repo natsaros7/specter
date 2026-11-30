@@ -9,7 +9,7 @@ Tracker: ORD-156. Branch `fix/ORD-156-currency-rule-in-order-api`. Size M.
 "A partner can place an order with a currency the REST API rejects with 422." Verified on specter main 2026-11-29
 (`502ba3e`):
 
-- `orders-api/src/main/java/com/acme/shop/orders/order/rest/CurrencyPolicy.java:9-19`: the accepted set (EUR, USD, GBP)
+- `order/rest/CurrencyPolicy` (lines 9-19 at `502ba3e`, moved by this feature): the accepted set (EUR, USD, GBP)
   and the `422 UNKNOWN_CURRENCY` rejection live in the REST adapter package, as a `ResponseStatusException`.
 - `orders-api/src/main/java/com/acme/shop/orders/order/rest/OrderController.java:36-39`: REST calls
   `currencies.require(...)` before `service.place(...)`.
