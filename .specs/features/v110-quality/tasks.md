@@ -1,13 +1,13 @@
 # v110 Whole-repo quality pass — Tasks
 
-Deploy impact: installed projects see seven behaviour changes on upgrade. Uninstall keeps edited files, records the
+Deploy impact: installed projects see three behaviour changes on upgrade in this pass (tasks 1 to 14); the rest are deferred (D3). Uninstall keeps edited files, records the
 hook in MANIFEST and, with no MANIFEST, moves files to `.specter-uninstalled/` instead of deleting them (task 4).
 `spec_lint --cites` accepts `path#symbol` and the sha-pinned plain-text form and warns on `path:line` into touched code
 or another feature's spec (task 1). File names in `sort_diff`, `tiers` and `ready` output are cleaned by the new
-`scan_text.UNSAFE` (task 3). `ready` and the `### Gates` block parsing follow one reader (task 16). The kit's git calls
-time out and `spec_sync_check` block mode fails on a broken config and on a bare `--range` (task 20), and `track` and
-`provenance` call gh through one wrapper (task 22). Five new kit files ship with no behaviour of their own until run
-or imported: `hygiene.py` (task 5), `gitrefs.py`, `cites.py`, `members.py` (task 17) and `evidence.py` (task 18).
+`scan_text.UNSAFE` (task 3). `ready` and the `### Gates` block parsing follow one reader (task 16, deferred, D3). The kit's git calls
+time out and `spec_sync_check` block mode fails on a broken config and on a bare `--range` (task 20, deferred, D3), and `track` and
+`provenance` call gh through one wrapper (task 22, deferred, D3). Five new kit files ship with no behaviour of their own until run
+or imported: `hygiene.py` (task 5), `gitrefs.py`, `cites.py`, `members.py` (task 17, deferred, D3) and `evidence.py` (task 18, deferred, D3).
 Everything else is specter's own code and tests.
 
 ## ▶ Resume here (2026-11-30)
@@ -17,7 +17,11 @@ Everything else is specter's own code and tests.
 - **Branch.** Spec merged from `spec/v110-quality` (#169). Status `In progress`, approved 2026-11-30.
 - **Now.** Tasks 1, 3 and 4 merged; 2, 5 and 6 in review. #76 is the live resume point.
 - **Scope (D3).** This pass ends at task 14. Tasks 15 to 23 are deferred to the backlog; their issues stay open.
-- **Merging.** D1's split, widened by D4: the controller merges every task at D1's bar; AGENTS.md rows stay the maintainer's (`/writing-for-agents`).
+- **Merging.** D1's split, widened by D4: the controller merges every task at D1's bar. The per-task "the maintainer
+  merges" text below is superseded by D4. For tasks 5 and 10 the maintainer runs `/writing-for-agents` for the
+  AGENTS.md rows, and the controller merges after that. Releases and settings stay the maintainer's.
+- **specter-run.** Do not point it at this feature past task 14: the deferral is plain text the orchestrator does not
+  read, so it would pick up task 15.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured), and G5 when it touches
   `examples/acme-shop/` outside `.specs/`. One section first: `SELFTEST_ONLY=<id> sh tests/selftest.sh`. The
   "proves it" gate below is the one the task's new or characterisation tests run in.
