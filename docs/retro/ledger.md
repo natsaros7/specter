@@ -23,7 +23,7 @@ A sprint is one wave of work toward one goal, usually one to three days.
    - Factory runs: the journals in `~/.specter-run/journal/<run-id>.jsonl` (outside the repo; cite the run id) and the eval
      reports in `docs/evals/`.
    - Review passes and the findings per PR: the PR or issue comments.
-   - Corrections from the maintainer: list them with quotes from the issues. A count from memory doesn't count.
+   - Corrections from the maintainer: quote them and log each quote on its issue. A count from memory doesn't count.
 3. Went well; then a table of pain, root cause and action. Copy Retro 1's layout.
 4. Each action gets one of three homes:
    - an issue with the label `retro`;
@@ -39,7 +39,7 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 
 1. Smoke-test the infrastructure path with fakes before any run that spends real tokens. (Retro 1)
 2. Evidence for a live UI includes two captures taken some time apart. (Retro 1)
-3. Containment and trust-layer diffs are reviewed on the deep tier from the first pass. (Retro 1)
+3. Containment and trust-layer fixes are implemented on the deep tier from the first round; their reviews already are. (Retro 1)
 4. While waiting on a run, start the next independent item, and say in one line what is being waited on. (Retro 1)
 5. Rebase a stacked PR onto main before merging its base. Merging with `--delete-branch` closes the stacked PR. This
    moves into `kit/playbooks/parallel.md` with #110's Markdown review. (Retro 1)
@@ -53,7 +53,7 @@ before) is out of scope.
 
 **Goal:** a real task runs end to end in the orchestrator. **Result:** met on 2026-11-30 by the container trial on E2. It
 went from spec to a branch pushed to the sandbox's local remote (with `pr.md` written) in 3m23s, with 0 fix rounds and
-3 dispatches: the Inspector's pass list, the Builder, and the Inspector's review. Source: journal `20261130T063739-90697`.
+3 dispatches: reviewer (pass list), generator, reviewer (review), shown on the board as Inspector, Builder, Inspector. Source: journal `20261130T063739-90697`.
 R1 is still at 0 of 2 full runs (#65).
 
 | Numbers | Value | Source |
@@ -90,7 +90,7 @@ Corrections from the maintainer in this sprint:
 | 6 | `task.py` and `selftest.sh` keep growing | Fix rounds add code where the bug was, not where it belongs | #110: the split, plus a code-size budget lint |
 | 7 | `VAR=x shell_function` leaked a variable under POSIX sh, twice | No check exists | #110: a lint for the pattern |
 | 8 | A stacked PR (#112) was closed when its base branch was deleted on merge | Merging with `--delete-branch` under a stacked PR | Working rule 5 |
-| 9 | Security-heavy review moved to the deep tier only at the second pass | The model was picked by diff size, not by risk | Working rule 3 |
+| 9 | Containment fix rounds 0 and 1 ran on the standard tier, and each re-review found a new critical; the fix implementer moved to the deep tier only at round 2 | The implementer's tier was picked by diff size, not by risk | Working rule 3 |
 | 10 | The agent went silent while waiting on a run | It waited instead of starting the next independent item | Working rule 4 |
 
 ### Carried into sprint 2
