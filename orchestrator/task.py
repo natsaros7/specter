@@ -632,7 +632,16 @@ class TaskRun:
         # redact() keeps every "\n", and the text is NFKC as the phrase pass reads it; split on "\n" only: scan_text numbers lines
         # by "\n", splitlines() would also split on \r, \x85 and U+2028
         lines = scan.redact(self.last_report, allowed, KNOWN).split("\n")
-        return "\n".join(MASK if i in bad else line for i, line in enumerate(lines, 1))
+        out = [MASK if i in bad else line for i, line in enumerate(lines, 1)]
+        # the reviewer reads the delivered (NFKC) text, which the checks above never saw as such: a fullwidth "<!--" arrives as a
+        # real one. Scan it as delivered, with no allow-list, and mask what it flags too
+        late = {n for first, _, _, last in scan.scan("\n".join(out), []) for n in range(first, last + 1)}
+        if len(bad | late) > MASK_MAX:
+            self.journal.write("withheld", file=name, lines=len(bad | late), reason="scan_text.py flags the implementer's report")
+            return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
+        if late - bad:
+            self.journal.write("masked", file=name, lines=len(late - bad), stage="delivered")
+        return "\n".join(MASK if i in late else line for i, line in enumerate(out, 1))
 
     def review(self):
         """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""
