@@ -95,8 +95,10 @@ Builder ran its test red, then green.
   atomically and then the page. Only https://github.com/ links are kept, and a title
   `kit/scripts/scan_text.py` flags is shown escaped with a "flagged" marker.
 
-`Journal.write` rewrites the page on each event that closes a step (`dispatched`, `dispatch_failed`, `gate`, `review`, `pr` and the
-end events), from the newest 50 journals, and escalation does once `escalation.md` exists; a failure there is
+`Journal.write` rewrites the page on each event that starts a run or an agent step (`task_start`, `dispatch`) or closes a step
+(`dispatched`, `dispatch_failed`, `gate`, `review`, `pr` and the end events), and escalation does once `escalation.md` exists.
+The page reads the newest 50 journals only, so an older escalation that still waits and today's totals past 50 runs are left
+off it (a shortcut until a day runs more than 50 tasks). A failure there is
 swallowed, and a journal the board cannot read shows as one unreadable run without hiding the others. The page refreshes
 itself every 5 seconds while a run is unfinished (15 when idle, so a run started later shows up) and keeps the open
 panel and scroll position; a live run's Elapsed and running-step times count up each second in the browser; a run with no final event

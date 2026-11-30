@@ -117,8 +117,9 @@ def load_config(path):
             "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus}
 
 
-# the events that close a step: the board is rendered on these only (each render reads up to MAX_RUNS journals)
-RENDER_ON = ("dispatched", "dispatch_failed", "gate", "review", "pr", "pushed", "escalated", "stopped")
+# the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
+# step, so a new run and a running agent show at once, and the events that close a step
+RENDER_ON = ("task_start", "dispatch", "dispatched", "dispatch_failed", "gate", "review", "pr", "pushed", "escalated", "stopped")
 
 
 class Journal:

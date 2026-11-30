@@ -353,6 +353,18 @@ diff = part("planner-fix-2.prompt.md", "The change so far (git diff from the bas
 mark = b"\n[diff cut at 200000 bytes]"
 assert diff.endswith(mark) and len(diff) - len(mark) <= 200_000 and b"big.txt" in diff, (len(diff), diff[-100:])
 PY
+# the Foreman's own commits start no git maintenance: with gc due on every commit (gc.auto=1, three loose objects under
+# objects/17, in the foreground), a repack would write info/refs and trip the Foreman's gitdir check
+fx "$S/gc" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
+python3 - "$S/gc" <<'PY'
+import hashlib, subprocess, sys
+bait = [d for d in (f"gc bait {i}\n".encode() for i in range(100000)) if hashlib.sha1(b"blob %d\0" % len(d) + d).hexdigest()[:2] == "17"][:3]
+for d in bait:
+    subprocess.run(["git", "-C", sys.argv[1], "hash-object", "-w", "--stdin"], input=d, check=True, capture_output=True)
+PY
+git -C "$S/gc" config gc.auto 1; git -C "$S/gc" config gc.autoDetach false; git -C "$S/gc" config maintenance.autoDetach false
+task4 "$S/gc"
+[ "$rc" = 0 ] && [ ! -e "$S/gc/.git/info/refs" ] || fail "o4: the Foreman's commits must start no git maintenance (rc=$rc): $esc"
 # docker env reaches the gates child only; a runtime fault escalates at once with no fix round; cost lands in the journal
 cfgpre() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["preflight"]=json.loads(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$1"; }
 fx "$S/denv" 'echo "GATE-DH=${DOCKER_HOST:-unset}"; exit 1'; cfg4 edit.sh edit.sh passlist.sh
@@ -422,6 +434,12 @@ assert u("{\"total_cost_usd\": 0.5, \"usage\": {\"output_tokens\": 3}}") == {"ou
 assert u("{\"total_cost_usd\": NaN}") == {} and u("{\"total_cost_usd\": -1}") == {} and u("{\"total_cost_usd\": Infinity}") == {}
 assert u("[" * 200000) == {} and u("nope") == {} and u("[1]") == {} and u(" " * 2000000 + "{}") == {}
 assert task.read_stdout(d + "/missing")[0] == {}
+os.mkfifo(d + "/gate-9.out")  # a gate output that is no regular file is a tripwire, never an internal error
+try:
+    task.tail_text(d + "/gate-9.out", 10)
+    raise AssertionError("tail_text read a FIFO")
+except task.Halt as e:
+    assert e.code == 1 and e.kind == "tripwire" and "gate-9.out" in e.reason, (e.kind, e.reason)
 ') || fail "o4: env_fault or read_stdout usage unit checks"
 # the tier and ready children of a green run get no DOCKER_*; the kit scripts at base are told to log their env
 fx "$S/kenv" 'test -f edited.txt'
@@ -868,7 +886,8 @@ rm -f "$JB/board.html"; mkdir "$JB/board.html"
 jw 'j.write("gate", rc=0, round=0)' || fail "o8: Journal.write must swallow a board failure"
 [ -z "$(ls "$JB" | grep tmp || true)" ] || fail "o8: a failed board write left a tmp file"
 rmdir "$JB/board.html"
-# 60 journals: collect builds the newest 50 runs; 40 events of which 6 close a step render the board exactly 6 times
+# 60 journals: collect builds the newest 50 runs; 40 events of which 8 start a run or an agent step or close a step render
+# the board exactly 8 times; a run is on the board as soon as it starts
 python3 - "$O" "$TMP/o8n" <<'PY' || fail "o8: collect must slice to MAX_RUNS, and Journal.write render on step-closing events only"
 import sys
 sys.path.insert(0, sys.argv[1])
@@ -879,18 +898,20 @@ for i in range(60):
     (st / "journal" / f"20261129T{i:06d}-1.jsonl").write_text('{"event":"task_start","ts":"2026-11-29T10:00:00Z","feature":"f","n":1}\n')
 runs = board_model.collect(st, 1764410000)["runs"]
 assert [r["id"] for r in runs] == [f"20261129T{i:06d}-1" for i in range(59, 9, -1)], [r["id"] for r in runs]
+specter_run.Journal("20261129T999998-1", st).write("task_start", feature="f", n=1)
+assert 'id="run-20261129T999998-1"' in (st / "board.html").read_text(), "a started run must be on the board"
 renders = []
 board.write = renders.append
-closing = ["dispatched", "gate", "review", "pr", "pushed", "escalated"]
-other = ["task_start", "run_setup", "dispatch", "usage", "tools", "commit", "trust_check", "gates_green", "kit", "tier", "masked", "withheld"]
-events = [other[i % len(other)] for i in range(34)]
-for i, e in enumerate(closing):
-    events.insert(i * 6 + 3, e)
+render = ["task_start", "dispatch", "dispatched", "gate", "review", "pr", "pushed", "escalated"]
+silent = ["run_setup", "usage", "tools", "commit", "trust_check", "gates_green", "kit", "tier", "masked", "withheld"]
+events = [silent[i % len(silent)] for i in range(32)]
+for i, e in enumerate(render):
+    events.insert(i * 5 + 2, e)
 assert len(events) == 40
 j = specter_run.Journal("20261129T999999-1", st)
 for e in events:
     j.write(e)
-assert len(renders) == 6, (len(renders), events)
+assert len(renders) == 8, (len(renders), events)
 PY
 # hostile prs.json: a javascript: url and a quote stay inert
 printf '[{"number":1,"title":"a\\"b<x>","url":"javascript:alert(1)","author":{"login":"u"}}]\n' > "$JB/prs.json"

@@ -114,7 +114,11 @@ def read_report(path):
 
 def tail_text(path, cap):
     """The last cap bytes of a regular file as text, undecodable bytes replaced, at most cap bytes once encoded again."""
-    with _open_regular(path) as f:
+    try:
+        f = _open_regular(path)
+    except OSError as e:
+        raise Halt(1, "gate output is not a regular file" + (f" ({e.strerror})" if e.strerror else "") + f": {Path(path).name}", kind="tripwire")
+    with f:
         f.seek(max(0, os.fstat(f.fileno()).st_size - cap))
         return f.read().decode(errors="replace").encode()[-cap:].decode(errors="ignore")  # each replaced byte grows to 3
 
@@ -769,8 +773,9 @@ class TaskRun:
             role, template = ROUNDS[self.round]
             diff = self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}", errors="replace") \
                 if role == "planner" else ""
-            if len(diff.encode()) > DIFF_MAX:
-                diff = diff.encode()[:DIFF_MAX].decode(errors="ignore") + f"\n[diff cut at {DIFF_MAX} bytes]"
+            raw = diff.encode()
+            if len(raw) > DIFF_MAX:
+                diff = raw[:DIFF_MAX].decode(errors="ignore") + f"\n[diff cut at {DIFF_MAX} bytes]"
             outputs = "\n\n".join([tail_text(p, GATE_OUT_MAX) for p in self.outputs[-1:]] + [self.feedback] * bool(self.feedback)) or "(none)"
             self.last_report = self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=self.done, diff=diff)
             self.commit(f"round {self.round}: {role}")

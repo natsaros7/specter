@@ -17,7 +17,9 @@ FIX_ROLE, ROUNDS = {2: "planner"}, 3
 GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run)$")
 GATE_OUT = re.compile(r"^gate-\d+\.out$")
 GATE_TAIL = 64_000  # the ### Gates block is at the end; a huge output is read from its tail only
-MAX_RUNS = 50  # shortcut: older runs are left off the page to keep each render fast, upgrade to paging if they are needed
+# shortcut: the board reads the newest 50 journals only, to keep each render fast, so the escalations still waiting and today's
+# totals see only those runs; upgrade to paging, or a cached summary, when a day runs more than 50 tasks
+MAX_RUNS = 50
 USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 

@@ -57,7 +57,8 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   dropped instead of escalating as an internal error (`num` now lives in `orchestrator/stream.py`). A fix round sends
   only the last gate output, its last 64 000 bytes read with `errors="replace"`, and the planner's diff is cut at
   200 000 bytes with a `[diff cut at 200000 bytes]` line, so a huge or non-UTF-8 output no longer floods the prompt or
-  fails the run. The board builds at most 50 runs and is rendered only on events that close a step.
+  fails the run. The board builds at most 50 runs and is rendered only on events that start a run or an agent step
+  or close a step.
 - The Foreman's own git calls no longer start background maintenance: from 100 loose objects, git 2.54's repack wrote
   `info/refs` after a round commit and tripped the Foreman's own gitdir check.
 
