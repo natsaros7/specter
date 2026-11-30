@@ -10,7 +10,7 @@ The maintainer, 2026-11-29: the point of the factory is to improve itself, in sp
 Memory and context live in the issue tracker, so that any new session keeps the work going without the maintainer
 explaining much. The same day he added: "of course also add prompt injection scanner" (#107).
 
-Verified on `main` 2026-11-29 (`a687d14`):
+Verified on `main` 2026-11-30 (`7f767bc`):
 
 - `kit/playbooks/next-task.md:5-6`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
   project has a tracker". No kit file says how to keep that issue, what goes in it, or that decisions are logged there.
@@ -19,8 +19,8 @@ Verified on `main` 2026-11-29 (`a687d14`):
   tracker)", nothing more.
 - `kit/playbooks/parallel.md:17`: workers claim their issue with a comment. That is the only tracker write the kit asks
   for. The file is a trust-layer file (`kit/playbooks/parallel.md:50`).
-- `AGENTS.md:7-9`: in specter, "continue" reads the pinned plan issue (#76) and the Resume block. #76's body is
-  rewritten each session, but nothing checks that it is current. On 2026-11-29 its "In flight" table still listed #98
+- `AGENTS.md:7-9`: in specter, "continue" reads the pinned plan issue (#76), whose body is "the current state and
+  order", and the Working rules in `docs/retro/ledger.md`. #76's body is rewritten each session, but nothing checks that it is current. On 2026-11-29 its "In flight" table still listed #98
   as merged, so a stale row is already possible.
 - `gh issue view 76 --json` offers `updatedAt` but no body-edit time, and `updatedAt` moves on every comment. Freshness
   therefore needs a reference point written in the body itself: the default-branch sha it was written at.
@@ -39,11 +39,11 @@ Verified on `main` 2026-11-29 (`a687d14`):
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
   comments, and nothing outside acme calls it. `kit/scripts/gates.py:127-128` takes each gate's last output line as its
   summary, so that jqwik line reaches every PR description (#75 finding 1). The orchestrator pastes that block into
-  its PR text (`orchestrator/task.py:659`) and reads agent reports as plain text (`orchestrator/task.py:97`). Other
+  its PR text (`orchestrator/task.py:665`) and reads agent reports as plain text (`orchestrator/task.py:97`). Other
   guards exist: the guardrail row for agent jobs triggered by untrusted text (`kit/templates/steering/autonomy.md:39`),
   the orchestrator's rule never to paste issue text into a prompt
   (`.specs/features/v090-orchestrator/design.md:243-248`), and its bullets-only Behaviour filter
-  (`orchestrator/task.py:644`). Memory makes tracker text the first thing every session reads.
+  (`orchestrator/task.py:650`). Memory makes tracker text the first thing every session reads.
 - `AGENTS.md:36-37`: G1 to G4 and G6 need no network. A check that reads the tracker live cannot be one of them.
 - `kit/scripts/spec_lint.py:128`: `spec-kit.json` is merged over the defaults, so an unknown top-level key such as
   `memory` is ignored by the lint. A new config key needs no lint change.
