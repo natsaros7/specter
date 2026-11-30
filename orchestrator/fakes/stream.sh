@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fake runner in claude's `--output-format stream-json` shape: runs the gate's check red, writes edited.txt, runs it green,
-# is denied WebFetch, writes a report with a Behaviour section, then prints the result line. $1 big: 2.5 MB on stderr too.
+# is denied WebFetch, writes a report with a Behaviour section, then prints the result line. $1 big: 2.5 MB on stderr and stdout too.
 r=$(sed -n 's/^REPORT: //p' | tail -n 1)
 [ "${1:-}" != big ] || head -c 2500000 /dev/zero | tr '\0' x >&2
 call() { printf '{"type":"assistant","message":{"content":[{"type":"tool_use","id":"%s","name":"%s","input":%s}]}}\n' "$1" "$2" "$3"; }
@@ -10,6 +10,7 @@ check() {  # <id> <command json>: runs scripts/check.sh for real and reports it 
   if [ "$rc" = 0 ]; then res "$1" "" false; else res "$1" "Exit code $rc" true; fi
 }
 printf '{"type":"system","subtype":"init","model":"claude-sonnet-5-5","tools":["Bash","Write","WebFetch"]}\n'
+[ "${1:-}" != big ] || { x=$(head -c 100000 /dev/zero | tr '\0' x); i=0; while [ $i -lt 25 ]; do res z "$x" false; i=$((i + 1)); done; }
 check t1 '{"command":"sh scripts/check.sh\necho red first"}'
 echo edited > edited.txt
 call t2 Write '{"file_path":"edited.txt","content":"edited"}'; res t2 "File created" false

@@ -42,17 +42,24 @@ Enough to say, from the journal and `~/.specter-run/runs/<run-id>/` alone, the m
 Builder ran its test red, then green.
 
 - `run_setup` (the first event): `runtime`, each runner's `model`, `cmd` and `env_pass` names (never a value; an argument
-  holding the box token is redacted), `box_image`, `gate_image`, `config` (the path) and `specter` (this repo's commit,
-  `-dirty` when the tree has changes). The board takes each run's models from it, and from `config.json` only for older journals.
+  holding the box token, and the value of a `NAME=value` argument, are redacted), `box_image`, `gate_image`, `config` (the
+  path), `config_sha256` and `specter` (this repo's commit, `-dirty` when the tree has changes). The board takes each run's
+  models from it, and from `config.json` only for older journals.
 - `tools`, one per dispatch (`dispatch` names it): `source` is `stream-json`, `json` or `none`; `counts` per tool name (null
-  unless `stream-json`); `bash`, each command (whitespace collapsed, control characters stripped, 200 characters, at most
-  200 entries, `bash_dropped` counts the rest) with `ok` and, on a failure, the `rc` from the CLI's `Exit code N` (a
-  `denied` flag when the call was refused); `denials` from the result's `permission_denials`. Tool calls need
+  unless `stream-json`; 64 names, the rest under `other`); `bash`, each command (whitespace collapsed, control characters
+  stripped, 200 characters, at most 200 entries, `bash_dropped` counts the rest) with `ok` (null when no result came back,
+  as on a timeout) and, on a failure, the `rc` from the CLI's `Exit code N` (a `denied` flag when the call was refused);
+  `denials` from the result's `permission_denials`; `stream_ok` says the final line was the CLI's result object. A stdout over
+  32 MB skips the tool parsing (`truncated`, `counts` null) but still reads its last line. Tool calls need
   `--output-format stream-json --verbose` (the example configs use it); with `json` only the denials are there.
-- `usage`, one per dispatch with a result line (as above).
-- `runs/<run-id>/dispatch/`: on every outcome, each dispatch's prompt, `.stdout`, `.stderr`, its report as
-  `<dispatch>.report.md`, and the `gate-N.out` and `preflight.out` files, each capped at 2 MB (a cut file ends with a
-  `[specter-run: cut at ...]` line). Only regular files are copied, never through a symlink.
+  `tools` is reported by the box: a process in it can write to the CLI's stdout, so it is evidence for a reader and never
+  an input to a verdict, as with all agent output. The Foreman's own gate runs decide.
+- `usage`, one per dispatch, only from the final non-empty line of stdout (the CLI writes its result there last).
+- `runs/<run-id>/dispatch/`: on every outcome (on an escalation after `escalation.md` is written, and a failing copy never
+  changes the outcome), each dispatch's prompt, `.stdout`, `.stderr`, its report as `<dispatch>.report.md`, and the
+  `gate-N.out` and `preflight.out` files, each capped at 2 MB: a `.stdout` keeps its last 2 MB (a `[specter-run: cut, kept
+  the last ...]` line first), any other file its first 2 MB (a `[specter-run: cut at ...]` line last). Only regular files
+  are copied, never through a symlink. Nothing prunes `runs/`.
 
 ## Factory board
 
