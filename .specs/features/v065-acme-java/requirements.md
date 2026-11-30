@@ -22,8 +22,8 @@ Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`):
   `examples/acme-shop/.specs/steering/project-profile.md:14` and `examples/acme-shop/.specs/system/traceability.md:7`.
   They name `shop-common/` and `orders-api/` paths, a `GrpcSecurityFilter`, a `SecurityHeader` enum, `orders.proto`
   and an `application.yml` holding the Kafka topic names.
-- Citations resolve against the folder that holds `.specs/`, from `git ls-files` run there: `kit/scripts/spec_lint.py#cites`
-  and `kit/scripts/spec_lint.py#ls`. So code committed under `examples/acme-shop/` makes them resolvable with no
+- Citations resolve against the folder that holds `.specs/`, from `git ls-files` run there: `kit/scripts/spec_lint.py` (line 482 at `8698559`)
+  and `kit/scripts/spec_lint.py` (lines 484-486 at `8698559`). So code committed under `examples/acme-shop/` makes them resolvable with no
   lint change. `cite_ignore_globs` breaks a tie between several matches (`kit/scripts/spec_lint.py` (lines 518-519 at `8698559`)); the
   example sets only `ignore_globs`, which the citation check does not read (`examples/acme-shop/.specs/spec-kit.json:4`).
 - The as-built steering describes a heavier stack than an offline example can run: Testcontainers ITs with Kafka and

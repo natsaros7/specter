@@ -41,7 +41,7 @@ and reads every change. Verified on `main` 2026-11-21 (`7c7f4f1`):
 Pieces this spec reuses rather than rebuilds: the Gates table runner (`kit/scripts/gates.py#gate_rows`, it already skips
 tables without Gate and Command columns), changed-file listing and fnmatch globs (`kit/scripts/spec_sync_check.py#changed_files`),
 the relative-link check that already resolves paths outside `.specs/` (`kit/scripts/spec_lint.py#broken_links`), the
-merged-commit log (`kit/scripts/spec_lint.py#merged_commits`), the decisions table parser (`kit/scripts/spec_lint.py#decision_rows`) and
+merged-commit log (`kit/scripts/spec_lint.py` (line 349 at `aabed8b`)), the decisions table parser (`kit/scripts/spec_lint.py` (line 234 at `aabed8b`)) and
 the list of agent files the installer writes (`kit/scripts/install.py` (lines 20-26 at `aabed8b`)).
 
 Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`), for the research rows:

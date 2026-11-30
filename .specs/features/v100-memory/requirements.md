@@ -39,7 +39,7 @@ Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
   comments, and nothing outside acme calls it. `kit/scripts/gates.py` (lines 127-128 at `85b9b4c`) takes each gate's last output line as its
   summary, so that jqwik line reaches every PR description (#75 finding 1). The orchestrator pastes that block into
-  its PR text (`orchestrator/task.py#pr`) and reads agent reports as plain text (`orchestrator/task.py#read_report`). Other
+  its PR text (`orchestrator/task.py` (line 698 at `85b9b4c`)) and reads agent reports as plain text (`orchestrator/task.py` (line 100 at `85b9b4c`)). Other
   guards exist: the guardrail row for agent jobs triggered by untrusted text (`kit/templates/steering/autonomy.md:39`),
   the orchestrator's rule never to paste issue text into a prompt
   (`.specs/features/v090-orchestrator/design.md:243-248`), and its bullets-only Behaviour filter
