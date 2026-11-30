@@ -12,14 +12,14 @@
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
       "kit/scripts/install.py": 675,
-      "kit/scripts/spec_lint.py": 972,
+      "kit/scripts/spec_lint.py": 975,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
       "orchestrator/selftest.sh": 1379,
       "orchestrator/specter_run.py": 431,
       "orchestrator/task.py": 906,
       "tests/live/github/sandbox.sh": 179,
-      "tests/selftest.sh": 2407
+      "tests/selftest.sh": 2408
     },
     "long_lines": {
       ".githooks/pre-push": 3,

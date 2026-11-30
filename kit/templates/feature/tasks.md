@@ -4,7 +4,7 @@
 
 Deploy impact: none | <job or env>: <what changes: new outbound calls, runtime, exit codes, output, a dependency>
 
-- [ ] 1 <Gate: decision recorded on the ticket; delete the unused option from the spec> — [REQ-<FEAT>-01]
+- [ ] 1 <Gate: decision recorded on the ticket; the losing option moved to design.md Trade-offs, the Decision section deleted> — [REQ-<FEAT>-01]
 - [ ] 2 <atomic implementation task> — [REQ-<FEAT>-01]
 - [ ] 3 <tests for …> — [REQ-<FEAT>-01] [REQ-<FEAT>-02]
 - [ ] 4 Gate green: <commands from spec-rules Definition of Done> — [REQ-<FEAT>-02]

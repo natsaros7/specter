@@ -87,7 +87,8 @@ matches that name in any folder), or into another feature's folder, is a WARN (e
 or pin it.
 Git repos up to two levels below the project are indexed (linked worktrees are skipped; submodules stay indexed).
 Each feature's `requirements.md` starts with a `Status:` line (Proposed, In progress, Blocked on …, Done <date> (<branch, commit or PR>),
-Dropped <date> (<why>)); the lint WARNs when it is missing or disagrees with the tasks. The report goes to `.specs/report.html` (git-ignored).
+Dropped <date> (<why>)); the lint WARNs when it is missing or disagrees with the tasks. In a feature not Done or Dropped,
+a `design.md` without a `## Trade-offs` heading WARNs. The report goes to `.specs/report.html` (git-ignored).
 
 New `.specs/spec-kit.json` keys (all optional):
 

@@ -51,7 +51,8 @@ FAIL (exit 1): a feature is missing requirements/design/tasks.md; a feature fold
 WARN: a REQ cited outside a feature's requirements/design/tasks.md and outside inline code is defined in no
       requirements.md (one line per id, up to 3 file:line; unresolved_req "off" silences it);
       a task checkbox without a REQ; a required section (spec-kit.json) is missing; an upstream
-      requirement id used in a feature is not in system/traceability.md; setup is still incomplete; an unresolved
+      requirement id used in a feature is not in system/traceability.md; a feature not Done or Dropped has a design.md
+      without a `## Trade-offs` heading (## or ###, any case, outside fences); setup is still incomplete; an unresolved
       Drift Register row (any table with a Drift column; Logged optional) is older than drift_max_age_days (default 90, null = off),
       or, once per file, has open rows without a Logged date; a steering/*.md, or AGENTS.md / CLAUDE.md beside .specs, has more
       than steering_max_lines (default 200, null = off) lines; a feature has no `Status:` line, an unknown status, or a status that
@@ -343,6 +344,8 @@ def lint_feature(feature, config, traceability, domain_reqs=frozenset(), member_
     elif not status["state"]:
         warns.append("unknown status '" + status["raw"] + "'")
     state = status["state"] if status else ""
+    if "design" in docs and state not in ("Done", "Dropped") and not re.search(r"^#{2,3} *trade-?offs?\b", FENCE.sub("", docs["design"]), re.M | re.I):
+        warns.append("design.md has no '## Trade-offs' section (see the design template)")
     if total and done == total and state not in ("Done", "Dropped"):
         warns.append("all tasks ticked: close out (Status: Done <date> (<PR>), fold into domains/ per sync.md)")
     if state == "Done":

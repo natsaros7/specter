@@ -13,6 +13,11 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 - `kit/playbooks/parallel.md`: remove worktrees after landing.
 
 ### Added
+- Trade-offs in every feature design: `kit/templates/feature/design.md` gains a `## Trade-offs` section (the chosen
+  option first, then do-nothing and alternatives, with gains, costs, ops impact and why not; fit and verdict;
+  reversibility and a fitness function), `new-feature.md` and the tasks template carry a settled decision's options
+  into it, and `spec_lint.py` WARNs (exit code unchanged) when the design of a feature not Done or Dropped has no
+  `##`/`###` Trade-offs heading outside a fence.
 - `kit/scripts/hygiene.py` (v110 task 5): size budgets as a ratchet (a file over its budget is pinned at its exact
   size, so it may only shrink and its pin follows; a new file gets its budget), an 80-line Python function budget with a named exception list (each listed
   function carries a `shortcut:` comment), a ratchet on lines over 160 characters, and the `VAR=x func` shell lint
