@@ -315,7 +315,7 @@ ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $
 [ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
 [ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
 # red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
-fx "$S/red" 'echo RED-OUTPUT; exit 1'; cfg4 edit.sh edit.sh passlist.sh
+fx "$S/red" 'echo RED-OUTPUT >&2; exit 1'; cfg4 edit.sh edit.sh passlist.sh
 task4 "$S/red"
 [ "$rc" = 1 ] && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp generator) planner=$(disp planner)): $jr"
 [ "$(printf '%s\n' "$esc" | grep -c 'gate.*\.out')" -ge 2 ] && printf '%s\n' "$esc" | grep -qi "gates" || fail "o4: red escalation must list both gate outputs: $esc"
@@ -323,7 +323,8 @@ printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must
 printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
 printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
 briefed "gates red after the cap" "fix the spec or the code by hand"
-printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "1 check: FAIL" || fail "o4: red evidence must quote the gate output: $esc"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fail "o4: red evidence must quote the failing command's stderr: $esc"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
 # docker env reaches the gates child only; a runtime fault escalates at once with no fix round; cost lands in the journal
@@ -346,7 +347,7 @@ printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"output_tokens": 20'
 printf '%s\n' "$esc" | grep -qF 'cost so far: $0.2500 (1 of 2 dispatches reported cost)' || fail "o4: escalation must carry the cost and the undercount: $esc"
 printf '%s\n' "$esc" | grep -qF "gate-0.out" || fail "o4: environment reason must name the gate output file: $esc"
 briefed "infra fault" "docker context use colima"
-printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "1 check: FAIL" || fail "o4: infra evidence must quote the gate output: $esc"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "Cannot connect to the Docker daemon" || fail "o4: infra evidence must quote the faulting line from the gate output: $esc"
 # hostile gate output: control characters are stripped, the line is capped and quoted; every dispatch reported, so no undercount note
 fx "$S/envq" 'printf "\033[31mCannot connect to the Docker daemon %0300d\n" 0; exit 1'; cfg4 usage.sh usage.sh usage.sh; task4 "$S/envq"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment (gate output, quoted): '[31mCannot connect" || fail "o4: hostile fault line wanted quoted, control characters stripped (rc=$rc): $esc"

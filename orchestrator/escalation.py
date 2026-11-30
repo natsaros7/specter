@@ -44,9 +44,14 @@ def _fence(text):
 
 
 def evidence(out_text):
-    """The first 15 error-looking lines of a gate output, else its last 15."""
+    """The failing command's output (gates.py merges its stderr into gate-N.out, ahead of the "### Gates" summary): the
+    GATE FAILED line, then the first 15 error-looking lines, else the last 15 lines. Without command output, the summary block is shown."""
     lines = [clean(l, 200) for l in out_text.splitlines()]
-    return ([l for l in lines if ERROR_LINE.search(l)][:15] or lines[-15:])
+    body = lines[:lines.index("### Gates")] if "### Gates" in lines else lines
+    body = [l for l in body if l.strip() and not l.startswith(">> ")] or lines
+    failed = [l for l in body if l.startswith("GATE FAILED")][:1]
+    rest = [l for l in body if l not in failed]
+    return (([l for l in rest if ERROR_LINE.search(l)][:15] or rest[-15:]) + failed)
 
 
 def brief(feature, n, reason, rnd, dispatches, cost, sandbox, last_gate, lines_tail):
