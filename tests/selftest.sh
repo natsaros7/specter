@@ -303,6 +303,37 @@ printf 'mine\n' >> "$P/.specs/.gitignore"; "$KIT/install.sh" "$P" --agents=claud
 [ ! -e "$P/.specs/kit" ] && [ ! -e "$P/AGENTS.md" ] && [ ! -e "$P/.claude/agents/reviewer.md" ] && [ ! -e "$P/.git/hooks/pre-commit" ] || fail "uninstall left kit files"
 grep -qx mine "$P/.specs/.gitignore" && ! grep -q report.html "$P/.specs/.gitignore" || fail ".gitignore after uninstall"
 grep -q "keep me" "$P/CLAUDE.md" && ! grep -q "specter" "$P/CLAUDE.md" || fail "CLAUDE.md not restored"
+# REQ-V110-02: an edited file specter wrote survives uninstall. Each case is a subshell, so a red run names all three.
+B6="$TMP/t6/base"; mkdir -p "$B6/.cursor"; gitq -C "$B6" init; "$KIT/install.sh" "$B6" --agents=claude,codex,cursor >/dev/null
+E6=".claude/agents/reviewer.md .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit .cursor/rules/spec-first.mdc"
+r6=0
+( D="$TMP/t6/edited"; cp -R "$B6" "$D"
+  for f in $E6; do echo "# mine" >> "$D/$f"; mkdir -p "$TMP/t6/e/${f%/*}"; cp "$D/$f" "$TMP/t6/e/$f"; done
+  out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
+  for f in $E6; do
+    cmp -s "$TMP/t6/e/$f" "$D/$f" && echo "$out" | grep "^Kept (edited):" | grep -qF "$f" || fail "6 (1): edited $f not kept and listed: $out"
+  done
+  [ ! -e "$D/.claude/agents/planner.md" ] && [ ! -e "$D/.agents/skills/spec-first" ] && [ ! -e "$D/.cursor/skills/spec-first" ] && [ ! -e "$D/.specs/kit" ] || fail "6 (1): an unedited file was kept: $out"
+  grep -q " \.git/hooks/pre-commit$" "$B6/.specs/kit/MANIFEST" || fail "6 (1): MANIFEST has no hook row"
+) || r6=1
+( D="$TMP/t6/nomanifest"; cp -R "$B6" "$D"; rm "$D/.specs/kit/MANIFEST"; U="$D/.specter-uninstalled"
+  (cd "$D" && find .claude .agents .cursor -type f | sort | xargs shasum) > "$TMP/t6/n.before"; cp "$D/.git/hooks/pre-commit" "$TMP/t6/n.hook"
+  out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
+  (cd "$U" && find .claude .agents .cursor -type f | sort | xargs shasum) | cmp -s - "$TMP/t6/n.before" || fail "6 (2): agent, skill or rule not moved byte for byte: $out"
+  cmp -s "$TMP/t6/n.hook" "$U/git-hooks/pre-commit" || fail "6 (2): hook not moved to git-hooks/pre-commit: $out"
+  [ "$(find "$U" -type f | wc -l)" -eq $(($(wc -l < "$TMP/t6/n.before") + 1)) ] || fail "6 (2): more under .specter-uninstalled than the recognised files: $(find "$U" -type f)"
+  [ -z "$(find "$U" -iname .git)" ] || fail "6 (2): a .git entry under .specter-uninstalled"
+  for f in .claude/agents/reviewer.md git-hooks/pre-commit; do echo "$out" | grep "^Moved" | grep -qF ".specter-uninstalled/$f" || fail "6 (2): move of $f not listed: $out"; done
+) || r6=1
+for e in no yes; do
+( D="$TMP/t6/norow-$e"; cp -R "$B6" "$D"; grep -v " \.git/hooks/pre-commit$" "$D/.specs/kit/MANIFEST" > "$TMP/t6/m.$e"; cp "$TMP/t6/m.$e" "$D/.specs/kit/MANIFEST"
+  [ "$e" = no ] || echo "# mine" >> "$D/.git/hooks/pre-commit"; cp "$D/.git/hooks/pre-commit" "$TMP/t6/h.$e"
+  out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
+  if [ "$e" = no ]; then [ ! -e "$D/.git/hooks/pre-commit" ] || fail "6 (3): unedited hook with no MANIFEST row kept: $out"
+  else cmp -s "$TMP/t6/h.$e" "$D/.git/hooks/pre-commit" && echo "$out" | grep "^Kept (edited):" | grep -qF .git/hooks/pre-commit || fail "6 (3): edited hook with no MANIFEST row not kept and listed: $out"; fi
+) || r6=1
+done
+[ "$r6" = 0 ] || fail "6: a case above failed"
 
 fi; if sect 7 "adopt: existing .specs untouched, dry run writes nothing, user-level agent kept, foreign kit refused, history demoted"; then
 X="$TMP/adopt"; mkdir -p "$X/.specs/features/a-1" "$X/.specs/steering" "$X/.claude"; gitq -C "$X" init
