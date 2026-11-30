@@ -16,6 +16,12 @@ E3's spec was changed after the R1 pre-flight (#134), which showed that its `les
 guarded `.specs/steering/` path: the PR text now proposes the line and the maintainer applies it. The maintainer
 re-approved E3 on 2026-11-30.
 
+E4's spec was changed after R1 run 1 (#65): its "Why" cited `order/rest/CurrencyPolicy.java:9-19`, the file the task moves,
+so the citation gate could never pass. The cite is now plain text pinned to the base commit (the factory's Architect
+proposed the line). The maintainer re-approved E4 on 2026-11-30.
+
+E2 task 2 only syncs a domain spec (`*.md`), so its own tier is routine; E2's domain / `spot` comes from task 1.
+
 E2's spec is the one the Architect wrote in R1 run 2, kept as written apart from its Status, one citation, and its red-test task merged with the fix (a test-only task leaves the Gates red).
 
 ## Approval
