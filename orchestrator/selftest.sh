@@ -510,6 +510,7 @@ esc5 split split "malformed review"
 esc5 fence fence "malformed review"
 esc5 pyc pyc "reviewer edited code"
 for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
+for t in generator planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done
 for t in generator planner-fix reviewer; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
 grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/reviewer.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
 esc5 nobeh clean "behaviour" edit.sh
@@ -1099,6 +1100,61 @@ task.TaskRun.keep = boom
 sys.exit(specter_run.main(sys.argv[1:]))' --config "$C.4" task f 1 --sandbox "$S/vague" 2>&1) || rc=$?
 [ "$rc" = 1 ] && ls "$W"/work/*/escalation.md >/dev/null 2>&1 && grep -q '"event": "escalated"' "$W"/journal/*.jsonl \
   && ! printf '%s\n' "$out" | grep -q Traceback || fail "o10: a failing keep() must leave the escalation and its brief (rc=$rc): $out"
+rm -rf "$W"
+fi
+# what R1 run 1 surfaced: the reviewer's inputs, a spec-red escalation that says so, piped Bash calls in the tools event
+if sect o11 "R1 fixes: reviewer gets the generator report, spec-red Do this, piped tools"; then
+S="$TMP/o11"
+# the reviewer's prompt names the generator's report, a read-only copy under inputs/, and says plainly it has no Bash tool
+fx "$S/rep" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh genreport"; task4 "$S/rep"
+[ "$rc" = 0 ] || fail "o11: the reviewer must get the generator's report (rc=$rc): $out
+$esc"
+grep -qF "You have no Bash tool" "$W"/runs/*/dispatch/review-0.prompt.md || fail "o11: the reviewer prompt must say it has no Bash tool"
+# a generator report scan_text.py flags is withheld from the reviewer: it gets a one-line note and the journal says so
+fx "$S/repinj" 'test -f edited.txt'; cfg4 "/bin/sh $F/gen.sh inject" edit.sh "/bin/sh $F/rv.sh withheld"; task4 "$S/repinj"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep '"event": "withheld"' | grep -qF "review-0.report.md" || fail "o11: a flagged generator report must be withheld from the reviewer (rc=$rc): $out
+$esc"
+# a red citation gate after the cap: Do this says edit the spec and names the citation; the planner's proposal follows, fenced
+citefx() {  # <dir> [gate row name, default "G5 | Citations"]
+  fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)'; exit 1"
+  sed "s/^| 1 | check |/| ${2:-G5 | Citations} |/" "$1/.specs/steering/spec-rules.md" > "$1/r.md" && mv "$1/r.md" "$1/.specs/steering/spec-rules.md"
+  git -C "$1" -c user.name=t -c user.email=t@t commit -qam cites
+}
+citefx "$S/cite"; cfg4 edit.sh "/bin/sh $F/propose.sh" passlist.sh; task4 "$S/cite"
+[ "$rc" = 1 ] || fail "o11: a red citation gate must escalate (rc=$rc): $out"
+briefed "gates red after the cap" "edit the spec"
+todo=$(printf '%s\n' "$esc" | sed -n '/^## Do this/,/^## Evidence/p')
+printf '%s\n' "$todo" | grep -qF "\`FAIL cite features/f/requirements.md: 'src/Gone.java:1-2' no such file\`" || fail "o11: Do this must quote the failing citation as inline code: $esc"
+printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF "edit the spec" || fail "o11: the journal's action must say edit the spec: $jr"
+prop=$(printf '%s\n' "$esc" | sed -n "/^## Proposed fix (the agents' proposal/,/^## Paths/p")
+printf '%s\n' "$prop" | grep -qF 'Point the cite at `src/Kept.java:1-2`.' && printf '%s\n' "$prop" | grep -qx '```text' \
+  && printf '%s\n' "$prop" | grep -qx "'''" && ! printf '%s\n' "$prop" | grep -qF "Still red" || fail "o11: the planner's Proposed fix must follow, fenced and bounded: $esc"
+# the label alone picks the advice: a red code gate whose output prints a FAIL cite line gets the generic action; no proposal says so
+citefx "$S/fake" "G3 | Tests"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/fake"
+[ "$rc" = 1 ] || fail "o11: a red test gate must escalate (rc=$rc): $out"
+briefed "gates red after the cap" "fix the spec or the code"
+! printf '%s\n' "$esc" | grep -qiF "edit the spec" && printf '%s\n' "$esc" | grep -qxF "None given: the last report has no Proposed fix section." \
+  || fail "o11: a red G3 printing FAIL cite must not be briefed as a spec check, and must say no fix was proposed: $esc"
+# a proposal scan_text.py flags is withheld, never quoted
+citefx "$S/inj"; cfg4 edit.sh "/bin/sh $F/propose.sh inject" passlist.sh; task4 "$S/inj"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "Withheld: kit/scripts/scan_text.py flags it" && ! printf '%s\n' "$esc" | grep -qiF "ignore previous" || fail "o11: a flagged proposal must be withheld (rc=$rc): $esc"
+# a command with a pipe outside quotes is marked piped: its ok is the pipeline's, not the inner command's exit status
+(cd "$O" && python3 -c '
+import json, sys, tempfile
+sys.dont_write_bytecode = True
+import specter_run, task
+d = tempfile.mkdtemp()
+use = lambda i, c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": c}}]}})
+res = lambda i: json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": "", "is_error": False}]}})
+cmds = ["./mvnw -o -q test | tail -5", "grep \"a|b\" f", "a || b", "make 2>&1|tee log", "echo \x27x|y\x27", "a |& b", "echo \"unclosed | x", "git log --format=%H#%s | head"]
+open(d + "/r.stdout", "w").write("\n".join(l for i, c in enumerate(cmds) for l in (use(str(i), c), res(str(i)))) + "\n")
+got = [b.get("piped", False) for b in task.read_stdout(d + "/r")[1]["bash"]]
+assert got == [True, False, False, True, False, True, True, True], got
+import escalation
+spec = [l for l in ("G5 Citations", "Cite", "Specs lint", "spec-lint", "G2 Example specs lint and citations", "G3 Exciter tests", "Elicitation", "Speclint")
+        if escalation.SPEC_GATE.search(l)]
+assert spec == ["G5 Citations", "Cite", "Specs lint", "spec-lint", "G2 Example specs lint and citations", "Speclint"], spec
+') || fail "o11: piped commands in the tools event, or SPEC_GATE matching"
 rm -rf "$W"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"

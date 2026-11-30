@@ -24,6 +24,8 @@ KINDS = {
     "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis", None),
 }
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
+SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
+PROPOSAL_LINES = 30
 UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u200b-\u200f\u2060-\u2064\ufeff]")  # C0 and C1 controls (newline too), bidi overrides, zero-width characters
 
 
@@ -40,10 +42,16 @@ def docker_action():
         + "run `docker context ls`, `docker context use <your Docker context>` (or start Docker)"
 
 
-def action(kind):
-    """(category, next action) of a kind; a kind nobody mapped is an unexpected state."""
+def action(kind, out_text=""):
+    """(category, next action) of a kind; a kind nobody mapped is an unexpected state. out_text: the evidence file's text,
+    which turns a red gate after the cap into "edit the spec" when the last red gate is a spec check."""
     category, text, _ = KINDS.get(kind) or KINDS["unexpected"]
     text = text.replace("{docker}", docker_action())
+    spec = spec_red(out_text) if kind == "gates" else None
+    if spec:
+        line = spec[1].replace("`", "'")  # inline code below; a hoisted local keeps this valid before Python 3.12
+        text = (f"edit the spec, not the code: the last red gate ({spec[0]}) is a spec check, and the agents cannot edit the spec "
+                f"(guarded). Fix this line, then commit it in the sandbox: `{line}`")
     return category, text[0].upper() + text[1:] + "."
 
 
@@ -63,22 +71,68 @@ def evidence(out_text):
     return ([l for l in body if ERROR_LINE.search(l)][:15] or body[-15:]) + failed
 
 
-def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail):
-    """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines."""
-    category, do = action(kind)
+def spec_red(out_text):
+    """(gate label, first FAIL line) when the last red gate is a spec-lint or citation check, else None. The label alone decides:
+    gates.py prints GATE FAILED after the command output, and output lines (worker-controlled) must not pick the advice."""
+    lines = evidence(out_text) if out_text else []
+    failed = [re.sub(r" \(exit \d+\)$", "", l.removeprefix("GATE FAILED: ")) for l in lines if l.startswith("GATE FAILED")]
+    # the parenthesised description is dropped: specter's own G3 label mentions citations but is the selftest
+    if not (failed and SPEC_GATE.search(re.sub(r"\(.*?\)", "", failed[-1]))):
+        return None
+    return failed[-1], next((l.strip() for l in lines if l.lstrip().startswith("FAIL ")), lines[-1])
+
+
+def evidence_text(src):
+    """The evidence file's text, or "" when there is none or it cannot be read (the brief then says so)."""
+    try:
+        return src.read_text(errors="replace") if src is not None and src.is_file() else ""
+    except OSError:
+        return ""
+
+
+def proposal(report):
+    """The "Proposed fix" section of an agent report as capped, stripped lines ([] when it has none), or None when
+    kit/scripts/scan_text.py flags it (fail open when the scanner is missing: the lines are still stripped)."""
+    lines = report.splitlines()
+    start = next((i for i, l in enumerate(lines) if re.match(r"#{1,6}[ \t]*Proposed fix\b", l, re.I)), None)
+    if start is None:
+        return []
+    body = []
+    for l in lines[start + 1:]:
+        if re.match(r"#{1,6}[ \t]", l):
+            break
+        body.append(l)
+    raw = "\n".join(body).strip("\n").splitlines()
+    from board_queue import flagged  # the board's loader of the kit's scanner
+    if flagged("\n".join(raw)):
+        return None
+    cut = lambda l: clean(l, 400) + (" [cut]" if len(l) > 400 else "")
+    return [cut(l) for l in raw[:PROPOSAL_LINES]] + (["[cut: the rest is in the report]"] if len(raw) > PROPOSAL_LINES else [])
+
+
+def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report=""):
+    """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines; report the last
+    generator or planner report, whose Proposed fix a red gate after the cap carries."""
     rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox)))
     ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
+    category, do = action(kind, ev[1] if ev else "")
     out = [f"# Escalation: {feature} task {n}", "", "## What happened", "", f"- category: {category}", f"- round: {rnd}",
            f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(clean(reason, 300)), "",
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
     out += [f"Output: {ev[0]}", "", _fence("\n".join(evidence(ev[1])))] if ev else ["No command output for this reason; see the reports below."]
+    if category == GATES:
+        prop = proposal(report)
+        out += ["", "## Proposed fix (the agents' proposal, unverified)", "",
+                "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
+        out += [_fence("\n".join(prop))] if prop else ["None given: the last report has no Proposed fix section."] if prop == [] \
+            else ["Withheld: kit/scripts/scan_text.py flags it. Read it in the report with plain file tools."]
     return "\n".join(out + [""] + tail + [""])
 
 
-def safe_brief(feature, n, reason, kind, *rest):
+def safe_brief(feature, n, reason, kind, *rest, report=""):
     """brief(), or a minimal text when it fails (an unreadable gate output, a bug here): the escalation is never lost."""
     try:
-        return brief(feature, n, reason, kind, *rest)
+        return brief(feature, n, reason, kind, *rest, report=report)
     except Exception as e:
         category, do = action(kind)
         return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", "- reason:", "", _fence(clean(reason, 300)), "",
