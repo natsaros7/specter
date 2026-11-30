@@ -184,7 +184,7 @@ def rail_item(r, selected):
     cur = ' aria-current="page"' if selected else ""
     return (f'<li><a href="#{dom_id("run", r["id"])}"{cur} class="ri">{icon(state)}<span class="ri-t"><b>{esc(r["feature"])}</b>'
             f'<small>Task {esc(r["n"])} · {esc(clock(r["start"], "%d %b %H:%M"))}</small></span>'
-            f'<span class="du">{esc(dur(r["wall"]))}</span></a></li>')
+            f'<span class="du"{tick(r["live"], r["start"])}>{esc(dur(r["wall"]))}</span></a></li>')
 
 
 # --- page chrome ----------------------------------------------------------------------------------------------------------
