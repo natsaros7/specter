@@ -46,6 +46,10 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   dropped and the review passed. Now any line outside the table with a pipe and the word `blocker` or `advisory` halts as
   a malformed review, and `_`, `*` or backticks around a table row's severity are stripped (pr.md carries the clean row).
   Cells split on unescaped pipes only, so `\|` in a cell stays one cell.
+- `ready.py` applies the same rule to a PR's `### Review` block (#211): a blocker row written as `1. | blocker |`,
+  `- | blocker |`, `> | blocker |`, indented, with no leading pipe or as `| P1 blocker |` was skipped and the PR could be
+  ready. Now any pipe line in the block naming `blocker` or `advisory` that is not a parsed table row is not ready
+  (`malformed review: N verdict rows in the block, M in the table`), and `| _blocker_ |` reads as a blocker.
 - The Foreman's injection screen fails closed (#172): when `kit/scripts/scan_text.py` does not load, `specter_run.py task`
   halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
   reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to

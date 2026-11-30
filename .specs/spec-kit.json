@@ -19,7 +19,7 @@
       "orchestrator/specter_run.py": 431,
       "orchestrator/task.py": 906,
       "tests/live/github/sandbox.sh": 179,
-      "tests/selftest.sh": 2393
+      "tests/selftest.sh": 2405
     },
     "long_lines": {
       ".githooks/pre-push": 3,

@@ -18,7 +18,8 @@ Exit 0 ready, 1 not ready, 2 bad argument or unreadable input (a bad spec-kit.js
 Review: both model ids (families = first `-` token, same family is a warning), `rules:` a prefix of the base, an optional
 `- reviewed at: <sha>` (the commit the review read, which provenance.py checks at the merge; not a sha is not ready), `- rounds: <n>` (any list item, `-`, `*` or `+`, any case, spaces around the colon; at most 2
 fix rounds: more, a value that is not a non-negative integer or a rounds item that does not parse is not ready; a missing line is a warning), one
-verdict table; a blocker with file:line, evidence, trigger and consequence is open and not ready; an empty cell makes
+verdict table (a pipe line naming blocker or advisory outside it is not ready; `_`, `*`, backticks around a severity
+drop); a blocker with file:line, evidence, trigger and consequence is open and not ready; an empty cell makes
 it advisory; a Location that is not file:line is not ready.
 Verification: each `- [REQ] <path or URL>: ...` line needs a REQ defined in a requirements.md at the head, and a path
 that is a regular file at the head (index in staged mode; no `..`, no absolute path, no symlink); a URL is `declared,
@@ -140,7 +141,7 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
-    # shortcut: 87 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 93 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
     lines, cur, n = [], False, 0
@@ -154,7 +155,7 @@ def check_review(text, base, want="standard"):
     if n != 1:
         r["problems"].append("needs exactly one ### Review block, found " + str(n))
         return r
-    seen = set()
+    seen, rows = set(), 0
     for line in lines:
         m = re.fullmatch(r"- (implementer|reviewer|rules|reviewed at): *(\S*)(?: *\((\w+)\))?.*", line)
         if m:
@@ -187,10 +188,11 @@ def check_review(text, base, want="standard"):
             c = gates.split_row(line) + [""] * 6
             if c[0].lower() == "severity" or set("".join(c)) <= set("-: "):
                 continue
-            sev = c[0].lower()
+            sev = c[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
             if sev not in ("blocker", "advisory"):
                 r["problems"].append("verdict row has severity '" + c[0] + "', not blocker or advisory")
                 continue
+            rows += 1
             loc = c[1] if re.fullmatch(r"`?[^\s:#`]+(?::\d+(?:[-\u2013]\d+)?(?::\d+)?|#L\d+(?:-L\d+)?)`?", c[1]) else ""
             if sev == "blocker" and c[1] and not loc:
                 r["problems"].append("blocker location unreadable: " + c[1])
@@ -203,6 +205,11 @@ def check_review(text, base, want="standard"):
                 r["advisories"].append(c[1])
                 if sev == "blocker":
                     r["warnings"].append("blocker at '" + c[1] + "' is advisory (no " + ", no ".join(empty) + ")")
+    # any pipe line naming a severity (no \b: `_advisory_` has none) is a verdict row; one outside the table fails closed
+    # shortcut: a second row reader beside task.parse_review (#212); v110 task 16 (#184) makes it one kit helper
+    every = sum(1 for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I))
+    if every != rows:
+        r["problems"].append("malformed review: %d verdict rows in the block, %d in the table" % (every, rows))
     for who in ("implementer", "reviewer"):
         if not r[who]:
             r["problems"].append("review has no " + who + " model id")

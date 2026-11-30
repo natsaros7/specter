@@ -1370,6 +1370,18 @@ nr "blocker with an unreadable location" "$(rv '| blocker | nowhere | "q" | t | 
 nr "blocker with a list location" "$(rv '| blocker | src/a.c:1,7 | "q" | t | c | x |')" "blocker location unreadable: src/a.c:1,7"
 out=$(rv '| blocker | | "q" | t | c | x |' | rd) && echo "$out" | grep -q "advisory (no location)" || fail "11c: blocker without a location is advisory: $out"
 js=$(rv "$BL" | rd --json) || true; printf '%s' "$js" | python3 -c 'import json,sys; d=json.load(sys.stdin); r=d["review"]; assert d["verdict"]=="not ready" and r["implementer"]=="claude-sonnet-5-5" and r["reviewer"]=="gpt-5-1" and r["same_family"] is False and len(r["blockers"])==1 and r["advisories"]==[] and r["problems"], d' || fail "11c: --json review shape: $js"
+# a verdict row outside the table is never lost: list, quote, indent, no leading pipe or a prefixed severity (#211)
+python3 -I -c 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import ready
+T = ("### Review\n- implementer: m-a\n- reviewer: n-b\n- rules: abc1234\n| Severity | Location | Evidence | Trigger | Consequence | Fix |\n"
+     "|---|---|---|---|---|---|\n| advisory | a.txt:1 | \"a \\| b\" | | | f |\n")
+ok = ready.check_review(T, "abc1234")
+assert ok["problems"] == [] and ok["advisories"] == ["a.txt:1"], ok
+B = "| blocker | src/a.c:42 | \"q\" | t | c | x |"
+for s in ["1. " + B, "- " + B, "> " + B, "  " + B, B[2:], B.replace("| blocker", "| P1 blocker")]:
+    assert ready.check_review(T + s + "\n", "abc1234")["problems"], s
+d = ready.check_review(T + B.replace("blocker", "_blocker_") + "\n", "abc1234")
+assert d["blockers"] == ["src/a.c:42"] and "open blocker at src/a.c:42" in d["problems"], d' "$KIT/kit/scripts" \
+  || fail "11c: ready.check_review must fail closed on a verdict row outside the table and read a decorated severity"
 
 fi; if sect 11d "ready.py: ### Verification lines: REQ defined, path at the head, URL declared not fetched, --json verification"; then
 mkdir -p "$R/.specs/features/f" "$R/docs"; printf '### [REQ-F-01] x\n' > "$R/.specs/features/f/requirements.md"; echo png > "$R/docs/a.png"; ln -s /etc/hosts "$R/docs/link.png"
