@@ -11,6 +11,7 @@ export TZ=UTC LC_ALL=C  # same result on any locale or time zone (sort order of 
 # shortcut: ~8800 process launches per run (7243 git), mostly inside tiers.py/ready.py; slow on hosts that scan every exec — run --docker; copy prebuilt fixtures if a host run is ever required
 fail() { echo "FAIL: $*"; exit 1; }
 gitq() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@" >/dev/null; }
+saw() { printf '%s\n' "$out" | grep -qF -- "$1"; }  # $out (the last captured run) holds this text
 
 # SELFTEST_ONLY="13e 13c": run only the named sections (ids as in the echoed headers), after the setup above.
 # A section that reads what an earlier one built lists it in DEPS (needer:needed), and the needed one runs as well.
@@ -2297,33 +2298,36 @@ H="$TMP/hyg"; r=0
 fresh() { rm -rf "$H"; mkdir -p "$H/.specs" "$H/lib"; }
 hy() { # hygiene settings as JSON: run hygiene.py in $H; sets out and rc
   printf '{"hygiene": %s}\n' "$1" > "$H/.specs/spec-kit.json"
-  out=$(cd "$H" && python3 "$KIT/kit/scripts/hygiene.py" 2>&1) && rc=0 || rc=$?
+  out=$(python3 "$KIT/kit/scripts/hygiene.py" --specs "$H/.specs" 2>&1) && rc=0 || rc=$?
 }
 lines() { awk -v n="$2" 'BEGIN { for (i = 1; i <= n; i++) print "x=" i }' > "$H/$1"; }  # file, n short lines
-func() { # file, body lines, extra first body line: a Python function of 1 + n (+1) lines
-  awk -v n="$2" -v x="${3:-}" 'BEGIN { print "def f():"; if (x != "") print "    " x; for (i = 1; i <= n; i++) print "    x = 1" }' > "$H/$1"
+pyf() { # file, body lines, extra first body line: a Python function of 1 + n (+1) lines
+  awk -v n="$2" -v x="${3:-}" 'BEGIN { print "def f():"; if (x != "") print "    " x
+    for (i = 1; i <= n; i++) print "    x = 1" }' > "$H/$1"
 }
-B='"budgets": {"*.sh": 5, "lib/*.py": 3}'
-( fresh; lines s.sh 6; hy "{$B}"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL s.sh: 6 lines, budget 5" \
+B='"budgets": {"*.sh": 5, "lib/*.py": 3}'; P='"pins": {"s.sh": 10}'
+( fresh; lines s.sh 6; hy "{$B}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 6 lines, budget 5" \
   || fail "34: a file over its budget wants FAIL (rc=$rc): $out" ) || r=1
-( fresh; lines s.sh 8; hy "{$B, \"pins\": {\"s.sh\": 10}}"; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "NOTE s.sh: pinned at 10, now 8" \
+( fresh; lines s.sh 8; hy "{$B, $P}"; [ "$rc" = 0 ] && saw "NOTE s.sh: pinned at 10, now 8" \
   || fail "34: a pinned file that shrinks passes and says so (rc=$rc): $out" ) || r=1
-( fresh; lines s.sh 11; hy "{$B, \"pins\": {\"s.sh\": 10}}"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL s.sh: 11 lines, pinned at 10" \
+( fresh; lines s.sh 11; hy "{$B, $P}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 11 lines, pinned at 10" \
   || fail "34: a pinned file that grows wants FAIL (rc=$rc): $out" ) || r=1
-( fresh; lines s.sh 10; lines lib/n.py 4; hy "{$B, \"pins\": {\"s.sh\": 10}}"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL lib/n.py: 4 lines, budget 3" \
-  && ! printf '%s\n' "$out" | grep -q "FAIL s.sh" || fail "34: a new file over its default wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 10; lines lib/n.py 4; hy "{$B, $P}"; [ "$rc" = 1 ] && saw "FAIL lib/n.py: 4 lines, budget 3" && ! saw "FAIL s.sh" \
+  || fail "34: a new file over its default wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; awk 'BEGIN { s = ""; for (i = 0; i < 161; i++) s = s "y"; print "x=" s }' > "$H/l.sh"; hy '{}'
-  [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL l.sh: 1 line(s) over 160 characters, pinned at 0" || fail "34: a new long line wants FAIL (rc=$rc): $out"
+  [ "$rc" = 1 ] && saw "FAIL l.sh: 1 line(s) over 160 characters, pinned at 0" || fail "34: a new long line wants FAIL (rc=$rc): $out"
   hy '{"long_lines": {"l.sh": 1}}'; [ "$rc" = 0 ] || fail "34: a long line within its pin passes (rc=$rc): $out" ) || r=1
-( fresh; func lib/f.py 80; hy '{}'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL lib/f.py:1: f.f is 81 lines, budget 80" \
+( fresh; pyf lib/f.py 80; hy '{}'; [ "$rc" = 1 ] && saw "FAIL lib/f.py:1: f.f is 81 lines, budget 80" \
   || fail "34: an unlisted long function wants FAIL (rc=$rc): $out"
-  hy '{"functions": ["f.f"]}'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "no shortcut: comment" || fail "34: a listed function with no shortcut: comment wants FAIL (rc=$rc): $out"
-  func lib/f.py 80 "# shortcut: 82 lines; task 19 splits it"; hy '{"functions": ["f.f"]}'; [ "$rc" = 0 ] || fail "34: a listed function with its shortcut: comment passes (rc=$rc): $out" ) || r=1
-( fresh; hy '{}'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "no files" || fail "34: an empty tree wants FAIL (rc=$rc): $out" ) || r=1
+  hy '{"functions": ["f.f"]}'; [ "$rc" = 1 ] && saw "no shortcut: comment" \
+    || fail "34: a listed function with no shortcut: comment wants FAIL (rc=$rc): $out"
+  pyf lib/f.py 80 "# shortcut: 82 lines; task 19 splits it"; hy '{"functions": ["f.f"]}'; [ "$rc" = 0 ] \
+    || fail "34: a listed function with its shortcut: comment passes (rc=$rc): $out" ) || r=1
+( fresh; hy '{}'; [ "$rc" = 1 ] && saw "no files" || fail "34: an empty tree wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; printf 'run() { :; }\nA=1 run\nx=$(B=2 run)\nC=3 git status\n' > "$H/v.sh"; hy '{}'
-  [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FAIL v.sh:2: A=… run" && printf '%s\n' "$out" | grep -qF "ADVISORY v.sh:3: B=… run" \
-  && printf '%s\n' "$out" | grep -qF "( export A=…; run )" && ! printf '%s\n' "$out" | grep -q "v.sh:4" || fail "34: VAR=x func hit, advisory and miss (rc=$rc): $out"
-  printf 'run() { :; }\nx=$(B=2 run)\n' > "$H/v.sh"; hy '{}'; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "ADVISORY v.sh:2" \
+  [ "$rc" = 1 ] && saw "FAIL v.sh:2: A=… run" && saw "ADVISORY v.sh:3: B=… run" && saw "( export A=…; run )" && ! saw "v.sh:4" \
+    || fail "34: VAR=x func hit, advisory and miss (rc=$rc): $out"
+  printf 'run() { :; }\nx=$(B=2 run)\n' > "$H/v.sh"; hy '{}'; [ "$rc" = 0 ] && saw "ADVISORY v.sh:2" \
   || fail "34: an advisory alone passes (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34: see the FAIL lines above"
 
@@ -2342,7 +2346,7 @@ for shape in "without .git" "with .git"; do
 done
 E="$TMP/g1e"; mkdir -p "$E/tests"; cp "$KIT/tests/gates.sh" "$E/tests/gates"  # no .sh, so find does not list the runner itself
 ( out=$(cd "$E" && BASE_VERSION= sh tests/gates --only G1 2>&1) && rc=0 || rc=$?
-  [ "$rc" != 0 ] && printf '%s\n' "$out" | grep -qF "G1: no shell files found" || fail "34b: G1 in an empty tree wants rc 1 and the message (rc=$rc): $out" ) || r=1
+  [ "$rc" != 0 ] && saw "G1: no shell files found" || fail "34b: G1 in an empty tree wants rc 1 and the message (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34b: see the FAIL lines above"
 
 fi; if sect 34c "the G4 check on AGENTS.md's Gates rows: gates.sh is their one source, G5 excepted (REQ-V110-16)"; then
@@ -2361,8 +2365,8 @@ EOF
 ag() { out=$(python3 "$KIT/tests/agents_gates.py" "$1" 2>&1) && rc=0 || rc=$?; }
 ( ag "$A/good.md"; [ "$rc" = 0 ] || fail "34c: the proposed rows fail (rc=$rc): $out" ) || r=1
 ( sed 's#`sh tests/gates.sh --only G3`#`sh tests/selftest.sh`#' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"
-  [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "G3" || fail "34c: a G3 row with its own command wants FAIL (rc=$rc): $out" ) || r=1
-( grep -v '^| G6 ' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "G6" \
+  [ "$rc" = 1 ] && saw "G3" || fail "34c: a G3 row with its own command wants FAIL (rc=$rc): $out" ) || r=1
+( grep -v '^| G6 ' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"; [ "$rc" = 1 ] && saw "G6" \
   || fail "34c: a missing G6 row wants FAIL (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34c: see the FAIL lines above"
 fi; sect_end

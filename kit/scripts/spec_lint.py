@@ -627,6 +627,7 @@ def drift_rows(specs, max_age):
 
 
 def lint_all(specs, names=(), members_root=None):
+    # shortcut: 96 lines, mixed jobs, over hygiene's 80; v110 task 19 splits it
     config = load_config(specs)
     features_dir = specs / "features"
     trace_path = specs / "system" / "traceability.md"

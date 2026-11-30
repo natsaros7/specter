@@ -569,6 +569,7 @@ def findings(body):
 def evidence(root, rel, specs, profile, as_json, text=None):
     """Print the Evidence report for the profile at the merged_ref tip (or `text`, the profile as of the label's base);
     return the exit code. Never reads the working tree, never writes anything."""
+    # shortcut: 149 lines, mixed jobs, over hygiene's 80; v110 task 19 splits it
     try:
         ref, why = committed_ref(root, specs, git(root, "rev-parse", "--verify", "-q", "HEAD"))
     except ValueError as err:
