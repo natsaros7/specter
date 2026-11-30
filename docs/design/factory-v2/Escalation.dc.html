@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Specter — a star fell</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1430}
+a{color:#E8EBF8}a:hover{color:#FFC75E}
+.sky{background-color:#0E1430;background-image:radial-gradient(1px 1px at 12% 18%,#AAB2D4 50%,transparent 51%),radial-gradient(1px 1px at 37% 62%,#8892BD 50%,transparent 51%),radial-gradient(1.5px 1.5px at 68% 24%,#E8EBF8 50%,transparent 51%),radial-gradient(1px 1px at 84% 71%,#AAB2D4 50%,transparent 51%),radial-gradient(1px 1px at 53% 9%,#8892BD 50%,transparent 51%),radial-gradient(1px 1px at 22% 88%,#8892BD 50%,transparent 51%);background-size:420px 420px}
+.serif{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif}
+.hand{font-family:'Architects Daughter','Bradley Hand','Segoe Print',cursive}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.panel{background:#141B3C;border:1px solid #2B3767;border-radius:16px}
+</style>
+</helmet>
+<div class="sky" style="min-height:100vh;color:#E8EBF8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:12px 40px;border-bottom:1px solid #2B3767;background:#0E1430">
+<div style="display:flex;align-items:center;gap:12px">
+<svg aria-hidden="true" width="22" height="26" viewBox="-13 -15 26 32"><path d="M0,-14a12,12 0 0 1 12,12v15l-4,-3-4,3-4,-3-4,3-4,-3-4,3v-15a12,12 0 0 1 12,-12z" fill="#E6F2FF"/><circle cx="-4" cy="-2" r="1.8" fill="#0E1430"/><circle cx="4" cy="-2" r="1.8" fill="#0E1430"/></svg>
+<span class="serif" style="font-size:20px;font-weight:600">Specter quest map</span>
+<span style="font-size:13px;color:#AAB2D4"><a href="Main.dc.html#waiting">Waiting on you</a> / <span style="color:#E8EBF8">pay-205 task 2</span></span>
+</div>
+<nav aria-label="Quest map" style="display:flex;flex-wrap:wrap;gap:4px">
+<a href="#" style="padding:8px 12px;text-decoration:none">Map</a><a href="#" style="padding:8px 12px;text-decoration:none">Game</a><a href="#" style="padding:8px 12px;text-decoration:none">Side quests</a><a href="Main.dc.html" aria-current="page" style="padding:8px 12px;border-radius:8px;text-decoration:none;background:#1B2450;border-bottom:2px solid #FFC75E">Factory</a><a href="Rules.dc.html" style="padding:8px 12px;text-decoration:none">House rules</a>
+</nav>
+<span class="mono" style="font-size:12px;color:#AAB2D4">live · as of 22:24 UTC</span>
+</header>
+<main style="max-width:1180px;margin:0 auto;box-sizing:border-box;padding:40px 40px 64px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;flex-wrap:wrap;gap:32px;align-items:center">
+<div style="flex:1 1 520px">
+<p class="mono" style="margin:0 0 6px;font-size:13px;color:#AAB2D4">20261130T190200-3121 · 7 of 7 agent runs · 31m 05s · $1.12</p>
+<h1 class="serif" style="margin:0;font-size:44px;font-weight:400;line-height:1.15">pay-205-vat-export fell at Gates, round 2.</h1>
+<p style="margin:12px 0 0;color:#AAB2D4;font-size:16px">Category: <span style="color:#FF9A8A">gates red after the cap</span>. Three rounds spent, spec sync still red. Another build round won't fix this.</p>
+</div>
+<svg role="img" aria-label="A falling star" viewBox="0 0 260 180" style="flex:0 1 260px;height:auto">
+<path d="M20,20 C90,40 150,80 190,130" fill="none" stroke="#FF9A8A" stroke-width="2" stroke-dasharray="3 6" opacity="0.7"/>
+<path d="M30,26 C95,46 150,86 186,128" fill="none" stroke="#FF9A8A" stroke-width="1" opacity="0.3"/>
+<circle cx="196" cy="140" r="26" fill="#FF9A8A" opacity="0.12"/>
+<circle cx="196" cy="140" r="11" fill="#FF9A8A"/><path d="M190,134l12,12M202,134l-12,12" stroke="#0E1430" stroke-width="2.2"/>
+</svg>
+</div>
+<section aria-labelledby="do" class="panel" style="padding:24px 28px;border-color:#FFC75E;background:#1B2450">
+<h2 id="do" class="hand" style="margin:0;font-size:26px;font-weight:400;color:#FFC75E">Do this</h2>
+<p class="serif" style="margin:6px 0 16px;font-size:24px;line-height:1.35">Edit the spec. The last red gate is a spec check: design.md says half-up rounding, the requirement says banker's.</p>
+<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center">
+<span class="mono" style="font-size:13px;padding:10px 12px;background:#0E1430;border:1px solid #2B3767;border-radius:8px">specter_run.py task pay-205-vat-export 2 --sandbox [SANDBOX]</span>
+<button type="button" style="height:44px;padding:0 18px;border-radius:10px;border:0;background:#FFC75E;color:#0E1430;font-family:inherit;font-size:14px;font-weight:700">Copy rerun command</button>
+</div>
+<p class="hand" style="margin:14px 0 0;font-size:16px;color:#AAB2D4">a rerun lights a new run · it won't remember this one (retry lineage, #210)</p>
+</section>
+<section aria-labelledby="tr" class="panel" style="padding:24px 28px">
+<h2 id="tr" class="serif" style="margin:0 0 16px;font-size:28px;font-weight:400">The trail</h2>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px">
+<div><p class="hand" style="margin:0;font-size:20px">Round 0 · Builder</p><p style="margin:4px 0 10px;font-size:14px;color:#AAB2D4">built it; 2 gates red</p><p style="margin:0;font-size:22px;letter-spacing:6px"><span style="color:#7FDCAE">●</span><span style="color:#FF9A8A">✕</span><span style="color:#7FDCAE">●</span><span style="color:#FF9A8A">✕</span></p></div>
+<div><p class="hand" style="margin:0;font-size:20px">Round 1 · Builder</p><p style="margin:4px 0 10px;font-size:14px;color:#AAB2D4">fixed the tests; spec sync red</p><p style="margin:0;font-size:22px;letter-spacing:6px"><span style="color:#7FDCAE">●</span><span style="color:#7FDCAE">●</span><span style="color:#7FDCAE">●</span><span style="color:#FF9A8A">✕</span></p></div>
+<div><p class="hand" style="margin:0;font-size:20px;color:#FF9A8A">Round 2 · Architect</p><p style="margin:4px 0 10px;font-size:14px;color:#AAB2D4">replanned; spec sync still red</p><p style="margin:0;font-size:22px;letter-spacing:6px"><span style="color:#7FDCAE">●</span><span style="color:#7FDCAE">●</span><span style="color:#7FDCAE">●</span><span style="color:#FF9A8A">✕</span></p></div>
+</div>
+<p class="mono" style="margin:16px 0 0;font-size:12px;color:#AAB2D4">gates: unit · integration · lint · spec sync</p>
+</section>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px">
+<section aria-labelledby="ev" class="panel" style="padding:24px 28px">
+<h2 id="ev" class="serif" style="margin:0 0 10px;font-size:24px;font-weight:400">Evidence</h2>
+<p style="margin:0;line-height:1.6">The code follows the requirement. Spec sync flags design.md § Task 2. Requirements and tasks are guarded, so no agent could resolve it.</p>
+</section>
+<section aria-labelledby="pa" class="panel" style="padding:24px 28px">
+<h2 id="pa" class="serif" style="margin:0 0 10px;font-size:24px;font-weight:400">Where to look</h2>
+<ul class="mono" style="margin:0;padding-left:18px;font-size:13px;line-height:1.9;color:#AAB2D4">
+<li><span style="color:#E8EBF8">.specs/features/pay-205-vat-export/design.md</span></li>
+<li>~/.specter-run/work/[RUN ID]/escalation.md</li>
+<li>~/.specter-run/runs/[RUN ID]/gate-2.out</li>
+</ul>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
