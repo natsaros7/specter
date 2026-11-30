@@ -15,10 +15,10 @@ Paths under `~/.specter-run/` are on the operator's machine, outside any repo.
   local bare repo, never a GitHub PR (`orchestrator/task.py#TaskRun.push`).
 - Everything the orchestrator records is append-only JSONL plus files under `~/.specter-run/`. There is no database, server, API,
   auth or multi-user model.
-- Two static HTML pages exist, both local files. The **factory board** (`~/.specter-run/board.html`) is in the repo: Python
+- Two static HTML pages exist, both local files. The **factory board** (`~/.specter-run/board.html`) has its renderer in the repo: Python
   writes it after every journal event and the browser reloads it (`orchestrator/board.py`, `board_model.py`, `board_view.py`).
   The **quest map** (`~/.specter-run/quest-map.html`) is outside the repo: the goal, the plan's ladder, the current game's tasks
-  and side quests, from GitHub and the journals (section 7.1).
+  and side quests, from GitHub and the journals. Section 7 describes both, with screenshots.
 - Issue #210 describes a future team service (label and /command triggers, per-task cloud sandboxes, a state store, `.specter/`
   overrides, team budgets, dashboards). **None of it exists.**
 
@@ -287,18 +287,36 @@ approve or merge: that is a declared Guardrail the platform enforces, not code i
 | Factory GitHub App | **partial**: an identity that may write `orch/*` branches and open PRs, cannot approve or merge; no orchestrator code uses it yet (pushes stay local) | | `docs/overview/factory-cast.svg`; `task.py#TaskRun.push` |
 | Approver App | **partial**: separate identity for the `none`-tier auto-merge test | | `tests/live/github/README.md` |
 
-## 7. Existing frontend
+## 7. Existing surfaces
 
-| Surface | Stack | Status | Source |
+Two working surfaces exist, both local static HTML pages that rebuild themselves from local state. Neither has a server.
+
+| Surface | Status | Stack | Source |
 |---|---|---|---|
-| Factory board `board.html` | Python string templates, one self-contained page, no framework or build, inline CSS, two hashed inline scripts under a CSP (`default-src 'none'`), meta refresh, works without JS | **exists** | `orchestrator/board_view.py#render`, `#SCRIPT` |
-| Spec report `report.html` | Python, self-contained page | **exists** | `kit/scripts/spec_report.py` |
-| Quest map `quest-map.html` | Python string template, outside the repo (section 7.1) | **exists** | `~/.specter-run/questmap.py` |
-| Overview explainer | static HTML + `factory.css`, SVG diagrams | **exists** | `docs/overview/factory.html` |
-| Deck | Slidev (`@slidev/cli`, theme `apple-basic`), PDF export | **exists** | `docs/overview/deck/package.json` |
-| React / Next / component library | | **does not exist** | |
+| Factory board `~/.specter-run/board.html` | **exists**; renderer in the repo, tested by G6 (`o8`) | Python string templates, one self-contained page, no framework or build, inline CSS, two hashed inline scripts under a CSP (`default-src 'none'`), meta refresh, works without JS | `orchestrator/board_view.py#render`, `#SCRIPT` |
+| Quest map `~/.specter-run/quest-map.html` | **exists**, outside the repo, untested | Python string template, inline CSS and one inline script, no CSP, meta refresh, an embedded woff2 font | `~/.specter-run/questmap.py#TEMPLATE` |
+| Spec report `report.html` | **exists** (per project) | Python, self-contained page | `kit/scripts/spec_report.py` |
+| Overview explainer | **exists** | static HTML + `factory.css`, SVG diagrams | `docs/overview/factory.html` |
+| Deck | **exists** | Slidev (`@slidev/cli`, theme `apple-basic`), PDF export | `docs/overview/deck/package.json` |
+| React / Next / component library | **does not exist** | | |
 
-Board design tokens (`board_view.py#CSS`), light / dark via `prefers-color-scheme`:
+### 7.1 Factory board
+
+| Fact | Value | Source |
+|---|---|---|
+| Purpose | watch the orchestrator's runs: which run is live, where it is in the pipeline, what it cost, what waits on the operator | `orchestrator/README.md` § Factory board |
+| Data source | `~/.specter-run/journal/*.jsonl`, each escalated run's `escalation.md`, `gate-N.out` files, `run_setup` models; optional `prs.json` and `queue.json`. Never the network (except `--refresh-queue`) | `board_model.py#collect`, `board_queue.py#refresh` |
+| Rebuilt | after every journal event (`Journal.write`); reloads every 5 s while a run is live, 15 s idle | `specter_run.py#Journal.write`, `board_view.py#render` |
+| Layout | after the GitHub Actions run page: top bar (Live/Idle, "Waiting on you" count), left rail (Queue link, Runs: newest 50, live first, "Today: N · $X"), main (run header: feature, status pill, task, run id, elapsed or duration, total cost; Pipeline graph, one row per fix round), side panel per step, annotation box for an escalation | `board_view.py#topbar`, `#rail_item`, `#run_section`, `#graph` |
+| Views (URL hash) | `#run-<run_id>` selects a run; `#d-<run_id>-<i>` opens a step's panel; `#waiting`; `#queue` | `board_view.py#dom_id`, `#SCRIPT` |
+| States drawn | run: Running, PR pushed, Escalated, Stopped, Stale, Unreadable; step: live (pulsing ring), ok, bad, todo (dashed) | `board_view.py#STATUS`, `#OUTCOME` |
+| Demo | `specter_run.py board --demo` writes `board-demo.html` from synthetic runs (the screenshots below use it, so no local paths show) | `orchestrator/board.py#demo` |
+
+| Running run, dark | Escalated run, light |
+|---|---|
+| ![Factory board, a live run in fix round 1, dark mode](img/board-running-dark.png) | ![Factory board, an escalated run, light mode](img/board-escalated-light.png) |
+
+Board tokens (`board_view.py#CSS`), light / dark via `prefers-color-scheme` only (no toggle):
 
 | Token | Light | Dark | Token | Light | Dark |
 |---|---|---|---|---|---|
@@ -311,21 +329,19 @@ Board design tokens (`board_view.py#CSS`), light / dark via `prefers-color-schem
 | `--muted` | `#59636e` | `#9198a1` | `--focus` | `#0969da` | `#4493f8` |
 
 Also: `--sans` system stack (`-apple-system, ..., Arial`), `--mono` (`ui-monospace, ..., Consolas`); font sizes 12, 13, 14, 16, 20 px;
-radius 6 px; graph node 132 × 52 px, gaps 20 / 40 px; one breakpoint at 720 px; `prefers-reduced-motion` stops the live pulse;
-inline SVG icons `ok`, `bad`, `live`, `todo`, `skip`, `loop`, `x` (`board_view.py#ICONS`). The layout follows the GitHub Actions run
-page (module docstring). `spec_report.py` and `factory.css` use their own, different palettes (e.g. `--accent:#bf4520` in
-`factory.css`).
+radius 6 px; graph node 132 × 52 px, gaps 20 / 40 px; one breakpoint at 720 px (graph becomes a vertical list); `prefers-reduced-motion`
+stops the live pulse; inline SVG icons `ok`, `bad`, `live`, `todo`, `skip`, `loop`, `x` (`board_view.py#ICONS`).
 
-### 7.1 The quest map (second local page, outside the repo) — **exists**
-
-A redesign of its look is in progress in parallel, so this section describes data and views only, not the current visuals.
+### 7.2 Quest map
 
 | Fact | Value | Source |
 |---|---|---|
-| Page | `~/.specter-run/quest-map.html`, one self-contained HTML file; meta refresh every 60 s | `~/.specter-run/questmap.py#TEMPLATE` |
-| Generator | `~/.specter-run/questmap.py`, stdlib Python, **not in the repo, not tested**; rebuilt by the controller at every PR landing | module docstring |
+| Purpose | where the project is against its goal: the plan's ladder of levels, the current game's tasks, parked side quests, and a summary of factory runs | `~/.specter-run/questmap.py` (module docstring) |
+| Generator | `~/.specter-run/questmap.py`, stdlib Python, **not in the repo, not tested**; the controller rebuilds it at every PR landing; the page reloads every 60 s | module docstring, `#TEMPLATE` |
 | Network | runs `gh` (60 s timeout per call) at rebuild time; the page itself reads nothing | `questmap.py#gh` |
-| Hardcoded | the plan issue (`PLAN = 76`), the current game (`GAME`: label `v110`, issue 110, `cut: 14`, `cut_on: 2026-11-30`, task short names), the maintainer-merged task set (`HIS`), the "why" text, the next world (summary of #210), "found today" date `2026-11-30` | `questmap.py#GAME`, `#HIS`, `#WHY`, `#NEXT_WORLD`, `#side` |
+| Hardcoded | the plan issue (`PLAN = 76`), the current game (`GAME`: label `v110`, issue 110, `cut: 14`, `cut_on: 2026-11-30`, task short names), the maintainer-merged task set (`HIS`), the "why" text, the next world (a summary of #210), the "found today" date `2026-11-30` | `questmap.py#GAME`, `#HIS`, `#WHY`, `#NEXT_WORLD`, `#side` |
+| Visual direction (finished redesign) | a night-sky star atlas. The #76 ladder is a hand-inked constellation (two pen passes per stroke); a ghost marks the current star, which pulses gold; #210 sits on the horizon as "the next world" (a nebula). Indigo night palette (green done, blue in review, gold now), a pale day-chart light mode, a handwriting face (Architects Daughter, embedded as base64 woff2) and a serif display face | `questmap.py#ink_line`, `#chart`, `#page`, `#TEMPLATE` |
+| Browser storage | `localStorage` key `specter-quest-states` marks a task whose state changed in the last hour, across reloads | `questmap.py#TEMPLATE` (script) |
 
 Data sources and fields:
 
@@ -337,17 +353,62 @@ Data sources and fields:
 | Other open issues (side quests) | `number`, `title`, labels `bug` / `retro`, `createdAt`; excludes #76, #110, #210 and `v110` issues | `questmap.py#side` |
 | Factory journals `~/.specter-run/journal/*.jsonl` | per run: `id` (file stem), task (`<feature> task <n>` from `task_start`), `ts` of `task_start`, last event (`pushed`, `escalated`, ...) | `questmap.py#factory` |
 
-Derived task state: `done` (issue closed or PR merged) → shown "merged"; `review` (label in review); `building` (label in progress or an
+Derived task state: `done` (issue closed or PR merged), shown "merged"; `review` (label in review); `building` (label in progress or an
 open PR); else `todo` (`questmap.py#tstate`, `#LABEL`).
 
-Views (tabs Map, Game, Side quests, Factory board):
+Views (URL hash; tabs Map, Game, Side quests, Factory board):
 
 | View | Answers | Source |
 |---|---|---|
-| Map | the end goal and why, and the ladder of levels (rungs) from #76, with the current one; the next world from #210 | `questmap.py#levels`, `#chart`, `#level_panel` |
-| Game | the current game (#110) and its tasks 1 to 14: per task state, issue link, PR link and who merges (maintainer for trust-layer tasks in `HIS`, the controller for the rest); counts merged / in review / building / to do; tasks 15 to 23 shown as deferred to the backlog (decision D3 per the maintainer; the code only holds `cut: 14` and `cut_on`) | `questmap.py#meter`, `#task_rows`, `#level_panel` |
-| Side quests | "found today" (open `bug` issues created on or after 2026-11-30) vs "the camp" (every other open issue) | `questmap.py#page` |
-| Factory board link | total runs, pushed and escalated counts, one mark per run, the last run's task, end event and time; a link to `board.html` | `questmap.py#page` |
+| `#map` | the end goal and why; the ladder of levels (rungs) from #76 as a constellation, with the current one; the next world (#210); panels for the current level, "The factory" and "Side quests" | `questmap.py#levels`, `#chart`, `#level_panel` |
+| `#lvl-N`, `#lvl-next` | one level's panel (the rung's name, state and description; `next` is #210) | `questmap.py#chart`, script `show()` |
+| `#game` (and `#t<N>` anchors) | the current game (#110), tasks 1 to 14: per task state, issue link, PR link and state, who merges (the maintainer for trust-layer tasks in `HIS`, the controller for the rest); counts merged / in review / building / to do; tasks 15 to 23 in a dimmed "Deferred to the backlog" block (decision D3 per the maintainer; the code holds only `cut: 14` and `cut_on`) | `questmap.py#meter`, `#task_rows`, `#level_panel` |
+| `#side` | "Found on the way" (open `bug` issues created on or after 2026-11-30) vs "The camp" (every other open issue, `bug`/`retro` tags) | `questmap.py#page` |
+| Factory panel (on `#map`) + tab link | total runs, pushed / escalated / other counts, one mark per run, the last run's task, end event and time; links to `board.html` | `questmap.py#page` |
+
+| Map, dark | Map, light |
+|---|---|
+| ![Quest map, map view, dark](img/quest-map-dark.png) | ![Quest map, map view, light](img/quest-map-light.png) |
+
+| Game, dark | Side quests, dark | Map, phone width |
+|---|---|---|
+| ![Quest map, game view, dark](img/quest-game-dark.png) | ![Quest map, side quests, dark](img/quest-side-dark.png) | ![Quest map, map view at phone width](img/quest-m-map.png) |
+
+Quest map tokens (`questmap.py#TEMPLATE`). Dark is the default; light comes from `prefers-color-scheme: light` or `:root[data-theme="light"]`
+(`data-theme="dark"` pins dark):
+
+| Token | Dark (default) | Light | Token | Dark (default) | Light |
+|---|---|---|---|---|---|
+| `--sky` | `#0e1430` | `#eef2fb` | `--done` | `#7fdcae` | `#157a55` |
+| `--sky-2` | `#141b3c` | `#fbfcff` | `--review` | `#93b6ff` | `#2a55c4` |
+| `--sky-3` | `#1b2450` | `#e2e8f7` | `--now` / `--build` | `#ffc75e` | `#9a5800` |
+| `--line` | `#2b3767` | `#c9d1ea` | `--todo` | `#8892bd` | `#5d6795` |
+| `--ink` | `#e8ebf8` | `#161e48` | `--ghost` | `#e6f2ff` | `#6a7fc4` |
+| `--muted` | `#aab2d4` | `#454f80` | `--glow` | `#bcd6ff` | `#7d95d8` (`#b9c6ee` under `data-theme`) |
+| `--faint` | `#8892bd` | `#5d6795` | `--trust` | `#ffc75e` | `#9a5800` |
+| `--dim` | `#56608c` | `#a2abcb` | `--move` | `#aab2d4` | `#454f80` |
+| `--bad` | `#ff9a8a` | `#b3392b` | `--focus` | `#ffc75e` | `#2a55c4` |
+| `--sel` | `#ffc75e55` | `#2a55c433` | | | |
+
+Fonts: `--serif` (`"Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif`) for headings, `--hand` (`"Hand"` = embedded
+Architects Daughter, then `"Bradley Hand"`, `"Segoe Print"`, cursive) for chart labels, `--sans` (system stack) for body at 16 px / 1.55,
+`--mono`; tabular numerals. Breakpoints 860 px and 640 px (the constellation turns vertical); `prefers-reduced-motion` stops the halo and
+ghost animation.
+
+### 7.3 Coherence gaps (facts)
+
+| # | Gap | Fact |
+|---|---|---|
+| C1 | Different palettes | board: GitHub-like neutrals with `--ok`/`--bad`/`--live` (green, red, amber); map: indigo night sky with `--done`/`--review`/`--now` (mint, blue, gold). No token is shared by name and value |
+| C2 | Different state vocabularies | board steps: `live`/`ok`/`bad`/`todo`, runs: Running/PR pushed/Escalated/Stopped/Stale; map tasks: merged/in review/building/to do; queue columns: In progress/In review/Waiting on Nikos/Blocked/Backlog/Done; `track.py`: backlog/progress/review/waiting/blocked/done |
+| C3 | Different type | board: system sans + mono only, 12 to 20 px; map: serif display, embedded handwriting face, system sans, mono |
+| C4 | Different theming | the board follows `prefers-color-scheme` only, with no override; the map defaults to dark and honours a `data-theme` override |
+| C5 | No shared data model | the board parses journals in `board_model.py`; the map re-parses the same journals in its own `factory()` (only `task_start` and the last event) and adds GitHub data the board does not have |
+| C6 | Different trust posture | the board escapes every value, keeps only http(s) links and sets a CSP; the map escapes text but sets no CSP |
+| C7 | Location and tests | the board is in the repo and covered by G6; the map, its generator and its font live in `~/.specter-run/` with no tests |
+| C8 | Refresh models | board: rewritten on every journal event, reload 5 s / 15 s; map: rebuilt by hand at each PR landing, reload 60 s |
+| C9 | Two queues | the board's Queue pane shows GitHub Project columns from `queue.json`; the map's Game and Side quests views show issues by label from live `gh` calls. They can disagree |
+| C10 | Other palettes | `spec_report.py` (`--bar:#2e6bd6`, `--warn:#b54708`, ...) and `docs/overview/factory.css` (`--accent:#bf4520`, serif display) each have their own tokens |
 
 ## 8. Open questions and gaps
 
@@ -362,5 +423,5 @@ Views (tabs Map, Game, Side quests, Factory board):
 | 7 | Hardcoded names | queue column `Waiting on Nikos` (`board_queue.py#ORDER`); the board footer still says models come from the current `config.json`, while runs now read them from `run_setup` (`board_view.py#render` vs `board_model.py#build_run`) |
 | 8 | Partial history | older journals have `escalated` without `category`/`action`; review finding text is only in report files |
 | 9 | Human `none` and auto-merge unproven | workflow template is "Not yet run live"; `none` is off for factory PRs |
-| 10 | Two pages, no shared data model | the board reads journals only; the quest map mixes GitHub (`gh`) and journals with its own parsing; the quest map is outside the repo and neither its generator nor its page is tested (`board_model.py#collect` vs `~/.specter-run/questmap.py#factory`) |
+| 10 | Two pages, no shared data model | the board reads journals only; the quest map mixes GitHub (`gh`) and journals with its own parsing; the map is outside the repo and untested (`board_model.py#collect` vs `~/.specter-run/questmap.py#factory`; section 7.3) |
 | 11 | Open: which of #210's pieces come first | the rollout order (CI runner, worker service, multi-team) is a parked idea, not a plan |
