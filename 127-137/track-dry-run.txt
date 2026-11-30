@@ -1,0 +1,10 @@
+# track.py --dry-run: real reads, writes printed and not run, tool at f931255, 2026-11-30T12:28:32Z
+$ python3 -I kit/scripts/track.py --dry-run 127 progress
+gh project item-edit --id PVTI_lAHODrhdQc4BtwoxzhM-ytA --project-id PVT_kwHODrhdQc4Btwox --field-id PVTSSF_lAHODrhdQc4Btwoxzhr4eiE --single-select-option-id ba3d4b53
+#127: column In progress, label status: in progress (dry run)
+rc=0
+$ python3 -I kit/scripts/track.py --dry-run 137 review
+gh project item-edit --id PVTI_lAHODrhdQc4BtwoxzhM---0 --project-id PVT_kwHODrhdQc4Btwox --field-id PVTSSF_lAHODrhdQc4Btwoxzhr4eiE --single-select-option-id a6451597
+gh issue edit 137 --add-label 'status: in review' --remove-label 'status: in progress'
+#137: column In review, label status: in review (dry run)
+rc=0

@@ -1,0 +1,23 @@
+# provenance.py on real merged PRs, tool at f931255, 2026-11-30T12:28:52Z
+$ git fetch origin main pull/<n>/head  (for each PR below)
+$ python3 -I kit/scripts/provenance.py 126
+provenance: FAIL #126: no "Reviewed at <sha>" line in the PR body
+rc=1
+$ python3 -I kit/scripts/provenance.py 138
+provenance: PASS #138: reviewed and gated at the head 2cdbbb50a0
+rc=0
+$ python3 -I kit/scripts/provenance.py 140
+provenance: FAIL #140: df5dac202b after the review is not a merge: it was never reviewed
+rc=1
+$ python3 -I kit/scripts/provenance.py 143
+provenance: PASS #143: reviewed at 4871007915, then only 1 clean merge(s) of main up to the head cf28edfc78
+rc=0
+$ python3 -I kit/scripts/provenance.py 148
+provenance: PASS #148: reviewed at 5d290db732, then only 1 clean merge(s) of main up to the head 73fffae989
+rc=0
+$ python3 -I kit/scripts/provenance.py 152
+provenance: PASS #152: reviewed at 5d7aec8cb7, then only 1 clean merge(s) of main up to the head b75b13e87c
+rc=0
+$ python3 -I kit/scripts/provenance.py 155
+provenance: PASS #155: reviewed and gated at the head a2b75cc7a6
+rc=0

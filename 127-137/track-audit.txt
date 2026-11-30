@@ -1,0 +1,5 @@
+# track.py --audit against the real board (read-only), tool at f931255, 2026-11-30T12:28:22Z
+$ python3 -I kit/scripts/track.py --audit
+#76 in column In progress, but has no status label
+track: 1 mismatch(es) among 115 issues
+rc=1

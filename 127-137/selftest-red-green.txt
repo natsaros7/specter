@@ -1,0 +1,20 @@
+# Red first: sections 31 and 32 with the scripts removed (a copy of f931255)
+$ SELFTEST_ONLY=31 sh tests/selftest.sh   # no track.py
+31. track.py: status label and board column in one call, audit, fake gh
+FAIL: 31: track 1 backlog (rc=2): python3: can't open file '<copy>/kit/scripts/track.py': [Errno 2] No such file or directory
+rc=1
+$ SELFTEST_ONLY=32 sh tests/selftest.sh   # track.py back, no provenance.py
+31. track.py: status label and board column in one call, audit, fake gh
+   [31: 5s]
+32. provenance.py: reviewed and gated SHAs match the head, or only clean merges of main follow (fake gh)
+FAIL: 32: head = reviewed = gated wants exit 0 (rc=2): python3: can't open file '<copy>/kit/scripts/provenance.py': [Errno 2] No such file or directory
+rc=1
+
+# Green: both sections at f931255
+$ SELFTEST_ONLY="31 32" sh tests/selftest.sh
+31. track.py: status label and board column in one call, audit, fake gh
+   [31: 7s]
+32. provenance.py: reviewed and gated SHAs match the head, or only clean merges of main follow (fake gh)
+   [32: 6s]
+selftest: OK
+rc=0

@@ -1,0 +1,11 @@
+# sh tests/gates.sh --docker at f931255
+G1 rc=0
+spec-lint: 0 FAIL across 2 feature(s)
+spec-lint --cites: 0 FAIL of 7 citation(s)
+G2 rc=0
+G3 rc=0
+spec-lint: 0 FAIL across 14 feature(s)
+spec-lint --cites: 0 FAIL of 108 citation(s)
+G4 rc=0
+G6 rc=0
+exit=0
