@@ -14,13 +14,13 @@ gates still red after 2 fix rounds
 
 ## Do this
 
-Read the evidence below and the reports; fix the spec or the code by hand, or rerun after a fix.
+Read the failing output below; fix the spec or the code in the sandbox.
 
-A rerun starts a new run from the pass list at the sandbox's current base; this run's worktrees stay as evidence.
+A rerun (`python3 /Users/nikolaos.atsaros/Developer/projects/specter-wt-esc/orchestrator/specter_run.py task f 1 --sandbox /private/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/o4/red`; add `--config` if this run used one) starts a new run from the sandbox's current base. Fix things in the sandbox and commit them: the kept worktree is lost on rerun. Read the kept worktree with plain file tools only, never git, a build or an IDE: an agent may have planted repo config in it.
 
 ## Evidence
 
-Last gate output: gate-2.out
+Output: gate-2.out
 
 ```text
 RED-OUTPUT
@@ -29,13 +29,13 @@ GATE FAILED: 1 check (exit 1)
 
 ## Paths
 
-- run: 20261130T074116-23560
-worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/task
-base worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/base
-reports: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports
+- run: 20261130T080638-88459
+worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/home/.specter-run/work/20261130T080638-88459/task
+base worktree: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/home/.specter-run/work/20261130T080638-88459/base
+reports: /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/home/.specter-run/work/20261130T080638-88459/reports
 
 ## Gate outputs
 
-- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports/gate-0.out
-- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports/gate-1.out
-- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.Jj6ASkrMvt/home/.specter-run/work/20261130T074116-23560/reports/gate-2.out
+- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/home/.specter-run/work/20261130T080638-88459/reports/gate-0.out
+- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/home/.specter-run/work/20261130T080638-88459/reports/gate-1.out
+- /var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.bhZiRTGeVH/home/.specter-run/work/20261130T080638-88459/reports/gate-2.out
