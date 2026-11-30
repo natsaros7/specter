@@ -821,11 +821,12 @@ def parse_review(text):
             continue  # the |---| separator
         if len(cells) != 6:
             raise Halt(1, f"the reviewer's verdict row has {len(cells)} cells, not 6: {line.strip()[:80]}", kind="review-shape")
-        if cells[0].lower() not in ("blocker", "advisory"):
+        cells[0] = cells[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
+        if cells[0] not in ("blocker", "advisory"):
             raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory", kind="review-shape")
         rows.append((line.strip(), cells))
-    row = lambda l: re.match(r"^[\s>*+-]*\|(.*)", l)  # a quote or list marker before the pipe does not hide a verdict row
-    every = [l for l in lines if row(l) and row(l).group(1).split("|")[0].replace("*", "").strip().lower() in ("blocker", "advisory")]
+    # a severity cell on any line, whatever precedes (list, quote, prose) or decorates it; every table row is one of these
+    every = [l for l in lines if re.search(r"\|[\W_]*(blocker|advisory)[\W_]*\|", l, re.I)]
     if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
         raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table", kind="review-shape")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
