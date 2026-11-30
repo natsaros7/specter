@@ -199,8 +199,10 @@ def piped(cmd):
     """True when a shell command has a pipe (| or |&, not ||) outside quotes; an unparsable one with any | counts."""
     if not isinstance(cmd, str) or "|" not in cmd:
         return False
+    lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+    lex.commenters = ""  # a # inside a word (--format=%H#%s) must not hide the rest of the line
     try:
-        return any(t in ("|", "|&") for t in shlex.shlex(cmd, posix=True, punctuation_chars=True))
+        return any(t in ("|", "|&") for t in lex)
     except ValueError:  # an unclosed quote: say piped rather than vouch for ok
         return True
 

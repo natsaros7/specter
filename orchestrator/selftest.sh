@@ -1135,10 +1135,10 @@ import specter_run, task
 d = tempfile.mkdtemp()
 use = lambda i, c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": i, "name": "Bash", "input": {"command": c}}]}})
 res = lambda i: json.dumps({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": i, "content": "", "is_error": False}]}})
-cmds = ["./mvnw -o -q test | tail -5", "grep \"a|b\" f", "a || b", "make 2>&1|tee log", "echo \x27x|y\x27", "a |& b", "echo \"unclosed | x"]
+cmds = ["./mvnw -o -q test | tail -5", "grep \"a|b\" f", "a || b", "make 2>&1|tee log", "echo \x27x|y\x27", "a |& b", "echo \"unclosed | x", "git log --format=%H#%s | head"]
 open(d + "/r.stdout", "w").write("\n".join(l for i, c in enumerate(cmds) for l in (use(str(i), c), res(str(i)))) + "\n")
 got = [b.get("piped", False) for b in task.read_stdout(d + "/r")[1]["bash"]]
-assert got == [True, False, False, True, False, True, True], got
+assert got == [True, False, False, True, False, True, True, True], got
 ') || fail "o11: piped commands in the tools event"
 rm -rf "$W"
 fi

@@ -54,7 +54,7 @@ Builder ran its test red, then green.
   stripped, 200 characters, at most 200 entries, `bash_dropped` counts the rest) with `ok` (null when no result came back,
   as on a timeout) and, on a failure, the `rc` from the CLI's `Exit code N` (a `denied` flag when the call was refused).
   `ok` is the Bash tool's success, not the inner command's exit status: `./mvnw test | tail` that fails reads ok, so a command
-  with a pipe outside quotes (`|`, `|&`; not `||`) also carries `piped: true`;
+  with a pipe outside quotes (`|`, `|&`; not `||`; `#` starts no comment) also carries `piped: true`;
   `denials` from the result's `permission_denials`; `stream_ok` says the final line was the CLI's result object. A stdout over
   32 MB skips the tool parsing (`truncated`, `counts` null) but still reads its last line. Tool calls need
   `--output-format stream-json --verbose` (the example configs use it); with `json` only the denials are there.
