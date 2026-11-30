@@ -1,0 +1,43 @@
+# Selftest summary (#103)
+
+Feature branch head 441eb68. G6 = sh orchestrator/selftest.sh (fake docker, no real agents).
+
+$ sh tests/gates.sh --docker        # G1-G4 and G6 inside python:3.12 (dash), at 441eb68
+G1 rc=0
+G2 rc=0
+G3 rc=0
+G4 rc=0
+o1. config, journal, stop file
+o2. plan: preconditions and ready set
+o3. runners: env, timeout, process groups
+o4. task: worktree, pass list, generator rounds, gates
+o5. task: tier, review, readiness, PR text, push
+o6. container runtime: docker prefix, token, kill
+o7. gates: guarded scripts, host allowlist, clean export, no planted files or symlinks
+o8. board: run graph, fix loop, panel, hash selection, escaping, refresh only while live, demo, queue
+G6 rc=0
+exit code: 0
+
+$ sh orchestrator/selftest.sh        # full, on the macOS host (bash POSIX /bin/sh)
+# run on the 441eb68 tree minus one o7 assertion line that only differs when the selftest runs as root
+o1. config, journal, stop file
+o2. plan: preconditions and ready set
+o3. runners: env, timeout, process groups
+o4. task: worktree, pass list, generator rounds, gates
+o5. task: tier, review, readiness, PR text, push
+o6. container runtime: docker prefix, token, kill
+o7. gates: guarded scripts, host allowlist, clean export, no planted files or symlinks
+o8. board: run graph, fix loop, panel, hash selection, escaping, refresh only while live, demo, queue
+orchestrator selftest: OK
+exit code: 0
+
+$ ORCH_SELFTEST_ONLY=o7 sh orchestrator/selftest.sh   # on the macOS host, at 441eb68
+o7. gates: guarded scripts, host allowlist, clean export, no planted files or symlinks
+orchestrator selftest: OK
+exit code: 0
+
+$ sh tests/acme-build.sh --docker   # G5, at 4301d22+ (acme unchanged since)
+exit code: 0
+G5 OK: acme-shop verify (JDK 21, docker)
+
+What o6 and o7 cover: o6 asserts the exact docker argv of every agent box and of the gate container, the token passed by name only, kill by name and confirm on timeout, SIGTERM and a lingering box. o7 covers guarded gate scripts, the host-mode allowlist (13 refused shapes), the container docker-row refusal, the json, link, commit-link, nested and xonly plants in both runtimes, a forged second Gates block, and that the export holds only tracked files.

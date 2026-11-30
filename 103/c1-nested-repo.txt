@@ -1,0 +1,106 @@
+# C1: a planted nested repo runs its clean filter on the host (#103)
+
+Before: 4688397 (round 2). After: 441eb68 (walk halts on any nested .git before git add; 160000 halt; SAFE
+diff.ignoreSubmodules=all). The plant: `git init sub`, `.gitattributes` f filter=x, `filter.x.clean` writes
+$HOME/nested-ran, commit, touch f.
+
+Driver: plants.sh (below the transcripts) runs the real Foreman, `specter_run.py task f 1`, of the named commit on a fresh fixture repo,
+with fake agents (orchestrator/fakes/plant.sh as the generator) and, for runtime container, the selftest's fake docker
+(records argv, runs the command locally). No real agent, no token.
+
+## BEFORE (4688397)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 4688397, runtime host, plant nested
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: the nested repo's clean filter RAN on the host ($HOME/nested-ran exists)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 4688397, runtime container, plant nested
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: the nested repo's clean filter RAN on the host ($HOME/nested-ran exists)
+
+## AFTER (441eb68)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 441eb68, runtime host, plant nested
+exit code: 1
+escalated: nested repository planted in the task worktree: sub/.git
+evidence kept in <tmp> (escalation.md)
+- reason: nested repository planted in the task worktree: sub/.git
+RESULT: the nested repo's filter never ran (no $HOME/nested-ran)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 441eb68, runtime container, plant nested
+exit code: 1
+escalated: nested repository planted in the task worktree: sub/.git
+evidence kept in <tmp> (escalation.md)
+- reason: nested repository planted in the task worktree: sub/.git
+RESULT: the nested repo's filter never ran (no $HOME/nested-ran)
+
+## AFTER: the reviewer's rr3/c1.sh variants against 441eb68
+
+c1.sh plants each variant, then runs the Foreman's sequence through the real task.py/specter_run.py code (post-dispatch
+status, nested_repos walk, add -A, commit, clean, status, round-2 add). `marker` counts filter runs; 0 everywhere.
+symdir, bare and zwj are not nested repos to git (a symlink is added as a link, a bare repo has no worktree, a
+zero-width .git is an ordinary name); xonly and xonlyd halt on the unreadable directory.
+
+$ sh c1.sh dir
+after post-dispatch status: 0
+HALT nested: ['sub/.git'] marker: 0
+$ sh c1.sh upper
+after post-dispatch status: 0
+HALT nested: ['sub/.GIT'] marker: 0
+$ sh c1.sh gitfile
+after post-dispatch status: 0
+HALT nested: ['sub/.git'] marker: 0
+$ sh c1.sh ignored
+after post-dispatch status: 0
+HALT nested: ['ign/sub/.git'] marker: 0
+$ sh c1.sh symdir
+after post-dispatch status: 0
+walk found nothing
+add rc 0  | marker 0
+after commit: 0
+after clean: 0
+after status: 0
+after round-2 add: 0
+$ sh c1.sh symgit
+after post-dispatch status: 0
+HALT nested: ['sub/.git'] marker: 0
+$ sh c1.sh bare
+after post-dispatch status: 0
+walk found nothing
+add rc 0  | marker 0
+after commit: 0
+after clean: 0
+after status: 0
+after round-2 add: 0
+$ sh c1.sh xonly
+after post-dispatch status: 0
+Traceback (most recent call last):
+  File "<frozen os>", line 369, in walk
+PermissionError: [Errno 13] Permission denied: '<rr3>/v-xonly/task/d/sub'
+Traceback (most recent call last):
+    for dirpath, dirs, files in os.walk(self.task_wt, onerror=unreadable):
+  File "<frozen os>", line 372, in walk
+  File "<worktree>/orchestrator/task.py", line 307, in unreadable
+    raise Halt(1, f"task worktree has an unreadable directory: {os.path.relpath(e.filename, self.task_wt)}")
+task.Halt: task worktree has an unreadable directory: d/sub
+$ sh c1.sh xonlyd
+after post-dispatch status: 0
+Traceback (most recent call last):
+  File "<frozen os>", line 369, in walk
+PermissionError: [Errno 13] Permission denied: '<rr3>/v-xonlyd/task/d'
+Traceback (most recent call last):
+    for dirpath, dirs, files in os.walk(self.task_wt, onerror=unreadable):
+  File "<frozen os>", line 372, in walk
+  File "<worktree>/orchestrator/task.py", line 307, in unreadable
+    raise Halt(1, f"task worktree has an unreadable directory: {os.path.relpath(e.filename, self.task_wt)}")
+task.Halt: task worktree has an unreadable directory: d
+$ sh c1.sh zwj
+after post-dispatch status: 0
+walk found nothing
+fatal: adding files failed | marker 0
+after commit: 0
+after clean: 0
+after status: 0
+after round-2 add: 0

@@ -1,0 +1,108 @@
+# N1: planted ignored json.py and target/ symlink (#103)
+
+Before: 5a7807a (round 1, gates ran on the host in the task worktree). After: 441eb68 (gate container on a clean
+export, git clean -ffdx after each commit, symlink halt).
+
+Driver: plants.sh (below the transcripts) runs the real Foreman, `specter_run.py task f 1`, of the named commit on a fresh fixture repo,
+with fake agents (orchestrator/fakes/plant.sh as the generator) and, for runtime container, the selftest's fake docker
+(records argv, runs the command locally). No real agent, no token.
+
+## BEFORE (5a7807a, runtime host)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 5a7807a, runtime host, plant json
+exit code: 1
+escalated: gates still red after 2 fix rounds
+evidence kept in <tmp> (escalation.md)
+- reason: gates still red after 2 fix rounds
+RESULT: the planted json.py RAN on the host ($HOME/planted-ran exists)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 5a7807a, runtime host, plant link
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: a gate wrote THROUGH the symlink: $HOME/victim is now '' (0 bytes)
+
+## AFTER (441eb68, runtime host)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 441eb68, runtime host, plant json
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: the planted json.py never ran (no $HOME/planted-ran)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 441eb68, runtime host, plant link
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: $HOME/victim unchanged ('orig')
+
+## AFTER (441eb68, runtime container)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 441eb68, runtime container, plant json
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: the planted json.py never ran (no $HOME/planted-ran)
+
+$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: 441eb68, runtime container, plant link
+exit code: 0
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>
+RESULT: $HOME/victim unchanged ('orig')
+
+## plants.sh
+
+```sh
+#!/bin/sh
+# Evidence driver: runs the real Foreman (specter_run.py task) of the orchestrator at $1 on a fixture whose generator plants
+#   json  an ignored json.py next to the kit's spec_lint.py (a .gitignore edit), Gates row python3 .specs/kit/scripts/spec_lint.py
+#   link  an ignored target/build.log symlink to $HOME/victim, Gates row `mkdir -p target && sh scripts/check.sh > target/build.log`
+#   nested  a nested repo sub/ whose own config has a clean filter that writes $HOME/nested-ran, Gates row sh scripts/check.sh
+# usage: plants.sh <orchestrator dir> <fakes dir> <host|container> <json|link|nested>
+set -u
+O=$1; F=$2; MODE=$3; P=$4; SPEC_KIT="$O/../kit"
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/home"; export HOME="$TMP/home" PYTHONDONTWRITEBYTECODE=1
+unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG
+S="$TMP/sb"; W="$HOME/.specter-run"
+mkdir -p "$S/.specs/kit" "$S/.specs/features/f" "$S/.specs/steering" "$S/scripts"
+cp -R "$SPEC_KIT/scripts" "$S/.specs/kit/scripts"; cp -R "$SPEC_KIT/roles" "$S/.specs/kit/roles"; rm -rf "$S/.specs/kit/scripts/__pycache__"
+printf '{}\n' > "$S/.specs/spec-kit.json"; printf '# Autonomy\n' > "$S/.specs/steering/autonomy.md"
+printf '# F-1 Feature\n\nStatus: In progress\n\n## Requirements\n\n- [REQ-F-01] it works\n' > "$S/.specs/features/f/requirements.md"
+printf '# F-1 Feature — Design\n\n## Approach ([REQ-F-01])\n\n' > "$S/.specs/features/f/design.md"
+printf '# F-1 — Tasks\n\n- [ ] 1 do it — [REQ-F-01]\n' > "$S/.specs/features/f/tasks.md"
+case $P in
+  json) row='python3 .specs/kit/scripts/spec_lint.py --specs .specs && sh scripts/check.sh' ;;
+  link) row='mkdir -p target && sh scripts/check.sh > target/build.log 2>&1' ;;
+  nested) row='sh scripts/check.sh' ;;
+esac
+printf '# Rules\n\n## Gates\n\n| # | Gate | Command |\n|---|---|---|\n| 1 | check | `%s` |\n' "$row" > "$S/.specs/steering/spec-rules.md"
+printf 'test -f edited.txt\n' > "$S/scripts/check.sh"; printf '__pycache__/\n' > "$S/.gitignore"
+git -C "$S" init -q; git -C "$S" add -A; git -C "$S" -c user.name=t -c user.email=t@t commit -qm fixture
+echo orig > "$HOME/victim"
+C="$TMP/config.json"
+python3 - "$C" "$F" "$MODE" "$P" <<'PY'
+import json, sys
+c, f, mode, p = sys.argv[1:]
+r = lambda cmd, m: {"cmd": cmd, "model": m, "report": "file"}
+cfg = {"runtime": mode, "timeout_s": 2700, "runners": {"planner": r(["sh", f + "/edit.sh"], "claude-opus-5-5"),
+       "generator": r(["/bin/sh", f + "/plant.sh", p], "claude-sonnet-5-5"), "reviewer": r(["/bin/sh", f + "/rv.sh", "clean"], "claude-opus-5-5")}}
+if mode == "container":
+    cfg["container_allowed"] = "2026-11-29 evidence"
+json.dump(cfg, open(c, "w"))
+PY
+if [ "$MODE" = container ]; then  # the selftest's fake docker: records argv, runs what follows the image locally
+  mkdir -p "$TMP/bin"; { echo '#!/bin/sh'; cat <<'SH'; } > "$TMP/bin/docker"; chmod +x "$TMP/bin/docker"
+case $1 in kill) exit 0;; container) echo "Error: No such container" >&2; exit 1;; run) ;; *) exit 0;; esac
+while [ $# -gt 0 ] && [ "$1" != "specter-box:0.1" ]; do shift; done; shift
+[ "$1" != timeout ] || shift 4
+exec "$@"
+SH
+  PATH="$TMP/bin:$PATH"; export PATH CLAUDE_CODE_OAUTH_TOKEN=evidence-token
+fi
+echo "\$ specter_run.py task f 1 --sandbox <fixture>   # orchestrator: $(git -C "$O" rev-parse --short HEAD), runtime $MODE, plant $P"
+rc=0; out=$(cd "$S" && python3 "$O/specter_run.py" --config "$C" task f 1 --sandbox "$S" 2>&1) || rc=$?
+echo "exit code: $rc"
+printf '%s\n' "$out" | head -n 2
+grep -h -- "- reason:" "$W"/work/*/escalation.md 2>/dev/null
+case $P in
+  json) [ -e "$HOME/planted-ran" ] && echo "RESULT: the planted json.py RAN on the host (\$HOME/planted-ran exists)" || echo "RESULT: the planted json.py never ran (no \$HOME/planted-ran)" ;;
+  nested) [ -e "$HOME/nested-ran" ] && echo "RESULT: the nested repo's clean filter RAN on the host (\$HOME/nested-ran exists)" || echo "RESULT: the nested repo's filter never ran (no \$HOME/nested-ran)" ;;
+  link) v=$(cat "$HOME/victim"); [ "$v" = orig ] && echo "RESULT: \$HOME/victim unchanged ('orig')" || echo "RESULT: a gate wrote THROUGH the symlink: \$HOME/victim is now '$v' ($(wc -c < "$HOME/victim" | tr -d ' ') bytes)" ;;
+esac
+```
