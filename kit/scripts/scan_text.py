@@ -8,8 +8,10 @@ sequence never reaches a terminal or an agent. At most 50 hits per file are prin
 
 Classes: agent-directed phrase (matched on NFKC-normalised text, so fullwidth and math letters count), escape (ESC
 and C1 controls, also as a raw 8-bit byte), zero-width and other invisible characters, bidi controls, Unicode tag
-characters, HTML comment. The allow-list file holds one literal string per line (UTF-8); a hit that lies fully inside
-an occurrence of an allowed string is dropped, nothing else. The kit ships no allow-list.
+characters, HTML comment. The allow-list file holds one entry per line (UTF-8): a literal string, or "re:" and a
+case-insensitive regex for a known text's paraphrases; a literal under 40 characters exits 2. A hit that lies fully
+inside an occurrence or a match of an entry is dropped, nothing else, and a regex entry drops phrase hits only. The kit
+ships no allow-list; a project keeps it in .specs/steering/scan-allow.txt.
 
 shortcut: a tripwire, not a classifier. Passes: synonyms, homoglyphs (Cyrillic, Greek), letter-split text, phrases
 split by "/", image alt text, link titles, Markdown "[//]: #" comments. A dotted package name that contains the
@@ -23,6 +25,7 @@ import sys
 import unicodedata
 
 MAX_HITS_PER_FILE = 50
+ALLOW_MIN = 40  # a shorter literal could hide a phrase it is part of from G3b, which strips literals (#154)
 
 # Words are separated by any run except letters, digits and "/", so path segments (/home/u/agents/ai) never join into
 # a phrase; invisible characters and newlines separate words too. Ported from examples/acme-shop/scripts/scan-agent-text.sh.
@@ -66,7 +69,9 @@ def escape(text, limit=60):
 
 
 def occurrences(text, needle):
-    """(start, end) of every occurrence of needle in text."""
+    """(start, end) of every occurrence of needle (a string) or match of it (a compiled regex) in text."""
+    if isinstance(needle, re.Pattern):
+        return [m.span() for m in needle.finditer(text)]
     spans, start = [], text.find(needle)
     while start != -1:
         spans.append((start, start + len(needle)))
@@ -75,33 +80,63 @@ def occurrences(text, needle):
 
 
 def find_hits(text, classes, allowed):
-    """(line, class, excerpt) per match, skipping matches that lie fully inside an allowed occurrence."""
+    """(line, class, excerpt, last line) per match, skipping matches that lie fully inside an allowed occurrence."""
     spans = sorted(span for entry in allowed for span in occurrences(text, entry))
     starts = [start for start, _ in spans]
     furthest_end = []  # furthest_end[i]: the largest end among spans[:i + 1], so one lookup answers "is it inside"
     for _, end in spans:
         furthest_end.append(max(end, furthest_end[-1] if furthest_end else 0))
     newlines = [m.start() for m in re.finditer("\n", text)]
+    line = lambda at: bisect.bisect_left(newlines, at) + 1
     hits = []
     for name, pattern in classes:
         for match in pattern.finditer(text):
             last_start = bisect.bisect_right(starts, match.start()) - 1
             if last_start >= 0 and match.end() <= furthest_end[last_start]:
                 continue
-            hits.append((bisect.bisect_left(newlines, match.start()) + 1, name, escape(match.group())))
+            hits.append((line(match.start()), name, escape(match.group()), line(match.end() - 1)))
     return hits
 
 
 def scan(text, allowed):
     # NFKC never adds or removes "\n", so line numbers agree between the two texts.
     normalised = unicodedata.normalize("NFKC", text)
-    allowed_nfkc = [unicodedata.normalize("NFKC", entry) for entry in allowed]
-    return sorted(find_hits(text, CLASSES, allowed) + find_hits(normalised, (PHRASE_CLASS,), allowed_nfkc))
+    literals = [entry for entry in allowed if isinstance(entry, str)]  # a regex is for phrasing: it never clears a raw-text class
+    return sorted(find_hits(text, CLASSES, literals) + find_hits(normalised, (PHRASE_CLASS,), nfkc_entries(allowed)))
+
+
+def nfkc_entries(allowed):
+    """The allow-list as the phrase pass matches it: literals NFKC-normalised, regexes as they are."""
+    return [entry if isinstance(entry, re.Pattern) else unicodedata.normalize("NFKC", entry) for entry in allowed]
+
+
+def redact(text, allowed, token):
+    """NFKC text with each occurrence or match of an allow-list entry replaced by token, its newlines kept so line numbers agree."""
+    normalised = unicodedata.normalize("NFKC", text)
+    out, at = [], 0
+    for start, end in sorted(span for entry in nfkc_entries(allowed) for span in occurrences(normalised, entry)):
+        if end <= at or start == end:  # inside the last one, or an empty regex match
+            continue
+        if start >= at:
+            out += [normalised[at:start], token]
+        out.append("\n" * normalised.count("\n", max(start, at), end))
+        at = end
+    return "".join(out) + normalised[at:]
+
+
+def parse_allow(text):
+    """Allow-list entries from its text: strings, and compiled regexes for "re:" lines; re.error on a bad regex, ValueError
+    on a literal shorter than ALLOW_MIN characters."""
+    entries = [re.compile(line[3:], re.I) if line.startswith("re:") else line for line in text.splitlines() if line]
+    for entry in entries:
+        if isinstance(entry, str) and len(entry) < ALLOW_MIN:
+            raise ValueError(f"literal shorter than {ALLOW_MIN} characters: {escape(entry)}")
+    return entries
 
 
 def read_allow_list(path):
     with open(path, encoding="utf-8") as handle:
-        return [line for line in handle.read().splitlines() if line]
+        return parse_allow(handle.read())
 
 
 def die(message):
@@ -135,7 +170,7 @@ def main(args):
         return die(str(error))
     try:
         allowed = read_allow_list(allow_path) if allow_path else []
-    except (OSError, UnicodeDecodeError) as error:
+    except (OSError, UnicodeDecodeError, re.error, ValueError) as error:  # UnicodeDecodeError is a ValueError; listed for the reader
         return die(f"cannot read the allow-list: {escape(str(error), 200)}")
     texts = []
     for name in files:
@@ -152,7 +187,7 @@ def main(args):
     status = 0
     for name, text in texts:
         hits = scan(text, allowed)
-        for line, cls, excerpt in hits[:MAX_HITS_PER_FILE]:
+        for line, cls, excerpt, _ in hits[:MAX_HITS_PER_FILE]:
             print(f"{escape(name, 500)}:{line}: {cls}: {excerpt}")
         if len(hits) > MAX_HITS_PER_FILE:
             print(f"{escape(name, 500)}: ... {len(hits) - MAX_HITS_PER_FILE} more")

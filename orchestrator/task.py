@@ -43,6 +43,9 @@ REPORT_MAX = 1_000_000
 # a runner's stdout: whole file, one line, Bash entries and denials kept per dispatch; and each kept evidence file
 STREAM_MAX, LINE_MAX, BASH_MAX, KEEP_MAX = 32_000_000, 1_000_000, 200, 2_000_000
 NAMES_MAX = 64  # tool names counted by name; the rest go under "other"
+MASK = "[withheld: scan_text flagged this line]"
+MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it
+KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of text the base allow-list clears
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -603,6 +606,39 @@ class TaskRun:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
 
+    def screened(self, name):
+        """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
+        one-line note past MASK_MAX of them, and every text the allow-list clears replaced by KNOWN, so an allowed match never
+        reaches the reviewer in the worker's words. Fails open when the scanner is missing, as board_queue.flagged() does.
+        Masking removes flagged phrases only: against an instruction no phrase matches, the reviewer treats the report as
+        data and the Foreman parses its verdict."""
+        from board_queue import scanner
+        scan, rel = scanner(), ".specs/steering/scan-allow.txt"
+        if scan is None:
+            return self.last_report
+        r = _git(self.sandbox, "show", f"{self.base}:{rel}")  # a non-UTF-8 file raises in _git: an "internal error" halt, fails closed
+        try:
+            allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
+        except re.error as e:
+            raise Halt(1, f"{rel} at base has a bad re: line: {e}", kind="decision")
+        except ValueError as e:  # a literal under scan_text.ALLOW_MIN characters
+            raise Halt(1, f"{rel} at base: {e}", kind="decision")
+        bad = {n for first, _, _, last in scan.scan(self.last_report, allowed) for n in range(first, last + 1)}
+        # redact() keeps every "\n", and the text is NFKC as the phrase pass reads it; split on "\n" only: scan_text numbers lines
+        # by "\n", splitlines() would also split on \r, \x85 and U+2028
+        lines = scan.redact(self.last_report, allowed, KNOWN).split("\n")
+        out = [MASK if i in bad else line for i, line in enumerate(lines, 1)]
+        # the reviewer reads the delivered (NFKC) text, which the checks above never saw as such: a fullwidth "<!--" arrives as a
+        # real one. Scan it as delivered, with no allow-list, and mask what it flags too
+        late = {n for first, _, _, last in scan.scan("\n".join(out), []) for n in range(first, last + 1)}
+        hit = bad | late  # one decision, one journal event, so report_table.py counts each review once
+        if len(hit) > MASK_MAX:
+            self.journal.write("withheld", file=name, lines=len(hit), reason="scan_text.py flags the implementer's report")
+            return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
+        if hit:
+            self.journal.write("masked", file=name, lines=len(hit))
+        return "\n".join(MASK if i in hit else line for i, line in enumerate(out, 1))
+
     def review(self):
         """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""
         self.tier()
@@ -617,11 +653,7 @@ class TaskRun:
         patch = self.inputs / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
-        from board_queue import flagged  # the kit's scan_text.py, as escalation.proposal() uses it
-        withheld = flagged(self.last_report)
-        genreport.write_text("Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n" if withheld else self.last_report)
-        if withheld:
-            self.journal.write("withheld", file=genreport.name, reason="scan_text.py flags the implementer's report")
+        genreport.write_text(self.screened(genreport.name))
         text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
                              genreport=str(genreport), author=ROUNDS[self.round][0], passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
@@ -654,6 +686,7 @@ class TaskRun:
         gates = list(re.finditer(r"^### Gates\n", self.outputs[-1].read_text(), re.M))
         if not gates:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
+        gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
                   f"- rules: {self.base}\n- rounds: {self.round}"]
@@ -662,7 +695,7 @@ class TaskRun:
         review += [HEADER, "|---|---|---|---|---|---|", *self.rows]
         blocks = ["### Behaviour\n" + (behaviour or "- Visible change: unknown"),
                   sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base",
-                  self.outputs[-1].read_text()[gates[-1].start():].strip(), self.tier_text, "\n".join(review)]
+                  gate_block, self.tier_text, "\n".join(review)]
         self.runs.mkdir(parents=True, exist_ok=True)
         pr.write_text("\n\n".join(blocks) + "\n")
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
@@ -739,6 +772,14 @@ class TaskRun:
             if self.round == len(ROUNDS) - 1:
                 raise Halt(1, f"{why} after {self.round} fix rounds", kind="gates" if why == "gates still red" else "review")
             self.round += 1  # the shared counter: gate failures and review blockers both spend a fix round
+
+
+def gates_text(block):
+    """The ### Gates block for pr.md: a passing row's quoted last line that kit/scripts/scan_text.py flags reads
+    <agent-directed text withheld>. No allow-list: PR text reaches review bots, and an allowed clause still addresses an agent."""
+    from board_queue import flagged
+    quoted = lambda m: m.group(1) + ("<agent-directed text withheld>" if flagged(m.group(2)) else m.group(2)) + ")"
+    return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
 
 
 def parse_review(text):
