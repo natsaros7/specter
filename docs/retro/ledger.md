@@ -112,7 +112,7 @@ Five agents, one lens each, reviewed the sprint without seeing each other's outp
 | Tracking and resume accuracy: one `track` command, stale blockers, stale Resume blocks | foreman, maintainer, architect | #127, widened |
 | A Foreman threat model; reviews say whether a fix closes the class or only the instance | architect, inspector | #136 |
 | Provenance: the reviewed SHA and the gate SHA match the merged head | inspector | #137, working rule 6 |
-| Approval load: about 8 merge instructions in one evening, and a 9 h idle wait for a merge | maintainer, foreman | proposed to the maintainer: a standing merge rule for orchestrator PRs with a clean deep-tier review |
+| Approval load: about 8 merge instructions in one evening, and a 9 h idle wait for a merge | maintainer, foreman | **decided 2026-11-30:** the controller merges orchestrator and board PRs when the gates are green at the head, a deep-tier review is clean at the head SHA, and the Evidence block checks out. The trust layer, kit scripts, rules, releases and settings stay with the maintainer |
 | Code health: split the selftest, report every failure, one hostile-input helper, spec stubs | builder, architect | parked into #110 |
 | A definition of done for what the maintainer sees | maintainer | working rules 7 and 8 |
 
