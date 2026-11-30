@@ -88,12 +88,18 @@ check("1 read_stdout never raises, returns its schema", stdout_lines, p1)
 
 
 # 2: install's reversible edits, byte for byte
+CTX = install.Ctx(None, [])
+
+
 def gen2(r):
-    pool = ["\r\n", "\n", "a", "b c", " ", "# specter", "<!-- specter:begin", "specter:end -->", "x\r", "\r",
-            install.BEGIN, install.END, install.BEGIN + " stray"]
+    plain = ["\r\n", "\n", "a", "b c", " ", "# specter", "<!-- specter:begin", "specter:end -->", "x\r", "\r", "\n", "a", "b c", " ", "\r\n", "z"]
+    pool = plain + [install.BEGIN, install.END, install.BEGIN + " stray"]
     if r.random() < .3:  # an empty file or no file is a case of its own
         return r.choice([None, ""]), text(r, ["a", "b c", " ", "\n"], 6) or "body", "*.log"  # a body never holds the markers
-    return text(r, pool, 12), text(r, ["b", " ", "\n", "z"], 6) or "body", r.choice(["*.log", ".specs/kit.bak-*", "out/"])
+    x = text(r, pool if r.random() < .3 else plain, 12)
+    if r.random() < .3:  # one well-formed block among the user's text
+        x = text(r, plain, 5) + install.BEGIN + text(r, plain, 4) + install.END + text(r, plain, 5)
+    return x, text(r, ["b", " ", "\n", "z"], 6) or "body", r.choice(["*.log", ".specs/kit.bak-*", "out/"])
 
 
 def p2(case):
@@ -103,9 +109,9 @@ def p2(case):
     stray = x is not None and not held and (install.BEGIN in x or install.END in x)  # RED today, #208: a lone marker in the user's text; drop_block eats from it
     lone_cr = bool(x) and x.endswith("\r") and not x.endswith("\r\n")  # RED today, #206: drop_block's separator eats a final lone CR; block leg only
     # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the two red shapes above
-    legs = [("block", lambda: install.put_block(p, body), lambda: install.drop_block(p), held or stray or lone_cr),
+    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), held or stray or lone_cr),
             # line leg: skip x that already has the line (ensure_line leaves it alone)
-            ("line", lambda: install.ensure_line(p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
+            ("line", lambda: install.ensure_line(CTX, p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
     for name, add, drop, skip in legs:
         if skip:
             continue
@@ -116,6 +122,18 @@ def p2(case):
         drop()
         got = p.read_bytes().decode() if p.exists() else None
         assert got == x, f"{name} leg: {x!r} -> {got!r}"
+    if held and not lone_cr and x.count(install.BEGIN) == x.count(install.END) == 1:  # put replaces, drop removes, either way
+        rd = lambda: p.read_bytes().decode() if p.exists() else None
+        p.write_bytes(x.encode())
+        install.drop_block(p)
+        want = rd()
+        p.write_bytes(x.encode())
+        install.put_block(CTX, p, body)
+        once = rd()
+        install.put_block(CTX, p, body)
+        assert rd() == once, f"put_block not idempotent on {x!r}"
+        install.drop_block(p)
+        assert rd() == want, f"drop(put(x)) != drop(x): {x!r}"
 
 
 check("2 drop_block(put_block(x)) == x, drop_line(ensure_line(x)) == x", gen2, p2)
@@ -123,15 +141,19 @@ check("2 drop_block(put_block(x)) == x, drop_line(ensure_line(x)) == x", gen2, p
 
 # 3: gatebox.rows mirrors gates.gate_rows
 def gen3(r):
-    cell = lambda: r.choice(["`make test`", "`a \\| b`", "`x`", "none", "``", "`a` `b`", "-", "`" + text(r, ALPHA, 6) + "`", text(r, ALPHA, 8)])
+    good = lambda: r.choice(["`make test`", "`a \\| b`", "`x`", "`" + text(r, [c for c in ALPHA if c not in ("`", "\r", "\n", "\r\n")], 6) + "x`"])  # exactly one code span
+    bad = lambda: r.choice(["none", "``", "`a` `b`", "-", "", "`<!--`  `x`"])
+    cell = lambda: good() if r.random() < .8 else bad()
     valid = r.random() < .7  # most cases carry a real header and separator, so the two readers are compared
     head = r.choice([["#", "Gate", "Command"], ["Gate", "Command"], ["Command", "Gate"], ["GATE", "COMMAND", "Notes"]] if valid else
                     [["Gate", "Cmd"], ["#", "Gate", "Command"], ["Name", "Run"], ["Gate", "Command"]])
     sep = "|" + "---|" * len(head) if valid else r.choice(["|---|---|", "| - | : |", "|"])
-    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep]
-    rows += ["|" + "|".join(" " + cell() + " " for _ in head) + "|" for _ in range(r.randrange(4))]
-    out = [r.choice(["", "intro", "|"]) for _ in range(r.randrange(2))] + rows + [r.choice(["", "tail", "| other | row |"]) for _ in range(r.randrange(2))]
+    row = lambda: "|" + "|".join(" " + (cell() if h.lower() == "command" else "lbl") + " " for h in head) + "|"
+    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep] + [row() for _ in range(r.randrange(4))]
+    second = ["", "| Gate | Command |", "|---|---|", "| two | `second table` |"]  # a later table is not the first: both readers stop at the blank line
+    out = [r.choice(["", "intro"]) for _ in range(r.randrange(2))] + rows + r.choice([[], [], ["tail"], second])
     return "\n".join(out) + r.choice(["", "\n"])
+
 
 
 COMPARED = [0]
@@ -148,6 +170,9 @@ def p3(t):
 
 
 check("3 gatebox.rows == commands of gates.gate_rows", gen3, p3)
+if COMPARED[0] < 100:  # a property that mostly skips proves nothing
+    print(f"FAIL 3: PROP_SEED={SEED}: only {COMPARED[0]} of 300 cases compared the two readers")
+    failed.append("3 compared")
 
 
 # 4: the orchestrator's task grammar and Status regex agree with spec_lint's
@@ -165,7 +190,7 @@ def gen4(r):
 
 def p4(t):
     mine = specter_run.task_items(t)
-    numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))  # the orchestrator's grammar: a number after the box
+    numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))  # the orchestrator's TASK regex, copied on purpose: spec_lint has no number grammar
                 for line, block in spec_lint.task_blocks(t) for m in [re.match(r"^\s*- \[([ xX])\] (\d+)\b", line)] if m]
     assert mine == numbered, (mine, numbered)
 
@@ -271,7 +296,7 @@ def gen6(r):
     row = lambda s, k=6: "| " + " | ".join([s] + [text(r, "ab -", 4) for _ in range(k - 1)]) + " |"
     sev = lambda: r.choice(["blocker", "advisory", "Blocker", "ADVISORY"])
     hostile = [task.HEADER, row("blocker"), row("blocker", 5), row("other"), "> " + row("blocker"), "- " + row("advisory"), "1. " + row("blocker"),
-               row("_blocker_"), row("`blocker`"), row("**blocker**"), "", "```", "text", "| Blocker | a \\| b | c | d | e | f |", "- complexity: low"]
+               row("_blocker_"), row("`blocker`"), row("**blocker**"), "", "```", "text", "| Blocker | a \\| b | c | d | e | f |", "- complexity: low", "| x " + row("blocker", 5)]
     if r.random() < .3:  # raw soup
         return "\n".join(r.choice(hostile + ["|---|---|---|---|---|---|"]) for _ in range(r.randrange(1, 9)))
     lines = [task.HEADER, "|---|---|---|---|---|---|"] + [row(sev()) for _ in range(r.randrange(0, 4))]
@@ -287,9 +312,9 @@ def p6(t):
         return
     kept = [l for l, _ in rows]
     # looser than parse_review's own test: any line with a severity word between pipes is a verdict row, kept or the report is refused
-    lost = [l.strip() for l in t.splitlines() if re.search(r"\|\W*(blocker|advisory)\W*\|", l, re.I) and l.strip() not in kept
+    lost = [l.strip() for l in t.splitlines() if re.search(r"\|[\W_]*(blocker|advisory)[\W_]*\|", l, re.I) and l.strip() not in kept
             # RED today, #209: a severity wrapped (`blocker`, _blocker_) or behind "1. " is dropped, not refused; only a plain first cell is held to it
-            and re.match(r"^[\s>*+-]*\|[\s*]*(blocker|advisory)[\s*]*\|", l, re.I)]
+            and not re.search(r"^\s*\d+[.)]\s*\||\|\s*[`_]+(blocker|advisory)[`_]+\s*\||^\s*\|(?!\s*\*{0,2}(blocker|advisory))[^|]*\|\s*(blocker|advisory)\s*\|", l, re.I)]
     assert not lost, f"parse_review returned without verdict rows {lost}"
 
 
@@ -332,10 +357,7 @@ def p9(case):
     m = spec_lint.CITE.search(f"`{p}#L{a}-L{a + 3}`")
     assert m and spec_lint.parse_ranges(m.group(3), m.group(4), m.group(5)) == [(a, a + 3)], m
     m = spec_lint.CITE.search(f"`{p}#{sym}`")
-    if p.endswith((".md", ".html")):
-        assert m is None, f"a link anchor {p}#{sym} is a citation"
-    else:
-        assert m and m.group(6) == sym, m
+    assert m and m.group(6) == sym, m  # a .md or .html anchor matches too: cites() skips it by spec_lint.ANCHORED, not the regex
     assert not spec_lint.CITE.search(f"`word:{a}` `no ext {a}.` `{sym}#{a}` `{alias}{p} {ranges}`"), "a never-matching shape matched"
 
 
