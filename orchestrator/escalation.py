@@ -24,7 +24,7 @@ KINDS = {
     "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis", None),
 }
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
-SPEC_GATE = re.compile(r"cit(e|ation)|spec[ -]?lint", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
+SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
 PROPOSAL_LINES = 30
 UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u200b-\u200f\u2060-\u2064\ufeff]")  # C0 and C1 controls (newline too), bidi overrides, zero-width characters
 
@@ -50,7 +50,7 @@ def action(kind, out_text=""):
     spec = spec_red(out_text) if kind == "gates" else None
     if spec:
         text = (f"edit the spec, not the code: the last red gate ({spec[0]}) is a spec check, and the agents cannot edit the spec "
-                f"(guarded). Fix this line, then commit it in the sandbox: {spec[1]}")
+                f"(guarded). Fix this line, then commit it in the sandbox: `{spec[1].replace('`', "'")}`")
     return category, text[0].upper() + text[1:] + "."
 
 
@@ -71,12 +71,13 @@ def evidence(out_text):
 
 
 def spec_red(out_text):
-    """(gate label, first FAIL line) when the last red gate is a spec-lint or citation check, else None."""
+    """(gate label, first FAIL line) when the last red gate is a spec-lint or citation check, else None. The label alone decides:
+    gates.py prints GATE FAILED after the command output, and output lines (worker-controlled) must not pick the advice."""
     lines = evidence(out_text) if out_text else []
     failed = [re.sub(r" \(exit \d+\)$", "", l.removeprefix("GATE FAILED: ")) for l in lines if l.startswith("GATE FAILED")]
-    if not (failed and SPEC_GATE.search(failed[-1])) and not any(l.startswith(("FAIL cite ", "spec-lint")) for l in lines):
+    if not (failed and SPEC_GATE.search(failed[-1])):
         return None
-    return (failed[-1] if failed else "spec lint"), next((l.strip() for l in lines if l.lstrip().startswith("FAIL ")), lines[-1])
+    return failed[-1], next((l.strip() for l in lines if l.lstrip().startswith("FAIL ")), lines[-1])
 
 
 def evidence_text(src):
@@ -117,11 +118,12 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
            f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(clean(reason, 300)), "",
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
     out += [f"Output: {ev[0]}", "", _fence("\n".join(evidence(ev[1])))] if ev else ["No command output for this reason; see the reports below."]
-    prop = proposal(report) if category == GATES else []
-    if prop != []:
+    if category == GATES:
+        prop = proposal(report)
         out += ["", "## Proposed fix (the agents' proposal, unverified)", "",
                 "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
-        out += [_fence("\n".join(prop))] if prop else ["Withheld: kit/scripts/scan_text.py flags it. Read it in the report with plain file tools."]
+        out += [_fence("\n".join(prop))] if prop else ["None given: the last report has no Proposed fix section."] if prop == [] \
+            else ["Withheld: kit/scripts/scan_text.py flags it. Read it in the report with plain file tools."]
     return "\n".join(out + [""] + tail + [""])
 
 

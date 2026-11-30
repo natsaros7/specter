@@ -14,11 +14,11 @@ the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare 
 else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
 dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. `escalation.md` reads
 top down: `## What happened` (category, round, dispatches, cost so far or "unknown", the reason), `## Do this` (one fixed next action
-and what a rerun does; gates red after the cap whose last red gate is a spec-lint or citation check, by its row name or a
-`spec-lint` / `FAIL cite` line, say "edit the spec" and quote its first FAIL line), `## Evidence` (the first error lines of
+and what a rerun does; gates red after the cap whose last red gate is a spec-lint or citation check, by its row name in the `GATE FAILED` line only (output lines never
+pick the advice), say "edit the spec" and quote its first FAIL line as inline code), `## Evidence` (the first error lines of
 the last gate output, for gate-related reasons), for gates red after the cap `## Proposed fix (the agents' proposal,
-unverified)` (that section of the last generator or planner report: 30 lines, fenced and stripped; withheld when
-`kit/scripts/scan_text.py` flags it), then the paths.
+unverified)` (that section of the last generator or planner report, which both prompts ask for: 30 lines, fenced and
+stripped; "None given" without one; withheld when `kit/scripts/scan_text.py` flags it), then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in `task.py` passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
