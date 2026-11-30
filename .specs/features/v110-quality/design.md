@@ -15,7 +15,7 @@ finding 13 in 20, the `run_group`/`child_env` convergence in 21, the selftest ru
 | **Move** | Code moves verbatim, names may go public, imports change. No observable behaviour changes ([REQ-V110-11]). A consolidation is a move only when a differential test shows the copies agree on every input the old callers accepted. | The controller, at the bar in #110: green gates at the head, a clean Opus review at the head, `provenance.py` PASS, property tests green ([REQ-V110-17]). Trust layer included. |
 | **Tests** | Adds or reorganises tests; product code unchanged. | The controller, at the same bar. |
 | **Behaviour (trust layer)** | Changes what the trust layer does: the Foreman's containment, gate running, review parsing, screening, push (`task.py`, `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
-| **Behaviour (other)** | Changes behaviour outside the trust layer. | The maintainer until O1 says otherwise. |
+| **Behaviour (other)** | Changes behaviour outside the trust layer. | The maintainer (D2 for task 4). |
 
 The audit marks its PR 1 "trust: no", but every change in it lands in `orchestrator/task.py` or the journal, and
 `task.py` is on its own trust-layer list. This design follows the list: task 2 goes to the maintainer.
@@ -25,7 +25,7 @@ The audit marks its PR 1 "trust: no", but every change in it lands in `orchestra
 | 1 | 0 | #159 symbol citations; convert citations into files this feature edits | Behaviour (trust) | maintainer |
 | 2 | 1 | Findings 1, 6, 7: `num` guard, bounded prompts, board slice and throttle | Behaviour (trust) | maintainer |
 | 3 | 2 | Findings 4, 5: `orchestrator/scan.py`, Foreman fails closed; one unsafe-character class | Behaviour (trust) | maintainer |
-| 4 | 3 | Finding 2: uninstall keeps edited files, the hook in MANIFEST, a backup dir with no MANIFEST; install globals into a context (19) | Behaviour (other) | maintainer until O1 says otherwise |
+| 4 | 3 | Finding 2: uninstall keeps edited files, the hook in MANIFEST, a backup dir with no MANIFEST; install globals into a context (19) | Behaviour (other) | maintainer (D2) |
 | 5 | 4 | Finding 11, checks 1, 2, 4: G1 over every shell file by `find`, AGENTS.md rows, `hygiene.py` | Behaviour (trust), Human-required for AGENTS.md | maintainer |
 | 6 | 5 | `tests/prop.py`, properties 1-7 and 9 on today's code | Tests | controller |
 | 7 | 6a | `tests/lib.sh`, `tests/sections/*.sh`; runner semantics unchanged | Move (tests) | controller |
@@ -408,13 +408,12 @@ runs it.
 
 | # | Decision | Answer |
 |---|---|---|
-| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22, with task 4 the maintainer's until O1 says otherwise), the controller 12. #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git, the spawn convergence and the gh-wrapper merge) became its own maintainer task |
+| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22, with task 4 the maintainer's by D2), the controller 12. #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git, the spawn convergence and the gh-wrapper merge) became its own maintainer task |
+| D2 | Who merges task 4, the uninstall fix (the maintainer, 2026-11-30, #169; was O1) | "O1 (a) I merge task 4": the maintainer. A wrong compare there loses user data. |
 
 ## Open decisions
 
-| # | Question | Options | Trade-offs | Recommended |
-|---|---|---|---|---|
-| O1 | Who merges task 4, the uninstall fix (behaviour outside the trust layer, not covered by D1; the maintainer until this is answered) | (a) the maintainer; (b) the controller, at D1's bar | (a) one more PR for the maintainer, but the fix is about deleting user files, and a wrong compare loses data. (b) faster, and the red-first section 6 pins it | **(a)** |
+None. O1 was answered as D2 (see Decisions).
 
 ## Traceability
 

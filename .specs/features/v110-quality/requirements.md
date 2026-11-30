@@ -1,6 +1,6 @@
 # v110 Whole-repo quality pass — Requirements
 
-Status: Proposed
+Status: In progress (approved by the maintainer 2026-11-30; O1 answered as D2)
 Tracker: #110 (related: #159 symbol citations). Branch `spec/v110-quality`. Size L: 23 PRs, most of them mechanical.
 Source: the phase A audit, [docs/reviews/2026-11-30-whole-repo-audit.md](../../../docs/reviews/2026-11-30-whole-repo-audit.md),
 read at `7b6c341` with every gate green.
@@ -76,9 +76,8 @@ real bugs fixed and checks that stop it growing back, so that slice 2 starts fro
 
 | # | Decision | Answer |
 |---|---|---|
-| D1 | Who merges what (the maintainer, 2026-11-30, #110) | The maintainer's words, "Mechanical moves: me; fixes: you", picked this option, which the controller (the "I") wrote: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". The maintainer merges 11 of the 23 tasks (task 4 included: maintainer until O1 says otherwise) and the controller the other 12. That is more than #110's "about 4" because the move PRs were kept pure: every piece of behaviour that sat inside a move (the timed git, the spawn convergence, the gh-wrapper merge, the selftest runner, the `Workspace` class, the parser merge) became its own maintainer task. |
-
-Open: O1 in [design.md](design.md#open-decisions).
+| D1 | Who merges what (the maintainer, 2026-11-30, #110) | The maintainer's words, "Mechanical moves: me; fixes: you", picked this option, which the controller (the "I") wrote: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". The maintainer merges 11 of the 23 tasks (task 4 included, by D2) and the controller the other 12. That is more than #110's "about 4" because the move PRs were kept pure: every piece of behaviour that sat inside a move (the timed git, the spawn convergence, the gh-wrapper merge, the selftest runner, the `Workspace` class, the parser merge) became its own maintainer task. |
+| D2 | Who merges task 4, the uninstall fix (the maintainer, 2026-11-30, #169) | "O1 (a) I merge task 4": the maintainer. |
 
 ## Requirements
 
@@ -153,4 +152,4 @@ the listed deltas off by approving this spec; a delta a differential test finds 
 
 ## Open decisions
 
-O1 (who merges the uninstall fix) is in [design.md](design.md#open-decisions).
+None. O1 was answered as D2.

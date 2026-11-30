@@ -14,10 +14,9 @@ Everything else is specter's own code and tests.
 
 - **Goal.** Fix the audit's verified bugs, split `task.py`, `specter_run.py`, `spec_lint.py`, `tiers.py` and both
   selftests along real seams with no other behaviour change, and add the checks that stop the growth (#110, #159).
-- **Branch.** `spec/v110-quality` (worktree `specter-wt-v110`). Spec only, not pushed. Status `Proposed`.
-- **Now.** The maintainer approves the spec and answers O1 (design.md). Then task 1.
-- **Merging.** The maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22; task 4 is the maintainer's until
-  O1 says otherwise); the controller merges the other 12 at D1's bar. design.md, "Kinds of PR", has the table.
+- **Branch.** Spec merged from `spec/v110-quality` (#169). Status `In progress`, approved 2026-11-30.
+- **Now.** Task 1 (#170). #76 is the live resume point; this block is the spec's starting state.
+- **Merging.** The maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22; task 4 by D2); the controller merges the other 12 at D1's bar. design.md, "Kinds of PR", has the table.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured), and G5 when it touches
   `examples/acme-shop/` outside `.specs/`. One section first: `SELFTEST_ONLY=<id> sh tests/selftest.sh`. The
   "proves it" gate below is the one the task's new or characterisation tests run in.
@@ -41,8 +40,7 @@ Everything else is specter's own code and tests.
 - [ ] 4 Record the pre-commit hook in `OWNED` and MANIFEST; make uninstall keep files that differ from their MANIFEST
   blob and list them under `Kept (edited)`, and with no MANIFEST move every recognised file to `.specter-uninstalled/`
   instead of deleting it, the hook to the flat `.specter-uninstalled/git-hooks/pre-commit`; a hook with no MANIFEST row
-  is removed only when it equals the installed kit's copy; install's globals into a context object. Behaviour (other):
-  the maintainer merges until O1 says otherwise. Characterise first: section 6 with MANIFEST (edited agent, skill, hook
+  is removed only when it equals the installed kit's copy; install's globals into a context object. Behaviour (other): the maintainer merges (D2). Characterise first: section 6 with MANIFEST (edited agent, skill, hook
   and `.mdc` survive and are listed), without it (nothing deleted, bytes unchanged under the backup dir, and no `.git`
   entry under it), and with a MANIFEST that has no hook row (an edited hook is kept), all red first.
   Proves it: G3 · after: 1 — [REQ-V110-02]
