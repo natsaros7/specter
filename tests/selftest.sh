@@ -14,7 +14,7 @@ gitq() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@" >/
 
 # SELFTEST_ONLY="13e 13c": run only the named sections (ids as in the echoed headers), after the setup above.
 # A section that reads what an earlier one built lists it in DEPS (needer:needed), and the needed one runs as well.
-DEPS="3:2 4:2 6:2 5f2:5f 5g:5f 5h:5g 5i:5g 5j:5f 5k:5f 5l:5f 8:7 10:5f 11:5f 12:5f 13b2:13b 13b3:13b2 13c2:13c 13c3:13 13d:13c2 11c:11b 11d:11b 11e:11b 14b:14 15b:15 15c:15 27b:27 27c:27 27d:27"
+DEPS="3:2 4:2 6:2 5f2:5f 5g:5f 5h:5g 5i:5g 5j:5f 5k:5f 5l:5f 8:7 10:5f 11:5f 12:5f 13b2:13b 13b3:13b2 13c2:13c 13c3:13 13d:13c2 11c:11b 11d:11b 11e:11b 14b:14 15b:15 15c:15 27b:27 27c:27 27d:27 32:31"
 ONLY=" ${SELFTEST_ONLY:-} "
 case "${SELFTEST_ONLY:-x}" in *[![:space:]]*) ;; *) echo "selftest: SELFTEST_ONLY is blank" >&2; exit 2;; esac
 for n in ${SELFTEST_ONLY:-}; do  # a typo must not turn into a green run of nothing
@@ -1992,6 +1992,41 @@ tk --audit; [ "$rc" = 1 ] && [ -z "$(writes)" ] || fail "31: an audit with misma
   && printf '%s\n' "$out" | grep -q '^#4 .*closed' && printf '%s\n' "$out" | grep -q '^#5 .*#6' || fail "31: audit names #2, #3, #4 and #5 only: $out"
 python3 -c 'import json, sys; p = sys.argv[1]; json.dump([i for i in json.load(open(p)) if i["number"] in (1, 6, 7)], open(p, "w"))' "$G/d/issues.json"
 tk --audit; [ "$rc" = 0 ] || fail "31: a clean audit wants exit 0 (rc=$rc): $out"
+PATH=$_p; unset GH_DIR GH_LOG
+fi; if sect 32 "provenance.py: reviewed and gated SHAs match the head, or only clean merges of main follow (fake gh)"; then
+PV="$KIT/kit/scripts/provenance.py"; S="$TMP/prov"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
+sha() { git -C "$S" rev-parse HEAD; }
+gitq init -q "$S"; echo a > "$S/a.txt"; echo m > "$S/m.txt"; gitq -C "$S" add -A; gitq -C "$S" commit -m base
+gitq -C "$S" checkout -q -b side; echo o > "$S/o.txt"; gitq -C "$S" add o.txt; gitq -C "$S" commit -m side
+gitq -C "$S" checkout -q main; gitq -C "$S" checkout -q -b feat; echo a2 > "$S/a.txt"; gitq -C "$S" commit -am feat; A=$(sha)
+gitq -C "$S" checkout -q main; echo m2 > "$S/m.txt"; gitq -C "$S" commit -am main2; gitq -C "$S" update-ref refs/remotes/origin/main HEAD
+gitq -C "$S" checkout -q -b merged "$A"; gitq -C "$S" merge --no-edit main; M=$(sha)
+gitq -C "$S" checkout -q -b evil "$A"; gitq -C "$S" merge --no-edit main; echo evil >> "$S/a.txt"; gitq -C "$S" commit -a --amend --no-edit; E=$(sha)
+gitq -C "$S" checkout -q -b fix "$A"; echo a3 > "$S/a.txt"; gitq -C "$S" commit -am fix; F=$(sha)
+gitq -C "$S" checkout -q -b sidemerge "$A"; gitq -C "$S" merge --no-edit side; X=$(sha)
+gitq -C "$S" checkout -q -b conf "$A"; echo mc > "$S/m.txt"; gitq -C "$S" commit -am conf; C=$(sha)
+gitq -C "$S" merge --no-edit main 2>/dev/null && fail "32: the conflict fixture must conflict"; echo m3 > "$S/m.txt"; gitq -C "$S" commit -am resolved; R=$(sha)
+s7() { printf '%.7s' "$1"; }
+# pr <n> <reviewed sha> <gated sha> <head sha>: the PR body names short SHAs, as PR bodies do
+pr() { python3 -c 'import json, sys; json.dump({"body": sys.argv[2], "headRefOid": sys.argv[3], "baseRefName": "main"}, open(sys.argv[1], "w"))' \
+  "$G/d/pr-$1.json" "### Gates
+Re-run by the controller at $(s7 "$3") (\`sh tests/gates.sh\`): rc=0.
+
+### Review
+Reviewed at \`$(s7 "$2")\` by the deep tier." "$4"; }
+pv() { rc=0; out=$(cd "$S" && python3 -I "$PV" "$1" 2>&1) || rc=$?; }
+pr 1 "$A" "$A" "$A"; pv 1; [ "$rc" = 0 ] || fail "32: head = reviewed = gated wants exit 0 (rc=$rc): $out"
+pr 2 "$A" "$F" "$F"; pv 2; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "$(s7 "$F")" || fail "32: an unreviewed fix commit wants exit 1, naming it (rc=$rc): $out"
+pr 3 "$A" "$M" "$M"; pv 3; [ "$rc" = 0 ] || fail "32: only a clean merge of main after the review wants exit 0 (rc=$rc): $out"
+pr 4 "$A" "$E" "$E"; pv 4; [ "$rc" = 1 ] || fail "32: a merge of main with an extra edit wants exit 1 (rc=$rc): $out"
+pr 5 "$A" "$X" "$X"; pv 5; [ "$rc" = 1 ] || fail "32: a merge of a branch other than main wants exit 1 (rc=$rc): $out"
+pr 6 "$A" "$A" "$M"; pv 6; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qi gate || fail "32: gates not re-run at the head want exit 1 (rc=$rc): $out"
+pr 7 "$F" "$A" "$A"; pv 7; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "does not contain" || fail "32: a head that dropped the reviewed commit wants exit 1 (rc=$rc): $out"
+python3 -c 'import json, sys; json.dump({"body": "Gates re-run at abc1234.", "headRefOid": sys.argv[2], "baseRefName": "main"}, open(sys.argv[1], "w"))' "$G/d/pr-8.json" "$A"
+pv 8; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q "Reviewed at" || fail "32: no Reviewed line wants exit 1, naming it (rc=$rc): $out"
+pr 9 deadbee "$A" "$A"; pv 9; [ "$rc" = 2 ] || fail "32: a reviewed SHA not in this clone wants exit 2 (rc=$rc): $out"
+pr 10 "$C" "$R" "$R"; pv 10; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "conflict" || fail "32: a merge that resolves a conflict wants exit 1 (rc=$rc): $out"
+for bad in 0 x "1 2"; do pv "$bad"; [ "$rc" = 2 ] || fail "32: PR '$bad' wants exit 2 (rc=$rc): $out"; done
 PATH=$_p; unset GH_DIR GH_LOG
 fi; sect_end
 echo "selftest: OK"

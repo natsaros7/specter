@@ -15,6 +15,8 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 ### Added
 - `kit/scripts/track.py` (#127): `track.py <issue> <status>` sets the `status:` label and the GitHub Project board column in
   one call, adding a missing issue to the board; `--audit` lists label, board and blocker mismatches and exits 1 on any.
+- `kit/scripts/provenance.py` (#137): `provenance.py <pr>` exits 0 only when the PR head was gated, and was reviewed or
+  differs from the reviewed SHA by clean merges of the base alone (no conflict resolution, no extra edit).
 - `kit/scripts/sort_diff.py`: sorts a change into hot, logic and mechanical files, prints a `### Where to look` block
   with hot-spot line ranges. Config keys `hot_globs` and `generated_globs` are read at the base; it fails closed. Only a modified file can be mechanical
   (an added file is logic), "imports only" holds for java, kt, scala, groovy and cs, a mode change is always logic,
