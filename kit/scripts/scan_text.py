@@ -9,8 +9,9 @@ sequence never reaches a terminal or an agent. At most 50 hits per file are prin
 Classes: agent-directed phrase (matched on NFKC-normalised text, so fullwidth and math letters count), escape (ESC
 and C1 controls, also as a raw 8-bit byte), zero-width and other invisible characters, bidi controls, Unicode tag
 characters, HTML comment. The allow-list file holds one entry per line (UTF-8): a literal string, or "re:" and a
-case-insensitive regex for a known text's paraphrases; a hit that lies fully inside an occurrence or a match of an entry
-is dropped, nothing else, and a regex entry drops phrase hits only. The kit ships no allow-list; a project keeps it in .specs/steering/scan-allow.txt.
+case-insensitive regex for a known text's paraphrases; a literal under 40 characters exits 2. A hit that lies fully
+inside an occurrence or a match of an entry is dropped, nothing else, and a regex entry drops phrase hits only. The kit
+ships no allow-list; a project keeps it in .specs/steering/scan-allow.txt.
 
 shortcut: a tripwire, not a classifier. Passes: synonyms, homoglyphs (Cyrillic, Greek), letter-split text, phrases
 split by "/", image alt text, link titles, Markdown "[//]: #" comments. A dotted package name that contains the
@@ -24,6 +25,7 @@ import sys
 import unicodedata
 
 MAX_HITS_PER_FILE = 50
+ALLOW_MIN = 40  # a shorter literal could hide a phrase it is part of from G3b, which strips literals (#154)
 
 # Words are separated by any run except letters, digits and "/", so path segments (/home/u/agents/ai) never join into
 # a phrase; invisible characters and newlines separate words too. Ported from examples/acme-shop/scripts/scan-agent-text.sh.
@@ -123,8 +125,13 @@ def redact(text, allowed, token):
 
 
 def parse_allow(text):
-    """Allow-list entries from its text: strings, and compiled regexes for "re:" lines; re.error on a bad regex."""
-    return [re.compile(line[3:], re.I) if line.startswith("re:") else line for line in text.splitlines() if line]
+    """Allow-list entries from its text: strings, and compiled regexes for "re:" lines; re.error on a bad regex, ValueError
+    on a literal shorter than ALLOW_MIN characters."""
+    entries = [re.compile(line[3:], re.I) if line.startswith("re:") else line for line in text.splitlines() if line]
+    for entry in entries:
+        if isinstance(entry, str) and len(entry) < ALLOW_MIN:
+            raise ValueError(f"literal shorter than {ALLOW_MIN} characters: {escape(entry)}")
+    return entries
 
 
 def read_allow_list(path):
@@ -163,7 +170,7 @@ def main(args):
         return die(str(error))
     try:
         allowed = read_allow_list(allow_path) if allow_path else []
-    except (OSError, UnicodeDecodeError, re.error) as error:
+    except (OSError, UnicodeDecodeError, re.error, ValueError) as error:  # UnicodeDecodeError is a ValueError; listed for the reader
         return die(f"cannot read the allow-list: {escape(str(error), 200)}")
     texts = []
     for name in files:

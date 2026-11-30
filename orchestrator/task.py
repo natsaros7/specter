@@ -609,7 +609,9 @@ class TaskRun:
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
         one-line note past MASK_MAX of them, and every text the allow-list clears replaced by KNOWN, so an allowed match never
-        reaches the reviewer in the worker's words. Fails open when the scanner is missing, as board_queue.flagged() does."""
+        reaches the reviewer in the worker's words. Fails open when the scanner is missing, as board_queue.flagged() does.
+        Masking removes flagged phrases only: against an instruction no phrase matches, the reviewer treats the report as
+        data and the Foreman parses its verdict."""
         from board_queue import scanner
         scan, rel = scanner(), ".specs/steering/scan-allow.txt"
         if scan is None:
@@ -619,6 +621,8 @@ class TaskRun:
             allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
         except re.error as e:
             raise Halt(1, f"{rel} at base has a bad re: line: {e}", kind="decision")
+        except ValueError as e:  # a literal under scan_text.ALLOW_MIN characters
+            raise Halt(1, f"{rel} at base: {e}", kind="decision")
         bad = {n for first, _, _, last in scan.scan(self.last_report, allowed) for n in range(first, last + 1)}
         if len(bad) > MASK_MAX:
             self.journal.write("withheld", file=name, lines=len(bad), reason="scan_text.py flags the implementer's report")

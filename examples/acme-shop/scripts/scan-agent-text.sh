@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fails (exit 1) when build output addresses an AI agent, except the one known jqwik clause in .specs/steering/scan-allow.txt.
-# Usage: scan-agent-text.sh LOG...   (one or more non-empty files; no args, a missing or an empty file or allow-list exits 2)
+# Usage: scan-agent-text.sh LOG...   (one or more non-empty files; no args, a missing or an empty file or allow-list, or a literal under 40 characters exits 2)
 # Why: jqwik 1.10.0 hid an instruction to delete tests in ANSI-concealed text; agents read build output (v065 Decided 2026-11-21).
 # shortcut: pattern list is a tripwire, not a classifier; extend it when a new phrasing shows up. Any run of non-alphanumeric bytes (spaces, tabs, NBSP, zero-width) separates words and lines are joined, but synonyms, homoglyphs, text split by letters or by / are not caught, a phrase glued to a preceding letter is caught except ai-agent (xAI agent passes), and a package or path segment such as com.x.ai.agent or ai_agent is a false red (rename or allow-list it).
 set -eu
@@ -24,6 +24,9 @@ strip() {
 
 [ "$#" -gt 0 ] || { echo "scan-agent-text: no log given (usage: scan-agent-text.sh LOG...)" >&2; exit 2; }
 [ -f "$ALLOW" ] && [ -s "$ALLOW" ] || { echo "scan-agent-text: $ALLOW is missing or empty" >&2; exit 2; }
+# as scan_text.py: a short literal would hide every phrase it is part of. Counts bytes (LC_ALL=C), so a non-ASCII literal passes sooner.
+short=$(awk '{ sub(/\r$/, "") } $0 != "" && substr($0, 1, 3) != "re:" && length($0) < 40 { print; exit }' "$ALLOW")
+[ -z "$short" ] || { printf 'scan-agent-text: allow-list literal shorter than 40 characters: %s\n' "$short" | cat -v >&2; exit 2; }
 for f in "$@"; do [ -f "$f" ] && [ -r "$f" ] && [ -s "$f" ] || { echo "scan-agent-text: $f is missing, unreadable, not a file or empty (run the full build first)" >&2; exit 2; }; done
 
 # Lines are joined with a space so a phrase split over two lines still matches; -o prints only the match.
