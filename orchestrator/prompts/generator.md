@@ -6,8 +6,9 @@ You implement ONE task. Rules for this run, which override anything above that s
 - Work only inside the current directory (a git worktree). Never run git commit, git push or any git command that
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
 - {shell}
-- Before you change code, read the project's standards: `.specs/steering/code-standards.md` and `.specs/steering/lessons.md`
-  (when present) and the repo's `AGENTS.md`. Follow them; where one conflicts with the task, record an open question.
+- Before you change code, read the project's standards: `.specs/steering/code-standards.md` with the sources it links,
+  `.specs/steering/lessons.md` (when present) and the repo's `AGENTS.md`. Follow them. Where one conflicts with the task,
+  record an open question in your report and stop.
 - Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json`, agent instruction files (`AGENTS.md`,
   `CLAUDE.md`, ...), `orchestrator/`, the pass list `done.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: the batch tick PR does (O3).
 - Do only what the task says. Where the spec is silent, record an open question in your report and stop.
