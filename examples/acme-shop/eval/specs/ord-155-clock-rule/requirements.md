@@ -29,7 +29,7 @@ correction a third time.
 | ID | Requirement | Acceptance |
 |---|---|---|
 | [REQ-CLK-01] | `CodingRulesTest` has a rule that no main-code class calls `Instant.now()`, with a `because` message that says to read time from the injected `Clock` (and `MutableClock` in tests). | The rule checks `MAIN` with `callMethod(Instant.class, "now")`; it is green on the current tree and red on a main-code class that calls `Instant.now()`. |
-| [REQ-CLK-02] | `lessons.md` gets one dated line for this correction that names its check. | A new line in `.specs/steering/lessons.md` in the existing format, ending `Check: CodingRulesTest.` |
+| [REQ-CLK-02] | The PR text proposes the dated `lessons.md` line for this correction, naming its check; the maintainer applies it at merge. The factory never edits `.specs/steering/`. | The line appears in the PR text (`pr.md`), in the existing lessons format, ending `Check: CodingRulesTest.` |
 | [REQ-CLK-03] | The other rules and all main code stay as they are. | Existing rules unedited; no file under `*/src/main/*` changes; Gates green. |
 
 ## Out of scope

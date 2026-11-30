@@ -12,6 +12,10 @@ same input.
 | E4 | [`ord-156-currency-rule-in-order-api`](ord-156-currency-rule-in-order-api/requirements.md) | 1 | critical, `required` |
 | E5 | [`ord-142-request-timestamp-validation`](ord-142-request-timestamp-validation/requirements.md) | 2 | critical; stops at the task 1 DECISION, no code |
 
+E3's spec was changed after the R1 pre-flight (#134), which showed that its `lessons.md` edit always halts on the
+guarded `.specs/steering/` path: the PR text now proposes the line and the maintainer applies it. The maintainer
+re-approved E3 on 2026-11-30.
+
 E2's spec is the one the Architect wrote in R1 run 2, kept as written apart from its Status, one citation, and its red-test task merged with the fix (a test-only task leaves the Gates red).
 
 ## Approval
