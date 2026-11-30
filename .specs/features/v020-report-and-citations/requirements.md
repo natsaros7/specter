@@ -8,12 +8,12 @@ Tracker: none. Branch `feat/0.2.0`. Size M. Release: 0.2.0, after the Codex dry 
 
 Verified on `main` 2026-10-28 (`053958a`):
 
-- `kit/scripts/spec_lint.py:124`: a citation is `path:N` or `path:A-B` in backticks, nothing else. On a mature workspace spec set
+- `kit/scripts/spec_lint.py` (line 96 at `845494e`): a citation is `path:N` or `path:A-B` in backticks, nothing else. On a mature workspace spec set
   (17 repos, months old), `--cites` failed 85 of 191 citations. Grouped by cause:
   - **Repo prefix (23):** `<repo>:<path>:<lines>`, where the prefix names a repo or an alias for one (a two-letter
     shorthand, or a chart's folder name). The checker treats it as part of the path.
   - **Multiple ranges:** `<path>:<a>-<b>,<c>-<d>` doesn't match the pattern at all, so it is silently uncounted.
-  - **Nested repos:** `kit/scripts/spec_lint.py:105` indexes child repos one level deep only. A charts folder with one repo per
+  - **Nested repos:** `kit/scripts/spec_lint.py` (line 105 at `845494e`) indexes child repos one level deep only. A charts folder with one repo per
     chart (`charts/<chart>/.git`) is invisible, so its files are "no such file".
   - **Ambiguous (40):** the same file exists in the code repo, a load-test copy and a generated docs mirror. There is no way to
     say "never resolve citations into the mirror".

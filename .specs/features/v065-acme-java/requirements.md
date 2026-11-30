@@ -22,9 +22,9 @@ Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`):
   `examples/acme-shop/.specs/steering/project-profile.md:14` and `examples/acme-shop/.specs/system/traceability.md:7`.
   They name `shop-common/` and `orders-api/` paths, a `GrpcSecurityFilter`, a `SecurityHeader` enum, `orders.proto`
   and an `application.yml` holding the Kafka topic names.
-- Citations resolve against the folder that holds `.specs/`, from `git ls-files` run there: `kit/scripts/spec_lint.py:556`
-  and `kit/scripts/spec_lint.py:484-486`. So code committed under `examples/acme-shop/` makes them resolvable with no
-  lint change. `cite_ignore_globs` breaks a tie between several matches (`kit/scripts/spec_lint.py:518-519`); the
+- Citations resolve against the folder that holds `.specs/`, from `git ls-files` run there: `kit/scripts/spec_lint.py` (line 482 at `8698559`)
+  and `kit/scripts/spec_lint.py` (lines 484-486 at `8698559`). So code committed under `examples/acme-shop/` makes them resolvable with no
+  lint change. `cite_ignore_globs` breaks a tie between several matches (`kit/scripts/spec_lint.py` (lines 518-519 at `8698559`)); the
   example sets only `ignore_globs`, which the citation check does not read (`examples/acme-shop/.specs/spec-kit.json:4`).
 - The as-built steering describes a heavier stack than an offline example can run: Testcontainers ITs with Kafka and
   PostgreSQL and Docker for local runs (`examples/acme-shop/.specs/steering/spec-rules.md:10`,
@@ -34,16 +34,16 @@ Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`):
   while the lessons rule says a recurring lesson becomes a check first (`examples/acme-shop/.specs/steering/lessons.md:3`).
 - The example's chore calls `.specs/kit/scripts/…` (`examples/acme-shop/.specs/steering/autonomy.md:18`), and the
   example has no `.specs/kit/` (`ls` returns "No such file or directory"). It runs only in an installed copy.
-- Specter's gates promise no network (`AGENTS.md:27-28`), and none of G1 to G4 needs a JDK (`AGENTS.md:32-35`). The
-  selftest uses the example once, for the structural lint (`tests/selftest.sh:11-12`).
-- The installer copies only `kit/` parts into a project (`kit/scripts/install.py:11`, `kit/scripts/install.py:271`), so
+- Specter's gates promise no network (`AGENTS.md` (lines 27-28 at `8698559`)), and none of G1 to G4 needs a JDK (`AGENTS.md` (lines 32-35 at `8698559`)). The
+  selftest uses the example once, for the structural lint (`tests/selftest.sh` (lines 11-12 at `8698559`)).
+- The installer copies only `kit/` parts into a project (`kit/scripts/install.py` (line 11 at `8698559`), `kit/scripts/install.py` (line 271 at `8698559`)), so
   code under `examples/` never reaches an installed project.
 - The research behind the factory: "every correction becomes a deterministic check"
   (`docs/research/2026-11-21-software-factories.md:18`), "foundations before the factory"
   (`docs/research/2026-11-21-software-factories.md:24`), and E6 names Spring Modulith `verify()` and property tests as
   the verification gates setup should propose (`docs/research/2026-11-21-software-factories.md:104`).
 - Evidence counting reads `git log` only where the folder holding `.specs/` has its own `.git`
-  (`kit/scripts/spec_lint.py:371-372`). Inside the specter repo the example has none, so factory evidence needs a
+  (`kit/scripts/spec_lint.py` (lines 354-355 at `8698559`)). Inside the specter repo the example has none, so factory evidence needs a
   separate repository.
 
 ## User story

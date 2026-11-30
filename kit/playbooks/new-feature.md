@@ -17,9 +17,12 @@ Copy the template. Keep the sections in this order:
 
 1. **Why.** Verified evidence: commit sha, date, `path:line`, and what the code does today. Write down what you
    checked and how (`rg isMandatory` finds only tests). This is what makes the spec trustworthy.
+   Cite a function, class or shell function by name (`` `order/rest/CurrencyPolicy.java#CurrencyPolicy` ``): it
+   survives edits above it, and the citation gate fails when the name goes or is defined twice.
    For code this feature moves or deletes, write the evidence as plain text pinned to the base commit
    (`` `order/rest/CurrencyPolicy` (lines 9-19 at `<sha>`, moved by this feature) ``): a live `path:line` to it stops
-   resolving once the work lands, and the citation gate fails every round.
+   resolving once the work lands, or lands on other code, and `--cites` WARNs on one into a file the design's
+   `- **Touches:**` lines name or into another feature's spec.
 2. **User story.** One or two lines.
 3. **Decisions that block implementation.** An options table (option, meaning, code effect). If one exists,
    the first task in `tasks.md` is the gate that records the decision.
