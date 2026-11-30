@@ -9,14 +9,18 @@ Usage: python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-ru
        STATUS = backlog, progress, review, waiting, blocked or done; --repo defaults to gh's current repo
 
 A move sets the board's Status column to the one option whose name contains STATUS (case-insensitive), adding the issue
-to the board first when it is missing, and sets the label in LABELS (done and backlog have none), removing every other
-`status: ` label. Field and option ids come from `gh project field-list` on every run. --dry-run runs the reads and
-prints the writes instead of running them.
+to the board first when it is missing, and sets the label in LABELS (done and backlog have none), removing the other
+LABELS (a project's own `status: ` labels stay). The four LABELS must exist in the repo: a move checks `gh label list`
+before any write, and when one is missing it changes nothing and prints the `gh label create` lines to run. Field and
+option ids come from `gh project field-list` on every run. --dry-run runs the reads and prints the writes instead of
+running them.
 
 --audit is read-only. It prints one line per mismatch among the repo's issues: open and not on the board; a column that
-disagrees with the status label (no label means Backlog); closed but not in Done; Blocked while every blocker is closed.
-Blockers are the #n on any line that says "blocked by", in the body or a comment (best effort). Other repos' items are
-ignored, and so is a closed issue that is not on the board.
+disagrees with the status label (no label means Backlog); closed but not in Done, or still carrying a LABELS label;
+Blocked while every blocker is closed. Blockers are GitHub's own blocked-by links when the issue has any; else the #n on
+a line that says "blocked by" (not "not blocked by"), in the body or a comment (best effort): another repo's owner/name#n
+is skipped, and a number that is not an issue here counts as closed, marked "(unknown)". Other repos' items are ignored,
+and so is a closed issue that is not on the board.
 Exit 0: moved, or no mismatch. Exit 1: mismatches. Exit 2: bad argument or config, or a gh failure, message on stderr.
 """
 import argparse
@@ -32,7 +36,8 @@ LABELS = {"progress": "status: in progress", "review": "status: in review", "wai
           "blocked": "status: blocked"}
 OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also never an option to gh
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
-BLOCKED = re.compile(r"^.*\bblocked by\b.*$", re.I | re.M)
+BLOCKED = re.compile(r"^(?!.*\bnot blocked by\b).*\bblocked by\b.*$", re.I | re.M)
+REF = re.compile(r"(?<![\w/.-])#(\d+)")  # owner/name#5 is another repo's issue
 LIMIT = 1000  # shortcut: one page of issues and items; past it the script refuses rather than miss some, paginate then
 
 
@@ -97,6 +102,10 @@ def column(options, status):
 
 
 def move(a, owner, project, repo):
+    names = {l["name"] for l in gh("label", "list", "--json", "name", "--limit", LIMIT, *repo)}
+    missing = [l for l in LABELS.values() if l not in names]
+    if missing:  # the column write would land and the label write fail: check first, change nothing
+        raise Fail("the repo lacks status labels; nothing changed. Create them:\n" + "\n".join(shlex.join(["gh", "label", "create", l, *repo]) for l in missing))
     issue = gh("issue", "view", a.issue, "--json", "number,url,labels", *repo)
     pid, fid, options, items = board(owner, project)
     col = column(options, a.status)
@@ -108,17 +117,22 @@ def move(a, owner, project, repo):
     have = [l["name"] for l in issue["labels"]]
     want = LABELS.get(a.status)
     edit = [x for l in ([want] if want and want not in have else []) for x in ("--add-label", l)]
-    edit += [x for l in have if l.startswith("status: ") and l != want for x in ("--remove-label", l)]
+    edit += [x for l in have if l in LABELS.values() and l != want for x in ("--remove-label", l)]
     if edit:
         gh("issue", "edit", a.issue, *edit, *repo, dry=a.dry_run)
     print("#%d: column %s, label %s%s" % (a.issue, col, want or "none", " (dry run)" if a.dry_run else ""))
     return 0
 
 
-def blockers(n, repo):
-    v = gh("issue", "view", n, "--json", "body,comments", *repo)
+def blockers(n, repo, state):
+    """{"#n": open?} for issue n: GitHub's blocked-by links, else the text scan (an unknown number counts as closed)."""
+    v = gh("issue", "view", n, "--json", "body,comments,blockedBy", *repo)
+    nodes = (v.get("blockedBy") or {}).get("nodes") or []
+    if nodes:
+        return {"#%d" % b["number"]: b["state"] == "OPEN" for b in nodes}
     texts = [v.get("body") or ""] + [c.get("body") or "" for c in v.get("comments") or []]
-    return sorted({int(m) for t in texts for line in BLOCKED.findall(t) for m in re.findall(r"#(\d+)", line)})
+    refs = {int(m) for t in texts for line in BLOCKED.findall(t) for m in REF.findall(line)}
+    return {"#%d" % x + ("" if x in state else " (unknown)"): state.get(x) == "OPEN" for x in sorted(refs)}
 
 
 def audit(owner, project, repo):
@@ -132,22 +146,24 @@ def audit(owner, project, repo):
     bad = []
     for i in sorted(issues, key=lambda i: i["number"]):
         n, col = i["number"], items.get(i["url"], (None, None))[1]
-        labels = [l["name"] for l in i["labels"] if l["name"].startswith("status: ")]
+        labels = [l["name"] for l in i["labels"] if l["name"] in by_label]
         if i["state"] != "OPEN":
             if col is not None and col != done:
                 bad.append("#%d closed, but in column %s" % (n, col))
+            if labels:
+                bad.append("#%d closed, but labelled %s" % (n, ", ".join(labels)))
             continue
         if col is None:
             bad.append("#%d open, but not on the board" % n)
             continue
-        if len(labels) > 1 or any(l not in by_label for l in labels):
+        if len(labels) > 1:
             bad.append("#%d status labels %s: want one of %s" % (n, ", ".join(labels), ", ".join(by_label)))
         elif col != (by_label[labels[0]] if labels else backlog):
             bad.append("#%d in column %s, but %s" % (n, col, "labelled " + labels[0] if labels else "has no status label"))
         if col == blocked or LABELS["blocked"] in labels:
-            b = blockers(n, repo)
-            if b and all(state.get(x, "OPEN") != "OPEN" for x in b):
-                bad.append("#%d blocked, but every blocker is closed: %s" % (n, ", ".join("#%d" % x for x in b)))
+            b = blockers(n, repo, state)
+            if b and not any(b.values()):
+                bad.append("#%d blocked, but every blocker is closed: %s" % (n, ", ".join(b)))
     print("\n".join(bad + ["track: %d mismatch(es) among %d issues" % (len(bad), len(issues))]))
     return 1 if bad else 0
 

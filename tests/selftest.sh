@@ -1929,6 +1929,7 @@ case "$1 $2" in
   "pr view") cat "$GH_DIR/pr-$3.json";;
   "issue view") cat "$GH_DIR/issue-$3.json";;
   "issue list") cat "$GH_DIR/issues.json";;
+  "label list") cat "$GH_DIR/labels.json";;
   "project field-list") cat "$GH_DIR/fields.json";;
   "project view") echo '{"id":"PVT_p","number":6}';;
   "project item-list") cat "$GH_DIR/items.json";;
@@ -1948,14 +1949,23 @@ opts = {"Backlog": "o_back", "In progress": "o_prog", "In review": "o_rev", "Wai
 w("fields.json", {"fields": [{"id": "F_t", "name": "Title", "type": "ProjectV2Field"}, {"id": "F_s", "name": "Status",
   "type": "ProjectV2SingleSelectField", "options": [{"id": i, "name": n} for n, i in opts.items()]}]})
 # 1 agrees; 2 column In progress, no label; 3 off the board; 4 closed, not Done; 5 Blocked by a closed issue; 6 closed, Done;
-# 7 blocked by an open and a closed one (named in a comment)
+# 7 blocked by an open and a closed one (named in a comment); 8 a project's own status label beside ours; 9 natively blocked
+# by closed #6 while its text names open #1; 10 text only: another repo's #1, "not blocked by #1", unknown #99999;
+# 11 natively blocked by open #1 while its text names closed #6; 12 closed, Done, still labelled
 issues = [(1, "OPEN", lab("status: in progress", "bug"), "In progress"), (2, "OPEN", [], "In progress"), (3, "OPEN", [], None),
           (4, "CLOSED", [], "In review"), (5, "OPEN", lab("status: blocked"), "Blocked"), (6, "CLOSED", [], "Done"),
-          (7, "OPEN", lab("status: blocked"), "Blocked")]
+          (7, "OPEN", lab("status: blocked"), "Blocked"), (8, "OPEN", lab("status: needs triage", "status: in review"), "In review"),
+          (9, "OPEN", lab("status: blocked"), "Blocked"), (10, "OPEN", lab("status: blocked"), "Blocked"),
+          (11, "OPEN", lab("status: blocked"), "Blocked"), (12, "CLOSED", lab("status: in review"), "Done")]
 w("issues.json", [{"number": n, "state": s, "labels": l, "url": u(n)} for n, s, l, _ in issues])
+body = {5: "Blocked by #6.", 9: "Blocked by #1.", 10: "Blocked by other/repo#1.\nNot blocked by #1 any more.\nblocked by #99999", 11: "Blocked by #6."}
+native = {9: [(6, "CLOSED")], 11: [(1, "OPEN")]}
 for n, s, l, _ in issues:
-    w("issue-%d.json" % n, {"number": n, "state": s, "labels": l, "url": u(n), "body": "Blocked by #6." if n == 5 else "Waits.",
-                            "comments": [{"body": "Blocked by #1 and #6"}] if n == 7 else []})
+    nodes = [{"number": b, "state": bs, "url": u(b)} for b, bs in native.get(n, [])]
+    w("issue-%d.json" % n, {"number": n, "state": s, "labels": l, "url": u(n), "body": body.get(n, "Waits."),
+                            "comments": [{"body": "Blocked by #1 and #6"}] if n == 7 else [],
+                            "blockedBy": {"nodes": nodes, "totalCount": len(nodes)}})
+w("labels.json", lab("bug", "status: in progress", "status: in review", "status: waiting on maintainer", "status: blocked"))
 items = [{"id": "PVTI_%d" % n, "status": c, "content": {"number": n, "type": "Issue", "url": u(n)}} for n, _, _, c in issues if c]
 items.append({"id": "PVTI_x", "status": "In progress", "content": {"number": 3, "type": "Issue", "url": u(3, "o/other")}})
 w("items.json", {"items": items, "totalCount": len(items)})
@@ -1984,13 +1994,21 @@ tk --dry-run 2 review; [ "$rc" = 0 ] && [ -z "$(writes)" ] && printf '%s\n' "$ou
 printf '{"queue": {"owner": "o", "project": 6}}' > "$G/cfg.json"; : > "$GH_LOG"
 python3 -I "$TK" --config "$G/cfg.json" 2 waiting >/dev/null 2>&1 && grep -qF 'item-edit --id PVTI_2 --project-id PVT_p --field-id F_s --single-select-option-id o_wait' "$GH_LOG" \
   || fail "31: owner and project from the config's queue key: $(cat "$GH_LOG")"
+tk 8 progress; [ "$rc" = 0 ] && [ "$(grep '^issue edit' "$GH_LOG")" = "issue edit 8 --add-label status: in progress --remove-label status: in review" ] \
+  || fail "31: a move keeps a project's own status: label (rc=$rc): $(cat "$GH_LOG")"
+cp "$G/d/labels.json" "$G/labels.keep"; python3 -c 'import json; print(json.dumps([{"name": "bug"}, {"name": "status: in review"}]))' > "$G/d/labels.json"
+tk 1 review; [ "$rc" = 2 ] && [ -z "$(writes)" ] && printf '%s\n' "$out" | grep -qF "gh label create 'status: blocked'" \
+  || fail "31: a repo without the status labels wants exit 2, no write and the gh label create lines (rc=$rc): $out / $(writes)"
+mv "$G/labels.keep" "$G/d/labels.json"
 for bad in "1 shipped" "0 done" "x done" "1"; do tk $bad; [ "$rc" = 2 ] && [ -z "$(writes)" ] || fail "31: '$bad' wants exit 2 and no write (rc=$rc): $out"; done
 : > "$GH_LOG"; rc=0; python3 -I "$TK" --config "$G/none.json" 1 done >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] && [ ! -s "$GH_LOG" ] || fail "31: no owner or project wants exit 2 before any gh call (rc=$rc)"
 rc=0; python3 -I "$TK" --owner -x --project 6 1 done >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31: an owner that is an option wants exit 2 (rc=$rc)"
 tk --audit; [ "$rc" = 1 ] && [ -z "$(writes)" ] || fail "31: an audit with mismatches wants exit 1 and no write (rc=$rc): $out"
-[ "$(printf '%s\n' "$out" | grep -c '^#')" = 4 ] && printf '%s\n' "$out" | grep -q '^#2 .*In progress' && printf '%s\n' "$out" | grep -q '^#3 .*not on the board' \
-  && printf '%s\n' "$out" | grep -q '^#4 .*closed' && printf '%s\n' "$out" | grep -q '^#5 .*#6' || fail "31: audit names #2, #3, #4 and #5 only: $out"
-python3 -c 'import json, sys; p = sys.argv[1]; json.dump([i for i in json.load(open(p)) if i["number"] in (1, 6, 7)], open(p, "w"))' "$G/d/issues.json"
+[ "$(printf '%s\n' "$out" | grep -c '^#')" = 7 ] && printf '%s\n' "$out" | grep -q '^#2 .*In progress' && printf '%s\n' "$out" | grep -q '^#3 .*not on the board' \
+  && printf '%s\n' "$out" | grep -q '^#4 .*closed' && printf '%s\n' "$out" | grep -q '^#5 .*#6' && printf '%s\n' "$out" | grep -q '^#9 .*closed: #6$' \
+  && printf '%s\n' "$out" | grep -q '^#10 .*closed: #99999 (unknown)$' && printf '%s\n' "$out" | grep -q '^#12 closed, but labelled status: in review' \
+  || fail "31: audit names #2, #3, #4, #5, #9, #10 and #12 only: $out"
+python3 -c 'import json, sys; p = sys.argv[1]; json.dump([i for i in json.load(open(p)) if i["number"] in (1, 6, 7, 8, 11)], open(p, "w"))' "$G/d/issues.json"
 tk --audit; [ "$rc" = 0 ] || fail "31: a clean audit wants exit 0 (rc=$rc): $out"
 PATH=$_p; unset GH_DIR GH_LOG
 fi; if sect 32 "provenance.py: reviewed and gated SHAs match the head, or only clean merges of main follow (fake gh)"; then
