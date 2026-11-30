@@ -368,6 +368,13 @@ real code before the orchestrator gets any credential.
 Not in the first slice: the platform (claims, PRs, labels, the plan comment), batches of more than one task, resume
 from a dead run, the evidence pause, the tick PR, the triage stage and any CI trigger. They are tasks 4 to 7.
 
+Handoff between tasks in the first slice (#134): with no platform there is no merge (step 10) and no tick PR, so a
+sandbox simulates both. After task n's branch passes the human check, `examples/acme-shop/eval/merge-task.sh` merges
+`orch/<feature>/task-<n>` from the bare remote into the sandbox and ticks task n; task n+1 is ready only then and runs on
+that base. The eval specs README has the steps ("Running a two-task goal"). shortcut: the ready set trusts the tick, so a
+task ticked without its merge lets the next task run on a base that lacks it; upgrade with a Foreman check that each
+prerequisite's `orch/<feature>/task-<m>` is an ancestor of the base.
+
 ## Traceability
 
 | Requirement | Section |
