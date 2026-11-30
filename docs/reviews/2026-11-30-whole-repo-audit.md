@@ -153,7 +153,7 @@ scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `prov
 
 11. **G1 misses shell files, and AGENTS.md's Gates table is not what runs** (`AGENTS.md` Gates table; `tests/gates.sh:45-48`)
     - **Problem:** G1 is a hand-written list. It misses `kit/hooks/pre-commit` (installed into every user's repo),
-      `examples/acme-shop/scripts/scan-agent-text.sh` (G5 runs it) and the 36 `orchestrator/fakes/*.sh`. A syntax error there
+      `examples/acme-shop/scripts/scan-agent-text.sh` (G5 runs it) and the 37 `orchestrator/fakes/*.sh`. A syntax error there
       ships green. `tests/gates.sh` also differs from the table in AGENTS.md: its G1 adds `merge-task.sh`, G2 fails on
       "0 citations", and G4 adds the release check. The table AGENTS.md tells agents to run is not the gate.
     - **Fix:** G1 = `git ls-files -z '*.sh' .githooks kit/hooks | xargs -0 -n1 sh -n`. The AGENTS.md rows become
