@@ -1,0 +1,78 @@
+{
+  "runtime": "container",
+  "container_allowed": "2026-11-29 <who approved>",
+  "box_image": "specter-box:0.1",
+  "box_memory": "4g",
+  "box_cpus": 2,
+  "preflight": [
+    "docker",
+    "info"
+  ],
+  "runners": {
+    "planner": {
+      "cmd": [
+        "claude",
+        "-p",
+        "--model",
+        "claude-opus-5-5",
+        "--permission-mode",
+        "bypassPermissions",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "Bash"
+      ],
+      "model": "claude-opus-5-5",
+      "report": "file",
+      "env_pass": []
+    },
+    "generator": {
+      "cmd": [
+        "claude",
+        "-p",
+        "--model",
+        "claude-sonnet-5-5",
+        "--permission-mode",
+        "bypassPermissions",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep",
+        "Bash"
+      ],
+      "model": "claude-sonnet-5-5",
+      "report": "file",
+      "env_pass": []
+    },
+    "reviewer": {
+      "cmd": [
+        "claude",
+        "-p",
+        "--model",
+        "claude-opus-5-5",
+        "--permission-mode",
+        "acceptEdits",
+        "--output-format",
+        "json",
+        "--allowedTools",
+        "Read",
+        "Edit",
+        "Write",
+        "Glob",
+        "Grep"
+      ],
+      "model": "claude-opus-5-5",
+      "report": "file",
+      "env_pass": []
+    }
+  }
+}

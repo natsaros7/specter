@@ -11,7 +11,8 @@ One goal at a time, each in a fresh sandbox. Maven never runs on the host.
    [README sandbox recipe](../README.md#sandbox-for-agent-runs) and rewrites the three Maven Gates rows (G1 to G3) of
    the sandbox's `spec-rules.md` to `sh scripts/mvnw-docker.sh ...`, so every Gate runs in the JDK container
    (`azul/zulu-openjdk:21`; Alpine cannot run protoc). It exits 1 unless exactly three rows changed. For an
-   orchestrator run, seed the goal's approved spec next: [`specs/`](specs/README.md).
+   orchestrator run, seed the goal's approved spec next: [`specs/`](specs/README.md). For the orchestrator's
+   `runtime: container`, add `--container`: the rows become `./mvnw -o ...` and run in its gate container, which has no docker.
 2. **Offline.** The Docker volume `specter-acme-m2` is already filled by an earlier `sh tests/acme-build.sh --docker`.
    Run the loop with `ACME_NETWORK=none` so a build cannot reach out; fill the volume again only with a networked build you
    chose to run.
