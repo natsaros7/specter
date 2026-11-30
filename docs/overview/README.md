@@ -4,7 +4,9 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6
 
 ## Diagrams
 
-[`factory.html`](factory.html): the factory explainer page (2026-11-30): who is who, where things run, every stage of one task with times and costs from the container trial, how attention reaches the maintainer, the rollout ladder, the improvement cycle and the retro board, memory, the pain table, direction check, team scaling, docs loop, roadmap.
+[`factory.html`](factory.html): the factory told in seven short chapters (2026-11-30), one diagram each: the idea, one task minute by minute from the container trial, the box, when it gets stuck, how it learns (sprint loop and retro board), where we are on the ladder, what is next. A rail on the left (a strip on phones) moves between them.
+
+[`factory-appendix.html`](factory-appendix.html): the reference behind the story: the stage table, the pain table, the direction check, scaling to a team and docs mode. [`factory.css`](factory.css) is the style both pages share.
 
 [`factory-cast.svg`](factory-cast.svg): who is who in the factory (human, scripts, agents, bots). Exported from `factory.html` before explainer v2; the page has moved on.
 
