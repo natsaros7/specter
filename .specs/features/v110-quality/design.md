@@ -386,16 +386,15 @@ first (red first for a fix).
 
 ## Rollout / rollback
 
-Each task is its own PR and reverts on its own. Moves revert cleanly in reverse order (15, 14, 13, 12; 19, 18, 17).
-An installed project sees seven behaviour changes on upgrade, listed in tasks.md's deploy impact: uninstall (task 4),
-citations (1), cleaned file names (3), one `### Gates` reader in `ready` (16), and timed git, `spec_sync_check` block
-mode (20) and one gh wrapper (22). The five new kit files (`hygiene.py`, `gitrefs.py`, `cites.py`, `members.py`,
-`evidence.py`) ship inside `kit/scripts/`, so the installer needs no change. `hygiene.py` does nothing until a project
+Each task is its own PR and reverts on its own. Moves revert cleanly in reverse order (15, 14, 13, 12; 19, 18, 17), of which 15, 19, 18 and 17 are deferred (D3).
+An installed project sees three behaviour changes on upgrade in this pass, listed in tasks.md's deploy impact:
+uninstall (task 4), citations (1) and cleaned file names (3). Only `hygiene.py` ships in this pass; `gitrefs.py`,
+`cites.py`, `members.py` and `evidence.py` are deferred (D3). It ships inside `kit/scripts/`, so the installer needs no change. `hygiene.py` does nothing until a project
 runs it.
 
 ## Spec and doc impact
 
-- `docs/reference.md`: the citation forms, `hygiene.py`, the kit script list. `kit/docs/upgrading.md`: the seven
+- `docs/reference.md`: the citation forms, `hygiene.py`, the kit script list. `kit/docs/upgrading.md`: the three
   upgrade changes above. `CHANGELOG.md` per task.
 - `AGENTS.md`: the Gates rows (task 5) and the map rows for `tests/sections/` and `orchestrator/tests/` (task 10),
   through `/writing-for-agents`.
@@ -429,7 +428,7 @@ None. O1 was answered as D2 (see Decisions).
 | [REQ-V110-06] | The fixes | 2 |
 | [REQ-V110-07] | The fixes | 2 |
 | [REQ-V110-08] | The fixes | 20, 21, 22 |
-| [REQ-V110-09] | The fixes | 20 |
+| [REQ-V110-09] | The fixes | 20 (deferred, D3) |
 | [REQ-V110-10] | The fixes | 20, 21 |
 | [REQ-V110-11] | Kinds of PR, Module map | 7 to 9, 11 to 19 |
 | [REQ-V110-12] | Selftests, Tests | 10 |
@@ -439,5 +438,5 @@ None. O1 was answered as D2 (see Decisions).
 | [REQ-V110-16] | The new checks | 5 |
 | [REQ-V110-17] | Property tests | 6, 12, 16, 17 |
 | [REQ-V110-18] | Property tests | 6, 11, 16 |
-| [REQ-V110-19] | Kinds of PR | 23 |
-| [REQ-V110-20] | Module map, Property tests, Task 16 | 16 |
+| [REQ-V110-19] | Kinds of PR | 23 (deferred, D3) |
+| [REQ-V110-20] | Module map, Property tests, Task 16 | 16 (deferred, D3) |

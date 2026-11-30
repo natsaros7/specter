@@ -6,8 +6,7 @@ hook in MANIFEST and, with no MANIFEST, moves files to `.specter-uninstalled/` i
 or another feature's spec (task 1). File names in `sort_diff`, `tiers` and `ready` output are cleaned by the new
 `scan_text.UNSAFE` (task 3). `ready` and the `### Gates` block parsing follow one reader (task 16, deferred, D3). The kit's git calls
 time out and `spec_sync_check` block mode fails on a broken config and on a bare `--range` (task 20, deferred, D3), and `track` and
-`provenance` call gh through one wrapper (task 22, deferred, D3). Five new kit files ship with no behaviour of their own until run
-or imported: `hygiene.py` (task 5), `gitrefs.py`, `cites.py`, `members.py` (task 17, deferred, D3) and `evidence.py` (task 18, deferred, D3).
+`provenance` call gh through one wrapper (task 22, deferred, D3). One new kit file ships in this pass (`hygiene.py`, task 5); `gitrefs.py`, `cites.py`, `members.py` and `evidence.py` are deferred (D3).
 Everything else is specter's own code and tests.
 
 ## ▶ Resume here (2026-11-30)

@@ -131,7 +131,7 @@ real bugs fixed and checks that stop it growing back, so that slice 2 starts fro
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| [REQ-V110-19] | The pass is done when a fresh whole-repo audit, by a reviewer that did not write this code, finds no Must-fix or Should-fix issue in the code, every pinned size budget is lowered to the new sizes and the function exception list is empty. | The new audit report in `docs/reviews/`, and the lowered pins and empty exception list in `.specs/spec-kit.json`. This pass closes at task 14 (D3): REQ-V110-19, and the parts of REQ-V110-13 and REQ-V110-17 traced to tasks 17 to 19 and 23, carry to the backlog and stay open. |
+| [REQ-V110-19] | The pass is done when a fresh whole-repo audit, by a reviewer that did not write this code, finds no Must-fix or Should-fix issue in the code, every pinned size budget is lowered to the new sizes and the function exception list is empty. | The new audit report in `docs/reviews/`, and the lowered pins and empty exception list in `.specs/spec-kit.json`. This pass closes at task 14 (D3): REQ-V110-19, REQ-V110-09 and REQ-V110-20, and the parts of REQ-V110-08, 10, 11, 13, 15, 17 and 18 traced to tasks 15 to 23, carry to the backlog and stay open. |
 
 ## Behaviour deltas
 
