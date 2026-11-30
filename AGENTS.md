@@ -5,8 +5,8 @@ You are inside **specter**, a spec-first workflow that any coding agent can foll
 ## Whatever the user's first message is ("go", "hi", "what is this?"), follow [`GO.md`](GO.md).
 
 Exception: "pick up and continue", "resume" or "continue" in this repo means work on specter itself. Read the pinned
-GitHub plan issue (`gh issue list --state open`; the plan issue is pinned) and the "▶ Resume here" block in the in-progress
-feature's `tasks.md`, then run the next batch. Don't start GO.
+GitHub plan issue (`gh issue list --state open`; its body is the current state and order) and the Working rules in
+[`docs/retro/ledger.md`](docs/retro/ledger.md), then run the plan's next item. Skip GO.
 
 It walks them through it: look at their project → propose → install on their yes → setup interview → done.
 If they only want to understand the kit first, summarise `README.md` and `PHILOSOPHY.md` in under 10 lines, then
@@ -41,7 +41,7 @@ pre-push hook that runs them: `git config core.hooksPath .githooks`. The hook un
 
 | # | Gate | Command |
 |---|---|---|
-| G1 | Shell syntax | `sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n examples/acme-shop/eval/seed-spec.sh && sh -n .githooks/pre-push && sh -n orchestrator/selftest.sh` |
+| G1 | Shell syntax | `sh -n install.sh && sh -n tests/selftest.sh && sh -n tests/acme-build.sh && sh -n tests/gates.sh && sh -n examples/acme-shop/scripts/mvnw-docker.sh && sh -n tests/live/github/sandbox.sh && sh -n examples/acme-shop/eval/sandbox.sh && sh -n examples/acme-shop/eval/seed-spec.sh && sh -n examples/acme-shop/eval/merge-task.sh && sh -n .githooks/pre-push && sh -n orchestrator/selftest.sh` |
 | G2 | Example specs lint and citations | `python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites` |
 | G3 | Selftest (installer idempotency, hook, citations, drift, report, uninstall) | `sh tests/selftest.sh` |
 | G4 | Specter's own specs and README | `python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py` |

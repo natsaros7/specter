@@ -35,6 +35,11 @@ def dur(s):
     return f"{s}s" if s < 60 else f"{s // 60}m {s % 60:02d}s" if s < 3600 else f"{s // 3600}h {s % 3600 // 60:02d}m"
 
 
+def tick(live, start):
+    """data-start (epoch s) lets SCRIPT count a live duration up each second; without script the rendered text stays."""
+    return f' data-start="{int(start)}"' if live and start is not None else ""
+
+
 def money(c):
     return "" if c is None else f"${c:.2f}"
 
@@ -95,7 +100,7 @@ def step_panel(s, models):
 def node(s, ref, row, col):
     live = ' aria-current="step"' if s["state"] == "live" else ""
     attrs = f'class="node {s["state"]}" data-kind="{esc(s["kind"])}"{live} style="grid-area:{row + 1}/{col + 1}"'
-    body = f'{icon(s["state"])}<span class="nm">{esc(short_name(s))}</span><span class="du">{esc(dur(s["seconds"]))}</span>'
+    body = f'{icon(s["state"])}<span class="nm">{esc(short_name(s))}</span><span class="du"{tick(s["state"] == "live", s["start"])}>{esc(dur(s["seconds"]))}</span>'
     return f'<a {attrs} href="#{ref}">{body}</a>' if ref else f"<div {attrs}>{body}</div>"
 
 
@@ -159,7 +164,7 @@ def run_section(r, models, default):
     refs = {i: dom_id("d", r["id"], i) for i, s in enumerate(r["steps"]) if s["events"] or s["paths"]}
     details = "".join(
         f'<details class="sd" id="{refs[i]}" data-title="{esc(step_title(s))}"><summary>{icon(s["state"])}'
-        f'{esc(step_title(s))}<span class="du">{esc(dur(s["seconds"]))}</span></summary>{step_panel(s, models)}</details>'
+        f'{esc(step_title(s))}<span class="du"{tick(s["state"] == "live", s["start"])}>{esc(dur(s["seconds"]))}</span></summary>{step_panel(s, models)}</details>'
         for i, s in enumerate(r["steps"]) if i in refs)
     note = (f'<div class="annotation">{icon(state)}<div><b>{esc(word)}</b><p>{esc(r["reason"])}</p>{todo(r)}</div></div>'
             if r["reason"] else "")
@@ -168,7 +173,7 @@ def run_section(r, models, default):
             f'<header class="run-head"><div class="rh-title">{icon(state)}<h2>{esc(r["feature"])}</h2>'
             f'<span class="pill {state}">{esc(word)}</span></div>'
             f'<p class="rh-sub">Task {esc(r["n"])} · <code>{esc(r["id"])}</code></p>'
-            f'<dl class="rh-stats"><div><dt>{"Elapsed" if r["live"] else "Duration"}</dt><dd>{esc(dur(r["wall"]))}</dd></div>'
+            f'<dl class="rh-stats"><div><dt>{"Elapsed" if r["live"] else "Duration"}</dt><dd{tick(r["live"], r["start"])}>{esc(dur(r["wall"]))}</dd></div>'
             f'<div><dt>Total cost</dt><dd{"" if r["costs"] else ' class="none"'}>{esc(run_cost(r))}</dd></div></dl></header>'
             '<div class="box"><div class="box-head"><h3>Pipeline</h3><span class="muted">Select a step for its agent, cost and journal</span></div>'
             f'{graph(r, refs)}</div>{note}<div class="steps-nojs"><h3>Steps</h3>{details}</div></section>')
@@ -179,7 +184,7 @@ def rail_item(r, selected):
     cur = ' aria-current="page"' if selected else ""
     return (f'<li><a href="#{dom_id("run", r["id"])}"{cur} class="ri">{icon(state)}<span class="ri-t"><b>{esc(r["feature"])}</b>'
             f'<small>Task {esc(r["n"])} · {esc(clock(r["start"], "%d %b %H:%M"))}</small></span>'
-            f'<span class="du">{esc(dur(r["wall"]))}</span></a></li>')
+            f'<span class="du"{tick(r["live"], r["start"])}>{esc(dur(r["wall"]))}</span></a></li>')
 
 
 # --- page chrome ----------------------------------------------------------------------------------------------------------
@@ -250,7 +255,10 @@ addEventListener('hashchange',function(){st.sel=location.hash.slice(1);hide();se
 d.addEventListener('click',function(e){var a=e.target.closest('a.node,a.wait-btn');
 if(a){e.preventDefault();show(a.getAttribute('href').slice(1),true);}else if(e.target.closest('.close'))hide();});
 d.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});
-addEventListener('pagehide',save);})();"""
+addEventListener('pagehide',save);
+function fmt(s){return s<10?s.toFixed(1)+'s':s<60?(s|0)+'s':s<3600?((s/60)|0)+'m '+('0'+((s|0)%60)).slice(-2)+'s':((s/3600)|0)+'h '+('0'+(((s%3600)/60)|0)).slice(-2)+'m';}
+function tick(){var n=Date.now()/1000;d.querySelectorAll('[data-start]').forEach(function(e){e.textContent=fmt(Math.max(n-e.getAttribute('data-start'),0));});}
+tick();setInterval(tick,1000);})();"""
 CSP_HASHES = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in (HEAD_JS, SCRIPT))
 
 CSS = """
@@ -407,7 +415,7 @@ def render(b):
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'>"
             f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
-            + ('<meta http-equiv="refresh" content="5">' if live else "")
+            + (f'<meta http-equiv="refresh" content="{5 if live else 15}">')
             + f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}{b.get('queue_css', '')}</style>"
             f'<script>{HEAD_JS}</script></head><body>{ICONS}{topbar(b)}<div class="layout">{rail}'
             f'<main>{canvas}{waiting(b)}<p class="more">{note}</p></main></div>'

@@ -64,7 +64,8 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
 
 `Journal.write` rewrites the page after every event (and escalation does once `escalation.md` exists); a failure there is
 swallowed, and a journal the board cannot read shows as one unreadable run without hiding the others. The page refreshes
-itself every 5 seconds while a run is unfinished and keeps the open panel and scroll position; a run with no final event
+itself every 5 seconds while a run is unfinished (15 when idle, so a run started later shows up) and keeps the open
+panel and scroll position; a live run's Elapsed and running-step times count up each second in the browser; a run with no final event
 for 4 hours reads as stale. Every journal, report and gate value is HTML-escaped, only http(s) links are kept, and a CSP
 blocks any script but the page's own. `board --demo` writes `board-demo.html` from synthetic runs, to review the design
 without a real run; it reads no state and writes nothing else. `board.py` writes the page, `board_model.py` turns journals

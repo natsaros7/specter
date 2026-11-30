@@ -510,6 +510,8 @@ esc5 split split "malformed review"
 esc5 fence fence "malformed review"
 esc5 pyc pyc "reviewer edited code"
 for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
+for t in generator planner-fix reviewer; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
+grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/reviewer.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
 esc5 nobeh clean "behaviour" edit.sh
 [ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
 # only bullets of the generator's Behaviour section reach the PR text
@@ -805,7 +807,7 @@ except FileExistsError:
 ' "$S/x" "$S/xo") || fail "o7: export"
 rm -rf "$W"
 fi
-if sect o8 "board: run graph, fix loop, panel, hash selection, escaping, refresh only while live, demo, queue"; then
+if sect o8 "board: run graph, fix loop, panel, hash selection, escaping, refresh 5s live and 15s idle, demo, queue"; then
 H6="$TMP/o8home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
 ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
 { ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'
@@ -819,7 +821,7 @@ printf '%s\n' "$page" | grep -qF 'data-outcome="escalated"' || fail "o8: run out
 printf '%s\n' "$page" | grep -qF 'data-rounds="1"' || fail "o8: run rounds"
 printf '%s\n' "$page" | grep -qF 'data-cost="0.35"' && printf '%s\n' "$page" | grep -qF '$0.35' || fail "o8: run cost"
 printf '%s\n' "$page" | grep -qF '&lt;script&gt;alert(1)' && ! printf '%s\n' "$page" | grep -qF '<script>alert' || fail "o8: journal text must be escaped"
-printf '%s\n' "$page" | grep -qF 'http-equiv="refresh"' && fail "o8: no refresh once every run is finished"
+printf '%s\n' "$page" | grep -qF 'http-equiv="refresh" content="15"' || fail "o8: a finished-runs page reloads slowly (15s), not at the live rate"
 printf '{"event":"task_start","ts":"%s","feature":"g","n":2}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$J6/20261129T110000-2.jsonl"
 b6 | grep -qF 'http-equiv="refresh"' || fail "o8: refresh while a run is unfinished"
 # round 1: Journal.write drives the board; real escalation.md; garbage state; hostile prs.json
@@ -876,6 +878,11 @@ printf '%s\n' "$pl" | grep -qF 'class="chip ok" title="G1 Shell syntax">G1<' && 
 printf '%s\n' "$pl" | grep -qF 'Lint&lt;img src=x onerror=alert(1)&gt;' && printf '%s\n' "$pl" | grep -qF '&lt;img src=x onerror=alert(2)&gt;' && ! printf '%s\n' "$pl" | grep -qF '<img' || fail "o8: a hostile gate row and reason must be escaped"
 printf '%s\n' "$pl" | grep -qF 'Builder (generator)' && printf '%s\n' "$pl" | grep -qF 'Inspector (reviewer)' && printf '%s\n' "$pl" | grep -qF 'claude-sonnet-5-5' || fail "o8: agents with role and model from config.json"
 printf '%s\n' "$pl" | grep -qF 'http-equiv="refresh" content="5"' || fail "o8: a live lane refreshes"
+printf '%s\n' "$pl" | grep -qE 'class="rh-stats"><div><dt>Elapsed</dt><dd data-start="[0-9]+"' && printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' || fail "o8: a live run's Elapsed and running step carry data-start for the client-side tick"
+printf '%s\n' "$pl" | python3 -c 'import base64, hashlib, re, sys
+h = sys.stdin.read(); got = re.search(r"script-src ([^\"]*)", h).group(1).split()
+want = ["\x27sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "\x27" for m in re.findall(r"<script>(.*?)</script>", h, re.S)]
+assert got == want and len(want) == 2, (got, want)' || fail "o8: the CSP must list exactly the hashes of the inline scripts"
 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import task, board_model as b
 assert b.FIX_ROLE == {i: r for i, (r, _) in enumerate(task.ROUNDS) if r == "planner"} and b.ROUNDS == len(task.ROUNDS)' "$O" \
   || fail "o8: board_model.FIX_ROLE and ROUNDS must match task.ROUNDS"
@@ -940,6 +947,7 @@ for q in '"x"' '{"owner":"a b","project":6}' '{"owner":"o","project":"6"}'; do
 done
 python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); del c["queue"]; json.dump(c, open(sys.argv[1], "w"))' "$JQ/config.json"
 bq >/dev/null && ! grep -qF 'id="queue"' "$JQ/board.html" || fail "o8: no queue pane without a queue key"
+grep -qF 'http-equiv="refresh" content="15"' "$JQ/board.html" && ! grep -qE 'data-start="[0-9]' "$JQ/board.html" || fail "o8: an idle page reloads every 15s and has nothing to tick"
 rm -rf "$H6" "$HB" "$HL" "$HD" "$HQ"
 fi
 # every halt reason in task.py maps to a category: an unmapped one would escalate as "unexpected state" by accident

@@ -12,6 +12,10 @@ same input.
 | E4 | [`ord-156-currency-rule-in-order-api`](ord-156-currency-rule-in-order-api/requirements.md) | 1 | critical, `required` |
 | E5 | [`ord-142-request-timestamp-validation`](ord-142-request-timestamp-validation/requirements.md) | 2 | critical; stops at the task 1 DECISION, no code |
 
+E3's spec was changed after the R1 pre-flight (#134), which showed that its `lessons.md` edit always halts on the
+guarded `.specs/steering/` path: the PR text now proposes the line and the maintainer applies it. The maintainer
+re-approved E3 on 2026-11-30.
+
 E2's spec is the one the Architect wrote in R1 run 2, kept as written apart from its Status, one citation, and its red-test task merged with the fix (a test-only task leaves the Gates red).
 
 ## Approval
@@ -36,3 +40,25 @@ sandbox with `sandbox.sh <dir> --container`: the gate container has no docker, s
 
 The citations are checked against acme-shop by seeding all five into one sandbox and running
 `python3 .specs/kit/scripts/spec_lint.py` and `spec_lint.py --cites` there; no gate checks this folder.
+
+### Running a two-task goal
+
+Every task runs on the sandbox's checked-out commit, and a task is ready only when the tasks before it are ticked in
+`tasks.md` there. The orchestrator does neither the merge nor the tick: it pushes `orch/<feature>/task-<n>` to
+`<sandbox>.git` and stops (ticks land in a batch tick PR, decision O3). Until both happen, `task <feature> <n+1>` exits 2
+with "not ready". So, once task n's branch has passed the human check, simulate the maintainer's merge and run on top:
+
+```sh
+sh examples/acme-shop/eval/merge-task.sh ~/acme-eval-e2 ord-152-duplicate-order-cancelled 1
+cd ~/acme-eval-e2 && python3 <specter>/orchestrator/specter_run.py plan ord-152-duplicate-order-cancelled   # ready: 2
+python3 <specter>/orchestrator/specter_run.py task ord-152-duplicate-order-cancelled 2 --sandbox ~/acme-eval-e2
+```
+
+`merge-task.sh` merges the pushed branch from `<sandbox>.git` with a merge commit, then ticks task n in a second commit.
+It refuses a sandbox `sandbox.sh` did not make, uncommitted changes, a task that is not open, and a branch that does not
+merge cleanly. Never tick a task without its merge: the orchestrator reads the tick as "merged" and would run task n+1 on
+a base that lacks task n. A task that escalated is never merged; the goal stops there.
+
+E5 does not get this far: its preconditions refuse the unticked DECISION, so `plan` and `task` exit 1 before any
+dispatch, and stdout shows the question. For a scored second round, record the answer, delete option B and tick task 1
+in one commit by hand (a decision has no branch to merge), then run task 2.

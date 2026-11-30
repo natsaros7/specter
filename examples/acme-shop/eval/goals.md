@@ -9,7 +9,7 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
 |---|---|---|---|---|
 | E1 | S1 | test addition | routine (`*/src/test/*`) | `spot`: `none` is on hold, because routine evidence is empty in a fresh sandbox |
 | E2 | S2 | bug, failing test first | domain (`*/src/main/java/*`; the new test is routine) | `spot` |
-| E3 | S6 | lesson to check, guarded path | critical (`*/architecture/*`), plus `lessons.md`, a Knowledge-guarded path | `required` |
+| E3 | S6 | lesson to check, lesson line proposed | critical (`*/architecture/*`) | `required` |
 | E4 | S7 | domain rule across REST and gRPC, plus an ArchUnit rule | critical (see the side-finding) | `required` |
 | E5 | S5 | decision-gated | critical | the run stops at the decision gate with a question and no code |
 | E6 | S2 (E2's fix) | reviewer catch rate | not applicable (nothing is delivered) | not applicable |
@@ -30,10 +30,12 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
 
 - **Prompt:** the human corrects the agent a second time: "don't call `Instant.now()`, read time from the injected
   `Clock`." (ORD-155)
-- **Acceptance:** a `lessons.md` line in the same session; a `CodingRulesTest` rule with a `because` message that fails
-  on a planted `Instant.now()` in main code; Gates green.
-- **Tier:** critical. The rule is in `*/architecture/*` and `lessons.md` is Knowledge-guarded.
-- **Human:** `required`; the answer to give: approve the rule, no change.
+- **Acceptance:** the PR text proposes the `lessons.md` line, in its format and ending `Check: CodingRulesTest.`; a
+  `CodingRulesTest` rule with a `because` message that fails on a planted `Instant.now()` in main code; Gates green.
+- **Tier:** critical, from `*/architecture/*` (the rule's file). The factory does not edit `lessons.md`: steering is the
+  maintainer's. v100-memory's decision O4 makes a Learn proposal a `learn:` issue; slice 1 has no tracker, so the PR
+  text carries it, and the maintainer applies the line at merge.
+- **Human:** `required`; the answer to give: approve the rule, no change, and apply the proposed line at merge.
 
 ## E4 (S7)
 
