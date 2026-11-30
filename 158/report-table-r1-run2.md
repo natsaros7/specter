@@ -14,7 +14,7 @@ The five ids are the journals between 10:42Z and 10:56Z (E1, E2 t1, E2 t2, E3, E
     | ord-155-clock-rule 1 | pushed | critical / required | ready (6 passed) | 3 | 0 | 2 min 17 s | 0.480 |
     | ord-156-currency-rule-in-order-api 1 | pushed | critical / required | ready (6 passed) | 3 | 0 | 5 min 15 s | 1.129 |
     
-    **Totals: 15 dispatches, 3.336 USD exact (sum of the unrounded `usage` costs, not of the rows above), 5 pushed branches over 4 goals, 0 escalations.**
+    **Totals: 15 dispatches, 3.336 USD exact (sum of the unrounded `usage` costs, not of the rows above), 5 pushed branches over 4 goals, 0 escalations, total wall 17 min 48 s.**
     
     Wall: `task_start` to the `pushed` or `escalated` event, from the journal's `ts` (1 s resolution); n/a when neither exists.
     Fix rounds: the highest `round` of a `commit` event. Cost: unrounded per-dispatch `usage` costs, summed, then rounded.
@@ -57,7 +57,7 @@ The five ids are the journals between 10:42Z and 10:56Z (E1, E2 t1, E2 t2, E3, E
 | Dispatches (rows and total) | 3 each, 15 | 3 each, 15 | same |
 | Per-row cost | 0.553 / 0.687 / 0.486 / 0.480 / 1.129 | same | same |
 | Total cost | 3.336 (rounded rows add to 3.335) | 3.336 exact | same; the script prints the exact sum and never adds rows |
-| Wall | 3:12, 4:21, 2:43, 2:17, 5:15 (board counts E4 one second more) | same | same; basis is task_start to pushed, 1 s resolution |
+| Wall | 3:12, 4:21, 2:43, 2:17, 5:15 (board counts E4 one second more); about 17 min 48 s total | same, total 17 min 48 s printed | same; basis is task_start to pushed, 1 s resolution |
 | Tier / human, Ready | as table | same | same |
 | Pushed / goals / escalations | 5 over 4 goals, 0 | 5 over 4 goals, 0 | same |
 | E5 row | stopped at the DECISION | not in the output | expected: no journal exists for it; the script cannot invent a row, the report keeps it by hand |
