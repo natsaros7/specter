@@ -166,7 +166,7 @@ def run_section(r, models, default):
         f'<details class="sd" id="{refs[i]}" data-title="{esc(step_title(s))}"><summary>{icon(s["state"])}'
         f'{esc(step_title(s))}<span class="du"{tick(s["state"] == "live", s["start"])}>{esc(dur(s["seconds"]))}</span></summary>{step_panel(s, models)}</details>'
         for i, s in enumerate(r["steps"]) if i in refs)
-    note = (f'<div class="annotation">{icon(state)}<div><b>{esc(word)}</b><p>{esc(r["reason"])}</p></div></div>'
+    note = (f'<div class="annotation">{icon(state)}<div><b>{esc(word)}</b><p>{esc(r["reason"])}</p>{todo(r)}</div></div>'
             if r["reason"] else "")
     return (f'<section class="run{" default" if default else ""}" id="{dom_id("run", r["id"])}" data-outcome="{esc(r["outcome"])}" '
             f'data-rounds="{esc(r["rounds"])}" data-cost="{r["cost"]:.2f}">'
@@ -205,12 +205,20 @@ def pr_item(p):
     return f'<li>{link} <span class="muted">{esc(p["author"])}</span></li>'
 
 
+def todo(r):
+    """The brief's category and next action, when the journal carries them (Foreman escalations since #125)."""
+    return (f'<p class="todo"><b>{esc(r["category"])}.</b> Do this: {esc(r["action"])}</p>' if r.get("category") and r.get("action") else "")
+
+
+def esc_item(r):
+    return (f'<li>{icon("bad")}<div><b>{esc(r["feature"])}</b> <span class="muted">task {esc(r["n"])}</span>'
+            f'<p>{esc(r["reason"])}</p>{todo(r)}<code>{esc(r["work"])}/escalation.md</code></div></li>')
+
+
 def waiting(b):
     h = []
     if b["escalations"]:
-        h.append('<h4>Escalations</h4><ul class="escalations">' + "".join(
-            f'<li>{icon("bad")}<div><b>{esc(r["feature"])}</b> <span class="muted">task {esc(r["n"])}</span>'
-            f'<p>{esc(r["reason"])}</p><code>{esc(r["work"])}/escalation.md</code></div></li>' for r in b["escalations"]) + "</ul>")
+        h.append('<h4>Escalations</h4><ul class="escalations">' + "".join(esc_item(r) for r in b["escalations"]) + "</ul>")
     if b["prs"]:
         h.append('<h4>Open pull requests</h4><ul class="prs">' + "".join(pr_item(p) for p in b["prs"]) + "</ul>")
     body = "".join(h) or '<p class="muted">Nothing is waiting on you.</p>'
@@ -362,7 +370,7 @@ a.node.on{outline:2px solid var(--focus);outline-offset:1px}
 .raw{margin:0;padding:12px;border-radius:6px;background:var(--inset);border:1px solid var(--line-muted);font:11px/1.6 var(--mono);
   white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
 .escalations li{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--line-muted)}
-.escalations .ic{margin-top:3px}.escalations p{color:var(--bad);overflow-wrap:anywhere}.escalations code{color:var(--muted);overflow-wrap:anywhere}
+.escalations .ic{margin-top:3px}.escalations p{color:var(--bad);overflow-wrap:anywhere}.escalations .todo,.annotation .todo{color:var(--fg)}.escalations code{color:var(--muted);overflow-wrap:anywhere}
 .prs li{padding:4px 0}.prs a{text-decoration:underline;text-underline-offset:3px}
 .waiting{margin-top:32px}.waiting h2{font-size:16px}
 .empty{padding:32px;border:1px dashed var(--line);border-radius:6px;color:var(--muted)}

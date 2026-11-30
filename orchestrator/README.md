@@ -12,7 +12,13 @@ detached worktree of the head, readiness (`ready.py`) and the PR text. Gate fail
 fix-round counter (generator, generator, planner); gates run again before every re-review. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
 else is: exit 0, `pr.md`, `advisories.md` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
-dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. A kept worktree may
+dir go. On escalation (exit 1) everything is kept and `escalation.md` is written in the work dir. `escalation.md` reads
+top down: `## What happened` (category, round, dispatches, cost so far or "unknown", the reason), `## Do this` (one fixed next action
+and what a rerun does), `## Evidence` (the first error lines of the last gate output, for gate-related reasons), then the paths.
+Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
+every `Halt(1, ...)` in `task.py` passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
+fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
+A kept worktree may
 hold files an agent planted (a nested repo with its own config, a FIFO, symlinks): read it with plain file tools, or inside a
 container, never with git, a build or an IDE that runs repo config. Every kit script
 (tiers, sort_diff, ready) runs from the base worktree as an isolated child.
@@ -45,7 +51,7 @@ the runner's JSON stdout when present); `escalation.md` shows the run's cost so 
   orchestrator's own checks) and model, duration, tokens, cost, outcome, the gates by name (from `gate-N.out`; only the exit
   code when it can't be parsed), the report and gate file paths, and the raw journal lines. Esc closes it. Without
   JavaScript the same details sit under the graph.
-- **Waiting on you** (top bar): escalations with reason and work dir, and open PRs when `~/.specter-run/prs.json` exists (the
+- **Waiting on you** (top bar): escalations with reason, category, the one next action and work dir, and open PRs when `~/.specter-run/prs.json` exists (the
   output of `gh pr list --json number,title,url,author`, which you refresh yourself: the board never runs `gh` or uses the
   network).
 - **Queue** (left rail, when config.json has `"queue": {"owner": "<login>", "project": <number>}`): the GitHub Project's
