@@ -303,7 +303,7 @@ printf 'mine\n' >> "$P/.specs/.gitignore"; "$KIT/install.sh" "$P" --agents=claud
 [ ! -e "$P/.specs/kit" ] && [ ! -e "$P/AGENTS.md" ] && [ ! -e "$P/.claude/agents/reviewer.md" ] && [ ! -e "$P/.git/hooks/pre-commit" ] || fail "uninstall left kit files"
 grep -qx mine "$P/.specs/.gitignore" && ! grep -q report.html "$P/.specs/.gitignore" || fail ".gitignore after uninstall"
 grep -q "keep me" "$P/CLAUDE.md" && ! grep -q "specter" "$P/CLAUDE.md" || fail "CLAUDE.md not restored"
-# REQ-V110-02: an edited file specter wrote survives uninstall. Each case is a subshell, so a red run names all three.
+# REQ-V110-02: an edited file specter wrote survives uninstall. Each case is a subshell, so a red run names every one.
 B6="$TMP/t6/base"; mkdir -p "$B6/.cursor"; gitq -C "$B6" init; "$KIT/install.sh" "$B6" --agents=claude,codex,cursor >/dev/null
 E6=".claude/agents/reviewer.md .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit .cursor/rules/spec-first.mdc"
 r6=0
@@ -326,13 +326,32 @@ r6=0
   for f in .claude/agents/reviewer.md git-hooks/pre-commit; do echo "$out" | grep "^Moved" | grep -qF ".specter-uninstalled/$f" || fail "6 (2): move of $f not listed: $out"; done
 ) || r6=1
 for e in no yes; do
-( D="$TMP/t6/norow-$e"; cp -R "$B6" "$D"; grep -v " \.git/hooks/pre-commit$" "$D/.specs/kit/MANIFEST" > "$TMP/t6/m.$e"; cp "$TMP/t6/m.$e" "$D/.specs/kit/MANIFEST"
+( D="$TMP/t6/norow-$e"; cp -R "$B6" "$D"; grep -v -e " \.git/hooks/pre-commit$" -e " \.claude/agents/generator\.md$" "$D/.specs/kit/MANIFEST" > "$TMP/t6/m.$e"; cp "$TMP/t6/m.$e" "$D/.specs/kit/MANIFEST"
   [ "$e" = no ] || echo "# mine" >> "$D/.git/hooks/pre-commit"; cp "$D/.git/hooks/pre-commit" "$TMP/t6/h.$e"
   out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
   if [ "$e" = no ]; then [ ! -e "$D/.git/hooks/pre-commit" ] || fail "6 (3): unedited hook with no MANIFEST row kept: $out"
+    [ -e "$D/.claude/agents/generator.md" ] && echo "$out" | grep "^Kept (no MANIFEST row):" | grep -qF .claude/agents/generator.md || fail "6 (3): agent with no MANIFEST row not kept under its own label: $out"
   else cmp -s "$TMP/t6/h.$e" "$D/.git/hooks/pre-commit" && echo "$out" | grep "^Kept (edited):" | grep -qF .git/hooks/pre-commit || fail "6 (3): edited hook with no MANIFEST row not kept and listed: $out"; fi
 ) || r6=1
 done
+( D="$TMP/t6/rehook"; cp -R "$B6" "$D"; echo "# mine" >> "$D/.git/hooks/pre-commit"; cp "$D/.git/hooks/pre-commit" "$TMP/t6/rh"
+  "$KIT/install.sh" "$D" --uninstall >/dev/null; "$KIT/install.sh" "$D" --agents=claude,codex,cursor >/dev/null
+  cmp -s "$TMP/t6/rh" "$D/.specs/kit.bak-fresh/project/git-hooks/pre-commit" || fail "6 (4): re-install replaced an edited hook with no backup: $(find "$D/.specs" -path '*kit.bak*' -type f)"
+  [ -z "$(find "$D/.specs" -iname .git)" ] || fail "6 (4): a .git entry under .specs"
+) || r6=1
+( D="$TMP/t6/twice"; cp -R "$B6" "$D"; U="$D/.specter-uninstalled"; R=.claude/agents/reviewer.md
+  rm "$D/.specs/kit/MANIFEST"; "$KIT/install.sh" "$D" --uninstall >/dev/null; cp "$U/$R" "$TMP/t6/tw1"
+  "$KIT/install.sh" "$D" --agents=claude,codex,cursor >/dev/null; echo "# second" >> "$D/$R"; cp "$D/$R" "$TMP/t6/tw2"; rm "$D/.specs/kit/MANIFEST"
+  out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
+  cmp -s "$TMP/t6/tw1" "$U/$R" && cmp -s "$TMP/t6/tw2" "$D/$R" || fail "6 (5): a second uninstall with no MANIFEST lost a copy: $out"
+  echo "$out" | grep "^Kept (already in .specter-uninstalled/):" | grep -qF "$R" || fail "6 (5): copy kept in place not listed under its own label: $out"
+) || r6=1
+( D="$TMP/t6/oldhook"; cp -R "$B6" "$D"; echo "# old kit" >> "$D/.git/hooks/pre-commit"; cp "$D/.git/hooks/pre-commit" "$D/.specs/kit/hooks/pre-commit"
+  grep -v -e " \.git/hooks/pre-commit$" -e " \.specs/kit/hooks/pre-commit$" "$D/.specs/kit/MANIFEST" > "$TMP/t6/oh"
+  echo "$(git hash-object "$D/.git/hooks/pre-commit") .specs/kit/hooks/pre-commit" >> "$TMP/t6/oh"; cp "$TMP/t6/oh" "$D/.specs/kit/MANIFEST"
+  out=$("$KIT/install.sh" "$D" --agents=claude,codex,cursor 2>&1)
+  [ -z "$(find "$D/.specs" -maxdepth 1 -name 'kit.bak-*')" ] || fail "6 (6): upgrade backed up a hook with no row that equals the old kit's copy: $out"
+) || r6=1
 [ "$r6" = 0 ] || fail "6: a case above failed"
 
 fi; if sect 7 "adopt: existing .specs untouched, dry run writes nothing, user-level agent kept, foreign kit refused, history demoted"; then

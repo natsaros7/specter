@@ -254,12 +254,13 @@ cd ~/tools/specter && git pull && ./install.sh ~/code/my-project --dry-run   # u
 
 ### How an upgrade works
 
-Every install writes `.specs/kit/MANIFEST`: one line per file specter owns (`<git blob id> <path>`), covering the kit and the
-agent, skill and rule files and the pre-commit hook it wrote outside it. On an upgrade the installer compares each file
-with what the old version shipped, taken from that MANIFEST, else from the `v<old>` tag of the specter checkout. A file you edited (not the recorded
-bytes, not the new ones) is copied to `.specs/kit.bak-<old>/` before it is replaced: kit files under their kit path, other
-files under `project/`. A second backup of the same version gets a `-2` suffix. If neither MANIFEST nor tag exists, the
-installer says it could not verify and backs up every file that differs from the new kit. It never refuses to upgrade.
+Every install writes `.specs/kit/MANIFEST`: one line per file specter owns (`<git blob id> <path>`), covering the kit
+and the agent, skill and rule files and the pre-commit hook it wrote outside it (not a hook in a hooks dir outside the
+repo). On an upgrade the installer compares each file with what the old version shipped, taken from that MANIFEST, else
+from the `v<old>` tag of the specter checkout. A file you edited (not the recorded bytes, not the new ones) is copied to
+`.specs/kit.bak-<old>/` before it is replaced: kit files under their kit path, other files under `project/`. A second
+backup of the same version gets a `-2` suffix. If neither MANIFEST nor tag exists, the installer says it could not
+verify and backs up every file that differs from the new kit. It never refuses to upgrade.
 
 `--dry-run` prints every path it would create, modify or replace, the mode, and the upgrade report, and writes nothing.
 Run it first and read the report. It lists:

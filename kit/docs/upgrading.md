@@ -17,14 +17,14 @@ Two line forms are machine-read; everything else is prose:
 No `action`. `sort_diff.py` sorts a change into hot spot, logic and mechanical; its two keys are optional and read as
 committed at the base.
 
+- key: `hot_globs` = `["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*", "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]`: replaces the built-in hot-spot list.
+- key: `generated_globs` = `[]`: paths always sorted as mechanical.
+- key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
+
 `--uninstall` no longer deletes an agent, skill, Cursor rule or pre-commit hook you edited: a file whose bytes differ
 from its `.specs/kit/MANIFEST` row stays and is listed under `Kept (edited)`. With no MANIFEST it deletes none of them
 and moves each to `.specter-uninstalled/<its path>` (the hook to `.specter-uninstalled/git-hooks/pre-commit`). The
 upgrade records the hook in MANIFEST; until then uninstall removes the hook only when it equals the kit's copy.
-
-- key: `hot_globs` = `["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*", "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]`: replaces the built-in hot-spot list.
-- key: `generated_globs` = `[]`: paths always sorted as mechanical.
-- key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
 
 ## 0.12.0
 

@@ -127,17 +127,18 @@ def kit_files(kit):
     return sorted(f for f in kit.rglob("*") if f.is_file() and f.name not in ("MANIFEST", "VERSION") and "__pycache__" not in f.parts)
 
 
-def keep(c, path, new):
-    """Copy path into .specs/kit.bak-<old>/ unless its bytes are the recorded ones or the new ones."""
+def keep(c, path, new, rel=None, was=None):
+    """Copy path into .specs/kit.bak-<old>/ (at rel when given) unless its bytes are the recorded ones (its row, else the
+    blob id was), or the new ones."""
     if c.up is None or not path.is_file():
         return
     have, key = blob_id(path.read_bytes()), shown(c, path)
-    if have == (blob_id(new) if new is not None else None) or (c.up["rec"] or {}).get(key) == have:
+    if have == (blob_id(new) if new is not None else None) or (c.up["rec"] or {}).get(key, was) == have:
         return
     if c.up["dir"] is None:
         base = c.root / (".specs/kit.bak-" + c.up["old"])
         c.up["dir"] = next(d for d in [base] + [Path(str(base) + "-%d" % n) for n in range(2, 10000)] if not d.exists())
-    rel = key[len(".specs/kit/"):] if key.startswith(".specs/kit/") else "project/" + key
+    rel = rel or (key[len(".specs/kit/"):] if key.startswith(".specs/kit/") else "project/" + key)
     dst = c.up["dir"] / rel
     def go():
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -350,6 +351,9 @@ def install_hook(c, kit_home, kit_rules_note):
         return
     if not Path(shown(c, hook)).is_absolute():  # a hooks dir outside the repo gets no MANIFEST row
         c.owned.append(hook)
+    # flat rel: no .git entry under the backup; with no hook row (installs before 0.13), the old kit's copy is the recorded one
+    keep(c, hook, (kit_home / "kit/hooks/pre-commit").read_bytes(), "project/git-hooks/pre-commit",
+         (c.up["rec"] or {}).get(".specs/kit/hooks/pre-commit"))
     def go():
         hooks.mkdir(parents=True, exist_ok=True)
         shutil.copy(kit_home / "kit/hooks/pre-commit", hook)
@@ -554,25 +558,27 @@ def uninstall(c):
     rec = manifest(kit) if ours(kit) else None  # None: edits cannot be told apart, so what specter wrote moves aside
     kit_hook = kit / "hooks/pre-commit"
     hook_blob = blob_id(kit_hook.read_bytes()) if rec is not None and kit_hook.is_file() else None  # read before the kit goes
-    removed, kept, edited, moved = [], [], [], []
+    removed, kept, moved, held = [], [], [], {}  # held: {why it was kept: [paths]}
 
     def drop(path, flat=None, fallback=None):
-        """Remove a file specter wrote when its bytes are its MANIFEST blob (fallback when it has no row), else keep it as
-        edited. With no MANIFEST, move it to .specter-uninstalled/<flat or its path>."""
+        """Remove a file specter wrote when its bytes are its MANIFEST blob (fallback when it has no row), else keep it and
+        say why. With no MANIFEST, move it to .specter-uninstalled/<flat or its path>."""
         key = shown(c, path)
         if rec is None:
             dst = target / ".specter-uninstalled" / (flat or key)
             if dst.exists():  # an earlier uninstall moved one there: keep both
-                edited.append(key)
+                held.setdefault("already in .specter-uninstalled/", []).append(key)
                 return
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.move(str(path), str(dst))
             moved.append(key + " -> " + shown(c, dst))
-        elif rec.get(key, fallback) == blob_id(path.read_bytes()):
+            return
+        want = rec.get(key, fallback)
+        if want == blob_id(path.read_bytes()):
             path.unlink()
             removed.append(key)
         else:
-            edited.append(key)
+            held.setdefault("edited" if want else "no MANIFEST row", []).append(key)
 
     if kit.exists():
         if ours(kit):
@@ -595,7 +601,7 @@ def uninstall(c):
             drop(rule)
         else:
             kept.append(shown(c, rule))
-    for _, _, _, skill_dir, _ in AGENTS.values():
+    for skill_dir in dict.fromkeys(a[3] for a in AGENTS.values()):  # codex and antigravity share .agents/skills
         skill = target / skill_dir / "spec-first" / "SKILL.md"
         if skill.exists():
             if ours(skill):
@@ -622,8 +628,8 @@ def uninstall(c):
     print("Removed: " + (", ".join(removed) or "nothing"))
     if moved:
         print("Moved (no .specs/kit/MANIFEST to tell your edits apart): " + ", ".join(moved))
-    if edited:
-        print("Kept (edited): " + ", ".join(edited))
+    for why, keys in held.items():
+        print("Kept (" + why + "): " + ", ".join(keys))
     if kept:
         print("Kept (not specter's): " + ", ".join(kept))
     print("Your specs in .specs/ are kept.")

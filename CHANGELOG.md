@@ -50,7 +50,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   now removes such a file only when its bytes equal its `.specs/kit/MANIFEST` row and lists the others under
   `Kept (edited)`. With no MANIFEST it deletes none of them: each moves to `.specter-uninstalled/<its path>`, the hook
   to `.specter-uninstalled/git-hooks/pre-commit`. Install records the hook in MANIFEST; a hook with no row is removed
-  only when it equals the kit's copy. The installer's run state is one context object instead of module globals.
+  only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Known limits
 - E6 ran on 2026-11-29: the reviewer caught 5 of 5 planted bugs on both runs, with 0 false blockers
