@@ -1895,5 +1895,28 @@ for bad in "" "$P/missing.txt" "$P"; do
 done
 rc=0; python3 -I "$S" --allow "$P/missing.txt" "$P/clean.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "29: a missing allow-list want exit 2, got $rc"
 rc=0; python3 -I "$S" --bogus "$P/clean.txt" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "29: an unknown option want exit 2, got $rc"
+
+fi; if sect 30 "eval merge-task.sh: merge commit, tick, refusals"; then
+MT="$KIT/examples/acme-shop/eval/merge-task.sh"; S=$(cd "$TMP" && pwd -P)/mt; T=.specs/features/f/tasks.md
+mt() { rc=0; out=$(sh "$MT" "$@" 2>&1) || rc=$?; }
+# branch <n> <a.txt content> <from>: push orch/f/task-<n> (one commit on <from>) to the bare remote, as specter_run.py would
+branch() { gitq -C "$S" checkout -q -b tmp "$3"; echo "$2" > "$S/a.txt"; gitq -C "$S" add a.txt; gitq -C "$S" commit -m "task $1"
+  gitq -C "$S" push -q "$S.git" "tmp:refs/heads/orch/f/task-$1"; gitq -C "$S" checkout -q main; gitq -C "$S" branch -q -D tmp; }
+mkdir -p "$S/.specs/features/f"; : > "$S/.specter-eval-sandbox"
+printf -- '- [ ] 1 one — [REQ-F-01]\n  - [ ] 2. two — [REQ-F-01]\n- [ ] 12 twelve — [REQ-F-01]\n' > "$S/$T"
+gitq init -q "$S"; gitq -C "$S" add -A; gitq -C "$S" commit -m base; gitq init -q --bare "$S.git"
+base=$(git -C "$S" rev-parse HEAD); branch 1 one main; branch 2 two "$base"
+mt "$S" f; [ "$rc" = 2 ] && echo "$out" | grep -q "^usage: merge-task.sh" || fail "30: two arguments want exit 2 and usage (rc=$rc): $out"
+mt "$TMP" f 1; [ "$rc" = 2 ] || fail "30: not a sandbox wants exit 2 (rc=$rc): $out"
+mt "$S" f 3; [ "$rc" = 2 ] || fail "30: no open task 3 wants exit 2 (rc=$rc): $out"
+mt "$S" f 1; [ "$rc" = 0 ] || fail "30: merge task 1 (rc=$rc): $out"
+[ "$(git -C "$S" log -1 --format=%s)" = "chore(f): tick task 1 (batch tick, O3)" ] && [ "$(git -C "$S" log -1 --format=%s HEAD^)" = "Merge orch/f/task-1 (maintainer merge, simulated)" ] \
+  && git -C "$S" rev-parse -q --verify HEAD^^2 >/dev/null && [ "$(cat "$S/a.txt")" = one ] || fail "30: want a merge commit with task 1, then the tick: $(git -C "$S" log --oneline -3)"
+[ "$(grep -c '\[x\]' "$S/$T")" = 1 ] && grep -q '^- \[x\] 1 one' "$S/$T" || fail "30: only task 1 ticked: $(cat "$S/$T")"
+mt "$S" f 1; [ "$rc" = 2 ] || fail "30: a ticked task wants exit 2 (rc=$rc): $out"
+mt "$S" f 12; [ "$rc" = 1 ] && echo "$out" | grep -q "no orch/f/task-12" || fail "30: a missing branch wants exit 1 (rc=$rc): $out"
+echo x > "$S/d.txt"; mt "$S" f 2; rm "$S/d.txt"; [ "$rc" = 2 ] || fail "30: a dirty tree wants exit 2 (rc=$rc): $out"
+mt "$S" f 2; [ "$rc" = 1 ] && echo "$out" | grep -q "does not merge cleanly" && [ -z "$(git -C "$S" status --porcelain)" ] && grep -q '^  - \[ \] 2\. two' "$S/$T" \
+  || fail "30: a conflict wants exit 1, a clean tree and task 2 still open (rc=$rc): $out"
 fi; sect_end
 echo "selftest: OK"
