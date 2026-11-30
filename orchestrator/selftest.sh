@@ -291,6 +291,13 @@ task4() {
   rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" 2>&1) || rc=$?
   esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true); jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
 }
+# briefed <category> <do-this fragment>: escalation.md and the journal carry the category and the one next action
+briefed() {
+  printf '%s\n' "$esc" | grep -qx -- "- category: $1" && printf '%s\n' "$esc" | sed -n '/^## Do this/,/^## Evidence/p' | grep -qiF -- "$2" \
+    && printf '%s\n' "$esc" | grep -qx '## What happened' && printf '%s\n' "$esc" | grep -qx '## Evidence' \
+    && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF "\"category\": \"$1\"" || fail "briefed: wanted category '$1' and do-this '$2': $esc
+$jr"
+}
 disp() { printf '%s\n' "$jr" | grep -c "\"role\": \"$1\", \"pid\"" || true; }
 snap() { git -C "$1" for-each-ref | grep -v "refs/heads/orch/" || true; git -c core.fsmonitor=false -C "$1" status --porcelain; }
 if sect o4 "task: worktree, pass list, generator rounds, gates"; then
@@ -315,6 +322,8 @@ task4 "$S/red"
 printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must report fix round 2: $esc"
 printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
 printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
+briefed "gates red after the cap" "fix the spec or the code by hand"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "1 check: FAIL" || fail "o4: red evidence must quote the gate output: $esc"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
 # docker env reaches the gates child only; a runtime fault escalates at once with no fix round; cost lands in the journal
@@ -328,17 +337,21 @@ grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: ga
 fx "$S/pre" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["false"]'; task4 "$S/pre"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
 printf '%s\n' "$esc" | grep -qF "none run" || fail "o4: no gate ran, escalation must say so: $esc"
+briefed "infra fault" "docker context use colima"
+printf '%s\n' "$esc" | grep -qF "cost so far: unknown" || fail "o4: no usage reported, cost wanted unknown: $esc"
 fx "$S/envf" 'echo "ok"; echo "Cannot connect to the Docker daemon at unix:///x. Is it up?"; exit 1'; cfg4 usage.sh usage.sh passlist.sh; task4 "$S/envf"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reason: environment (gate output, quoted): 'Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment (gate output, quoted): 'Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
   && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: docker fault wanted exit 1, environment reason, round 0, one generator (rc=$rc): $esc"
 printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"output_tokens": 20' && printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"total_cost_usd": 0.25' || fail "o4: usage not journaled: $jr"
 printf '%s\n' "$esc" | grep -qF 'cost so far: $0.2500 (1 of 2 dispatches reported cost)' || fail "o4: escalation must carry the cost and the undercount: $esc"
 printf '%s\n' "$esc" | grep -qF "gate-0.out" || fail "o4: environment reason must name the gate output file: $esc"
+briefed "infra fault" "docker context use colima"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "1 check: FAIL" || fail "o4: infra evidence must quote the gate output: $esc"
 # hostile gate output: control characters are stripped, the line is capped and quoted; every dispatch reported, so no undercount note
 fx "$S/envq" 'printf "\033[31mCannot connect to the Docker daemon %0300d\n" 0; exit 1'; cfg4 usage.sh usage.sh usage.sh; task4 "$S/envq"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reason: environment (gate output, quoted): '[31mCannot connect" || fail "o4: hostile fault line wanted quoted, control characters stripped (rc=$rc): $esc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment (gate output, quoted): '[31mCannot connect" || fail "o4: hostile fault line wanted quoted, control characters stripped (rc=$rc): $esc"
 printf '%s\n%s\n%s\n' "$out" "$esc" "$jr" | grep -q "$(printf '\033')" && fail "o4: a control character reached the terminal, escalation or journal"
-[ "$(printf '%s\n' "$esc" | sed -n 's/^- reason: //p' | wc -c)" -lt 330 ] || fail "o4: the fault line must be capped: $esc"
+[ "$(printf '%s\n' "$esc" | grep -F "environment (gate output, quoted)" | wc -c)" -lt 330 ] || fail "o4: the fault line must be capped: $esc"
 printf '%s\n' "$esc" | grep -qF 'cost so far: $0.5000' && ! printf '%s\n' "$esc" | grep -qF "reported cost" || fail "o4: full cost wanted without an undercount note: $esc"
 # a Spring-style line is no environment fault: the red gate still gets its fix rounds
 fx "$S/spring" 'echo "Failed to load ApplicationContext: bean context for OrderService not found"; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/spring"
@@ -386,18 +399,22 @@ $esc"
 esc4 commit "worker committed" commit.sh
 esc4 escape "outside" escape.sh
 esc4 trust "trust path" trust.sh
+briefed "trust or security tripwire" "do not rerun"
 esc4 orchwrite "trust path" orchwrite.sh
 esc4 donewrite "trust path" donewrite.sh
 esc4 reqwrite "trust path" reqwrite.sh
 esc4 taskswrite "trust path" taskswrite.sh
 esc4 badbytes "internal error" badbytes.sh
+briefed "unexpected state" "ask for a diagnosis"
 printf '%s\n' "$esc" | grep -q "internal error: UnicodeDecodeError: " || fail "o4: internal error must read 'Type: message', not a repr: $esc"
 printf '%s\n' "$jr" | grep -q '"event": "escalated"' || fail "o4: badbytes must journal the escalation: $jr"
 esc4 vague "vague acceptance" edit.sh empty-report.sh
+briefed "decision needed" "decide what the task"
 # fsmonitor is code from the repository's config: none of the orchestrator's own git calls (up to the gates) may run it
 fx "$S/fsm" 'exit 0'; git -C "$S/fsm" config core.fsmonitor "echo x >> $HOME/fsmonitor-ran #"; cfg4 edit.sh edit.sh empty-report.sh
 task4 "$S/fsm"; [ ! -e "$HOME/fsmonitor-ran" ] || fail "o4: core.fsmonitor ran in the orchestrator's git calls"
 esc4 nocmd "dispatch failed" "/nonexistent/agent"
+briefed "infra fault" "fix the cause named above"
 esc4 tag "outside" tag.sh
 esc4 sbwrite "outside" sandboxwrite.sh
 esc4 basewrite "outside" basewrite.sh
@@ -462,6 +479,7 @@ esc5 notable notable "verdict table"
 esc5 noreport noreport "without a report"
 esc5 badsev badsev "severity"
 esc5 always blocker "review blockers remain after 2 fix rounds"
+briefed "review blockers" "blocker rows"
 esc5 incomplete incomplete "incomplete review"
 esc5 incomplete2 incomplete2 "incomplete review"
 esc5 quote quote "malformed review"
@@ -805,7 +823,8 @@ pb=$(HOME="$HB" python3 "$O/specter_run.py" board >/dev/null && cat "$JB/board.h
 printf '%s\n' "$pb" | grep -qF 'a&quot;b&lt;x&gt;' && ! printf '%s\n' "$pb" | grep -qi 'href="javascript' || fail "o8: prs.json must come out inert: $pb"
 # a real escalation: the board lists it with its reason, though escalation.md is written after the journal line
 fx "$TMP/o8/red" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$TMP/o8/red"
-[ "$rc" = 1 ] && grep -qF 'Escalations' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" || fail "o8: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
+[ "$rc" = 1 ] && grep -qF 'Escalations' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" \
+  && grep -qF 'gates red after the cap' "$W/board.html" && grep -qF 'fix the spec or the code by hand' "$W/board.html" || fail "o8: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
 # a live lane: pass list, round 0 red on G2, Builder in round 1 running; models from config.json; hostile gate row and reason
 HL="$TMP/o8l"; JL="$HL/.specter-run"; WL="$JL/work/20261129T140000-3"; mkdir -p "$JL/journal" "$WL/reports"
 cp "$C" "$JL/config.json"
@@ -901,6 +920,28 @@ done
 python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); del c["queue"]; json.dump(c, open(sys.argv[1], "w"))' "$JQ/config.json"
 bq >/dev/null && ! grep -qF 'id="queue"' "$JQ/board.html" || fail "o8: no queue pane without a queue key"
 rm -rf "$H6" "$HB" "$HL" "$HD" "$HQ"
+fi
+# every halt reason in task.py maps to a category: an unmapped one would escalate as "unexpected state" by accident
+if sect o9 "escalation: every raise site is mapped"; then
+python3 -I - "$O" <<'PY' || fail "o9: a Halt reason is not in escalation.TABLE (listed above)"
+import ast, sys
+sys.path.insert(0, sys.argv[1])
+import escalation
+def sample(n):  # the reason's literal text, a placeholder for each formatted value
+    if isinstance(n, ast.Constant): return str(n.value)
+    if isinstance(n, ast.JoinedStr): return "".join(sample(v) for v in n.values)
+    if isinstance(n, ast.FormattedValue): return "gates still red" if getattr(n.value, "id", "") == "why" else "X"
+    if isinstance(n, ast.BinOp): return sample(n.left) + sample(n.right)
+    if isinstance(n, ast.IfExp): return sample(n.body)
+    return "gates: X"  # a name: only check_gates passes one (gatebox.refusal's text)
+tree = ast.parse(open(sys.argv[1] + "/task.py").read())
+sites = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Halt" and isinstance(n.args[0], ast.Constant) and n.args[0].value == 1]
+reasons = [sample(n.args[1]) for n in sites] + ["gates still red after 2 fix rounds", "review blockers remain after 2 fix rounds"]
+bad = [r for r in reasons if escalation.classify(r) is escalation.FALLBACK and not r.startswith("internal error")]
+assert len(sites) > 40, len(sites)
+for r in bad: print("unmapped:", r)
+sys.exit(1 if bad else 0)
+PY
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"

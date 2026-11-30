@@ -12,6 +12,7 @@ import stat
 import subprocess
 from pathlib import Path
 
+import escalation
 import gatebox
 from specter_run import (ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
@@ -385,7 +386,7 @@ class TaskRun:
         self.journal.write("gate", rc=rc, round=self.round, output=str(out))
         fault = rc and env_fault(out.read_text(errors="replace"))
         if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
-            line = re.sub(r"[\x00-\x1f\x7f]", "", fault)[:200]
+            line = escalation.clean(fault, 200)
             raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})")
         if rc == -signal.SIGXFSZ:
             raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})")
@@ -658,19 +659,21 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         run.push()
     except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
         h = e if isinstance(e, Halt) else Halt(1, f"internal error: {type(e).__name__}: {e}")
-        journal.write("stopped" if h.code == 3 else "escalated", reason=h.reason, round=run.round)
         if h.code == 3:
+            journal.write("stopped", reason=h.reason, round=run.round)
             _cleanup(sandbox, run.work)
             print(f"stopped: {h.reason}")
             return 3
         run.work.mkdir(parents=True, exist_ok=True)
-        lines = [f"# Escalation: {feature} task {n}", "", f"- reason: {h.reason}", f"- round: {run.round}",
-                 f"- run: {journal.path.stem}", f"- dispatches: {run.dispatches}", f"- cost so far: ${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else ""), f"worktree: {run.task_wt}",
-                 f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
+        gate = (run.outputs[-1].name, run.outputs[-1].read_text(errors="replace")) if run.outputs and run.outputs[-1].is_file() else None
+        cost = (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) if run.reported else "unknown"
+        tail = ["## Paths", "", f"- run: {journal.path.stem}", f"worktree: {run.task_wt}", f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
         if (run.runs / "pr.md").exists():
-            lines.append(f"pr text: {run.runs / 'pr.md'}")
-        lines += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
-        (run.work / "escalation.md").write_text("\n".join(lines + [""]))
+            tail.append(f"pr text: {run.runs / 'pr.md'}")
+        tail += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
+        category, action, text = escalation.brief(feature, n, h.reason, run.round, run.dispatches, cost, sandbox, gate, tail)
+        journal.write("escalated", reason=h.reason, round=run.round, category=category, action=action)  # the board reads these, not escalation.md
+        (run.work / "escalation.md").write_text(text)
         try:
             import board  # the journal's own render ran before escalation.md existed
             board.write(journal.root)
