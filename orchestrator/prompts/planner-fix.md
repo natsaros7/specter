@@ -25,7 +25,7 @@ Pass list:
 The change so far (git diff from the base):
 {diff}
 
-The failing gate outputs, oldest first:
+The last gate output (its tail when long) and any review feedback:
 {outputs}
 
 When done, write a short report: the root cause, what you changed, whether you believe the gate is green.

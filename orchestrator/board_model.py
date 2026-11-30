@@ -1,10 +1,11 @@
 """Factory board data model: journals in, plain dicts out. Stdlib only, read-only, never raises on odd input.
 A run is a list of steps (kind, state, agent, timing, cost, gate rows, raw events); board_view.py turns it into HTML."""
 import json
-import math
 import re
 from datetime import datetime, timezone
 from pathlib import Path
+
+from stream import num
 
 END = ("pushed", "escalated", "stopped")
 STALE_S = 4 * 3600  # shortcut: a run killed without a final event reads as stale after the longest runner timeout, upgrade to a pid check
@@ -16,6 +17,9 @@ FIX_ROLE, ROUNDS = {2: "planner"}, 3
 GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run)$")
 GATE_OUT = re.compile(r"^gate-\d+\.out$")
 GATE_TAIL = 64_000  # the ### Gates block is at the end; a huge output is read from its tail only
+# shortcut: the board reads the newest 50 journals only, to keep each render fast, so the escalations still waiting and today's
+# totals see only those runs; upgrade to paging, or a cached summary, when a day runs more than 50 tasks
+MAX_RUNS = 50
 USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
@@ -28,14 +32,6 @@ def ts(s):
     except (TypeError, ValueError):
         return None
     return d.replace(tzinfo=timezone.utc).timestamp() if 2000 <= d.year <= 2100 else None
-
-
-def num(v):
-    """A finite number from untrusted JSON (which allows NaN, Infinity and 400-digit ints), else None."""
-    try:
-        return v if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) else None
-    except OverflowError:
-        return None
 
 
 def gate_id(name):
@@ -366,7 +362,7 @@ def summarize(runs, now, prs, escalated):
 
 def collect(state, now):
     state, runs = Path(state), []
-    for p in sorted((state / "journal").glob("*.jsonl"), reverse=True):
+    for p in sorted((state / "journal").glob("*.jsonl"), reverse=True)[:MAX_RUNS]:  # newest first: run ids start with their time
         try:
             runs.append(build_run(p.stem, load_events(p), now))
         except Exception as err:  # noqa: BLE001 - journal text is untrusted; the other runs must still render

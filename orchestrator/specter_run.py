@@ -117,6 +117,11 @@ def load_config(path):
             "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus}
 
 
+# the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
+# step, so a new run and a running agent show at once, and the events that close a step
+RENDER_ON = ("task_start", "dispatch", "dispatched", "dispatch_failed", "gate", "review", "pr", "pushed", "escalated", "stopped")
+
+
 class Journal:
     def __init__(self, run_id, root=STATE):
         self.root = Path(root)
@@ -129,6 +134,8 @@ class Journal:
             f.write(json.dumps(rec) + "\n")
             f.flush()
             os.fsync(f.fileno())
+        if event not in RENDER_ON:
+            return
         try:
             import board
             board.write(self.root)
@@ -250,16 +257,20 @@ def stop_requested(root=STATE):
 
 
 # every git call: no repo hooks and no fsmonitor command (both run code from the repository's own config)
-SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all")  # no status recurses into a gitlink
+# no status recurses into a gitlink; no commit starts background maintenance, whose repack writes info/refs (git 2.54, from
+# 100 loose objects) and trips the gitdir check
+SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all", "-c", "maintenance.auto=false",
+        "-c", "gc.auto=0")
 
 
 NOCONF = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # global and system config can define filters too
 
 
-def _git(repo, *args, adm=None):
-    """git in repo; with adm (a worktree's admin dir) the git dir is explicit, so a rewritten `.git` file is never followed."""
+def _git(repo, *args, adm=None, errors=None):
+    """git in repo; with adm (a worktree's admin dir) the git dir is explicit, so a rewritten `.git` file is never followed.
+    errors: how undecodable output bytes are decoded (None: strict)."""
     where = [f"--git-dir={adm}", f"--work-tree={repo}"] if adm else []
-    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, env={**os.environ, **NOCONF},
+    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, errors=errors, env={**os.environ, **NOCONF},
                           timeout=600)  # a planted FIFO (.gitignore) blocks git; the timeout escalates instead of hanging
 
 

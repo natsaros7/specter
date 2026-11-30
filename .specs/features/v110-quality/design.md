@@ -162,8 +162,8 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
 | [REQ-V110-03] | `CITE` gains a `#symbol` tail. A symbol resolves to a definition line: Python `def`/`class`, a shell `name()` head, or a `class`/`interface`/`record`/`enum`/`function` declaration. None is "symbol not found", more than one is "ambiguous". The playbook's sha-pinned plain-text form, `` `path` (lines a-b at `<sha>`) ``, is recognised and left alone: never resolved against the tree, never warned on. The WARN, in features not Done or Dropped, covers a `path:line` into a file named in the feature's own `- **Touches:**` lines and one into `.specs/features/<other>/`, nothing wider. `#L12` stays a line citation. The conversion rewrites every `path:line` into a file in any task's Touches below, history features included, because citations FAIL in every feature; citations into shell section files, which have no `name()` head, take the plain-text form. |
 | [REQ-V110-04] | A 20-line `orchestrator/scan.py` holds the loader. `screened` raises `Halt(1, "the injection scanner did not load (kit/scripts/scan_text.py): report withheld", kind="decision")` when the scanner does not load; `gates_text` and `proposal` withhold the report's text. `board_queue` keeps its own fail-open call. |
 | [REQ-V110-05] | `scan_text.UNSAFE`, one character class (C0, C1, bidi, zero-width, tags, U+2028/2029); `sort_diff.q`, `tiers.label` and `ready` use it. `escalation.clean` keeps its own copy, pinned equal by a test: it builds Halt reasons, including the one above, so it must work when the scanner does not load. |
-| [REQ-V110-06] | `to_green` sends the last gate output only, through `escalation.evidence`, keeping its last `GATE_OUT_MAX = 64_000` bytes (the `GATE FAILED` line and the `### Gates` block are at the end; o4 asserts both survive), read with `errors="replace"`; the planner's diff is cut to `DIFF_MAX = 200_000` bytes and a `[diff cut at 200000 bytes]` line marks the cut. |
-| [REQ-V110-07] | `collect` slices the reverse-sorted journal list to `MAX_RUNS` (50, `board_view`'s constant) before `build_run`. `Journal.write` renders on step-closing events only, with no clock, so o8 counts renders exactly. |
+| [REQ-V110-06] | `to_green` sends the last gate output only, as its raw tail through `task.tail_text` (not `escalation.evidence`: it drops the `### Gates` block that o4 asserts), keeping its last `GATE_OUT_MAX = 64_000` bytes (the `GATE FAILED` line and the `### Gates` block are at the end; o4 asserts both survive), read with `errors="replace"`; the planner's diff is cut to `DIFF_MAX = 200_000` bytes and a `[diff cut at 200000 bytes]` line marks the cut. |
+| [REQ-V110-07] | `collect` slices the reverse-sorted journal list to `MAX_RUNS` (50; the constant moves from `board_view` to `board_model`) before `build_run`; the escalations still waiting and today's totals then see only those runs, a `shortcut:` until a day runs more than 50 tasks. `Journal.write` renders only on the events in `RENDER_ON`, those that start a run or an agent step (`task_start`, `dispatch`) and those that close a step (`dispatched`, `dispatch_failed`, `gate`, `review`, `pr`, `pushed`, `escalated`, `stopped`), with no clock, so o8 counts renders exactly. |
 | [REQ-V110-08] | Task 20: `gitrefs.git(root, *args, binary=False, timeout=600)`, used by every kit git call; a timeout exits 2 naming the command. The selftest passes `timeout=2`, so no env knob is needed. Task 21: `procs.run_group(cmd, timeout, **popen)` replaces the four signal-safe spawns, `procs.child_env(*extra)` the six env dicts. Deltas: `preflight` no longer kills the group after a clean exit, its rc is always an int, `_lint` gets the scrubbed env and a timeout. Task 22: one gh wrapper for `track`, `provenance` and `board_queue.refresh`. |
 | [REQ-V110-09] | `spec_sync_check` exits 1 on an unreadable config in block mode and 2 on a bare `--range`. |
 | [REQ-V110-10] | The dead code the audit lists goes: the kit's in task 20, `run_task`'s `repo` in task 21; `_runner` ignores `report` (21). |
@@ -238,9 +238,12 @@ first (red first for a fix).
 
 ### Task 2: usage guard, bounded prompts, board slice and render
 
-- **Touches:** new `orchestrator/stream.py` (`num`), `orchestrator/task.py` (`read_stdout`, `to_green`),
-  `orchestrator/board_model.py` (`num`, `collect`), `orchestrator/specter_run.py` (`Journal.write`),
+- **Touches:** new `orchestrator/stream.py` (`num`), `orchestrator/task.py` (`read_stdout`, `tail_text`, `to_green`),
+  `orchestrator/board_model.py` (`num`, `MAX_RUNS`, `collect`), `orchestrator/board_view.py` (`MAX_RUNS` import),
+  `orchestrator/specter_run.py` (`Journal.write`, `RENDER_ON`, `_git`, `SAFE`), `orchestrator/prompts/planner-fix.md`,
   `orchestrator/selftest.sh` (o4, o8, o10).
+- Amended in its PR: the Foreman's own git calls set `maintenance.auto=false` and `gc.auto=0` in `SAFE`, because a commit's
+  background maintenance repack wrote `info/refs` and tripped the gitdir check (o4's gc case is red without them).
 
 ### Task 3: the Foreman's screen fails closed; one unsafe-character class
 
