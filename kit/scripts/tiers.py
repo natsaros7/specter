@@ -545,7 +545,7 @@ def label(root, rel, rng, as_json, specs=None, profile=None):
     print("### Risk tier")
     print("- tier: " + tier + " (reviewer: " + reviewer + ", human: " + human + ")")
     if set_by:
-        print("- set by: " + scan_text.UNSAFE.sub("?", set_by["file"]) + (" (`" + set_by["glob"] + "`)" if set_by["glob"] else " (no glob matched)"))
+        print("- set by: " + re.sub(r"[\udc80-\udcff]", "?", scan_text.UNSAFE.sub("?", set_by["file"])) + (" (`" + set_by["glob"] + "`)" if set_by["glob"] else " (no glob matched)"))
     print("- files: " + str(len(files)) + (" (" + ", ".join(k + " " + str(v) for k, v in ordered.items()) + ")" if files else ""))
     print("- base: " + c["note"])
     print("- profile: " + (why or rel + " at " + short))

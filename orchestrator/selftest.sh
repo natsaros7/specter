@@ -1229,6 +1229,18 @@ import scan_text
 assert escalation.UNSAFE.pattern == scan_text.UNSAFE.pattern, "escalation.UNSAFE must equal scan_text.UNSAFE"
 PY
 ) || fail "o11: with no scanner, PR gate lines and proposals are withheld and the board fails open; UNSAFE pinned"
+# a scan_text.py that loads but lacks scan, parse_allow or redact is no scanner: screened halts with the same fixed reason
+mkdir -p "$S/emptyscan/kit/scripts"; : > "$S/emptyscan/kit/scripts/scan_text.py"; cp -R "$O" "$S/emptyscan/orchestrator"; rm -rf "$S/emptyscan/orchestrator/__pycache__"
+(cd "$S/emptyscan/orchestrator" && python3 -c '
+import sys, types
+sys.dont_write_bytecode = True
+import task
+try:
+    task.TaskRun.screened(types.SimpleNamespace(), "r.md")
+    sys.exit("an empty scan_text.py must halt")
+except task.Halt as h:
+    assert h.kind == "decision" and h.reason == "the injection scanner did not load (kit/scripts/scan_text.py): report withheld", vars(h)
+') || fail "o11: an empty scan_text.py must give the fixed-reason decision halt"
 # a command with a pipe outside quotes is marked piped: its ok is the pipeline's, not the inner command's exit status
 (cd "$O" && python3 -c '
 import json, sys, tempfile

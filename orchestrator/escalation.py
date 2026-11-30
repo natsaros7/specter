@@ -27,7 +27,8 @@ ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
 PROPOSAL_LINES = 30
 # A copy of kit/scripts/scan_text.py's UNSAFE, pinned equal by o11: a Halt reason is built here when the scanner does not load
-UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
+                    r"\u2061-\u2064\u206a-\u206f\u3164\uffa0\U000e0100-\U000e01ef\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
 
 
 def clean(text, cap=None):

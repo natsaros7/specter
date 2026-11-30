@@ -370,20 +370,17 @@ def main(argv):
         print(json.dumps({"verdict": verdict, "gates": g, "tier": tier, "review": review,
                           "verification": verification, "warnings": warnings, "auto_merge": not no_merge}))
     else:
-        print("### Readiness")
-        print("- gates: %d/%d pass at %s" % (g["passed"], g["total"], head[:7]))
-        print("- tier: %s (reviewer: %s, human: %s)" % (tier["tier"], tier["reviewer"], tier["human"]))
+        out = ["### Readiness", "- gates: %d/%d pass at %s" % (g["passed"], g["total"], head[:7]),
+               "- tier: %s (reviewer: %s, human: %s)" % (tier["tier"], tier["reviewer"], tier["human"])]
         if tier["human_why"]:
-            print("- human: none → spot (" + tier["human_why"] + ")")
-        print("- verdict: " + verdict)
-        for ln in verification["lines"]:
-            print(scan_text.UNSAFE.sub("?", "- verification: %s %s: %s" % (ln["req"], ln["target"], ln["status"])))
-        for p in problems:
-            print("- not ready: " + scan_text.UNSAFE.sub("?", p))
-        for w in warnings:
-            print("- warning: " + w)
+            out.append("- human: none → spot (" + tier["human_why"] + ")")
+        out.append("- verdict: " + verdict)
+        out += ["- verification: %s %s: %s" % (ln["req"], ln["target"], ln["status"]) for ln in verification["lines"]]
+        out += ["- not ready: " + p for p in problems] + ["- warning: " + w for w in warnings]
         if auto:
-            print("auto-merge: " + ("no (" + "; ".join(no_merge) + ")" if no_merge else "yes"))
+            out.append("auto-merge: " + ("no (" + "; ".join(no_merge) + ")" if no_merge else "yes"))
+        for line in out:  # the one text sink: targets and row labels come from the untrusted PR body
+            print(scan_text.UNSAFE.sub("?", line))
     return 1 if problems or auto and no_merge else 0
 
 

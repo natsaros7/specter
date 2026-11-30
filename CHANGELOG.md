@@ -39,9 +39,11 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
   reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to
   `orchestrator/scan.py`; the board page keeps failing open.
-- One character class, `scan_text.UNSAFE` (C0, C1, bidi controls, zero-width, tag characters, U+2028/2029), replaces
-  those characters with `?` in file names that `sort_diff.py` (`### Where to look`), `tiers.py` (`- set by:`) and
-  `ready.py` (verification and not-ready lines) print. `escalation.clean` keeps an equal copy, checked by G6.
+- One character class, `scan_text.UNSAFE`, built from scan_text's own classes (C0, C1, U+2028/2029, the invisible
+  characters including U+061C, bidi controls, tag characters), replaces those characters with `?` in what
+  `sort_diff.py` (`### Where to look`), `tiers.py` (`- set by:`) and `ready.py` (every text-mode line, so PR-body
+  targets and row labels too) print. `escalation.clean` keeps an equal copy, checked by G6. A `scan_text.py` without
+  `scan`, `parse_allow` or `redact` counts as not loaded.
 
 ### Known limits
 - E6 ran on 2026-11-29: the reviewer caught 5 of 5 planted bugs on both runs, with 0 false blockers

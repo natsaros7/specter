@@ -15,6 +15,9 @@ def load():
             spec = importlib.util.spec_from_file_location("specter_scan_text", PATH)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
+            missing = [n for n in ("scan", "parse_allow", "redact") if not hasattr(mod, n)]
+            if missing:  # an emptied or gutted scanner is no scanner
+                raise AttributeError("scan_text.py lacks " + ", ".join(missing))
             _mod = mod
         except Exception as e:  # noqa: BLE001 - an edited or missing scanner is the caller's decision, not a crash
             error = e
