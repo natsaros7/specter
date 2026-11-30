@@ -10,6 +10,28 @@
 
 <Mermaid diagram if it helps: current vs target, or a sequence.>
 
+## Trade-offs
+
+<Trivial change with one obvious way (a typo, a rename, a config value): replace this section with one sentence saying so.>
+
+**Proposed:** <the approach above, in one line>
+
+**Considered:**
+
+| Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
+|---|---|---|---|---|
+| Do nothing / smallest change | <…> | <…> | <…> | <…> |
+| <alternative> | <…> | <…> | <…> | <…> |
+
+**Fit:** <what it moves toward the project's goal> · verdict: <must / prio / nice / later>
+
+**Reversibility and future look:** <one-way or two-way door; what it enables or blocks later; the fitness function that
+guards it, if one can>
+
+<Lenses: coupling and the architecture quantum (Software Architecture: The Hard Parts); data consistency, reliability and
+format evolvability (Designing Data-Intensive Applications); fitness functions and incremental change (Building
+Evolutionary Architectures).>
+
 ## Tests
 
 - <edges, both modes, error paths; property-style where the input space is wide>

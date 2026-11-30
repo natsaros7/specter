@@ -35,7 +35,8 @@ Copy the template. Keep the sections in this order:
 ## 3. design.md: HOW
 
 - Trace **every** REQ to concrete components, files and interfaces. Tables beat prose.
-- One section per option when a decision is still open. Delete the losing option after the decision.
+- One section per option when a decision is still open. After the decision, the losing option becomes a row in **Trade-offs**.
+- Fill **Trade-offs** (proposed, considered with do-nothing, fit, reversibility); the lint WARNs when it is missing.
 - Use **Mermaid** for current-vs-target or sequence diagrams where they help.
 - Include **Tests** (edges, both modes, property-style where the input space is wide), **Rollout / rollback**
   (feature flag or config default, how to undo) and **Spec and doc impact** (which `domains/` files change, and which

@@ -197,7 +197,8 @@ req() { printf '# X\n\n%s\n\n[REQ-X-01] a\n' "$1" > "$F/requirements.md"; }
 tasks() { printf -- '%s\n' "$1" > "$F/tasks.md"; }
 warns() { L --specs "$M/.specs" --json | python3 -c 'import json,sys; d=json.load(sys.stdin); print("\n".join(d["warnings"] + [f["name"] + ": " + w for f in d["features"] for w in f["warns"]]))'; }
 cfg ""; req "Status: In progress"; tasks '- [ ] 1 a [REQ-X-01]'; echo REQ-X-01 > "$F/design.md"
-printf '# Y\n\nStatus: In progress\n\n[REQ-X-01] a\n' > "$F2/requirements.md"; echo REQ-X-01 > "$F2/design.md"; cp "$F/tasks.md" "$F2/tasks.md"
+printf '# Y\n\nStatus: In progress\n\n[REQ-X-01] a\n' > "$F2/requirements.md"; printf 'REQ-X-01\n## Trade-offs\n' > "$F2/design.md"; cp "$F/tasks.md" "$F2/"
+warns | grep -q "abc-7-x: design.md has no '## Trade-offs' section" && ! warns | grep -q "abc-70-y: design.md has no" || fail "Trade-offs WARN: $(warns)"
 echo a > "$M/a.txt"; gitq -C "$M" add a.txt; gitq -C "$M" commit -m "feat: thing (ABC-7)"
 warns | grep -q "abc-7-x: merged work found (1 commit(s) in .) but the spec says In progress, 0/1 tasks" || fail "merged work not reported: $(warns)"
 echo b > "$M/b.txt"; gitq -C "$M" add b.txt; gitq -C "$M" commit -m "feat: other (ABC-70)"
@@ -209,7 +210,7 @@ echo s >> "$M/.specs/note.md"; gitq -C "$M" add .specs/note.md; gitq -C "$M" com
 cfg ', "merged_ref": "main"'
 warns | grep -q "abc-7-x: merged work found (1 commit(s) in .)" || fail "spec-only commit counted or repo without merged_ref not skipped: $(warns)"
 req "Status: Dropped 2026-01-02 (no)"
-warns | grep -q "abc-7-x: merged work" && fail "Dropped feature got a merged-work WARN" || true
+warns | grep -qE "abc-7-x: (merged work|design.md has no)" && fail "Dropped feature got a merged-work or Trade-offs WARN" || true
 req "Status: In progress"; tasks '- [x] 1 a [REQ-X-01]'
 warns | grep -q "abc-7-x: all tasks ticked: close out" || fail "no close-out warning"
 warns | grep -q "abc-7-x: merged work" && fail "merged warning with a ticked task" || true
