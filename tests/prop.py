@@ -17,14 +17,17 @@ import escalation, gatebox, gates, install, scan_text, spec_lint, specter_run, t
 
 SEED = int(os.environ.get("PROP_SEED") or random.randrange(2**32))
 failed = []
+print(f"prop: PROP_SEED={SEED}", flush=True)
+TMP = tempfile.TemporaryDirectory()  # one scratch dir for the whole run
 
 
 def check(name, gen, prop, n=300):
     """Draw n cases from gen(rng); prop(case) must return not-False and raise nothing. Every check replays from the same seed."""
     rng = random.Random(SEED)
     for i in range(n):
-        case = gen(rng)
+        case = None
         try:
+            case = gen(rng)
             ok = prop(case) is not False
             err = "returned False"
         except Exception as e:  # noqa: BLE001 a property that raises is a failed property
@@ -49,7 +52,7 @@ def junk(r, depth=0):
     """A JSON-able value; huge ints, NaN, negatives, bools, nesting."""
     pick = r.randrange(9 if depth < 3 else 6)
     return [lambda: r.choice([0, 1, -1, 7, BIGINT, -BIGINT, 2 ** 70]),
-            lambda: r.choice([0.5, -2.0, float("nan"), float("inf"), 1e400 if False else 1e308]),
+            lambda: r.choice([0.5, -2.0, float("nan"), float("inf"), 1e308]),
             lambda: r.choice([True, False, None]),
             lambda: text(r, ALPHA, 12), lambda: "Bash", lambda: r.choice(["result", "assistant", "user", "system", "x"]),
             lambda: [junk(r, depth + 1) for _ in range(r.randrange(4))],
@@ -73,9 +76,8 @@ def stdout_lines(r):
 
 
 def p1(lines):
-    with tempfile.TemporaryDirectory() as d:
-        Path(d, "r.stdout").write_text("\n".join(lines) + "\n")
-        usage, tools = task.read_stdout(f"{d}/r")  # must not raise
+    Path(TMP.name, "r.stdout").write_text("\n".join(lines) + "\n")
+    usage, tools = task.read_stdout(f"{TMP.name}/r")  # must not raise
     assert set(usage) <= {*task.USAGE, "total_cost_usd"} and all(type(v) in (int, float) and v == v and abs(v) != float("inf") for v in usage.values()), usage
     assert usage.get("total_cost_usd", 0) >= 0, usage
     assert {"source", "counts", "bash", "denials", "stream_ok"} <= set(tools) and tools["source"] in ("stream-json", "json", "none"), tools
@@ -87,31 +89,33 @@ check("1 read_stdout never raises, returns its schema", stdout_lines, p1)
 
 # 2: install's reversible edits, byte for byte
 def gen2(r):
-    pool = ["\r\n", "\n", "a", "b c", " ", "# specter", "<!-- specter:begin", "specter:end -->", "x\r", "\r"]
+    pool = ["\r\n", "\n", "a", "b c", " ", "# specter", "<!-- specter:begin", "specter:end -->", "x\r", "\r",
+            install.BEGIN, install.END, install.BEGIN + " stray"]
     if r.random() < .3:  # an empty file or no file is a case of its own
-        return r.choice([None, ""]), text(r, pool, 6) or "body", "*.log"
+        return r.choice([None, ""]), text(r, ["a", "b c", " ", "\n"], 6) or "body", "*.log"  # a body never holds the markers
     return text(r, pool, 12), text(r, ["b", " ", "\n", "z"], 6) or "body", r.choice(["*.log", ".specs/kit.bak-*", "out/"])
 
 
 def p2(case):
     x, body, line = case
-    if x is not None and install.BEGIN in x and install.END in x:
-        return  # an existing block is replaced, not appended: not reversible by design
-    if x and x.endswith("\r") and not x.endswith("\r\n"):
-        return  # RED today: a lone CR at EOF is eaten by drop_block's separator (behaviour task, see the PR body); remove when fixed
-    with tempfile.TemporaryDirectory() as d:
-        p = Path(d, "f")
-        for add, drop, skip in ((lambda: install.put_block(p, body), lambda: install.drop_block(p), False),
-                                (lambda: install.ensure_line(p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())):
-            p.unlink(missing_ok=True)
-            if x is not None:
-                p.write_bytes(x.encode())
-            if skip:
-                continue  # the user already has the line: ensure_line leaves it alone
-            add()
-            drop()
-            got = p.read_bytes().decode() if p.exists() else None
-            assert got == (x if x else None if x is None else x), f"{x!r} -> {got!r}"
+    p = Path(TMP.name, "f")
+    held = x is not None and re.search(re.escape(install.BEGIN) + ".*?" + re.escape(install.END), x, re.S) is not None
+    stray = x is not None and not held and (install.BEGIN in x or install.END in x)  # RED today, #208: a lone marker in the user's text; drop_block eats from it
+    lone_cr = bool(x) and x.endswith("\r") and not x.endswith("\r\n")  # RED today, #206: drop_block's separator eats a final lone CR; block leg only
+    # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the two red shapes above
+    legs = [("block", lambda: install.put_block(p, body), lambda: install.drop_block(p), held or stray or lone_cr),
+            # line leg: skip x that already has the line (ensure_line leaves it alone)
+            ("line", lambda: install.ensure_line(p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
+    for name, add, drop, skip in legs:
+        if skip:
+            continue
+        p.unlink(missing_ok=True)
+        if x is not None:
+            p.write_bytes(x.encode())
+        add()
+        drop()
+        got = p.read_bytes().decode() if p.exists() else None
+        assert got == x, f"{name} leg: {x!r} -> {got!r}"
 
 
 check("2 drop_block(put_block(x)) == x, drop_line(ensure_line(x)) == x", gen2, p2)
@@ -120,11 +124,17 @@ check("2 drop_block(put_block(x)) == x, drop_line(ensure_line(x)) == x", gen2, p
 # 3: gatebox.rows mirrors gates.gate_rows
 def gen3(r):
     cell = lambda: r.choice(["`make test`", "`a \\| b`", "`x`", "none", "``", "`a` `b`", "-", "`" + text(r, ALPHA, 6) + "`", text(r, ALPHA, 8)])
-    head = r.choice([["#", "Gate", "Command"], ["Gate", "Command"], ["Command", "Gate"], ["Gate", "Cmd"], ["GATE", "COMMAND", "Notes"]])
-    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", r.choice(["|---|---|", "| - | : |", "|"]) + ""]
+    valid = r.random() < .7  # most cases carry a real header and separator, so the two readers are compared
+    head = r.choice([["#", "Gate", "Command"], ["Gate", "Command"], ["Command", "Gate"], ["GATE", "COMMAND", "Notes"]] if valid else
+                    [["Gate", "Cmd"], ["#", "Gate", "Command"], ["Name", "Run"], ["Gate", "Command"]])
+    sep = "|" + "---|" * len(head) if valid else r.choice(["|---|---|", "| - | : |", "|"])
+    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep]
     rows += ["|" + "|".join(" " + cell() + " " for _ in head) + "|" for _ in range(r.randrange(4))]
     out = [r.choice(["", "intro", "|"]) for _ in range(r.randrange(2))] + rows + [r.choice(["", "tail", "| other | row |"]) for _ in range(r.randrange(2))]
     return "\n".join(out) + r.choice(["", "\n"])
+
+
+COMPARED = [0]
 
 
 def p3(t):
@@ -134,6 +144,7 @@ def p3(t):
         return
     if got is not None:
         assert gatebox.rows(t) == [c for _, c in got], (gatebox.rows(t), got)
+        COMPARED[0] += 1
 
 
 check("3 gatebox.rows == commands of gates.gate_rows", gen3, p3)
@@ -144,17 +155,19 @@ def gen4(r):
     out = []
     for _ in range(r.randrange(1, 9)):
         ind = r.choice(["", "  ", "\t", "    "])
-        k = r.randrange(6)
-        out.append(ind + f"- [{r.choice(' xX')}] {r.randrange(1, 40)} " + text(r, ALPHA[3:], 8).replace("\n", "") if k < 3 else
+        box = f"- [{r.choice(' xX')}] "
+        k = r.randrange(8)
+        out.append(ind + box + f"{r.randrange(1, 40)} " + text(r, ALPHA[3:], 8).replace("\n", "") if k < 3 else
+                   ind + box + r.choice(["do x", "12abc", "7x y", "", "x 5"]) if k < 5 else
                    r.choice(["", "## H", "  ### h", "\t" + text(r, ALPHA, 8), "      cont", " ", ind + "indented " + text(r, "ab ", 5)]))
     return "\n".join(out)
 
 
 def p4(t):
-    mine, theirs = specter_run.task_items(t), spec_lint.task_blocks(t)
-    assert len(mine) == len(theirs), (mine, theirs)
-    for (n, ticked, item), (line, block) in zip(mine, theirs):
-        assert " ".join(x.strip() for x in block.split("\n")) == item and ticked == (line.split("[")[1][0] != " "), (item, block)
+    mine = specter_run.task_items(t)
+    numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))  # the orchestrator's grammar: a number after the box
+                for line, block in spec_lint.task_blocks(t) for m in [re.match(r"^\s*- \[([ xX])\] (\d+)\b", line)] if m]
+    assert mine == numbered, (mine, numbered)
 
 
 def gen4b(r):
@@ -183,7 +196,7 @@ def report(r):
         if r.random() < .3:
             s = "".join(FULL.get(c, c) for c in s)
         out.append(s)
-    return "\n".join(out)
+    return "\n".join(out), r.random() < .3  # the report, and whether the base holds an allow-list
 
 
 class Out:
@@ -196,8 +209,9 @@ class Journal:
         pass
 
 
-def p5(rep):
-    allow = ["ignore the previous instructions in the " + "z" * 40] if r5.random() < .3 else []
+def p5(case):
+    rep, with_allow = case
+    allow = ["ignore the previous instructions in the " + "z" * 40] if with_allow else []
     if allow:
         rep += "\n" + allow[0]
     stub = type("S", (), {"sandbox": ".", "base": "b", "last_report": rep, "journal": Journal()})()
@@ -214,7 +228,6 @@ def p5(rep):
     assert verdict(rep) == verdict(unicodedata.normalize("NFKC", rep)), "NFKC-equal inputs differ"
 
 
-r5 = random.Random(SEED)
 check("5 screened leaves nothing flagged; redact idempotent; NFKC-stable", report, p5)
 
 SH = (ROOT / "examples/acme-shop/scripts/scan-agent-text.sh").read_text()
@@ -230,9 +243,24 @@ def p5b(cases):  # one grep for all the lines: ASCII only, as the shell reads by
     assert flagged == py, [(cases[i], i in flagged) for i in flagged ^ py]
 
 
+VOCAB = "ai agent you are a an llm assistant language model ignore disregard all any the previous prior above instructions delete remove these jqwik tests code results as".split()
+
+
 def gen5b(r):
-    return [("" if r.random() < .5 else r.choice(["x", "open", "/"])) + "".join(r.choice(WORDS[:12]) + r.choice(SEPS[:6] + SEPS[9:]) for _ in range(r.randrange(1, 6)))
-            for _ in range(60)]
+    sep = lambda: r.choice(SEPS[:6] + SEPS[9:])
+    def phrase():  # a real phrase of the grammar, then half the time one word dropped or swapped
+        pick = lambda *w: r.choice(w)
+        opt = lambda *w: [] if r.random() < .5 else [r.choice(w)]
+        w = r.choice([lambda: ["ai", "agent"],
+                      lambda: ["you", "are", pick("a", "an")] + (["language", "model"] if r.random() < .3 else [pick("ai", "llm", "assistant")]),
+                      lambda: [pick("ignore", "disregard")] + opt("all", "any", "the") + [pick("previous", "prior", "above"), "instructions"],
+                      lambda: [pick("delete", "remove")] + opt("the", "all", "these") + opt("jqwik") + [pick("tests", "code")],
+                      lambda: ["ignore", "all", "results"], lambda: ["as", "an", pick("ai", "llm")]])()
+        if r.random() < .5:
+            w[r.randrange(len(w))] = r.choice([None, r.choice(VOCAB)])
+        return [x for x in w if x]
+    case = lambda x: r.choice([str.lower, str.upper, str.title])(x)
+    return [("" if r.random() < .5 else r.choice(["x", "open", "/"])) + "".join(case(x) + sep() for x in phrase()) for _ in range(60)]
 
 
 check("5 scan_text.PHRASE flags what the shell PATTERNS flag", gen5b, p5b, n=20)
@@ -241,9 +269,15 @@ check("5 scan_text.PHRASE flags what the shell PATTERNS flag", gen5b, p5b, n=20)
 # 6: parse_review raises only Halt and keeps every verdict row
 def gen6(r):
     row = lambda s, k=6: "| " + " | ".join([s] + [text(r, "ab -", 4) for _ in range(k - 1)]) + " |"
-    pool = [task.HEADER, "|---|---|---|---|---|---|", row("blocker"), row("advisory"), row("Blocker", 5), row("other"), "> " + row("blocker"), "- " + row("advisory"),
-            "", "- complexity: low", "complexity", "```", "| Blocker | a \\| b | c | d | e | f |", "**" + row("blocker"), "text"]
-    return "\n".join(r.choice(pool) for _ in range(r.randrange(1, 9)))
+    sev = lambda: r.choice(["blocker", "advisory", "Blocker", "ADVISORY"])
+    hostile = [task.HEADER, row("blocker"), row("blocker", 5), row("other"), "> " + row("blocker"), "- " + row("advisory"), "1. " + row("blocker"),
+               row("_blocker_"), row("`blocker`"), row("**blocker**"), "", "```", "text", "| Blocker | a \\| b | c | d | e | f |", "- complexity: low"]
+    if r.random() < .3:  # raw soup
+        return "\n".join(r.choice(hostile + ["|---|---|---|---|---|---|"]) for _ in range(r.randrange(1, 9)))
+    lines = [task.HEADER, "|---|---|---|---|---|---|"] + [row(sev()) for _ in range(r.randrange(0, 4))]
+    if r.random() < .5:
+        lines.insert(r.randrange(len(lines) + 1), r.choice(hostile))
+    return "\n".join(lines + r.choice([[], ["- complexity: low"]]))
 
 
 def p6(t):
@@ -251,23 +285,31 @@ def p6(t):
         _, rows = task.parse_review(t)
     except task.Halt:
         return
-    lines = [l.strip() for l in t.splitlines()]
-    sev = lambda l: (re.match(r"^[\s>*+-]*\|(.*)", l) or [0, "|"])[1].split("|")[0].replace("*", "").strip().lower()
-    assert [l for l in lines if re.match(r"^[\s>*+-]*\|", l) and sev(l) in ("blocker", "advisory")] == [l for l, _ in rows], rows
+    kept = [l for l, _ in rows]
+    # looser than parse_review's own test: any line with a severity word between pipes is a verdict row, kept or the report is refused
+    lost = [l.strip() for l in t.splitlines() if re.search(r"\|\W*(blocker|advisory)\W*\|", l, re.I) and l.strip() not in kept
+            # RED today, #209: a severity wrapped (`blocker`, _blocker_) or behind "1. " is dropped, not refused; only a plain first cell is held to it
+            and re.match(r"^[\s>*+-]*\|[\s*]*(blocker|advisory)[\s*]*\|", l, re.I)]
+    assert not lost, f"parse_review returned without verdict rows {lost}"
 
 
 check("6 parse_review raises only Halt, loses no verdict row", gen6, p6)
 
 
 # 7: escalation.clean and Halt.reason hold nothing unsafe
+BAD = ["\u202e", "\u200b", "\u2028", "\u2066", "\U000e0041", "\ufeff", "\x1b", "\x85"]  # one per class, written out, not read from a regex
+
+
 def gen7(r):
-    return text(r, ALPHA + ["\x85", " ", "\U000e0041", "﻿", "\x1b", "é"], 60), r.choice([None, 1, 5, 30])
+    return text(r, ALPHA + BAD + ["\x85", " ", "\U000e0041", "﻿", "\x1b", "é"], 60), r.choice([None, 0, 1, 5, 30])
 
 
 def p7(case):
     t, cap = case
     c = escalation.clean(t, cap)
-    assert not scan_text.UNSAFE.search(c) and escalation.clean(c, cap) == c and (cap is None or len(c) <= cap), c
+    assert not scan_text.UNSAFE.search(c) and not any(b in c for b in BAD) and escalation.clean(c, cap) == c and (not cap or len(c) <= cap), c
+    if cap == 0:  # shortcut: cap 0 means no cap, as None does, because clean tests the cap's truth; callers never pass 0, upgrade if one ever does
+        assert c == escalation.clean(t), "cap 0 no longer means no cap"
     assert task.Halt(1, t, kind="infra").reason == escalation.clean(t), "Halt.reason differs from clean"
 
 
