@@ -47,6 +47,7 @@ STREAM_MAX, LINE_MAX, BASH_MAX, KEEP_MAX = 32_000_000, 1_000_000, 200, 2_000_000
 NAMES_MAX = 64  # tool names counted by name; the rest go under "other"
 MASK = "[withheld: scan_text flagged this line]"
 MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it
+NOSCAN = "the injection scanner did not load (kit/scripts/scan_text.py): report withheld"  # REQ-V110-04's fixed reason
 KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of text the base allow-list clears
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
@@ -628,7 +629,7 @@ class TaskRun:
         from scan import load
         scan, rel = load(), ".specs/steering/scan-allow.txt"
         if scan is None:
-            raise Halt(1, "the injection scanner did not load (kit/scripts/scan_text.py): report withheld", kind="decision")
+            raise Halt(1, NOSCAN, kind="decision")
         r = _git(self.sandbox, "show", f"{self.base}:{rel}")  # a non-UTF-8 file raises in _git: an "internal error" halt, fails closed
         try:
             allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
@@ -689,7 +690,8 @@ class TaskRun:
         return not blockers
 
     def pr(self):
-        """pr.md in the kit's block order, ready.py's verdict appended. Nothing is pushed unless it says ready."""
+        """pr.md in the kit's block order, ready.py's verdict appended, screened whole by pr_text: the one text a later post step
+        reads. Nothing is pushed unless ready.py says ready."""
         rng, pr = f"{self.base}...{self.head}", self.runs / "pr.md"
         m = re.search(r"^### Behaviour[ \t]*\n(.*?)(?=^### |\Z)", self.last_report, re.M | re.S)
         behaviour = "\n".join(l for l in (m.group(1).splitlines() if m else []) if l.startswith("- "))  # bullets only: no free prose in the PR text
@@ -710,13 +712,14 @@ class TaskRun:
                   sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base",
                   gate_block, self.tier_text, "\n".join(review)]
         self.runs.mkdir(parents=True, exist_ok=True)
-        pr.write_text("\n\n".join(blocks) + "\n")
+        body, withheld = pr_text("\n\n".join(blocks) + "\n")
+        pr.write_text(body)  # ready.py judges the screened text, the one that is posted
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision")
-        with open(pr, "a") as f:
-            f.write("\n" + rd.stdout.strip() + "\n")
-        self.journal.write("pr", path=str(pr), ready_rc=rd.returncode)
+        text, more = pr_text(body + "\n" + rd.stdout.strip() + "\n")  # ready.py's block quotes file names too
+        pr.write_text(text)
+        self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
         if not behaviour:
             raise Halt(1, "the generator's report has no ### Behaviour section (pr.md written, nothing pushed)", kind="decision")
         if rd.returncode:
@@ -800,6 +803,15 @@ def gates_text(block):
     hide = lambda t: "<text withheld: scan_text.py did not load>" if scan is None else "<agent-directed text withheld>" if scan.scan(t, []) else t
     quoted = lambda m: m.group(1) + hide(m.group(2)) + ")"
     return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
+
+
+def pr_text(text):
+    """scan.pr_text, halting as a decision when the scanner does not load: no screen, no PR text."""
+    from scan import pr_text as screen
+    out = screen(text)
+    if out is None:
+        raise Halt(1, NOSCAN, kind="decision")
+    return out
 
 
 def parse_review(text):

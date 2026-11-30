@@ -1,9 +1,15 @@
 """The kit's injection scanner, kit/scripts/scan_text.py, loaded once from beside this orchestrator. The Foreman fails closed
 when it does not load (task.py halts, PR and escalation text is withheld); the board page fails open (board_queue.flagged)."""
 import importlib.util
+import re
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "scan_text.py"
+WITHHELD = "<agent-directed text withheld>"
+# shortcut: a few well-known token shapes (the box's own sk-ant- OAuth token among them), no entropy check; upgrade to a real
+# secret scanner when PR text leaves the sandbox repo
+SECRET = re.compile(r"sk-ant-[\w-]{20,}|\bgh[pousr]_\w{30,}|github_pat_\w{30,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+                    r"|\bxox[abpr]-[\w-]{10,}")
 _mod, error = None, None
 
 
@@ -15,10 +21,23 @@ def load():
             spec = importlib.util.spec_from_file_location("specter_scan_text", PATH)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            missing = [n for n in ("scan", "parse_allow", "redact") if not hasattr(mod, n)]
+            missing = [n for n in ("scan", "parse_allow", "redact", "UNSAFE") if not hasattr(mod, n)]
             if missing:  # an emptied or gutted scanner is no scanner
                 raise AttributeError("scan_text.py lacks " + ", ".join(missing))
             _mod = mod
         except Exception as e:  # noqa: BLE001 - an edited or missing scanner is the caller's decision, not a crash
             error = e
     return _mod
+
+
+def pr_text(text):
+    """(text, lines withheld) as pr.md carries it, or None when the scanner does not load. Each line scan_text flags, with no
+    allow-list (an allowed clause still addresses the bots that read a PR), or that holds a token reads WITHHELD; UNSAFE characters
+    left elsewhere read "?", as in the kit's review aids. "?" separates words for every class, so it can form no new hit."""
+    mod = load()
+    if mod is None:
+        return None
+    lines = text.split("\n")  # scan_text numbers lines by "\n" only
+    hit = {n for first, _, _, last in mod.scan(text, []) for n in range(first, last + 1)}
+    hit |= {i for i, line in enumerate(lines, 1) if SECRET.search(line)}
+    return "\n".join(WITHHELD if i in hit else mod.UNSAFE.sub("?", line) for i, line in enumerate(lines, 1)), len(hit)
