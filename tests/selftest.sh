@@ -2401,5 +2401,7 @@ ag() { out=$(python3 "$KIT/tests/agents_gates.py" "$1" 2>&1) && rc=0 || rc=$?; }
 ( grep -v '^| G6 ' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"; [ "$rc" = 1 ] && saw "G6" \
   || fail "34c: a missing G6 row wants FAIL (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34c: see the FAIL lines above"
+fi; if sect 35 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
+python3 "$KIT/tests/prop.py" || fail "35: a property failed, replay with the PROP_SEED it printed"
 fi; sect_end
 echo "selftest: OK"
