@@ -1,0 +1,36 @@
+# track.py: issue #167 through every state, real gh writes (2026-11-30T13:20:48Z, track.py at 6d0237b)
+# second run: the first (track-live-1-bug.txt) found that gh issue edit prints a URL, not JSON; fixed in 6d0237b
+$ gh issue reopen 167 -R natsaros7/specter
+✓ Reopened issue natsaros7/specter#167 (track.py evidence (throwaway))
+  OPEN | labels: (none) | board: specter factory = Done
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 backlog
+#167: column Backlog, label none
+  rc=0
+  OPEN | labels: (none) | board: specter factory = Backlog
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 progress
+#167: column In progress, label status: in progress
+  rc=0
+  OPEN | labels: status: in progress | board: specter factory = In progress
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 review
+#167: column In review, label status: in review
+  rc=0
+  OPEN | labels: status: in review | board: specter factory = In review
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 waiting
+#167: column Waiting on Nikos, label status: waiting on maintainer
+  rc=0
+  OPEN | labels: status: waiting on maintainer | board: specter factory = Waiting on Nikos
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 blocked
+#167: column Blocked, label status: blocked
+  rc=0
+  OPEN | labels: status: blocked | board: specter factory = Blocked
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 done
+#167: column Done, label none
+  rc=0
+  OPEN | labels: (none) | board: specter factory = Done
+$ python3 kit/scripts/track.py --repo natsaros7/specter 167 done   # again: idempotent, no label edit
+#167: column Done, label none
+  rc=0
+  OPEN | labels: (none) | board: specter factory = Done
+$ gh issue close 167 -R natsaros7/specter --reason 'not planned'
+✓ Closed issue natsaros7/specter#167 (track.py evidence (throwaway))
+  CLOSED | labels: (none) | board: specter factory = Done

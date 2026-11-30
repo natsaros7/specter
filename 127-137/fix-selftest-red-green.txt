@@ -1,0 +1,61 @@
+# new section 31 and 32 cases against the scripts at f931255 (before this fix round); fail() prints RED and continues
+# pv drops --specs, which the old provenance.py does not know; everything else is the committed test
+31. track.py: status label and board column in one call, audit, fake gh
+RED: 31: track 1 backlog (rc=2): track: gh issue edit 1 --remove-label 'status: in progress' printed no JSON
+RED: 31: track 1 review (rc=2): track: gh issue edit 1 --add-label 'status: in review' --remove-label 'status: in progress' printed no JSON
+RED: 31: track 1 waiting (rc=2): track: gh issue edit 1 --add-label 'status: waiting on maintainer' --remove-label 'status: in progress' printed no JSON
+RED: 31: track 1 blocked (rc=2): track: gh issue edit 1 --add-label 'status: blocked' --remove-label 'status: in progress' printed no JSON
+RED: 31: track 1 done (rc=2): track: gh issue edit 1 --remove-label 'status: in progress' printed no JSON
+RED: 31: an issue off the board is added, then moved (not the other repo's #3) (rc=2): issue view 3 --json number,url,labels
+RED: 31: owner and project from the config's queue key: issue view 2 --json number,url,labels
+RED: 31: a move keeps a project's own status: label (rc=2): issue view 8 --json number,url,labels
+RED: 31: a repo without the status labels wants exit 2, no write and the gh label create lines (rc=2): track: gh issue edit 1 --add-label 'status: in review' --remove-label 'status: in progress' printed no JSON / project
+RED: 31: audit names #2, #3, #4, #5, #9, #10 and #12 only: #2 in column In progress, but has no status label
+RED: 31: a clean audit wants exit 0 (rc=1): #8 status labels status: needs triage, status: in review: want one of status: in progress, status: in review, status: waiting on maintainer, status: blocked
+32. provenance.py: the PR body's Gates and Review blocks agree with git at the head, or only clean merges of the base follow (fake gh)
+RED: 32: head = reviewed = gated wants exit 0 and the full head for gh pr merge --match-head-commit (rc=1): provenance: FAIL #1: no "Reviewed at <sha>" line in the PR body
+RED: 32: an unreviewed fix commit wants exit 1, naming it (rc=1): provenance: FAIL #2: no "Reviewed at <sha>" line in the PR body
+RED: 32: only a clean merge of main after the review wants exit 0 (rc=1): provenance: FAIL #3: no "Reviewed at <sha>" line in the PR body
+RED: 32: a merge of a branch other than main wants exit 1 (rc=1): provenance: FAIL #5: no "Reviewed at <sha>" line in the PR body
+RED: 32: gates not re-run at the head want exit 1 (rc=1): provenance: FAIL #6: no "Reviewed at <sha>" line in the PR body
+RED: 32: a head that dropped the reviewed commit wants exit 1 (rc=1): provenance: FAIL #7: no "Reviewed at <sha>" line in the PR body
+RED: 32: a reviewed SHA not in this clone wants exit 2 (rc=1): provenance: FAIL #9: no "Reviewed at <sha>" line in the PR body
+RED: 32: a merge that resolves a conflict wants exit 1 (rc=1): provenance: FAIL #10: no "Reviewed at <sha>" line in the PR body
+RED: 32: a failed gate at the head wants exit 1, naming it (rc=1): provenance: FAIL #11: no "Reviewed at <sha>" line in the PR body
+RED: 32: a run of some of the gates wants exit 1, naming the missing one (rc=1): provenance: FAIL #12: no "Reviewed at <sha>" line in the PR body
+RED: 32: a gate claim in prose wants exit 1 (rc=1): provenance: FAIL #13: no "Reviewed at <sha>" line in the PR body
+RED: 32: the ledger's Reviewed at line still passes, with a deprecation note (rc=1): provenance: FAIL #14: no "Reviewed at <sha>" line in the PR body
+RED: 32: a base this clone lacks wants exit 2 and a fetch hint (rc=1): provenance: FAIL #16: no "Reviewed at <sha>" line in the PR body
+RED: 32: a merge of commits past gh's base wants exit 1 (rc=1): provenance: FAIL #17: no "Reviewed at <sha>" line in the PR body
+RED: 32: a reviewed at item that is not a sha wants exit 1 (rc=1): provenance: FAIL #18: no "Reviewed at <sha>" line in the PR body
+RED: 32: --base-ref is gone, the base is gh's (rc=1): provenance: FAIL #1: no "Reviewed at <sha>" line in the PR body
+RED: 32: a head that reaches the reviewed commit only through main wants exit 1 (rc=1): provenance: FAIL #19: no "Reviewed at <sha>" line in the PR body
+RED: 32: empty git merge-tree output is a tool error, exit 2 (rc=1): provenance: FAIL #3: no "Reviewed at <sha>" line in the PR body
+
+# the step-by-step red runs while fixing (the first two blocks print the tail of a passing pipe, so their rc is the tail's; the per-case file above is the record)
+== SELFTEST_ONLY=31 at f931255 + new tests, old scripts
+project item-list 6 --owner o --format json --limit 1000
+project item-edit --id PVTI_8 --project-id PVT_p --field-id F_s --single-select-option-id o_prog
+issue edit 8 --add-label status: in progress --remove-label status: needs triage --remove-label status: in review
+rc=0
+== SELFTEST_ONLY=32 at f931255 + new tests, old scripts
+project item-list 6 --owner o --format json --limit 1000
+project item-edit --id PVTI_8 --project-id PVT_p --field-id F_s --single-select-option-id o_prog
+issue edit 8 --add-label status: in progress --remove-label status: needs triage --remove-label status: in review
+rc=0
+== SELFTEST_ONLY=32 at e5f6c73 (track fixed) + new section 32 tests, old provenance.py
+FAIL: 32: head = reviewed = gated wants exit 0 and the full head for gh pr merge --match-head-commit (rc=2): usage: provenance.py [-h] [--repo REPO] [--base-ref BASE_REF] pr
+provenance.py: error: argument pr: invalid int value: '/var/folders/9m/t3ljsdh53dj_7d7ldnywh4m80000gp/T/tmp.ZjL6SdYXFH/prov/.specs'
+rc=1
+== SELFTEST_ONLY=31, fake gh issue edit prints its URL as the real one does, track.py at 4e5597a
+31. track.py: status label and board column in one call, audit, fake gh
+FAIL: 31: track 1 backlog (rc=2): track: gh issue edit 1 --remove-label 'status: in progress' printed no JSON
+rc=1
+
+# green: SELFTEST_ONLY=32 after the fix
+32. provenance.py: the PR body's Gates and Review blocks agree with git at the head, or only clean merges of the base follow (fake gh)
+   [32: 14s]
+selftest: OK
+# orchestrator o5 red (reviewed at item missing from pr.md), then green
+FAIL: o5: Review block: ### Behaviour
+orchestrator selftest: OK

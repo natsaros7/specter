@@ -1,0 +1,6 @@
+# gh issue view --json blockedBy: the node shape track.py reads (number, state), probed on the factory sandbox repo
+# two throwaway issues, #2 marked blocked by #3 with the addBlockedBy mutation, both closed afterwards (gh 2.102.0)
+$ gh issue view 2 -R <sandbox> --json blockedBy        # #3 open
+{"blockedBy":{"nodes":[{"id":"I_kwDOV_nk4M8AAAABjytMMQ","number":3,"state":"OPEN","title":"blockedBy shape probe B (throwaway)","url":"https://github.com/natsaros7/specter-factory-sandbox/issues/3"}],"totalCount":1}}
+$ gh issue close 3 ...; gh issue view 2 -R <sandbox> --json blockedBy
+{"blockedBy":{"nodes":[{"id":"I_kwDOV_nk4M8AAAABjytMMQ","number":3,"state":"CLOSED","title":"blockedBy shape probe B (throwaway)","url":"https://github.com/natsaros7/specter-factory-sandbox/issues/3"}],"totalCount":1}}

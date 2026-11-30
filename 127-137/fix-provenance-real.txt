@@ -1,0 +1,19 @@
+# provenance.py at 6d0237b on real specter PRs (bodies written before the kit blocks existed)
+$ python3 kit/scripts/provenance.py --specs .specs 126
+provenance: FAIL #126: the ### Gates block does not hold at the head bd6677689d: lane 'G1 Shell syntax' is missing; lane 'G2 Example specs lint and citations' is missing; lane 'G3 Selftest' is missing; lane 'G4 Specter's own specs and README' is missing; lane 'G6 Orchestrator selftest' is missing; block has no `- verdict: ready (N passed)` line; block commit (none) is not the head bd66776
+  rc=1
+$ python3 kit/scripts/provenance.py --specs .specs 138
+provenance: FAIL #138: the ### Gates block does not hold at the head 2cdbbb50a0: lane 'G1 Shell syntax' is missing; lane 'G2 Example specs lint and citations' is missing; lane 'G3 Selftest' is missing; lane 'G4 Specter's own specs and README' is missing; lane 'G6 Orchestrator selftest' is missing; block has no `- verdict: ready (N passed)` line; block commit (none) is not the head 2cdbbb5
+  rc=1
+$ python3 kit/scripts/provenance.py --specs .specs 140
+provenance: FAIL #140: the ### Gates block does not hold at the head df5dac202b: lane 'G1 Shell syntax' is missing; lane 'G2 Example specs lint and citations' is missing; lane 'G3 Selftest' is missing; lane 'G4 Specter's own specs and README' is missing; lane 'G6 Orchestrator selftest' is missing; block has no `- verdict: ready (N passed)` line; block commit (none) is not the head df5dac2
+  rc=1
+$ python3 kit/scripts/provenance.py --specs .specs 143
+provenance: FAIL #143: the ### Gates block does not hold at the head cf28edfc78: lane 'G1 Shell syntax' is missing; lane 'G2 Example specs lint and citations' is missing; lane 'G3 Selftest' is missing; lane 'G4 Specter's own specs and README' is missing; lane 'G6 Orchestrator selftest' is missing; block has no `- verdict: ready (N passed)` line; block commit (none) is not the head cf28edf
+  rc=1
+$ python3 kit/scripts/provenance.py --specs .specs 148
+provenance: FAIL #148: the ### Gates block does not hold at the head 73fffae989: lane 'G1 Shell syntax' is missing; lane 'G2 Example specs lint and citations' is missing; lane 'G3 Selftest' is missing; lane 'G4 Specter's own specs and README' is missing; lane 'G6 Orchestrator selftest' is missing; block has no `- verdict: ready (N passed)` line; block commit (none) is not the head 73fffae
+  rc=1
+$ python3 kit/scripts/provenance.py --specs .specs 152
+provenance: FAIL #152: the ### Gates block does not hold at the head b75b13e87c: lane 'G1 Shell syntax' is missing; lane 'G2 Example specs lint and citations' is missing; lane 'G3 Selftest' is missing; lane 'G4 Specter's own specs and README' is missing; lane 'G6 Orchestrator selftest' is missing; block has no `- verdict: ready (N passed)` line; block commit (none) is not the head b75b13e
+  rc=1
