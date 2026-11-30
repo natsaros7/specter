@@ -1934,7 +1934,8 @@ case "$1 $2" in
   "project view") echo '{"id":"PVT_p","number":6}';;
   "project item-list") cat "$GH_DIR/items.json";;
   "project item-add") echo '{"id":"PVTI_new"}';;
-  "issue edit"|"project item-edit") ;;
+  "issue edit") echo "https://github.com/o/r/issues/$3";;  # the real gh prints the URL, not JSON
+  "project item-edit") ;;
   *) echo "fake gh: unexpected call: $*" >&2; exit 1;;
 esac
 SH

@@ -46,7 +46,7 @@ class Fail(Exception):
 
 
 def gh(*args, dry=False):
-    """Run gh; its JSON output parsed, or None when it prints nothing. dry: print the command instead (writes only)."""
+    """Run gh; its JSON output parsed when the call asks for JSON, else None. dry: print the command instead (writes only)."""
     cmd = ["gh", *map(str, args)]
     if dry:
         print(shlex.join(cmd))
@@ -57,6 +57,8 @@ def gh(*args, dry=False):
         raise Fail("gh failed: %s" % e)
     if r.returncode:
         raise Fail("%s exited %d: %s" % (shlex.join(cmd), r.returncode, r.stderr.strip()[-300:]))
+    if "--json" not in cmd and "--format" not in cmd:  # gh issue edit prints the issue URL
+        return None
     try:
         return json.loads(r.stdout) if r.stdout.strip() else None
     except ValueError:
