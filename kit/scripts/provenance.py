@@ -11,9 +11,8 @@ It reads body, headRefOid, baseRefName and baseRefOid with `gh pr view`. The gat
 block (gates.py's output), judged by ready.py's check_gates against the Gates table of steering/spec-rules.md at
 baseRefOid: every table row `pass`, `- commit:` the head and not dirty, `- verdict: ready (N passed)`, no tree change.
 A failed, `not run` or missing row fails, so a run of some of the gates fails too. The review claim is the
-`- reviewed at: <sha>` item of the `### Review` block (ready.py's check_review). A line that starts with
-"Reviewed at <sha>" (specter's old ledger rule 6) is still read, with a deprecation note. HTML comments and fenced
-code count for nothing, as in ready.py.
+`- reviewed at: <sha>` item of the `### Review` block (ready.py's check_review); nothing else counts. HTML comments and
+fenced code count for nothing, as in ready.py. Run it from a trusted copy of the base, never the PR's own checkout.
 It passes when the gates hold at the head, and the reviewed SHA is the head too or every commit after it is a clean
 merge of the base: the walk along first parents from the head reaches the reviewed commit through merge commits only,
 each with a second parent in baseRefOid and a tree that is exactly what `git merge-tree` makes of its two parents (no
@@ -44,7 +43,6 @@ import tiers  # noqa: E402
 
 # shortcut: the SHAs are self-reported in the PR body. Slice 2 takes the reviewed SHA from a GitHub review's commit_id
 # posted by the approver identity, and the gate SHA from a commit status the controller posts on the head.
-LEGACY = re.compile(r"^[ \t]*(?:[-*][ \t]+)?reviewed at:?[ \t]+`?([0-9a-f]{7,40})\b", re.I | re.M)
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 
 
@@ -75,18 +73,13 @@ def commit(rev, what, fetch="pull/<PR>/head"):
 
 
 def reviewed_sha(text):
-    """(sha, note) from the Review block's `- reviewed at:` item, else the legacy line; (None, why) when neither."""
+    """(sha, note) from the Review block's `- reviewed at:` item; (None, why) without one."""
     r = ready.check_review(text, None)
     bad = [p for p in r["problems"] if p.startswith("review reviewed at")]
     if bad:
         return None, bad[0]
     if r["reviewed_at"]:
         return r["reviewed_at"], ""
-    legacy = LEGACY.findall(text)
-    if len(legacy) == 1:
-        return legacy[0], ' (deprecated: a "Reviewed at <sha>" line; put `- reviewed at: <sha>` in ### Review)'
-    if legacy:
-        return None, '%d "Reviewed at <sha>" lines: put one `- reviewed at: <sha>` item in ### Review' % len(legacy)
     return None, "no `- reviewed at: <sha>` item in the ### Review block"
 
 

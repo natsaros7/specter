@@ -2066,8 +2066,8 @@ prb 13 "Gates re-run by the controller at $(s7 "$A"): rc=0.
 $(rb "$A")" "$A"; pv 13; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "### Gates" || fail "32: a gate claim in prose wants exit 1 (rc=$rc): $out"
 prb 14 "$(gb "$A")
 
-Reviewed at: \`$(s7 "$A")\` by the deep tier." "$A"; pv 14; [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qi deprecated \
-  || fail "32: the ledger's Reviewed at line still passes, with a deprecation note (rc=$rc): $out"
+Reviewed at: \`$(s7 "$A")\` by the deep tier." "$A"; pv 14; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "reviewed at" \
+  || fail "32: an old prose 'Reviewed at' line is no review claim (rc=$rc): $out"
 prb 15 "$(gb "$A")
 
 This was not reviewed at $(s7 "$A") yet." "$A"; pv 15; [ "$rc" = 1 ] || fail "32: 'reviewed at' inside a sentence is no claim (rc=$rc): $out"
@@ -2078,6 +2078,15 @@ prb 18 "$(gb "$A")
 
 ### Review
 - reviewed at: HEAD" "$A"; pv 18; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "is not a sha" || fail "32: a reviewed at item that is not a sha wants exit 1 (rc=$rc): $out"
+# ready.py on its own: the reviewed at item is optional, and present it must be a sha (#137 review N3)
+python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import ready
+ok = ready.check_review("### Review\n- implementer: m-a\n- reviewer: m-b\n- reviewed at: abc1234\n", None)
+bad = ready.check_review("### Review\n- implementer: m-a\n- reviewer: m-b\n- reviewed at: HEAD\n", None)
+none = ready.check_review("### Review\n- implementer: m-a\n- reviewer: m-b\n", None)
+assert ok["reviewed_at"] == "abc1234" and not [p for p in ok["problems"] if "reviewed at" in p], ok
+assert any("not a sha" in p for p in bad["problems"]), bad
+assert none["reviewed_at"] is None and not [p for p in none["problems"] if "reviewed at" in p], none' "$KIT/kit/scripts" \
+  || fail "32: ready.check_review must accept a sha, refuse a non-sha, and allow no reviewed at item"
 pv 1 --base-ref HEAD; [ "$rc" = 2 ] || fail "32: --base-ref is gone, the base is gh's (rc=$rc): $out"
 pr 19 "$A" "$V" "$V" "$MA"; pv 19; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "merged branch" || fail "32: a head that reaches the reviewed commit only through main wants exit 1 (rc=$rc): $out"
 mkdir -p "$G/gitshim"; printf '#!/bin/sh\n[ "$1" = merge-tree ] && exit 0\nexec %s "$@"\n' "$(command -v git)" > "$G/gitshim/git"; chmod +x "$G/gitshim/git"

@@ -47,9 +47,9 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 5. Rebase a stacked PR onto main before merging its base. Merging with `--delete-branch` closes the stacked PR. This
    moves into `kit/playbooks/parallel.md` with #110's Markdown review. (Retro 1)
 6. Every PR body carries the `### Gates` block from `gates.py`, re-run by the controller at the head, and a
-   `- reviewed at: <sha>` item in `### Review`. Merge only when `provenance.py <PR>` passes, with
-   `gh pr merge --match-head-commit <the sha it prints>`. A fix wave after a review gets its own scoped review.
-   (Retro 1 board, #137; the older "Reviewed at `<sha>`" line still reads, with a deprecation note)
+   `- reviewed at: <sha>` item in `### Review`. Merge only when `python3 kit/scripts/provenance.py <PR> --specs .specs`
+   passes (in this repo the flag is needed), then `gh pr merge --match-head-commit <the sha it prints>`. A fix wave after a
+   review gets its own scoped review. PR bodies from before #137 carry neither block and fail by design. (Retro 1 board, #137)
 7. A real factory run ends with a committed eval report and a comment on its issue. A journal alone is not a durable
    record. (Retro 1 board)
 8. A UI or tracking change shows the maintainer a preview before it is built. (Retro 1 board)
