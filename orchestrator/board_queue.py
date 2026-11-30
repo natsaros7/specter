@@ -3,7 +3,6 @@ Only refresh() touches the network (one read-only `gh project item-list`, run by
 queue.json, which holds the items without their bodies. Project text is untrusted: titles are escaped, links are kept
 only for https://github.com/, and a title kit/scripts/scan_text.py flags is marked.
 board.py asks parts() for the pane's CSS, rail entry and pane, and hands them to board_view.render."""
-import importlib.util
 import json
 import re
 import subprocess
@@ -12,6 +11,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
+import scan
 from board_view import clock, esc, icon
 
 ORDER = ("In progress", "In review", "Waiting on Nikos", "Blocked", "Backlog")  # Done is collapsed to a count
@@ -19,7 +19,6 @@ ICON = {"In progress": "live", "In review": "review", "Waiting on Nikos": "wait"
 OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also never an option to gh
 GITHUB = "https://github.com/"
 MAX_ITEMS, MAX_TEXT, MAX_FILE = 500, 300, 5_000_000
-SCAN_TEXT = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "scan_text.py"
 
 
 # --- config, gh, queue.json -------------------------------------------------------------------------------------------
@@ -118,30 +117,20 @@ def load(state):
     return {"owner": cfg[0], "project": cfg[1], "fetched": fetched, "total": total, "items": items}
 
 
-_scan = None
-
-
-def scanner():
-    """The kit's scan_text.py as a module, or None (fail open, said once on stderr) when it is missing or broken."""
-    global _scan
-    if _scan is None:
-        try:
-            spec = importlib.util.spec_from_file_location("specter_scan_text", SCAN_TEXT)
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
-            _scan = mod
-        except Exception as e:  # noqa: BLE001 - an edited scanner must not break the page
-            print(f"queue: scan_text.py not loaded, text is not flagged: {e}", file=sys.stderr)
-            _scan = False
-    return _scan or None
+_said = False
 
 
 def flagged(title):
-    """True when scan_text.py would flag the title; False (fail open, the title is escaped anyway) when the kit's scanner
-    is missing or broken."""
+    """True when scan_text.py would flag the title; False (fail open, said once on stderr; the title is escaped anyway) when
+    the kit's scanner is missing or broken."""
+    global _said
+    mod = scan.load()
+    if mod is None and not _said:
+        _said = True
+        print(f"queue: scan_text.py not loaded, text is not flagged: {scan.error}", file=sys.stderr)
     try:
-        return bool(scanner() and _scan.scan(title, []))
-    except Exception:  # noqa: BLE001 - same
+        return bool(mod and mod.scan(title, []))
+    except Exception:  # noqa: BLE001 - an edited scanner must not break the page
         return False
 
 

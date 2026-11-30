@@ -38,18 +38,24 @@ PHRASE = (
 # Invisible characters, as escapes so a reviewer can read the ranges: ZWSP-ZWJ, word joiner, BOM, soft hyphen, CGJ,
 # ALM, Hangul fillers, Mongolian vowel separator, LRM and RLM, invisible operators, deprecated format characters,
 # Hangul and halfwidth fillers, variation selectors supplement. Not FE00-FE0F: VS16 follows most emoji.
-INVISIBLE = (
-    r"[\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
-    r"\u2061-\u2064\u206a-\u206f\u3164\uffa0\U000e0100-\U000e01ef]+"
+INVISIBLE_CHARS = (
+    r"\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
+    r"\u2061-\u2064\u206a-\u206f\u3164\uffa0\U000e0100-\U000e01ef"
 )
+INVISIBLE = "[" + INVISIBLE_CHARS + "]+"
+BIDI_CHARS, TAG_CHARS = r"\u202a-\u202e\u2066-\u2069", r"\U000e0000-\U000e007f"
 CLASSES = (
     ("escape", re.compile(r"\x1b[ -~]{0,8}|[\x80-\x9f\udc80-\udc9f]+")),
     ("zero-width", re.compile(INVISIBLE)),
-    ("bidi", re.compile(r"[\u202a-\u202e\u2066-\u2069]+")),
-    ("tag", re.compile(r"[\U000e0000-\U000e007f]+")),
+    ("bidi", re.compile("[" + BIDI_CHARS + "]+")),
+    ("tag", re.compile("[" + TAG_CHARS + "]+")),
     ("html-comment", re.compile(r"<!-{2}.*?(?:-{2}>|\Z)", re.S)),
 )
 PHRASE_CLASS = ("phrase", re.compile(PHRASE, re.I))
+# What review aids replace in the text they print (sort_diff, tiers, ready), built from the classes above: C0 and C1 controls
+# (newline too), U+2028/2029, the invisible characters (U+061C, LRM and RLM among them), bidi controls, tag characters.
+# orchestrator/escalation.py keeps a copy, pinned equal by o11.
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029" + INVISIBLE_CHARS + BIDI_CHARS + TAG_CHARS + "]")
 
 
 def escape(text, limit=60):

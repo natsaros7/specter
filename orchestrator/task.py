@@ -609,13 +609,13 @@ class TaskRun:
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
         one-line note past MASK_MAX of them, and every text the allow-list clears replaced by KNOWN, so an allowed match never
-        reaches the reviewer in the worker's words. Fails open when the scanner is missing, as board_queue.flagged() does.
+        reaches the reviewer in the worker's words. Halts as a decision when the scanner does not load: no screen, no review.
         Masking removes flagged phrases only: against an instruction no phrase matches, the reviewer treats the report as
         data and the Foreman parses its verdict."""
-        from board_queue import scanner
-        scan, rel = scanner(), ".specs/steering/scan-allow.txt"
+        from scan import load
+        scan, rel = load(), ".specs/steering/scan-allow.txt"
         if scan is None:
-            return self.last_report
+            raise Halt(1, "the injection scanner did not load (kit/scripts/scan_text.py): report withheld", kind="decision")
         r = _git(self.sandbox, "show", f"{self.base}:{rel}")  # a non-UTF-8 file raises in _git: an "internal error" halt, fails closed
         try:
             allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
@@ -776,9 +776,12 @@ class TaskRun:
 
 def gates_text(block):
     """The ### Gates block for pr.md: a passing row's quoted last line that kit/scripts/scan_text.py flags reads
-    <agent-directed text withheld>. No allow-list: PR text reaches review bots, and an allowed clause still addresses an agent."""
-    from board_queue import flagged
-    quoted = lambda m: m.group(1) + ("<agent-directed text withheld>" if flagged(m.group(2)) else m.group(2)) + ")"
+    <agent-directed text withheld>, and every one reads <text withheld: scan_text.py did not load> when it does not load.
+    No allow-list: PR text reaches review bots, and an allowed clause still addresses an agent."""
+    from scan import load
+    scan = load()
+    hide = lambda t: "<text withheld: scan_text.py did not load>" if scan is None else "<agent-directed text withheld>" if scan.scan(t, []) else t
+    quoted = lambda m: m.group(1) + hide(m.group(2)) + ")"
     return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
 
 

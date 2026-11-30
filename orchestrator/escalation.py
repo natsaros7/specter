@@ -26,7 +26,9 @@ KINDS = {
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
 PROPOSAL_LINES = 30
-UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069\u200b-\u200f\u2060-\u2064\ufeff]")  # C0 and C1 controls (newline too), bidi overrides, zero-width characters
+# A copy of kit/scripts/scan_text.py's UNSAFE, pinned equal by o11: a Halt reason is built here when the scanner does not load
+UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
+                    r"\u2061-\u2064\u206a-\u206f\u3164\uffa0\U000e0100-\U000e01ef\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
 
 
 def clean(text, cap=None):
@@ -92,7 +94,7 @@ def evidence_text(src):
 
 def proposal(report):
     """The "Proposed fix" section of an agent report as capped, stripped lines ([] when it has none), or None when
-    kit/scripts/scan_text.py flags it (fail open when the scanner is missing: the lines are still stripped)."""
+    kit/scripts/scan_text.py flags it or does not load."""
     lines = report.splitlines()
     start = next((i for i, l in enumerate(lines) if re.match(r"#{1,6}[ \t]*Proposed fix\b", l, re.I)), None)
     if start is None:
@@ -103,8 +105,9 @@ def proposal(report):
             break
         body.append(l)
     raw = "\n".join(body).strip("\n").splitlines()
-    from board_queue import flagged  # the board's loader of the kit's scanner
-    if flagged("\n".join(raw)):
+    from scan import load
+    scan = load()
+    if scan is None or scan.scan("\n".join(raw), []):
         return None
     cut = lambda l: clean(l, 400) + (" [cut]" if len(l) > 400 else "")
     return [cut(l) for l in raw[:PROPOSAL_LINES]] + (["[cut: the rest is in the report]"] if len(raw) > PROPOSAL_LINES else [])
@@ -125,7 +128,7 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
         out += ["", "## Proposed fix (the agents' proposal, unverified)", "",
                 "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
         out += [_fence("\n".join(prop))] if prop else ["None given: the last report has no Proposed fix section."] if prop == [] \
-            else ["Withheld: kit/scripts/scan_text.py flags it. Read it in the report with plain file tools."]
+            else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report with plain file tools."]
     return "\n".join(out + [""] + tail + [""])
 
 

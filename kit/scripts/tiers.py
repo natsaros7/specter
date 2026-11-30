@@ -76,6 +76,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
+import scan_text  # noqa: E402
 import spec_lint  # noqa: E402
 
 # refs/replace, .git/info/grafts and a forged .git/objects/info/commit-graph can swap any commit body, rewrite the chain or
@@ -544,7 +545,7 @@ def label(root, rel, rng, as_json, specs=None, profile=None):
     print("### Risk tier")
     print("- tier: " + tier + " (reviewer: " + reviewer + ", human: " + human + ")")
     if set_by:
-        print("- set by: " + set_by["file"] + (" (`" + set_by["glob"] + "`)" if set_by["glob"] else " (no glob matched)"))
+        print("- set by: " + re.sub(r"[\udc80-\udcff]", "?", scan_text.UNSAFE.sub("?", set_by["file"])) + (" (`" + set_by["glob"] + "`)" if set_by["glob"] else " (no glob matched)"))
     print("- files: " + str(len(files)) + (" (" + ", ".join(k + " " + str(v) for k, v in ordered.items()) + ")" if files else ""))
     print("- base: " + c["note"])
     print("- profile: " + (why or rel + " at " + short))

@@ -51,6 +51,9 @@ The audit marks its PR 1 "trust: no", but every change in it lands in `orchestra
 - Task 1 (#159) goes first. Every later task edits a file that specs cite by line: `task.py`, `spec_lint.py`,
   `gates.py`, `install.py` and `tests/selftest.sh` all hold `path:line` citations today. An edit before the conversion
   turns G4 red or leaves a citation silently wrong.
+- Task 3 runs beside task 2 (the maintainer, 2026-11-30: "parallelize what you can"): they share `task.py` and
+  `orchestrator/selftest.sh`, but in separate functions (`screened`, `gates_text` against `read_stdout`, `to_green`) and
+  separate selftest sections (o11 against o4, o8, o10).
 - Task 6 (properties) goes before the moves of tasks 11 to 19, so its properties pin the code they move.
 - Tasks 7 to 9 (the selftest splits) come after the fix tasks 2 to 6, which all add red-first cases to the two
   selftests. A verbatim move of a file that four open PRs are adding to only buys conflicts. Task 10 changes the

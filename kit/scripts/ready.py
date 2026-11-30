@@ -48,6 +48,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
+import scan_text  # noqa: E402
 import spec_lint  # noqa: E402
 import tiers  # noqa: E402
 
@@ -369,20 +370,17 @@ def main(argv):
         print(json.dumps({"verdict": verdict, "gates": g, "tier": tier, "review": review,
                           "verification": verification, "warnings": warnings, "auto_merge": not no_merge}))
     else:
-        print("### Readiness")
-        print("- gates: %d/%d pass at %s" % (g["passed"], g["total"], head[:7]))
-        print("- tier: %s (reviewer: %s, human: %s)" % (tier["tier"], tier["reviewer"], tier["human"]))
+        out = ["### Readiness", "- gates: %d/%d pass at %s" % (g["passed"], g["total"], head[:7]),
+               "- tier: %s (reviewer: %s, human: %s)" % (tier["tier"], tier["reviewer"], tier["human"])]
         if tier["human_why"]:
-            print("- human: none → spot (" + tier["human_why"] + ")")
-        print("- verdict: " + verdict)
-        for ln in verification["lines"]:
-            print("- verification: %s %s: %s" % (ln["req"], ln["target"], ln["status"]))
-        for p in problems:
-            print("- not ready: " + p)
-        for w in warnings:
-            print("- warning: " + w)
+            out.append("- human: none → spot (" + tier["human_why"] + ")")
+        out.append("- verdict: " + verdict)
+        out += ["- verification: %s %s: %s" % (ln["req"], ln["target"], ln["status"]) for ln in verification["lines"]]
+        out += ["- not ready: " + p for p in problems] + ["- warning: " + w for w in warnings]
         if auto:
-            print("auto-merge: " + ("no (" + "; ".join(no_merge) + ")" if no_merge else "yes"))
+            out.append("auto-merge: " + ("no (" + "; ".join(no_merge) + ")" if no_merge else "yes"))
+        for line in out:  # the one text sink: targets and row labels come from the untrusted PR body
+            print(scan_text.UNSAFE.sub("?", line))
     return 1 if problems or auto and no_merge else 0
 
 
