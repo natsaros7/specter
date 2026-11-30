@@ -24,6 +24,7 @@ One goal at a time, each in a fresh sandbox. Maven never runs on the host.
    label, and `ready.py` for the human line. Compare with the expected values in `goals.md`.
 6. **Score** into `docs/evals/<date>-acme.md` with the template below. Nothing from a sandbox is merged back into specter;
    lessons go to specter's `.specs/steering/lessons.md` as a Human-required change.
+   Generate the result table, totals, tool-use facts and Inspector coverage with `python3 examples/acme-shop/eval/report_table.py ~/.specter-run <run-id>...`; don't type numbers.
 
 Dry run of the harness, with no agent: `sh examples/acme-shop/eval/sandbox.sh ~/acme-eval-dry`, then in it
 `ACME_OFFLINE=1 ACME_NETWORK=none python3 .specs/kit/scripts/gates.py`, expecting `verdict: ready (6 passed)`.
