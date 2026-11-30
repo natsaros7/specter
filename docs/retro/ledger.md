@@ -53,10 +53,16 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 8. A UI or tracking change shows the maintainer a preview before it is built. (Retro 1 board)
 9. Every dispatch brief asks the agent to end its report with `### Retro notes`. (Retro 1 board, #130)
 10. Open the PR as soon as a branch is review-ready, and start the next independent item while it waits. (Retro 1 board)
-11. Until a run report's review is in, the maintainer gets only the verdict line, with no numbers or details. (Retro 2 board)
+11. Until a run report's review is in, tell the maintainer only the run's PASS or FAIL. The numbers go on the run's issue
+    after the review. (Retro 2 board)
 12. A run brief carries a "known facts" block from the last run: where to run `plan`, the pinned base sha, the known flaky tests,
-    and the acceptance lines the slice can't meet. (Retro 2 board)
+    the token export, and the acceptance lines the slice can't meet. (Retro 2 board)
 13. A follow-up named in chat ("queued after X") gets an issue in the same turn. (Retro 2 board)
+14. Before sending a fix round, check its premise in the code. (Retro 2 draft)
+15. A UI brief carries a reading budget: one idea per screen and a word cap per section. (Retro 2 draft)
+16. At every landing, list the running agents and check each for a sign of life. A run whose journal has ended needs its
+    report within 15 min, or a nudge. (Retro 2; the maintainer: "watch out for agents stalling")
+17. Write the retro draft before dispatching the board, and don't read lens outputs until it's committed. (Retro 2 review)
 
 ---
 
@@ -169,18 +175,21 @@ The lens outputs are in `sprint-2/`.
 | #127 one `track` command | open |
 | #110 quality pass | open; grew this sprint (below) |
 | #134 to #137 | #134 done (#145); #135 measurement done (#149), prompt part open; #136 and #137 open, rule 6 applied by hand |
-| Working rules 1 to 10 | applied, apart from rule 7 (a report for every real run) and rule 4 (a 40 min stall, below) |
+| Working rules 1 to 10 | **not all applied**: rule 6 held for 5 of 12 PRs (#137), rule 10 wasn't applied (PRs were opened seconds before merging), and rule 4 broke once (a 40 min stall, below) |
 
 | Numbers | Value | Source |
 |---|---|---|
 | PRs merged | 16 (#123 to #156) | `gh pr list --state merged --search "merged:>=2026-11-30T06:30:00Z"` |
-| Real factory runs | 16 task runs over 3 full R1 runs, plus the trial | journals `20261130T0[6-9]*`, `T1[01]*` |
+| Real factory runs | 15 task runs over 3 full R1 runs (5 each; E5 dispatches nothing), plus the trial | journals `20261130T0[6-9]*`, `T1[01]*` |
 | Cost of the R1 runs | $3.33, $3.34, $3.60 | the three R1 reports |
 | Escalations | 1 (run 1 E4, a spec defect, diagnosed by the factory's own Architect) | run 1 report |
 
-### Draft (the facilitator's notes, written before reading the lens outputs)
+### Draft (the facilitator's sprint notes, `sprint-2/inputs/retro2-notes.md`)
+Written up after the builder, maintainer and architect lenses had reported their top actions, so it isn't independent of
+them. The notes themselves were kept during the sprint. The cycle's order (draft, then board) was broken this time;
+working rule 17 fixes that.
 - **Went well:**
-  - The factory delivered 4 of 5 goals on run 1, first try.
+  - Run 1 delivered 3 goals (4 branches) first try; E4 escalated on its spec, and E5 stopped as designed.
   - The factory's Architect diagnosed E4's spec defect and wrote the fix line.
   - The fake-runner pre-flight (#134) caught two input defects for $0.
   - The journal proof (#135) answered "did the Builder go red, then green?" (only in E4).
@@ -198,32 +207,42 @@ Five lens agents (Sonnet) reviewed the sprint independently ([`sprint-2/`](sprin
 | Theme | Lenses | Action |
 |---|---|---|
 | Run reports are written by hand from the journals, and needed 6, 5 and 4 Important review findings | foreman, inspector | #158 (`report_table.py`, and seed each report from the last review) |
-| #76 and the board drift from reality (74 min stale at R1's pass) | foreman, maintainer | #127, **repeated from retro 1, so it becomes a tool before #110** |
+| #76 and the board drift from reality (69 min stale at R1's pass, 11:49Z) | foreman, maintainer | #127, **repeated from retro 1, so it becomes a tool before #110** |
 | `path:line` citations into code broke three times | architect, builder, draft | #159 |
 | 6 of 12 PRs merged on a head the reviewer never saw | inspector | #137, **repeated from retro 1, so it becomes a check before #110** |
 | Red-on-base is shown in only 1 of 5 tasks per run, and depends on the Builder | builder, inspector, draft | #135, prompt part (the Foreman runs the new test on the base) |
-| The scanner withheld 4 of 6 Builder reports in run 3, and R1 passed anyway | builder, inspector | #154 (in progress) |
+| The scanner withheld 4 of 6 Builder reports in run 3, and R1 passed anyway | builder, inspector, architect | #154 (in progress) |
 | The same worker-text and ordering classes found in three reviews | architect | #136, raised again |
 | R1's "escalations a human can act on" was never exercised on a real run | maintainer | #161 |
-| Results relayed to the maintainer before their review, wrong twice | maintainer, draft | working rule 11 |
+| Results relayed to the maintainer before their review, wrong twice | maintainer, inspector, draft | working rule 11 |
 | Operator steps (`plan`, merges, E5's stop) leave no record | foreman | #160 |
 | The dropped follow-up (the ticked-but-unmerged check) | architect | #157 |
 | The run brief rediscovers the same facts (the `plan` cwd, flaky tests, a pinned sha) | architect | working rule 12 |
 | `task.py` grew from 684 to 843 lines and the selftest from 906 to 1161; 11 of 18 code commits are `fix` | builder | #110, next after the tools above |
 
+Corrections from the maintainer this sprint (quoted on #128, #130 and the session record):
+- "explainer huge and too much info ... like telling a story"
+- "watch out for agents stalling"
+- "am i being distracted with nonsense? ... dont lose sight of the goal"
+- "i only want what needs my attention. for the rest you orchestrate and coordinate"
+
+Parked: draft pain 6 (pre-flight fakes do the design's moves) goes into #159, item 3. Inspector coverage as a run criterion
+goes into #154's done-when, and #158 prints it.
+
 What the draft missed:
 - **The second half of the sprint goal is unproven.** No real run exercised a spec-red escalation brief (#161). "Met" is true only for the delivery half.
 - **Review coverage fell while R1 passed.** The Inspector reviewed 4 of 6 Builder changes without the Builder's report in run 3. A run criterion should count Inspector coverage (#154 fixes the cause).
-- **Provenance:** half the merged PRs were reviewed at a SHA other than the merged head, usually a merge of main added after the review (#137).
+- **Provenance:** 6 of the 12 PRs that name a reviewed SHA were reviewed at a SHA other than the merged head, usually a merge of main added after the review (#137).
 - **A follow-up dropped silently** (#157). Retro 1's rule says every action gets a home; a "queued after X" in chat isn't one.
 - **#76 drifted again**, after retro 1 marked pain 5 as partly done.
 
-Verdict on the board: keep it. All five lenses found items the draft missed, and two of those (#161, #157) are real gaps.
+Verdict on the board: keep it. The foreman and inspector lenses, the two the draft didn't see first, found items it
+missed, two of them real gaps (#161, #157). The other three can't be judged against a draft they preceded.
 
 ### Carried into sprint 3
 Goal: **the R1 clean-up and the factory's own tooling, then the #110 quality pass.**
 - R1 clean-up: #154, #157, #161, the #135 prompt part, #150.
 - Tools first, because they repeat across retros: #127, #137, #158.
 - Then #110 with #159, then slice 2.
-- Open actions to check at retro 3: all the above, plus #136, #160, and working rules 1 to 13.
+- Open actions to check at retro 3: all the above, plus #136, #160, and working rules 1 to 17.
 
