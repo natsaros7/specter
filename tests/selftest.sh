@@ -1918,5 +1918,24 @@ mt "$S" f 12; [ "$rc" = 1 ] && echo "$out" | grep -q "no orch/f/task-12" || fail
 echo x > "$S/d.txt"; mt "$S" f 2; rm "$S/d.txt"; [ "$rc" = 2 ] || fail "30: a dirty tree wants exit 2 (rc=$rc): $out"
 mt "$S" f 2; [ "$rc" = 1 ] && echo "$out" | grep -q "does not merge cleanly" && [ -z "$(git -C "$S" status --porcelain)" ] && grep -q '^  - \[ \] 2\. two' "$S/$T" \
   || fail "30: a conflict wants exit 1, a clean tree and task 2 still open (rc=$rc): $out"
+fi; if sect 31 "eval report_table.py: table, exact cost total, red-then-green, coverage"; then
+RT="$KIT/examples/acme-shop/eval/report_table.py"; FX="$KIT/examples/acme-shop/eval/fixtures/report-table"
+out=$(python3 -I "$RT" "$FX" rt-a rt-b rt-c) || fail "31: report_table exit"
+has() { printf '%s\n' "$out" | grep -qF -- "$1" || fail "31: want '$1' in: $out"; }
+has "| f-one 1 | pushed | domain / spot | ready (6 passed) | 3 | 0 | 3 min 12 s | 0.400 |"
+has "| f-two 2 | pushed | routine / none | ready | 3 | 0 | 2 min 40 s | 0.400 |"
+has "| f-three 1 | escalated (gates red after the cap) | n/a | n/a | 3 | 2 | 5 min 0 s | 0.400 |"
+has "9 dispatches, 1.201 USD exact"  # the rows add to 1.200: the run 2 mistake
+has "2 pushed branches over 2 goals, 1 escalations"
+has "| rt-a | generator-0 | 4 | red at 2, green at 4 |"
+has "| rt-b | generator-0 | 1 | not shown |"
+has "| rt-c | generator-0 | 1 | not shown |"
+has "numbered from 1"
+has "masked: 1 (2 lines); withheld: 1"
+has "reviewer denials: 1"
+has "unmasked 1 of 3, masked 1, withheld 1"
+printf '%s\n' "$out" | grep -q 'not json' && fail "31: unparsable stdout line leaked"
+rc=0; python3 -I "$RT" "$FX" "../x" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31: a path-like run id wants exit 2, got $rc"
+out=$(python3 -I "$RT" "$FX" --since 2026-01-01T01:30:00Z) && has "| f-three 1 |" && { printf '%s\n' "$out" | grep -q f-one && fail "31: --since kept an older run"; }
 fi; sect_end
 echo "selftest: OK"

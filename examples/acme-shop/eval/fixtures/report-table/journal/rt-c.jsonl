@@ -1,0 +1,16 @@
+{"event": "run_setup", "ts": "2026-01-01T02:00:00Z"}
+{"feature": "f-three", "n": 1, "event": "task_start", "ts": "2026-01-01T02:00:01Z"}
+{"role": "reviewer", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T02:00:10Z", "event": "dispatched"}
+{"role": "reviewer", "dispatch": "passlist", "source": "stream-json", "counts": {"Write": 1}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T02:00:10Z", "event": "tools"}
+{"role": "x", "total_cost_usd": 0.2002, "ts": "2026-01-01T02:00:10Z", "event": "usage"}
+{"round": 0, "message": "round 0: generator", "event": "commit", "ts": "2026-01-01T02:01:00Z"}
+{"role": "generator", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T02:01:00Z", "event": "dispatched"}
+{"role": "generator", "dispatch": "generator-0", "source": "stream-json", "counts": {"Bash": 1}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T02:01:00Z", "event": "tools"}
+{"role": "x", "total_cost_usd": 0.1001, "ts": "2026-01-01T02:01:00Z", "event": "usage"}
+{"round": 1, "message": "round 1: generator", "event": "commit", "ts": "2026-01-01T02:02:00Z"}
+{"round": 2, "message": "round 2: planner", "event": "commit", "ts": "2026-01-01T02:03:00Z"}
+{"role": "reviewer", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T02:03:30Z", "event": "dispatched"}
+{"role": "reviewer", "dispatch": "review-0", "source": "stream-json", "counts": {"Read": 1}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T02:03:30Z", "event": "tools"}
+{"role": "x", "total_cost_usd": 0.1001, "ts": "2026-01-01T02:03:30Z", "event": "usage"}
+{"round": 0, "blockers": 1, "advisories": 0, "event": "review", "ts": "2026-01-01T02:03:31Z"}
+{"reason": "gates still red after 2 fix rounds", "round": 2, "category": "gates red after the cap", "event": "escalated", "ts": "2026-01-01T02:05:01Z"}
