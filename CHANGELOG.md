@@ -13,6 +13,10 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 - `kit/playbooks/parallel.md`: remove worktrees after landing.
 
 ### Added
+- `spec_lint.py --cites` (#159): `path#symbol` resolves to exactly one definition line (FAIL "symbol not found" or
+  "ambiguous symbol"); the playbook's `` `path` (lines a-b at `<sha>`) `` form is counted as pinned and never resolved;
+  in a feature not Done or Dropped, a line citation into a file its design's Touches name, or into another feature's
+  spec, WARNs. Specter's own specs no longer cite by line into a file the v110 pass edits (13 by symbol, 26 pinned).
 - `kit/scripts/track.py` (#127): `track.py <issue> <status>` sets the `status:` label and the GitHub Project board column in
   one call, adding a missing issue to the board, and changes nothing when the repo lacks a status label; `--audit` lists
   label, board and blocker mismatches (GitHub's blocked-by links first) and exits 1 on any.

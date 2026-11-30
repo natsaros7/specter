@@ -2,20 +2,27 @@
 """Script gate for the spec layer. Structural only: no AI and no network. Python 3.8+, stdlib only.
 
 Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature-dir-name ...]
-       python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] --cites    check `path:line` citations only
+       python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] --cites    check citations only
        python3 .specs/kit/scripts/spec_lint.py --members-root DIR   where a platform's member repos are checked out; --members (platform root, no --cites or names) lints it, then each member
        python3 .specs/kit/scripts/spec_lint.py --hash-term <word>               digest to add to denylist_sha256
        default DIR = the .specs/ this script is installed in; default features = all; exit 0 clean, 1 FAIL, 2 DIR not a directory
 
 --json prints one JSON object instead of text (same exit code): default mode {features, links, refs, drift, warnings, fails},
-      --cites {count, problems}.
+      --cites {count, problems, warnings, pinned}.
 
 --cites resolves every citation in backticks against the project (the folder holding .specs/). Notations:
       `path:12`  `path:12-20`  `path:12-20,31,40-44`  `path#L12`  `path#L12-L20`  and `<repo>:path:12`, where <repo> is a
       key of cite_aliases (spec-kit.json: {"NS": "tools/load-sim"}) or the folder name of an indexed repo. Git repos are
       indexed up to two levels below the project. Elided paths (`.../web/Foo.java:12`) match by suffix; if several files
       match, those matching cite_ignore_globs are dropped. Every listed range is checked on its own.
-      FAIL: no such file, ambiguous, unknown repo prefix, past EOF, or a blank cited range.
+      `path#symbol` (any prefix and path form; not .md or .html, where # is an anchor) must name exactly one definition line
+      in the file: Python def/class, a shell name() head (not in .py files, where that is a call), or a
+      class/interface/record/enum/function declaration.
+      `path` (lines 9-19 at `<sha>`), the plain-text form pinned to a commit, is counted as pinned and never resolved.
+      FAIL: no such file, ambiguous, unknown repo prefix, past EOF, a blank cited range, symbol not found or ambiguous.
+      WARN (exit code unaffected), only in a feature whose Status is not Done or Dropped: a line citation into a file its
+      design.md names on a `- **Touches:**` bullet (fnmatch; a bare name matches in any folder), or into another
+      feature's folder. Both stop resolving, or resolve to other code, once that work lands.
 
 Platform layer: spec-kit.json "layer" is "platform", "member" or null (default null; other values stop the lint) and
       "members_root" a path string (default: the project's parent). On "platform", system/repos.md must hold a table with a
@@ -716,8 +723,21 @@ def lint_all(specs, names=(), members_root=None):
     return {"features": features, "links": links, "refs": ref_fails, "drift": drift, "warnings": warnings, "fails": total}
 
 
+# `doc.md#heading` and `page.html#id` are link anchors, not symbols: they stay plain text, as before
 CITE = re.compile(r"`(?:([\w.-]+):)?([^`\s:#]*?[\w-]+\.[A-Za-z0-9]+)"
-                  r"(?::(\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)|#L(\d+)(?:-L?(\d+))?)`")
+                  r"(?::(\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)|#L(\d+)(?:-L?(\d+))?|(?<!\.md)(?<!\.html)#([A-Za-z_][\w-]*))`")
+PINNED = re.compile(r"`[^`\s]+` \(lines? \d+(?:-\d+)? at `[0-9a-f]{7,40}`")  # the playbook's plain-text form
+TOUCHES = re.compile(r"^[-*] \*\*Touches:\*\*[ \t]*(.*(?:\n[ \t]+\S.*)*)", re.M)  # orchestrator's touches() reads the same
+MODS = r"(?:(?:public|private|protected|internal|static|final|abstract|sealed|non-sealed|export|default|async|data|open)\s+)*"
+
+
+def definitions(lines, symbol, python):
+    """1-based lines defining symbol: def/class, a declaration keyword, or (outside Python, where it is a call) a name() head."""
+    s = re.escape(symbol)
+    head = "" if python else r"|(?:function\s+)?" + s + r"\s*\(\s*\)"
+    pattern = re.compile(r"^\s*(?:(?:async\s+)?def\s+" + s + r"\s*\(|" + MODS
+                         + r"(?:class|interface|record|enum|function)\s+" + s + r"\b" + head + ")")
+    return [i + 1 for i, line in enumerate(lines) if pattern.match(line)]
 
 
 def parse_ranges(colon, start, end):
@@ -737,7 +757,37 @@ def cites(specs):
     files = list(dict.fromkeys(ls(root) + [f for repo in children for f in ls(root / repo, repo + "/")]))
     files = [f for f in files if not f.startswith(".specs/kit.bak-")]
     files = files or [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()]
-    problems, count = [], 0
+    problems, warnings, count, pinned, own = [], [], 0, 0, {}
+    def guarded(md):
+        """For a .md in a feature that is not Done or Dropped: (feature, the globs its design Touches); else None."""
+        parts = md.relative_to(specs).parts
+        if len(parts) < 3 or parts[0] != "features":
+            return None
+        if parts[1] not in own:
+            folder = specs / "features" / parts[1]
+            req, design = folder / "requirements.md", folder / "design.md"
+            status = feature_status(req.read_text()) if req.is_file() else None
+            if status and status["state"] in ("Done", "Dropped"):
+                own[parts[1]] = None
+            else:
+                text = FENCE.sub("", design.read_text()) if design.is_file() else ""
+                own[parts[1]] = (parts[1], [g for t in TOUCHES.findall(text) for g in re.findall(r"`([^`]+)`", t)])
+        return own[parts[1]]
+    def line_warn(md, target):
+        """Why a resolved line citation in md should be a symbol or pinned citation, or None."""
+        guard = guarded(md)
+        if not guard:
+            return None
+        rel = target.relative_to(root).as_posix()
+        if any(fnmatch.fnmatch(rel if "/" in g else rel.split("/")[-1], g) for g in guard[1]):  # a bare name: any folder
+            return "line citation into a file this feature's design Touches (use `path#symbol` or the pinned form)"
+        try:
+            parts = target.relative_to(specs).parts
+        except ValueError:
+            return None
+        if len(parts) > 2 and parts[0] == "features" and parts[1] != guard[0]:
+            return "line citation into another feature's spec (use the pinned form)"
+        return None
     def resolve(md, prefix, path):
         """Returns (file, None) or (None, reason)."""
         scope, base = None, ""
@@ -772,10 +822,11 @@ def cites(specs):
     for md in sorted(specs.rglob("*.md")):
         if skipped(md.relative_to(specs)):
             continue
-        for m in CITE.finditer(FENCE.sub("", md.read_text())):
+        text = FENCE.sub("", md.read_text())
+        pinned += len(PINNED.findall(text))
+        for m in CITE.finditer(text):
             count += 1
-            prefix, path = m.group(1), m.group(2)
-            ranges = parse_ranges(m.group(3), m.group(4), m.group(5))
+            prefix, path, symbol = m.group(1), m.group(2), m.group(6)
             cite, file = m.group(0).strip("`"), str(md.relative_to(specs))
             target, reason = resolve(md, prefix, path)
             if reason:
@@ -786,6 +837,13 @@ def cites(specs):
             except OSError:
                 problems.append({"file": file, "cite": cite, "reason": "no such file"})
                 continue
+            if symbol:
+                found = definitions(lines, symbol, path.endswith(".py"))
+                if len(found) != 1:
+                    why = "ambiguous symbol (lines " + ", ".join(map(str, found[:3])) + ")" if found else "symbol not found"
+                    problems.append({"file": file, "cite": cite, "reason": why})
+                continue
+            ranges, ok = parse_ranges(m.group(3), m.group(4), m.group(5)), True
             for a, b in ranges:
                 label = "range " + str(a) + ("-" + str(b) if b != a else "") + ": " if len(ranges) > 1 else ""
                 if b > len(lines):
@@ -795,7 +853,11 @@ def cites(specs):
                 else:
                     continue
                 problems.append({"file": file, "cite": cite, "reason": label + why})
-    return {"count": count, "problems": problems}
+                ok = False
+            why = ok and line_warn(md, target)
+            if why:
+                warnings.append({"file": file, "cite": cite, "reason": why})
+    return {"count": count, "problems": problems, "warnings": warnings, "pinned": pinned}
 
 
 def lint_members(specs, config, root, as_json):
@@ -877,7 +939,10 @@ def main(argv):
         else:
             for p in result["problems"]:
                 print("FAIL cite " + p["file"] + ": `" + p["cite"] + "` " + p["reason"])
-            print("spec-lint --cites: " + str(len(result["problems"])) + " FAIL of " + str(result["count"]) + " citation(s)")
+            for w in result["warnings"]:
+                print("WARN cite " + w["file"] + ": `" + w["cite"] + "` " + w["reason"])
+            print("spec-lint --cites: " + str(len(result["problems"])) + " FAIL of " + str(result["count"]) + " citation(s)"
+                  + (", " + str(result["pinned"]) + " pinned to a commit (not resolved)" if result["pinned"] else ""))
         return 1 if result["problems"] else 0
     names = [a for a in argv if not a.startswith("--")]
     if "--members" in argv:

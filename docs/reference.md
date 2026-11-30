@@ -76,6 +76,11 @@ python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt t
 ```
 
 Citations: `path:12`, `path:12-20,31`, `path#L12-L20`, and `<repo>:path:12` (repo = a `cite_aliases` key or a folder name).
+`path#symbol` must name exactly one definition in the file (Python `def`/`class`, a shell `name()` head, or a
+`class`/`interface`/`record`/`enum`/`function` declaration): FAIL "symbol not found" or "ambiguous symbol" otherwise.
+`` `path` (lines 9-19 at `<sha>`) `` is pinned to a commit: counted, never resolved against the tree. In a feature that
+is not Done or Dropped, a line citation into a file its design's `- **Touches:**` lines name, or into another
+feature's folder, is a WARN (exit code unchanged): cite by symbol or pin it.
 Git repos up to two levels below the project are indexed (linked worktrees are skipped; submodules stay indexed).
 Each feature's `requirements.md` starts with a `Status:` line (Proposed, In progress, Blocked on …, Done <date> (<branch, commit or PR>),
 Dropped <date> (<why>)); the lint WARNs when it is missing or disagrees with the tasks. The report goes to `.specs/report.html` (git-ignored).

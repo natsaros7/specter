@@ -251,6 +251,47 @@ echo l > "$M/libx/l.txt"; gitq -C "$M/libx" add l.txt
 printf '`libx:l.txt:1`\n' > "$M/.specs/domains.md"
 L --specs "$M/.specs" --cites >/dev/null || fail "submodule-style repo not indexed"
 
+fi; if sect 5m "citations: path#symbol, the pinned plain-text form, WARNs on line citations into touched code or another feature (#159)"; then
+L() { python3 "$KIT/kit/scripts/spec_lint.py" "$@"; }
+S="$TMP/sym"; FA="$S/.specs/features/f-a"; mkdir -p "$FA" "$S/.specs/features/f-b" "$S/.specs/domains" "$S/src"; gitq -C "$S" init
+printf 'import os\n\ndef run(x):\n    run2()\n\nclass Box:\n    def twice(self):\n        pass\n\ndef twice():\n    pass\n' > "$S/src/m.py"
+printf '#!/bin/sh\nhelp() {\n  echo hi\n}\nhelp\n' > "$S/src/t.sh"
+printf 'package x;\n\npublic final class Order {\n}\nrecord Line(int n) {}\n' > "$S/src/Order.java"
+seq 1 3 > "$S/src/touched.txt"; seq 1 3 > "$S/src/other.txt"; gitq -C "$S" add .
+printf '# B\n\nStatus: In progress\n' > "$S/.specs/features/f-b/requirements.md"
+printf '# A\n\n- **Touches:** `src/other.py`, `t.sh` (`help`),\n  `src/touched.txt` (all of it)\n' > "$FA/design.md"
+st() { printf '# A\n\nStatus: %s\n' "$1" > "$FA/requirements.md"; }
+sc() { printf '%s\n' "$1" > "$FA/tasks.md"; rc=0; out=$(L --specs "$S/.specs" --cites) || rc=$?; }
+st "In progress"
+sc '`src/m.py#run` `src/m.py#Box` `src/t.sh#help` `src/Order.java#Order` `src/Order.java#Line` `src/m.py#L3` `docs/x.md#intro` `site/a.html#top`'
+[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 6 citation(s)" && ! echo "$out" | grep -q WARN || fail "5m(a) symbols found: rc=$rc $out"
+sc '`src/m.py#nope` `src/t.sh#echo` `src/m.py#run2`'
+[ "$rc" = 1 ] && [ "$(echo "$out" | grep -c 'symbol not found')" = 3 ] || fail "5m(b) missing symbols: rc=$rc $out"
+sc '`src/m.py#twice`'
+[ "$rc" = 1 ] && echo "$out" | grep -q "src/m.py#twice.* ambiguous" || fail "5m(c) ambiguous symbol: rc=$rc $out"
+sc 'gone: `src/gone.py` (lines 3-9 at `abc1234`) and `src/m.py` (line 99 at `abc1234`, moved by this feature)'
+[ "$rc" = 0 ] && ! echo "$out" | grep -qE "FAIL cite|WARN" && echo "$out" | grep -q "2 pinned" || fail "5m(d) pinned form: rc=$rc $out"
+sc '`src/touched.txt:2`'
+[ "$rc" = 0 ] && echo "$out" | grep -q 'WARN cite features/f-a/tasks.md: `src/touched.txt:2` .*Touches' || fail "5m(e) touched WARN: rc=$rc $out"
+sc '`src/touched.txt#L2`'
+[ "$rc" = 0 ] && echo "$out" | grep -q 'WARN cite .*src/touched.txt#L2' || fail "5m(e) touched #L WARN: rc=$rc $out"
+sc '`src/t.sh:2`'
+[ "$rc" = 0 ] && echo "$out" | grep -q 'WARN cite .*src/t.sh:2' || fail "5m(e) a bare Touches name did not match: rc=$rc $out"
+sc '`.specs/features/f-b/requirements.md:3`'
+[ "$rc" = 0 ] && echo "$out" | grep -q "WARN cite .*another feature" || fail "5m(f) other-feature WARN: rc=$rc $out"
+sc '`src/touched.txt:2` `src/m.py#nope`'
+[ "$rc" = 1 ] && echo "$out" | grep -q "WARN cite" || fail "5m(e) WARN beside a FAIL: rc=$rc $out"
+L --specs "$S/.specs" --cites --json | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["warnings"]) == 1, d' || fail "5m json warnings"
+sc '`src/other.txt:2` `.specs/features/f-a/design.md:3`'
+[ "$rc" = 0 ] && ! echo "$out" | grep -q WARN || fail "5m(g) WARN on untouched code or the own feature: $out"
+st "Done 2026-01-02 (x)"; sc '`src/touched.txt:2` `.specs/features/f-b/requirements.md:3`'
+[ "$rc" = 0 ] && ! echo "$out" | grep -q WARN || fail "5m(h) Done feature warned: $out"
+st "In progress"; rm "$FA/tasks.md"; printf '`src/touched.txt:2` `.specs/features/f-b/requirements.md:3`\n' > "$S/.specs/domains/d.md"
+rc=0; out=$(L --specs "$S/.specs" --cites) || rc=$?
+[ "$rc" = 0 ] && ! echo "$out" | grep -q WARN || fail "5m(i) WARN outside a feature: $out"
+rc=0; out=$(L --specs "$KIT/examples/acme-shop/.specs" --cites) || rc=$?
+[ "$rc" = 0 ] && [ "$out" = "spec-lint --cites: 0 FAIL of 7 citation(s)" ] || fail "5m(j) acme count changed: rc=$rc $out"
+
 fi; if sect 6 "uninstall keeps user content"; then
 printf 'mine\n' >> "$P/.specs/.gitignore"; "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null
 [ "$(grep -c report.html "$P/.specs/.gitignore")" = 1 ] && grep -qx mine "$P/.specs/.gitignore" || fail "re-install changed .gitignore"
