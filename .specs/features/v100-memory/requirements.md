@@ -39,11 +39,11 @@ Verified on `main` 2026-11-29 (`a687d14`):
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
   comments, and nothing outside acme calls it. `kit/scripts/gates.py:127-128` takes each gate's last output line as its
   summary, so that jqwik line reaches every PR description (#75 finding 1). The orchestrator pastes that block into
-  its PR text (`orchestrator/task.py:333`) and reads agent reports as plain text (`orchestrator/task.py:183`). Other
+  its PR text (`orchestrator/task.py:659`) and reads agent reports as plain text (`orchestrator/task.py:97`). Other
   guards exist: the guardrail row for agent jobs triggered by untrusted text (`kit/templates/steering/autonomy.md:39`),
   the orchestrator's rule never to paste issue text into a prompt
   (`.specs/features/v090-orchestrator/design.md:243-248`), and its bullets-only Behaviour filter
-  (`orchestrator/task.py:318`). Memory makes tracker text the first thing every session reads.
+  (`orchestrator/task.py:644`). Memory makes tracker text the first thing every session reads.
 - `AGENTS.md:36-37`: G1 to G4 and G6 need no network. A check that reads the tracker live cannot be one of them.
 - `kit/scripts/spec_lint.py:128`: `spec-kit.json` is merged over the defaults, so an unknown top-level key such as
   `memory` is ignored by the lint. A new config key needs no lint change.
