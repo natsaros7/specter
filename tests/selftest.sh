@@ -2318,13 +2318,23 @@ B='"budgets": {"*.sh": 5, "lib/*.py": 3}'; P='"pins": {"s.sh": 10}'
   || fail "34: a new file over its default wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; awk 'BEGIN { s = ""; for (i = 0; i < 161; i++) s = s "y"; print "x=" s }' > "$H/l.sh"; hy '{}'
   [ "$rc" = 1 ] && saw "FAIL l.sh: 1 line(s) over 160 characters, pinned at 0" || fail "34: a new long line wants FAIL (rc=$rc): $out"
-  hy '{"long_lines": {"l.sh": 1}}'; [ "$rc" = 0 ] || fail "34: a long line within its pin passes (rc=$rc): $out" ) || r=1
+  hy '{"long_lines": {"l.sh": 1}}'; [ "$rc" = 0 ] || fail "34: a long line within its pin passes (rc=$rc): $out"
+  hy '{"long_lines": {"l.sh": 2}}'; [ "$rc" = 1 ] && saw "FAIL l.sh: 1 line(s) over 160 characters, pinned at 2 (lower its pin)" \
+    || fail "34: a long-line pin above the count wants FAIL (rc=$rc): $out" ) || r=1
+( fresh; lines s.sh 4; hy "{$B, $P}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 4 lines, pinned at 10, budget 5 (drop its pin)" \
+  || fail "34: a pinned file back within its budget wants FAIL and drop its pin (rc=$rc): $out"
+  lines s.sh 5; hy "{$B, \"pins\": {\"s.sh\": 5}}"; [ "$rc" = 1 ] && saw "FAIL s.sh: 5 lines, pinned at 5, budget 5 (drop its pin)" \
+    || fail "34: a pin at its budget wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; pyf lib/f.py 80; hy '{}'; [ "$rc" = 1 ] && saw "FAIL lib/f.py:1: f.f is 81 lines, budget 80" \
   || fail "34: an unlisted long function wants FAIL (rc=$rc): $out"
   hy '{"functions": ["f.f"]}'; [ "$rc" = 1 ] && saw "no shortcut: comment" \
     || fail "34: a listed function with no shortcut: comment wants FAIL (rc=$rc): $out"
   pyf lib/f.py 80 "# shortcut: 82 lines; #191 splits it"; hy '{"functions": ["f.f"]}'; [ "$rc" = 0 ] \
-    || fail "34: a listed function with its shortcut: comment passes (rc=$rc): $out" ) || r=1
+    || fail "34: a listed function with its shortcut: comment passes (rc=$rc): $out"
+  hy '{"functions": ["f.f", "f.gone"]}'; [ "$rc" = 1 ] && saw "FAIL f.gone: on the functions list, but no such function" \
+    || fail "34: a listed function that no longer exists wants FAIL (rc=$rc): $out"
+  pyf lib/f.py 10; hy '{"functions": ["f.f"]}'; [ "$rc" = 1 ] && saw "take it off the functions list" \
+    || fail "34: a listed function back under budget wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; mkdir -p "$H/.venv/lib"; : > "$H/.venv/pyvenv.cfg"; lines .venv/lib/v.py 4  # a virtualenv is not the project's code
   hy '{}'; [ "$rc" = 1 ] && saw "no files" || fail "34: an empty tree (a virtualenv aside) wants FAIL (rc=$rc): $out" ) || r=1
 ( fresh; lines s.sh 1; for bad in '[]' '"x"' '{"pins": {"s.sh": "10"}}' '{"oops": 1}'; do hy "$bad"

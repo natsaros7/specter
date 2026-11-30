@@ -8,7 +8,7 @@ It walks the project itself (no git; `.git`, `target`, `node_modules`, nested re
 reads every `*.py` and `*.sh` file and every file a `budgets` glob matches. Settings: the `hygiene` key of
 DIR/spec-kit.json. Every pin is exact: a file that grows FAILs, and so does one that shrinks until its pin follows.
   budgets    {glob: lines}, first match wins (fnmatch, `*` crosses `/`). A file over its budget FAILs unless pinned.
-  pins       {path: lines}: a file over its budget, pinned at its size; a new file gets its budget.
+  pins       {path: lines}: a file over its budget, pinned at its size (a pin at or under its budget FAILs: drop it); a new file gets its budget.
   function_lines (80)  a Python function's own lines (nested defs counted once, in themselves).
   functions  ["module.qualname"]: allowed over the function budget, each with a `# shortcut:` comment in its body.
   line_chars (160) and long_lines {path: count}: lines longer than line_chars, a ratchet on the count per file (default 0).
@@ -67,7 +67,9 @@ def own_lines(node):
 def check(path, text, cfg, out):
     lines = text.splitlines()
     budget, pin, n = budget_of(path, cfg["budgets"]), cfg["pins"].get(path), len(lines)
-    if pin is not None and n != pin:  # pins stay exact, so a shrink locks in at once
+    if pin is not None and budget is not None and min(n, pin) <= budget:  # a pin only holds a file over its budget
+        out.append("FAIL %s: %d lines, pinned at %d, budget %d (drop its pin)" % (path, n, pin, budget))
+    elif pin is not None and n != pin:  # pins stay exact, so a shrink locks in at once
         out.append("FAIL %s: %d lines, pinned at %d (%s)" % (path, n, pin, "a pinned file may only shrink" if n > pin else "lower its pin"))
     elif pin is None and budget is not None and n > budget:
         out.append("FAIL %s: %d lines, budget %d (split it)" % (path, n, budget))
@@ -76,20 +78,22 @@ def check(path, text, cfg, out):
         out.append("FAIL %s: %d line(s) over %d characters, pinned at %d (%s)"
                    % (path, long_n, cfg["line_chars"], long_pin, "shorten them" if long_n > long_pin else "lower its pin"))
     if path.endswith(".py"):
-        check_py(path, text, lines, cfg, out)
-    else:
-        check_sh(path, lines, out)
+        return check_py(path, text, lines, cfg, out)
+    check_sh(path, lines, out)
+    return set()
 
 
 def check_py(path, text, lines, cfg, out):
+    """Check every function's size; return the module.qualname keys seen."""
     try:
         tree = ast.parse(text, path)
     except (SyntaxError, ValueError) as err:
         out.append("FAIL %s: does not parse with Python %d.%d: %s" % (path, sys.version_info[0], sys.version_info[1], err))
-        return
-    module = Path(path).stem
+        return set()
+    module, keys = Path(path).stem, set()
     for name, node in functions(tree):
         own, key = own_lines(node), module + "." + name
+        keys.add(key)
         if len(own) <= cfg["function_lines"]:
             if key in cfg["functions"]:
                 out.append("FAIL %s:%d: %s is %d lines now: take it off the functions list" % (path, node.lineno, key, len(own)))
@@ -99,6 +103,7 @@ def check_py(path, text, lines, cfg, out):
             out.append("FAIL " + what + " (split it, or list it with a shortcut: comment)")
         elif not any(re.search(r"#.*\bshortcut:", lines[n - 1]) for n in own):
             out.append("FAIL " + what + ", listed but with no shortcut: comment in its body")
+    return keys
 
 
 def check_sh(path, lines, out):
@@ -124,7 +129,7 @@ def settings(specs):
     raw = whole.get("hygiene", {}) if isinstance(whole, dict) else None
     if not isinstance(raw, dict):
         raise ValueError("hygiene must be an object")
-    cfg ={"budgets": {}, "pins": {}, "function_lines": 80, "functions": [], "line_chars": 160, "long_lines": {}}
+    cfg = {"budgets": {}, "pins": {}, "function_lines": 80, "functions": [], "line_chars": 160, "long_lines": {}}
     unknown = set(raw) - set(cfg)
     if unknown:
         raise ValueError("unknown hygiene key(s): " + ", ".join(sorted(unknown)))
@@ -151,17 +156,19 @@ def main(argv):
     except (ValueError, OSError) as err:
         print("hygiene: %s/spec-kit.json: %s" % (specs, err), file=sys.stderr)
         return 2
-    root, out, seen = specs.parent, [], set()
+    root, out, seen, keys = specs.parent, [], set(), set()
     for path in walk(str(root)):
         if not (path.endswith((".py", ".sh")) or budget_of(path, cfg["budgets"]) is not None):
             continue
         seen.add(path)
-        check(path, (root / path).read_text(encoding="utf-8", errors="replace"), cfg, out)
+        keys |= check(path, (root / path).read_text(encoding="utf-8", errors="replace"), cfg, out)
     n = len(seen)
     if not n:
         out.append("FAIL no files to check under %s" % root)
     for path in sorted((set(cfg["pins"]) | set(cfg["long_lines"])) - seen):
         out.append("FAIL %s: pinned, but not a checked file: drop its pin" % path)
+    for key in sorted(set(cfg["functions"]) - keys):  # renamed or deleted: a stale exception would cover a newcomer
+        out.append("FAIL %s: on the functions list, but no such function: take it off" % key)
     for line in out:
         print(line)
     fails = sum(l.startswith("FAIL") for l in out)

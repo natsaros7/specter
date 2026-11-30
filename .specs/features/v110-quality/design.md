@@ -175,7 +175,7 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
 `kit/scripts/hygiene.py` is a kit tool, so the lesson ships to any repo. Stdlib, configured by `spec-kit.json`
 `hygiene`, run by specter's G1 ([REQ-V110-13], [REQ-V110-14]).
 
-| Kind | Budget | Pinned at task 5, then lowered by the splits |
+| Kind | Budget | Over budget at the audit (`7b6c341`); spec-kit.json holds the live pins |
 |---|---|---|
 | `orchestrator/*.py` | 400 lines | `task.py` 884 (300 after task 14), `board_view.py` 424, `specter_run.py` 420 (60 after task 11) |
 | `kit/scripts/*.py`, docstring counted | 500 lines | `spec_lint.py` 899 (450 after task 17), `tiers.py` 793 (600 after task 18), `install.py` 645 |
