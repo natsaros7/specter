@@ -2,11 +2,16 @@
 
 Same goal as [R1 run 1](2026-11-29-acme-orchestrator.md) and [run 2](2026-11-29-acme-orchestrator-run2.md): E2, the ORD-152
 spec on a fresh acme-shop sandbox, now with `"runtime": "container"` on specter `main` at c610e2f (PR #123). Image
-`specter-box:0.1` rebuilt from main's Dockerfile (Claude Code 2.1.332, git 2.34.1, JDK 21.0.13; smoke test with no token).
-`specter-box-m2` was empty and was seeded from `specter-acme-m2` (196 MB). Sandbox: `sandbox.sh ~/acme-trial --container`,
+`specter-box:0.1` rebuilt from main's Dockerfile (Claude Code 2.1.332, git 2.34.1, JDK 21.0.13.1; smoke test with no token).
+`specter-box-m2` was empty and was seeded from `specter-acme-m2` (about 195 MiB). Sandbox: `sandbox.sh ~/acme-trial --container`,
 then `seed-spec.sh`. Config `~/.specter-run/config.container.json` (planner, generator and reviewer as in the example:
-generator and planner with `bypassPermissions` + `Bash`; `container_allowed: "2026-11-29 Nikos (Accenture OK)"`;
-`preflight: docker info`). `plan` printed `ready: 1`. `task ord-152-duplicate-order-cancelled 1` ran once, not retried.
+generator and planner with `bypassPermissions` + `Bash`; `container_allowed: "2026-11-29 Nikos (corporate OK)"`;
+`preflight: docker info`). `plan` printed `ready: 1`.
+
+Background on the R1 failures: run 1 escalated because the pass list asked for command output, the generator prompt did not
+say Bash was unavailable, and the host runner's allowlist denied Bash, so the generator stopped without a report. Run 2's
+prompt fixes (#102) removed that, with the same no-shell host runner. Run 2 then failed on the docker context in the gates
+environment. The container adds a shell on top; it did not fix run 1. `task ord-152-duplicate-order-cancelled 1` ran once, not retried.
 
 ## Result: green, 3 dispatches, 0 fix rounds, `pr.md` written, branch pushed
 
@@ -18,15 +23,15 @@ past the gates: red/green gates, tier, review, readiness and PR text all ran.
 | Outcome | escalated, no PR | escalated, no PR | delivered, `pr.md`, pushed | delivered |
 | Dispatches | 2 | 4 | 3 (pass list, generator, review) | n/a |
 | Fix rounds | 0 | 2 (environment fault) | 0 | 1 (spotless format red) |
-| Gates rc | none run | 1, 1, 1 (docker context) | 0 (one gate run, 37 s) | 0 |
+| Gates rc | none run | 1, 1, 1 (docker context) | 0 (one gate run, 37 s; gate container, no network by README design, not recorded in the journal) | 0 |
 | Tier | none | none | domain (reviewer standard, human spot), set by `OrderService.java` | domain |
 | Ready verdict | none | none | `ready (6 passed)` at `5d5f60c` | `ready (6 passed)` |
-| Wall time, total | 1 min 3 s | 2 min 26 s | 3 min 23 s (06:37:41Z to 06:41:04Z) | about 2 min 40 s of agent time |
+| Wall time, total | 1 min 1 s | 2 min 25 s | 3 min 23 s (06:37:41Z to 06:41:04Z) | about 2 min 40 s of agent time |
 | Wall per dispatch | 24.3 s, 34.3 s | 32.2, 32.6, 17.2, 47.1 s | pass list 24.6 s; generator 91.0 s; review 37.5 s; gates 37 s | n/a |
 | Cost per dispatch (USD) | 0.23 + 0.19 | 0.246 + 0.195 + 0.131 + 0.421 | pass list (Opus) 0.137; generator (Sonnet) 0.156; review (Opus) 0.304; **total 0.60** | not recorded |
 | Tokens in / out / cache read / cache write | 20 / 3.7k / 354.9k / 29.1k (generator) | generator-0 18 / 3.9k / 317.5k / 31.1k | pass list 4 / 2.4k / 32.0k / 10.3k; generator 18 / 4.7k / 237.5k / 21.4k; review 14 / 3.7k / 190.2k / 24.0k | about 74k (generator) |
 | Tool use in the box | no `Bash`, 5 denials | no `Bash`, 1 denial | not shown, see below | n/a |
-| Box refusals | n/a | n/a | none recorded (no journal event for one) | n/a |
+| Box refusals | n/a | n/a | none recorded (the journal has no event for one) | n/a |
 
 ## Did the Builder use the shell?
 
@@ -34,14 +39,16 @@ Not shown either way. The journal has no tool events (#135), and the per-dispatc
 `~/.specter-run/work/20261130T063739-90697/`, which the Foreman deleted on the green finish; `runs/<id>/` keeps only
 `journal.jsonl`, `pr.md` and `advisories.md`. What is left:
 
-- Circumstantial for shell use: the generator took 91.0 s against 17 to 33 s in R1 (no shell), read 237k cached tokens, and
-  the test it wrote is a negative `await().during(1 s)` check, which is hard to get right without running it.
-- Against concluding it: the generator report is gone, so there is no statement of "red then green". The reviewer's pass-list
-  red-evidence item says the evidence is the orchestrator's to produce, and the gates only ran green once, so nothing in the
-  artifacts shows a red run by the Builder.
-- `specter-box-m2` stayed at 196 MB, so no new dependency was downloaded; that says only that nothing new was needed.
+- Non-evidence, listed so nobody reads it as proof: the generator took 91.0 s against 17 to 34 s in R1. The trial generator
+  also wrote the production guard (`OrderService.java` +4, 2 files), where R1 wrote the test only (26 lines), so more work
+  explains much of the time and the 91 s does not separate shell use from that. Cache-read tokens (237k) are below R1's
+  no-shell generators (354.9k and 317.5k), so they say nothing either.
+- No statement of "red then green" survives: the generator report is gone. Pass-list item 5 asks only that red-on-base be
+  clear from the diff, and the reviewer judged it by reading (advisory 2). No red run by the Builder is visible.
+- `specter-box-m2` stayed at about 195 MiB, which says only that no new dependency was downloaded. It does not show the
+  cache was used.
 
-Do not read the 91 s as proof. Fix #135 so the next run shows tool counts and keeps the `*.stdout` files.
+Fix #135 so the next run shows tool counts and keeps the `*.stdout` files.
 
 ## What happened
 
@@ -59,13 +66,15 @@ Do not read the 91 s as proof. Fix #135 so the next run shows tool counts and ke
 
 ## What it shows
 
-- Container mode works end to end on a real task: box dispatches, the in-box Maven cache, the host-side trust checks, gates in
-  a no-network container, tier, review, PR text, push. Total 0.60 USD and 3 min 23 s, cheaper than R1 run 2 (0.99 USD).
-- The two earlier R1 failures (no shell, docker context) did not recur: preflight passed and the gates container ran.
-- The board showed the run live and afterwards: https://raw.githubusercontent.com/natsaros7/specter/evidence/trial-103/board-run.png
+- Shown by the journal: preflight rc 0, three dispatches rc 0, trust check, gate rc 0, tier, review, `pr` and `pushed`. The box
+  Maven cache was mounted but its use is not shown, and the gate container's no-network setting is README design, not
+  recorded for this run (#135). Total 0.60 USD and 3 min 23 s, cheaper than R1 run 2 (0.99 USD).
+- R1 run 1's no-shell failure was addressed by #102 (seen in run 2), not by the container. Run 2's docker-context failure
+  did not recur: preflight passed and the gate container ran.
+- The board shows the finished run (both captures are post-run; the Model field in the panel comes from the current `config.json`, not the journal): https://raw.githubusercontent.com/natsaros7/specter/evidence/trial-103/board-run.png
   and the Build step panel (agent, model, duration, tokens, cost, journal lines):
   https://raw.githubusercontent.com/natsaros7/specter/evidence/trial-103/step-panel.png
-  (The board renders dark here; headless Chrome follows the OS scheme. The step panel needed a click, so it was captured from a
+  (The first capture is 1500 px wide so the last step, PR, is visible. The board renders dark here; headless Chrome follows the OS scheme. The step panel needed a click, so it was captured from a
   copy of `board.html` with the page's CSP and refresh meta removed and one click injected.)
 
 ## What to fix next
@@ -82,10 +91,10 @@ Do not read the 91 s as proof. Fix #135 so the next run shows tool counts and ke
 
 ### Retro notes
 
-- Went well: preflight, box, gates container and push all worked first time (journal rc 0 on `preflight`, `gate`, `pushed`); cost 0.60 USD against 0.99 for the failed R1 run 2.
-- Went well: the brief's exact values (config keys, `plan` from the sandbox cwd aside) were enough to run without a retry.
+- Went well: preflight, box dispatches, gate and push all completed first time (rc 0 on `preflight` and `gate`, `pushed` event present); cost 0.60 USD against 0.99 for R1 run 2.
+- Went well: the brief's config keys were enough to run without a retry.
 - Went wrong: the question the trial exists for, whether the Builder used the shell, is unanswerable (no tool events, work dir deleted on green).
-- Went wrong: the brief said run `plan` from the repo root; it needs the sandbox as cwd (first try: `feature ... not found at HEAD`), and a pre-existing empty `specter-box-m2` was not mentioned.
-- Went wrong: the brief said to wait for the notification; the notice did not reach me, and the controller had to nudge (80+ minutes idle risk, see watch-for-stalled-agents).
-- Went wrong: the board screenshots first came out identical to the plain page; the board's CSP blocks injected scripts and panel state is click-only.
-- Improve: put the cwd for `plan`/`task` and the `--user 0` seed fallback in the brief; add a `board` hash that opens a step panel; tell agents to run long commands in the foreground with a timeout.
+- Went wrong: the brief said to run `plan` from the repo root; it needs the sandbox as cwd (first try: `feature ... not found at HEAD`), and a pre-existing empty `specter-box-m2` was not mentioned.
+- Went wrong: the run ended at 06:41:04Z but I waited for a completion notice that never reached me; the controller's nudge came about 07:2x, roughly 40 minutes later.
+- Went wrong: the first step-panel captures were identical to the plain page: the board's CSP blocks injected scripts and panel state is click-only.
+- Improve: put the cwd for `plan` and `task` and the `--user 0` seed fallback in the brief; add a `board` hash that opens a step panel; run long commands in the foreground with a timeout.
