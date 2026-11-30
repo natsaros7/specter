@@ -17,6 +17,9 @@ Copy the template. Keep the sections in this order:
 
 1. **Why.** Verified evidence: commit sha, date, `path:line`, and what the code does today. Write down what you
    checked and how (`rg isMandatory` finds only tests). This is what makes the spec trustworthy.
+   For code this feature moves or deletes, write the evidence as plain text pinned to the base commit
+   (`` `order/rest/CurrencyPolicy` (lines 9-19 at `<sha>`, moved by this feature) ``): a live `path:line` to it stops
+   resolving once the work lands, and the citation gate fails every round.
 2. **User story.** One or two lines.
 3. **Decisions that block implementation.** An options table (option, meaning, code effect). If one exists,
    the first task in `tasks.md` is the gate that records the decision.
