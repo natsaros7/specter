@@ -1,7 +1,7 @@
 # v110 Whole-repo quality pass — Requirements
 
 Status: In progress (approved by the maintainer 2026-11-30; O1 answered as D2)
-Tracker: #110 (related: #159 symbol citations). Branch `spec/v110-quality`. Size L: 23 PRs, most of them mechanical.
+Tracker: #110 (related: #159 symbol citations). Branch `spec/v110-quality`. Size L: 14 PRs in this pass, 9 deferred (D3), most of them mechanical.
 Source: the phase A audit, [docs/reviews/2026-11-30-whole-repo-audit.md](../../../docs/reviews/2026-11-30-whole-repo-audit.md),
 read at `7b6c341` with every gate green.
 
@@ -76,8 +76,10 @@ real bugs fixed and checks that stop it growing back, so that slice 2 starts fro
 
 | # | Decision | Answer |
 |---|---|---|
-| D1 | Who merges what (the maintainer, 2026-11-30, #110) | The maintainer's words, "Mechanical moves: me; fixes: you", picked this option, which the controller (the "I") wrote: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". The maintainer merges 11 of the 23 tasks (task 4 included, by D2) and the controller the other 12. That is more than #110's "about 4" because the move PRs were kept pure: every piece of behaviour that sat inside a move (the timed git, the spawn convergence, the gh-wrapper merge, the selftest runner, the `Workspace` class, the parser merge) became its own maintainer task. |
+| D1 | Who merges what (the maintainer, 2026-11-30, #110) | The maintainer's words, "Mechanical moves: me; fixes: you", picked this option, which the controller (the "I") wrote: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". The maintainer merges 11 of the 23 tasks (task 4 included, by D2) and the controller the other 12 (widened by D4; cut by D3). That is more than #110's "about 4" because the move PRs were kept pure: every piece of behaviour that sat inside a move (the timed git, the spawn convergence, the gh-wrapper merge, the selftest runner, the `Workspace` class, the parser merge) became its own maintainer task. |
 | D2 | Who merges task 4, the uninstall fix (the maintainer, 2026-11-30, #169) | "O1 (a) I merge task 4": the maintainer. |
+| D3 | Scope cut (the maintainer, 2026-11-30, evening) | Asked how to finish at the measured pace (3 tasks a wave, about 6 more waves for all 23), the maintainer picked "Cut at 14": tasks 1 to 14 finish this pass, then slice 2. Tasks 15 to 23 go to the backlog with their issues open (#190, #184, #185, #186, #191, #187, #192, #193, #188), to run between factory runs. Requirements met only by those tasks stay open until they land. |
+| D4 | Who merges, widened (the maintainer, 2026-11-30, evening) | "you have so many open PRs. start merging my man": for the rest of this pass the controller also merges the maintainer's tasks at D1's bar (gates at the head, a clean Opus review at the head, provenance PASS). AGENTS.md (`/writing-for-agents`), releases and settings stay with the maintainer. |
 
 ## Requirements
 
@@ -129,12 +131,12 @@ real bugs fixed and checks that stop it growing back, so that slice 2 starts fro
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| [REQ-V110-19] | The pass is done when a fresh whole-repo audit, by a reviewer that did not write this code, finds no Must-fix or Should-fix issue in the code, every pinned size budget is lowered to the new sizes and the function exception list is empty. | The new audit report in `docs/reviews/`, and the lowered pins and empty exception list in `.specs/spec-kit.json`. |
+| [REQ-V110-19] | The pass is done when a fresh whole-repo audit, by a reviewer that did not write this code, finds no Must-fix or Should-fix issue in the code, every pinned size budget is lowered to the new sizes and the function exception list is empty. | The new audit report in `docs/reviews/`, and the lowered pins and empty exception list in `.specs/spec-kit.json`. This pass closes at task 14 (D3): REQ-V110-19, REQ-V110-09 and REQ-V110-20, and the parts of REQ-V110-08, 10, 11, 13, 15, 17 and 18 traced to tasks 15 to 23, carry to the backlog and stay open. |
 
 ## Behaviour deltas
 
 Every observable change is in [REQ-V110-01] to [REQ-V110-10], [REQ-V110-12], [REQ-V110-20] and the two merges tasks 21
-and 22 list (the worktree-add copies and the gh wrappers, which differ today). Task 15's `Workspace` class changes no output
+and 22 list (deferred, D3) (the worktree-add copies and the gh wrappers, which differ today). Task 15's `Workspace` class (deferred, D3) changes no output
 but rewires the containment code, so it goes to the maintainer as behaviour. Nothing else changes. The maintainer signs
 the listed deltas off by approving this spec; a delta a differential test finds later is approved at its task's PR.
 

@@ -1,12 +1,12 @@
 # v110 Whole-repo quality pass — Design
 
-Twenty-three PRs from the phase A audit ([report](../../../docs/reviews/2026-11-30-whole-repo-audit.md)). Eleven go
-to the maintainer: the fixes (1 to 4), the gate changes (5), the selftest runner (10), the `Workspace` class (15), the
-parser merge (16) and the hardening in three parts (20 kit, 21 orchestrator processes, 22 gh wrapper). Twelve go to the
-controller: the property tests (6), ten pure moves and splits (7, 8, 9, 11 to 14, 17 to 19) and the re-audit (23). The
-audit's sequence is kept. Every behaviour piece it had placed inside a move PR became its own task (the timed git of
-finding 13 in 20, the `run_group`/`child_env` convergence in 21, the selftest runner in 10, the `Workspace` class in
-15), so every move PR is a pure move.
+This pass is tasks 1 to 14 of the audit's 23 PRs ([report](../../../docs/reviews/2026-11-30-whole-repo-audit.md));
+15 to 23 are deferred to the backlog (D3). D1 split the 23: eleven to the maintainer (the fixes 1 to 4, the gate changes
+5, the selftest runner 10, the `Workspace` class 15, the parser merge 16 and the hardening 20 to 22) and twelve to the
+controller (the property tests 6, the moves 7, 8, 9, 11 to 14, 17 to 19 and the re-audit 23). D4 widens that: for the
+rest of the pass the controller merges the maintainer's tasks too. The audit's sequence is kept. Every behaviour piece
+it had placed inside a move PR became its own task (the timed git of finding 13 in 20, the `run_group`/`child_env`
+convergence in 21, the selftest runner in 10, the `Workspace` class in 15), so every move PR is a pure move.
 
 ## Kinds of PR and who merges them
 
@@ -19,6 +19,8 @@ finding 13 in 20, the `run_group`/`child_env` convergence in 21, the selftest ru
 
 The audit marks its PR 1 "trust: no", but every change in it lands in `orchestrator/task.py` or the journal, and
 `task.py` is on its own trust-layer list. This design follows the list: task 2 goes to the maintainer.
+
+D4 overrides the "Merged by" column for the rest of the pass, except the AGENTS.md rows (`/writing-for-agents`), releases and settings, which stay with the maintainer. Rows 15 to 23 are deferred (D3).
 
 | Task | Audit PR | What | Kind | Merged by |
 |---|---|---|---|---|
@@ -36,15 +38,15 @@ The audit marks its PR 1 "trust: no", but every change in it lands in `orchestra
 | 12 | 9a | `task.py` into `stream.py`, `review.py` | Move | controller |
 | 13 | 9b | Gate running into `gatebox.py` | Move | controller |
 | 14 | 9c | `verify.py` (functions that take the run), `publish.py`; `task.py` is the loop | Move | controller |
-| 15 | 9c | `verify.py`'s functions into a `Workspace` class | Behaviour (trust): rewires the containment code | maintainer |
-| 16 | 10 | One `### Gates` block parser, one table-row reader, one capped read; properties 8, 10 | Behaviour (trust): the copies differ today | maintainer |
-| 17 | 11 | `spec_lint.py` into `gitrefs.py`, `cites.py`, `members.py` | Move | controller |
-| 18 | 12 | `tiers.py` into `evidence.py` | Move | controller |
-| 19 | 16 | Split `evidence` and `lint_all` under the 80-line function budget, under a seeded old-against-new differential test | Move (split) | controller |
-| 20 | 13 | Kit hardening: finding 13 timed git, finding 18 (`spec_sync_check`), finding 20 (the 3.8 compile), the kit's dead code (17) | Behaviour (trust) | maintainer |
-| 21 | 13 | Orchestrator processes: `run_group`, `child_env`, `preflight`, `_lint`, the worktree-add merge, `run_task`'s `repo`, the `report` key | Behaviour (trust) | maintainer |
-| 22 | 13 | The gh-wrapper merge | Behaviour (trust) | maintainer |
-| 23 | 14 | Fresh audit, lower every pinned budget | Tests and config (budgets only tighten) | controller |
+| 15 | 9c | `verify.py`'s functions into a `Workspace` class | Behaviour (trust): rewires the containment code | maintainer (deferred, D3) |
+| 16 | 10 | One `### Gates` block parser, one table-row reader, one capped read; properties 8, 10 | Behaviour (trust): the copies differ today | maintainer (deferred, D3) |
+| 17 | 11 | `spec_lint.py` into `gitrefs.py`, `cites.py`, `members.py` | Move | controller (deferred, D3) |
+| 18 | 12 | `tiers.py` into `evidence.py` | Move | controller (deferred, D3) |
+| 19 | 16 | Split `evidence` and `lint_all` under the 80-line function budget, under a seeded old-against-new differential test | Move (split) | controller (deferred, D3) |
+| 20 | 13 | Kit hardening: finding 13 timed git, finding 18 (`spec_sync_check`), finding 20 (the 3.8 compile), the kit's dead code (17) | Behaviour (trust) | maintainer (deferred, D3) |
+| 21 | 13 | Orchestrator processes: `run_group`, `child_env`, `preflight`, `_lint`, the worktree-add merge, `run_task`'s `repo`, the `report` key | Behaviour (trust) | maintainer (deferred, D3) |
+| 22 | 13 | The gh-wrapper merge | Behaviour (trust) | maintainer (deferred, D3) |
+| 23 | 14 | Fresh audit, lower every pinned budget | Tests and config (budgets only tighten) | controller (deferred, D3) |
 
 ## Order constraints
 
@@ -387,16 +389,15 @@ first (red first for a fix).
 
 ## Rollout / rollback
 
-Each task is its own PR and reverts on its own. Moves revert cleanly in reverse order (15, 14, 13, 12; 19, 18, 17).
-An installed project sees seven behaviour changes on upgrade, listed in tasks.md's deploy impact: uninstall (task 4),
-citations (1), cleaned file names (3), one `### Gates` reader in `ready` (16), and timed git, `spec_sync_check` block
-mode (20) and one gh wrapper (22). The five new kit files (`hygiene.py`, `gitrefs.py`, `cites.py`, `members.py`,
-`evidence.py`) ship inside `kit/scripts/`, so the installer needs no change. `hygiene.py` does nothing until a project
+Each task is its own PR and reverts on its own. Moves revert cleanly in reverse order (15, 14, 13, 12; 19, 18, 17), of which 15, 19, 18 and 17 are deferred (D3).
+An installed project sees three behaviour changes on upgrade in this pass, listed in tasks.md's deploy impact:
+uninstall (task 4), citations (1) and cleaned file names (3). Only `hygiene.py` ships in this pass; `gitrefs.py`,
+`cites.py`, `members.py` and `evidence.py` are deferred (D3). It ships inside `kit/scripts/`, so the installer needs no change. `hygiene.py` does nothing until a project
 runs it.
 
 ## Spec and doc impact
 
-- `docs/reference.md`: the citation forms, `hygiene.py`, the kit script list. `kit/docs/upgrading.md`: the seven
+- `docs/reference.md`: the citation forms, `hygiene.py`, the kit script list. `kit/docs/upgrading.md`: the three
   upgrade changes above. `CHANGELOG.md` per task.
 - `AGENTS.md`: the Gates rows (task 5) and the map rows for `tests/sections/` and `orchestrator/tests/` (task 10),
   through `/writing-for-agents`.
@@ -409,8 +410,10 @@ runs it.
 
 | # | Decision | Answer |
 |---|---|---|
-| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22, with task 4 the maintainer's by D2), the controller 12. #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git, the spawn convergence and the gh-wrapper merge) became its own maintainer task |
+| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22, with task 4 the maintainer's by D2), the controller 12 (widened by D4; cut by D3). #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git, the spawn convergence and the gh-wrapper merge) became its own maintainer task (widened by D4; cut by D3) |
 | D2 | Who merges task 4, the uninstall fix (the maintainer, 2026-11-30, #169; was O1) | "O1 (a) I merge task 4": the maintainer. A wrong compare there loses user data. |
+| D3 | Scope cut (the maintainer, 2026-11-30, evening) | "Cut at 14": tasks 1 to 14 finish this pass, 15 to 23 go to the backlog (issues stay open). requirements.md D3 |
+| D4 | Merge authority widened (the maintainer, 2026-11-30, evening) | "start merging my man": the controller merges the maintainer's tasks too, at D1's bar, for the rest of this pass. requirements.md D4 |
 
 ## Open decisions
 
@@ -428,7 +431,7 @@ None. O1 was answered as D2 (see Decisions).
 | [REQ-V110-06] | The fixes | 2 |
 | [REQ-V110-07] | The fixes | 2 |
 | [REQ-V110-08] | The fixes | 20, 21, 22 |
-| [REQ-V110-09] | The fixes | 20 |
+| [REQ-V110-09] | The fixes | 20 (deferred, D3) |
 | [REQ-V110-10] | The fixes | 20, 21 |
 | [REQ-V110-11] | Kinds of PR, Module map | 7 to 9, 11 to 19 |
 | [REQ-V110-12] | Selftests, Tests | 10 |
@@ -438,5 +441,5 @@ None. O1 was answered as D2 (see Decisions).
 | [REQ-V110-16] | The new checks | 5 |
 | [REQ-V110-17] | Property tests | 6, 12, 16, 17 |
 | [REQ-V110-18] | Property tests | 6, 11, 16 |
-| [REQ-V110-19] | Kinds of PR | 23 |
-| [REQ-V110-20] | Module map, Property tests, Task 16 | 16 |
+| [REQ-V110-19] | Kinds of PR | 23 (deferred, D3) |
+| [REQ-V110-20] | Module map, Property tests, Task 16 | 16 (deferred, D3) |

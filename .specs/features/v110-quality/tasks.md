@@ -1,13 +1,12 @@
 # v110 Whole-repo quality pass — Tasks
 
-Deploy impact: installed projects see seven behaviour changes on upgrade. Uninstall keeps edited files, records the
+Deploy impact: installed projects see three behaviour changes on upgrade in this pass (tasks 1 to 14); the rest are deferred (D3). Uninstall keeps edited files, records the
 hook in MANIFEST and, with no MANIFEST, moves files to `.specter-uninstalled/` instead of deleting them (task 4).
 `spec_lint --cites` accepts `path#symbol` and the sha-pinned plain-text form and warns on `path:line` into touched code
 or another feature's spec (task 1). File names in `sort_diff`, `tiers` and `ready` output are cleaned by the new
-`scan_text.UNSAFE` (task 3). `ready` and the `### Gates` block parsing follow one reader (task 16). The kit's git calls
-time out and `spec_sync_check` block mode fails on a broken config and on a bare `--range` (task 20), and `track` and
-`provenance` call gh through one wrapper (task 22). Five new kit files ship with no behaviour of their own until run
-or imported: `hygiene.py` (task 5), `gitrefs.py`, `cites.py`, `members.py` (task 17) and `evidence.py` (task 18).
+`scan_text.UNSAFE` (task 3). `ready` and the `### Gates` block parsing follow one reader (task 16, deferred, D3). The kit's git calls
+time out and `spec_sync_check` block mode fails on a broken config and on a bare `--range` (task 20, deferred, D3), and `track` and
+`provenance` call gh through one wrapper (task 22, deferred, D3). One new kit file ships in this pass (`hygiene.py`, task 5); `gitrefs.py`, `cites.py`, `members.py` and `evidence.py` are deferred (D3).
 Everything else is specter's own code and tests.
 
 ## ▶ Resume here (2026-11-30)
@@ -15,8 +14,13 @@ Everything else is specter's own code and tests.
 - **Goal.** Fix the audit's verified bugs, split `task.py`, `specter_run.py`, `spec_lint.py`, `tiers.py` and both
   selftests along real seams with no other behaviour change, and add the checks that stop the growth (#110, #159).
 - **Branch.** Spec merged from `spec/v110-quality` (#169). Status `In progress`, approved 2026-11-30.
-- **Now.** Task 1 (#170). #76 is the live resume point; this block is the spec's starting state.
-- **Merging.** The maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22; task 4 by D2); the controller merges the other 12 at D1's bar. design.md, "Kinds of PR", has the table.
+- **Now.** Tasks 1, 3 and 4 merged; 2, 5 and 6 in review. #76 is the live resume point.
+- **Scope (D3).** This pass ends at task 14. Tasks 15 to 23 are deferred to the backlog; their issues stay open.
+- **Merging.** D1's split, widened by D4: the controller merges every task at D1's bar. The per-task "the maintainer
+  merges" text below is superseded by D4. For tasks 5 and 10 the maintainer runs `/writing-for-agents` for the
+  AGENTS.md rows, and the controller merges after that. Releases and settings stay the maintainer's.
+- **specter-run.** Do not point it at this feature past task 14: the deferral is plain text the orchestrator does not
+  read, so it would pick up task 15.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured), and G5 when it touches
   `examples/acme-shop/` outside `.specs/`. One section first: `SELFTEST_ONLY=<id> sh tests/selftest.sh`. The
   "proves it" gate below is the one the task's new or characterisation tests run in.
@@ -95,48 +99,48 @@ Everything else is specter's own code and tests.
   else), and the PR text and push into `orchestrator/publish.py`, leaving `task.py` the loop
   (about 300 lines); lower its pin to 400. Move, the controller merges. Characterise first: o4, o5 and o7 tripwire
   cases unchanged. Proves it: G1, G6 — [REQ-V110-11] [REQ-V110-13]
-- [ ] 15 Turn `verify.py`'s functions and the run state they read (`sandbox`, `base_wt`, `task_wt`, `adm`, `work`,
+- [ ] 15 (deferred, D3) Turn `verify.py`'s functions and the run state they read (`sandbox`, `base_wt`, `task_wt`, `adm`, `work`,
   `inv`) into a `Workspace` class. Behaviour (trust): it rewires the containment checks, the maintainer merges.
   Characterise first: o4, o5 and o7 tripwire cases and every o-section that halts on containment unchanged. Proves it:
   G6 — [REQ-V110-11]
-- [ ] 16 Replace the `### Gates` block readers with one `gates.parse_block`, `spec_lint`'s table readers and
+- [ ] 16 (deferred, D3) Replace the `### Gates` block readers with one `gates.parse_block`, `spec_lint`'s table readers and
   `parse_review` with `gates.split_row`, and the capped reads with one helper; share `num` and `ts`, keeping
   `report_table`'s copies under a differential test; add properties 8 and 10. Behaviour (trust), the maintainer merges.
   Characterise first: ready sections 11b to 11e, o8 gate rows, property 1, and the differential properties on the old
   copies, whose disagreements join the known deltas in the PR's list. Proves it: G2, G3, G4, G5, G6 — [REQ-V110-20]
   [REQ-V110-11] [REQ-V110-17] [REQ-V110-18]
-- [ ] 17 Split `spec_lint.py` into `gitrefs.py` (hardening env once), `cites.py` and `members.py`, and point `ready`,
+- [ ] 17 (deferred, D3) Split `spec_lint.py` into `gitrefs.py` (hardening env once), `cites.py` and `members.py`, and point `ready`,
   `sort_diff`, `provenance` and `tiers` at `gitrefs`; `provenance` imports `REPO` from `track`; code moves verbatim;
   lower the pin. Move, the controller merges. Characterise first: G2, selftest sections 1 to 13a, 27 and 5; property 9
   green before and after. Proves it: G1, G2, G3, G4 — [REQ-V110-11] [REQ-V110-13] [REQ-V110-17]
-- [ ] 18 Move `evidence`, `earned` and `findings` out of `tiers.py` into `kit/scripts/evidence.py`; lower the pin.
+- [ ] 18 (deferred, D3) Move `evidence`, `earned` and `findings` out of `tiers.py` into `kit/scripts/evidence.py`; lower the pin.
   Move, the controller merges. Characterise first: selftest 13c3, 13e and 14 unchanged. Proves it: G1, G3 —
   [REQ-V110-11] [REQ-V110-13]
-- [ ] 19 Split `evidence.evidence` and `spec_lint.lint_all` into functions under 80 lines and empty hygiene's function
+- [ ] 19 (deferred, D3) Split `evidence.evidence` and `spec_lint.lint_all` into functions under 80 lines and empty hygiene's function
   exception list. Move (split), the controller merges: both are decision-script code, so the move rests on a seeded
   differential test that loads the old function from the base commit (`git show <base>:<path>`) and compares it with the
   new one on generated fixtures. Characterise first: the differential test, green on an unchanged copy; selftest 13c3,
   13e, 14 and sections 1 to 13a unchanged; G2. Proves it: G1, G2, G3 — [REQ-V110-11] [REQ-V110-13]
-- [ ] 20 Kit hardening: add a timeout and the scrubbed environment to every kit git call through `gitrefs.git`, fix
+- [ ] 20 (deferred, D3) Kit hardening: add a timeout and the scrubbed environment to every kit git call through `gitrefs.git`, fix
   `spec_sync_check` block mode and the bare `--range`, add the Python 3.8 compile to the Docker G1, and delete the kit's
   dead code (the tiers git env block, `drift_rows`' `max_age`, `readme_check`'s stale branches). `provenance` and
   `spec_report` git calls included (`spec_report` keeps its 30 s). Behaviour (trust), the
   maintainer merges. Characterise first: `gitrefs.git` with `timeout=2` on a `.gitignore` FIFO exits 2 (red first);
   the sync-check block-mode and bare `--range` cases (red first); a 3.9-only construct turns the Docker G1 red; the
   readme section. Proves it: G1, G2, G3, G4 — [REQ-V110-08] [REQ-V110-09] [REQ-V110-10] [REQ-V110-15]
-- [ ] 21 Orchestrator processes: converge the spawns and child envs on `procs.run_group` and `procs.child_env` (with
+- [ ] 21 (deferred, D3) Orchestrator processes: converge the spawns and child envs on `procs.run_group` and `procs.child_env` (with
   `preflight` and `_lint`), merge the three worktree-add copies into one helper with `task.setup`'s checks, drop
   `run_task`'s unused `repo`, and accept and ignore a `runners.*.report` key. Behaviour (trust), the maintainer merges.
   Deltas beyond REQ-V110-08 and 10: `task.review` and `_lint` gain `task.setup`'s HEAD check after `worktree add`.
   Characterise first: `preflight` after a clean exit and its rc type (red first); an old config with `"report":
   "file"` loads; o4, o6 and o7 unchanged. Proves it: G6 — [REQ-V110-08] [REQ-V110-10]
-- [ ] 22 Make `track.gh` (with a `timeout` argument) the one gh wrapper: `provenance.run` calls it, and `board_queue`
+- [ ] 22 (deferred, D3) Make `track.gh` (with a `timeout` argument) the one gh wrapper: `provenance.run` calls it, and `board_queue`
   loads `track.py` fail-soft, as `scanner` loads the scanner; `track.gh` turns a `RecursionError` from `json.loads` into
   `Fail`, so a deeply nested reply still fails soft. Behaviour (trust), the maintainer merges. Deltas:
   timeouts stay per caller (60 s board, 120 s kit); the error line becomes `track.gh`'s for all three; the PR lists
   the before and after. Characterise first: a deeply nested gh reply fails soft in `refresh` and raises `Fail` in
   `track.gh` (red first for `track.gh`); sections 32 and 33 and the board's refresh case unchanged except for the
   listed deltas. Proves it: G3, G6 — [REQ-V110-08]
-- [ ] 23 Run a fresh whole-repo audit by a reviewer that wrote none of this code, file it in `docs/reviews/`, and lower
+- [ ] 23 (deferred, D3) Run a fresh whole-repo audit by a reviewer that wrote none of this code, file it in `docs/reviews/`, and lower
   every pinned budget to the new sizes; done when it finds no Must-fix or Should-fix issue. The controller merges;
   the maintainer reads the report. Proves it: G1 to G4 and G6 — [REQ-V110-19] [REQ-V110-13]
