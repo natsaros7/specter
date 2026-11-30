@@ -1110,6 +1110,10 @@ fx "$S/rep" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh genrepor
 [ "$rc" = 0 ] || fail "o11: the reviewer must get the generator's report (rc=$rc): $out
 $esc"
 grep -qF "You have no Bash tool" "$W"/runs/*/dispatch/review-0.prompt.md || fail "o11: the reviewer prompt must say it has no Bash tool"
+# a generator report scan_text.py flags is withheld from the reviewer: it gets a one-line note and the journal says so
+fx "$S/repinj" 'test -f edited.txt'; cfg4 "/bin/sh $F/gen.sh inject" edit.sh "/bin/sh $F/rv.sh withheld"; task4 "$S/repinj"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep '"event": "withheld"' | grep -qF "review-0.report.md" || fail "o11: a flagged generator report must be withheld from the reviewer (rc=$rc): $out
+$esc"
 # a red citation gate after the cap: Do this says edit the spec and names the citation; the planner's proposal follows, fenced
 citefx() {  # <dir> [gate row name, default "G5 | Citations"]
   fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)'; exit 1"

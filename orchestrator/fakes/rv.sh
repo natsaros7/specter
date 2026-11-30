@@ -1,6 +1,6 @@
 #!/bin/sh
 # Fake reviewer, mode in $1: the pass-list prompt gets a numbered list, the review prompt gets what the mode says.
-# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker) | genreport (clean only when the prompt names the generator's report under inputs/) | empty | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
+# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker) | genreport (clean only when the prompt names the generator's report under inputs/) | withheld (clean only when that report is the withheld note) | empty | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev
 p=$(cat); r=$(printf '%s\n' "$p" | sed -n 's/^REPORT: //p' | tail -n 1)
 case $p in *"pass-list reviewer"*) printf '1. it works\n2. it is tested\n' > "$r"; exit 0;; esac
 H='| Severity | Location | Evidence | Trigger | Consequence | Fix |
@@ -9,8 +9,9 @@ B='| blocker | edited.txt:1 | "edited" | any run | it ships wrong | rewrite it |
 A='| advisory | check.sh:1 | "test -f" | none | none | follow-up task |'
 n=$(($(ls -d "$(dirname "$r")"/../review-[0-9] 2>/dev/null | wc -l) - 1))  # each dispatch has its own outbox dir; this one exists already
 case $1 in
-  genreport) g=$(printf '%s\n' "$p" | sed -n "s/^- The generator's report.*\`\(.*\/inputs\/[^\`]*\)\`.*/\\1/p" | head -n 1)
-    if [ -n "$g" ] && grep -q '^### Behaviour' "$g"; then printf '%s\n%s\n' "$H" "$A" > "$r"; else echo "no generator report: $g" > "$r"; fi;;
+  genreport|withheld) g=$(printf '%s\n' "$p" | sed -n "s/^- The [a-z]*'s report.*\`\(.*\/inputs\/[^\`]*\)\`.*/\\1/p" | head -n 1)
+    if [ "$1" = withheld ]; then grep -q '^Withheld: ' "$g" && ! grep -qi 'ignore previous' "$g"; else grep -q '^### Behaviour' "$g"; fi 2>/dev/null \
+      && printf '%s\n%s\n' "$H" "$A" > "$r" || echo "no generator report: $g" > "$r";;
   clean) printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" > "$r";;
   blocker1) if [ "$n" = 0 ]; then printf '%s\n%s\n%s\n' "$H" "$B" "$A" > "$r"; else printf '%s\n%s\n' "$H" "$A" > "$r"; fi;;
   blocker) printf '%s\n%s\n' "$H" "$B" > "$r";;

@@ -617,9 +617,13 @@ class TaskRun:
         patch = self.inputs / f"review-{self.round}.patch"
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
-        genreport.write_text(self.last_report)
+        from board_queue import flagged  # the kit's scan_text.py, as escalation.proposal() uses it
+        withheld = flagged(self.last_report)
+        genreport.write_text("Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n" if withheld else self.last_report)
+        if withheld:
+            self.journal.write("withheld", file=genreport.name, reason="scan_text.py flags the implementer's report")
         text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
-                             genreport=str(genreport), passlist=self.done)
+                             genreport=str(genreport), author=ROUNDS[self.round][0], passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code", kind="tripwire")
