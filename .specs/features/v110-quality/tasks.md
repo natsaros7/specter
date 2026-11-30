@@ -25,31 +25,31 @@ Everything else is specter's own code and tests.
   `examples/acme-shop/` outside `.specs/`. One section first: `SELFTEST_ONLY=<id> sh tests/selftest.sh`. The
   "proves it" gate below is the one the task's new or characterisation tests run in.
 
-- [ ] 1 Add `path#symbol` citations, accept the sha-pinned plain-text form, and add the WARN on `path:line` into a file
+- [x] 1 Add `path#symbol` citations, accept the sha-pinned plain-text form, and add the WARN on `path:line` into a file
   the feature's design touches or into another feature's spec (#159 items 1 and 2); then convert every `path:line` into
   a file a later task touches. Behaviour (trust), the maintainer merges. Characterise first: a new selftest section
   (symbol found, missing, ambiguous; plain-text form passes unwarned; both WARNs keep rc; no WARN into untouched code),
   red first; the acme `--cites` count unchanged. Proves it: G2, G3, G4 — [REQ-V110-03]
-- [ ] 2 Guard `read_stdout` with `num` (moved into `orchestrator/stream.py`), send fix rounds the last gate output only
+- [x] 2 Guard `read_stdout` with `num` (moved into `orchestrator/stream.py`), send fix rounds the last gate output only
   (its last `GATE_OUT_MAX` 64 000 bytes, `errors="replace"`), cut the planner's diff at `DIFF_MAX` 200 000 bytes with a
   cut marker, slice the board to `MAX_RUNS` and render it only on events that start a run or an agent step or close a
   step. Behaviour (trust), the maintainer merges. Characterise first: o10 huge-int cost (red first), o4 big and
   non-UTF-8 output within the caps with the `GATE FAILED` line and the `### Gates` block still in the prompt, and the
   diff's cut marker, o8 with 60 journals and an exact render count, o4's gc case for the Foreman's git maintenance.
   Proves it: G6 — [REQ-V110-01] [REQ-V110-06] [REQ-V110-07]
-- [ ] 3 Move the scanner loader into `orchestrator/scan.py` and make the Foreman halt as a decision, with the fixed
+- [x] 3 Move the scanner loader into `orchestrator/scan.py` and make the Foreman halt as a decision, with the fixed
   reason, when it cannot load; add `scan_text.UNSAFE` for `sort_diff`, `tiers` and `ready`, with `escalation.clean`'s
   copy pinned equal to it. Behaviour (trust), the maintainer merges. Characterise first: o11 scanner missing gives a
   decision Halt (red first); section 28 bidi and zero-width file names (red first); the board's fail-open case
   unchanged. Proves it: G3, G6 · after: 1 — [REQ-V110-04] [REQ-V110-05]
-- [ ] 4 Record the pre-commit hook in `OWNED` and MANIFEST; make uninstall keep files that differ from their MANIFEST
+- [x] 4 Record the pre-commit hook in `OWNED` and MANIFEST; make uninstall keep files that differ from their MANIFEST
   blob and list them under `Kept (edited)`, and with no MANIFEST move every recognised file to `.specter-uninstalled/`
   instead of deleting it, the hook to the flat `.specter-uninstalled/git-hooks/pre-commit`; a hook with no MANIFEST row
   is removed only when it equals the installed kit's copy; install's globals into a context object. Behaviour (other): the maintainer merges (D2). Characterise first: section 6 with MANIFEST (edited agent, skill, hook
   and `.mdc` survive and are listed), without it (nothing deleted, bytes unchanged under the backup dir, and no `.git`
   entry under it), and with a MANIFEST that has no hook row (an edited hook is kept), all red first.
   Proves it: G3 · after: 1 — [REQ-V110-02]
-- [ ] 5 Add `kit/scripts/hygiene.py` (size ratchet with today's sizes pinned, a function budget of 80 with the named
+- [x] 5 Add `kit/scripts/hygiene.py` (size ratchet with today's sizes pinned, a function budget of 80 with the named
   exceptions `tiers.evidence` and `lint_all` (task 19, #191, deferred) and three more for #203, each with a
   `shortcut:` comment, and the `VAR=x func`
   lint); make G1 check every shell file through `find … -exec`, fail on an empty list and run hygiene; make AGENTS.md's G1 to G4
@@ -60,15 +60,18 @@ Everything else is specter's own code and tests.
   copy of the tree without `.git` (the Docker shape); a shell file whose name has a space is checked; G1 in an empty
   temp dir exits non-zero. Proves it: G1, G3, G4 — [REQ-V110-13] [REQ-V110-14] [REQ-V110-15]
   [REQ-V110-16]
-- [ ] 6 Add `tests/prop.py` and properties 1 to 7 and 9, with no product change: 5 and 6 against today's
+- [x] 6 Add `tests/prop.py` and properties 1 to 7 and 9, with no product change: 5 and 6 against today's
   `TaskRun.screened` and `parse_review` in `orchestrator/task.py`, 9 against today's `spec_lint.CITE` and
   `parse_ranges`, so all are green on unmoved code and follow the functions through the moves. Tests, the controller
   merges. Characterise first: the properties themselves, green with a fixed seed and then random seeds; planting the old
   `read_stdout` fails property 1 and prints a replayable seed; a property red on today's code goes to a behaviour task.
   Proves it: G3, G6 — [REQ-V110-17] [REQ-V110-18]
-- [ ] 7 Split `tests/selftest.sh` into `tests/lib.sh` and `tests/sections/*.sh`, sections moved verbatim; the runner
+- [x] 7 Split `tests/selftest.sh` into `tests/lib.sh` and `tests/sections/*.sh`, sections moved verbatim; the runner
   sources the files into one shell as today, so `fail`, `DEPS` and `SELFTEST_ONLY` behave exactly as before. Move
-  (tests), the controller merges. Characterise first: the sorted section-id list before and after is identical. Proves
+  (tests), the controller merges. Characterise first: the section-id list in run order (unsorted, as the runner
+  executes them: 11e must still run before any section that leaves a `__pycache__`) and its sorted form are both
+  identical before and after, pinned in `tests/sections.order` and checked by the runner. Touches `tests/lib.sh`,
+  `tests/sections/*.sh`, `tests/sections.order`, `tests/selftest.sh` and `.specs/spec-kit.json` (hygiene pins). Proves
   it: G1, G3 — [REQ-V110-11]
 - [ ] 8 Replace the eight PR-text and six profile fixture writers with `pr_text` and `profile` in `tests/lib.sh`, and
   rename the redefined one-letter helpers. Move (tests), the controller merges. Characterise first: task 7 green; the
