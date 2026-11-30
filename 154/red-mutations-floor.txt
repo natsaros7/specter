@@ -1,0 +1,4 @@
+$ sh harness/mutate.sh   # floor mutations on a fresh copy of 727a4c9; each test must go red (rc 1)
+floor-off (rc 1): FAIL: 29: a literal under 40 characters want exit 2, got 0:  
+g3b-floor-off (rc 1): FAIL: 29: G3b with a literal under 40 characters want exit 2, got 0: scan-agent-text: clean 
+halt-no-valueerror (rc 1): FAIL: o11: screened(): Traceback (most recent call last):   File "<stdin>", line 31, in <module> 
