@@ -1,5 +1,5 @@
 $ specter_run.py task f 1 --sandbox <sb>
-pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>/home/.specter-run/runs/20261130T080437-78840
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>/home/.specter-run/runs/20261130T083623-85589
 exit 0
 
 $ events in the journal

@@ -1,15 +1,15 @@
 $ specter_run.py task f 1 --sandbox <sb>
-pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>/home/.specter-run/runs/20261130T081746-34193
+pushed orch/f/task-1 after 0 fix round(s); pr.md in <tmp>/home/.specter-run/runs/20261130T083638-86274
 exit 0
 
 $ events in the journal
 run_setup task_start dispatch dispatched tools commit dispatch dispatched tools usage commit trust_check gate gates_green kit kit tier dispatch dispatched tools review kit kit pr pushed
 
 $ run_setup and tools events
-{"runtime": "host", "config": "<tmp>/config.json", "box_image": "specter-box:0.1", "gate_image": null, "specter": "61e2ab4cb5d763a7dd92ee335827fee5159ed7dd", "runners": {"planner": {"model": "claude-opus-5-5", "cmd": ["sh", "<specter>/orchestrator/fakes/edit.sh"], "env_pass": []}, "generator": {"model": "claude-sonnet-5-5", "cmd": ["sh", "<specter>/orchestrator/fakes/stream.sh"], "env_pass": []}, "reviewer": {"model": "claude-opus-5-5", "cmd": ["/bin/sh", "<specter>/orchestrator/fakes/rv.sh", "clean"], "env_pass": []}}, "event": "run_setup"}
-{"role": "reviewer", "dispatch": "passlist", "source": "none", "counts": null, "bash": [], "denials": [], "event": "tools"}
-{"role": "generator", "dispatch": "generator-0", "source": "stream-json", "counts": {"Bash": 2, "Write": 1, "WebFetch": 1}, "bash": [{"cmd": "sh scripts/check.sh echo red first", "ok": false, "rc": 1}, {"cmd": "sh scripts/check.sh", "ok": true}], "denials": [{"tool": "WebFetch"}], "event": "tools"}
-{"role": "reviewer", "dispatch": "review-0", "source": "none", "counts": null, "bash": [], "denials": [], "event": "tools"}
+{"runtime": "host", "config": "<tmp>/config.json", "config_sha256": "ec52529d0fcdbd77615e28b609ff53950ec4597ab7208fe64469ea3f71afc6b1", "box_image": "specter-box:0.1", "gate_image": null, "specter": "f04fea8dd7737ad9811aed5c36f986d50bb5e19d", "runners": {"planner": {"model": "claude-opus-5-5", "cmd": ["sh", "<specter>/orchestrator/fakes/edit.sh"], "env_pass": []}, "generator": {"model": "claude-sonnet-5-5", "cmd": ["sh", "<specter>/orchestrator/fakes/stream.sh"], "env_pass": []}, "reviewer": {"model": "claude-opus-5-5", "cmd": ["/bin/sh", "<specter>/orchestrator/fakes/rv.sh", "clean"], "env_pass": []}}, "event": "run_setup"}
+{"role": "reviewer", "dispatch": "passlist", "source": "none", "counts": null, "bash": [], "denials": [], "stream_ok": false, "event": "tools"}
+{"role": "generator", "dispatch": "generator-0", "source": "stream-json", "counts": {"Bash": 2, "Write": 1, "WebFetch": 1}, "bash": [{"cmd": "sh scripts/check.sh echo red first", "ok": false, "rc": 1}, {"cmd": "sh scripts/check.sh", "ok": true}], "denials": [{"tool": "WebFetch"}], "stream_ok": true, "event": "tools"}
+{"role": "reviewer", "dispatch": "review-0", "source": "none", "counts": null, "bash": [], "denials": [], "stream_ok": false, "event": "tools"}
 
 $ ls runs/<id>/ and runs/<id>/dispatch/
 advisories.md
