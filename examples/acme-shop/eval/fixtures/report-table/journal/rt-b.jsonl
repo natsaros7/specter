@@ -5,6 +5,7 @@
 {"role": "x", "total_cost_usd": 0.2002, "ts": "2026-01-01T01:00:10Z", "event": "usage"}
 {"role": "generator", "rc": 0, "seconds": 1.0, "timed_out": false, "ts": "2026-01-01T01:01:00Z", "event": "dispatched"}
 {"role": "generator", "dispatch": "generator-0", "source": "stream-json", "counts": {"Bash": 1}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T01:01:00Z", "event": "tools"}
+{"role": "generator", "dispatch": "generator-1", "source": "stream-json", "counts": {"Bash": 2}, "bash": [], "denials": [], "stream_ok": true, "ts": "2026-01-01T01:01:00Z", "event": "tools"}
 {"role": "x", "total_cost_usd": 0.1001, "ts": "2026-01-01T01:01:00Z", "event": "usage"}
 {"event": "tier", "rc": 0, "tier": {"tier": "routine", "human": "none"}, "ts": "2026-01-01T01:01:30Z"}
 {"file": "review-0.report.md", "reason": "flagged", "event": "withheld", "ts": "2026-01-01T01:01:35Z"}

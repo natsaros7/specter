@@ -16,6 +16,7 @@ CAP = 8_000_000  # bytes read from one file; the orchestrator keeps at most 2 MB
 ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 CTRL = re.compile(r"[\x00-\x1f\x7f-\x9f]+")
 RED = re.compile(r"Failures: [1-9]|Errors: [1-9]|BUILD FAILURE|<<< (?:FAILURE|ERROR)")
+CLASS = re.compile(r"-- in ([\w.$]+)|\[ERROR\]\s+([\w.$]+)\.\w+:\d+")  # Maven's failing class, either line shape
 GREEN = re.compile(r"Tests run: \d+, Failures: 0, Errors: 0|BUILD SUCCESS")
 
 
@@ -54,8 +55,8 @@ def mins(sec):
 
 
 def red_green(stdout):
-    """1-based Bash call numbers of the first failing test run and the first passing one after it, or None."""
-    uses, red, n = {}, None, 0
+    """(failing call, passing call, failing class) for the first failing test run and the first passing one after it, 1-based, or None."""
+    uses, red, cls, n = {}, None, "", 0
     for line in stdout.splitlines():
         try:
             e = json.loads(line)
@@ -73,9 +74,11 @@ def red_green(stdout):
                 text = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict)) if isinstance(c, list) else ""
                 k = uses[b["tool_use_id"]]
                 if RED.search(text):
-                    red = red or k
+                    if not red:
+                        m = next(filter(None, (CLASS.search(x) for x in text.splitlines() if RED.search(x) or x.startswith("[ERROR] "))), None)
+                        red, cls = k, (m.group(1) or m.group(2)).rsplit(".", 1)[-1] if m else "class not named"
                 elif red and GREEN.search(text):
-                    return red, k
+                    return red, k, cls
     return None
 
 
@@ -134,7 +137,7 @@ def main(argv):
             f"{len(pushed)} pushed branches over {len(goals)} goals, {sum(r['esc'] for r in runs)} escalations.**", "",
             "Wall: `task_start` to the `pushed` or `escalated` event, from the journal's `ts` (1 s resolution); n/a when neither exists.",
             "Fix rounds: the highest `round` of a `commit` event. Cost: unrounded per-dispatch `usage` costs, summed, then rounded.", "",
-            "### Tool use", "", "| Run | Dispatch | Bash calls | Red then green |", "|---|---|---|---|"]
+            "### Tool use", "", "| Run | Dispatch | Bash calls | A test failed, then passed (call numbers) |", "|---|---|---|---|"]
     den = masked = lines = withheld = 0
     cov = {"unmasked": 0, "masked": 0, "withheld": 0}
     for r in runs:
@@ -143,7 +146,7 @@ def main(argv):
             counts = e.get("counts") if isinstance(e.get("counts"), dict) else {}
             bash = counts.get("Bash") or 0
             rg = red_green(read(f"{state}/runs/{r['id']}/dispatch/{name}.md.stdout")) if bash and ID.fullmatch(name) else None
-            out.append(f"| {r['id']} | {name} | {bash} | {f'red at {rg[0]}, green at {rg[1]}' if rg else 'not shown'} |")
+            out.append(f"| {r['id']} | {name} | {bash} | {f'{rg[0]} → {rg[1]} ({clean(rg[2])})' if rg else 'not shown'} |")
             if e.get("role") == "reviewer" and isinstance(e.get("denials"), list):
                 den += len(e["denials"])
         m, w = r["by"]("masked"), r["by"]("withheld")
@@ -153,8 +156,9 @@ def main(argv):
             f = f"review-{e.get('round')}.report.md"
             cov["withheld" if any(x.get("file") == f for x in w) else "masked" if any(x.get("file") == f for x in m) else "unmasked"] += 1
     n = sum(cov.values())
-    out += ["", "Bash call numbers are numbered from 1, in the order of the dispatch's `.stdout`; red = a result with a test failure or `BUILD FAILURE`,",
-            "green = a later result with `Failures: 0, Errors: 0` or `BUILD SUCCESS`, in the same dispatch. The `tools` event is reported by the box: evidence, not a verdict.", "",
+    out += ["", "Call numbers are numbered from 1, in the order of the dispatch's `.stdout`: `5 → 12 (X)` is a failing test run naming class X at Bash call 5 (a result with a failure or `BUILD FAILURE`),",
+            "then a passing run (`Failures: 0, Errors: 0` or `BUILD SUCCESS`) at call 12, in the same dispatch; `not shown` when there is none. The `tools` event is reported by the box: evidence, not a verdict.",
+            "**This is not evidence of a new test failing on the base.** The failing class may be an existing test broken by the change. The report author confirms it from `dispatch/*.stdout`, or writes \"not shown\".", "",
             f"- masked: {masked} ({lines} lines); withheld: {withheld}", f"- reviewer denials: {den}", "",
             "### Inspector coverage (the Builder's report as the reviewer saw it)", "",
             f"unmasked {cov['unmasked']} of {n}, masked {cov['masked']}, withheld {cov['withheld']}"]
