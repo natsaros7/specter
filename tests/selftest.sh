@@ -1856,6 +1856,24 @@ printf '{"generated_globs": ["*"]}' > "$G/.specs/spec-kit.json"; gitq -C "$G" ad
 t28 gen/X.java mechanical "generated gen/*"
 t28 api/o.proto logic logic
 t28 Y.java logic logic
+# REQ-V110-05: a bidi override and a zero-width space in file names print as "?" in sort_diff, tiers and ready, never raw
+U="$TMP/t28u"; mkdir -p "$U/.specs/steering" "$U/.specs/features/x"; RLO=$(printf 'a\342\200\256txt.exe'); ZW=$(printf 'b\342\200\213c.java')
+printf '# Autonomy\n\n## Tiers\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `*` | standard | none |\n| critical | `*.exe` | deep | required |\n' > "$U/.specs/steering/autonomy.md"
+printf '{}' > "$U/.specs/spec-kit.json"; printf -- '- [REQ-X-01] x\n' > "$U/.specs/features/x/requirements.md"
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | Lint | `echo a` |\n' > "$U/.specs/steering/spec-rules.md"
+gitq -C "$U" init; gitq -C "$U" add .; gitq -C "$U" commit -m base; gitq -C "$U" checkout -b feat
+echo x > "$U/$RLO"; gitq -C "$U" add -A; gitq -C "$U" commit -m rlo; R1=$(git -C "$U" rev-parse HEAD)
+echo x > "$U/$ZW"; gitq -C "$U" add -A; gitq -C "$U" commit -m zw
+(cd "$U" && python3 -I "$SD" --specs "$U/.specs" --range main...HEAD) > "$TMP/t28u.sd" 2>&1 || fail "28u: sort_diff: $(cat "$TMP/t28u.sd")"
+for r in "main...$R1" "$R1...HEAD"; do  # one file each: set by names the file that set the tier
+  python3 -I "$KIT/kit/scripts/tiers.py" --specs "$U/.specs" --range "$r" >> "$TMP/t28u.tl" 2>&1 || fail "28u: tiers $r: $(cat "$TMP/t28u.tl")"
+done
+rc=0; printf '### Verification\n- [REQ-X-01] %s: x\n- [REQ-X-01] %s: x\n' "$RLO" "$ZW" | python3 -I "$KIT/kit/scripts/ready.py" --specs "$U/.specs" --range main...HEAD > "$TMP/t28u.rd" 2>&1 || rc=$?
+[ "$rc" -le 1 ] || fail "28u: ready exits $rc: $(cat "$TMP/t28u.rd")"
+for p in "sd:- \`a?txt.exe\`" "sd:- \`b?c.java\`" "tl:- set by: a?txt.exe" "tl:- set by: b?c.java" "rd:- verification: REQ-X-01 a?txt.exe" "rd:- verification: REQ-X-01 b?c.java"; do
+  grep -qF -- "${p#*:}" "$TMP/t28u.${p%%:*}" || fail "28u: ${p%%:*} lacks '${p#*:}': $(cat "$TMP/t28u.${p%%:*}")"
+done
+! grep -lF -e "$(printf '\342\200\256')" -e "$(printf '\342\200\213')" "$TMP"/t28u.sd "$TMP"/t28u.tl "$TMP"/t28u.rd || fail "28u: a raw bidi or zero-width character reached the output"
 fi; if sect 28b "spec_lint: steering files and root AGENTS.md pass a line budget"; then
 L="$KIT/kit/scripts/spec_lint.py"; P="$TMP/t28b"; mkdir -p "$P/.specs/steering"; printf '{}' > "$P/.specs/spec-kit.json"
 seq 201 > "$P/.specs/steering/big.md"; seq 200 > "$P/.specs/steering/ok.md"; seq 250 > "$P/AGENTS.md"

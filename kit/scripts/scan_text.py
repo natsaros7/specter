@@ -50,6 +50,9 @@ CLASSES = (
     ("html-comment", re.compile(r"<!-{2}.*?(?:-{2}>|\Z)", re.S)),
 )
 PHRASE_CLASS = ("phrase", re.compile(PHRASE, re.I))
+# What review aids replace in the names they print (sort_diff, tiers, ready); orchestrator/escalation.py keeps a copy, pinned
+# equal by a test: C0 and C1 controls (newline too), zero-width, U+2028/2029, bidi controls, tag characters.
+UNSAFE = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff\U000e0000-\U000e007f]")
 
 
 def escape(text, limit=60):

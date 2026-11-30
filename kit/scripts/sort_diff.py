@@ -32,6 +32,7 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import scan_text  # noqa: E402
 import tiers  # noqa: E402
 from pathlib import Path  # noqa: E402
 
@@ -166,7 +167,7 @@ def sort_files(root, base, head, config, guarded):
 
 
 def q(path):
-    return "`" + re.sub(r"[`\x00-\x1f\x7f\udc80-\udcff]", "?", path) + "`"
+    return "`" + re.sub(r"[`\udc80-\udcff]", "?", scan_text.UNSAFE.sub("?", path)) + "`"  # a stray surrogate is a non-UTF-8 name
 
 
 def entry(r):

@@ -48,6 +48,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
+import scan_text  # noqa: E402
 import spec_lint  # noqa: E402
 import tiers  # noqa: E402
 
@@ -376,9 +377,9 @@ def main(argv):
             print("- human: none → spot (" + tier["human_why"] + ")")
         print("- verdict: " + verdict)
         for ln in verification["lines"]:
-            print("- verification: %s %s: %s" % (ln["req"], ln["target"], ln["status"]))
+            print(scan_text.UNSAFE.sub("?", "- verification: %s %s: %s" % (ln["req"], ln["target"], ln["status"])))
         for p in problems:
-            print("- not ready: " + p)
+            print("- not ready: " + scan_text.UNSAFE.sub("?", p))
         for w in warnings:
             print("- warning: " + w)
         if auto:

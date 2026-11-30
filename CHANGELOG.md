@@ -34,6 +34,15 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 - `spec_lint.py` WARN `steering_max_lines` (default 200) when a steering file, the root `AGENTS.md` or `CLAUDE.md` passes the line budget.
 - Eval goal E6: five planted-bug patches to measure the reviewer's catch rate.
 
+### Security
+- The Foreman's injection screen fails closed (#172): when `kit/scripts/scan_text.py` does not load, `specter_run.py task`
+  halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
+  reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to
+  `orchestrator/scan.py`; the board page keeps failing open.
+- One character class, `scan_text.UNSAFE` (C0, C1, bidi controls, zero-width, tag characters, U+2028/2029), replaces
+  those characters with `?` in file names that `sort_diff.py` (`### Where to look`), `tiers.py` (`- set by:`) and
+  `ready.py` (verification and not-ready lines) print. `escalation.clean` keeps an equal copy, checked by G6.
+
 ### Known limits
 - E6 ran on 2026-11-29: the reviewer caught 5 of 5 planted bugs on both runs, with 0 false blockers
   (`docs/evals/2026-11-29-acme.md`). That sample is too small to change a rule; the maintainer decides.

@@ -36,7 +36,7 @@ Everything else is specter's own code and tests.
   reason, when it cannot load; add `scan_text.UNSAFE` for `sort_diff`, `tiers` and `ready`, with `escalation.clean`'s
   copy pinned equal to it. Behaviour (trust), the maintainer merges. Characterise first: o11 scanner missing gives a
   decision Halt (red first); section 28 bidi and zero-width file names (red first); the board's fail-open case
-  unchanged. Proves it: G3, G6 — [REQ-V110-04] [REQ-V110-05]
+  unchanged. Proves it: G3, G6 · after: 1 — [REQ-V110-04] [REQ-V110-05]
 - [ ] 4 Record the pre-commit hook in `OWNED` and MANIFEST; make uninstall keep files that differ from their MANIFEST
   blob and list them under `Kept (edited)`, and with no MANIFEST move every recognised file to `.specter-uninstalled/`
   instead of deleting it, the hook to the flat `.specter-uninstalled/git-hooks/pre-commit`; a hook with no MANIFEST row
