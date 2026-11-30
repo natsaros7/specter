@@ -1918,5 +1918,80 @@ mt "$S" f 12; [ "$rc" = 1 ] && echo "$out" | grep -q "no orch/f/task-12" || fail
 echo x > "$S/d.txt"; mt "$S" f 2; rm "$S/d.txt"; [ "$rc" = 2 ] || fail "30: a dirty tree wants exit 2 (rc=$rc): $out"
 mt "$S" f 2; [ "$rc" = 1 ] && echo "$out" | grep -q "does not merge cleanly" && [ -z "$(git -C "$S" status --porcelain)" ] && grep -q '^  - \[ \] 2\. two' "$S/$T" \
   || fail "30: a conflict wants exit 1, a clean tree and task 2 still open (rc=$rc): $out"
+
+fi; if sect 31 "track.py: status label and board column in one call, audit, fake gh"; then
+TK="$KIT/kit/scripts/track.py"; G="$TMP/fakegh"; mkdir -p "$G/bin" "$G/d"
+cat > "$G/bin/gh" <<'SH'
+#!/bin/sh
+# Fake gh: logs each call's argv on one line in $GH_LOG, answers reads from canned JSON in $GH_DIR; writes print nothing.
+printf '%s\n' "$*" >> "$GH_LOG"
+case "$1 $2" in
+  "pr view") cat "$GH_DIR/pr-$3.json";;
+  "issue view") cat "$GH_DIR/issue-$3.json";;
+  "issue list") cat "$GH_DIR/issues.json";;
+  "project field-list") cat "$GH_DIR/fields.json";;
+  "project view") echo '{"id":"PVT_p","number":6}';;
+  "project item-list") cat "$GH_DIR/items.json";;
+  "project item-add") echo '{"id":"PVTI_new"}';;
+  "issue edit"|"project item-edit") ;;
+  *) echo "fake gh: unexpected call: $*" >&2; exit 1;;
+esac
+SH
+chmod +x "$G/bin/gh"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
+python3 - "$G/d" <<'PY'
+import json, sys
+d = sys.argv[1]
+u = lambda n, r="o/r": "https://github.com/%s/issues/%d" % (r, n)
+w = lambda name, v: open("%s/%s" % (d, name), "w").write(json.dumps(v))
+lab = lambda *n: [{"name": x} for x in n]
+opts = {"Backlog": "o_back", "In progress": "o_prog", "In review": "o_rev", "Waiting on Nikos": "o_wait", "Blocked": "o_block", "Done": "o_done"}
+w("fields.json", {"fields": [{"id": "F_t", "name": "Title", "type": "ProjectV2Field"}, {"id": "F_s", "name": "Status",
+  "type": "ProjectV2SingleSelectField", "options": [{"id": i, "name": n} for n, i in opts.items()]}]})
+# 1 agrees; 2 column In progress, no label; 3 off the board; 4 closed, not Done; 5 Blocked by a closed issue; 6 closed, Done;
+# 7 blocked by an open and a closed one (named in a comment)
+issues = [(1, "OPEN", lab("status: in progress", "bug"), "In progress"), (2, "OPEN", [], "In progress"), (3, "OPEN", [], None),
+          (4, "CLOSED", [], "In review"), (5, "OPEN", lab("status: blocked"), "Blocked"), (6, "CLOSED", [], "Done"),
+          (7, "OPEN", lab("status: blocked"), "Blocked")]
+w("issues.json", [{"number": n, "state": s, "labels": l, "url": u(n)} for n, s, l, _ in issues])
+for n, s, l, _ in issues:
+    w("issue-%d.json" % n, {"number": n, "state": s, "labels": l, "url": u(n), "body": "Blocked by #6." if n == 5 else "Waits.",
+                            "comments": [{"body": "Blocked by #1 and #6"}] if n == 7 else []})
+items = [{"id": "PVTI_%d" % n, "status": c, "content": {"number": n, "type": "Issue", "url": u(n)}} for n, _, _, c in issues if c]
+items.append({"id": "PVTI_x", "status": "In progress", "content": {"number": 3, "type": "Issue", "url": u(3, "o/other")}})
+w("items.json", {"items": items, "totalCount": len(items)})
+PY
+tk() { rc=0; : > "$GH_LOG"; out=$(python3 -I "$TK" --owner o --project 6 "$@" 2>&1) || rc=$?; }
+writes() { grep -E '^(issue edit|project item-(edit|add))' "$GH_LOG" || :; }
+# status | column option | label edit on issue 1 (labels "status: in progress" and "bug"), empty for none
+while IFS='|' read -r st opt edit; do
+  tk 1 "$st"; [ "$rc" = 0 ] || fail "31: track 1 $st (rc=$rc): $out"
+  grep -qxF "project item-edit --id PVTI_1 --project-id PVT_p --field-id F_s --single-select-option-id $opt" "$GH_LOG" || fail "31: $st sets column $opt: $(cat "$GH_LOG")"
+  if [ -n "$edit" ]; then [ "$(grep '^issue edit' "$GH_LOG")" = "issue edit 1 $edit" ] || fail "31: $st label edit, want '$edit': $(cat "$GH_LOG")"
+  else ! grep -q '^issue edit' "$GH_LOG" || fail "31: $st needs no label edit: $(cat "$GH_LOG")"; fi
+done <<'EOF'
+backlog|o_back|--remove-label status: in progress
+progress|o_prog|
+review|o_rev|--add-label status: in review --remove-label status: in progress
+waiting|o_wait|--add-label status: waiting on maintainer --remove-label status: in progress
+blocked|o_block|--add-label status: blocked --remove-label status: in progress
+done|o_done|--remove-label status: in progress
+EOF
+tk 3 progress; [ "$rc" = 0 ] && grep -qxF 'project item-add 6 --owner o --url https://github.com/o/r/issues/3 --format json' "$GH_LOG" \
+  && grep -qxF 'project item-edit --id PVTI_new --project-id PVT_p --field-id F_s --single-select-option-id o_prog' "$GH_LOG" \
+  || fail "31: an issue off the board is added, then moved (not the other repo's #3) (rc=$rc): $(cat "$GH_LOG")"
+tk --dry-run 2 review; [ "$rc" = 0 ] && [ -z "$(writes)" ] && printf '%s\n' "$out" | grep -qF 'gh project item-edit --id PVTI_2 --project-id PVT_p --field-id F_s --single-select-option-id o_rev' \
+  && printf '%s\n' "$out" | grep -qF "gh issue edit 2 --add-label 'status: in review'" || fail "31: --dry-run prints the writes and runs none (rc=$rc): $out / $(writes)"
+printf '{"queue": {"owner": "o", "project": 6}}' > "$G/cfg.json"; : > "$GH_LOG"
+python3 -I "$TK" --config "$G/cfg.json" 2 waiting >/dev/null 2>&1 && grep -qF 'item-edit --id PVTI_2 --project-id PVT_p --field-id F_s --single-select-option-id o_wait' "$GH_LOG" \
+  || fail "31: owner and project from the config's queue key: $(cat "$GH_LOG")"
+for bad in "1 shipped" "0 done" "x done" "1"; do tk $bad; [ "$rc" = 2 ] && [ -z "$(writes)" ] || fail "31: '$bad' wants exit 2 and no write (rc=$rc): $out"; done
+: > "$GH_LOG"; rc=0; python3 -I "$TK" --config "$G/none.json" 1 done >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] && [ ! -s "$GH_LOG" ] || fail "31: no owner or project wants exit 2 before any gh call (rc=$rc)"
+rc=0; python3 -I "$TK" --owner -x --project 6 1 done >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31: an owner that is an option wants exit 2 (rc=$rc)"
+tk --audit; [ "$rc" = 1 ] && [ -z "$(writes)" ] || fail "31: an audit with mismatches wants exit 1 and no write (rc=$rc): $out"
+[ "$(printf '%s\n' "$out" | grep -c '^#')" = 4 ] && printf '%s\n' "$out" | grep -q '^#2 .*In progress' && printf '%s\n' "$out" | grep -q '^#3 .*not on the board' \
+  && printf '%s\n' "$out" | grep -q '^#4 .*closed' && printf '%s\n' "$out" | grep -q '^#5 .*#6' || fail "31: audit names #2, #3, #4 and #5 only: $out"
+python3 -c 'import json, sys; p = sys.argv[1]; json.dump([i for i in json.load(open(p)) if i["number"] in (1, 6, 7)], open(p, "w"))' "$G/d/issues.json"
+tk --audit; [ "$rc" = 0 ] || fail "31: a clean audit wants exit 0 (rc=$rc): $out"
+PATH=$_p; unset GH_DIR GH_LOG
 fi; sect_end
 echo "selftest: OK"
