@@ -67,7 +67,7 @@ Fix #135 so the next run shows tool counts and keeps the `*.stdout` files.
 ## What it shows
 
 - Shown by the journal: preflight rc 0, three dispatches rc 0, trust check, gate rc 0, tier, review, `pr` and `pushed`. The box
-  Maven cache was mounted but its use is not shown, and the gate container's no-network setting is README design, not
+  Maven cache is mounted by design (README), but its use is not shown, and the gate container's no-network setting is README design, not
   recorded for this run (#135). Total 0.60 USD and 3 min 23 s, cheaper than R1 run 2 (0.99 USD).
 - R1 run 1's no-shell failure was addressed by #102 (seen in run 2), not by the container. Run 2's docker-context failure
   did not recur: preflight passed and the gate container ran.
@@ -95,6 +95,6 @@ Fix #135 so the next run shows tool counts and keeps the `*.stdout` files.
 - Went well: the brief's config keys were enough to run without a retry.
 - Went wrong: the question the trial exists for, whether the Builder used the shell, is unanswerable (no tool events, work dir deleted on green).
 - Went wrong: the brief said to run `plan` from the repo root; it needs the sandbox as cwd (first try: `feature ... not found at HEAD`), and a pre-existing empty `specter-box-m2` was not mentioned.
-- Went wrong: the run ended at 06:41:04Z but I waited for a completion notice that never reached me; the controller's nudge came about 07:2x, roughly 40 minutes later.
+- Went wrong: the run ended at 06:41:04Z but I waited for a completion notice that never reached me; the controller's nudge came roughly 40 minutes later (about 07:2xZ; not in the journal).
 - Went wrong: the first step-panel captures were identical to the plain page: the board's CSP blocks injected scripts and panel state is click-only.
 - Improve: put the cwd for `plan` and `task` and the `--user 0` seed fallback in the brief; add a `board` hash that opens a step panel; run long commands in the foreground with a timeout.
