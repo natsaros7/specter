@@ -14,7 +14,7 @@ from pathlib import Path
 
 import escalation
 import gatebox
-from specter_run import (ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
+from specter_run import (BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
 
 
@@ -39,6 +39,9 @@ SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own of
              "guarded paths below. The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; those decide, "
              "not your runs. Always write the report, also when blocked, saying what blocked you.")
 REPORT_MAX = 1_000_000
+# a runner's stdout: whole file, one line, Bash entries and denials kept per dispatch; and each kept evidence file
+STREAM_MAX, LINE_MAX, BASH_MAX, KEEP_MAX = 32_000_000, 1_000_000, 200, 2_000_000
+NAMES_MAX = 64  # tool names counted by name; the rest go under "other"
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
@@ -81,35 +84,129 @@ def env_fault(text):
     return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in ENV_FAULTS)), None)
 
 
+def _open_regular(path):
+    """A regular file opened for reading in binary, never through a symlink and never blocking on a FIFO; OSError otherwise."""
+    f = os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb")
+    if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+        f.close()
+        raise OSError(f"not a regular file: {path}")
+    return f
+
+
 def read_report(path):
     """The agent's report: a regular file (never a symlink the box planted), at most REPORT_MAX bytes."""
     try:
-        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)  # NONBLOCK: a FIFO must not hang the open
+        f = _open_regular(path)
     except OSError as e:
-        raise Halt(1, f"report is not a regular file ({e.strerror}): {Path(path).name}", kind="tripwire")
-    with os.fdopen(fd, "rb") as f:
-        st = os.fstat(f.fileno())
-        if not stat.S_ISREG(st.st_mode):
-            raise Halt(1, f"report is not a regular file: {Path(path).name}", kind="tripwire")
-        if st.st_size > REPORT_MAX:
-            raise Halt(1, f"report too large ({st.st_size} bytes, cap {REPORT_MAX}): {Path(path).name}", kind="tripwire")
+        raise Halt(1, "report is not a regular file" + (f" ({e.strerror})" if e.strerror else "") + f": {Path(path).name}", kind="tripwire")
+    with f:
+        size = os.fstat(f.fileno()).st_size
+        if size > REPORT_MAX:
+            raise Halt(1, f"report too large ({size} bytes, cap {REPORT_MAX}): {Path(path).name}", kind="tripwire")
         return f.read().decode()
 
 
-def read_usage(report):
-    """Token counts and cost from the runner's `--output-format json` stdout next to the report; {} on anything odd or oversized."""
+def _stream(path):
+    """(events, last, truncated) of a runner's stdout: its JSON objects one per line (none when the file is over STREAM_MAX, then
+    truncated is True), and the final non-empty line as an object (None when it is not one, or over LINE_MAX)."""
+    def obj(line):
+        try:
+            e = json.loads(line, parse_constant=lambda _: None) if len(line) <= LINE_MAX else None
+        except (ValueError, RecursionError):
+            return None
+        return e if isinstance(e, dict) else None
     try:
-        path = Path(f"{report}.stdout")
-        if path.stat().st_size > 1_000_000:
-            return {}
-        data = json.loads(path.read_text(), parse_constant=lambda _: None)
-        u, c = data.get("usage") or {}, data.get("total_cost_usd")
-        f = {k: u[k] for k in USAGE if type(u.get(k)) is int}
-        if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) and c >= 0:
-            f["total_cost_usd"] = c
-        return f
-    except (OSError, ValueError, AttributeError, RecursionError):
-        return {}
+        with _open_regular(path) as f:
+            size = os.fstat(f.fileno()).st_size
+            f.seek(max(0, size - LINE_MAX - 2))
+            _, nl, tail = f.read().rstrip().rpartition(b"\n")
+            last = obj(tail) if nl or size <= LINE_MAX + 2 else None  # no newline in a read that began mid-file: the line is too long
+            if size > STREAM_MAX:
+                return [], last, True
+            f.seek(0)
+            return [e for e in map(obj, f) if e is not None], last, False
+    except OSError:
+        return [], None, False
+
+
+def _text(content):
+    """A tool_result's content, a string or a list of text blocks, as one string."""
+    if isinstance(content, list):
+        return "".join(b.get("text", "") for b in content if isinstance(b, dict) and isinstance(b.get("text"), str))
+    return content if isinstance(content, str) else ""
+
+
+def read_stdout(report):
+    """(usage, tools) from the runner's stdout next to the report. `--output-format json` is one result object (usage and
+    denials, no tool calls); `stream-json` is one event per line, its result line last. Usage and denials come only from the final
+    non-empty line, which the CLI writes after the agent is done (a line forged earlier by a process in the box never counts).
+    Never raises on odd input."""
+    events, last, truncated = _stream(f"{report}.stdout")
+    ok = last is not None and last.get("type", "result") == "result"
+    data = last if ok else {}
+    u, c = data.get("usage") if isinstance(data.get("usage"), dict) else {}, data.get("total_cost_usd")
+    usage = {k: u[k] for k in USAGE if type(u.get(k)) is int}
+    if isinstance(c, (int, float)) and not isinstance(c, bool) and math.isfinite(c) and c >= 0:
+        usage["total_cost_usd"] = c
+    sid = lambda v: v if isinstance(v, str) else None  # ids are matched as keys: never an unhashable value from the stream
+    pd = data.get("permission_denials")
+    denials = [d for d in pd if isinstance(d, dict)][:BASH_MAX] if isinstance(pd, list) else []
+    denied = {sid(d.get("tool_use_id")) for d in denials} - {None}
+    stream = truncated or any(e.get("type") in ("system", "assistant", "user") for e in events)  # only stream-json grows that big
+    counts, bash, calls, nbash = {}, [], {}, 0
+    for e in events if stream else ():
+        msg = e.get("message") if isinstance(e.get("message"), dict) else {}
+        for b in msg.get("content") if isinstance(msg.get("content"), list) else ():
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                name = _clip(b.get("name"), 64)
+                key = name if name in counts or len(counts) < NAMES_MAX else "other"
+                counts[key] = counts.get(key, 0) + 1
+                nbash += name == "Bash"
+                if name == "Bash" and len(bash) < BASH_MAX:
+                    inp = b.get("input") if isinstance(b.get("input"), dict) else {}
+                    bash.append({"cmd": _clip(inp.get("command"), 200), "ok": None})  # None: no result came back (a timeout)
+                    if sid(b.get("id")):
+                        calls[b["id"]] = bash[-1]
+            elif b.get("type") == "tool_result" and sid(b.get("tool_use_id")) in calls:
+                # shortcut: rc comes from the Bash tool's text ("Exit code N" first on an error, CLI 2.1.332), a nonzero exit the CLI
+                # does not count as an error (grep finding nothing) reads ok, and a call with no result (timed out) keeps ok None;
+                # R1 checks the format on a real box run; upgrade when the stream carries the exit code
+                call = calls.pop(b["tool_use_id"])
+                call["ok"] = b.get("is_error") is not True
+                m = re.match(r"Exit code (\d{1,3})\b", _text(b.get("content")))
+                if m and not call["ok"]:
+                    call["rc"] = int(m.group(1))
+                if b["tool_use_id"] in denied:
+                    call["denied"] = True
+    tools = {"source": "stream-json" if stream else "json" if ok else "none", "counts": counts if stream and not truncated else None,
+             "bash": bash, "denials": [], "stream_ok": ok}
+    for d in denials:
+        inp = d.get("tool_input") if isinstance(d.get("tool_input"), dict) else {}
+        tools["denials"].append({"tool": _clip(d.get("tool_name"), 64), **({"cmd": _clip(inp["command"], 200)} if "command" in inp else {})})
+    if nbash > len(bash):
+        tools["bash_dropped"] = nbash - len(bash)
+    if truncated:
+        tools["truncated"] = True
+    return usage, tools
+
+
+def _clip(v, cap):
+    """Agent-derived text for the journal: whitespace runs to one space, control characters gone, capped."""
+    return escalation.clean(" ".join(str(v).split()), cap) if v is not None else ""
+
+
+def run_setup(cfg):
+    """What this run runs with, for the journal: runtime, each runner's model, cmd and env names (never a value), images, the config
+    path and hash, and specter's own commit. An argument holding the box token's value, and the value of a NAME=value argument
+    (`env API_KEY=...`), are redacted."""
+    tok = os.environ.get(BOX_TOKEN)
+    hide = lambda a: "[redacted]" if tok and tok in a else re.sub(r"^([A-Za-z_]\w*)=.*", r"\1=[redacted]", a, flags=re.S)
+    here = _git(Path(__file__).parent, "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*")  # no tags: the full sha
+    return {"runtime": cfg["runtime"], "config": cfg.get("path"), "config_sha256": cfg.get("sha256"), "box_image": cfg["box_image"], "gate_image": cfg["gate_image"],
+            "specter": here.stdout.strip() if here.returncode == 0 else None,
+            "runners": {r: {"model": c["model"], "cmd": [hide(a) for a in c["cmd"]], "env_pass": c["env_pass"]} for r, c in cfg["runners"].items()}}
 
 
 class TaskRun:
@@ -195,6 +292,7 @@ class TaskRun:
         return r.stdout
 
     def setup(self):
+        self.journal.write("run_setup", **run_setup(self.cfg))
         self.check_remote()
         self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
         for d in (self.reports, self.outbox, self.inputs, self.gatesdir):
@@ -270,12 +368,36 @@ class TaskRun:
                 "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}"}
 
     def usage(self, role, report):
-        f = read_usage(report)
+        f, tools = read_stdout(report)
+        self.journal.write("tools", role=role, dispatch=Path(report).stem, **tools)
         if f:
             self.journal.write("usage", role=role, **f)
         if "total_cost_usd" in f:
             self.cost += f["total_cost_usd"]
             self.reported += 1
+
+    def keep(self):
+        """Each dispatch's prompt, stdout, stderr and report, and the gate outputs, into runs/<id>/dispatch/ (each capped at KEEP_MAX),
+        so the evidence outlives the work dir on every outcome. A file that cannot be read safely is skipped. A `.stdout` keeps its
+        tail (the last tool calls and the result line), everything else its head.
+        shortcut: runs/*/dispatch is never pruned (up to ~50 MB a run), upgrade when runs/ passes a few GB or batches run unattended"""
+        dest = self.runs / "dispatch"
+        files = [(p, p.name) for p in sorted(self.reports.glob("*"))]
+        files += [(d / "report.md", f"{d.name}.report.md") for d in sorted(self.outbox.glob("*")) if not d.is_symlink()]
+        for src, name in files:
+            try:
+                with _open_regular(src) as f:
+                    size = os.fstat(f.fileno()).st_size
+                    if name.endswith(".stdout") and size > KEEP_MAX:
+                        f.seek(size - KEEP_MAX)
+                        body = f"[specter-run: cut, kept the last {KEEP_MAX} bytes]\n".encode() + f.read(KEEP_MAX)
+                    else:
+                        body = f.read(KEEP_MAX + 1)
+                        body = body[:KEEP_MAX] + (f"\n[specter-run: cut at {KEEP_MAX} bytes]\n".encode() if len(body) > KEEP_MAX else b"")
+                dest.mkdir(parents=True, exist_ok=True)
+                (dest / name).write_bytes(body)
+            except OSError:
+                continue
 
     def gates_env(self):
         env = {k: os.environ[k] for k in ENV_ALLOW + GATES_ENV_EXTRA if k in os.environ}
@@ -637,6 +759,13 @@ def _cleanup(sandbox, work):
     _prune_state()
 
 
+def _keep(run):
+    try:
+        run.keep()
+    except Exception:  # the evidence copy must never change the outcome or hide its record
+        pass
+
+
 def run_task(cfg, repo, feature, n, sandbox, journal):
     """Run one task through gates, review and PR text to a pushed branch (exit 0), or stop (3) or escalate (1). repo is the
     invocation's cwd, unused. Exits 2 on bad input before anything is created."""
@@ -662,6 +791,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         h = e if isinstance(e, Halt) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
         if h.code == 3:
             journal.write("stopped", reason=h.reason, round=run.round)
+            _keep(run)
             _cleanup(sandbox, run.work)
             print(f"stopped: {h.reason}")
             return 3
@@ -676,6 +806,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox,
                                      escalation.evidence_file(h.kind, run.outputs, run.reports), tail)
         (run.work / "escalation.md").write_text(text)
+        _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
         try:
             import board  # the journal's own render ran before escalation.md existed
             board.write(journal.root)
@@ -683,6 +814,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
             pass
         print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
         return 1
+    _keep(run)
     shutil.copy(journal.path, run.runs / "journal.jsonl")  # pr.md and advisories.md are already in runs/<id>/, outside the worktrees
     _cleanup(sandbox, run.work)
     print(f"pushed orch/{feature}/task-{n} after {run.round} fix round(s); pr.md in {run.runs}")

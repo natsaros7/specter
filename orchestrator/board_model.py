@@ -60,11 +60,15 @@ def load_events(path):
     return out
 
 
+def models_of(runners):
+    """role -> model from a runners object (a config's, or a run_setup event's); {} when odd."""
+    return {str(r): c["model"] for r, c in runners.items() if isinstance(c, dict) and isinstance(c.get("model"), str)} if isinstance(runners, dict) else {}
+
+
 def load_models(state):
-    """role -> model from config.json; the current config, not the one a past run used."""
+    """role -> model from config.json: the current config, the fallback for a journal from before run_setup."""
     try:
-        runners = json.loads((Path(state) / "config.json").read_text()).get("runners", {})
-        return {r: str(c["model"]) for r, c in runners.items() if isinstance(c, dict) and isinstance(c.get("model"), str)}
+        return models_of(json.loads((Path(state) / "config.json").read_text()).get("runners"))
     except (OSError, ValueError, AttributeError, RecursionError):
         return {}
 
@@ -319,6 +323,7 @@ def project(steps, now):
 
 def build_run(run_id, ev, now, gate_reader=read_gate_rows):
     first = next((e for e in ev if e.get("event") == "task_start"), {})
+    setup = next((e for e in ev if e.get("event") == "run_setup"), {})
     times = [t for t in (ts(e.get("ts")) for e in ev) if t is not None]
     last = next((e for e in reversed(ev) if e.get("event") in END), None)
     work = first["work"] if isinstance(first.get("work"), str) else None
@@ -338,14 +343,14 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows):
             "rounds": max([e["round"] for e in ev if isinstance(e.get("round"), int)]
                           + [s["round"] for s in steps if s["state"] != "todo" and isinstance(s["round"], int)] or [0]),
             "dispatches": sum(e.get("event") == "dispatch" for e in ev), "cost": sum(c for _, c in costs), "costs": costs,
-            "steps": steps, "work": work, "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None,
+            "steps": steps, "work": work, "models": models_of(setup.get("runners")), "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None,
             "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
 
 
 def unreadable_run(run_id, err):
     """A stub for a journal this board cannot model, so one poisoned journal never hides the others."""
     return {"id": run_id, "feature": "unreadable journal", "n": "?", "outcome": "unreadable", "live": False, "start": None,
-            "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "category": None, "action": None,
+            "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "models": {}, "category": None, "action": None,
             "reason": f"{type(err).__name__}: {err}"[:200]}
 
 

@@ -3,6 +3,7 @@
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -57,7 +58,8 @@ def _runner(runners, role):
 
 def load_config(path):
     try:
-        raw = json.loads(Path(path).read_text())
+        data = Path(path).read_bytes()
+        raw = json.loads(data)
     except OSError as e:
         die("file", f"cannot read {path}: {e.strerror}")
     except ValueError as e:
@@ -110,7 +112,7 @@ def load_config(path):
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
-    return {"runtime": runtime, "preflight": pre, "container_allowed": allowed, "timeout_s": t,
+    return {"runtime": runtime, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre, "container_allowed": allowed, "timeout_s": t,
             "max_dispatches": md, "runners": runners, "gate_image": images["gate_image"],
             "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus}
 

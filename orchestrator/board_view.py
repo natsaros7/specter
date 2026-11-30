@@ -164,7 +164,7 @@ def run_section(r, models, default):
     refs = {i: dom_id("d", r["id"], i) for i, s in enumerate(r["steps"]) if s["events"] or s["paths"]}
     details = "".join(
         f'<details class="sd" id="{refs[i]}" data-title="{esc(step_title(s))}"><summary>{icon(s["state"])}'
-        f'{esc(step_title(s))}<span class="du"{tick(s["state"] == "live", s["start"])}>{esc(dur(s["seconds"]))}</span></summary>{step_panel(s, models)}</details>'
+        f'{esc(step_title(s))}<span class="du"{tick(s["state"] == "live", s["start"])}>{esc(dur(s["seconds"]))}</span></summary>{step_panel(s, r.get("models") or models)}</details>'
         for i, s in enumerate(r["steps"]) if i in refs)
     note = (f'<div class="annotation">{icon(state)}<div><b>{esc(word)}</b><p>{esc(r["reason"])}</p>{todo(r)}</div></div>'
             if r["reason"] else "")
