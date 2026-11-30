@@ -40,14 +40,6 @@ file under 400 lines. O8 records that the README said `board_view.py`.
 | `orchestrator/board_queue.py` | 1, 2, 8 | Token names, nav entry instead of rail entry, panel styling |
 | `orchestrator/board.py` | 2 to 7 | Composes the new parts; `_demo_runs` gains the events each view needs |
 
-### Trade-off
-
-Value to the goal (supervising R2/R3 runs): today's board already shows what is live, what fell and what waits, so most
-of board-v2 is coherence and look. The one part that shortens supervision is the escalation view (task 5): `## Do this`
-with the real rerun line, the trail by round and the evidence on the page instead of in `escalation.md`. Cost: eight
-PRs, several human tier for the pin edits, behind #178. If any task goes earlier, task 5 alone, on today's shell and
-tokens, showing agent runs without the cap so it needs neither task 2 nor task 4.
-
 ### Views and hashes ([REQ-BV2-02])
 
 One page, as today. Each view is a `<section class="run …">`, so the existing selection code (`SCRIPT`'s `select`, the
@@ -64,6 +56,31 @@ One page, as today. Each view is a `<section class="run …">`, so the existing 
 Nav: Factory, House rules (from task 6), Queue (when configured; O7). The current entry carries `aria-current="page"`.
 Map, Game and Side quests wait for O2. Breadcrumb: "Factory / <view>". Brand: the ghost and "Specter" (the mockups say
 "Specter quest map", which the board is not while O2 is open).
+
+## Trade-offs
+
+**Proposed:** eight small PRs on today's page skeleton, one view module each (the `board_queue.py` pattern), from data
+the board can read today.
+
+**Considered:**
+
+| Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
+|---|---|---|---|---|
+| A. Keep today's board, restyle tokens only (task 1 alone) | One PR; closes brief C1 and C4; no markup or test churn | The run-page layout, rail and grid graph stay; no floor, fallen-star or rules view; C2 and C3 stay open | None new: same markup, same o8 checks; revert is one commit | It does not answer "what fell and what do I do" any faster, and the README asks for the four screens |
+| B. Full rewrite to the mockups (one PR, new renderer) | Matches the mockups closest; no transition states | One large diff over trust-relevant rendering (escaping, CSP, links); every o8 board check rewritten at once; blows the 400-line and pinned budgets in one go | Hard to debug a regression in one diff; rollback drops every view at once; review cannot see which change broke the escaping | Too big to review on the trust surface; breaks the characterise-first rule |
+| C. Proposed: tokens, shell, renderer, then one view per PR | Each PR small, characterised first, revertible alone; the `escalation.md` reader and the SVG get their own review | Eight PRs; several human tier for the pin edits; waits for #178 (O8); some transition states (task 2's floor holds the old list until task 4) | Each view isolated in its own module; a bad view reverts without touching the others; o8 checks markup, not CSS | (chosen) |
+
+**Fit:** against the goal (an R3 factory that runs and is supervised), board-v2 is **later**. Today's board already
+shows what is live, what fell and what waits; most of board-v2 is coherence and look. Parked until after R3 (D5, #110).
+The one task that earns an earlier slot is task 5, the escalation view (**prio** if R2 runs escalate often): `## Do
+this` with the real rerun line, the trail by round and the evidence on the page instead of in `escalation.md`. It can
+land alone on today's shell and tokens, showing agent runs without the cap, so it needs neither task 2 nor task 4.
+
+**Reversibility and future look:** a two-way door. The page is regenerated on every render, nothing is stored and no
+journal field changes, so any task reverts with one commit. It enables later: one token module the quest map can import
+(C1 to C4), view modules a #210 team dashboard can reuse over a state store, and a state vocabulary shared by both
+pages (C2). The step that is harder to undo is journaling a new field (O5's repo path: journals keep it forever); this spec leaves
+that out.
 
 ## Tokens ([REQ-BV2-01])
 
