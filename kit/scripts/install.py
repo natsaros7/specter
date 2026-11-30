@@ -381,6 +381,7 @@ ADOPT_DIRS = ("features", "domains", "system", "steering")
 
 
 def install(c, kit_home):
+    # shortcut: 137 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     target = c.root
     specs = target / ".specs"
     kit = specs / "kit"

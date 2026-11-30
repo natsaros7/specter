@@ -140,6 +140,7 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
+    # shortcut: 87 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
     lines, cur, n = [], False, 0
@@ -270,6 +271,7 @@ def refuse(msg):
 
 
 def main(argv):
+    # shortcut: 114 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     if "-h" in argv or "--help" in argv:
         print(__doc__.strip())
         return 0
