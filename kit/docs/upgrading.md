@@ -21,6 +21,11 @@ committed at the base.
 - key: `generated_globs` = `[]`: paths always sorted as mechanical.
 - key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
 
+`--uninstall` no longer deletes an agent, skill, Cursor rule or pre-commit hook you edited: a file whose bytes differ
+from its `.specs/kit/MANIFEST` row stays and is listed under `Kept (edited)`. With no MANIFEST it deletes none of them
+and moves each to `.specter-uninstalled/<its path>` (the hook to `.specter-uninstalled/git-hooks/pre-commit`). The
+upgrade records the hook in MANIFEST; until then uninstall removes the hook only when it equals the kit's copy.
+
 ## 0.12.0
 
 No `action` for a single-repo project. A platform repository sets `layer` and writes `system/repos.md`
