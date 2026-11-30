@@ -53,7 +53,7 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
 
    | # | Gate | Command |
    |---|---|---|
-   | G1 | Shell syntax of every shell file, and hygiene | `sh tests/gates.sh --docker --only G1` |
+   | G1 | Shell syntax | `sh tests/gates.sh --docker --only G1` |
    | G2 | Example specs lint and citations | `sh tests/gates.sh --docker --only G2` |
    | G3 | Selftest | `sh tests/gates.sh --docker --only G3` |
    | G4 | Specter's own specs and README | `sh tests/gates.sh --docker --only G4` |
