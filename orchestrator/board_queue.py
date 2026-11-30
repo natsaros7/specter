@@ -121,21 +121,26 @@ def load(state):
 _scan = None
 
 
-def flagged(title):
-    """True when scan_text.py would flag the title; False (fail open, the title is escaped anyway) when the kit's scanner
-    is missing or broken."""
+def scanner():
+    """The kit's scan_text.py as a module, or None (fail open, said once on stderr) when it is missing or broken."""
     global _scan
     if _scan is None:
         try:
             spec = importlib.util.spec_from_file_location("specter_scan_text", SCAN_TEXT)
             mod = importlib.util.module_from_spec(spec)
             spec.loader.exec_module(mod)
-            _scan = mod.scan
+            _scan = mod
         except Exception as e:  # noqa: BLE001 - an edited scanner must not break the page
-            print(f"queue: scan_text.py not loaded, titles are not flagged: {e}", file=sys.stderr)
+            print(f"queue: scan_text.py not loaded, text is not flagged: {e}", file=sys.stderr)
             _scan = False
+    return _scan or None
+
+
+def flagged(title):
+    """True when scan_text.py would flag the title; False (fail open, the title is escaped anyway) when the kit's scanner
+    is missing or broken."""
     try:
-        return bool(_scan and _scan(title, []))
+        return bool(scanner() and _scan.scan(title, []))
     except Exception:  # noqa: BLE001 - same
         return False
 
