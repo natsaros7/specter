@@ -465,18 +465,21 @@ for the task exits 0, and any other branch or PR escalates. The rows apply in th
 | 5 | an open PR by the bot whose head matches its marker, and no journal at all (another machine) | a branch with no journal entry (REQ-V090-05) | escalate `unexpected`, no write; rare, so fail closed |
 | 6 | an open PR by the bot whose head matches its marker and a journaled `pr_opened` | in review | exit 0, nothing written but the plan comment |
 | 7 | a merged PR | done | exit 0 |
-| 8 | a PR closed without merge, its branch gone, no `specter:escalated` label | a human closed it and cleared the way | a fresh task: journal `reset`, then run it |
+| 8 | a PR closed without merge, its branch gone, no `specter:escalated` label, and the latest `closed` and latest `head_ref_deleted` events on the PR each by a login in `platform.maintainers` that is not the bot | a maintainer closed it and cleared the way | a fresh task: journal `reset`, then run it |
+| 8a | the same PR, but either of those events is the bot's, a login not in `platform.maintainers`, or missing | closed or deleted without a maintainer | escalate `unexpected`, no write |
 | 9 | a PR closed without merge, its branch still there | a human closed it | escalate `decision`; the human deletes the branch and removes the label to allow a new run (row 8) |
 | 10 | a branch or PR at a head no journal or marker explains, or a journaled push whose branch is gone | someone else wrote | escalate `unexpected`, no write |
 | 11 | no branch, no PR, and a journal with `task_start`, no end event and no `pushed` event, its PID alive with the recorded start time | running elsewhere | exit 0, report it |
 | 12 | the same, its PID dead or now another process | an interrupted run | escalate `unexpected` (interrupted at round r); a run stopped before its push is never resumed (REQ-V090-05 as amended) |
 | 13 | a journal since the last `reset` that ends in `escalated`, and no escalation item whose marker `run=` is that journal's run id | the escalation never reached the platform (a failed post, or before task 8) | post the item from the kept `escalation.md`, then exit 1 |
-| 14 | the same journal, its own escalation item (marker `run=` equal to the journal's run id) without the `specter:escalated` label, and the latest `unlabeled` event for that label on the item (`GET /repos/{owner}/{repo}/issues/{n}/events`, which lists PRs too) by a login in `platform.maintainers` that is not the bot | a maintainer cleared it (decision 7) | a fresh task: journal `reset`, then run it |
+| 14 | the same journal, its own escalation item (marker `run=` equal to the journal's run id) without the `specter:escalated` label, and the latest `unlabeled` event for that label on the item by a login in `platform.maintainers` that is not the bot | a maintainer cleared it (decision 7) | a fresh task: journal `reset`, then run it |
 | 14a | the same journal and item without the label, but the latest `unlabeled` event is the bot's, a login not in `platform.maintainers`, or missing | the label went without a maintainer | escalate `unexpected`, no write |
 | 15 | no branch, no PR, no open journal entry, and no journal since the last `reset` that ends in `escalated` | a fresh task | run it |
 
 An open PR whose head does not match its marker, or whose author is not the bot, falls to row 10. Row 8 is the one
-state row 10 does not catch: the human's close and branch deletion explain it. Rows 11 and 12 apply only when the
+state row 10 does not catch: a maintainer's close and branch deletion explain it, and rows 8 and 8a check who did
+both. Rows 8, 8a, 14 and 14a read the item's events from `GET /repos/{owner}/{repo}/issues/{n}/events` (it lists
+PRs too) with `gh api --paginate`, every page, and take the newest matching event. Rows 11 and 12 apply only when the
 journal has no `pushed` event; with one, rows 3 to 10 decide. A journal records the orchestrator's PID with its process
 start time; a later run compares that with `ps -o lstart= -p <pid>`, so a reused PID reads as dead. Rows 3, 8 and 9
 match only PRs and journal entries made after the last `reset`, or PRs whose marker head matches a journaled push, so

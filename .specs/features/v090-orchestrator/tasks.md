@@ -54,7 +54,9 @@ makes bot calls only, no agent runs.
     `env_pass: ["GH_TOKEN"]` exits 2; a failing, empty or two-line `token_cmd` (the two lines holding the fake token)
     exits 2 before any dispatch, and the fake token appears in none of the outputs above; STOP file or `specter:stop`
     label means no write call; a source grep finds no `gh pr merge`, `pr review`, `--approve`, `--auto` or merge API
-    call in `orchestrator/`, and no call that removes `specter:escalated` or replaces an item's label set (REQ-V090-06 acceptance). No live check.
+    call in `orchestrator/`, and no call that removes `specter:escalated` or replaces an item's label set, closes a PR (`gh pr close`, a PATCH
+    with `state=closed`) or deletes a branch (`push --delete`, a `:refs/heads/` refspec, `DELETE .../git/refs`)
+    (REQ-V090-06 acceptance). No live check.
   - Merged by: controller (orchestrator code).
 - [ ] 6 Live check that the bot's token cannot approve or merge, on the sandbox, run by the maintainer. First the
   maintainer applies O9 (a "restrict updates" ruleset on main, admin-only bypass) and O10 (a tag ruleset, creation
@@ -63,7 +65,8 @@ makes bot calls only, no agent runs.
   maintainer approves (his own `gh` login, never the bot's token); the merges API into main; a Contents API write on
   main; a push to main; a non-`orch/` branch; a tag; a repo setting change. It records, without expecting a refusal:
   the bot approving a PR the maintainer opened, a `refs/replace/` push (code-only control, REQ-V090-07 as amended), and
-  whether Actions are disabled on the sandbox. The token must list exactly one installation repository. It closes the
+  whether Actions are disabled on the sandbox, and whether the PR's `head_ref_deleted` event carries an actor when
+  its branch is deleted through the git refs API (rows 8 and 8a depend on it). The token must list exactly one installation repository. It closes the
   PRs and deletes the branches, and prints one dated line per check for the Guardrails row — [REQ-V090-07] [REQ-V090-06] [REQ-V090-08]
   - Touches: a new `tests/live/github/factory_limits.py`, `tests/live/github/README.md`.
   - Gate: G1 (syntax, hygiene); live, by hand: `python3 tests/live/github/factory_limits.py --config
@@ -108,7 +111,8 @@ makes bot calls only, no agent runs.
   the partial-failure table, in its order of precedence (STOP; an open escalation; the platform rows; the journal PID and escalation
   rows): create the PR from the kept `pr.md`; adopt a bot PR whose marker matches; in review or merged exits 0; a PR
   closed unmerged with its branch still there escalates; one closed unmerged with its branch gone and no
-  `specter:escalated` label is a fresh task, journaled `reset`; a journal ending in `escalated` whose item never
+  `specter:escalated` label is a fresh task, journaled `reset`, only when the newest `closed` and `head_ref_deleted`
+  events (all pages) are by a login in `platform.maintainers` other than the bot, else it escalates; a journal ending in `escalated` whose item never
   reached the platform posts it from the kept `escalation.md` and exits 1; an item without the label clears the task
   only when its marker names that journal's run and the latest `unlabeled` event's actor is in `platform.maintainers`
   and not the bot, else it escalates; a bot PR with no journal escalates; an
@@ -122,7 +126,9 @@ makes bot calls only, no agent runs.
     the label write; each rerun ends with exactly one PR, one plan comment, one escalation or follow-up, and no extra
     dispatch; an unexplained branch, a closed PR whose branch remains, and a dead-PID journal each escalate with no
     write; a journal PID alive with another start time counts as dead; a closed PR with its branch gone and no label
-    runs as a fresh task with a `reset` journal line; a journal ending in `escalated` whose item never reached the
+    escalates when the bot closed it or deleted the branch, escalates when an unlisted login did, and runs as a fresh
+    task with a `reset` journal line when a listed maintainer did both; the newest matching event wins when the fake
+    `gh` serves the events over two pages; a journal ending in `escalated` whose item never reached the
     fake `gh` posts it from the kept `escalation.md` and exits 1 with no dispatch, and a rerun still dispatches
     nothing; with the label gone from the run's item, removal by the bot escalates, removal by an unlisted login
     escalates, removal by a listed maintainer resets, and an earlier run's cleared item does not clear a later run's
