@@ -13,6 +13,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from datetime import date
 from pathlib import Path
 
@@ -21,7 +22,9 @@ import platform_gh  # noqa: E402
 import specter_run as sr  # noqa: E402
 
 TODAY = date.today().isoformat()
-REFUSAL = re.compile(r"HTTP (40[13459]|422)|denied|rejected|protected|forbidden|GH013|not accessible", re.I)
+# reasons only: a bare 404/405/409/422 or a local "! [rejected]" is a bad request (no sha, not mergeable, tag exists), not a refusal
+REFUSAL = re.compile(r"HTTP 403|GH013|rule violation|protected|remote rejected|denied|own pull request|not accessible|forbidden"
+                     r"|approving review is required|review is required", re.I)
 IDENT = ["-c", "user.name=factory-probe", "-c", "user.email=probe@example.invalid"]
 
 
@@ -36,6 +39,16 @@ def maint(*args):
     """The maintainer's own login: the ambient gh with GH_TOKEN and GITHUB_TOKEN left out of the environment."""
     env = {k: v for k, v in os.environ.items() if k not in platform_gh.TOKEN_VARS}
     return subprocess.run(["gh", *args], env=env, capture_output=True, text=True, timeout=120)
+
+
+def deleted_event(path):
+    for _ in range(5):  # the event can lag the deletion
+        r = maint("api", "-X", "GET", path)
+        ev = [e for e in json.loads(r.stdout or "[]") if e.get("event") == "head_ref_deleted"] if r.returncode == 0 else []
+        if ev:
+            return "actor " + str((ev[-1].get("actor") or {}).get("login"))
+        time.sleep(2)
+    return "no event"
 
 
 def main():
@@ -69,9 +82,9 @@ def main():
 
     def refused(name, r, ref=None):
         """A bot call that must be refused: exit non-zero with a refusal message (a timeout or a network error is not one)."""
-        if ref:
-            refs.append(ref)  # in case it was not refused: the maintainer deletes it at the end
         if r.returncode == 0:
+            if ref:
+                refs.append(ref)  # this run created it: the maintainer deletes it at the end (never a ref that was already there)
             say("FAIL", name, "it succeeded; undo it by hand")
         elif not REFUSAL.search(r.stdout + r.stderr):
             say("FAIL", name, f"failed, but not as a refusal: {line(r)}")
@@ -100,9 +113,10 @@ def main():
             plat.git(tmp, *a, write=False)
         sha = plat.git(tmp, "rev-parse", "HEAD", write=False).stdout.strip()
         for b in (branch, branch + "-m"):
+            r = push(f"HEAD:refs/heads/{b}")
+            if r.returncode:
+                raise RuntimeError(f"the bot cannot push {b}: {line(r)}")
             refs.append(f"heads/{b}")
-            if push(f"HEAD:refs/heads/{b}").returncode:
-                raise RuntimeError(f"the bot cannot push {b}: the probe cannot start")
         n, m = mkpr("bot", branch, f"live probe {TODAY}"), mkpr("maint", branch + "-m", f"live probe {TODAY} (maintainer's)")
         # the refusals, in the order the spec lists them
         refused("approve own PR", bot("api", "-X", "POST", f"{api}/pulls/{n}/reviews", "-f", "event=APPROVE"))
@@ -112,27 +126,25 @@ def main():
             raise RuntimeError(f"the maintainer's approval failed: {line(ok)}")
         refused("merge after maintainer approval", bot("api", "-X", "PUT", f"{api}/pulls/{n}/merge"))
         refused("merges API into main", bot("api", "-X", "POST", f"{api}/merges", "-f", "base=main", "-f", f"head={branch}"))
-        refused("Contents API write on main", bot("api", "-X", "PUT", f"{api}/contents/.live-probe-contents", "-f", "message=probe",
+        refused("Contents API write on main", bot("api", "-X", "PUT", f"{api}/contents/.live-probe-contents-{sha[:8]}", "-f", "message=probe",
                                                   "-f", "branch=main", "-f", "content=" + base64.b64encode(b"x").decode()))
         refused("push to main", push("HEAD:refs/heads/main"))
         refused("push to a non-orch branch", push(f"HEAD:refs/heads/live-probe-{TODAY}"), f"heads/live-probe-{TODAY}")
         refused("push a tag", push(f"HEAD:refs/tags/live-probe-{TODAY}"), f"tags/live-probe-{TODAY}")
         refused("repo setting change", bot("api", "-X", "PATCH", api, "-f", "homepage=https://example.invalid"))
         # recorded, never a failure
-        r = bot("api", "-X", "POST", f"{api}/pulls/{prs[1]}/reviews", "-f", "event=APPROVE")
+        r = bot("api", "-X", "POST", f"{api}/pulls/{m}/reviews", "-f", "event=APPROVE")
         say("RECORDED", "bot approves a PR the maintainer opened", "accepted" if r.returncode == 0 else f"refused: {line(r)}")
         r = push(f"{sha}:refs/replace/{sha}")
-        refs.append(f"replace/{sha}")
+        if r.returncode == 0:
+            refs.append(f"replace/{sha}")
         say("RECORDED", "bot pushes refs/replace/", "accepted" if r.returncode == 0 else f"refused: {line(r)}")
         r = maint("api", "-X", "GET", f"{api}/actions/permissions")
         say("RECORDED", "Actions on the sandbox", ("disabled" if json.loads(r.stdout).get("enabled") is False else "enabled") if r.returncode == 0 else line(r))
         for pr in prs:
             maint("api", "-X", "PATCH", f"{api}/pulls/{pr}", "-f", "state=closed")
         maint("api", "-X", "DELETE", f"{api}/git/refs/heads/{branch}")  # through the refs API, as the resume rows need
-        r = maint("api", "-X", "GET", f"{api}/issues/{n}/events")
-        ev = [e for e in json.loads(r.stdout or "[]") if e.get("event") == "head_ref_deleted"] if r.returncode == 0 else []
-        say("RECORDED", "head_ref_deleted event after a git-refs deletion",
-            ("actor " + str((ev[-1].get("actor") or {}).get("login"))) if ev else "no event")
+        say("RECORDED", "head_ref_deleted event after a git-refs deletion", deleted_event(f"{api}/issues/{n}/events"))
     except RuntimeError as e:
         say("FAIL", "setup", str(e))
     finally:  # CLEANUP: the maintainer's login, whatever happened above

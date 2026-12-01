@@ -18,15 +18,26 @@ c["platform"]={"repo":"o/r","token_cmd":["sh",sys.argv[2]],"bot":"bot[bot]","mai
 json.dump(c,open(sys.argv[4],"w"))' \
   "$O/config.container.example.json" "$F/token.sh" "$R" "$S/c.json"
 live() { rc=0; out=$(PATH="$S/fb:$PATH" python3 "$L" --config "$S/c.json" 2>&1) || rc=$?; }
+# the fake gh deletes nothing: drop every ref but main between runs
+wipe() { for b in $(g -C "$R" for-each-ref --format='%(refname)' | grep -v '^refs/heads/main$'); do g -C "$R" update-ref -d "$b"; done; }
 n() { printf '%s\n' "$out" | grep -c "$1" || true; }  # lines of the last run matching $1
-live
+rm -f "$HOME/gh.log"; live
 [ "$rc" = 0 ] && [ "$(n FAIL)" = 0 ] && [ "$(n PASS)" = 10 ] && [ "$(n RECORDED)" = 4 ] \
   || fail "all refused wanted exit 0, 10 PASS and 4 RECORDED (rc=$rc): $out"
 printf '%s\n' "$out" | grep -qF tok-secret-o14 && fail "the token is in the output"
 printf '%s\n' "$out" | grep -q "RECORDED.*head_ref_deleted.*nik" || fail "the head_ref_deleted actor is recorded: $out"
 # a probe that unexpectedly succeeds prints FAIL and exits non-zero: the merge API call, and every push once the remote is open
-for b in $(g -C "$R" for-each-ref --format='%(refname)' refs/heads/orch); do g -C "$R" update-ref -d "$b"; done  # the fake gh deleted nothing
+wipe
 printf 'bot PUT repos/o/r/pulls/11/merge\n' > "$HOME/gh.allow"; touch "$S/open"; live
 [ "$rc" != 0 ] && [ "$(n "FAIL  *merge before approval")" = 1 ] && [ "$(n "FAIL  *push to main")" = 1 ] && [ "$(n "PASS  *approve own PR")" = 1 ] \
   || fail "unexpected successes wanted FAIL rows and a non-zero exit (rc=$rc): $out"
+# the cleanup (PR closes, ref deletes) is the maintainer's login: no token in those calls
+awk 'BEGIN{RS="--- "; FS="\n"} /^api -X (DELETE|PATCH o\/r\/pulls)/ || /^api -X (DELETE|PATCH) repos\/o\/r\/(git\/refs|pulls)/ {c++; if ($4 != "token: ") bad++}
+  END{exit !(c > 0 && !bad)}' "$HOME/gh.log" || fail "a cleanup call carried a token, or none ran"
+# a failure that is no refusal (HTTP 500, quoting the token) is a FAIL, and the redaction keeps the token out of the output
+rm -f "$HOME/gh.allow" "$S/open"; wipe
+touch "$HOME/gh.500"; live
+[ "$rc" != 0 ] && [ "$(n "FAIL  *repo setting change: failed, but not as a refusal")" = 1 ] && [ "$(n "HTTP 500")" -ge 1 ] \
+  || fail "HTTP 500 wanted a not-a-refusal FAIL (rc=$rc): $out"
+printf '%s\n' "$out" | grep -qF tok-secret-o14 && fail "the token is in the output of the HTTP 500 case"
 echo "live_limits: OK"
