@@ -657,6 +657,20 @@ json.dump(c, open(sys.argv[1], "w"))
 PY
 }
 task6() { _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK; task4 "$@"; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN; }
+# mkremote <sandbox>: a local bare repo as the platform remote, its main at the sandbox's HEAD; sets RMT and PLAT (no network, ever)
+mkremote() {
+  RMT="$1-remote.git"; git init -q --bare -b main "$RMT"; git -C "$1" push -q "$RMT" HEAD:refs/heads/main; echo "$RMT" > "$HOME/gh.remote"
+  PLAT='{"repo": "o/r", "token_cmd": ["sh", "'$F'/token.sh"], "bot": "bot[bot]", "maintainers": ["nik"], "remote": "'$RMT'"}'
+}
+
+# plat13 <env_pass name>: $C.4 gets the platform section (and, with a name, that variable in the planner's env_pass)
+plat13() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["platform"]=json.loads(sys.argv[2]); c["runners"]["planner"]["env_pass"]=sys.argv[3:]; json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$PLAT" ${1:+"$1"}; }
+# task13 <dir>: (o13, o14) a task run with --plan 7 through the fake docker, gh and token command; sets rc, out, jr
+task13() {
+  rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP" "$GL" "$LOG"; _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box
+  rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" --plan 7 2>&1) || rc=$?; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN
+  jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
+}
 
 if sect o6 "container runtime: docker prefix, token, kill"; then
 S="$TMP/o6"; mkdir -p "$S"
@@ -1427,19 +1441,10 @@ python3 "$O/../tests/prop.py" && sh "$O/../tests/live_limits.sh" || fail "o12: a
 fi
 if sect o13 "platform adapter: token, gh and git children, refusals, write guard, grep"; then
 S="$TMP/o13"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o13
-PLAT='{"repo": "o/r", "token_cmd": ["sh", "'$F'/token.sh"], "bot": "bot[bot]", "maintainers": ["nik"]}'
-# plat13 <env_pass name>: $C.4 gets the platform section (and, with a name, that variable in the planner's env_pass)
-plat13() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["platform"]=json.loads(sys.argv[2]); c["runners"]["planner"]["env_pass"]=sys.argv[3:]; json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$PLAT" ${1:+"$1"}; }
 cfg13() { cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; }
-# task13 <dir>: a task run with --plan 7 through the fake docker, gh and token command; sets rc, out, jr
-task13() {
-  rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP" "$GL" "$LOG"; _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box
-  rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" --plan 7 2>&1) || rc=$?; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN
-  jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
-}
 rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # green: the token reaches gh's environment alone; gh runs from an empty directory with an empty config dir and --repo
-printf '%s\n' "$TK" > "$HOME/tok.out"; fx "$S/green" 'test -f edited.txt'; cfg13; task13 "$S/green"
+printf '%s\n' "$TK" > "$HOME/tok.out"; fx "$S/green" 'test -f edited.txt'; mkremote "$S/green"; cfg13; task13 "$S/green"
 [ "$rc" = 0 ] && [ -f "$GL" ] || fail "o13: green --plan wanted exit 0 and a gh call (rc=$rc): $out"
 python3 - "$GL" "$TK" <<'PY' || fail "o13: gh records"
 import sys
@@ -1544,6 +1549,66 @@ done
 if grep -rnE "$RE" "$O" --include='*.py' --include='*.sh' --exclude=selftest.sh; then fail "o13: a forbidden platform call is in orchestrator/"; fi
 grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
 rm -f "$HOME/tok.out" "$HOME/gh.log"
+fi
+if sect o14 "platform push and PR: scan, marker, draft, start check, partial failure"; then
+S="$TMP/o14"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o14; printf '%s\n' "$TK" > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
+# a git that logs its argv, so the token can be searched for there
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\nexec %s "$@"\n' "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
+# task14 <dir> [keep]: a --plan run through the fakes; without keep the fake platform starts empty. Sets rc, out, jr
+task14() { [ -n "${2:-}" ] || rm -f "$HOME/gh.prs" "$HOME/gh.failcreate"; rm -f "$HOME/git.log"; task13 "$1"; }
+prs14() { python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; print(len(json.load(open(f))) if os.path.exists(f) else 0)'; }
+body14() { python3 -c 'import json,os; print(json.load(open(os.environ["HOME"]+"/gh.prs"))[0]["body"])' > "$1"; }
+pushed14() { git --git-dir="$RMT" for-each-ref --format='%(refname)' refs/heads/orch; }
+nodisp14() { ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' && ! printf '%s\n' "$jr" | grep -q '"phase": "before"'; }
+# ready: a non-draft PR, the six blocks and the marker; ready.py accepts the posted body; $HOME reads ~; one refspec, no token on argv
+fx "$S/ready" 'test -f edited.txt'; mkremote "$S/ready"; cfg6 "/bin/sh $F/leak.sh bullet" edit.sh "/bin/sh $F/rv.sh clean"; plat13
+base=$(git -C "$S/ready" rev-parse HEAD); task14 "$S/ready"
+[ "$rc" = 0 ] && [ "$(prs14)" = 1 ] && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] || fail "o14: ready wanted exit 0, one PR, the one branch pushed (rc=$rc prs=$(prs14) pushed=$(pushed14)): $out"
+body14 "$S/body.md"; head=$(git -C "$S/ready" rev-parse orch/f/task-1)
+python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert not p["isDraft"] and p["base"]=="main" and p["headRefName"]=="orch/f/task-1", p' || fail "o14: the PR must be open (not a draft) against main"
+[ "$(grep -c '^### ' "$S/body.md")" = 6 ] && grep -qxF "<!-- specter:bot obj=pr task=f/1 head=$head -->" "$S/body.md" || fail "o14: body wants the six blocks and the marker: $(cat "$S/body.md")"
+grep -qF "~/x" "$S/body.md" && ! grep -qF "$HOME" "$S/body.md" || fail "o14: the home path must read ~ in the posted body: $(cat "$S/body.md")"
+(cd "$S/ready" && python3 .specs/kit/scripts/ready.py --range "$base...$head" --pr "$S/body.md" > "$S/rd.out" 2>&1) || fail "o14: ready.py rejects the posted body: $(cat "$S/rd.out")"
+[ "$(git --git-dir="$RMT" rev-parse refs/heads/orch/f/task-1)" = "$head" ] && [ "$(git --git-dir="$RMT" rev-parse refs/heads/main)" = "$base" ] || fail "o14: remote heads"
+! grep -qF "$TK" "$HOME/git.log" && grep -q ' push ' "$HOME/git.log" && ! grep -E ' push .*(--force| \+|--tags)' "$HOME/git.log" || fail "o14: git argv: token, force or tags: $(grep ' push ' "$HOME/git.log")"
+printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && printf '%s\n' "$jr" | grep -qF '"event": "pr_opened"' && printf '%s\n' "$jr" | grep -qF '"call": "git push"' \
+  && printf '%s\n' "$jr" | grep -qF '"call": "pr create"' || fail "o14: journal: $jr"
+! grep -rqF "$TK" "$W" "$LOG" && ! printf '%s\n' "$out" | grep -qF "$TK" || fail "o14: the token leaked"
+# a rerun with the open bot PR: exit 0, no dispatch, no write
+task14 "$S/ready" keep
+[ "$rc" = 0 ] && nodisp14 && ! grep -q 'pr create' "$GL" && [ "$(prs14)" = 1 ] || fail "o14: rerun wanted exit 0, no dispatch, no write (rc=$rc): $out $jr"
+# the same PR by another login, or a marker for another head: unexpected, no dispatch, no write
+for edit in 'p["author"]["login"]="someone"' 'p["body"]=p["body"].replace(p["headRefOid"],"0"*40)'; do
+  python3 -c 'import json,os,sys; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); p=d[0]; exec(sys.argv[1]); json.dump(d,open(f,"w"))' "$edit"
+  task14 "$S/ready" keep
+  [ "$rc" = 1 ] && nodisp14 && ! grep -q 'pr create' "$GL" && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF unexpected || fail "o14: '$edit' wanted exit 1, unexpected, nothing written (rc=$rc): $out $jr"
+done
+# a branch at another sha, no PR: unexpected, no write
+fx "$S/other" 'test -f edited.txt'; mkremote "$S/other"; git -C "$S/other" -c user.name=t -c user.email=t@t commit -q --allow-empty -m other; git -C "$S/other" push -q "$RMT" HEAD:refs/heads/orch/f/task-1
+git -C "$S/other" reset -q --hard HEAD~1; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; sha=$(git --git-dir="$RMT" rev-parse refs/heads/orch/f/task-1); task14 "$S/other"
+[ "$rc" = 1 ] && nodisp14 && ! grep -q 'pr create' "$GL" && [ "$(git --git-dir="$RMT" rev-parse refs/heads/orch/f/task-1)" = "$sha" ] \
+  && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF unexpected || fail "o14: a foreign branch wanted exit 1, unexpected, no write (rc=$rc): $out $jr"
+# base behind the remote's main: exit 2 before any dispatch
+fx "$S/behind" 'test -f edited.txt'; mkremote "$S/behind"; git -C "$S/behind" -c user.name=t -c user.email=t@t commit -q --allow-empty -m ahead; git -C "$S/behind" push -q "$RMT" HEAD:refs/heads/main
+git -C "$S/behind" reset -q --hard HEAD~1; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/behind"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "fetch the sandbox" && nodisp14 || fail "o14: base behind wanted exit 2 'fetch the sandbox' (rc=$rc): $out"
+# not ready, and a report with no Behaviour section: pushed, a draft naming the reason, exit 1
+fx "$S/draft" 'test -f edited.txt'; printf 'import sys\nprint("### Readiness")\nprint("- verdict: not ready (1 failed)")\nsys.exit(1)\n' > "$S/draft/.specs/kit/scripts/ready.py"
+git -C "$S/draft" -c user.name=t -c user.email=t@t commit -qam rd; mkremote "$S/draft"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/draft"
+[ "$rc" = 1 ] && [ "$(prs14)" = 1 ] && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] && python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert p["isDraft"] and "not ready" in p["body"].lower(), p' \
+  && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF "not ready" || fail "o14: not ready wanted a pushed draft naming the reason and exit 1 (rc=$rc): $out"
+fx "$S/nobeh" 'test -f edited.txt'; mkremote "$S/nobeh"; cfg6 edit.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/nobeh"
+[ "$rc" = 1 ] && [ "$(prs14)" = 1 ] && python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert p["isDraft"] and "Behaviour" in p["body"], p' || fail "o14: no Behaviour section wanted a draft (rc=$rc): $out"
+# the diff scan: either token, a key line, the home path, also under `* -diff`: exit 1, nothing pushed, no write, the value not echoed
+for leak in box plat key home hide; do
+  fx "$S/leak-$leak" 'test -f edited.txt'; mkremote "$S/leak-$leak"; cfg6 "/bin/sh $F/leak.sh $leak" edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/leak-$leak"
+  [ "$rc" = 1 ] && [ -z "$(pushed14)" ] && [ "$(prs14)" = 0 ] && ! grep -q ' push ' "$HOME/git.log" && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF tripwire \
+    && ! printf '%s\n%s\n' "$out" "$jr" | grep -qF -e "$TK" -e tok-box || fail "o14: leak '$leak' wanted a tripwire, nothing pushed or posted, no value echoed (rc=$rc pushed=$(pushed14)): $out"
+done
+# a PR create that fails after a good push: exit 1, pushed is journaled, the branch stays
+fx "$S/fail" 'test -f edited.txt'; mkremote "$S/fail"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; rm -f "$HOME/gh.prs"; touch "$HOME/gh.failcreate"; task14 "$S/fail" keep
+[ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && ! printf '%s\n' "$jr" | grep -qF '"event": "pr_opened"' && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] || fail "o14: a failing PR create wanted exit 1, pushed journaled (rc=$rc): $out"
+rm -f "$HOME/gh.failcreate" "$HOME/gh.prs" "$HOME/gh.remote" "$HOME/tok.out" "$HOME/git.log" "$FB/git"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"

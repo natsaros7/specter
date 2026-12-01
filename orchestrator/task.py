@@ -14,6 +14,7 @@ from pathlib import Path
 
 import escalation
 import gatebox
+from platform_gh import PlatformError, Stop
 from stream import num
 from specter_run import (BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
@@ -245,8 +246,9 @@ class TaskRun:
     """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
     base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
 
-    def __init__(self, cfg, sandbox, feature, n, journal):
-        self.cfg, self.sandbox, self.feature, self.n, self.journal = cfg, sandbox, feature, n, journal
+    def __init__(self, cfg, sandbox, feature, n, journal, plat=None):
+        self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
+        self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.work = STATE / "work" / journal.path.stem
         self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the Foreman's own files, never mounted
         self.outbox, self.inputs = self.work / "outbox", self.work / "inputs"  # outbox/<dispatch>: the agent's one writable report dir; inputs: read-only for the reviewer
@@ -724,10 +726,12 @@ class TaskRun:
         pr.write_text(text)
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
         if not behaviour:
-            raise Halt(1, "the generator's report has no ### Behaviour section (pr.md written, nothing pushed)", kind="decision")
-        if rd.returncode:
+            self.stop = Halt(1, "the generator's report has no ### Behaviour section (pr.md written, nothing pushed)", kind="decision")
+        elif rd.returncode:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)
-            raise Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision")
+            self.stop = Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision")
+        if self.stop and (not self.plat or rd.returncode > 1):  # platform mode posts a draft for not ready; anything else, and offline, stops before a push
+            raise self.stop
 
     def check_remote(self):
         """<sandbox>.git must be absent or the bare repo this orchestrator made (marker in `description`), and never a remote of the sandbox."""
@@ -744,9 +748,59 @@ class TaskRun:
             raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path", kind="decision")
         return remote
 
+    def in_review(self):
+        """Platform start check, before any dispatch: True when an open bot PR for this task already carries the marker for the branch's
+        head (nothing to do); None when there is no branch and no PR; anything else is a state nothing here explains: escalate.
+        shortcut: task 9's reconciler replaces this (journal, merged, closed, interrupted rows); upgrade with task 9."""
+        sha = self.plat.remote_sha(f"refs/heads/{self.branch}")
+        prs = self.plat.gh("pr", "list", "--head", self.branch, "--state", "all", "--json", "number,state,isDraft,author,headRefOid,body", write=False)
+        if prs.returncode:
+            raise Halt(1, f"gh pr list failed: exit {prs.returncode}", kind="infra")
+        prs = json.loads(prs.stdout)
+        if not sha and not prs:
+            return None
+        bot = self.cfg["platform"]["bot"].removeprefix("app/").removesuffix("[bot]")
+        mark = f"<!-- specter:bot obj=pr task={self.feature}/{self.n} head={sha} -->"
+        if sha and len(prs) == 1 and prs[0]["state"] == "OPEN" and prs[0]["headRefOid"] == sha \
+                and prs[0]["author"]["login"].removeprefix("app/").removesuffix("[bot]") == bot and mark in prs[0]["body"].splitlines():
+            return True
+        raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")
+
+    def tripwire(self):
+        """Nothing leaves in the pushed diff that must not: --text so a `* -diff` line cannot hide a file, no filters."""
+        from scan import leak
+        diff = self.git("diff", "--text", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}", errors="replace")
+        what = leak(diff, {"the box token": os.environ.get(BOX_TOKEN), "the platform token": self.plat.token(), "the home path": os.environ.get("HOME")})
+        if what:
+            raise Halt(1, f"the diff holds {what}: nothing was pushed", kind="tripwire")
+
+    def push_platform(self):
+        """The branch to the platform remote, then the PR from the screened pr.md plus the marker (a draft when not ready)."""
+        self.verify("before push")
+        self.tripwire()
+        r = _git(self.sandbox, "branch", self.branch, self.head)
+        if r.returncode:
+            raise Halt(1, f"git branch failed: {r.stderr.strip()}", kind="infra")
+        try:
+            self.plat.push(self.sandbox, self.branch)
+        except PlatformError as e:
+            raise Halt(1, str(e), kind="infra")
+        self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head)
+        body, _ = pr_text((f"**Not ready:** {self.stop.reason}\n\n" if self.stop else "") + (self.runs / "pr.md").read_text())
+        file = self.runs / "pr-body.md"
+        file.write_text(body + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n")
+        # shortcut: the PR base and the remote tip checked at start are both `main`; upgrade when a sandbox's default branch differs
+        r = self.plat.gh("pr", "create", "--head", self.branch, "--base", "main", "--title", f"orch: {self.feature} task {self.n}", "--body-file", str(file),
+                         *(["--draft"] if self.stop else []))
+        if r.returncode:
+            raise Halt(1, f"gh pr create failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
+        self.journal.write("pr_opened", branch=self.branch, draft=bool(self.stop), url=r.stdout.strip())
+
     def push(self):
         """Branch orch/<feature>/task-<n> into <sandbox>.git, a local bare remote made here if absent. Only that ref goes."""
-        branch, remote = f"orch/{self.feature}/task-{self.n}", self.check_remote()
+        if self.plat:
+            return self.push_platform()
+        branch, remote = self.branch, self.check_remote()
         self.verify("before push")
         if not remote.exists():
             r = _git(self.sandbox.parent, "init", "--bare", "-q", str(remote))
@@ -814,7 +868,8 @@ def pr_text(text):
     out = screen(text)
     if out is None:
         raise Halt(1, NOSCAN, kind="decision")
-    return out
+    from scan import tilde
+    return tilde(out[0], os.environ.get("HOME", "")), out[1]  # after the screen: the posted text never names the operator's home
 
 
 def parse_review(text):
@@ -866,7 +921,7 @@ def _keep(run):
         pass
 
 
-def run_task(cfg, repo, feature, n, sandbox, journal):
+def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
     """Run one task through gates, review and PR text to a pushed branch (exit 0), or stop (3) or escalate (1). repo is the
     invocation's cwd, unused. Exits 2 on bad input before anything is created."""
     def bad(msg):
@@ -882,13 +937,25 @@ def run_task(cfg, repo, feature, n, sandbox, journal):
         return 1
     if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
         return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
-    run = TaskRun(cfg, sandbox, feature, n, journal)
+    if plat:
+        try:
+            tip = plat.remote_sha("refs/heads/main")
+        except PlatformError as e:
+            return bad(str(e))
+        if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():
+            return bad(f"the sandbox's HEAD is not the platform's main ({tip}): fetch the sandbox")
+    run = TaskRun(cfg, sandbox, feature, n, journal, plat)
     try:
+        if plat and run.in_review():
+            print(f"{run.branch} is in review: an open PR carries its marker; nothing to do")
+            return 0
         run.to_green()
         run.pr()
         run.push()
+        if run.stop:
+            raise run.stop
     except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
-        h = e if isinstance(e, Halt) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
+        h = e if isinstance(e, Halt) else Halt(3, str(e)) if isinstance(e, Stop) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
         if h.code == 3:
             journal.write("stopped", reason=h.reason, round=run.round)
             _keep(run)

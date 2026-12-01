@@ -25,4 +25,23 @@ if [ "$1 $2" = "issue view" ]; then
   [ ! -f "$HOME/gh.labels" ] || while read -r l; do printf '%s{"name":"%s"}' "$sep" "$l"; sep=,; done < "$HOME/gh.labels"
   echo ']}'
 fi
+case "$1 $2" in "pr list"|"pr create") python3 - "$@" <<'PY'; exit $?;; esac
+# $HOME/gh.prs: the PRs created so far (JSON); $HOME/gh.remote: the bare remote the head shas come from; $HOME/gh.failcreate: pr create fails
+import json, os, subprocess, sys
+a, home = sys.argv[1:], os.environ["HOME"]
+db = home + "/gh.prs"
+prs = json.load(open(db)) if os.path.exists(db) else []
+opt = lambda n: a[a.index(n) + 1] if n in a else None
+if a[:2] == ["pr", "list"]:
+    print(json.dumps([p for p in prs if p["headRefName"] == opt("--head")]))
+elif os.path.exists(home + "/gh.failcreate"):
+    sys.exit("gh: pr create failed")
+else:
+    sha = subprocess.run(["git", "--git-dir=" + open(home + "/gh.remote").read().strip(), "rev-parse", "refs/heads/" + opt("--head")],
+                         capture_output=True, text=True).stdout.strip()
+    prs.append({"number": len(prs) + 1, "state": "OPEN", "isDraft": "--draft" in a, "author": {"login": "bot[bot]"}, "headRefName": opt("--head"),
+                "headRefOid": sha, "title": opt("--title"), "base": opt("--base"), "body": open(opt("--body-file")).read()})
+    json.dump(prs, open(db, "w"))
+    print("https://github.com/o/r/pull/%d" % len(prs))
+PY
 exit 0

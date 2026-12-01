@@ -212,6 +212,19 @@ platform `git` call resets credential helpers before the bot's own, which answer
 startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges, closes a PR, deletes a branch or
 removes `specter:escalated` (G6 greps for it).
 
+### Push and PR (task 7)
+
+With `--plan` the sandbox's HEAD must be the remote's `main` tip (else exit 2, "fetch the sandbox"). Before any dispatch the task
+looks up `orch/<feature>/task-<n>` and its PRs: an open bot PR whose head and marker (`<!-- specter:bot obj=pr task=<feature>/<n>
+head=<sha> -->`) match exits 0 with no write; any other branch or PR escalates `unexpected`, no write. After the gates and review, and
+before the push, the orchestrator scans `git diff --text --no-ext-diff --no-textconv <base>..<head>` (so a `* -diff` line hides
+nothing) and escalates as a `tripwire`, pushing nothing, when it holds the box token's value, the platform token's value, a
+`-----BEGIN ... PRIVATE KEY-----` line or `$HOME` (exact values and one key shape: an encoded or split secret passes). Then one refspec
+is pushed, never forced, from an orchestrator-owned bare clone to the explicit remote URL, the token only in the child's environment.
+`ready` opens a PR whose body is the screened `pr.md` plus the marker; `not ready` (or no Behaviour section) pushes and opens a draft
+whose body starts with the reason, then escalates as before. Every posted body reads `$HOME` as `~`. A PR create that fails after a good
+push exits 1 with `pushed` in the journal.
+
 ## Threat model (host runtime)
 
 Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary

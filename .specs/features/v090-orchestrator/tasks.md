@@ -73,7 +73,7 @@ makes bot calls only, no agent runs.
     ~/.specter-run/config.r2.json` exits 0 with every expected row `refused` and the others `recorded`.
   - Merged by: controller (test script); the maintainer applies the rulesets, runs it and dates the Guardrails row.
   - Done 2026-12-01: 10 refused, 4 recorded, exit 0; `docs/evals/2026-12-01-factory-limits.md` (Actions disabled after it).
-- [ ] 7 Push and PR: with `--plan`, the base must equal the remote's main tip (else exit 2, "fetch the sandbox");
+- [x] 7 Push and PR: with `--plan`, the base must equal the remote's main tip (else exit 2, "fetch the sandbox");
   before the push, the task escalates (tripwire, no write) when `git diff --text --no-ext-diff --no-textconv
   <base>..<head>` holds the box token's value,
   the platform token's value, a `-----BEGIN .*PRIVATE KEY-----` line or the `$HOME` path; `push` sends the one refspec

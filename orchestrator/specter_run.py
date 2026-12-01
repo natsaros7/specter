@@ -434,7 +434,7 @@ def main(argv=None):
         if rc is not None:
             return rc
     try:
-        return run_task(cfg, Path.cwd(), args.feature, args.n, args.sandbox.resolve(), journal)
+        return run_task(cfg, Path.cwd(), args.feature, args.n, args.sandbox.resolve(), journal, plat)
     finally:
         if plat:
             plat.close()
