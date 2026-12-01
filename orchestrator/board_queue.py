@@ -80,7 +80,7 @@ def refresh(state, write_file):
     owner, project = cfg
     cmd = ["gh", "project", "item-list", str(project), "--owner", owner, "--format", "json", "--limit", str(MAX_ITEMS)]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)  # noqa: env - the user's own gh login
         raw = json.loads(r.stdout) if r.returncode == 0 else None
     except (OSError, subprocess.TimeoutExpired, ValueError, RecursionError) as e:
         r, raw = None, None

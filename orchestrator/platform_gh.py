@@ -98,7 +98,7 @@ class Platform:
 
     def _go(self, write, label, argv, cwd, env, **kw):
         if write:
-            self.check()
+            self.check()  # guard: ORCH_SELFTEST_ONLY=o13
             self.journal.write("platform", phase="before", call=label, repo=self.repo)
         rc = "error"
         try:
@@ -121,7 +121,7 @@ class Platform:
         route = path.split("?")[0]
         if method not in ("GET", "POST", "PATCH") or not re.fullmatch(r"issues(/\d+/comments|/comments/\d+)?|labels", route) \
                 or method == "PATCH" and not route.startswith("issues/comments/"):
-            raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")
+            raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")  # guard: ORCH_SELFTEST_ONLY=o16 O16_CASE=a
         full = f"repos/{self.repo}/{path}"
         return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())
 
@@ -206,6 +206,10 @@ class Platform:
         r = self.git(self.owned(), "push", "-q", "--no-follow-tags", self.url, f"{ref}:{ref}")
         if r.returncode:
             raise PlatformError(f"git push failed: {r.stderr.strip()[-300:]}")
+
+    def prs(self, branch):
+        """Every PR (any state) whose head is branch: a read, so no STOP check and no journal line."""
+        return self.gh("pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isDraft,author,headRefOid,body", write=False)
 
     def stopped(self):
         r = self.gh("issue", "view", str(self.issue), "--json", "labels", write=False)

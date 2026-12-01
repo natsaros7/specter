@@ -16,7 +16,8 @@ while read -r lref lsha _; do
     exit 1
   fi
 done
-unset SELFTEST_ONLY ORCH_SELFTEST_ONLY BASE_VERSION  # an inherited filter would make G3 or G6 a partial run, an inherited base would move the upgrade checks
+# an inherited filter or guard list would make G3 or G6 a partial run, an inherited base would move the upgrade checks
+unset SELFTEST_ONLY ORCH_SELFTEST_ONLY BASE_VERSION GUARDS
 if [ -n "$(git status --porcelain --untracked-files=normal)" ]; then
   echo "pre-push: uncommitted or untracked changes; the gates would test files you are not pushing. Commit or stash, or skip on purpose with SPECTER_SKIP_GATES=1" >&2
   exit 1

@@ -383,6 +383,8 @@ class TaskRun:
         self.dispatches += 1
         try:
             res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
+        except (Halt, Stop):
+            raise
         except Exception as e:  # dispatch_failed is already journaled by run_role
             raise Halt(1, f"dispatch failed ({role}): {e}", kind="infra")
         self.usage(role, logs)
@@ -632,7 +634,7 @@ class TaskRun:
         self.tier_text = t.stdout.strip()
         want, have = (data or {}).get("reviewer"), FAMILY_TIER.get(self.cfg["runners"]["reviewer"]["model"].split("-")[1])
         # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
-        if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):
+        if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):  # guard: ORCH_SELFTEST_ONLY=o5
             raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.reviewer.model", kind="decision")
 
     def screened(self, name):
@@ -764,7 +766,7 @@ class TaskRun:
         head (nothing to do); None when there is no branch and no PR; anything else is a state nothing here explains: escalate.
         shortcut: task 9's reconciler replaces this (journal, merged, closed, interrupted rows); upgrade with task 9."""
         sha = self.plat.remote_sha(f"refs/heads/{self.branch}")
-        prs = self.plat.gh("pr", "list", "--head", self.branch, "--state", "all", "--json", "number,state,isDraft,author,headRefOid,body", write=False)
+        prs = self.plat.prs(self.branch)
         if prs.returncode:
             raise Halt(1, f"gh pr list failed: exit {prs.returncode}", kind="infra")
         prs = json.loads(prs.stdout)
@@ -774,7 +776,7 @@ class TaskRun:
         if sha and len(prs) == 1 and prs[0]["state"] == "OPEN" and prs[0]["headRefOid"] == sha \
                 and prs[0]["author"].get("is_bot") and prs[0]["author"]["login"].removeprefix("app/") == self.cfg["platform"]["bot"].removesuffix("[bot]") and mark in prs[0]["body"].splitlines():
             return True
-        raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")
+        raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")  # guard: ORCH_SELFTEST_ONLY=o14
 
     def tripwire(self):
         """Nothing leaves in the pushed commits that must not: every commit's patch, not the net diff (a secret removed in a later round
@@ -785,7 +787,7 @@ class TaskRun:
         for role, r in self.cfg["runners"].items():  # whatever a runner is handed is a secret too
             values.update({f"{role}'s {k}": os.environ.get(k) for k in r.get("env_pass", [])})
         what = leak(diff, values)
-        if what:
+        if what:  # guard: ORCH_SELFTEST_ONLY=o14
             raise Halt(1, f"the diff holds {what}: nothing was pushed", kind="tripwire")
 
     def push_platform(self):
@@ -872,7 +874,7 @@ class TaskRun:
             self.plan_row(f"escalated ({category})")
         except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
             raise
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
             self.journal.write("escalation_post_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
 
     def soft_row(self, state):
@@ -1006,7 +1008,7 @@ def _cleanup(sandbox, work):
 def _keep(run):
     try:
         run.keep()
-    except Exception:  # the evidence copy must never change the outcome or hide its record
+    except Exception:  # noqa: BLE001 - the evidence copy must never change the outcome or hide its record
         pass
 
 
@@ -1062,7 +1064,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
             raise run.stop
         if plat:
             run.finish()
-    except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
+    except Exception as e:  # noqa: BLE001 - Halt and Stop are mapped by type below; anything else escalates with evidence
         h = e if isinstance(e, Halt) else Halt(3, str(e)) if isinstance(e, Stop) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
         if h.code == 3:
             return _stopped(run, journal, sandbox, h.reason)
@@ -1086,7 +1088,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         try:
             import board  # the journal's own render ran before escalation.md existed
             board.write(journal.root)
-        except Exception:  # the board must never change the exit
+        except Exception:  # noqa: BLE001 - the board must never change the exit
             pass
         print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
         return 1

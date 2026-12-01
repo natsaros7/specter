@@ -108,7 +108,9 @@ blocks any script but the page's own. `board --demo` writes `board-demo.html` fr
 without a real run; it reads no state and writes nothing else. `board.py` writes the page, `board_model.py` turns journals
 into runs and steps, `board_view.py` renders them.
 
-Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
+Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section. Its section `lint` runs
+`srclint.py` (a broad except keeps `Stop` and `Halt`, no child env from `os.environ`, `write=False` only in platform_gh's read
+helpers), and it ends with a sweep of every recorded argv, run output and journal for the fake secret values (#251).
 
 ## Headless `claude` CLI (probed 2026-11-29, claude 2.1.332)
 

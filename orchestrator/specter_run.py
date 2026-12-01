@@ -141,7 +141,7 @@ class Journal:
         try:
             import board
             board.write(self.root)
-        except Exception:  # the board must never fail a run
+        except Exception:  # noqa: BLE001 - the board must never fail a run
             pass
 
 
@@ -272,7 +272,8 @@ def _git(repo, *args, adm=None, errors=None):
     """git in repo; with adm (a worktree's admin dir) the git dir is explicit, so a rewritten `.git` file is never followed.
     errors: how undecodable output bytes are decoded (None: strict)."""
     where = [f"--git-dir={adm}", f"--work-tree={repo}"] if adm else []
-    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, errors=errors, env={**os.environ, **NOCONF},
+    env = {**{k: os.environ[k] for k in ENV_ALLOW if k in os.environ}, **NOCONF}  # allow-listed: a hook's GIT_DIR must not redirect it
+    return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, errors=errors, env=env,
                           timeout=600)  # a planted FIFO (.gitignore) blocks git; the timeout escalates instead of hanging
 
 
@@ -300,7 +301,8 @@ def _lint(repo):
         script = base / ".specs/kit/scripts/spec_lint.py"
         if not script.is_file():
             return ["spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
-        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True)
+        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}  # the repo's own spec_lint never sees the box token
+        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True, env=env)
         lines = [l.strip() for l in (r.stdout + r.stderr).splitlines() if l.strip()]
         fl = [l for l in lines if "FAIL" in l] or lines[-1:]  # a crash has no FAIL line: name its last line
         return [f"spec_lint exit {r.returncode}: " + " | ".join(fl)] if r.returncode else []
