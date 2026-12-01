@@ -91,7 +91,7 @@ makes bot calls only, no agent runs.
     escalates with no write; a failing PR create after a good push exits 1 with `pushed` in the journal; the token is
     in no `git` argv; base behind the remote exits 2. No live check: G6 proves it, and task 10 makes the first real PR.
   - Merged by: controller (orchestrator code).
-- [ ] 8 Escalations, follow-ups and the plan comment, every body through `task.pr_text` with `$HOME` read as `~` (O12):
+- [x] 8 Escalations, follow-ups and the plan comment, every body through `task.pr_text` with `$HOME` read as `~` (O12):
   an escalation labels the draft PR `specter:escalated` and comments, or, with no PR, opens a bot issue so labelled;
   the body holds What happened, Do this, Evidence and each fix round's first gate error lines, under 65,536
   characters, never the Paths section; `advisories.md` becomes one `specter:follow-up` issue per PR, linked by a PR

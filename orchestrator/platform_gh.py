@@ -60,6 +60,7 @@ class Platform:
             raise PlatformError("--plan needs a platform section in the config")
         pl = cfg["platform"]
         self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
+        self.bot = pl["bot"].removesuffix("[bot]")
         m = re.match(r"https?://[^/]+", pl.get("remote") or "")
         self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
         self.url = pl.get("remote") or f"{self.host}/{self.repo}.git"  # every push and lookup names it: no remote of any checkout is trusted
@@ -110,9 +111,67 @@ class Platform:
 
     def gh(self, *args, write=True):
         """gh with --repo, from an empty directory. write (the default, so it fails closed): STOP file and label checked, journaled
-        before and after; reads pass write=False.
-        shortcut: appends --repo, which `gh api` does not take (it carries the repo in its path); upgrade when a task needs `gh api`."""
+        before and after; reads pass write=False. Not for `gh api`, which takes no --repo: use api()."""
         return self._go(write, " ".join(args[:2]), ["gh", *args, "--repo", self.repo], self.dir / "cwd", self._env())
+
+    def api(self, method, path, *fields, write=True):
+        """gh api METHOD repos/<repo>/<path>: the repo is pinned here and only the routes this code uses are open: GET, POST and PATCH
+        on issue lists, issue comments and the label list. No DELETE or PUT, no PATCH of an issue itself (its body is never edited),
+        and an encoded `..` matches no route. Task 5's source grep cannot see a method held in a variable, so this is the guard."""
+        route = path.split("?")[0]
+        if method not in ("GET", "POST", "PATCH") or not re.fullmatch(r"issues(/\d+/comments|/comments/\d+)?|labels", route) \
+                or method == "PATCH" and not route.startswith("issues/comments/"):
+            raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")
+        full = f"repos/{self.repo}/{path}"
+        return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())
+
+    def _list(self, path):
+        """Every page of a list endpoint (never the search API, which lags behind writes)."""
+        r = self.api("GET", path, "--paginate", "--slurp", write=False)
+        try:
+            if r.returncode:
+                raise ValueError
+            return [x for page in json.loads(r.stdout) for x in page]
+        except (ValueError, TypeError):
+            raise PlatformError(f"gh api GET {path.split('?')[0]} failed (exit {r.returncode})")
+
+    def _find(self, items, obj, key):
+        """The bot's own item whose body holds the marker line for obj and key, of any kind (v100 names the kinds later)."""
+        pat = re.compile(rf"^<!-- specter:\w+ obj={re.escape(obj)} {re.escape(key)} -->$", re.M)
+        mine = lambda u: u.get("type") == "Bot" and u["login"].removesuffix("[bot]") == self.bot  # a human named like the bot is not it
+        return next((i for i in items if mine(i["user"]) and pat.search(i.get("body") or "")), None)
+
+    def _body(self, text, obj, key):
+        f = self.dir / "body.md"
+        f.write_text(f"{text}\n\n<!-- specter:bot obj={obj} {key} -->\n")  # after the caller's screen, which withholds HTML comments
+        return f
+
+    def _ok(self, r, what):
+        if r.returncode:
+            raise PlatformError(f"{what} failed (exit {r.returncode}): {r.stderr.strip()[-200:]}")
+        return r.stdout.strip()
+
+    def find_comment(self, number, obj, key):
+        return self._find(self._list(f"issues/{number}/comments?per_page=100"), obj, key)
+
+    def post_comment(self, number, obj, key, text, found=None):
+        """A new comment, or `found`'s body replaced in place."""
+        f = ["-F", f"body=@{self._body(text, obj, key)}"]
+        self._ok(self.api("PATCH", f"issues/comments/{found['id']}", *f) if found else self.api("POST", f"issues/{number}/comments", *f), "comment")
+
+    def find_issue(self, label, obj, key):
+        return self._find(self._list(f"issues?state=all&labels={label}&per_page=100"), obj, key)
+
+    def create_issue(self, title, text, label, obj, key):
+        """The new issue's URL."""
+        return self._ok(self.gh("issue", "create", "--title", title, "--body-file", str(self._body(text, obj, key)), "--label", label), "issue create")
+
+    def add_label(self, number, label):
+        self._ok(self.gh("issue", "edit", str(number), "--add-label", label), "label")
+
+    def missing_labels(self, names):
+        have = {l["name"] for l in self._list("labels?per_page=100")}
+        return [n for n in names if n not in have]
 
     def git(self, repo, *args, write=True, **kw):
         """git in repo, every inherited credential helper reset, then the bot's own for the platform host only. repo must be an

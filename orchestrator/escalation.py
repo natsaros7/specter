@@ -142,6 +142,16 @@ def safe_brief(feature, n, reason, kind, *rest, report=""):
                           f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])
 
 
+def post_text(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, outputs, report=""):
+    """The brief as the platform gets it: no Paths section (local paths stay local), plus each gate run's first error lines."""
+    text = safe_brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, [], report=report)
+    rows = []
+    for i, p in enumerate(outputs):
+        errs = [l for l in evidence(evidence_text(p)) if ERROR_LINE.search(l) and not l.startswith("GATE FAILED")][:3]
+        rows += [f"Round {i}", "", _fence("\n".join(errs)), ""] if errs else []
+    return text + ("\n## First gate errors by round\n\n" + "\n".join(rows) if rows else "")
+
+
 def evidence_file(kind, outputs, reports):
     """Where a kind's evidence lives: the last gate output, or the preflight output; None when it has none."""
     return {"gate": outputs[-1] if outputs else None, "preflight": reports / "preflight.out"}.get(KINDS.get(kind, (0, 0, None))[2])

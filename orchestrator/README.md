@@ -226,6 +226,19 @@ is pushed, never forced, from an orchestrator-owned bare clone to the explicit r
 whose body starts with the reason, then escalates as before. Every posted body reads `$HOME` as `~`. A PR create that fails after a good
 push exits 1 with `pushed` in the journal.
 
+### Escalations, follow-ups and the plan comment (task 8)
+
+Every body posted (PR, escalation, follow-up, plan comment) goes through `task.pr_text`, then reads `$HOME` as `~`, is cut under 65,000
+characters, and only then gets its marker line `<!-- specter:bot obj=<obj> <key> -->` (the kind is `bot` until v100 names the kinds; a
+lookup matches any kind, on the bot's own items). Finds use list endpoints, never search, so a rerun never posts twice; `Platform.api`
+pins `repos/<repo>/` and opens only GET, POST and PATCH on issue lists, issue comments and the label list (no DELETE, PUT or PATCH of an issue). Before any dispatch the labels `specter:escalated`, `specter:follow-up` and `specter:stop` must exist, else exit 2
+with the `gh label create` lines. The plan comment (one per feature on the `--plan` issue, `obj=plan task=<feature>`, a row per task) is
+the claim: written before the first dispatch, edited in place at the PR, at an escalation and at the end; the issue's body is never edited.
+`advisories.md` becomes one `specter:follow-up` issue per PR (`obj=follow-up task=<feature>/<n> head=<sha>`), linked by a PR comment. An
+escalation labels the draft PR `specter:escalated` and comments there (What happened, Do this, Evidence, each gate run's first error lines,
+never Paths), or, with no PR, opens a bot issue so labelled (`obj=escalation task=<feature>/<n> run=<run id>`). An escalation before the
+claim (a start check, `unexpected`) writes nothing; task 9 replaces that. If posting fails the exit stays 1 and `escalation.md` stands.
+
 ## Threat model (host runtime)
 
 Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary

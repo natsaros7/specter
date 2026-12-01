@@ -6,7 +6,9 @@
   echo "env: $(env | cut -d= -f1 | sort | tr '\n' ' ')"; } >> "$HOME/gh.log"
 # `gh api -X METHOD PATH` (task 6): the bot (GH_TOKEN set) is refused all but its own PR and the installation list, unless the
 # exact "bot METHOD PATH" line is in $HOME/gh.allow (a probe that must then print FAIL); the maintainer (no token) is let through.
-if [ "$1" = api ]; then
+# the bot's issue, comment and label calls (task 8) are the file-backed store below
+case "$1 ${GH_TOKEN:+bot} $4" in "api bot repos/o/r/issues"*|"api bot repos/o/r/labels"*) api_store=1;; esac
+if [ "$1" = api ] && [ -z "${api_store:-}" ]; then
   who=maint; [ -z "${GH_TOKEN:-}" ] || who=bot
   case "$who $3 $4" in
     "bot GET installation/repositories") echo '{"total_count":1,"repositories":[{"full_name":"o/r"}]}';;
@@ -25,14 +27,55 @@ if [ "$1 $2" = "issue view" ]; then
   [ ! -f "$HOME/gh.labels" ] || while read -r l; do printf '%s{"name":"%s"}' "$sep" "$l"; sep=,; done < "$HOME/gh.labels"
   echo ']}'
 fi
-case "$1 $2" in "pr list"|"pr create") python3 - "$@" <<'PY'; exit $?;; esac
+case "$1 $2" in "pr list"|"pr create"|"issue create"|"issue edit"|"api -X") python3 - "$@" <<'PY'; exit $?;; esac
 # $HOME/gh.prs: the PRs created so far (JSON); $HOME/gh.remote: the bare remote the head shas come from; $HOME/gh.failcreate: pr create fails
-import json, os, subprocess, sys
+# $HOME/gh.issues, gh.comments: issues (numbers from 100) and issue or PR comments; $HOME/gh.nolabels: the repo's only labels, one per line
+import json, os, re, subprocess, sys
 a, home = sys.argv[1:], os.environ["HOME"]
 db = home + "/gh.prs"
 prs = json.load(open(db)) if os.path.exists(db) else []
 opt = lambda n: a[a.index(n) + 1] if n in a else None
-if a[:2] == ["pr", "list"]:
+load = lambda n: json.load(open(home + "/gh." + n)) if os.path.exists(home + "/gh." + n) else []
+save = lambda n, v: json.dump(v, open(home + "/gh." + n, "w"))
+BOT = {"login": "factory[bot]", "type": "Bot"}
+if a[0] == "api":
+    method, path = a[2], a[3].split("?")[0]
+    body = lambda: open(next(v for v in a if v.startswith("body=@"))[6:]).read()
+    issues, comments = load("issues"), load("comments")
+    page = lambda rows: print(json.dumps([rows] if "--slurp" in a else rows))
+    m = re.fullmatch(r"repos/o/r/issues/(\d+)/comments", path)
+    if path == "repos/o/r/labels":
+        names = open(home + "/gh.nolabels").read().split() if os.path.exists(home + "/gh.nolabels") else ["specter:escalated", "specter:follow-up", "specter:stop"]
+        page([{"name": n} for n in names])
+    elif path == "repos/o/r/issues":
+        page(issues)
+    elif m and method == "GET":
+        page([c for c in comments if c["issue"] == int(m[1])])
+    elif m and method == "POST":
+        comments.append({"id": len(comments) + 1, "issue": int(m[1]), "body": body(), "user": BOT})
+        save("comments", comments)
+        print(json.dumps(comments[-1]))
+    elif method == "PATCH" and os.path.exists(home + "/gh.failpatch"):
+        sys.exit("gh: HTTP 500 server error")
+    elif method == "PATCH" and re.fullmatch(r"repos/o/r/issues/comments/\d+", path):
+        c = next(c for c in comments if c["id"] == int(path.rsplit("/", 1)[1]))
+        c["body"] = body()
+        save("comments", comments)
+        print(json.dumps(c))
+    else:
+        sys.exit("gh: Resource not accessible by integration (HTTP 403)")
+elif a[:2] == ["issue", "create"]:
+    issues = load("issues")
+    issues.append({"number": 100 + len(issues), "title": opt("--title"), "body": open(opt("--body-file")).read(), "labels": [{"name": opt("--label")}], "user": BOT,
+                   "html_url": "https://github.com/o/r/issues/%d" % (100 + len(issues))})
+    save("issues", issues)
+    print(issues[-1]["html_url"])
+elif a[:2] == ["issue", "edit"]:
+    for p in prs:
+        if p["number"] == int(a[2]):
+            p.setdefault("labels", []).append({"name": opt("--add-label")})
+    json.dump(prs, open(db, "w"))
+elif a[:2] == ["pr", "list"]:
     print(json.dumps([p for p in prs if p["headRefName"] == opt("--head")]))
 elif os.path.exists(home + "/gh.failcreate"):
     sys.exit("gh: pr create failed")
