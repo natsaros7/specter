@@ -8,6 +8,7 @@ export TZ=UTC LC_ALL=C  # same result on any locale or time zone (sort order of 
 # shortcut: evidence windows read the real clock (tiers.py has no test clock, by design); a run that straddles midnight UTC could move a day-granular window, add a clock override only if it ever flakes
 # shortcut: ~8800 process launches per run (7243 git), mostly inside tiers.py/ready.py; slow on hosts that scan every exec — run --docker; copy prebuilt fixtures if a host run is ever required
 fail() { echo "FAIL: $*"; exit 1; }
+VT='| Severity | Location | Evidence | Trigger | Consequence | Fix |\n|---|---|---|---|---|---|\n'  # the Review block's verdict table header (REQ-V060-13)
 gitq() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@" >/dev/null; }
 UQ=0  # fixture content counter: unique per call, no clock; tiers_guardrails.sh and tiers_evidence.sh share it
 t_id=; t_at=$(date +%s)

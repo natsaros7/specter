@@ -99,6 +99,7 @@ body() {
   gb=$(python3 .specs/kit/scripts/gates.py 2>&1) || die "gates.py failed: $gb"
   printf '%s\n\n### Review\n- implementer: %s\n- reviewer: %s (%s)\n- rules: %s\n- rounds: 1\n- complexity: %s\n' \
     "$gb" "$IMPL" "$REV" "$LVL" "$(g merge-base "$1" HEAD | cut -c1-7)" "$CX"
+  printf '| Severity | Location | Evidence | Trigger | Consequence | Fix |\n|---|---|---|---|---|---|\n'
 }
 
 # ready <base ref> <pr file>: the job's check, as the workflow runs it
