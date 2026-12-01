@@ -792,11 +792,11 @@ class TaskRun:
         try:
             # a refused push earlier left this branch local: it is reset to this head, but one the remote holds is never forced
             if r.returncode and self.plat.remote_sha(f"refs/heads/{self.branch}") is not None:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=q
-                raise Halt(1, f"git branch failed: {r.stderr.strip()}", kind="infra")
+                raise Halt(1, f"git branch {self.branch} failed: {r.stderr.strip()}", kind="infra")
             if r.returncode:
                 r = _git(self.sandbox, "branch", "-f", self.branch, self.head)
             if r.returncode:
-                raise Halt(1, f"git branch failed: {r.stderr.strip()}", kind="infra")
+                raise Halt(1, f"git branch {self.branch} failed: {r.stderr.strip()}", kind="infra")
             self.plat.push(self.sandbox, self.branch)
         except PlatformError as e:
             raise Halt(1, str(e), kind="infra")
@@ -876,6 +876,8 @@ class TaskRun:
             raise
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
             self.journal.write("escalation_post_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+            # GitHub must not keep saying "claimed": a second, soft write; it may fail too, escalation.md and the journal stand. A Stop passes through.
+            self.soft_row(f"escalated (post failed: {escalation.ends(str(e), 80)}), rerun posts it")
 
     def publish(self, run_id, body, category):
         """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""
@@ -1120,7 +1122,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
             return _stopped(run, journal, sandbox, h.reason)
         run.work.mkdir(parents=True, exist_ok=True)
         src = escalation.evidence_file(h.kind, run.outputs, run.reports)
-        category, do = escalation.action(h.kind, escalation.evidence_text(src))
+        category, do = escalation.action(h.kind, escalation.evidence_text(src), h.reason)
         journal.write("escalated", reason=h.reason, round=run.round, category=category, action=do)  # first: the board reads these, not escalation.md
         tail = ["## Paths", "", f"- run: {journal.path.stem}", f"worktree: {run.task_wt}", f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
         if (run.runs / "pr.md").exists():

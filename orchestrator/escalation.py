@@ -26,6 +26,7 @@ KINDS = {
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
 PROPOSAL_LINES = 30
+REASON_CAP = 700
 # A copy of kit/scripts/scan_text.py's UNSAFE, pinned equal by o11: a Halt reason is built here when the scanner does not load
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
                     r"\u2061-\u2064\u206a-\u206f\u3164\uffa0\U000e0100-\U000e01ef\u202a-\u202e\u2066-\u2069\U000e0000-\U000e007f]")
@@ -37,6 +38,31 @@ def clean(text, cap=None):
     return text[:cap] if cap else text
 
 
+def ends(text, cap):
+    """text cut to cap characters keeping its head and its tail around a `…`: a git or API error has its subject at the start and its
+    cause at the end."""
+    text = clean(" ".join(text.split()))
+    return text if len(text) <= cap else text[:cap * 2 // 5] + " … " + text[-(cap - cap * 2 // 5 - 3):]
+
+
+NETWORK = re.compile(r"Could not resolve host|EAI_AGAIN|Can't reach|Cant reach|connection_failed|Network is unreachable|Connection (timed out|refused|reset)"
+                     r"|unable to access|Failed to connect", re.I)
+BRANCH = re.compile(r"\borch/[\w.-]+(?:/[\w.-]+)*")
+
+
+def infra_action(reason):
+    """A specific next action for an infra fault from the failing step in its reason, or None (the generic action stands)."""
+    branch = next(iter(BRANCH.findall(reason)), "the task branch")
+    if re.search(r"rule violation|GH013|protected branch", reason, re.I):
+        return (f"a repository ruleset refused the push of `{branch}`: check that the ruleset's `ref_name` include/exclude patterns match a "
+                f"two-segment branch name like `{branch}` (for example `refs/heads/orch/**/*`), then rerun")
+    if NETWORK.search(reason):
+        return "network: rerun when online"
+    if reason.startswith("git branch"):
+        return f"the local branch `{branch}` could not be created in the sandbox: inspect it with `git branch -a` there, delete or rename it, then rerun"
+    return None
+
+
 def docker_action():
     """Which Docker override is set, never its value: a stale one makes `docker context use` a no-op."""
     set_ = [v for v in ("DOCKER_HOST", "DOCKER_CONTEXT") if os.environ.get(v)]
@@ -44,11 +70,13 @@ def docker_action():
         + "run `docker context ls`, `docker context use <your Docker context>` (or start Docker)"
 
 
-def action(kind, out_text=""):
+def action(kind, out_text="", reason=""):
     """(category, next action) of a kind; a kind nobody mapped is an unexpected state. out_text: the evidence file's text,
     which turns a red gate after the cap into "edit the spec" when the last red gate is a spec check."""
     category, text, _ = KINDS.get(kind) or KINDS["unexpected"]
     text = text.replace("{docker}", docker_action())
+    if kind == "infra":
+        text = infra_action(reason) or text
     spec = spec_red(out_text) if kind == "gates" else None
     if spec:
         line = spec[1].replace("`", "'")  # inline code below; a hoisted local keeps this valid before Python 3.12
@@ -118,9 +146,9 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
     generator or planner report, whose Proposed fix a red gate after the cap carries."""
     rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox)))
     ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
-    category, do = action(kind, ev[1] if ev else "")
+    category, do = action(kind, ev[1] if ev else "", reason)
     out = [f"# Escalation: {feature} task {n}", "", "## What happened", "", f"- category: {category}", f"- round: {rnd}",
-           f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(clean(reason, 300)), "",
+           f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
     out += [f"Output: {ev[0]}", "", _fence("\n".join(evidence(ev[1])))] if ev else ["No command output for this reason; see the reports below."]
     if category == GATES:
@@ -137,8 +165,8 @@ def safe_brief(feature, n, reason, kind, *rest, report=""):
     try:
         return brief(feature, n, reason, kind, *rest, report=report)
     except Exception as e:  # noqa: BLE001 - brief() only formats text; its failure must never lose the escalation
-        category, do = action(kind)
-        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", "- reason:", "", _fence(clean(reason, 300)), "",
+        category, do = action(kind, "", reason)
+        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
                           f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])
 
 

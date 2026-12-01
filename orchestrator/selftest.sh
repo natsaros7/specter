@@ -1829,7 +1829,7 @@ c17() { [ -z "${O17_CASE:-}" ] || [ "$O17_CASE" = "$1" ]; }  # O17_CASE=<letter>
 # a git that logs its argv and, with $HOME/git.killpush, kills the orchestrator once the push is made
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\ncase " $* " in *" branch orch/f/task-1 "*) [ ! -f "$HOME/git.mkrem" ] || %s --git-dir="$(cat "$HOME/gh.remote")" update-ref refs/heads/orch/f/task-1 "$(cat "$HOME/git.mkrem")";; esac\n%s "$@"; rc=$?\ncase " $* " in *" push "*) [ ! -f "$HOME/git.killpush" ] || kill -9 $PPID;; esac\nexit $rc\n' "$(command -v git)" "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
 clean17() {
-  for f in prs issues comments nolabels failcreate failpatch failedit events killafter killbefore; do rm -f "$HOME/gh.$f"; done
+  for f in prs issues comments nolabels failcreate failpatch failedit failissue events killafter killbefore; do rm -f "$HOME/gh.$f"; done
   rm -f "$HOME/git.killpush" "$HOME/git.mkrem" "$GL" "$HOME/git.log"; rm -rf "$W/journal" "$W/work" "$W/runs" "$W/STOP"
   [ -z "${RMT:-}" ] || git --git-dir="$RMT" update-ref -d refs/heads/orch/f/task-1 2>/dev/null || true
 }
@@ -2057,6 +2057,38 @@ git -C "$S/q" push -q "$RMT" "$OLD:refs/heads/seed"; echo "$OLD" > "$HOME/git.mk
 task14 "$S/q"
 [ "$rc" = 1 ] && esc17 'already exists' && [ "$(git -C "$S/q" rev-parse orch/f/task-1)" = "$OLD" ] && [ "$(git --git-dir="$RMT" rev-parse refs/heads/orch/f/task-1)" = "$OLD" ] \
   || fail "o17q: a branch on the remote wanted an escalation and both tips untouched (rc=$rc): $out"
+fi
+if c17 r; then clean17  # #240: a long refused-push reason keeps its head and tail, and "Do this" names the ruleset and the branch
+fx "$S/r" 'test -f edited.txt'; mkremote "$S/r"; ok17
+printf '#!/bin/sh\necho "remote: START-MARK $(printf "x%%.0s" $(seq 900))" >&2\necho "remote: push declined due to repository rule violations" >&2\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; task14 "$S/r"
+esc=$(cat "$W"/work/*/escalation.md); bd=$(jq15 issues 'd[0]["body"]')
+for t in "$esc" "$bd"; do
+  printf '%s\n' "$t" | grep -q 'START-MARK' && printf '%s\n' "$t" | grep -q 'failed to push some refs' && printf '%s\n' "$t" | grep -qF '…' \
+    && printf '%s\n' "$t" | grep -iq 'ruleset.*orch/f/task-1' || fail "o17r: the reason wanted both ends around a marker and a ruleset action naming the branch (rc=$rc): $t"
+done
+(cd "$O" && python3 -c '
+import escalation
+a = lambda r: escalation.action("infra", "", r)[1].lower()
+assert "network: rerun when online" in a("git push failed: fatal: unable to access x: Could not resolve host: github.com"), a("x")
+assert "network: rerun when online" in a("reviewer exited 1: API Error: Cant reach the API server (EAI_AGAIN)")
+assert "orch/f/task-9" in a("git branch orch/f/task-9 failed: fatal: x") and "orch/f/task-9" in a("git branch failed: a branch named \x27orch/f/task-9\x27 already exists")
+assert escalation.action("infra")[1] == "Fix the cause named in the reason."
+s = escalation.ends("A" * 500 + "B" * 500, 100); assert s.startswith("A") and s.endswith("B") and "…" in s and len(s) <= 100, s
+assert escalation.ends("short", 100) == "short"
+') || fail "o17r: escalation.action/ends unit checks failed"
+fi
+if c17 s; then clean17  # #240: the post fails (issue create), so the plan row says so instead of "claimed"
+fx "$S/s" 'test -f edited.txt'; mkremote "$S/s"; ok17
+printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; touch "$HOME/gh.failissue"; task14 "$S/s" keep
+[ "$rc" = 1 ] && [ -f "$W"/work/*/escalation.md ] && printf '%s\n' "$jr" | grep -q '"event": "escalation_post_failed"' && [ ! -e "$HOME/gh.issues" ] \
+  && jq15 comments 'd[0]["body"]' | grep -q 'task 1: escalated (post failed: .*), rerun posts it' && ! jq15 comments 'd[0]["body"]' | grep -q 'claimed' \
+  || fail "o17s: a failed post wanted exit 1, escalation.md kept and the plan row saying post failed (rc=$rc): $out $(jq15 comments 'd' 2>&1)"
+fi
+if c17 t; then clean17  # #240: the post and the plan row both fail: still exit 1, escalation.md and the journal stand
+fx "$S/t" 'test -f edited.txt'; mkremote "$S/t"; ok17
+printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; touch "$HOME/gh.failissue" "$HOME/gh.failpatch"; task14 "$S/t" keep
+[ "$rc" = 1 ] && [ -f "$W"/work/*/escalation.md ] && printf '%s\n' "$jr" | grep -q '"event": "escalation_post_failed"' && printf '%s\n' "$jr" | grep -q '"event": "plan_row_failed"' \
+  && ! printf '%s\n' "$out" | grep -q Traceback || fail "o17t: both writes failing wanted exit 1, escalation.md, both journal lines (rc=$rc): $out"
 fi
 if c17 k; then clean17  # the api allow-list: issue events are read-only, and only for a numbered item
 PRE17='import json, os, sys
