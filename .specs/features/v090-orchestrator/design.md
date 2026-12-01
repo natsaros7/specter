@@ -239,7 +239,9 @@ neither runs nor configures.
 The Guardrails rows "Agent credentials cannot approve or merge" and "Agent permissions come from the host's
 configuration, not from a prompt" are declared for the orchestrator's identity and the runners' settings files by a
 human, on a dated check, like every other row. Whether a token with PR write can approve another author's PR on the
-chosen platform is checked live in slice 2; until then the "no approve call" selftest is the control.
+chosen platform is checked live in slice 2; until then the "no approve call" selftest is the control. Checked live
+2026-12-01 (task 6, `docs/evals/2026-12-01-factory-limits.md`): it can, so the selftest stays the control and a repo
+beyond the sandbox needs a review rule that does not count the bot's approval; O9 keeps it harmless on the sandbox.
 
 ### Untrusted text
 
