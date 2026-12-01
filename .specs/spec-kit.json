@@ -18,8 +18,7 @@
       "orchestrator/selftest.sh": 1379,
       "orchestrator/specter_run.py": 431,
       "orchestrator/task.py": 906,
-      "tests/live/github/sandbox.sh": 179,
-      "tests/selftest.sh": 2408
+      "tests/live/github/sandbox.sh": 179
     },
     "long_lines": {
       ".githooks/pre-push": 3,
@@ -42,9 +41,24 @@
       "orchestrator/specter_run.py": 3,
       "orchestrator/task.py": 11,
       "tests/gates.sh": 5,
+      "tests/lib.sh": 3,
       "tests/live/github/sandbox.sh": 4,
       "tests/readme_check.py": 2,
-      "tests/selftest.sh": 350
+      "tests/sections/citations.sh": 7,
+      "tests/sections/eval.sh": 4,
+      "tests/sections/install.sh": 2,
+      "tests/sections/lint.sh": 28,
+      "tests/sections/platform.sh": 22,
+      "tests/sections/quality.sh": 1,
+      "tests/sections/ready.sh": 41,
+      "tests/sections/scanners.sh": 17,
+      "tests/sections/tiers_evidence.sh": 87,
+      "tests/sections/tiers_guardrails.sh": 60,
+      "tests/sections/tiers_label.sh": 19,
+      "tests/sections/track.sh": 18,
+      "tests/sections/uninstall.sh": 20,
+      "tests/sections/upgrade.sh": 20,
+      "tests/selftest.sh": 1
     },
     "functions": [
       "install.install",

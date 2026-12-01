@@ -1,0 +1,59 @@
+# what an install writes, the hook, the multi-repo and agent choices
+if sect 1 "example specs lint clean"; then
+python3 "$KIT/kit/scripts/spec_lint.py" --specs "$KIT/examples/acme-shop/.specs" >/dev/null || fail "example lint"
+python3 "$KIT/kit/scripts/spec_lint.py" --specs "$KIT/examples/acme-shop/.specs" --cites >/dev/null || fail "acme citations"
+
+fi; if sect 1b "cite-demo: two citations fail on purpose, exit 1"; then
+out=$(python3 "$KIT/kit/scripts/spec_lint.py" --specs "$KIT/examples/cite-demo/.specs" --cites) && fail "cite-demo passed"
+echo "$out" | grep -q "OrderService.java:142.* past end of file (39 lines)" || fail "cite-demo past-end: $out"
+echo "$out" | grep -q "RateLimiter.java:12.* no such file" || fail "cite-demo no-such-file: $out"
+echo "$out" | grep -q "2 FAIL of 3 citation(s)" || fail "cite-demo count: $out"
+
+fi; if sect 2 "single repo: install, re-install, compare"; then
+P="$TMP/single"; mkdir -p "$P/src" "$P/.cursor"; gitq -C "$P" init
+printf '# Mine\nkeep me\n' > "$P/CLAUDE.md"
+"$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null
+snap() { (cd "$P" && find . -path ./.git -prune -o -type f -print | sort | xargs cat | shasum); }
+first=$(snap); "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null; [ "$first" = "$(snap)" ] || fail "install not idempotent"
+grep -q "keep me" "$P/CLAUDE.md" || fail "user CLAUDE.md content lost"
+[ "$(grep -c 'specter:begin' "$P/AGENTS.md")" = 1 ] || fail "duplicate marker block"
+for f in .agents/skills/spec-first/SKILL.md .specs/kit/roles/reviewer.md .claude/agents/reviewer.md .specs/kit/playbooks/setup.md .specs/spec-kit.json .cursor/rules/spec-first.mdc .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit; do
+  [ -e "$P/$f" ] || fail "missing $f"
+done
+grep -qx "report.html" "$P/.specs/.gitignore" && [ "$(grep -c report.html "$P/.specs/.gitignore")" = 1 ] || fail ".specs/.gitignore line"
+[ ! -e "$P/.specs/kit/scripts/install.py" ] || fail "installer copied into project"
+[ -z "$(find "$P" -path "$P/.git" -prune -o -iname "*orchestrator*" -print -o -name specter_run.py -print)" ] || fail "install copied an orchestrator file"
+
+mkdir -p "$P/.claude/agents"; echo "mine" > "$P/.claude/agents/planner.md"; "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null
+grep -q "^mine$" "$P/.claude/agents/planner.md" || fail "user agent overwritten"; rm "$P/.claude/agents/planner.md"; "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null
+
+fi; if sect 3 "hook warns on code without spec change"; then
+echo "x" > "$P/src/a.java"; gitq -C "$P" add src/a.java
+out=$(cd "$P" && python3 .specs/kit/scripts/spec_sync_check.py); echo "$out" | grep -q "spec-sync WARN" || fail "no warning: $out"
+gitq -C "$P" commit -m "code only"
+
+fi; if sect 4 "lint in a fresh install: setup-incomplete warning, exit 0"; then
+out=$(python3 "$P/.specs/kit/scripts/spec_lint.py"); echo "$out" | grep -q "setup incomplete" || fail "no setup warning"
+
+fi; if sect 5 "multi-repo workspace: no hook, spec_sync off"; then
+W="$TMP/ws"; mkdir -p "$W/svc-a" "$W/svc-b"; gitq -C "$W/svc-a" init; gitq -C "$W/svc-b" init
+out=$("$KIT/install.sh" "$W"); echo "$out" | grep -q "multi-repo workspace" || fail "workspace not detected"
+grep -q '"spec_sync": "off"' "$W/.specs/spec-kit.json" || fail "spec_sync not off"
+
+fi; if sect 5b "agent override: codex only gets no Claude files"; then
+C="$TMP/codex"; mkdir -p "$C"; gitq -C "$C" init
+"$KIT/install.sh" "$C" --agents=codex >/dev/null
+[ -e "$C/.agents/skills/spec-first/SKILL.md" ] && [ ! -e "$C/CLAUDE.md" ] && [ ! -e "$C/.claude" ] || fail "codex-only install"
+grep -q "{{KIT_HOME}}" "$C/.agents/skills/spec-first/SKILL.md" && fail "KIT_HOME not substituted" || true
+
+fi; if sect 5c "no agent files in the project: nothing agent-specific wired, profile seeded"; then
+N="$TMP/plain"; mkdir -p "$N"; gitq -C "$N" init
+"$KIT/install.sh" "$N" >/dev/null
+[ ! -e "$N/CLAUDE.md" ] && [ ! -e "$N/.claude" ] && [ ! -e "$N/.agents" ] || fail "machine-only detection wired agents"
+grep -q "status: setup-incomplete" "$N/.specs/steering/project-profile.md" || fail "profile not seeded"
+
+fi; if sect 5d "antigravity detected from project files"; then
+A="$TMP/agy"; mkdir -p "$A/.agents/rules"; gitq -C "$A" init
+"$KIT/install.sh" "$A" --detect | grep -q "agents: antigravity" || fail "antigravity not detected"
+
+fi

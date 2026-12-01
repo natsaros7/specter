@@ -24,6 +24,9 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   (advisory inside a subshell). Configured by `hygiene` in `spec-kit.json`; does nothing until run. Specter's G1 now
   checks every shell file through `find … -exec` (no `.git` needed, names with spaces survive, 0 files fails) and runs
   hygiene.py; `tests/agents_gates.py` checks AGENTS.md's G1 to G4 and G6 rows call `tests/gates.sh`.
+- `tests/selftest.sh` is split (v110 task 7, #176) into `tests/lib.sh` and `tests/sections/*.sh`, sections moved
+  verbatim and sourced into one shell; `tests/sections.order` pins the section ids in run order and the runner fails if
+  they drift.
 - `spec_lint.py --cites` (#159): `path#symbol` resolves to exactly one definition line (FAIL "symbol not found" or
   "ambiguous symbol"); the playbook's `` `path` (lines a-b at `<sha>`) `` form is counted as pinned and never resolved;
   in a feature not Done or Dropped, a line citation into a file its design's Touches name, or into another feature's
