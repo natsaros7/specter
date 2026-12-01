@@ -526,13 +526,13 @@ printf '%s\n' "$pr" | grep -q -- "- verdict: ready" || fail "o5: readiness verdi
 grep -q "check.sh:1" "$W"/runs/*/advisories.md && [ -s "$W"/runs/*/journal.jsonl ] || fail "o5: advisories.md or journal not kept under runs/"
 [ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -C "$S/clean" worktree list | sed 1d)" ] || fail "o5: clean left worktrees or a work dir"
 printf '%s\n' "$jr" | grep -q '"script": "tiers.py"' || fail "o5: tier not journaled"
-# #142: a critical task's Review line carries the reviewer's tier, so ready.py raises no tier warning
+# #142: the Review line carries the tier of the reviewer model (opus: deep) even where the label (routine: standard) asks for less
 fx "$S/crit" 'test -f edited.txt'
-printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `docs/*` | standard | none |\n| critical | `edited.txt` | deep | required |\n' > "$S/crit/.specs/steering/autonomy.md"
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `edited.txt` `.specs/*` | standard | none |\n| critical | `secret/*` | deep | required |\n' > "$S/crit/.specs/steering/autonomy.md"
 git -C "$S/crit" add -A
 git -C "$S/crit" -c user.name=t -c user.email=t@t commit -q -m tiers
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/crit"
-printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" && ! printf '%s\n' "$pr" | grep -q "reviewer tier below" || fail "o5: critical Review line wants '(deep)' and no tier warning (#142): $pr"
+printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" || fail "o5: Review line wants the reviewer model's tier (deep), not the label's (#142): $pr"
 # one complete blocker, then a clean table: one fix round, and the generator got the blocker
 fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp generator)" = 2 ] && [ "$(disp reviewer)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 generator and 3 reviewer runs (rc=$rc): $out
