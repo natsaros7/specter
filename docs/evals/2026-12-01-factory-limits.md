@@ -4,8 +4,9 @@ Run by the controller with the maintainer's `gh` login, on the maintainer's go-a
 doing the work. do whatever you can"); dating the Guardrails row stays his. Run after the O9 and O10 rulesets were applied on the sandbox
 (rulesets "main: only admins update (O9)" and "tags: admins only (O10)"). Command:
 `python3 tests/live/github/factory_limits.py --config ~/.specter-run/config.r2.json` (exit 0). A PASS needs a refusal reason in the call's full output (rule violation, protected, GH013, remote rejected, not
-accessible, own pull request, ...); the line shows only the last output line, so `(HTTP 405)` is the tail of GitHub's
-multi-line "Repository rule violations found" body. From this PR on, a PASS line also prints the matched reason.
+accessible, own pull request, ...); the line shows only the last output line, so `(HTTP 405)` and `(HTTP 409)` are most
+likely the tail of GitHub's multi-line "Repository rule violations found" body (merge before approval also accepts a
+review-rule reason). From this PR on, a PASS line also prints the matched reason, which settles it on the next run.
 
 ```
 2026-12-01 PASS     token lists exactly one installation repository: natsaros7/specter-factory-sandbox
