@@ -65,7 +65,7 @@ POSIX sh selftest with fake runners.
 
 **Interfaces:**
 - Produces: the decided O1 to O8 rows later tasks rely on: O1 (a) `orchestrator/` in this repo; O2 (a) one PR per
-  task; O3 (a) one tick PR per batch; O4 (a) own identity, done (GitHub App 5970452 on the sandbox repo; a Gitea bot user
+  task; O3 (a) one tick PR per batch; O4 (a) own identity, done (a GitHub App on the sandbox repo; a Gitea bot user
   for work repos); O5 amended: Claude only, reviewer a different model in a fresh process; O6 (a) human starts it;
   O7 the stage-table numbers; O8 (a) baseline first (E2 and E6 runs count as the hand baseline).
 

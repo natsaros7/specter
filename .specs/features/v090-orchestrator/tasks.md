@@ -58,7 +58,7 @@ makes bot calls only, no agent runs.
     with `state=closed`) or deletes a branch (`push --delete`, a `:refs/heads/` refspec, `DELETE .../git/refs`)
     (REQ-V090-06 acceptance). No live check.
   - Merged by: controller (orchestrator code).
-- [ ] 6 Live check that the bot's token cannot approve or merge, on the sandbox, run by the maintainer. First the
+- [x] 6 Live check that the bot's token cannot approve or merge, on the sandbox, run by the maintainer. First the
   maintainer applies O9 (a "restrict updates" ruleset on main, admin-only bypass) and O10 (a tag ruleset, creation
   blocked, admin-only bypass). Then, through the task 5 adapter, the script opens a probe PR from
   `orch/live-probe-<date>` and expects a refusal for: approving its own PR; merging before approval; merging after the
@@ -72,6 +72,7 @@ makes bot calls only, no agent runs.
   - Gate: G1 (syntax, hygiene); live, by hand: `python3 tests/live/github/factory_limits.py --config
     ~/.specter-run/config.r2.json` exits 0 with every expected row `refused` and the others `recorded`.
   - Merged by: controller (test script); the maintainer applies the rulesets, runs it and dates the Guardrails row.
+  - Done 2026-12-01: 10 refused, 4 recorded, exit 0; `docs/evals/2026-12-01-factory-limits.md` (Actions disabled after it).
 - [ ] 7 Push and PR: with `--plan`, the base must equal the remote's main tip (else exit 2, "fetch the sandbox");
   before the push, the task escalates (tripwire, no write) when `git diff --text --no-ext-diff --no-textconv
   <base>..<head>` holds the box token's value,
