@@ -703,7 +703,8 @@ class TaskRun:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
         gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
-        # shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add runners.<role>.tier when MODEL admits non-Claude runners
+        # shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add
+        # runners.<role>.tier when MODEL admits non-Claude runners
         rt = {"opus": "deep", "sonnet": "standard", "haiku": "light"}.get(runners["reviewer"]["model"].split("-")[1], "")
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}{f' ({rt})' if rt else ''}\n"
                   f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head

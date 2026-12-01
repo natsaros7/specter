@@ -17,7 +17,7 @@
       "orchestrator/board_view.py": 423,
       "orchestrator/selftest.sh": 1549,
       "orchestrator/specter_run.py": 444,
-      "orchestrator/task.py": 920,
+      "orchestrator/task.py": 921,
       "tests/live/github/sandbox.sh": 180
     },
     "long_lines": {
@@ -39,7 +39,7 @@
       "orchestrator/fakes/stream.sh": 1,
       "orchestrator/selftest.sh": 128,
       "orchestrator/specter_run.py": 3,
-      "orchestrator/task.py": 12,
+      "orchestrator/task.py": 11,
       "tests/gates.sh": 5,
       "tests/lib.sh": 3,
       "tests/live/github/sandbox.sh": 4,
