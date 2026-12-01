@@ -796,11 +796,11 @@ class TaskRun:
 
 def gates_text(block):
     """The ### Gates block for pr.md: a passing row's quoted last line that kit/scripts/scan_text.py flags reads
-    [agent-directed text withheld], and every one reads <text withheld: scan_text.py did not load> when it does not load.
+    (agent-directed text withheld), and every one reads <text withheld: scan_text.py did not load> when it does not load.
     No allow-list: PR text reaches review bots, and an allowed clause still addresses an agent."""
-    from scan import load
+    from scan import WITHHELD, load
     scan = load()
-    hide = lambda t: "<text withheld: scan_text.py did not load>" if scan is None else "[agent-directed text withheld]" if scan.scan(t, []) else t
+    hide = lambda t: "<text withheld: scan_text.py did not load>" if scan is None else WITHHELD if scan.scan(t, []) else t
     quoted = lambda m: m.group(1) + hide(m.group(2)) + ")"
     return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
 

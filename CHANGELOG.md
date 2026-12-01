@@ -51,7 +51,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 ### Security
 - The orchestrator scans the whole PR text before it is final (#163): Behaviour bullets, file paths, the tier text and
   the reviewer's rows were agent-written and unscanned. Every line `scan_text.py` flags (no allow-list) or that holds a
-  well-known token shape reads `[agent-directed text withheld]`, other unsafe characters read `?`, the journal's `pr`
+  well-known token shape reads `(agent-directed text withheld)`, other unsafe characters read `?`, the journal's `pr`
   event counts them as `withheld`, and a scanner that does not load halts as a decision. `ready.py` judges the screened
   text, and `pr.md` is the one text a later post step reads. Acme's G3b label no longer trips the scanner.
 - The review parser fails closed on decorated verdict rows (#209): a blocker row written as `1. | blocker |` or
