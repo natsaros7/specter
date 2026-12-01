@@ -67,6 +67,12 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   `#### Found in round 2` sub-heading or after a `#2 is the last round:` line was dropped and the PR could be ready.
   Now only a level 1 to 3 heading ends the block, and a block without the six-column verdict table header is not ready
   (`review has no verdict table`, REQ-V060-13).
+- `ready.py` no longer drops verdict rows the reader still sees (#232): a blocker row after a level 1 to 3 heading that
+  ends the `### Review` block (a pasted `## Review at fix round N` log) was skipped; now a line after the block whose
+  first cell is `blocker` or `advisory` is not ready (`verdict row outside the ### Review block`). A fence of four
+  backticks closed on an inner run of three, and an info-string line or a ```` ```x``` ```` inline span counted as a
+  fence, so `visible()` hid rows GitHub shows; a fence now closes only on a run of its own character at least as long
+  with no info string.
 - The Foreman's injection screen fails closed (#172): when `kit/scripts/scan_text.py` does not load, `specter_run.py task`
   halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
   reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to

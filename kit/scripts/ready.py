@@ -18,9 +18,10 @@ Exit 0 ready, 1 not ready, 2 bad argument or unreadable input (a bad spec-kit.js
 Review: both model ids (families = first `-` token, same family is a warning), `rules:` a prefix of the base, an optional
 `- reviewed at: <sha>` (the commit the review read, which provenance.py checks at the merge; not a sha is not ready), `- rounds: <n>` (any list item, `-`, `*` or `+`, any case, spaces around the colon; at most 2
 fix rounds: more, a value that is not a non-negative integer or a rounds item that does not parse is not ready; a missing line is a warning), one
-verdict table (a pipe line naming blocker or advisory outside it is not ready; `_`, `*`, backticks around a severity
-drop); a blocker with file:line, evidence, trigger and consequence is open and not ready; an empty cell makes
-it advisory; a Location that is not file:line is not ready.
+verdict table (a pipe line naming blocker or advisory outside it is not ready, and so is a line after the block whose
+first cell is blocker or advisory; `_`, `*`, backticks around a severity drop); a blocker with file:line, evidence,
+trigger and consequence is open and not ready; an empty cell makes it advisory; a Location that is not file:line is not
+ready.
 Verification: each `- [REQ] <path or URL>: ...` line needs a REQ defined in a requirements.md at the head, and a path
 that is a regular file at the head (index in staged mode; no `..`, no absolute path, no symlink); a URL is `declared,
 not fetched`. A missing block changes nothing.
@@ -67,10 +68,10 @@ def visible(text):
     """The text a reader sees: HTML comments and fenced code blocks dropped, so a hidden block counts for nothing."""
     out, fence = [], None
     for line in re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S).splitlines():
-        m = re.match(r"\s*(```|~~~)", line)
-        if fence:
-            fence = None if m and m.group(1) == fence else fence
-        elif m:
+        m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        if fence:  # closes on its own character, at least as long, with no info string (CommonMark)
+            fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
+        elif m and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # ```x``` is inline code, not a fence
             fence = m.group(1)
         else:
             out.append(line)
@@ -141,10 +142,10 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
-    # shortcut: 96 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 101 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
-    lines, cur, n = [], False, 0
+    lines, cur, n, after = [], False, 0, []
     for line in text.splitlines():
         if line.strip() == "### Review":
             cur, n = True, n + 1
@@ -152,6 +153,8 @@ def check_review(text, base, want="standard"):
             cur = False
         elif cur:
             lines.append(line.rstrip())
+        elif n:
+            after.append(line)
     if n != 1:
         r["problems"].append("needs exactly one ### Review block, found " + str(n))
         return r
@@ -213,6 +216,9 @@ def check_review(text, base, want="standard"):
         r["problems"].append("review has no verdict table")
     if every != rows:
         r["problems"].append("malformed review: %d verdict rows in the block, %d in the table" % (every, rows))
+    # the first cell only, so a trade-off table naming a blocker passes; a `## Review at fix round N` log still counts
+    if any("|" in l and gates.split_row(l)[0].strip("_*` ").lower() in ("blocker", "advisory") for l in after):
+        r["problems"].append("verdict row outside the ### Review block")
     for who in ("implementer", "reviewer"):
         if not r[who]:
             r["problems"].append("review has no " + who + " model id")
