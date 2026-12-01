@@ -1827,10 +1827,10 @@ S="$TMP/o17"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secr
   rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 c17() { [ -z "${O17_CASE:-}" ] || [ "$O17_CASE" = "$1" ]; }  # O17_CASE=<letter> runs one case
 # a git that logs its argv and, with $HOME/git.killpush, kills the orchestrator once the push is made
-printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\n%s "$@"; rc=$?\ncase " $* " in *" push "*) [ ! -f "$HOME/git.killpush" ] || kill -9 $PPID;; esac\nexit $rc\n' "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\ncase " $* " in *" branch orch/f/task-1 "*) [ ! -f "$HOME/git.mkrem" ] || %s --git-dir="$(cat "$HOME/gh.remote")" update-ref refs/heads/orch/f/task-1 "$(cat "$HOME/git.mkrem")";; esac\n%s "$@"; rc=$?\ncase " $* " in *" push "*) [ ! -f "$HOME/git.killpush" ] || kill -9 $PPID;; esac\nexit $rc\n' "$(command -v git)" "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
 clean17() {
   for f in prs issues comments nolabels failcreate failpatch failedit events killafter killbefore; do rm -f "$HOME/gh.$f"; done
-  rm -f "$HOME/git.killpush" "$GL" "$HOME/git.log"; rm -rf "$W/journal" "$W/work" "$W/runs" "$W/STOP"
+  rm -f "$HOME/git.killpush" "$HOME/git.mkrem" "$GL" "$HOME/git.log"; rm -rf "$W/journal" "$W/work" "$W/runs" "$W/STOP"
   [ -z "${RMT:-}" ] || git --git-dir="$RMT" update-ref -d refs/heads/orch/f/task-1 2>/dev/null || true
 }
 sd17() { python3 "$F/seed.py" "$@"; }
@@ -2038,6 +2038,25 @@ git -C "$S/j2" -c user.name=t -c user.email=t@t commit -qam tick; mkremote "$S/j
   task14 "$S/j2" keep
 printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a DECISION prerequisite ticked with no PR wanted the run to go on (rc=$rc): $out"
 tn=
+fi
+if c17 p; then clean17  # a refused push leaves the local orch/ branch: the reset rerun reuses it (stale, off the remote)
+fx "$S/p" 'test -f edited.txt'; mkremote "$S/p"; ok17
+printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; task14 "$S/p"
+git -C "$S/p" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && ! git --git-dir="$RMT" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && esc17 'git push failed' \
+  || fail "o17p: the refused push wanted a local branch, none on the remote, an infra escalation (rc=$rc): $out"
+rm -f "$RMT/hooks/pre-receive"
+python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.issues"; d=json.load(open(f)); d[0]["labels"]=[]; json.dump(d,open(f,"w"))'  # the maintainer removes the label
+sd17 events "$(jq15 issues 'd[0]["number"]')" "[[$(unl '{"login":"nik"}')]]"; rerun17 "$S/p"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "reset"' && [ -n "$(git --git-dir="$RMT" rev-parse -q --verify refs/heads/orch/f/task-1)" ] \
+  || fail "o17p: the reset rerun wanted exit 0 and its branch on the remote, not a collision (rc=$rc): $out"
+fi
+if c17 q; then clean17  # the same local branch, but the remote holds one too: nothing is forced, the run escalates
+fx "$S/q" 'test -f edited.txt'; mkremote "$S/q"; ok17
+OLD=$(git -C "$S/q" -c user.name=t -c user.email=t@t commit-tree 'HEAD^{tree}' -p HEAD -m other); git -C "$S/q" branch orch/f/task-1 "$OLD"
+git -C "$S/q" push -q "$RMT" "$OLD:refs/heads/seed"; echo "$OLD" > "$HOME/git.mkrem"  # the remote gets the branch after the resume check, before the run's own git branch
+task14 "$S/q"
+[ "$rc" = 1 ] && esc17 'already exists' && [ "$(git -C "$S/q" rev-parse orch/f/task-1)" = "$OLD" ] && [ "$(git --git-dir="$RMT" rev-parse refs/heads/orch/f/task-1)" = "$OLD" ] \
+  || fail "o17q: a branch on the remote wanted an escalation and both tips untouched (rc=$rc): $out"
 fi
 if c17 k; then clean17  # the api allow-list: issue events are read-only, and only for a numbered item
 PRE17='import json, os, sys

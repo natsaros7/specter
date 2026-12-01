@@ -100,6 +100,8 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- #240: a rerun after a refused push no longer escalates `git branch failed: ... already exists`. The branch the first
+  attempt left in the sandbox is reset to the new head when the remote does not hold it; one the remote holds is never forced.
 - #245: a configured reviewer model whose tier is below the label's (a sonnet reviewer under a critical label) now
   halts as a decision before the reviewer is dispatched, instead of spending a review and opening an
   under-reviewed PR. An unknown model family still proceeds, as `ready.py` warns on it.
