@@ -27,9 +27,13 @@ if [ "$1 $2" = "issue view" ]; then
   [ ! -f "$HOME/gh.labels" ] || while read -r l; do printf '%s{"name":"%s"}' "$sep" "$l"; sep=,; done < "$HOME/gh.labels"
   echo ']}'
 fi
-case "$1 $2" in "pr list"|"pr create"|"issue create"|"issue edit"|"api -X") python3 - "$@" <<'PY'; exit $?;; esac
+# $HOME/gh.killbefore: the same, before the call does anything
+[ ! -f "$HOME/gh.killbefore" ] || [ "$(cat "$HOME/gh.killbefore")" != "$1 $2" ] || { kill -9 $PPID; exit 137; }
+# $HOME/gh.killafter: "<arg1> <arg2>" of the call after which this fake kills its parent (the orchestrator), as a crash between two writes
+case "$1 $2" in "pr list"|"pr create"|"issue create"|"issue edit"|"api -X") python3 - "$@" <<'PY'; rc=$?; [ ! -f "$HOME/gh.killafter" ] || [ "$(cat "$HOME/gh.killafter")" != "$1 $2" ] || kill -9 $PPID; exit $rc;; esac
 # $HOME/gh.prs: the PRs created so far (JSON); $HOME/gh.remote: the bare remote the head shas come from; $HOME/gh.failcreate: pr create fails
 # $HOME/gh.issues, gh.comments: issues (numbers from 100) and issue or PR comments; $HOME/gh.nolabels: the repo's only labels, one per line
+# $HOME/gh.events: {"<number>": [page, page, ...]}, the item's events one list per page (served as pages under --slurp)
 import json, os, re, subprocess, sys
 a, home = sys.argv[1:], os.environ["HOME"]
 db = home + "/gh.prs"
@@ -44,11 +48,16 @@ if a[0] == "api":
     issues, comments = load("issues"), load("comments")
     page = lambda rows: print(json.dumps([rows] if "--slurp" in a else rows))
     m = re.fullmatch(r"repos/o/r/issues/(\d+)/comments", path)
+    ev = re.fullmatch(r"repos/o/r/issues/(\d+)/events", path)
+    want = re.search(r"labels=([^&]+)", a[3])
     if path == "repos/o/r/labels":
         names = open(home + "/gh.nolabels").read().split() if os.path.exists(home + "/gh.nolabels") else ["specter:escalated", "specter:follow-up", "specter:stop"]
         page([{"name": n} for n in names])
     elif path == "repos/o/r/issues":
-        page(issues)
+        page([i for i in issues if not want or want[1] in [l["name"] for l in i["labels"]]])
+    elif ev and method == "GET":
+        pages = json.load(open(home + "/gh.events")).get(ev[1], [[]]) if os.path.exists(home + "/gh.events") else [[]]
+        print(json.dumps(pages if "--slurp" in a else [x for p in pages for x in p]))
     elif m and method == "GET":
         page([c for c in comments if c["issue"] == int(m[1])])
     elif m and method == "POST":
@@ -70,20 +79,24 @@ elif a[:2] == ["issue", "create"]:
                    "html_url": "https://github.com/o/r/issues/%d" % (100 + len(issues))})
     save("issues", issues)
     print(issues[-1]["html_url"])
+elif a[:2] == ["issue", "edit"] and os.path.exists(home + "/gh.failedit"):
+    sys.exit("gh: HTTP 500 server error")
 elif a[:2] == ["issue", "edit"]:
     for p in prs:
         if p["number"] == int(a[2]):
-            p.setdefault("labels", []).append({"name": opt("--add-label")})
+            if opt("--add-label") not in [l["name"] for l in p.setdefault("labels", [])]:
+                p["labels"].append({"name": opt("--add-label")})
     json.dump(prs, open(db, "w"))
 elif a[:2] == ["pr", "list"]:
-    print(json.dumps([p for p in prs if p["headRefName"] == opt("--head")]))
+    print(json.dumps([p for p in prs if opt("--head") in (None, p["headRefName"])]))
 elif os.path.exists(home + "/gh.failcreate"):
     sys.exit("gh: pr create failed")
 else:
     sha = subprocess.run(["git", "--git-dir=" + open(home + "/gh.remote").read().strip(), "rev-parse", "refs/heads/" + opt("--head")],
                          capture_output=True, text=True).stdout.strip()
     prs.append({"number": len(prs) + 1, "state": "OPEN", "isDraft": "--draft" in a, "author": {"is_bot": True, "login": "app/factory"}, "headRefName": opt("--head"),
-                "headRefOid": sha, "title": opt("--title"), "base": opt("--base"), "body": open(opt("--body-file")).read()})
+                "headRefOid": sha, "title": opt("--title"), "base": opt("--base"), "body": open(opt("--body-file")).read(), "labels": [], "url": "https://github.com/o/r/pull/%d" % (len(prs) + 1),
+                "createdAt": __import__("time").strftime("%Y-%m-%dT%H:%M:%SZ", __import__("time").gmtime())})
     json.dump(prs, open(db, "w"))
     print("https://github.com/o/r/pull/%d" % len(prs))
 PY

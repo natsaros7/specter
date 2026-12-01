@@ -108,7 +108,7 @@ makes bot calls only, no agent runs.
     written before the first dispatch and edited, never duplicated, on a second write; no call edits the plan issue's
     body; a missing label exits before any dispatch. No live check (task 10 exercises it).
   - Merged by: controller (orchestrator code).
-- [ ] 9 Resume from the journal and the platform: before any dispatch, reconcile the task against design.md "Slice 2",
+- [x] 9 Resume from the journal and the platform: before any dispatch, reconcile the task against design.md "Slice 2",
   the partial-failure table, in its order of precedence (STOP; an open escalation; the platform rows; the journal PID and escalation
   rows): create the PR from the kept `pr.md`; adopt a bot PR whose marker matches; in review or merged exits 0; a PR
   closed unmerged with its branch still there escalates; one closed unmerged with its branch gone and no

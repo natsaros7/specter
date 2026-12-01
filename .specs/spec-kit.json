@@ -16,9 +16,9 @@
       "kit/scripts/spec_lint.py": 975,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/selftest.sh": 1829,
+      "orchestrator/selftest.sh": 2067,
       "orchestrator/specter_run.py": 446,
-      "orchestrator/task.py": 1099,
+      "orchestrator/task.py": 1144,
       "tests/live/github/sandbox.sh": 180
     },
     "long_lines": {
@@ -38,9 +38,9 @@
       "orchestrator/fakes/propose.sh": 1,
       "orchestrator/fakes/rv.sh": 2,
       "orchestrator/fakes/stream.sh": 1,
-      "orchestrator/selftest.sh": 188,
+      "orchestrator/selftest.sh": 201,
       "orchestrator/specter_run.py": 3,
-      "orchestrator/task.py": 14,
+      "orchestrator/task.py": 12,
       "tests/gates.sh": 5,
       "tests/lib.sh": 3,
       "tests/live/github/sandbox.sh": 4,

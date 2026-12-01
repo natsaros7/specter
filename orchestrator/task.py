@@ -15,6 +15,7 @@ from pathlib import Path
 import escalation
 import gatebox
 from platform_gh import PlatformError, Stop
+from resume import ESCALATED, proc_start, resume, unmerged
 from stream import num
 from specter_run import (BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _killpg, _prune_state, _show, preconditions, ready_tasks,
                          run_role, stop_requested, task_items)
@@ -59,7 +60,7 @@ KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of t
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
-ESCALATED, FOLLOW_UP, BODY_MAX = "specter:escalated", "specter:follow-up", 65_000  # BODY_MAX: the platform's 65,536 less the marker
+FOLLOW_UP, BODY_MAX = "specter:follow-up", 65_000  # BODY_MAX: the platform's 65,536 less the marker
 ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found", "docker: not found",
               "command not found: docker", "permission denied while trying to connect to the Docker daemon",
               r'context "[^"]+": context not found', r'^(docker: )?error during connect: (Get|Post|Head|Delete) "')  # Docker's own wording: a gate failing with one is the host's fault, not the code's
@@ -257,6 +258,7 @@ class TaskRun:
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
+        self.started = False  # task_start is journaled: from here on the reconciler sees this run
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.work = STATE / "work" / journal.path.stem
         self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the Foreman's own files, never mounted
@@ -351,7 +353,16 @@ class TaskRun:
         self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
                     "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
                     "taskgit": self.taskgit(), "work": ["base", "gates", "inputs", "outbox", "reports", "task"]}
-        self.journal.write("task_start", feature=self.feature, n=self.n, base=self.base, work=str(self.work))
+        self.mark_start()
+
+    def mark_start(self):
+        """The run's first journal line, once. Platform mode writes it in claim(), right after the claim write: a run that escalates after
+        that must be one the reconciler sees, or a label removed by anyone would send the next run to a fresh start."""
+        if not self.started:
+            self.started = True
+            self.journal.write("task_start", feature=self.feature, n=self.n, base=_git(self.sandbox, "rev-parse", "HEAD").stdout.strip(),
+                               work=str(self.work), repo=self.plat and self.plat.repo,
+                               pid=os.getpid(), lstart=proc_start(os.getpid()))  # the start time tells a reused PID from this run (resume rows 11, 12)
 
     def spec(self):
         base = f".specs/features/{self.feature}"
@@ -761,23 +772,6 @@ class TaskRun:
             raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path", kind="decision")
         return remote
 
-    def in_review(self):
-        """Platform start check, before any dispatch: True when an open bot PR for this task already carries the marker for the branch's
-        head (nothing to do); None when there is no branch and no PR; anything else is a state nothing here explains: escalate.
-        shortcut: task 9's reconciler replaces this (journal, merged, closed, interrupted rows); upgrade with task 9."""
-        sha = self.plat.remote_sha(f"refs/heads/{self.branch}")
-        prs = self.plat.prs(self.branch)
-        if prs.returncode:
-            raise Halt(1, f"gh pr list failed: exit {prs.returncode}", kind="infra")
-        prs = json.loads(prs.stdout)
-        if not sha and not prs:
-            return None
-        mark = f"<!-- specter:bot obj=pr task={self.feature}/{self.n} head={sha} -->"
-        if sha and len(prs) == 1 and prs[0]["state"] == "OPEN" and prs[0]["headRefOid"] == sha \
-                and prs[0]["author"].get("is_bot") and prs[0]["author"]["login"].removeprefix("app/") == self.cfg["platform"]["bot"].removesuffix("[bot]") and mark in prs[0]["body"].splitlines():
-            return True
-        raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")  # guard: ORCH_SELFTEST_ONLY=o14
-
     def tripwire(self):
         """Nothing leaves in the pushed commits that must not: every commit's patch, not the net diff (a secret removed in a later round
         is still in the history), --text so a `* -diff` line cannot hide a file, no filters."""
@@ -801,7 +795,11 @@ class TaskRun:
             self.plat.push(self.sandbox, self.branch)
         except PlatformError as e:
             raise Halt(1, str(e), kind="infra")
-        self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head)
+        self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head, draft=bool(self.stop), reason=self.stop and self.stop.reason)
+        self.open_pr()
+
+    def open_pr(self):
+        """The PR from the kept pr.md plus the marker (a draft when self.stop is set); a rerun after a failed create calls this too."""
         body = self.body((f"**Not ready:** {self.stop.reason}\n\n" if self.stop else "") + (self.runs / "pr.md").read_text())
         file = self.runs / "pr-body.md"
         file.write_text(body + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n")
@@ -811,7 +809,11 @@ class TaskRun:
         if r.returncode:
             raise Halt(1, f"gh pr create failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
         self.pr_url = r.stdout.strip()
-        self.journal.write("pr_opened", branch=self.branch, draft=bool(self.stop), url=self.pr_url)
+        self.journal.write("pr_opened", feature=self.feature, n=self.n, repo=self.plat.repo, branch=self.branch, draft=bool(self.stop), url=self.pr_url)
+        self.opened()
+
+    def opened(self):
+        """What follows an open PR: its number, the plan row and the follow-up issue."""
         num = re.search(r"/pull/(\d+)$", self.pr_url)
         if not num:
             raise Halt(1, "gh pr create printed no pull request URL", kind="infra")
@@ -842,8 +844,9 @@ class TaskRun:
         try:
             self.plan_row("claimed")
         except PlatformError as e:
-            raise Halt(1, str(e), kind="infra")
+            raise Halt(1, str(e), kind="infra")  # no task_start yet: a failed claim is no run the reconciler holds, and posts nothing
         self.claimed = True
+        self.mark_start()  # right after the claim write, so any later escalation belongs to a run the reconciler sees
 
     def follow_up(self):
         """One issue per PR from advisories.md (screened like the PR text), linked by a PR comment; the issue's URL, or None."""
@@ -861,21 +864,57 @@ class TaskRun:
     def post_escalation(self, h, cost, src, category):
         """The escalation on the draft PR (label and comment), or as a bot issue when there is no PR; one per run. A failure here
         leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing."""
-        key, plat = f"task={self.feature}/{self.n} run={self.journal.path.stem}", self.plat
         try:
-            body = self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost, self.sandbox, src,
-                                                  self.outputs, report=self.last_report))
-            if self.pr_number:
-                plat.add_label(self.pr_number, ESCALATED)
-                if not plat.find_comment(self.pr_number, "escalation", key):
-                    plat.post_comment(self.pr_number, "escalation", key, body)
-            elif not plat.find_issue(ESCALATED, "escalation", key):
-                plat.create_issue(f"escalated: {self.feature} task {self.n}", body, ESCALATED, "escalation", key)
-            self.plan_row(f"escalated ({category})")
+            self.publish(self.journal.path.stem, self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost,
+                                                                                self.sandbox, src, self.outputs, report=self.last_report)), category)
         except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
             raise
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
             self.journal.write("escalation_post_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+
+    def publish(self, run_id, body, category):
+        """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""
+        key, plat = f"task={self.feature}/{self.n} run={run_id}", self.plat
+        if self.pr_number:
+            plat.add_label(self.pr_number, ESCALATED)
+            if not plat.find_comment(self.pr_number, "escalation", key):
+                plat.post_comment(self.pr_number, "escalation", key, body)
+        elif not plat.find_issue(ESCALATED, "escalation", key):
+            plat.create_issue(f"escalated: {self.feature} task {self.n}", body, ESCALATED, "escalation", key)
+        self.plan_row(f"escalated ({category})")
+
+    def repost(self, d):
+        """Resume rows 2, 6, 13: post the escalation the platform never got, from the kept escalation.md without its Paths section."""
+        md = STATE / "work" / d["run"] / "escalation.md"
+        try:
+            text = md.read_text(errors="replace")
+        except OSError:
+            raise Halt(1, f"the kept {md.name} of run {d['run']} is gone: post the escalation by hand", kind="infra")
+        self.pr_number = d["pr"]
+        self.publish(d["run"], self.body(re.split(r"^## Paths$", text, maxsplit=1, flags=re.M)[0]), d.get("category") or "unexpected state")
+        print(f"escalated: {d['msg']}; posted from {md.name}")
+        return 1
+
+    def recover(self, d):
+        """Resume rows 3 and 4: the branch is pushed, so the PR is created from the kept pr.md (3) or the bot's own PR adopted (4); the follow-up
+        and the plan row finish; a draft (not ready) goes on to its escalation, as the first run would have. Exit 0, or the Halt."""
+        run_id, push = d["push"]
+        self.runs, self.head = STATE / "runs" / run_id, push["head"]
+        self.stop = Halt(1, push["reason"], kind="decision") if push.get("draft") and push.get("reason") else None
+        self.claim()
+        if d["act"] == "create_pr":
+            if not (self.runs / "pr.md").is_file():
+                raise Halt(1, f"the kept {self.runs / 'pr.md'} is gone: open the PR by hand", kind="infra")
+            self.open_pr()
+        else:
+            self.pr_url = d["pr"]["url"]
+            self.journal.write("pr_adopted", feature=self.feature, n=self.n, repo=self.plat.repo, number=d["pr"]["number"])
+            self.opened()
+        if self.stop:
+            raise self.stop
+        self.finish()
+        print(f"{self.branch}: PR {self.pr_url} {'opened from the kept pr.md' if d['act'] == 'create_pr' else 'adopted'}; nothing dispatched")
+        return 0
 
     def soft_row(self, state):
         """plan_row for a status display: a failure is a journal line, never an escalation of what is already posted."""
@@ -1050,12 +1089,18 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
             return bad(str(e))
         if miss:
             return bad("create the missing label(s), then rerun:\n" + "\n".join(f"gh label create {m} --repo {plat.repo}" for m in miss))
+        try:
+            wait = unmerged(plat, feature, n, _show(sandbox, f".specs/features/{feature}/tasks.md"))
+        except PlatformError as e:
+            return bad(str(e))
+        if wait:
+            return bad(f"ticked prerequisite {', '.join(f'task {m}' for m in wait)}: its PR is not merged; merge it, then rerun (#157)")
     run = TaskRun(cfg, sandbox, feature, n, journal, plat)
     try:
-        if plat and run.in_review():
-            print(f"{run.branch} is in review: an open PR carries its marker; nothing to do")
-            return 0
         if plat:
+            done = resume(run)  # design.md Slice 2's table: before any dispatch, from the journal and the platform
+            if done is not None:
+                return done
             run.claim()  # the plan comment is the claim: before the first dispatch
         run.to_green()
         run.pr()

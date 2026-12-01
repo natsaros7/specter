@@ -239,7 +239,20 @@ the claim: written before the first dispatch, edited in place at the PR, at an e
 `advisories.md` becomes one `specter:follow-up` issue per PR (`obj=follow-up task=<feature>/<n> head=<sha>`), linked by a PR comment. An
 escalation labels the draft PR `specter:escalated` and comments there (What happened, Do this, Evidence, each gate run's first error lines,
 never Paths), or, with no PR, opens a bot issue so labelled (`obj=escalation task=<feature>/<n> run=<run id>`). An escalation before the
-claim (a start check, `unexpected`) writes nothing; task 9 replaces that. If posting fails the exit stays 1 and `escalation.md` stands.
+claim (a start check, `unexpected`) writes nothing. If posting fails the exit stays 1 and `escalation.md` stands; a rerun posts it (task 9).
+
+### Resume (task 9)
+
+Before any dispatch `task --plan` reconciles the task against design.md "Slice 2" (`orchestrator/resume.py`): STOP (exit 3), an item labelled
+`specter:escalated` (open or closed; exit 1), then the PR and branch rows (3 to 10), then the journal rows (11 to 15), and a last row that
+escalates `unexpected` for anything else, with no write (that last row is a safety net no journal state reaches today). The journal is read from every earlier run's file that names this feature, task and
+repo, since the last `reset` line; `task_start` records the PID and its `ps -o lstart=` time, so a reused PID reads as dead. A close, a branch
+delete or a label removal clears a task (a `reset` line, then a fresh run) only when the newest such event, over every page of
+`issues/<n>/events`, is by a login in `platform.maintainers` that is not the bot; a missing actor escalates. An item left half posted (the label
+without its comment, or no item at all) is completed from the kept `escalation.md`, exit 1. A run whose process is gone with no push (row 12) escalates `unexpected`:
+check that nothing was pushed, then delete that run's journal file (`journal/<run>.jsonl` in the state directory) and rerun.
+A ticked prerequisite whose `orch/` PR is open or closed unmerged refuses the run (exit 2, #157), looked up by head, one call each; one with
+no `orch/` PR at all (a DECISION task) counts, since only a maintainer ticks on main. shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists (O6).
 
 ## Threat model (host runtime)
 
