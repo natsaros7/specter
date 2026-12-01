@@ -877,7 +877,12 @@ class TaskRun:
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
             self.journal.write("escalation_post_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
             # GitHub must not keep saying "claimed": a second, soft write; it may fail too, escalation.md and the journal stand. A Stop passes through.
-            self.soft_row(f"escalated (post failed: {escalation.ends(str(e), 80)}), rerun posts it")
+            try:
+                self.soft_row(f"escalated (post failed: {escalation.ends(str(e), 80)}), rerun posts it")
+            except Stop:
+                raise
+            except Exception as e2:  # noqa: BLE001 - a hung gh (TimeoutExpired) must not skip the kept work dir, the board and the escalated line
+                self.journal.write("plan_row_failed", error=f"{type(e2).__name__}: {str(e2)[:200]}")
 
     def publish(self, run_id, body, category):
         """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""

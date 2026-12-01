@@ -2042,7 +2042,7 @@ fi
 if c17 p; then clean17  # a refused push leaves the local orch/ branch: the reset rerun reuses it (stale, off the remote)
 fx "$S/p" 'test -f edited.txt'; mkremote "$S/p"; ok17
 printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; task14 "$S/p"
-git -C "$S/p" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && ! git --git-dir="$RMT" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && esc17 'git push failed' \
+git -C "$S/p" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && ! git --git-dir="$RMT" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && esc17 'git push of' \
   || fail "o17p: the refused push wanted a local branch, none on the remote, an infra escalation (rc=$rc): $out"
 rm -f "$RMT/hooks/pre-receive"
 python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.issues"; d=json.load(open(f)); d[0]["labels"]=[]; json.dump(d,open(f,"w"))'  # the maintainer removes the label
@@ -2069,9 +2069,27 @@ done
 (cd "$O" && python3 -c '
 import escalation
 a = lambda r: escalation.action("infra", "", r)[1].lower()
-assert "network: rerun when online" in a("git push failed: fatal: unable to access x: Could not resolve host: github.com"), a("x")
-assert "network: rerun when online" in a("reviewer exited 1: API Error: Cant reach the API server (EAI_AGAIN)")
-assert "orch/f/task-9" in a("git branch orch/f/task-9 failed: fatal: x") and "orch/f/task-9" in a("git branch failed: a branch named \x27orch/f/task-9\x27 already exists")
+P = "git push of orch/f/task-9 failed: "
+assert "network: rerun when online" in a(P + "fatal: unable to access x: Could not resolve host: github.com"), a(P + "Could not resolve host")
+assert "network: rerun when online" in a("gh api GET issues failed (exit 1) Could not resolve host")
+assert "orch/f/task-9" in a("git branch orch/f/task-9 failed: fatal: x")
+r = a(P + "remote: error: GH013: Repository rule violations found (push protection: secret)")
+assert "ref_name" not in r and "orch/f/task-9" in r and "read the remote" in r, r
+# text an agent or the remote controls, outside the orchestrator\x27s own prefix, gets the generic action
+for x in ("git push failed: rule violation orch/evil-x/y", "trust check failed to run: Could not resolve host", "reviewer exited 1 Could not resolve host",
+          "dispatch failed (x): rule violation orch/evil-x/y"):
+    assert a(x) == "fix the cause named in the reason.", (x, a(x))
+import subprocess, task
+from pathlib import Path
+from platform_gh import PlatformError
+class S: pass
+st = S(); st.feature, st.n, st.round, st.dispatches, st.sandbox, st.outputs, st.last_report = "f", 1, 0, 0, "/x", [], ""
+st.body = lambda t: t; st.journal = S(); st.journal.path = Path("run-1"); st.journal.rows = []; st.journal.write = lambda e, **k: st.journal.rows.append(e)
+def boom(*x): raise PlatformError("gh api GET issues failed (exit 1)")
+def hang(*x): raise subprocess.TimeoutExpired("gh", 600)
+st.publish, st.soft_row = boom, hang
+task.TaskRun.post_escalation(st, task.Halt(1, "r", kind="infra"), "$0", None, "infra fault")
+assert st.journal.rows == ["escalation_post_failed", "plan_row_failed"], st.journal.rows
 assert escalation.action("infra")[1] == "Fix the cause named in the reason."
 s = escalation.ends("A" * 500 + "B" * 500, 100); assert s.startswith("A") and s.endswith("B") and "…" in s and len(s) <= 100, s
 assert escalation.ends("short", 100) == "short"

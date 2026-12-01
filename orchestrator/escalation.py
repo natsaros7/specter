@@ -47,20 +47,24 @@ def ends(text, cap):
 
 NETWORK = re.compile(r"Could not resolve host|EAI_AGAIN|Can't reach|Cant reach|connection_failed|Network is unreachable|Connection (timed out|refused|reset)"
                      r"|unable to access|Failed to connect", re.I)
-BRANCH = re.compile(r"\borch/[\w.-]+(?:/[\w.-]+)*")
+# the orchestrator's own reason prefixes: only text after one of them is the failing step's, anything else may quote agent or remote output
+OWN = re.compile(r"git (push of|branch) (orch/[\w.-]+(?:/[\w.-]+)*) failed: |gh .{1,80}? failed")
+RULE = re.compile(r"rule violation|GH013|protected branch", re.I)
 
 
 def infra_action(reason):
-    """A specific next action for an infra fault from the failing step in its reason, or None (the generic action stands)."""
-    branch = next(iter(BRANCH.findall(reason)), "the task branch")
-    if re.search(r"rule violation|GH013|protected branch", reason, re.I):
-        return (f"a repository ruleset refused the push of `{branch}`: check that the ruleset's `ref_name` include/exclude patterns match a "
-                f"two-segment branch name like `{branch}` (for example `refs/heads/orch/**/*`), then rerun")
-    if NETWORK.search(reason):
-        return "network: rerun when online"
-    if reason.startswith("git branch"):
-        return f"the local branch `{branch}` could not be created in the sandbox: inspect it with `git branch -a` there, delete or rename it, then rerun"
-    return None
+    """A specific next action for an infra fault from the failing step, read only from the orchestrator's own prefix, or None
+    (the generic action stands): the rest of a reason may quote output an agent or the remote controls."""
+    m = OWN.match(reason)
+    if not m:
+        return None
+    if m[1] == "branch":
+        return (f"the local branch `{m[2]}` could not be created in the sandbox: inspect it with `git branch -a` there, "
+                "delete or rename it, then rerun")
+    if m[1] == "push of" and RULE.search(reason):
+        return (f"a repository rule (ruleset or push protection) refused the push of `{m[2]}`: read the remote's message in the reason, "
+                "fix what it names, then rerun")
+    return "network: rerun when online" if NETWORK.search(reason) else None
 
 
 def docker_action():
