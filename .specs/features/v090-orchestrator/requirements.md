@@ -1,6 +1,6 @@
 # v090 Orchestrator (stage 5) — Requirements
 
-Status: In progress — decisions O1 to O8 approved 2026-11-29 (design.md Decisions rows 9 to 16); slice 1 next
+Status: In progress — decisions O1 to O8 approved 2026-11-29 (design.md Decisions rows 9 to 16), O9 to O12 on 2026-12-01 (rows 18 to 21); slice 1 built, slice 2 specified
 Tracker: none yet (one issue per task, filed as each starts). Branch `docs/v090-orchestrator`. Size L if built in
 full; the first slice is S to M.
 
@@ -101,10 +101,13 @@ the trust layer already requires.
   for every temp file; a claim comment before dispatch; no polling loop; the Gates on the tip once per batch, on the
   host (in a container when the policy flag is on), before the next batch.
 - It SHALL be a reconciler: each invocation reads the state (git, the platform, its journal), advances what it can, and
-  exits. A run stopped at any point SHALL resume from that state in a new session. A state it cannot explain (an `orch/`
+  exits. A run stopped at any point SHALL resume from that state in a new session, except a run stopped before its push,
+  which SHALL escalate as interrupted and dispatch nothing until a human acts (maintainer amendment 2026-12-01, design.md
+  "Slice 2" O12). A state it cannot explain (an `orch/`
   branch with no journal entry, a journal entry with no branch) SHALL be an escalation, never a redo.
 - Acceptance: killing a run between any two steps and starting it again finishes the same tasks with no duplicate PR,
-  claim or dispatch; two tasks that declare the same function never run in one batch.
+  claim or dispatch, or, for a run killed before its push, escalates it as interrupted with no dispatch (maintainer amendment
+  2026-12-01, O12); two tasks that declare the same function never run in one batch.
 
 ### [REQ-V090-06] Humans stay where the trust layer puts them
 
@@ -123,8 +126,10 @@ the trust layer already requires.
 ### [REQ-V090-07] It is safe to leave running, and fails closed
 
 - Credentials: agent processes SHALL get no platform token. The orchestrator's own token SHALL push only to `orch/*`
-  branches and write issues and PRs; it SHALL have no merge, admin, tag or `refs/replace/` right, and pushing to the
-  default branch SHALL be refused by the platform, not only by the orchestrator. Gates SHALL run on the host by default; when the recorded policy flag selects the container, in one with no
+  branches and write issues and PRs; it SHALL have no merge, admin or tag right, and pushing to the default branch
+  SHALL be refused by the platform, not only by the orchestrator. `refs/replace/` is a code-only control: the
+  orchestrator pushes one refspec under `refs/heads/orch/`, and the slice-2 live check records whether the platform
+  refuses such a push (maintainer amendment 2026-12-01, design.md "Slice 2" O10). Gates SHALL run on the host by default; when the recorded policy flag selects the container, in one with no
   secrets, and with no network unless the run configuration allows it for a gate that needs it.
 - Untrusted text: it SHALL build every prompt from the spec at the base sha and its own templates. Issue and PR text
   SHALL be read only for structured markers written by its own identity or labels set by a maintainer.
@@ -164,3 +169,5 @@ the trust layer already requires.
 ## Decisions
 
 Answered 2026-11-29, see [design.md](design.md) Decisions rows 9 to 16. Task 1 of [tasks.md](tasks.md) is ticked.
+Slice 2's O9 to O12 answered 2026-12-01, see design.md Decisions rows 18 to 21 and "Slice 2"; they amend REQ-V090-05 and
+REQ-V090-07.

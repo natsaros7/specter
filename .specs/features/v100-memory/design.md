@@ -19,7 +19,7 @@ session reads that text first, and the orchestrator's change is containment code
 | `tests/selftest.sh` sections 29 to 29f; `orchestrator/selftest.sh` | Fixtures, red first | all code REQs |
 | `.githooks/pre-push`, `AGENTS.md` "continue" paragraph, `.specs/spec-kit.json`, #76 body | Specter wiring. Human-required | [REQ-V100-06] |
 | `docs/evals/` | Resume eval protocol and reports, per O2 | [REQ-V100-07] |
-| `.specs/features/v090-orchestrator/` | R3 row, out-of-scope line, task 5 line | [REQ-V100-08] [REQ-V100-10] |
+| `.specs/features/v090-orchestrator/` | R3 row, out-of-scope line, task 8 line | [REQ-V100-08] [REQ-V100-10] |
 | `kit/docs/upgrading.md`, `CHANGELOG.md`, `README.md`, `docs/reference.md` | The `memory` key line; the new playbook and scripts | [REQ-V100-11] |
 
 No change to `spec_lint.py`. It ignores unknown top-level keys (`kit/scripts/spec_lint.py#load_config`), and only the reader
@@ -267,7 +267,7 @@ them.
 
 - `kit/docs/upgrading.md`: a key line for `memory`, and a line for the `gates.py` summary change.
 - `README.md` and `docs/reference.md`: name memory.md, `scan_text.py` and `memory_read.py`.
-- [v090](../v090-orchestrator/design.md): R3 row, requirements out-of-scope line, task 5 line ([REQ-V100-08] [REQ-V100-10]).
+- [v090](../v090-orchestrator/design.md): R3 row, requirements out-of-scope line, task 8 line ([REQ-V100-08] [REQ-V100-10]).
 - #76: the body template, from task 8. #75: finding 1 closed by task 3. #107: closed by tasks 2, 3, 4 and 9.
 - External: none.
 
