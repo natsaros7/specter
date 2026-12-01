@@ -258,6 +258,7 @@ class TaskRun:
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
+        self.started = False  # task_start is journaled: from here on the reconciler sees this run
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.work = STATE / "work" / journal.path.stem
         self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the Foreman's own files, never mounted
@@ -352,8 +353,15 @@ class TaskRun:
         self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
                     "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
                     "taskgit": self.taskgit(), "work": ["base", "gates", "inputs", "outbox", "reports", "task"]}
-        self.journal.write("task_start", feature=self.feature, n=self.n, base=self.base, work=str(self.work), repo=self.plat and self.plat.repo,
-                           pid=os.getpid(), lstart=proc_start(os.getpid()))  # the start time tells a reused PID from this run (resume rows 11, 12)
+        self.mark_start()
+
+    def mark_start(self):
+        """The run's first journal line, once. Platform mode writes it in claim(), before the first platform write: a run that escalates after
+        that must be one the reconciler sees, or a label removed by anyone would send the next run to a fresh start."""
+        if not self.started:
+            self.started = True
+            self.journal.write("task_start", feature=self.feature, n=self.n, work=str(self.work), repo=self.plat and self.plat.repo,
+                               pid=os.getpid(), lstart=proc_start(os.getpid()))  # the start time tells a reused PID from this run (resume rows 11, 12)
 
     def spec(self):
         base = f".specs/features/{self.feature}"
@@ -832,6 +840,7 @@ class TaskRun:
         plat.post_comment(plat.issue, "plan", key, self.body(f"### Plan: {self.feature}\n\n" + "\n".join(rows[k] for k in sorted(rows))), found)
 
     def claim(self):
+        self.mark_start()
         try:
             self.plan_row("claimed")
         except PlatformError as e:

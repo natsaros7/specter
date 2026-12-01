@@ -79,6 +79,8 @@ elif a[:2] == ["issue", "create"]:
                    "html_url": "https://github.com/o/r/issues/%d" % (100 + len(issues))})
     save("issues", issues)
     print(issues[-1]["html_url"])
+elif a[:2] == ["issue", "edit"] and os.path.exists(home + "/gh.failedit"):
+    sys.exit("gh: HTTP 500 server error")
 elif a[:2] == ["issue", "edit"]:
     for p in prs:
         if p["number"] == int(a[2]):

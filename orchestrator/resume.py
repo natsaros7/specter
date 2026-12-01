@@ -11,7 +11,7 @@ import specter_run as sr
 from platform_gh import PlatformError
 
 ESCALATED = "specter:escalated"
-END = ("escalated", "stopped", "pushed")  # how a run's journal can end, most telling first
+END = ("escalated", "stopped", "pushed", "pr_opened", "pr_adopted")  # how a run's journal can end, most telling first
 
 
 def proc_start(pid):
@@ -97,7 +97,11 @@ class Resume:
         """The event's actor is a listed maintainer and neither the bot nor a bot account; a missing event or actor is not."""
         a = (e or {}).get("actor") or {}
         login = a.get("login")
-        return isinstance(login, str) and login in self.plat.maintainers and login.removesuffix("[bot]") != self.plat.bot and a.get("type") != "Bot"
+        if login not in self.plat.maintainers:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+            return False
+        if login.removesuffix("[bot]") == self.plat.bot or a.get("type") == "Bot":  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+            return False
+        return True
 
     def own_item(self, pr):
         """The escalation item of the journal's last run on the platform: a comment on the PR, else an issue."""
@@ -119,7 +123,11 @@ class Resume:
         pr = next((p for p in self.prs if self.ours(p) and ESCALATED in {(x or {}).get("name") for x in p.get("labels") or []}), None)
         if pr or self.plat.find_issue(ESCALATED, "escalation", self.task, r" run=[\w-]+"):  # row 2, an open or a closed item
             return self.escalation_row(pr)
-        rel = [p for p in self.prs if (p.get("createdAt") or "") >= self.since or self.mark(p) in self.pushes]  # since the last reset
+        rel = []  # the PRs since the last reset
+        for p in self.prs:
+            if (p.get("createdAt") or "") < self.since and self.mark(p) not in self.pushes:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+                continue
+            rel.append(p)
         if len(rel) > 1:
             return self.unexpected(10, f"{len(rel)} PRs for {self.branch}")
         if rel:
@@ -171,7 +179,8 @@ class Resume:
             if ts.get("lstart") and proc_start(ts.get("pid")) == ts["lstart"]:
                 return self.row(11, "exit", f"an earlier run is still running (pid {ts['pid']})")
             rnd = max((e["round"] for e in self.mine if isinstance(e.get("round"), int)), default=0)
-            return self.unexpected(12, f"an earlier run was interrupted at round {rnd} (its process is gone)")
+            return self.unexpected(12, f"an earlier run was interrupted at round {rnd} (its process is gone): check that nothing was pushed, then "
+                                       f"delete its journal file, {self.run}.jsonl in the state directory's journal folder, and rerun")
         if self.state == "escalated":
             item = self.plat.find_issue(None, "escalation", f"{self.task} run={self.run}")
             if not item:
@@ -181,19 +190,18 @@ class Resume:
             return self.unexpected("14a", "the escalation label went, but not by a listed maintainer")
         if self.state in ("none", "stopped"):
             return self.row(15, "fresh", "a fresh task")
+        # a safety net: no journal this code writes reaches it (only a hand-made or damaged one); a new journal state must add its row above first
         return self.unexpected("last", "no row of the resume table explains this state")
 
 
 def unmerged(plat, feature, n, tasks_md):
-    """The ticked prerequisites of task n whose orch/ PR exists and is not merged: a tick counts only once its PR is merged (#157).
-    shortcut: the newest 200 PRs only, upgrade when a sandbox has more."""
+    """The ticked prerequisites of task n with no merged orch/ PR: a tick counts only once its PR is merged (#157), so none at all fails closed."""
     items = sr.task_items(tasks_md)
     after = sr.AFTER.search(next((i for m, _, i in items if m == n), ""))
     pre = {int(i) for i in re.findall(r"\d+", after.group(1))} if after else {m for m, _, _ in items if m < n}
-    rows, bad = plat.prs("state,headRefName", "--limit", "200"), []
+    bad = []
     for m in sorted(m for m, ticked, _ in items if ticked and m in pre):
-        states = [r["state"] for r in rows if r["headRefName"] == f"orch/{feature}/task-{m}"]
-        if states and "MERGED" not in states:
+        if "MERGED" not in {r["state"] for r in plat.prs("state", "--head", f"orch/{feature}/task-{m}")}:
             bad.append(m)
     return bad
 

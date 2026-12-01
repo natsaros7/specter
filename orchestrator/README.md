@@ -245,12 +245,13 @@ claim (a start check, `unexpected`) writes nothing. If posting fails the exit st
 
 Before any dispatch `task --plan` reconciles the task against design.md "Slice 2" (`orchestrator/resume.py`): STOP (exit 3), an item labelled
 `specter:escalated` (open or closed; exit 1), then the PR and branch rows (3 to 10), then the journal rows (11 to 15), and a last row that
-escalates `unexpected` for anything else, with no write. The journal is read from every earlier run's file that names this feature, task and
+escalates `unexpected` for anything else, with no write (that last row is a safety net no journal state reaches today). The journal is read from every earlier run's file that names this feature, task and
 repo, since the last `reset` line; `task_start` records the PID and its `ps -o lstart=` time, so a reused PID reads as dead. A close, a branch
 delete or a label removal clears a task (a `reset` line, then a fresh run) only when the newest such event, over every page of
 `issues/<n>/events`, is by a login in `platform.maintainers` that is not the bot; a missing actor escalates. An item left half posted (the label
-without its comment, or no item at all) is completed from the kept `escalation.md`, exit 1. A ticked prerequisite whose `orch/` PR is open or
-closed unmerged refuses the run (exit 2, #157). shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists (O6).
+without its comment, or no item at all) is completed from the kept `escalation.md`, exit 1. A run whose process is gone with no push (row 12) escalates `unexpected`:
+check that nothing was pushed, then delete that run's journal file (`journal/<run>.jsonl` in the state directory) and rerun.
+A ticked prerequisite with no merged `orch/` PR refuses the run (exit 2, #157), looked up by head, one call each. shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists (O6).
 
 ## Threat model (host runtime)
 

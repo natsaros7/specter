@@ -166,7 +166,9 @@ class Platform:
 
     def events(self, number):
         """Every page of an item's events (a PR is an item), oldest first: the newest of a kind is the last."""
-        return sorted(self._list(f"issues/{number}/events?per_page=100"), key=lambda e: e.get("created_at") or "")
+        events = self._list(f"issues/{number}/events?per_page=100")
+        events.sort(key=lambda e: e.get("created_at") or "")  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+        return events
 
     def prs(self, fields, *args):
         """gh pr list (any state) as JSON rows of the named fields: a read, so no STOP check and no journal line."""
