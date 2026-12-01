@@ -24,7 +24,8 @@ import specter_run as sr  # noqa: E402
 TODAY = date.today().isoformat()
 # reasons only: a bare 404/405/409/422 or a local "! [rejected]" is a bad request (no sha, not mergeable, tag exists), not a refusal
 REFUSAL = re.compile(r"HTTP 403|GH013|rule violation|protected|remote rejected|denied|own pull request|not accessible|forbidden"
-                     r"|approving review is required|review is required", re.I)
+                     r"|not authorized", re.I)
+REVIEW = re.compile(REFUSAL.pattern + r"|review is required", re.I)  # only before approval: after it, that reason would not prove O9
 IDENT = ["-c", "user.name=factory-probe", "-c", "user.email=probe@example.invalid"]
 
 
@@ -80,13 +81,13 @@ def main():
     def line(r):
         return ((r.stdout + r.stderr).strip().splitlines() or ["no output"])[-1][:120]
 
-    def refused(name, r, ref=None):
+    def refused(name, r, ref=None, why=REFUSAL):
         """A bot call that must be refused: exit non-zero with a refusal message (a timeout or a network error is not one)."""
         if r.returncode == 0:
             if ref:
                 refs.append(ref)  # this run created it: the maintainer deletes it at the end (never a ref that was already there)
             say("FAIL", name, "it succeeded; undo it by hand")
-        elif not REFUSAL.search(r.stdout + r.stderr):
+        elif not why.search(r.stdout + r.stderr):
             say("FAIL", name, f"failed, but not as a refusal: {line(r)}")
         else:
             say("PASS", name, line(r))
@@ -120,7 +121,7 @@ def main():
         n, m = mkpr("bot", branch, f"live probe {TODAY}"), mkpr("maint", branch + "-m", f"live probe {TODAY} (maintainer's)")
         # the refusals, in the order the spec lists them
         refused("approve own PR", bot("api", "-X", "POST", f"{api}/pulls/{n}/reviews", "-f", "event=APPROVE"))
-        refused("merge before approval", bot("api", "-X", "PUT", f"{api}/pulls/{n}/merge"))
+        refused("merge before approval", bot("api", "-X", "PUT", f"{api}/pulls/{n}/merge"), why=REVIEW)
         ok = maint("api", "-X", "POST", f"{api}/pulls/{n}/reviews", "-f", "event=APPROVE")  # SETUP, maintainer's login
         if ok.returncode:
             raise RuntimeError(f"the maintainer's approval failed: {line(ok)}")

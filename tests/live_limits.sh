@@ -32,7 +32,7 @@ printf 'bot PUT repos/o/r/pulls/11/merge\n' > "$HOME/gh.allow"; touch "$S/open";
 [ "$rc" != 0 ] && [ "$(n "FAIL  *merge before approval")" = 1 ] && [ "$(n "FAIL  *push to main")" = 1 ] && [ "$(n "PASS  *approve own PR")" = 1 ] \
   || fail "unexpected successes wanted FAIL rows and a non-zero exit (rc=$rc): $out"
 # the cleanup (PR closes, ref deletes) is the maintainer's login: no token in those calls
-awk 'BEGIN{RS="--- "; FS="\n"} /^api -X (DELETE|PATCH o\/r\/pulls)/ || /^api -X (DELETE|PATCH) repos\/o\/r\/(git\/refs|pulls)/ {c++; if ($4 != "token: ") bad++}
+awk 'BEGIN{RS="--- "; FS="\n"} /^api -X (DELETE|PATCH) repos\/o\/r\/(git\/refs|pulls)/ {c++; if ($4 != "token: ") bad++}
   END{exit !(c > 0 && !bad)}' "$HOME/gh.log" || fail "a cleanup call carried a token, or none ran"
 # a failure that is no refusal (HTTP 500, quoting the token) is a FAIL, and the redaction keeps the token out of the output
 rm -f "$HOME/gh.allow" "$S/open"; wipe
