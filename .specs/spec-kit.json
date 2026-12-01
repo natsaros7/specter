@@ -7,7 +7,7 @@
   "req_id_pattern": "REQ-[A-Z0-9]+-[0-9]+",
   "upstream_req_pattern": null,
   "required_sections": {"requirements": [], "design": []},
-  "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh", "SELFTEST_ONLY": "sh tests/selftest.sh"},
+  "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh"},
   "hygiene": {
     "budgets": {"orchestrator/*.py": 400, "kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
@@ -16,8 +16,8 @@
       "kit/scripts/spec_lint.py": 975,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/selftest.sh": 1823,
-      "orchestrator/specter_run.py": 445,
+      "orchestrator/selftest.sh": 1829,
+      "orchestrator/specter_run.py": 446,
       "orchestrator/task.py": 1099,
       "tests/live/github/sandbox.sh": 180
     },

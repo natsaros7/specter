@@ -97,14 +97,18 @@ ag() { out=$(python3 "$KIT/tests/agents_gates.py" "$1" 2>&1) && rc=0 || rc=$?; }
 ( grep -v '^| G6 ' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"; [ "$rc" = 1 ] && saw "G6" \
   || fail "34c: a missing G6 row wants FAIL (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34c: see the FAIL lines above"
-fi; if sect 34d "guards.py: a marked line removed, or its if negated, in a scratch copy must turn its named case red (#251)"; then
+fi; if sect 34d "guards.py: a marked protection removed in a scratch copy must turn its named case red (#251)"; then
 D="$TMP/guards"; mkdir -p "$D/.specs"; r=0
 printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$D/.specs/spec-kit.json"
 cat > "$D/t.sh" <<'EOF'
+[ ! -e sub ] || exit 9  # the scratch copy must skip a nested repo
 case $CASE in
   a) python3 -c 'import lib; assert lib.f(-1) == 0';;
   b) python3 -c 'import lib; assert lib.g(5) == "big"';;
   c) ! sh s.sh;;
+  d) ! sh s2.sh;;
+  normal) python3 -c 'import lib; assert lib.k(5) == 5';;
+  hang) sh s3.sh;;
   weak) true;;
   *) exit 1;;
 esac
@@ -126,15 +130,36 @@ def g(x):
 
 def h():
     return 1  #@ CASE=weak
+
+
+def k(x):
+    if x < 0:  #@ CASE=normal
+        raise ValueError("negative")
+    return x
 EOF
 printf '[ -n "${1:-}" ] || exit 3  #@ CASE=c\necho ok\n' | sed 's/#@/# guard:/' > "$D/s.sh"
+printf 'if [ -z "${1:-}" ]; then exit 3; fi  #@ CASE=d\n' | sed 's/#@/# guard:/' > "$D/s2.sh"
 cp "$D/lib.py" "$TMP/lib.orig"
 gd() { out=$(cd "$D" && python3 "$KIT/kit/scripts/guards.py" --specs "$D/.specs" "$@" 2>&1) && rc=0 || rc=$?; }
-( gd --all; [ "$rc" = 1 ] && saw "lib.py:2 CASE=a: bites" && saw "lib.py:9 CASE=b: bites" && saw "s.sh:1 CASE=c: bites" \
-    && saw "FAIL lib.py:15 CASE=weak: still green with the line removed" && cmp -s "$D/lib.py" "$TMP/lib.orig" \
-  || fail "34d: three guards bite, the weak one FAILs, the tree is untouched (rc=$rc): $out" ) || r=1
-sed -i.bak '/CASE=weak/s/  # guard:.*//' "$D/lib.py"; cp "$D/lib.py" "$TMP/lib.orig"
-( gd --all; [ "$rc" = 0 ] && saw "guards: 3 run, 0 FAIL" || fail "34d: with every guard biting, exit 0 (rc=$rc): $out" ) || r=1
+# normal: a case that tests only the normal path must FAIL; inverting the if instead of removing it would break that path
+( gd --all; [ "$rc" = 1 ] && saw "lib.py:2 CASE=a: bites" && saw "lib.py:9 CASE=b: bites" && saw "s.sh:1 CASE=c: bites" && saw "s2.sh:1 CASE=d: bites" \
+    && saw "FAIL lib.py:15 CASE=weak: still green with the line removed" && saw "FAIL lib.py:19 CASE=normal: still green with the line removed" \
+    && cmp -s "$D/lib.py" "$TMP/lib.orig" || fail "34d: four guards bite, the weak and normal-path ones FAIL, the tree is untouched (rc=$rc): $out" ) || r=1
+sed -i.bak -e '/CASE=weak/s/  # guard:.*//' -e '/CASE=normal/s/  # guard:.*//' "$D/lib.py"; cp "$D/lib.py" "$TMP/lib.orig"
+( gd --all; [ "$rc" = 0 ] && saw "guards: 4 run, 0 FAIL" || fail "34d: with every guard biting, exit 0 (rc=$rc): $out" ) || r=1
+( printf 'exit 0  #@ CASE=hang\nsleep 30\n' | sed 's/#@/# guard:/' > "$D/s3.sh"
+  out=$(cd "$D" && python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import guards; guards.FLOOR_S = 1; sys.exit(guards.main(sys.argv[2:]))' \
+    "$KIT/kit/scripts" --specs "$D/.specs" --only s3.sh:1 2>&1) && rc=0 || rc=$?; rm "$D/s3.sh"
+  [ "$rc" = 0 ] && saw "s3.sh:1 CASE=hang: bites (timeout)" || fail "34d: a mutation that hangs its case is killed and counts as red (rc=$rc): $out" ) || r=1
+( ln -s lib.py "$D/link.py"; gd --only lib.py:2; rm "$D/link.py"
+  [ "$rc" = 2 ] && saw "link.py: a marked file is a symlink" || fail "34d: a marked symlink wants exit 2: the real file stays unwritten (rc=$rc): $out" ) || r=1
+( mkdir -p "$D/sub/.git"; gd --only lib.py:2; rm -rf "$D/sub"
+  [ "$rc" = 0 ] || fail "34d: the scratch copy skips a nested repo (rc=$rc): $out" ) || r=1
+( E="$TMP/glist"; mkdir -p "$E/tests" "$E/kit/scripts" "$E/.specs"; cp "$KIT/tests/gates.sh" "$E/tests/"
+  cp "$KIT/kit/scripts/guards.py" "$KIT/kit/scripts/hygiene.py" "$E/kit/scripts/"; printf '{"guards": 3}\n' > "$E/.specs/spec-kit.json"
+  out=$(cd "$E" && unset GUARDS && BASE_VERSION= sh tests/gates.sh --only G6 2>&1) && rc=0 || rc=$?
+  [ "$rc" = 2 ] && saw "guards: cannot list" || fail "34d: gates.sh must fail when it cannot list the guards, not run none (rc=$rc): $out" ) || r=1
+grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-push must unset an inherited GUARDS"; r=1; }
 ( gd --only "lib.py:2"; [ "$rc" = 0 ] && saw "CASE=a: bites" && ! saw "CASE=b" || fail "34d: --only runs the named guard alone (rc=$rc): $out" ) || r=1
 ( printf 'echo z  #@ CASE=zz\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
   [ "$rc" = 1 ] && saw "FAIL s.sh:3 CASE=zz: red with nothing removed" || fail "34d: a case red before any mutation proves nothing (rc=$rc): $out" ) || r=1

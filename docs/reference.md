@@ -74,7 +74,7 @@ python3 .specs/kit/scripts/tiers.py --check       # validate the Tiers table in 
 python3 .specs/kit/scripts/tiers.py --evidence    # per tier from merged history: eligible, hold (why) or breach (metric, plus the demote: line); edits nothing
 python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt text, line cap; `readme` in spec-kit.json adds sections and denied words (exit 1 a FAIL, 2 a bad setting)
 python3 .specs/kit/scripts/hygiene.py            # size budgets as a ratchet, 80-line functions, `VAR=x func` in shell; `hygiene` in spec-kit.json (exit 1 a FAIL or no file, 2 a bad setting)
-python3 .specs/kit/scripts/guards.py --specs .specs  # each `# guard: NAME=value` line removed (an `if` negated) in a scratch copy must turn its case red; changed lines only, or --all (exit 1 a FAIL, 2 a bad setting)
+python3 .specs/kit/scripts/guards.py --specs .specs  # each `# guard: NAME=value` protection removed (an `if` made dead) in a scratch copy must turn its case red; changed lines only, or --all (exit 1 a FAIL, 2 a bad setting)
 ```
 
 Citations: `path:12`, `path:12-20,31`, `path#L12-L20`, and `<repo>:path:12` (repo = a `cite_aliases` key or a folder name).

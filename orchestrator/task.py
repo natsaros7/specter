@@ -773,10 +773,10 @@ class TaskRun:
         if not sha and not prs:
             return None
         mark = f"<!-- specter:bot obj=pr task={self.feature}/{self.n} head={sha} -->"
-        if (sha and len(prs) == 1 and prs[0]["state"] == "OPEN" and prs[0]["headRefOid"] == sha  # guard: ORCH_SELFTEST_ONLY=o14
-                and prs[0]["author"].get("is_bot") and prs[0]["author"]["login"].removeprefix("app/") == self.cfg["platform"]["bot"].removesuffix("[bot]") and mark in prs[0]["body"].splitlines()):
+        if sha and len(prs) == 1 and prs[0]["state"] == "OPEN" and prs[0]["headRefOid"] == sha \
+                and prs[0]["author"].get("is_bot") and prs[0]["author"]["login"].removeprefix("app/") == self.cfg["platform"]["bot"].removesuffix("[bot]") and mark in prs[0]["body"].splitlines():
             return True
-        raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")
+        raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")  # guard: ORCH_SELFTEST_ONLY=o14
 
     def tripwire(self):
         """Nothing leaves in the pushed commits that must not: every commit's patch, not the net diff (a secret removed in a later round

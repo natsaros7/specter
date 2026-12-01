@@ -31,11 +31,14 @@ ASSIGN_CALL = re.compile(r"(?:^|[;&|({`]|\b(?:then|do|else|elif|if|while|until)\
                          r"""((?:[A-Za-z_]\w*=(?:"[^"]*"|'[^']*'|[^\s;&|()"'])*\s+)+)([A-Za-z_]\w*)(?=$|[\s;&|)])""")
 
 
+def nested(top, d):
+    """A nested repo (worktree, submodule) is another tree; a pyvenv.cfg marks a virtualenv's installed packages."""
+    return any(os.path.exists(os.path.join(top, d, m)) for m in (".git", "pyvenv.cfg"))
+
+
 def walk(root):
     for top, dirs, files in os.walk(root):
-        # a nested repo (worktree, submodule) is another tree; a pyvenv.cfg marks a virtualenv's installed packages
-        dirs[:] = sorted(d for d in dirs if d not in SKIP
-                         and not any(os.path.exists(os.path.join(top, d, m)) for m in (".git", "pyvenv.cfg")))
+        dirs[:] = sorted(d for d in dirs if d not in SKIP and not nested(top, d))
         for f in sorted(files):
             yield os.path.relpath(os.path.join(top, f), root).replace(os.sep, "/")
 

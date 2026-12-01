@@ -21,7 +21,7 @@ export BASE_VERSION
 # all of them when there is no merge base (fail closed).
 if [ -z "${GUARDS+x}" ] && { [ -z "$only" ] || [ "$only" = G6 ]; }; then
   gl() { python3 "$(dirname "$0")/../kit/scripts/guards.py" --specs "$(dirname "$0")/../.specs" --list "$@"; }
-  GUARDS=$(gl) || GUARDS=$(gl --all) || GUARDS=
+  GUARDS=$(gl) || GUARDS=$(gl --all) || { echo "guards: cannot list (above), so G6 cannot run them" >&2; exit 2; }
 fi
 export GUARDS="${GUARDS:-}"
 

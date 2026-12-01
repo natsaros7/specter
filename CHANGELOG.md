@@ -17,7 +17,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 - `kit/playbooks/parallel.md`: remove worktrees after landing.
 
 ### Added
-- Review findings become checks (#251): `kit/scripts/guards.py` removes each `# guard: NAME=value` line (or negates its `if`) in a scratch copy and fails when its named case stays green, on changed lines by default (G6 runs it); G6 sweeps every recorded argv, run output and journal for the fake secret values; `orchestrator/srclint.py` flags a broad except that can swallow Stop or Halt, a child env copied from `os.environ`, and `write=False` outside platform_gh's read helpers. `docs/retro/lessons.md` maps each finding to its check or checklist line.
+- Review findings become checks (#251): `kit/scripts/guards.py` removes each `# guard: NAME=value` protection in a scratch copy (an `if` becomes `False and (...)`, so its branch never runs) and fails when its named case stays green, on changed lines by default (G6 runs it); G6 sweeps every recorded argv, run output and journal for the fake secret values; `orchestrator/srclint.py` flags a broad except that can swallow Stop or Halt, a child env copied from `os.environ` or a subprocess call with no `env=`, and `write=False` outside platform_gh's read helpers. `docs/retro/lessons.md` maps each finding to its check or checklist line.
 - Trade-offs in every feature design: `kit/templates/feature/design.md` gains a `## Trade-offs` section (the chosen
   option first, then do-nothing and alternatives, with gains, costs, ops impact and why not; fit and verdict;
   reversibility and a fitness function), `new-feature.md` and the tasks template carry a settled decision's options

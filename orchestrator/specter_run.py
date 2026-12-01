@@ -301,7 +301,8 @@ def _lint(repo):
         script = base / ".specs/kit/scripts/spec_lint.py"
         if not script.is_file():
             return ["spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
-        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True)
+        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}  # the repo's own spec_lint never sees the box token
+        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True, env=env)
         lines = [l.strip() for l in (r.stdout + r.stderr).splitlines() if l.strip()]
         fl = [l for l in lines if "FAIL" in l] or lines[-1:]  # a crash has no FAIL line: name its last line
         return [f"spec_lint exit {r.returncode}: " + " | ".join(fl)] if r.returncode else []

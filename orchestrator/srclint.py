@@ -2,7 +2,8 @@
 Usage: python3 orchestrator/srclint.py [FILE...]   (default: every orchestrator/*.py). Exit 1 and one line per finding.
 1. A broad except (bare, Exception, BaseException) must not swallow Stop or Halt: an earlier handler of the same try
    re-raises both, or its body ends in a bare raise, or its except line says why: `# noqa: BLE001 - <reason>` (#249).
-2. A child env is never os.environ or a copy of it: built from an allow-list (#241).
+2. A child env is never os.environ or a copy of it: built from an allow-list (#241). A subprocess call with no env= inherits
+   the whole environment, so it needs `# noqa: env - <reason>` on its first line.
 3. write=False (a platform call that skips the STOP check and the journal) only inside READS of platform_gh.py (#241)."""
 import ast
 import re
@@ -11,6 +12,8 @@ from pathlib import Path
 
 READS = {"_list", "prs", "remote_sha", "stopped"}  # platform_gh.py's read helpers; a new one is added here, in review
 NOQA = re.compile(r"#\s*noqa: BLE001 - \S")
+NOQA_ENV = re.compile(r"#\s*noqa: env - \S")
+RUNS = {"run", "Popen", "check_output", "check_call", "call"}  # subprocess.<name>
 BROAD = {"Exception", "BaseException"}
 
 
@@ -24,16 +27,22 @@ def _environ(n):
     return (isinstance(n, ast.Attribute) and n.attr == "environ" and getattr(n.value, "id", "") == "os") or getattr(n, "id", "") == "environ"
 
 
+def _whole(n):
+    """os.environ itself, or its .copy(), .items(), .keys() or .values()."""
+    return _environ(n) or (isinstance(n, ast.Call) and getattr(n.func, "attr", "") in ("copy", "items", "keys", "values") and _environ(n.func.value))
+
+
 def _copy(n):
-    """os.environ, dict(os.environ, ...), os.environ.copy(), {**os.environ, ...} or os.environ | {...}."""
-    if _environ(n):
+    """_whole, or dict() / {**...} / a comprehension / | over it: anything that passes every variable on."""
+    if _whole(n):
         return True
-    if isinstance(n, ast.Call):
-        f = n.func
-        return (getattr(f, "id", "") == "dict" and n.args and _environ(n.args[0])) or (getattr(f, "attr", "") == "copy" and _environ(f.value))
+    if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "dict":
+        return bool(n.args and _whole(n.args[0])) or any(k.arg is None and _whole(k.value) for k in n.keywords)
     if isinstance(n, ast.Dict):
-        return any(k is None and _environ(v) for k, v in zip(n.keys, n.values))
-    return isinstance(n, ast.BinOp) and _environ(n.left)
+        return any(k is None and _whole(v) for k, v in zip(n.keys, n.values))
+    if isinstance(n, ast.DictComp):  # iterating ENV_ALLOW is the allow-list; iterating os.environ is a copy
+        return any(_whole(g.iter) for g in n.generators)
+    return isinstance(n, ast.BinOp) and (_whole(n.left) or _whole(n.right))
 
 
 def check(name, text):
@@ -52,6 +61,10 @@ def check(name, text):
     # shortcut: a name counts as a copy if it is assigned one anywhere in the file, not per scope; scope it if that misfires
     copies = {t.id for a in ast.walk(tree) if isinstance(a, ast.Assign) and _copy(a.value) for t in a.targets if isinstance(t, ast.Name)}
     for c in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
+        f = c.func
+        spawns = (isinstance(f, ast.Attribute) and f.attr in RUNS and getattr(f.value, "id", "") == "subprocess") or getattr(f, "id", "") == "Popen"
+        if spawns and not any(k.arg in ("env", None) for k in c.keywords) and not NOQA_ENV.search(lines[c.lineno - 1]):
+            out.append((c.lineno, "subprocess call with no env= inherits os.environ: pass an allow-listed env, or say why: # noqa: env - <reason>"))
         for k in c.keywords:
             if k.arg == "env" and (_copy(k.value) or getattr(k.value, "id", None) in copies):
                 out.append((c.lineno, "child env from os.environ: build it from an allow-list (ENV_ALLOW)"))
