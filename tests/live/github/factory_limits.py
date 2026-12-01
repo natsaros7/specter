@@ -90,7 +90,7 @@ def main():
         elif not why.search(r.stdout + r.stderr):
             say("FAIL", name, f"failed, but not as a refusal: {line(r)}")
         else:
-            say("PASS", name, line(r))
+            say("PASS", name, why.search(r.stdout + r.stderr).group(0) + " / " + line(r))  # the reason that made it a refusal
 
     def mkpr(who, head, title):
         r = (maint if who == "maint" else bot)("api", "-X", "POST", f"{api}/pulls", "-f", f"title={title}", "-f", f"head={head}",

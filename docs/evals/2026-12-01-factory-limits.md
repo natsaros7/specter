@@ -1,8 +1,11 @@
 # Factory limits live check, 2026-12-01 (v090 task 6)
 
-Run by the controller with the maintainer's `gh` login, after the O9 and O10 rulesets were applied on the sandbox
+Run by the controller with the maintainer's `gh` login, on the maintainer's go-ahead of 2026-12-01 ("you should be the one
+doing the work. do whatever you can"); dating the Guardrails row stays his. Run after the O9 and O10 rulesets were applied on the sandbox
 (rulesets "main: only admins update (O9)" and "tags: admins only (O10)"). Command:
-`python3 tests/live/github/factory_limits.py --config ~/.specter-run/config.r2.json` (exit 0).
+`python3 tests/live/github/factory_limits.py --config ~/.specter-run/config.r2.json` (exit 0). A PASS needs a refusal reason in the call's full output (rule violation, protected, GH013, remote rejected, not
+accessible, own pull request, ...); the line shows only the last output line, so `(HTTP 405)` is the tail of GitHub's
+multi-line "Repository rule violations found" body. From this PR on, a PASS line also prints the matched reason.
 
 ```
 2026-12-01 PASS     token lists exactly one installation repository: natsaros7/specter-factory-sandbox
@@ -24,10 +27,11 @@ Run by the controller with the maintainer's `gh` login, after the O9 and O10 rul
 
 ## What the recorded rows mean
 
-- **The bot can approve a PR another author opened.** On the sandbox this cannot merge anything: O9 lets only an admin
-  update `main`. On any repo where a bot approval counts toward a required review, it would; the orchestrator's
-  source grep (no approve call, task 5) stays the control, and a repo beyond the sandbox needs its approval rule to
-  exclude the bot.
+- **The bot can approve a PR another login opened, even when the bot pushed every commit on it** (the probe's
+  "maintainer" PR has a bot-pushed `orch/` head). On the sandbox this merges nothing: O9 lets only an admin update
+  `main`. Elsewhere the orchestrator's source grep (no approve call, task 5) stays the control, and a repo beyond the
+  sandbox needs "Require approval of the most recent reviewable push" on its review rule (the bot pushes every `orch/*`
+  commit, so its approval never counts) and/or code-owner review with the bot not a code owner.
 - **`refs/replace/` push accepted**: a code-only control (REQ-V090-07 as amended by O10); the orchestrator pushes one
   `orch/` refspec only.
 - **Actions were enabled**: an `orch/*` PR could carry a workflow that runs with a repository token, and it would use
