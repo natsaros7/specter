@@ -71,7 +71,7 @@ def visible(text):
         m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
         if fence:  # closes on its own character, at least as long, with no info string (CommonMark)
             fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
-        elif m and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # ```x``` is inline code, not a fence
+        elif m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # 4+ spaces, a tab or ```x``` is code
             fence = m.group(1)
         else:
             out.append(line)
@@ -142,7 +142,7 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
-    # shortcut: 101 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 105 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
     lines, cur, n, after = [], False, 0, []
@@ -216,8 +216,12 @@ def check_review(text, base, want="standard"):
         r["problems"].append("review has no verdict table")
     if every != rows:
         r["problems"].append("malformed review: %d verdict rows in the block, %d in the table" % (every, rows))
-    # the first cell only, so a trade-off table naming a blocker passes; a `## Review at fix round N` log still counts
-    if any("|" in l and gates.split_row(l)[0].strip("_*` ").lower() in ("blocker", "advisory") for l in after):
+    # the first cell only (list and quote markers dropped), so a trade-off table naming a blocker passes; a
+    # `## Review at fix round N` log still counts
+    # shortcut: misses a verdict table above `### Review`, `| P1 blocker |` after the block and an unclosed fence in a
+    # list item: each needs container-block tracking or would flag valid bodies; upgrade if one is seen in a real PR
+    lead = r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+"
+    if any("|" in l and gates.split_row(re.sub(lead, "", l))[0].strip("_*` ").lower() in ("blocker", "advisory") for l in after):
         r["problems"].append("verdict row outside the ### Review block")
     for who in ("implementer", "reviewer"):
         if not r[who]:

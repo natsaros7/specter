@@ -82,7 +82,7 @@ for t in ["", "| Severity |\n", "| Severity | Count |\n"]:  # no header, or not 
     assert "review has no verdict table" in ready.check_review(T[:T.index("| Severity")] + t, "abc1234")["problems"], t
 OUT = "verdict row outside the ### Review block"  # a level 1-3 heading ends the block; a row after it still counts (#232)
 for h in ["## Review at fix round 1\n", "# Notes\n", "### Skipped\n"]:
-    for row in [B, B.replace("blocker", "_advisory_"), B.replace("blocker", "**Blocker**")]:
+    for row in [B, B.replace("blocker", "_advisory_"), B.replace("blocker", "**Blocker**"), "- " + B, "> " + B, "1. " + B, "  - > " + B]:
         assert OUT in ready.check_review(T + h + row + "\n", "abc1234")["problems"], (h, row)
 G = "### Gates\n- G1 Lint: pass (x)\n- commit: abc1234\n- verdict: ready (1 passed)\n\n"
 TO = "## Trade-offs\n| Option | Pro |\n|---|---|\n| fix | removes the blocker |\n| Do nothing | advisory only |\n"
@@ -93,11 +93,14 @@ assert ready.check_review(TO + G + T, "abc1234")["problems"] == []
 R = "| blocker | src/b.c:9 | \"q\" | t | c | x |"
 for fenced, seen in [("````\n```\n| advisory | h.c:1 | | | | f |\n```\n| advisory | h.c:2 | | | | f |\n````\n", ""),
                      ("```\n```python\nX\n```\n", ""), ("```\nX\n`````\n", ""), ("~~~\n```\nX\n~~~~\n", ""),
-                     ("```x```\n", "```x```\n"), ("````\nX\n```\n", None)]:
+                     ("```x```\n", "```x```\n"), ("````\nX\n```\n", None), ("   ```\nX\n```\n", ""),
+                     ("    ```\n", "    ```\n"), ("\t```\n", "\t```\n")]:  # 4+ spaces or a tab: indented code, not a fence
     v = ready.visible(fenced + R + "\n")
     assert v == (seen + R if seen is not None else ""), (fenced, v)
 d = ready.check_review(ready.visible(T + "````\n```\n" + B.replace("42", "1") + "\n```\n````\n" + R + "\n"), "abc1234")
-assert d["blockers"] == ["src/b.c:9"], d' "$KIT/kit/scripts" \
+assert d["blockers"] == ["src/b.c:9"], d
+for ind in ["    ", "\t"]:
+    assert "open blocker at src/b.c:9" in ready.check_review(ready.visible(T + ind + "```\n" + R + "\n"), "abc1234")["problems"], ind' "$KIT/kit/scripts" \
   || fail "11c: ready.check_review must fail closed on a verdict row outside the table, a sub-heading in the block or no table"
 
 fi; if sect 11d "ready.py: ### Verification lines: REQ defined, path at the head, URL declared not fetched, --json verification"; then
