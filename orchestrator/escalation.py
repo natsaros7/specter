@@ -136,7 +136,7 @@ def safe_brief(feature, n, reason, kind, *rest, report=""):
     """brief(), or a minimal text when it fails (an unreadable gate output, a bug here): the escalation is never lost."""
     try:
         return brief(feature, n, reason, kind, *rest, report=report)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - brief() only formats text; its failure must never lose the escalation
         category, do = action(kind)
         return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", "- reason:", "", _fence(clean(reason, 300)), "",
                           f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])

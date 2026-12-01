@@ -97,6 +97,54 @@ ag() { out=$(python3 "$KIT/tests/agents_gates.py" "$1" 2>&1) && rc=0 || rc=$?; }
 ( grep -v '^| G6 ' "$A/good.md" > "$A/bad.md"; ag "$A/bad.md"; [ "$rc" = 1 ] && saw "G6" \
   || fail "34c: a missing G6 row wants FAIL (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34c: see the FAIL lines above"
+fi; if sect 34d "guards.py: a marked line removed, or its if negated, in a scratch copy must turn its named case red (#251)"; then
+D="$TMP/guards"; mkdir -p "$D/.specs"; r=0
+printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$D/.specs/spec-kit.json"
+cat > "$D/t.sh" <<'EOF'
+case $CASE in
+  a) python3 -c 'import lib; assert lib.f(-1) == 0';;
+  b) python3 -c 'import lib; assert lib.g(5) == "big"';;
+  c) ! sh s.sh;;
+  weak) true;;
+  *) exit 1;;
+esac
+EOF
+# "#@" becomes the marker in the fixture, so this file holds none of its own
+sed 's/#@/# guard:/' > "$D/lib.py" <<'EOF'
+def f(x):
+    if x < 0:  #@ CASE=a
+        return 0
+    return x
+
+
+def g(x):
+    out = "small"
+    out = ("big" if x > 3  #@ CASE=b
+           else out)
+    return out
+
+
+def h():
+    return 1  #@ CASE=weak
+EOF
+printf '[ -n "${1:-}" ] || exit 3  #@ CASE=c\necho ok\n' | sed 's/#@/# guard:/' > "$D/s.sh"
+cp "$D/lib.py" "$TMP/lib.orig"
+gd() { out=$(cd "$D" && python3 "$KIT/kit/scripts/guards.py" --specs "$D/.specs" "$@" 2>&1) && rc=0 || rc=$?; }
+( gd --all; [ "$rc" = 1 ] && saw "lib.py:2 CASE=a: bites" && saw "lib.py:9 CASE=b: bites" && saw "s.sh:1 CASE=c: bites" \
+    && saw "FAIL lib.py:15 CASE=weak: still green with the line removed" && cmp -s "$D/lib.py" "$TMP/lib.orig" \
+  || fail "34d: three guards bite, the weak one FAILs, the tree is untouched (rc=$rc): $out" ) || r=1
+sed -i.bak '/CASE=weak/s/  # guard:.*//' "$D/lib.py"; cp "$D/lib.py" "$TMP/lib.orig"
+( gd --all; [ "$rc" = 0 ] && saw "guards: 3 run, 0 FAIL" || fail "34d: with every guard biting, exit 0 (rc=$rc): $out" ) || r=1
+( gd --only "lib.py:2"; [ "$rc" = 0 ] && saw "CASE=a: bites" && ! saw "CASE=b" || fail "34d: --only runs the named guard alone (rc=$rc): $out" ) || r=1
+( printf 'echo z  #@ CASE=zz\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
+  [ "$rc" = 1 ] && saw "FAIL s.sh:3 CASE=zz: red with nothing removed" || fail "34d: a case red before any mutation proves nothing (rc=$rc): $out" ) || r=1
+( printf 'echo z  #@ NOPE=1\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
+  [ "$rc" = 2 ] && saw "no guards command for NOPE" || fail "34d: a selector with no command wants exit 2 (rc=$rc): $out" ) || r=1
+# by default only guards on lines changed against the base run
+gitq -C "$D" init; gitq -C "$D" add -A; gitq -C "$D" commit -m base; sed -i.bak 's/x > 3/x >= 4/' "$D/lib.py"
+( gd --list --base main; [ "$rc" = 0 ] && [ "$out" = "lib.py:9" ] || fail "34d: --list wants the one changed guard (rc=$rc): $out"
+  gd --base main; [ "$rc" = 0 ] && saw "CASE=b: bites" && ! saw "CASE=a" || fail "34d: the default runs changed guards only (rc=$rc): $out" ) || r=1
+[ "$r" = 0 ] || fail "34d: see the FAIL lines above"
 fi; if sect 35 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
 python3 "$KIT/tests/prop.py" || fail "35: a property failed, replay with the PROP_SEED it printed"
 fi

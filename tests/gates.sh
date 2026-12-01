@@ -17,6 +17,13 @@ done
 # Computed here because the container copy may not carry a usable .git.
 [ -n "${BASE_VERSION+x}" ] || { BASE_VERSION=$(git -C "$(dirname "$0")/.." show origin/main:VERSION 2>/dev/null) || BASE_VERSION=; }
 export BASE_VERSION
+# G6 then runs the guards (kit/scripts/guards.py) on lines changed against origin/main: listed here for the same reason, and
+# all of them when there is no merge base (fail closed).
+if [ -z "${GUARDS+x}" ] && { [ -z "$only" ] || [ "$only" = G6 ]; }; then
+  gl() { python3 "$(dirname "$0")/../kit/scripts/guards.py" --specs "$(dirname "$0")/../.specs" --list "$@"; }
+  GUARDS=$(gl) || GUARDS=$(gl --all) || GUARDS=
+fi
+export GUARDS="${GUARDS:-}"
 
 if [ "$docker" = 1 ]; then
   # Host security scanners inspect every write on the bind mount, so copy to the VM's own /tmp first.
@@ -27,7 +34,7 @@ if [ "$docker" = 1 ]; then
   # Only tracked and unignored files go in (a stray __pycache__ must not reach G3). The list is made on the host because a
   # worktree's .git file points outside the mount; -z keeps odd names whole, --ignore-failed-read skips a tracked file
   # deleted in the work tree. .git stays out: no gate reads it in the container (BASE_VERSION is passed in).
-  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -v "$here":/src:ro python:3.12 sh -c \
+  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -e GUARDS="$GUARDS" -v "$here":/src:ro python:3.12 sh -c \
     '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
      mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh ${only:+--only "$only"}
   exit $?
@@ -50,7 +57,7 @@ gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path
 gate G2 'python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
 gate G4 'python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
-gate G6 'sh orchestrator/selftest.sh'
+gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
 # A partial selftest is not a green G3: say so and fail overall.
 if [ -n "${SELFTEST_ONLY:-}" ] && { [ -z "$only" ] || [ "$only" = G3 ]; }; then
   echo "G3 PARTIAL (SELFTEST_ONLY=$SELFTEST_ONLY)"; [ "$first" != 0 ] || first=1

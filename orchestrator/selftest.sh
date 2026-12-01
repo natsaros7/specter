@@ -12,7 +12,14 @@ unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG CLAUDE_CODE_OAUTH_TOKEN FAKE_DOCK
 fail() { echo "FAIL: $*"; exit 1; }
 ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0
 sect() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac; ran=$((ran + 1)); echo "$1. $2"; }
-run() { python3 "$O/specter_run.py" "$@"; }
+# The closing secret sweep reads $SW: the argv of every child a Python process here starts (fakes/rec), and each run's
+# stdout, stderr and journal, kept before a section deletes them. A run's stdout comes back before its stderr.
+SW="$TMP/sweep"; mkdir "$SW"; export PYTHONPATH="$O/fakes/rec" SWEEP_ARGV="$SW/argv"
+runpy() { # <specter_run.py> <args>
+  _k=$(mktemp "$SW/run.XXXXXX"); _rc=0; python3 "$@" > "$_k.out" 2> "$_k.err" || _rc=$?
+  cat "$_k.out"; cat "$_k.err" >&2; cat "$HOME"/.specter-run/journal/*.jsonl > "$_k.journal" 2>/dev/null || true; return $_rc
+}
+run() { runpy "$O/specter_run.py" "$@"; }
 
 SPEC_KIT="$O/../kit"
 # repo <dir> <status> <tasks.md body> [touches]: a committed sandbox with the kit's linter and one feature "f"
@@ -1407,7 +1414,7 @@ citefx "$S/inj"; cfg4 edit.sh "/bin/sh $F/propose.sh inject" passlist.sh; task4 
 # nothing; PR gate lines and a proposal are withheld; the board still fails open; escalation.UNSAFE is scan_text.UNSAFE
 mkdir -p "$S/noscan"; NS="$(cd "$S/noscan" && pwd -P)/orchestrator"; cp -R "$O" "$NS"; rm -rf "$NS/__pycache__"
 fx "$S/ns" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
-run() { python3 "$NS/specter_run.py" "$@"; }; task4 "$S/ns"; run() { python3 "$O/specter_run.py" "$@"; }
+run() { runpy "$NS/specter_run.py" "$@"; }; task4 "$S/ns"; run() { runpy "$O/specter_run.py" "$@"; }
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qxF "the injection scanner did not load (kit/scripts/scan_text.py): report withheld" \
   && [ "$(disp reviewer)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/ns.git" ] \
   || fail "o11: a missing scanner must halt before the review (the one reviewer dispatch is the pass list), nothing pushed (rc=$rc reviewer=$(disp reviewer)): $out
@@ -1519,12 +1526,6 @@ sys.dont_write_bytecode = True
 import specter_run, platform_gh
 repo, credin, fakes, tok = sys.argv[1:]
 cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", fakes + "/token.sh"], "bot": "b", "maintainers": []}}
-import subprocess
-argvs, real = [], subprocess.run
-def rec(a, *k, **kw):
-    argvs.append(" ".join(a))
-    return real(a, *k, **kw)
-subprocess.run = rec
 j = specter_run.Journal("o13")
 p = platform_gh.Platform(cfg, 7, j)
 cwd = open(os.path.expanduser("~/tok.cwd")).read().strip()
@@ -1554,13 +1555,11 @@ assert "username=x-access-token" in r.stdout and f"password={tok}" in r.stdout, 
 assert not os.path.exists(os.path.expanduser("~/helper-ran")), "planted helper ran under the platform git"
 r = p.git(repo, "credential", "fill", input="protocol=https\nhost=example.com\n\n", write=False)
 assert tok not in r.stdout and "x-access-token" not in r.stdout, "the helper answered a host other than github.com"
-assert not any(tok in a for a in argvs), "the token is on an argv"
 new = tok + "-new"
 open(os.path.expanduser("~/tok.out"), "w").write(new + "\n")
 p._at -= 3001
 p.gh("issue", "view", "7", write=False)
 assert f"token: {new}" in open(log).read().split("--- ")[-1], "the token was not minted again after 50 minutes"
-assert not any(new in a for a in argvs), "the new token is on an argv"
 p.close()
 PY
 # source grep: no approve, merge, close, branch delete or escalation-label removal anywhere in the orchestrator's code, in string
@@ -1786,5 +1785,39 @@ fx "$S/cut" 'test -f edited.txt'; mkremote "$S/cut"; cfg6 gen.sh edit.sh "/bin/s
 fi
 clean16; rm -f "$HOME/gh.remote" "$HOME/tok.out" "$HOME/git.log" "$GL"
 fi
+if sect lint "source lint: a broad except keeps Stop and Halt, no inherited env, reads only in platform read helpers (#251)"; then
+# each bad form is caught alone in a scratch text, each good form passes, then the real tree passes
+python3 -I - "$O" <<'PY' || fail "lint: srclint.py misses a bad form or flags a good one (above)"
+import sys
+sys.path.insert(0, sys.argv[1])
+import srclint
+T = "try:\n    f()\n"
+bad = {"except Exception swallows": T + "except Exception:\n    pass\n", "bare except": T + "except:\n    pass\n",
+       "BaseException kept": T + "except BaseException:\n    log()\n", "in a tuple": T + "except (ValueError, Exception):\n    pass\n",
+       "only Stop re-raised": T + "except Stop:\n    raise\nexcept Exception:\n    pass\n",
+       "noqa without a reason": T + "except Exception:  # noqa: BLE001\n    pass\n",
+       "env os.environ": "subprocess.run(a, env=os.environ)\n", "env dict()": "subprocess.run(a, env=dict(os.environ))\n",
+       "env .copy()": "subprocess.run(a, env=os.environ.copy())\n", "env {**}": "subprocess.run(a, env={**os.environ, 'X': '1'})\n",
+       "env |": "subprocess.run(a, env=os.environ | {'X': '1'})\n", "env via a name": "e = os.environ.copy()\ne['X'] = '1'\nPopen(a, env=e)\n",
+       "write=False outside platform_gh": "p.gh('pr', 'list', write=False)\n"}
+good = {"Stop and Halt re-raised first": T + "except (Halt, Stop):\n    raise\nexcept Exception:\n    pass\n",
+        "noqa with a reason": T + "except Exception:  # noqa: BLE001 - the board must never fail a run\n    pass\n",
+        "BaseException re-raised": T + "except BaseException:\n    close()\n    raise\n", "narrow": T + "except ValueError:\n    pass\n",
+        "env allow-list": "subprocess.run(a, env={k: os.environ[k] for k in ALLOW if k in os.environ})\n"}
+miss = [k for k, src in bad.items() if len(srclint.check("task.py", src)) != 1]
+miss += [k for k, src in good.items() if srclint.check("task.py", src)]
+rd = "class P:\n    def %s(self):\n        return self.gh('x', write=False)\n"
+miss += ["platform_gh read helper flagged"] * bool(srclint.check("platform_gh.py", rd % "stopped"))
+miss += ["platform_gh other method passed"] * (len(srclint.check("platform_gh.py", rd % "post")) != 1)
+sys.exit("\n".join(miss) or None)
+PY
+python3 -I "$O/srclint.py" || fail "lint: orchestrator/*.py breaks a rule above"
+fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
+# Secret sweep (#251): no fake secret value in an argv any Python process here started, nor in a run's stdout, stderr or journal.
+# Every fake secret value matches SECRET_RE. The recorder and the pattern are proved on a planted argv first.
+SECRET_RE='tok-([a-z]+-)?secret'; mkdir "$TMP/probe"
+SWEEP_ARGV="$TMP/probe/argv" python3 -c 'import subprocess; subprocess.run(["true", "tok-secret-probe"])'
+grep -qE "$SECRET_RE" "$TMP/probe/argv" 2>/dev/null || fail "sweep: the argv recorder or SECRET_RE misses a planted value"
+if grep -rnE "$SECRET_RE" "$SW" "$W" 2>/dev/null | cut -c1-300 | grep .; then fail "sweep: a fake secret value was recorded (above)"; fi
 echo "orchestrator selftest: OK"
