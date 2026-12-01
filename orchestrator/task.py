@@ -59,6 +59,7 @@ KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of t
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
 ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
+ESCALATED, FOLLOW_UP, BODY_MAX = "specter:escalated", "specter:follow-up", 65_000  # BODY_MAX: the platform's 65,536 less the marker
 ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found", "docker: not found",
               "command not found: docker", "permission denied while trying to connect to the Docker daemon",
               r'context "[^"]+": context not found', r'^(docker: )?error during connect: (Get|Post|Head|Delete) "')  # Docker's own wording: a gate failing with one is the host's fault, not the code's
@@ -254,6 +255,8 @@ class TaskRun:
 
     def __init__(self, cfg, sandbox, feature, n, journal, plat=None):
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
+        self.pr_url = self.pr_number = self.follow = None
+        self.claimed = False  # the plan comment is written, so an escalation may be posted
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.work = STATE / "work" / journal.path.stem
         self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the Foreman's own files, never mounted
@@ -797,7 +800,7 @@ class TaskRun:
         except PlatformError as e:
             raise Halt(1, str(e), kind="infra")
         self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head)
-        body, _ = pr_text((f"**Not ready:** {self.stop.reason}\n\n" if self.stop else "") + (self.runs / "pr.md").read_text())
+        body = self.body((f"**Not ready:** {self.stop.reason}\n\n" if self.stop else "") + (self.runs / "pr.md").read_text())
         file = self.runs / "pr-body.md"
         file.write_text(body + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n")
         # shortcut: the PR base and the remote tip checked at start are both `main`; upgrade when a sandbox's default branch differs
@@ -805,7 +808,75 @@ class TaskRun:
                          *(["--draft"] if self.stop else []))
         if r.returncode:
             raise Halt(1, f"gh pr create failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
-        self.journal.write("pr_opened", branch=self.branch, draft=bool(self.stop), url=r.stdout.strip())
+        self.pr_url = r.stdout.strip()
+        self.journal.write("pr_opened", branch=self.branch, draft=bool(self.stop), url=self.pr_url)
+        num = re.search(r"/pull/(\d+)$", self.pr_url)
+        if not num:
+            raise Halt(1, "gh pr create printed no pull request URL", kind="infra")
+        self.pr_number = int(num[1])
+        try:
+            self.plan_row(f"PR opened: {self.pr_url}")
+            self.follow = self.follow_up()
+        except PlatformError as e:
+            raise Halt(1, f"{e} (the PR is open: {self.pr_url})", kind="infra")
+
+    def body(self, text):
+        """What is posted: screened, the home path read ~, cut under the platform's limit. The marker is added after, by the adapter."""
+        text = pr_text(text)[0]
+        return text if len(text) <= BODY_MAX else text[:BODY_MAX] + "\n\n[cut: over the platform's body limit]"
+
+    def plan_row(self, state):
+        """This task's row in the feature's one plan comment on the plan issue (the claim): created if absent, else edited in place.
+        The issue's body is never touched."""
+        key, plat = f"task={self.feature}", self.plat
+        found = plat.find_comment(plat.issue, "plan", key)
+        rows = {int(m[1]): m[0] for m in re.finditer(r"^- task (\d+): .*$", found["body"], re.M)} if found else {}
+        rows[self.n] = f"- task {self.n}: {state} (run {self.journal.path.stem})"
+        plat.post_comment(plat.issue, "plan", key, self.body(f"### Plan: {self.feature}\n\n" + "\n".join(rows[k] for k in sorted(rows))), found)
+
+    def claim(self):
+        try:
+            self.plan_row("claimed")
+        except PlatformError as e:
+            raise Halt(1, str(e), kind="infra")
+        self.claimed = True
+
+    def follow_up(self):
+        """One issue per PR from advisories.md (screened like the PR text), linked by a PR comment; the issue's URL, or None."""
+        adv = self.runs / "advisories.md"
+        if not adv.exists():
+            return None
+        key, plat = f"task={self.feature}/{self.n} head={self.head}", self.plat
+        found = plat.find_issue(FOLLOW_UP, "follow-up", key)
+        url = found["html_url"] if found else plat.create_issue(f"follow-up: {self.feature} task {self.n}", self.body(
+            f"Advisories from the review of {self.branch} at {self.head}.\n\n" + adv.read_text()), FOLLOW_UP, "follow-up", key)
+        if not plat.find_comment(self.pr_number, "follow-up", key):
+            plat.post_comment(self.pr_number, "follow-up", key, self.body(f"Follow-up issue for this PR's advisories: {url}"))
+        return url
+
+    def post_escalation(self, h, cost, src, category):
+        """The escalation on the draft PR (label and comment), or as a bot issue when there is no PR; one per run. A failure here
+        leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing."""
+        key, plat = f"task={self.feature}/{self.n} run={self.journal.path.stem}", self.plat
+        try:
+            body = self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost, self.sandbox, src,
+                                                  self.outputs, report=self.last_report))
+            if self.pr_number:
+                plat.add_label(self.pr_number, ESCALATED)
+                if not plat.find_comment(self.pr_number, "escalation", key):
+                    plat.post_comment(self.pr_number, "escalation", key, body)
+            elif not plat.find_issue(ESCALATED, "escalation", key):
+                plat.create_issue(f"escalated: {self.feature} task {self.n}", body, ESCALATED, "escalation", key)
+            self.plan_row(f"escalated ({category})")
+        except Exception as e:
+            self.journal.write("escalation_post_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+
+    def finish(self):
+        """The plan row at the end of a pushed run; the PR and its follow-up are already posted, so a failure leaves only a stale row."""
+        try:
+            self.plan_row(f"in review: {self.pr_url}" + (f", follow-up {self.follow}" if self.follow else ""))
+        except PlatformError as e:
+            self.journal.write("plan_row_failed", error=str(e))
 
     def push(self):
         """Branch orch/<feature>/task-<n> into <sandbox>.git, a local bare remote made here if absent. Only that ref goes."""
@@ -955,16 +1026,26 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
             return bad(str(e))
         if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():
             return bad(f"the sandbox's HEAD is not the platform's main ({tip}): fetch the sandbox")
+        try:
+            miss = plat.missing_labels((ESCALATED, FOLLOW_UP))
+        except PlatformError as e:
+            return bad(str(e))
+        if miss:
+            return bad("create the missing label(s), then rerun:\n" + "\n".join(f"gh label create {m} --repo {plat.repo}" for m in miss))
     run = TaskRun(cfg, sandbox, feature, n, journal, plat)
     try:
         if plat and run.in_review():
             print(f"{run.branch} is in review: an open PR carries its marker; nothing to do")
             return 0
+        if plat:
+            run.claim()  # the plan comment is the claim: before the first dispatch
         run.to_green()
         run.pr()
         run.push()
         if run.stop:
             raise run.stop
+        if plat:
+            run.finish()
     except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
         h = e if isinstance(e, Halt) else Halt(3, str(e)) if isinstance(e, Stop) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
         if h.code == 3:
@@ -984,6 +1065,8 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         cost = (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) if run.reported else "unknown"
         text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox, src, tail, report=run.last_report)
         (run.work / "escalation.md").write_text(text)
+        if plat and run.claimed:  # before the claim nothing was written, so nothing is posted (task 9 owns those starts)
+            run.post_escalation(h, cost, src, category)
         _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
         try:
             import board  # the journal's own render ran before escalation.md existed
