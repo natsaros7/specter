@@ -1991,7 +1991,8 @@ fi
 if c17 l; then clean17  # a run that escalates after the claim but before its setup is still the reconciler's: a non-maintainer clearing its label never restarts it
 fx "$S/l" 'test -f edited.txt'; mkremote "$S/l"; ok17; mkdir "$S/l.git"; task14 "$S/l"
 [ "$rc" = 1 ] && [ "$(jq15 issues 'len(d)')" = 1 ] && [ "$(jq15 issues 'd[0]["labels"][0]["name"]')" = specter:escalated ] && nodisp17 \
-  || fail "o17l: the first run wanted one labelled issue and no dispatch (rc=$rc): $out"
+  && printf '%s\n' "$jr" | grep '"event": "task_start"' | grep -q '"base": "[0-9a-f]\{40\}"' \
+  || fail "o17l: the first run wanted one labelled issue, no dispatch, a task_start with its base (rc=$rc): $out"
 rmdir "$S/l.git"; python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.issues"; d=json.load(open(f)); d[0]["labels"]=[]; json.dump(d,open(f,"w"))'
 sd17 events 100 "[[$(unl '{"login":"mallory"}')]]"; rerun17 "$S/l"; gone17 unexpected l
 fi
@@ -2007,12 +2008,21 @@ rerun17 "$S/m"
 [ "$rc" = 1 ] && nodisp17 && [ "$(jq15 prs 'len(d[0]["labels"])')" = 1 ] && [ "$(jq15 comments 'len([c for c in d if "obj=escalation" in c["body"]])')" = 1 ] && printf '%s\n' "$jr" | grep -q '"row": 13' \
   || fail "o17m: the next run wanted row 13 to post the label and one comment (rc=$rc): $out $jr"
 fi
+if c17 n; then clean17  # a claim that fails posts no escalation: it is no run the reconciler holds, so the rerun is a fresh start (row 15), never row 13
+fx "$S/n" 'test -f edited.txt'; mkremote "$S/n"; ok17
+sd17 comments '{"issue":7,"body":"### Plan: f\n\n- task 1: claimed (run old)\n\n<!-- specter:bot obj=plan task=f -->\n"}'
+touch "$HOME/gh.failpatch"; task14 "$S/n" keep; rm -f "$HOME/gh.failpatch"
+[ "$rc" = 1 ] && nodisp17 && [ ! -e "$HOME/gh.issues" ] && ! printf '%s\n' "$jr" | grep -q '"event": "task_start"' && [ "$(jq15 comments 'len([c for c in d if "obj=escalation" in c["body"]])')" = 0 ] \
+  || fail "o17n: a failed claim wanted exit 1, no escalation posted, no task_start (rc=$rc): $out"
+rerun17 "$S/n"; printf '%s\n' "$jr" | grep -q '"row": 15' && printf '%s\n' "$jr" | grep -q '"event": "task_start"' \
+  || fail "o17n: the rerun wanted row 15, a fresh start (rc=$rc): $out $jr"
+fi
 if c17 j; then clean17  # #157: a ticked prerequisite counts only once its PR is merged
 fx "$S/j" 'test -f edited.txt';
   printf '# F-1 — Tasks\n\n- [x] 1 first — [REQ-F-01]\n- [ ] 2 second · after: 1 — [REQ-F-01]\n' > "$S/j/.specs/features/f/tasks.md"
 git -C "$S/j" -c user.name=t -c user.email=t@t commit -qam tick; mkremote "$S/j"; cfg6 gen.sh edit.sh "/bin/sh $F/fail.sh"; plat13; tn=2
-for st in OPEN CLOSED NONE; do
-  clean17; [ $st = NONE ] || sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"'$st'"}'; task14 "$S/j" keep
+for st in OPEN CLOSED; do
+  clean17; sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"'$st'"}'; task14 "$S/j" keep
   [ "$rc" = 2 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -qF 'task 1' \
   || fail "o17j: a $st prerequisite PR wanted exit 2 naming task 1 (rc=$rc): $out"
 done
@@ -2021,6 +2031,12 @@ printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a merged prer
 # a prerequisite's PR is looked up by its own head, one call each, never as a page of everything
 grep -qF -- 'pr list --state all --json state --head orch/f/task-1' "$GL" && ! grep -qF -- '--limit' "$GL" \
   || fail "o17j: wanted one lookup by head per prerequisite: $(grep -- '^--- pr list' "$GL")"
+# a ticked prerequisite with no PR at all is a maintainer's tick (a DECISION task has no orch/ PR): it counts
+fx "$S/j2" 'test -f edited.txt';
+  printf '# F-1 — Tasks\n\n- [x] 1 DECISION pick the library — [REQ-F-01]\n- [ ] 2 second · after: 1 — [REQ-F-01]\n' > "$S/j2/.specs/features/f/tasks.md"
+git -C "$S/j2" -c user.name=t -c user.email=t@t commit -qam tick; mkremote "$S/j2"; cfg6 gen.sh edit.sh "/bin/sh $F/fail.sh"; plat13; clean17;
+  task14 "$S/j2" keep
+printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a DECISION prerequisite ticked with no PR wanted the run to go on (rc=$rc): $out"
 tn=
 fi
 if c17 k; then clean17  # the api allow-list: issue events are read-only, and only for a numbered item

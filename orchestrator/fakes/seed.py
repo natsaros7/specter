@@ -1,5 +1,5 @@
 """Fixture writer for the fake platform (G6, o17): journals under $HOME/.specter-run and the fake gh's stores under $HOME.
-Usage: seed.py journal <run-id> <events-json> | pr <json> | issue <json> | events <number> <pages-json>
+Usage: seed.py journal <run-id> <events-json> | pr <json> | issue <json> | comments <json> | events <number> <pages-json>
 A journal event gets ts and, for task_start, feature f, n 1 and repo o/r unless given; a pr gets the bot as author, the branch
 orch/f/task-1, its marker (from headRefOid) and an old createdAt unless given; an issue is the bot's, numbered from 100."""
 import json
@@ -42,6 +42,9 @@ elif kind == "issue":
     i["labels"] = [{"name": n} for n in i["labels"]]
     i.setdefault("html_url", f"https://github.com/o/r/issues/{i['number']}")
     save("issues", iss + [i])
+elif kind == "comments":
+    cs, c = load("comments"), json.loads(a[0])
+    save("comments", cs + [{"id": len(cs) + 1, "user": BOT, **c}])
 elif kind == "events":
     ev = {}
     if os.path.exists(f"{home}/gh.events"):

@@ -356,11 +356,12 @@ class TaskRun:
         self.mark_start()
 
     def mark_start(self):
-        """The run's first journal line, once. Platform mode writes it in claim(), before the first platform write: a run that escalates after
+        """The run's first journal line, once. Platform mode writes it in claim(), right after the claim write: a run that escalates after
         that must be one the reconciler sees, or a label removed by anyone would send the next run to a fresh start."""
         if not self.started:
             self.started = True
-            self.journal.write("task_start", feature=self.feature, n=self.n, work=str(self.work), repo=self.plat and self.plat.repo,
+            self.journal.write("task_start", feature=self.feature, n=self.n, base=_git(self.sandbox, "rev-parse", "HEAD").stdout.strip(),
+                               work=str(self.work), repo=self.plat and self.plat.repo,
                                pid=os.getpid(), lstart=proc_start(os.getpid()))  # the start time tells a reused PID from this run (resume rows 11, 12)
 
     def spec(self):
@@ -840,12 +841,12 @@ class TaskRun:
         plat.post_comment(plat.issue, "plan", key, self.body(f"### Plan: {self.feature}\n\n" + "\n".join(rows[k] for k in sorted(rows))), found)
 
     def claim(self):
-        self.mark_start()
         try:
             self.plan_row("claimed")
         except PlatformError as e:
-            raise Halt(1, str(e), kind="infra")
+            raise Halt(1, str(e), kind="infra")  # no task_start yet: a failed claim is no run the reconciler holds, and posts nothing
         self.claimed = True
+        self.mark_start()  # right after the claim write, so any later escalation belongs to a run the reconciler sees
 
     def follow_up(self):
         """One issue per PR from advisories.md (screened like the PR text), linked by a PR comment; the issue's URL, or None."""

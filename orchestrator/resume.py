@@ -195,13 +195,15 @@ class Resume:
 
 
 def unmerged(plat, feature, n, tasks_md):
-    """The ticked prerequisites of task n with no merged orch/ PR: a tick counts only once its PR is merged (#157), so none at all fails closed."""
+    """The ticked prerequisites of task n whose orch/ PR exists and is not merged: a tick counts only once its PR is merged (#157). One with no
+    orch/ PR at all counts: a DECISION task never gets one, and a tick on main can only come from a maintainer (O9)."""
     items = sr.task_items(tasks_md)
     after = sr.AFTER.search(next((i for m, _, i in items if m == n), ""))
     pre = {int(i) for i in re.findall(r"\d+", after.group(1))} if after else {m for m, _, _ in items if m < n}
     bad = []
     for m in sorted(m for m, ticked, _ in items if ticked and m in pre):
-        if "MERGED" not in {r["state"] for r in plat.prs("state", "--head", f"orch/{feature}/task-{m}")}:
+        states = {r["state"] for r in plat.prs("state", "--head", f"orch/{feature}/task-{m}")}
+        if states and "MERGED" not in states:
             bad.append(m)
     return bad
 
