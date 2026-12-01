@@ -60,7 +60,7 @@ class Platform:
             raise PlatformError("--plan needs a platform section in the config")
         pl = cfg["platform"]
         self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
-        self.bot = pl["bot"].removesuffix("[bot]")
+        self.bot, self.maintainers = pl["bot"].removesuffix("[bot]"), pl["maintainers"]
         m = re.match(r"https?://[^/]+", pl.get("remote") or "")
         self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
         self.url = pl.get("remote") or f"{self.host}/{self.repo}.git"  # every push and lookup names it: no remote of any checkout is trusted
@@ -116,11 +116,11 @@ class Platform:
 
     def api(self, method, path, *fields, write=True):
         """gh api METHOD repos/<repo>/<path>: the repo is pinned here and only the routes this code uses are open: GET, POST and PATCH
-        on issue lists, issue comments and the label list. No DELETE or PUT, no PATCH of an issue itself (its body is never edited),
-        and an encoded `..` matches no route. Task 5's source grep cannot see a method held in a variable, so this is the guard."""
+        on issue lists, issue comments and the label list, and GET alone on an item's events. No DELETE or PUT, no PATCH of an issue itself
+        (its body is never edited), and an encoded `..` matches no route. Task 5's source grep cannot see a method held in a variable, so this is the guard."""
         route = path.split("?")[0]
-        if method not in ("GET", "POST", "PATCH") or not re.fullmatch(r"issues(/\d+/comments|/comments/\d+)?|labels", route) \
-                or method == "PATCH" and not route.startswith("issues/comments/"):
+        if method not in ("GET", "POST", "PATCH") or not re.fullmatch(r"issues(/\d+/(comments|events)|/comments/\d+)?|labels", route) \
+                or method == "PATCH" and not route.startswith("issues/comments/") or method != "GET" and route.endswith("/events"):
             raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")  # guard: ORCH_SELFTEST_ONLY=o16 O16_CASE=a
         full = f"repos/{self.repo}/{path}"
         return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())
@@ -135,9 +135,10 @@ class Platform:
         except (ValueError, TypeError):
             raise PlatformError(f"gh api GET {path.split('?')[0]} failed (exit {r.returncode})")
 
-    def _find(self, items, obj, key):
-        """The bot's own item whose body holds the marker line for obj and key, of any kind (v100 names the kinds later)."""
-        pat = re.compile(rf"^<!-- specter:\w+ obj={re.escape(obj)} {re.escape(key)} -->$", re.M)
+    def _find(self, items, obj, key, tail=""):
+        """The bot's own item whose body holds the marker line for obj and key, of any kind (v100 names the kinds later); tail: a
+        regex for the fields after the key (the escalation lookup that spans runs)."""
+        pat = re.compile(rf"^<!-- specter:\w+ obj={re.escape(obj)} {re.escape(key)}{tail} -->$", re.M)
         mine = lambda u: u.get("type") == "Bot" and u["login"].removesuffix("[bot]") == self.bot  # a human named like the bot is not it
         return next((i for i in items if mine(i["user"]) and pat.search(i.get("body") or "")), None)
 
@@ -159,8 +160,23 @@ class Platform:
         f = ["-F", f"body=@{self._body(text, obj, key)}"]
         self._ok(self.api("PATCH", f"issues/comments/{found['id']}", *f) if found else self.api("POST", f"issues/{number}/comments", *f), "comment")
 
-    def find_issue(self, label, obj, key):
-        return self._find(self._list(f"issues?state=all&labels={label}&per_page=100"), obj, key)
+    def find_issue(self, label, obj, key, tail=""):
+        """label None: every issue and PR, labelled or not."""
+        return self._find(self._list(f"issues?state=all{f'&labels={label}' if label else ''}&per_page=100"), obj, key, tail)
+
+    def events(self, number):
+        """Every page of an item's events (a PR is an item), oldest first: the newest of a kind is the last."""
+        return sorted(self._list(f"issues/{number}/events?per_page=100"), key=lambda e: e.get("created_at") or "")
+
+    def prs(self, fields, *args):
+        """gh pr list (any state) as JSON rows of the named fields: a read, so no STOP check and no journal line."""
+        r = self.gh("pr", "list", "--state", "all", "--json", fields, *args, write=False)
+        try:
+            if r.returncode:
+                raise ValueError
+            return json.loads(r.stdout)
+        except (ValueError, TypeError):
+            raise PlatformError(f"gh pr list failed (exit {r.returncode})")
 
     def create_issue(self, title, text, label, obj, key):
         """The new issue's URL."""
@@ -207,11 +223,8 @@ class Platform:
         if r.returncode:
             raise PlatformError(f"git push failed: {r.stderr.strip()[-300:]}")
 
-    def prs(self, branch):
-        """Every PR (any state) whose head is branch: a read, so no STOP check and no journal line."""
-        return self.gh("pr", "list", "--head", branch, "--state", "all", "--json", "number,state,isDraft,author,headRefOid,body", write=False)
-
     def stopped(self):
+        # shortcut: stop-label removal is not actor-checked (anyone who can edit labels can lift a stop), upgrade when a scheduled run exists (O6)
         r = self.gh("issue", "view", str(self.issue), "--json", "labels", write=False)
         try:
             return "specter:stop" in {l["name"] for l in json.loads(r.stdout)["labels"]}
