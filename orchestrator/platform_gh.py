@@ -1,0 +1,155 @@
+"""Platform adapter (v090 slice 2, task 5): the bot token and the only gh and git calls that carry it.
+The token is minted on the host by `platform.token_cmd` and lives in this object's memory: never in os.environ, argv, a file,
+the journal or a box. A child gets an env of ENV_ALLOW plus the token alone. No call here approves, merges, closes or deletes."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import specter_run as sr
+
+TOKEN_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
+REMINT_S = 50 * 60  # installation tokens last an hour
+# the bot's own helper: the token comes from the child's environment, so it is on no argv
+HELPER = '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
+
+
+class PlatformError(Exception):
+    pass
+
+
+class Stop(Exception):
+    pass
+
+
+def parse(p, runners):
+    """Validate the config's `platform` section (None: no platform) and refuse a runner that is handed a token variable."""
+    if p is None:
+        return None
+    if not isinstance(p, dict):
+        sr.die("platform", "must be an object")
+    sr.warn_unknown(p, ("repo", "token_cmd", "bot", "maintainers", "remote"), "platform.")
+    if not isinstance(p.get("repo"), str) or not re.fullmatch(r"\w[\w.-]*/\w[\w.-]*", p["repo"]):
+        sr.die("platform.repo", "must be a string like owner/name")
+    cmd = p.get("token_cmd")
+    if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
+        sr.die("platform.token_cmd", "must be a non-empty list of strings (a command, no shell)")
+    if not isinstance(p.get("bot"), str) or not re.fullmatch(r"\w[\w.\[\]-]*", p["bot"]):
+        sr.die("platform.bot", "must be the bot's login")
+    m = p.get("maintainers")
+    if not isinstance(m, list) or not all(isinstance(x, str) and re.fullmatch(r"\w[\w.\[\]-]*", x) for x in m):
+        sr.die("platform.maintainers", "must be a list of logins")
+    if p.get("remote") is not None and (not isinstance(p["remote"], str) or not re.fullmatch(r"[^-\s]\S*", p["remote"])):
+        sr.die("platform.remote", "must be a URL or path (no leading dash)")
+    for role, r in runners.items():
+        if set(r["env_pass"]) & set(TOKEN_VARS):
+            sr.die(f"runners.{role}.env_pass", "must not name a platform token variable")
+    return {k: p.get(k) for k in ("repo", "token_cmd", "bot", "maintainers", "remote")}
+
+
+class Platform:
+    def __init__(self, cfg, issue, journal):
+        if cfg["runtime"] != "container":
+            raise PlatformError("platform mode needs runtime container (the host runtime lets an agent read the token's neighbours)")
+        if not cfg.get("platform"):
+            raise PlatformError("--plan needs a platform section in the config")
+        pl = cfg["platform"]
+        self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
+        m = re.match(r"https?://[^/]+", pl.get("remote") or "")
+        self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
+        self.dir = Path(tempfile.mkdtemp(prefix="specter-gh-"))
+        (self.dir / "cfg").mkdir()
+        (self.dir / "cwd").mkdir()
+        self._tok, self._at = None, 0.0
+        try:
+            self.token()
+        except BaseException:
+            self.close()
+            raise
+
+    def close(self):
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def token(self):
+        if self._tok is None or time.monotonic() - self._at > REMINT_S:
+            env = {k: os.environ[k] for k in sr.ENV_ALLOW if k in os.environ}
+            try:
+                r = subprocess.run(self.cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
+                                   cwd=self.dir / "cwd")  # not the checkout, so the command's path is absolute
+            except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # never str(e): it may quote the output
+                raise PlatformError(f"token_cmd failed to run ({type(e).__name__})")
+            lines = r.stdout.splitlines()
+            if r.returncode or len(lines) != 1 or not lines[0].strip():  # the exit code and the line count only: the output may be the token
+                raise PlatformError(f"token_cmd failed: exit {r.returncode}, {len(lines)} output line(s) (want exit 0 and one line)")
+            self._tok, self._at = lines[0].strip(), time.monotonic()
+        return self._tok
+
+    def _env(self, git=False):
+        env = {k: os.environ[k] for k in sr.ENV_ALLOW if k in os.environ}
+        env.update(GH_TOKEN=self.token(), GH_CONFIG_DIR=str(self.dir / "cfg"), GIT_TERMINAL_PROMPT="0")
+        return {**env, **sr.NOCONF} if git else env
+
+    def _go(self, write, label, argv, cwd, env, **kw):
+        if write:
+            self.check()
+            self.journal.write("platform", phase="before", call=label, repo=self.repo)
+        rc = "error"
+        try:
+            r = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=600, **kw)
+            rc = r.returncode
+            return r
+        finally:
+            if write:
+                self.journal.write("platform", phase="after", call=label, repo=self.repo, rc=rc)
+
+    def gh(self, *args, write=True):
+        """gh with --repo, from an empty directory. write (the default, so it fails closed): STOP file and label checked, journaled
+        before and after; reads pass write=False.
+        shortcut: appends --repo, which `gh api` does not take (it carries the repo in its path); upgrade when a task needs `gh api`."""
+        return self._go(write, " ".join(args[:2]), ["gh", *args, "--repo", self.repo], self.dir / "cwd", self._env())
+
+    def git(self, repo, *args, write=True, **kw):
+        """git in repo, every inherited credential helper reset, then the bot's own for the platform host only. repo must be an
+        orchestrator-owned clone, and a push names its URL explicitly: the sandbox's own remotes are never trusted."""
+        h = f"credential.{self.host}.helper"
+        argv = ["git", *sr.SAFE, "-c", "credential.helper=", "-c", f"{h}=", "-c", f"{h}={HELPER}", "-C", str(repo), *args]
+        return self._go(write, f"git {args[0]}", argv, None, self._env(git=True), **kw)
+
+    def stopped(self):
+        r = self.gh("issue", "view", str(self.issue), "--json", "labels", write=False)
+        try:
+            return "specter:stop" in {l["name"] for l in json.loads(r.stdout)["labels"]}
+        except (ValueError, KeyError, TypeError):
+            raise PlatformError(f"cannot read the plan issue's labels (gh exit {r.returncode})")  # fail closed
+
+    def check(self):
+        if sr.stop_requested(self.journal.root):
+            raise Stop("STOP file")
+        if self.stopped():
+            raise Stop("specter:stop label on the plan issue")
+
+
+def start(cfg, issue, journal):
+    """(Platform, None), or (None, exit code) after printing why: 2 bad input or token failure, 3 stopped."""
+    try:
+        plat = Platform(cfg, issue, journal)
+    except PlatformError as e:
+        print(f"platform: {e}", file=sys.stderr)
+        return None, 2
+    try:
+        why = "specter:stop label on the plan issue" if plat.stopped() else None
+    except PlatformError as e:
+        plat.close()
+        print(f"platform: {e}", file=sys.stderr)
+        return None, 2
+    if why:
+        journal.write("stopped", reason=why, round=0)
+        plat.close()
+        print(f"stopped: {why}")
+        return None, 3
+    return plat, None

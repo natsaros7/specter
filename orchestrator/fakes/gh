@@ -1,0 +1,12 @@
+#!/bin/sh
+# Fake gh for the platform adapter (G6): one record per call in $HOME/gh.log (outside ~/.specter-run), holding the argv, the
+# working directory's and GH_CONFIG_DIR's entry counts, the token it was given and its environment names.
+# $HOME/gh.labels: the plan issue's labels, one per line.
+{ echo "--- $*"; echo "cwd: $(ls -A | wc -l | tr -d ' ')"; echo "cfg: $(ls -A "$GH_CONFIG_DIR" | wc -l | tr -d ' ')"; echo "token: ${GH_TOKEN:-}"
+  echo "env: $(env | cut -d= -f1 | sort | tr '\n' ' ')"; } >> "$HOME/gh.log"
+if [ "$1 $2" = "issue view" ]; then
+  sep=; printf '{"labels":['
+  [ ! -f "$HOME/gh.labels" ] || while read -r l; do printf '%s{"name":"%s"}' "$sep" "$l"; sep=,; done < "$HOME/gh.labels"
+  echo ']}'
+fi
+exit 0
