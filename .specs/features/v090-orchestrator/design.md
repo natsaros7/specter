@@ -434,13 +434,21 @@ R3.`
 |---|---|---|
 | Branch | `git ls-remote <remote> refs/heads/orch/<feature>/task-<n>` | `git push` of that one refspec, no force, no tags, hooks off |
 | PR | `gh pr list --head orch/<feature>/task-<n> --state all` (author, head sha, state, draft) | `gh pr create --body-file`, `--draft` when not ready |
-| Escalation, follow-up, plan comment | the orchestrator's own marker line (`<!-- specter:<kind> obj=<pr\|escalation\|follow-up\|plan> task=<feature>/<n> run=<run-id> head=<sha> -->`), on objects whose author is the bot | `gh issue create` or `gh api` comment create, else the comment is edited |
+| Escalation, follow-up, plan comment | the orchestrator's own marker line (`<!-- specter:<kind> obj=<obj> task=<key> ... -->`, keys below), on objects whose author is the bot | `gh issue create` or `gh api` comment create, else the comment is edited |
 
 Lookups use list endpoints, never the search API, which lags behind writes. The marker is appended after the
 `task.pr_text` screen (#163, PR #231), because that screen withholds HTML comments; it is built from the feature name,
-task number, run id and sha alone. `<kind>` is the memory-kind slot of v100's "What memory needs from the
+task number, run id and sha alone. The lookup key depends on `obj`:
+
+| `obj` | Marker | One per |
+|---|---|---|
+| `plan` | `obj=plan task=<feature>` | feature (one comment on the plan issue, whatever the task) |
+| `escalation` | `obj=escalation task=<feature>/<n> run=<run-id>` | escalated run |
+| `pr`, `follow-up` | `obj=<pr\|follow-up> task=<feature>/<n> head=<sha>` | pushed head |
+
+`<kind>` is the memory-kind slot of v100's "What memory needs from the
 orchestrator" requirement: until v100 names the kinds the orchestrator writes `bot`, and lookups match `specter:`
-followed by any kind, keyed on `obj`, `task` and the bot author, so naming the kinds later breaks no lookup. That
+followed by any kind, keyed on the fields above and the bot author, so naming the kinds later breaks no lookup. That
 requirement's `trusted_bots` entry (the bot's login) is an operator configuration step, not orchestrator code. Every write is journaled before it is made (`platform` event: call, target) and after (status),
 and none is retried inside an invocation: a failed write escalates, and the next invocation reconciles first. GitHub
 adds its own guard: it refuses a second open PR for the same head and base.
@@ -461,9 +469,10 @@ for the task exits 0, and any other branch or PR escalates. The rows apply in th
 | 9 | a PR closed without merge, its branch still there | a human closed it | escalate `decision`; the human deletes the branch and removes the label to allow a new run (row 8) |
 | 10 | a branch or PR at a head no journal or marker explains, or a journaled push whose branch is gone | someone else wrote | escalate `unexpected`, no write |
 | 11 | no branch, no PR, and a journal with `task_start`, no end event and no `pushed` event, its PID alive with the recorded start time | running elsewhere | exit 0, report it |
-| 12 | the same, its PID dead or now another process | an interrupted run | escalate `unexpected` (interrupted at round r); never resumed mid-round (REQ-V090-05 as amended) |
-| 13 | a journal since the last `reset` that ends in `escalated`, and no escalation item for its run on the platform | the escalation never reached the platform (a failed post, or before task 8) | post the item from the kept `escalation.md`, then exit 1 |
-| 14 | the same journal, its escalation item on the platform without the `specter:escalated` label | a maintainer cleared it (decision 7) | a fresh task: journal `reset`, then run it |
+| 12 | the same, its PID dead or now another process | an interrupted run | escalate `unexpected` (interrupted at round r); a run stopped before its push is never resumed (REQ-V090-05 as amended) |
+| 13 | a journal since the last `reset` that ends in `escalated`, and no escalation item whose marker `run=` is that journal's run id | the escalation never reached the platform (a failed post, or before task 8) | post the item from the kept `escalation.md`, then exit 1 |
+| 14 | the same journal, its own escalation item (marker `run=` equal to the journal's run id) without the `specter:escalated` label, and the latest `unlabeled` event for that label on the item (`GET /repos/{owner}/{repo}/issues/{n}/events`, which lists PRs too) by a login in `platform.maintainers` that is not the bot | a maintainer cleared it (decision 7) | a fresh task: journal `reset`, then run it |
+| 14a | the same journal and item without the label, but the latest `unlabeled` event is the bot's, a login not in `platform.maintainers`, or missing | the label went without a maintainer | escalate `unexpected`, no write |
 | 15 | no branch, no PR, no open journal entry, and no journal since the last `reset` that ends in `escalated` | a fresh task | run it |
 
 An open PR whose head does not match its marker, or whose author is not the bot, falls to row 10. Row 8 is the one
@@ -472,7 +481,8 @@ journal has no `pushed` event; with one, rows 3 to 10 decide. A journal records 
 start time; a later run compares that with `ps -o lstart= -p <pid>`, so a reused PID reads as dead. Rows 3, 8 and 9
 match only PRs and journal entries made after the last `reset`, or PRs whose marker head matches a journaled push, so
 after a reset a good push followed by a failed PR create still lands in row 3 and creates the PR. Rows 13 and 14 keep
-an escalation in force until a maintainer clears it, even when posting it failed: no rerun starts from scratch on top
+an escalation in force until a maintainer clears it, even when posting it failed; an earlier run's cleared item never
+clears a later run's escalation, because both rows match on the run id: no rerun starts from scratch on top
 of it (REQ-V090-03, decision 7).
 
 Idempotency follows: the branch name is fixed, the orchestrator never force-pushes, every create is preceded by its
@@ -515,9 +525,9 @@ maintainer opened and whether Actions are disabled on the sandbox.
 | E. Agents call `gh` themselves from the box | Least orchestrator code | The platform token enters the box; REQ-V090-07 forbids it | A prompt injection can write to the platform | Breaks the trust table |
 | F. Do nothing: stay offline, the maintainer opens each PR from `pr.md` with his own login | No new code, no credential in use | Every PR is authored by the maintainer, who then cannot approve it; the audit trail cannot tell agent from human (O4); R2 can never be earned; human minutes per PR do not drop | None new | Stage 5 stops at R1 |
 
-Smaller choices, each the cheapest that meets the REQs, accepted with O12: an interrupted run escalates instead of
-resuming mid-round (REQ-V090-05 amended; `shortcut: no mid-round resume, upgrade when R2 shows more than one interrupted
-run per 10 tasks`); the plan issue holds claims and states, with no per-task issues; advisories become one follow-up
+Smaller choices, each the cheapest that meets the REQs, accepted with O12: a run stopped before its push escalates
+instead of resuming (REQ-V090-05 amended; `shortcut: no resume before the push, upgrade when R2 shows more than one
+interrupted run per 10 tasks`); the plan issue holds claims and states, with no per-task issues; advisories become one follow-up
 issue per PR, not one per row; no `specter:in-review` label, since an open PR already says it; no lock between two
 invocations on the same task (`shortcut: one maintainer starts runs by hand, add a lock file when a scheduled run
 exists (O6)`). O12 supersedes the earlier design rows that said otherwise; each is marked where it stands: Inputs

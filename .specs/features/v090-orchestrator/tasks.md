@@ -35,7 +35,7 @@ GitHub Actions minutes anywhere. The first real PR by the bot comes in task 10, 
 makes bot calls only, no agent runs.
 
 - [ ] 5 Platform adapter: `--plan <issue>` turns platform mode on; config `platform` {`repo`, `token_cmd`, `bot`,
-  optional `remote`} validated by `load_config`; the token minted on the host by `token_cmd` (no shell, 30 s timeout,
+  `maintainers` (logins whose label removal clears an escalation), optional `remote`} validated by `load_config`; the token minted on the host by `token_cmd` (no shell, 30 s timeout,
   one line, re-minted after 50 minutes; on a failure only its exit code and output line count are reported, never the
   output); `gh` and `git` child environments built from `ENV_ALLOW` plus the token alone (`GH_TOKEN`, an empty
   `GH_CONFIG_DIR`, `GIT_TERMINAL_PROMPT=0`); every `gh` call gets `--repo` and runs from an empty working directory;
@@ -54,7 +54,7 @@ makes bot calls only, no agent runs.
     `env_pass: ["GH_TOKEN"]` exits 2; a failing, empty or two-line `token_cmd` (the two lines holding the fake token)
     exits 2 before any dispatch, and the fake token appears in none of the outputs above; STOP file or `specter:stop`
     label means no write call; a source grep finds no `gh pr merge`, `pr review`, `--approve`, `--auto` or merge API
-    call in `orchestrator/` (REQ-V090-06 acceptance). No live check.
+    call in `orchestrator/`, and no call that removes `specter:escalated` or replaces an item's label set (REQ-V090-06 acceptance). No live check.
   - Merged by: controller (orchestrator code).
 - [ ] 6 Live check that the bot's token cannot approve or merge, on the sandbox, run by the maintainer. First the
   maintainer applies O9 (a "restrict updates" ruleset on main, admin-only bypass) and O10 (a tag ruleset, creation
@@ -94,7 +94,7 @@ makes bot calls only, no agent runs.
   comment; the plan comment (one, by marker, edited in place) is the claim, written before the first dispatch, at the
   PR, at an escalation and at the end; per v100 (its "What memory needs from the orchestrator" requirement) the `--plan` issue is the resume issue, its body is never
   edited, and markers carry its memory-kind slot (`<!-- specter:<kind> obj=... task=... -->`, `bot` until v100 names
-  the kinds); a missing label stops the run before dispatch
+  the kinds), keyed as design.md "Slice 2" says (the plan comment by feature, so one per feature); a missing label stops the run before dispatch
   with the `gh label create` lines — [REQ-V090-04] [REQ-V090-03] [REQ-V090-07]
   - Touches: `orchestrator/task.py` (`run_task`), `orchestrator/platform_gh.py`, `orchestrator/escalation.py` (a posting
     variant of the brief), `orchestrator/selftest.sh`, `orchestrator/fakes/gh`, `orchestrator/README.md`.
@@ -109,7 +109,9 @@ makes bot calls only, no agent runs.
   rows): create the PR from the kept `pr.md`; adopt a bot PR whose marker matches; in review or merged exits 0; a PR
   closed unmerged with its branch still there escalates; one closed unmerged with its branch gone and no
   `specter:escalated` label is a fresh task, journaled `reset`; a journal ending in `escalated` whose item never
-  reached the platform posts it from the kept `escalation.md` and exits 1; a bot PR with no journal escalates; an
+  reached the platform posts it from the kept `escalation.md` and exits 1; an item without the label clears the task
+  only when its marker names that journal's run and the latest `unlabeled` event's actor is in `platform.maintainers`
+  and not the bot, else it escalates; a bot PR with no journal escalates; an
   interrupted run escalates when its recorded PID is
   dead or now names another process (the journal keeps the process start time, compared with `ps -o lstart=`); a state
   nothing explains escalates with no write; a ticked prerequisite counts only when its `orch/` PR is merged (#157) —
@@ -122,7 +124,9 @@ makes bot calls only, no agent runs.
     write; a journal PID alive with another start time counts as dead; a closed PR with its branch gone and no label
     runs as a fresh task with a `reset` journal line; a journal ending in `escalated` whose item never reached the
     fake `gh` posts it from the kept `escalation.md` and exits 1 with no dispatch, and a rerun still dispatches
-    nothing; a bot PR with no journal escalates; STOP or an open escalation wins over every other row; a ticked
+    nothing; with the label gone from the run's item, removal by the bot escalates, removal by an unlisted login
+    escalates, removal by a listed maintainer resets, and an earlier run's cleared item does not clear a later run's
+    escalation; a bot PR with no journal escalates; STOP or an open escalation wins over every other row; a ticked
     prerequisite whose PR is open refuses task n (exit 2).
   - Merged by: controller (orchestrator code).
 - [ ] 10 R2 runs, once Nikos approves R2 after task 4: the eval set three times through slice 2 on the sandbox, at
