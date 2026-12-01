@@ -70,7 +70,8 @@ makes bot calls only, no agent runs.
     ~/.specter-run/config.r2.json` exits 0 with every expected row `refused` and the others `recorded`.
   - Merged by: controller (test script); the maintainer applies the rulesets, runs it and dates the Guardrails row.
 - [ ] 7 Push and PR: with `--plan`, the base must equal the remote's main tip (else exit 2, "fetch the sandbox");
-  before the push, the task escalates (tripwire, no write) when `git diff <base>..<head>` holds the box token's value,
+  before the push, the task escalates (tripwire, no write) when `git diff --text --no-ext-diff --no-textconv
+  <base>..<head>` holds the box token's value,
   the platform token's value, a `-----BEGIN .*PRIVATE KEY-----` line or the `$HOME` path; `push` sends the one refspec
   to the platform remote (no force, no tags, token through the credential helper, never on argv); every posted body
   has the `$HOME` path rewritten to `~` (in `task.pr_text` or the post step: #231 does not do it); `ready` opens a PR
@@ -82,7 +83,7 @@ makes bot calls only, no agent runs.
   - Gate (G6, red first, a local bare repo as `platform.remote`): ready gives a non-draft PR with the five blocks and
     the marker, and `ready.py --pr` on the posted body exits 0; not ready gives a draft and exit 1; no posted body
     contains the `$HOME` path; a diff holding either token's value, a private-key line or the `$HOME` path escalates
-    with nothing pushed; a rerun with an open bot PR makes zero dispatches and zero writes; a branch at another sha
+    with nothing pushed, also when a committed `.gitattributes` line `* -diff` would hide a planted token; a rerun with an open bot PR makes zero dispatches and zero writes; a branch at another sha
     escalates with no write; a failing PR create after a good push exits 1 with `pushed` in the journal; the token is
     in no `git` argv; base behind the remote exits 2. No live check: G6 proves it, and task 10 makes the first real PR.
   - Merged by: controller (orchestrator code).
@@ -92,7 +93,8 @@ makes bot calls only, no agent runs.
   characters, never the Paths section; `advisories.md` becomes one `specter:follow-up` issue per PR, linked by a PR
   comment; the plan comment (one, by marker, edited in place) is the claim, written before the first dispatch, at the
   PR, at an escalation and at the end; per v100 (its "What memory needs from the orchestrator" requirement) the `--plan` issue is the resume issue, its body is never
-  edited, and markers start with a memory kind once v100 defines them; a missing label stops the run before dispatch
+  edited, and markers carry its memory-kind slot (`<!-- specter:<kind> obj=... task=... -->`, `bot` until v100 names
+  the kinds); a missing label stops the run before dispatch
   with the `gh label create` lines — [REQ-V090-04] [REQ-V090-03] [REQ-V090-07]
   - Touches: `orchestrator/task.py` (`run_task`), `orchestrator/platform_gh.py`, `orchestrator/escalation.py` (a posting
     variant of the brief), `orchestrator/selftest.sh`, `orchestrator/fakes/gh`, `orchestrator/README.md`.
@@ -103,10 +105,12 @@ makes bot calls only, no agent runs.
     body; a missing label exits before any dispatch. No live check (task 10 exercises it).
   - Merged by: controller (orchestrator code).
 - [ ] 9 Resume from the journal and the platform: before any dispatch, reconcile the task against design.md "Slice 2",
-  the partial-failure table, in its order of precedence (STOP; an open escalation; the platform rows; the journal PID
+  the partial-failure table, in its order of precedence (STOP; an open escalation; the platform rows; the journal PID and escalation
   rows): create the PR from the kept `pr.md`; adopt a bot PR whose marker matches; in review or merged exits 0; a PR
   closed unmerged with its branch still there escalates; one closed unmerged with its branch gone and no
-  `specter:escalated` label is a fresh task, journaled `reset`; an interrupted run escalates when its recorded PID is
+  `specter:escalated` label is a fresh task, journaled `reset`; a journal ending in `escalated` whose item never
+  reached the platform posts it from the kept `escalation.md` and exits 1; a bot PR with no journal escalates; an
+  interrupted run escalates when its recorded PID is
   dead or now names another process (the journal keeps the process start time, compared with `ps -o lstart=`); a state
   nothing explains escalates with no write; a ticked prerequisite counts only when its `orch/` PR is merged (#157) —
   [REQ-V090-05] [REQ-V090-04]
@@ -116,7 +120,9 @@ makes bot calls only, no agent runs.
     the label write; each rerun ends with exactly one PR, one plan comment, one escalation or follow-up, and no extra
     dispatch; an unexplained branch, a closed PR whose branch remains, and a dead-PID journal each escalate with no
     write; a journal PID alive with another start time counts as dead; a closed PR with its branch gone and no label
-    runs as a fresh task with a `reset` journal line; STOP or an open escalation wins over every other row; a ticked
+    runs as a fresh task with a `reset` journal line; a journal ending in `escalated` whose item never reached the
+    fake `gh` posts it from the kept `escalation.md` and exits 1 with no dispatch, and a rerun still dispatches
+    nothing; a bot PR with no journal escalates; STOP or an open escalation wins over every other row; a ticked
     prerequisite whose PR is open refuses task n (exit 2).
   - Merged by: controller (orchestrator code).
 - [ ] 10 R2 runs, once Nikos approves R2 after task 4: the eval set three times through slice 2 on the sandbox, at

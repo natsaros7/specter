@@ -1,6 +1,6 @@
 # v090 Orchestrator (stage 5) — Requirements
 
-Status: In progress — decisions O1 to O8 approved 2026-11-29 (design.md Decisions rows 9 to 16); slice 1 next
+Status: In progress — decisions O1 to O8 approved 2026-11-29 (design.md Decisions rows 9 to 16), O9 to O12 on 2026-12-01 (rows 18 to 21); slice 1 built, slice 2 specified
 Tracker: none yet (one issue per task, filed as each starts). Branch `docs/v090-orchestrator`. Size L if built in
 full; the first slice is S to M.
 
@@ -101,12 +101,12 @@ the trust layer already requires.
   for every temp file; a claim comment before dispatch; no polling loop; the Gates on the tip once per batch, on the
   host (in a container when the policy flag is on), before the next batch.
 - It SHALL be a reconciler: each invocation reads the state (git, the platform, its journal), advances what it can, and
-  exits. A run stopped at any point SHALL resume from that state in a new session, except a run stopped mid-round, which
-  SHALL escalate as interrupted and dispatch nothing until a human acts (maintainer amendment 2026-12-01, design.md
+  exits. A run stopped at any point SHALL resume from that state in a new session, except a run stopped before its push,
+  which SHALL escalate as interrupted and dispatch nothing until a human acts (maintainer amendment 2026-12-01, design.md
   "Slice 2" O12). A state it cannot explain (an `orch/`
   branch with no journal entry, a journal entry with no branch) SHALL be an escalation, never a redo.
 - Acceptance: killing a run between any two steps and starting it again finishes the same tasks with no duplicate PR,
-  claim or dispatch, or, for a run killed mid-round, escalates it as interrupted with no dispatch (maintainer amendment
+  claim or dispatch, or, for a run killed before its push, escalates it as interrupted with no dispatch (maintainer amendment
   2026-12-01, O12); two tasks that declare the same function never run in one batch.
 
 ### [REQ-V090-06] Humans stay where the trust layer puts them
@@ -169,3 +169,5 @@ the trust layer already requires.
 ## Decisions
 
 Answered 2026-11-29, see [design.md](design.md) Decisions rows 9 to 16. Task 1 of [tasks.md](tasks.md) is ticked.
+Slice 2's O9 to O12 answered 2026-12-01, see design.md Decisions rows 18 to 21 and "Slice 2"; they amend REQ-V090-05 and
+REQ-V090-07.

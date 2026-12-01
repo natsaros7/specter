@@ -41,7 +41,7 @@ it never blocks (task 8).
 - [ ] 9 Orchestrator (containment code, the maintainer merges): scan each agent report before parsing and the PR text
   before writing `pr.md`, handled per O6; G6 fixtures red first (a fake report with a tag character, a gate output with
   the jqwik line), nothing pushed — [REQ-V100-12]
-- [ ] 10 v090 spec edits: the R3 row and the out-of-scope line per O5, and task 5's line citing the memory constraints
+- [ ] 10 v090 spec edits: the R3 row and the out-of-scope line per O5, and task 8's line citing the memory constraints by name
   — [REQ-V100-08] [REQ-V100-10]
 - [ ] 11 Resume eval per O2: the protocol, then scenario A twice and B once, with the true next step sealed outside the
   repo before each run; the report goes in `docs/evals/`; spends tokens, so the maintainer OKs it first —

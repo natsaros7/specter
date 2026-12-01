@@ -199,11 +199,11 @@ mistakes turn into proposed checks that I approve.
 
 ### [REQ-V100-10] What memory needs from the orchestrator
 
-- v090 slice 2 (its task 5) SHALL write its plan comment on the resume issue and start its marker comments with
+- v090 slice 2 (its task 8) SHALL write its plan comment on the resume issue and start its marker comments with
   memory.md's kinds, so one reader handles sessions and the bot alike. It SHALL never rewrite the resume issue body. Its
   bot login goes into `trusted_bots`.
 - Nothing else in v090's issue state changes. Claims, labels, escalations, follow-ups and resume stay as designed.
-- Acceptance: v090 task 5's line cites [REQ-V100-10]. Mirror (G4) green.
+- Acceptance: v090 task 8's line cites this requirement by name (the cross-feature convention). Mirror (G4) green.
 
 ### [REQ-V100-11] The kit stays what it is
 
