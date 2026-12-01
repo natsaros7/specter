@@ -1472,7 +1472,7 @@ recs = open(log).read().split("--- ")[1:]
 assert recs
 for r in recs:
     argv, *rest = r.split("\n")
-    assert argv.endswith(" --repo o/r"), argv
+    assert argv.endswith(" --repo o/r") or argv.startswith("api -X ") and " repos/o/r/" in argv, argv  # gh api carries the repo in its path
     assert tok not in argv
     assert "cwd: 0" in rest and "cfg: 0" in rest and f"token: {tok}" in rest, rest
     names = set(next(l for l in rest if l.startswith("env: "))[5:].split()) - {"PWD", "OLDPWD", "SHLVL", "_"}
