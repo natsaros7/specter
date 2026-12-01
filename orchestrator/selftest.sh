@@ -1535,7 +1535,7 @@ for c in 'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close"
   case $c in *PATCH*) [ $hit = 1 ] || fail "o13: the grep must allow PATCH: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
 done
 if grep -rnE "$RE" "$O" --include='*.py' --include='*.sh' --exclude=selftest.sh; then fail "o13: a forbidden platform call is in orchestrator/"; fi
-grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
+grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
 rm -f "$HOME/tok.out" "$HOME/gh.log"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
