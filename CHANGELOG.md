@@ -97,6 +97,9 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- #245: a configured reviewer model whose tier is below the label's (a sonnet reviewer under a critical label) now
+  halts as a decision before the reviewer is dispatched, instead of spending a review and opening an
+  under-reviewed PR. An unknown model family still proceeds, as `ready.py` warns on it.
 - #142: the PR's `### Review` block writes `- reviewer: <model> (<tier>)`, the tier of the configured
   reviewer model (opus deep, sonnet standard, haiku light), so `ready.py`'s tier check sees the real tier.
 - v110 task 2 (#171): a cost or token count past float range (a 400-digit int) in the agent CLI's result line is
