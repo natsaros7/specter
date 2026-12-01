@@ -38,7 +38,7 @@ nr "tree changed during gates" "$(blk "$OK\n- tree changed during gates" "$RH" '
 nr "FAIL with a negative exit" "$(blk '- G1 Lint: pass (a)\n- G2 Tests: FAIL (exit -9)' "$RH" 'not ready (1 failed, 0 not run)')" "G2 Tests' is FAIL"
 # staged mode: block commit must be HEAD, +dirty allowed
 echo s > "$R/src/s.txt"; gitq -C "$R" add -A; H=$(git -C "$R" rev-parse --short HEAD)
-{ printf '### Gates\n- G1 Lint: pass (a)\n- G2 Tests: pass (b)\n- commit: %s+dirty\n- verdict: ready (2 passed)\n' "$H"; printf '### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n' "$H"; } | python3 "$R/.specs/kit/scripts/ready.py" --specs "$R/.specs" >/dev/null 2>&1; rc=$?
+{ printf '### Gates\n- G1 Lint: pass (a)\n- G2 Tests: pass (b)\n- commit: %s+dirty\n- verdict: ready (2 passed)\n' "$H"; printf '### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n'"$VT" "$H"; } | python3 "$R/.specs/kit/scripts/ready.py" --specs "$R/.specs" >/dev/null 2>&1; rc=$?
 [ "$rc" = 0 ] || fail "11b: staged mode with +dirty exits $rc, want 0"
 for a in "--bogus" "--range" "--range nodots" "--pr" "--pr $R/nosuch.md"; do
   rc=0; python3 "$R/.specs/kit/scripts/ready.py" --specs "$R/.specs" $a </dev/null >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "11b: 'ready.py $a' exits $rc, want 2"
@@ -75,8 +75,12 @@ B = "| blocker | src/a.c:42 | \"q\" | t | c | x |"
 for s in ["1. " + B, "- " + B, "> " + B, "  " + B, B[2:], B.replace("| blocker", "| P1 blocker")]:
     assert ready.check_review(T + s + "\n", "abc1234")["problems"], s
 d = ready.check_review(T + B.replace("blocker", "_blocker_") + "\n", "abc1234")
-assert d["blockers"] == ["src/a.c:42"] and "open blocker at src/a.c:42" in d["problems"], d' "$KIT/kit/scripts" \
-  || fail "11c: ready.check_review must fail closed on a verdict row outside the table and read a decorated severity"
+assert d["blockers"] == ["src/a.c:42"] and "open blocker at src/a.c:42" in d["problems"], d
+for h in ["#### Found in round 2\n" + T[T.index("| Severity"):], "#2 is the last round:\n"]:  # only a level 1-3 heading ends the block (#218)
+    assert "open blocker at src/a.c:42" in ready.check_review(T + h + B + "\n", "abc1234")["problems"], h
+for t in ["", "| Severity |\n", "| Severity | Count |\n"]:  # no header, or not the six columns
+    assert "review has no verdict table" in ready.check_review(T[:T.index("| Severity")] + t, "abc1234")["problems"], t' "$KIT/kit/scripts" \
+  || fail "11c: ready.check_review must fail closed on a verdict row outside the table, a sub-heading in the block or no table"
 
 fi; if sect 11d "ready.py: ### Verification lines: REQ defined, path at the head, URL declared not fetched, --json verification"; then
 mkdir -p "$R/.specs/features/f" "$R/docs"; printf '### [REQ-F-01] x\n' > "$R/.specs/features/f/requirements.md"; echo png > "$R/docs/a.png"; ln -s /etc/hosts "$R/docs/link.png"
@@ -113,7 +117,7 @@ printf '{"merged_ref": "main"}' > "$S2/.specs/spec-kit.json"; printf '### [REQ-F
 printf '# Rules\n\n| # | Gate | Command |\n|---|---|---|\n| G1 | Lint | `echo a` |\n| G2 | Tests | `echo b` |\n' > "$S2/.specs/steering/spec-rules.md"
 echo a > "$S2/src/a.txt"; gitq -C "$S2" add -A; gitq -C "$S2" commit -m base; MB=$(git -C "$S2" rev-parse --short HEAD); gitq -C "$S2" checkout -b work
 sr() { python3 "$S2/.specs/kit/scripts/ready.py" --specs "$S2/.specs" 2>&1; }
-sg() { printf '### Gates\n- G1 Lint: pass (a)\n%b- commit: %s\n- verdict: ready (%s passed)\n\n### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n%s' "$2" "$1" "$3" "$MB" "${4:-}"; }
+sg() { printf '### Gates\n- G1 Lint: pass (a)\n%b- commit: %s\n- verdict: ready (%s passed)\n\n### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n'"$VT"'%s' "$2" "$1" "$3" "$MB" "${4:-}"; }
 snr() { rc=0; out=$(printf '%s' "$2" | sr) || rc=$?; [ "$rc" = 1 ] && echo "$out" | grep -q "$3" || fail "11e: staged $1 (exit $rc, want 1 and '$3'): $out"; }
 echo s > "$S2/src/s.txt"; gitq -C "$S2" add -A; W=$(git -C "$S2" rev-parse --short HEAD)
 G2='- G2 Tests: pass (b)\n'
@@ -142,7 +146,7 @@ chg orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java; et | 
 chg orders-api/src/main/java/com/acme/shop/orders/order/OrderService.java shop-common/src/main/java/com/acme/shop/security/GrpcSecurityFilter.java
 et | grep -q "tier: critical" && et | grep -q "GrpcSecurityFilter" || fail "14: GrpcSecurityFilter does not win: $(et)"
 EH=$(git -C "$E" rev-parse --short HEAD)
-pr() { printf '### Gates\n- G1 Lint: pass (a)\n- commit: %s\n- verdict: ready (1 passed)\n\n### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n' "$1" "$(echo "$EB" | cut -c1-7)"; }
+pr() { printf '### Gates\n- G1 Lint: pass (a)\n- commit: %s\n- verdict: ready (1 passed)\n\n### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n'"$VT" "$1" "$(echo "$EB" | cut -c1-7)"; }
 out=$(pr "$EH" | python3 "$E/.specs/kit/scripts/ready.py" --specs "$E/.specs" --range "$EB..HEAD" 2>&1) && echo "$out" | grep -q "verdict: ready" && echo "$out" | grep -q "tier: critical" || fail "14: ready verdict: $out"
 rc=0; pr "$EB" | python3 "$E/.specs/kit/scripts/ready.py" --specs "$E/.specs" --range "$EB..HEAD" >/dev/null 2>&1 || rc=$?; [ "$rc" = 1 ] || fail "14: stale commit exits $rc, want 1"
 

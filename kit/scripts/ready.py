@@ -141,14 +141,14 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
-    # shortcut: 93 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 96 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
     lines, cur, n = [], False, 0
     for line in text.splitlines():
         if line.strip() == "### Review":
             cur, n = True, n + 1
-        elif cur and line.startswith("#"):
+        elif cur and re.match(r"#{1,3}(\s|$)", line):  # a #### sub-heading or `#2 ...` stays inside the block
             cur = False
         elif cur:
             lines.append(line.rstrip())
@@ -208,6 +208,9 @@ def check_review(text, base, want="standard"):
     # any pipe line naming a severity (no \b: `_advisory_` has none) is a verdict row; one outside the table fails closed
     # shortcut: a second row reader beside task.parse_review (#212); v110 task 16 (#184) makes it one kit helper
     every = sum(1 for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I))
+    cols = ["severity", "location", "evidence", "trigger", "consequence", "fix"]  # REQ-V060-13: exactly these six
+    if not any(l.startswith("|") and [c.lower() for c in gates.split_row(l)] == cols for l in lines):
+        r["problems"].append("review has no verdict table")
     if every != rows:
         r["problems"].append("malformed review: %d verdict rows in the block, %d in the table" % (every, rows))
     for who in ("implementer", "reviewer"):

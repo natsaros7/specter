@@ -58,6 +58,10 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   `- | blocker |`, `> | blocker |`, indented, with no leading pipe or as `| P1 blocker |` was skipped and the PR could be
   ready. Now any pipe line in the block naming `blocker` or `advisory` that is not a parsed table row is not ready
   (`malformed review: N verdict rows in the block, M in the table`), and `| _blocker_ |` reads as a blocker.
+- `ready.py` reads the whole `### Review` block (#218): it ended at any line starting with `#`, so a blocker under a
+  `#### Found in round 2` sub-heading or after a `#2 is the last round:` line was dropped and the PR could be ready.
+  Now only a level 1 to 3 heading ends the block, and a block without the six-column verdict table header is not ready
+  (`review has no verdict table`, REQ-V060-13).
 - The Foreman's injection screen fails closed (#172): when `kit/scripts/scan_text.py` does not load, `specter_run.py task`
   halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
   reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to
