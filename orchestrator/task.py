@@ -1010,10 +1010,11 @@ def _keep(run):
         pass
 
 
-def _stopped(run, journal, sandbox, reason):
+def _stopped(run, journal, sandbox, reason, clean=True):
     journal.write("stopped", reason=reason, round=run.round)
     _keep(run)
-    _cleanup(sandbox, run.work)
+    if clean:  # an escalated run keeps its work dir: escalation.md and the worktrees are the human's brief
+        _cleanup(sandbox, run.work)
     print(f"stopped: {reason}")
     return 3
 
@@ -1080,7 +1081,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
             try:
                 run.post_escalation(h, cost, src, category)
             except Stop as s:
-                return _stopped(run, journal, sandbox, str(s))  # the escalated line and escalation.md stand
+                return _stopped(run, journal, sandbox, str(s), clean=False)  # the escalated line and escalation.md stand
         _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
         try:
             import board  # the journal's own render ran before escalation.md existed

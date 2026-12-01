@@ -1766,7 +1766,8 @@ if c16 d; then clean16  # a STOP planted after the last gate run, before the esc
 fx "$S/stop" "n=\$(cat '$HOME/gate.n' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$HOME/gate.n'; [ \$n -lt 3 ] || touch '$HOME/.specter-run/STOP'; echo 'ERROR boom'; exit 1"
 mkremote "$S/stop"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/stop" keep
 [ "$rc" = 3 ] && printf '%s\n' "$out" | grep -q '^stopped:' && printf '%s\n' "$jr" | grep -q '"event": "escalated"' && printf '%s\n' "$jr" | grep -q '"event": "stopped"' \
-  && [ "$(jq15 comments 'len(d)')" = 1 ] && [ ! -e "$HOME/gh.issues" ] || fail "o16d: STOP before the escalation post wanted exit 3, stopped, and no write after the claim (rc=$rc): $out"
+  && [ "$(jq15 comments 'len(d)')" = 1 ] && [ ! -e "$HOME/gh.issues" ] && ls "$W"/work/*/escalation.md >/dev/null 2>&1 \
+  || fail "o16d: STOP before the escalation post wanted exit 3, stopped, no write after the claim and escalation.md kept (rc=$rc): $out"
 rm -f "$HOME/.specter-run/STOP"
 fi
 if c16 e; then clean16  # the stop label is required too
