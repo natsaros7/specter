@@ -375,6 +375,138 @@ that base. The eval specs README has the steps ("Running a two-task goal"). shor
 task ticked without its merge lets the next task run on a base that lacks it; upgrade with a Foreman check that each
 prerequisite's `orch/<feature>/task-<m>` is an ancestor of the base.
 
+## Later slices
+
+### Slice 2
+
+Slice 2 puts `task` on a real platform: the factory's sandbox repository on GitHub, named by `platform.repo` in the run
+configuration. It is opt-in per invocation: `task <feature> <n> --sandbox <dir> --plan <issue>` uses the platform, and
+without `--plan` a run stays offline, as slice 1 does today. Tasks 5a to 5f in [tasks.md](tasks.md) build it in this
+order; each one merges alone and leaves the loop working.
+
+Today the run ends in `orchestrator/task.py#push`, which pushes `orch/<feature>/task-<n>` into a local bare remote,
+after `orchestrator/task.py#pr` has written `pr.md` and stopped on `not ready` before any push. Advisories go to
+`advisories.md` (`orchestrator/task.py#review`). The only `gh` call is the board's read-only queue refresh
+(`orchestrator/board_queue.py#refresh`).
+
+**Where the token lives and who mints it.** The orchestrator mints it, on the host, for each invocation. The run
+configuration names `platform.token_cmd`, a command (a list, no shell) that prints one installation token. For the
+GitHub App it is a short script shipped as an example (`openssl` signs the App's JWT, `curl` exchanges it for an
+installation token scoped to the one sandbox repository with contents, pull requests and issues write); the App id,
+the installation id and the key path are its arguments in the operator's configuration, never in the repository. A
+Gitea bot token comes the same way, from the keychain. The orchestrator itself runs no crypto and adds no dependency:
+the token command is operator configuration, like a runner's `cmd`. The token stays in the orchestrator's memory. It
+reaches a `gh` or `git` child only in that child's environment (`GH_TOKEN`, an empty `GH_CONFIG_DIR` so `gh` can never
+fall back to the maintainer's own login, `git` reading it through a credential helper), and never `os.environ`, argv, a
+file, the journal or a box. It is minted again after 50 minutes (installation tokens last an hour).
+
+Platform mode refuses `runtime: host`. In host mode the agents' file tools read files outside their worktree, under
+`~/.specter-run/` too (orchestrator/README.md, the 2026-11-29 probe), so an agent could copy the App key into the diff
+that the orchestrator then pushes to a public repository. The container runtime mounts only the run's own folders,
+never `~/.specter-run/keys/`, and passes the box nothing but the model credential (`orchestrator/specter_run.py#box_cmd`).
+`load_config` also refuses a runner whose `env_pass` names `GH_TOKEN`, `GITHUB_TOKEN` or their enterprise forms.
+
+**Every write is find, then create.** Each platform object carries a key the orchestrator can look up before it writes:
+
+| Object | Looked up by | Created when absent |
+|---|---|---|
+| Branch | `git ls-remote <remote> refs/heads/orch/<feature>/task-<n>` | `git push` of that one refspec, no force, no tags, hooks off |
+| PR | `gh pr list --head orch/<feature>/task-<n> --state all` (author, head sha, state, draft) | `gh pr create --body-file`, `--draft` when not ready |
+| Escalation, follow-up, plan comment | the orchestrator's own marker line (`<!-- specter-run <kind> <feature>/<n> head=<sha> -->`), on objects whose author is the bot | `gh issue create` or `gh api` comment create, else the comment is edited |
+
+Lookups use list endpoints, never the search API, which lags behind writes. The marker is appended after the
+`task.pr_text` screen (#163, PR #231), because that screen withholds HTML comments; it is built from the feature name,
+task number and sha alone. Every write is journaled before it is made (`platform` event: call, target) and after (status),
+and none is retried inside an invocation: a failed write escalates, and the next invocation reconciles first. GitHub
+adds its own guard: it refuses a second open PR for the same head and base.
+
+**Partial failures, and what a rerun does** (task 5e; before 5e lands, a rerun that finds any branch or PR escalates):
+
+| Found at the start | Meaning | Action |
+|---|---|---|
+| no branch, no PR, no journal entry | a fresh task | run it |
+| a branch at the head a journal `pushed` event names, no PR | the push worked, PR create failed | create the PR from the kept `runs/<run-id>/pr.md`; no dispatch |
+| an open PR by the bot whose head and marker match a journaled push, no `pr_opened` event | PR created, the journal write lost | adopt it (journal `pr_adopted`), finish the escalation or follow-up writes |
+| the same, and no journal at all (another machine) | the PR's blocks and marker are the record | treat it as in review; anything without a matching marker escalates |
+| an open PR by the bot | in review | exit 0, nothing written but the plan comment |
+| a merged PR | done | exit 0 |
+| a PR closed without merge | a human closed it | escalate `decision`; a human deletes the branch to allow a new run |
+| an open item labelled `specter:escalated` for this task | waiting for a human (decision 7) | exit 1, no dispatch, no write |
+| a journal with `task_start` and no end event, its PID alive | running elsewhere | exit 0, report it |
+| the same, its PID dead | an interrupted run | escalate `unexpected` (interrupted at round r); never resumed mid-round in slice 2 |
+| a branch or PR at a head no journal or marker explains, or a journaled push whose branch is gone | someone else wrote | escalate `unexpected`, no write |
+
+Idempotency follows: the branch name is fixed, the orchestrator never force-pushes, every create is preceded by its
+lookup, and a rerun dispatches nothing while a branch, PR or escalation for the task exists. Re-running a task cannot
+open a second PR.
+
+**Posted text.** Everything posted goes through `task.pr_text` first, and the `$HOME` path reads `~`. `pr.md` already
+does once PR #231 lands. The escalation body is the What happened, Do this and Evidence sections of `escalation.md`
+plus each fix round's first gate error lines (REQ-V090-04: both rounds), capped under GitHub's 65,536-character limit;
+its Paths section stays local. Advisories become one follow-up issue per task PR, from `advisories.md` through
+`task.pr_text`, linked by a PR comment so the body that `ready.py` checked never changes. The orchestrator reads back
+only labels and its own marked comments, never a body (REQ-V090-07). The labels `specter:escalated`,
+`specter:follow-up` and `specter:stop` must exist: as `kit/scripts/track.py#move` does, a missing one stops the run
+before any dispatch and prints the `gh label create` lines.
+
+**Claims and the plan comment.** The claim is the plan comment: one comment on the `--plan` issue, found by its marker
+and edited in place, with one row per task from `tasks.md` at the base (state, PR, rounds) and what runs next. It is
+written before the first dispatch, at the PR, at an escalation and at the end. The STOP file and a `specter:stop` label
+on the plan issue are checked before every dispatch and every platform write.
+
+**What the live check must show** (task 5b). The 2026-11-28 hand check showed the bot cannot push to main, create other
+branches, approve its own PR or merge an unapproved one. Three gaps remain against REQ-V090-07. With contents write the
+bot can merge a PR once a human approves it; a branch ruleset does not cover tags; and branch and tag rulesets do not
+cover `refs/replace/`. Questions O9 and O10 below ask for the settings that close the first two; the check records the
+third either way.
+
+#### Trade-offs
+
+| Option | Gains | Costs | Ops impact | Why not |
+|---|---|---|---|---|
+| **A. Host-side token command, `gh` and `git` per call, find-then-create by fixed branch and marker, container runtime required** | No crypto or key parsing in the orchestrator; the same config shape serves the GitHub App and a Gitea bot token; a token lives an hour and never reaches a box; every write can be repeated safely after a crash | One example script with `openssl` and `curl`; a fake `gh` to maintain in G6; host runtime cannot use the platform | Journal lines for every call, before and after; resume is a lookup; rollback is not passing `--plan`, or revoking the App key | Chosen |
+| B. Mint the App JWT inside the orchestrator (RS256 in stdlib Python) | No external script | Hand-written RSA signing and ASN.1 key parsing in trusted code; the key is read into the orchestrator's memory on every run; GitHub-only | A crypto bug fails late and quietly | Security-sensitive code the operator's script avoids, for no gain |
+| C. A long-lived token (a fine-grained PAT of a machine user) in the run configuration | Simplest: no minting | A token that lives for months, in a file; per-user seat; the App and its rulesets already exist (O4) | Rotation by hand; a leak lasts until someone notices | O4 chose the App; A also accepts a keychain token where a platform needs one |
+| D. A GitHub Actions write step (safe outputs) fed by the local run | Platform-held credential; agents never near it | Actions minutes are never used; GitHub-only; a second place to debug | CI logs per run | Ruled out by the local-first CI rule (O6) |
+| E. Agents call `gh` themselves from the box | Least orchestrator code | The platform token enters the box; REQ-V090-07 forbids it | A prompt injection can write to the platform | Breaks the trust table |
+| F. Do nothing: stay offline, the maintainer opens each PR from `pr.md` with his own login | No new code, no credential in use | Every PR is authored by the maintainer, who then cannot approve it; the audit trail cannot tell agent from human (O4); R2 can never be earned; human minutes per PR do not drop | None new | Stage 5 stops at R1 |
+
+Smaller choices, each the cheapest that meets the REQs (O11 and O12 ask for a yes): an interrupted run escalates
+instead of resuming mid-round (`shortcut: no mid-round resume, upgrade when R2 shows more than one interrupted run per
+10 tasks`); the plan issue holds claims and states, with no per-task issues; advisories become one follow-up issue per
+PR, not one per row; no `specter:in-review` label, since an open PR already says it; no lock between two invocations
+on the same task (`shortcut: one maintainer starts runs by hand, add a lock file when a scheduled run exists (O6)`).
+
+**Fit.** Fits option D and decisions 1, 4, 7 and 12: the reconciler reads the platform and its journal, advances, and
+exits. It adds one module, one example script, a fake `gh` and one hand-run live check; no dependency beyond
+REQ-V090-01's list (the token script is operator configuration). It changes nothing in `kit/`, and the merge bar
+(`ready.py`, `provenance.py`) judges the PRs unchanged.
+
+**Reversibility.** Two-way for the code: platform mode is a flag, and removing it leaves slice 1. One-way for what gets
+posted: the sandbox repository is public and edits keep their history, so the screen (#163) and the `~` rewrite come
+before the first write, not after. Revoking the App key or uninstalling the App ends every write at once.
+
+**#131 (box egress allowlist): an R3-entry ticket, not a slice-2 prerequisite.** Slice 2 adds no secret to the box:
+the platform token stays on the host, platform mode refuses host runtime, and the keys folder is never mounted. With
+open egress a box can leak what it already holds in R1 (the model credential, and the code of a public sandbox) and
+reach the host's loopback services; slice 2 changes none of that. Its new channel to the outside is the PR and issue
+text, which leaves through the orchestrator and is screened, not through the box's network. That verdict holds only
+while those two conditions hold; #131 must land before any repository beyond the sandbox, as its own `shortcut:` says.
+
+**Prerequisites outside this list.** #163 (PR #231) merges before 5c posts anything. #232 (ready.py fail-open rows)
+and #142 (the reviewer tier in `pr.md`) land before 5f, so R2 judges real bot PRs with a closed `ready.py` and
+without a warning on every critical task. #157 is folded into 5e: with a platform, a ticked prerequisite counts only
+when its PR is merged.
+
+#### Open questions for the maintainer
+
+| # | Question | Recommended |
+|---|---|---|
+| O9 | The bot can merge a PR once a human approves it (contents write). Add a "restrict updates" rule on the sandbox's main, with only the maintainer in the bypass list, so no bot identity can update main at all? | **Yes.** REQ-V090-07 says the platform refuses its merge, not only its code; 5b checks it with a maintainer-approved probe PR |
+| O10 | Add a tag ruleset (creation blocked, maintainer bypass), and accept `refs/replace/` as a code-only control if GitHub accepts the push? | **Yes to both.** The orchestrator pushes one refspec under `refs/heads/orch/`; 5b records what GitHub does with the other two, for the dated Guardrails row |
+| O11 | Platform mode needs the container runtime (the host-mode agents can read `~/.specter-run/keys/`). Accept, and keep the key file there (mode 600) for the sandbox, moving it to the keychain before R3 with #131? | **Yes.** The container trial already runs; the keychain move belongs with the R3 hardening |
+| O12 | Claims and states in one plan-issue comment, escalations without a PR as their own bot issue, one follow-up issue per PR, and an interrupted run escalated rather than resumed (smaller choices above)? | **Yes.** Each meets REQ-V090-04 and 05 with the least code; per-task issues can come with slice 3 batches if the board needs them |
+
 ## Traceability
 
 | Requirement | Section |
