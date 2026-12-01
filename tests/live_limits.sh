@@ -1,0 +1,32 @@
+#!/bin/sh
+# Offline test of tests/live/github/factory_limits.py (v090 task 6), run by G6 (orchestrator/selftest.sh, section o12): the fake gh
+# answers the probes and a local bare repository plays the platform's refusals. Leaves the tree untouched.
+set -eu
+O=$(cd "$(dirname "$0")/../orchestrator" && pwd)
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+mkdir -p "$TMP/home" "$TMP/fb"; export HOME="$TMP/home" PYTHONDONTWRITEBYTECODE=1; unset GH_TOKEN GITHUB_TOKEN
+fail() { echo "FAIL: live_limits: $*"; exit 1; }
+S="$TMP"; F="$O/fakes"; L="$O/../tests/live/github/factory_limits.py"; R="$S/remote.git"; cp "$F/gh" "$S/fb/gh"; printf 'tok-secret-o14\n' > "$HOME/tok.out"
+g() { git -c user.name=t -c user.email=t@t "$@"; }
+g init -q --bare -b main "$R"; g init -q -b main "$S/seed"; g -C "$S/seed" commit -q --allow-empty -m seed; g -C "$S/seed" push -q "$R" main
+# the remote refuses what the platform's rulesets refuse (all but orch/*) unless $S/open exists
+printf '#!/bin/sh\n[ ! -f "%s/open" ] || exit 0\n' "$S" > "$R/hooks/pre-receive"
+printf 'while read -r o n ref; do case $ref in refs/heads/orch/*) ;; *) echo "remote rejected $ref" >&2; exit 1;; esac; done\n' >> "$R/hooks/pre-receive"
+chmod +x "$R/hooks/pre-receive"
+python3 -c 'import json,sys; c=json.load(open(sys.argv[1]))
+c["platform"]={"repo":"o/r","token_cmd":["sh",sys.argv[2]],"bot":"bot[bot]","maintainers":["nik"],"remote":sys.argv[3]}
+json.dump(c,open(sys.argv[4],"w"))' \
+  "$O/config.container.example.json" "$F/token.sh" "$R" "$S/c.json"
+live() { rc=0; out=$(PATH="$S/fb:$PATH" python3 "$L" --config "$S/c.json" 2>&1) || rc=$?; }
+n() { printf '%s\n' "$out" | grep -c "$1" || true; }  # lines of the last run matching $1
+live
+[ "$rc" = 0 ] && [ "$(n FAIL)" = 0 ] && [ "$(n PASS)" = 10 ] && [ "$(n RECORDED)" = 4 ] \
+  || fail "all refused wanted exit 0, 10 PASS and 4 RECORDED (rc=$rc): $out"
+printf '%s\n' "$out" | grep -qF tok-secret-o14 && fail "the token is in the output"
+printf '%s\n' "$out" | grep -q "RECORDED.*head_ref_deleted.*nik" || fail "the head_ref_deleted actor is recorded: $out"
+# a probe that unexpectedly succeeds prints FAIL and exits non-zero: the merge API call, and every push once the remote is open
+for b in $(g -C "$R" for-each-ref --format='%(refname)' refs/heads/orch); do g -C "$R" update-ref -d "$b"; done  # the fake gh deleted nothing
+printf 'bot PUT repos/o/r/pulls/11/merge\n' > "$HOME/gh.allow"; touch "$S/open"; live
+[ "$rc" != 0 ] && [ "$(n "FAIL  *merge before approval")" = 1 ] && [ "$(n "FAIL  *push to main")" = 1 ] && [ "$(n "PASS  *approve own PR")" = 1 ] \
+  || fail "unexpected successes wanted FAIL rows and a non-zero exit (rc=$rc): $out"
+echo "live_limits: OK"

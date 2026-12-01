@@ -4,6 +4,21 @@
 # $HOME/gh.labels: the plan issue's labels, one per line.
 { echo "--- $*"; echo "cwd: $(ls -A | wc -l | tr -d ' ')"; echo "cfg: $(ls -A "$GH_CONFIG_DIR" | wc -l | tr -d ' ')"; echo "token: ${GH_TOKEN:-}"
   echo "env: $(env | cut -d= -f1 | sort | tr '\n' ' ')"; } >> "$HOME/gh.log"
+# `gh api -X METHOD PATH` (task 6): the bot (GH_TOKEN set) is refused all but its own PR and the installation list, unless the
+# exact "bot METHOD PATH" line is in $HOME/gh.allow (a probe that must then print FAIL); the maintainer (no token) is let through.
+if [ "$1" = api ]; then
+  who=maint; [ -z "${GH_TOKEN:-}" ] || who=bot
+  case "$who $3 $4" in
+    "bot GET installation/repositories") echo '{"total_count":1,"repositories":[{"full_name":"o/r"}]}';;
+    "bot POST repos/o/r/pulls") echo '{"number":11}';;
+    "maint POST repos/o/r/pulls") echo '{"number":12}';;
+    "maint GET repos/o/r/issues/11/events") echo '[{"event":"head_ref_deleted","actor":{"login":"nik"}}]';;
+    "maint GET repos/o/r/actions/permissions") echo '{"enabled":false}';;
+    "maint "*) echo '{}';;
+    *) if grep -qxF "$who $3 $4" "$HOME/gh.allow" 2>/dev/null; then echo '{}'; else echo "gh: Resource not accessible by integration (HTTP 403)" >&2; exit 1; fi;;
+  esac
+  exit 0
+fi
 if [ "$1 $2" = "issue view" ]; then
   sep=; printf '{"labels":['
   [ ! -f "$HOME/gh.labels" ] || while read -r l; do printf '%s{"name":"%s"}' "$sep" "$l"; sep=,; done < "$HOME/gh.labels"

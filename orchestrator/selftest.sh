@@ -1416,7 +1416,7 @@ assert spec == ["G5 Citations", "Cite", "Specs lint", "spec-lint", "G2 Example s
 rm -rf "$W"
 fi
 if sect o12 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
-python3 "$O/../tests/prop.py" || fail "o12: a property failed, replay with the PROP_SEED it printed"
+python3 "$O/../tests/prop.py" && sh "$O/../tests/live_limits.sh" || fail "o12: a property or the live-check test failed (PROP_SEED replays)"
 fi
 if sect o13 "platform adapter: token, gh and git children, refusals, write guard, grep"; then
 S="$TMP/o13"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o13
