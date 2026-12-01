@@ -425,9 +425,11 @@ mounts only the run's own folders and passes the box nothing but the model crede
 `GITHUB_TOKEN` or their enterprise forms.
 
 **The pushed diff is a channel out too.** The PR's diff reaches a public repository as surely as its text does. Before
-the push (task 7) the orchestrator scans `git diff --text --no-ext-diff --no-textconv <base>..<head>` (so a
+the push (task 7) the orchestrator scans the patch of every pushed commit, `git log -p --format= --text --no-ext-diff
+--no-textconv <base>..<head>` (not the net diff: a secret a later round removed is still in the pushed history; `--text` so a
 `.gitattributes` line such as `* -diff` cannot hide a file's content) and escalates as a tripwire, pushing nothing, when it
-holds the box token's value, the platform token's value, a `-----BEGIN .*PRIVATE KEY-----` line or the `$HOME` path.
+holds the box token's value, the platform token's value, a runner's `env_pass` value, a token or `-----BEGIN .*PRIVATE KEY-----`
+shape or the `$HOME` path.
 `shortcut: exact values and one key shape only, an encoded or split secret passes; upgrade to a secret scanner before
 R3.`
 

@@ -217,9 +217,10 @@ removes `specter:escalated` (G6 greps for it).
 With `--plan` the sandbox's HEAD must be the remote's `main` tip (else exit 2, "fetch the sandbox"). Before any dispatch the task
 looks up `orch/<feature>/task-<n>` and its PRs: an open bot PR whose head and marker (`<!-- specter:bot obj=pr task=<feature>/<n>
 head=<sha> -->`) match exits 0 with no write; any other branch or PR escalates `unexpected`, no write. After the gates and review, and
-before the push, the orchestrator scans `git diff --text --no-ext-diff --no-textconv <base>..<head>` (so a `* -diff` line hides
-nothing) and escalates as a `tripwire`, pushing nothing, when it holds the box token's value, the platform token's value, a
-`-----BEGIN ... PRIVATE KEY-----` line or `$HOME` (exact values and one key shape: an encoded or split secret passes). Then one refspec
+before the push, the orchestrator scans every pushed commit's patch, `git log -p --format= --text --no-ext-diff --no-textconv <base>..<head>` (a secret a later
+round removed is still in the history; a `* -diff` line hides nothing), and escalates as a `tripwire`, pushing nothing, when it holds the
+box token's value, the platform token's value, a runner's `env_pass` value, a token or private key shape or `$HOME` (exact values and a few
+shapes: an encoded or split secret passes). Then one refspec
 is pushed, never forced, from an orchestrator-owned bare clone to the explicit remote URL, the token only in the child's environment.
 `ready` opens a PR whose body is the screened `pr.md` plus the marker; `not ready` (or no Behaviour section) pushes and opens a draft
 whose body starts with the reason, then escalates as before. Every posted body reads `$HOME` as `~`. A PR create that fails after a good

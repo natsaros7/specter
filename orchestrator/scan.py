@@ -53,8 +53,9 @@ def tilde(text, home):
     return text.replace(home, "~") if home not in ("", "/") else text
 
 
-# shortcut: exact values and one key shape only, so an encoded or split secret passes; upgrade to a real secret scanner before R3
+# shortcut: exact values (8+ characters, or the home path) and SECRET's few token shapes, so an encoded or split secret passes; upgrade to a
+# real secret scanner before R3
 def leak(diff, values):
-    """What a pushed diff must not hold, by name (never the value), or None: one of values ({name: value}) or a private key line."""
-    hit = next((n for n, v in values.items() if v and v not in ("/",) and v in diff), None)
-    return hit or ("a private key line" if re.search(r"-----BEGIN .*PRIVATE KEY-----", diff) else None)
+    """What pushed patches must not hold, by name (never the value), or None: one of values ({name: value}) or a SECRET shape."""
+    hit = next((n for n, v in values.items() if v and v != "/" and (len(v) >= 8 or n == "the home path") and v in diff), None)
+    return hit or ("a token or private key shape" if SECRET.search(diff) else None)

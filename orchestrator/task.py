@@ -726,7 +726,7 @@ class TaskRun:
         pr.write_text(text)
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
         if not behaviour:
-            self.stop = Halt(1, "the generator's report has no ### Behaviour section (pr.md written, nothing pushed)", kind="decision")
+            self.stop = Halt(1, "the generator's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision")
         elif rd.returncode:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)
             self.stop = Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision")
@@ -759,18 +759,21 @@ class TaskRun:
         prs = json.loads(prs.stdout)
         if not sha and not prs:
             return None
-        bot = self.cfg["platform"]["bot"].removeprefix("app/").removesuffix("[bot]")
         mark = f"<!-- specter:bot obj=pr task={self.feature}/{self.n} head={sha} -->"
         if sha and len(prs) == 1 and prs[0]["state"] == "OPEN" and prs[0]["headRefOid"] == sha \
-                and prs[0]["author"]["login"].removeprefix("app/").removesuffix("[bot]") == bot and mark in prs[0]["body"].splitlines():
+                and prs[0]["author"].get("is_bot") and prs[0]["author"]["login"].removeprefix("app/") == self.cfg["platform"]["bot"] and mark in prs[0]["body"].splitlines():
             return True
         raise Halt(1, f"{self.branch} or its PR exists and is not an open bot PR for the branch's head (branch {sha or 'absent'}, {len(prs)} PR(s))", kind="unexpected")
 
     def tripwire(self):
-        """Nothing leaves in the pushed diff that must not: --text so a `* -diff` line cannot hide a file, no filters."""
+        """Nothing leaves in the pushed commits that must not: every commit's patch, not the net diff (a secret removed in a later round
+        is still in the history), --text so a `* -diff` line cannot hide a file, no filters."""
         from scan import leak
-        diff = self.git("diff", "--text", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}", errors="replace")
-        what = leak(diff, {"the box token": os.environ.get(BOX_TOKEN), "the platform token": self.plat.token(), "the home path": os.environ.get("HOME")})
+        diff = self.git("log", "-p", "--format=", "--text", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}", errors="replace")
+        values = {"the box token": os.environ.get(BOX_TOKEN), "the platform token": self.plat.token(), "the home path": os.environ.get("HOME")}
+        for role, r in self.cfg["runners"].items():  # whatever a runner is handed is a secret too
+            values.update({f"{role}'s {k}": os.environ.get(k) for k in r.get("env_pass", [])})
+        what = leak(diff, values)
         if what:
             raise Halt(1, f"the diff holds {what}: nothing was pushed", kind="tripwire")
 

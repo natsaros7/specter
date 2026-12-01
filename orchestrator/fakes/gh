@@ -39,7 +39,7 @@ elif os.path.exists(home + "/gh.failcreate"):
 else:
     sha = subprocess.run(["git", "--git-dir=" + open(home + "/gh.remote").read().strip(), "rev-parse", "refs/heads/" + opt("--head")],
                          capture_output=True, text=True).stdout.strip()
-    prs.append({"number": len(prs) + 1, "state": "OPEN", "isDraft": "--draft" in a, "author": {"login": "bot[bot]"}, "headRefName": opt("--head"),
+    prs.append({"number": len(prs) + 1, "state": "OPEN", "isDraft": "--draft" in a, "author": {"is_bot": True, "login": "app/factory"}, "headRefName": opt("--head"),
                 "headRefOid": sha, "title": opt("--title"), "base": opt("--base"), "body": open(opt("--body-file")).read()})
     json.dump(prs, open(db, "w"))
     print("https://github.com/o/r/pull/%d" % len(prs))

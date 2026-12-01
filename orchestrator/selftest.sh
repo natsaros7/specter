@@ -660,14 +660,14 @@ task6() { _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_O
 # mkremote <sandbox>: a local bare repo as the platform remote, its main at the sandbox's HEAD; sets RMT and PLAT (no network, ever)
 mkremote() {
   RMT="$1-remote.git"; git init -q --bare -b main "$RMT"; git -C "$1" push -q "$RMT" HEAD:refs/heads/main; echo "$RMT" > "$HOME/gh.remote"
-  PLAT='{"repo": "o/r", "token_cmd": ["sh", "'$F'/token.sh"], "bot": "bot[bot]", "maintainers": ["nik"], "remote": "'$RMT'"}'
+  PLAT='{"repo": "o/r", "token_cmd": ["sh", "'$F'/token.sh"], "bot": "factory", "maintainers": ["nik"], "remote": "'$RMT'"}'
 }
 
 # plat13 <env_pass name>: $C.4 gets the platform section (and, with a name, that variable in the planner's env_pass)
 plat13() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["platform"]=json.loads(sys.argv[2]); c["runners"]["planner"]["env_pass"]=sys.argv[3:]; json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$PLAT" ${1:+"$1"}; }
 # task13 <dir>: (o13, o14) a task run with --plan 7 through the fake docker, gh and token command; sets rc, out, jr
 task13() {
-  rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP" "$GL" "$LOG"; _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box
+  rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP" "$GL" "$LOG"; _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret
   rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" --plan 7 2>&1) || rc=$?; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN
   jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
 }
@@ -1578,7 +1578,9 @@ printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && printf '%s\n' "$jr" | grep
 task14 "$S/ready" keep
 [ "$rc" = 0 ] && nodisp14 && ! grep -q 'pr create' "$GL" && [ "$(prs14)" = 1 ] || fail "o14: rerun wanted exit 0, no dispatch, no write (rc=$rc): $out $jr"
 # the same PR by another login, or a marker for another head: unexpected, no dispatch, no write
-for edit in 'p["author"]["login"]="someone"' 'p["body"]=p["body"].replace(p["headRefOid"],"0"*40)'; do
+cp "$HOME/gh.prs" "$HOME/gh.prs.good"
+for edit in 'p["author"]["login"]="app/someone"' 'p["author"]["is_bot"]=False' 'p["state"]="CLOSED"' 'p["headRefOid"]="0"*40' 'p["body"]=p["body"].replace(p["headRefOid"],"0"*40)'; do
+  cp "$HOME/gh.prs.good" "$HOME/gh.prs"
   python3 -c 'import json,os,sys; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); p=d[0]; exec(sys.argv[1]); json.dump(d,open(f,"w"))' "$edit"
   task14 "$S/ready" keep
   [ "$rc" = 1 ] && nodisp14 && ! grep -q 'pr create' "$GL" && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF unexpected || fail "o14: '$edit' wanted exit 1, unexpected, nothing written (rc=$rc): $out $jr"
@@ -1603,8 +1605,12 @@ fx "$S/nobeh" 'test -f edited.txt'; mkremote "$S/nobeh"; cfg6 edit.sh edit.sh "/
 for leak in box plat key home hide; do
   fx "$S/leak-$leak" 'test -f edited.txt'; mkremote "$S/leak-$leak"; cfg6 "/bin/sh $F/leak.sh $leak" edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/leak-$leak"
   [ "$rc" = 1 ] && [ -z "$(pushed14)" ] && [ "$(prs14)" = 0 ] && ! grep -q ' push ' "$HOME/git.log" && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF tripwire \
-    && ! printf '%s\n%s\n' "$out" "$jr" | grep -qF -e "$TK" -e tok-box || fail "o14: leak '$leak' wanted a tripwire, nothing pushed or posted, no value echoed (rc=$rc pushed=$(pushed14)): $out"
+    && ! printf '%s\n%s\n' "$out" "$jr" | grep -qF -e "$TK" -e tok-box-secret || fail "o14: leak '$leak' wanted a tripwire, nothing pushed or posted, no value echoed (rc=$rc pushed=$(pushed14)): $out"
 done
+# a secret added in one round and removed in the next is in the pushed history: scanned per commit, not on the net diff
+fx "$S/undo" 'test -f edited.txt'; mkremote "$S/undo"; cfg6 "/bin/sh $F/leak.sh undo" edit.sh "/bin/sh $F/rv.sh blocker1"; plat13; task14 "$S/undo"
+[ "$rc" = 1 ] && [ -z "$(pushed14)" ] && [ "$(prs14)" = 0 ] && printf '%s\n' "$jr" | grep -q '"round": 1' && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF tripwire \
+  || fail "o14: a token added in round 0 and removed in round 1 wanted a tripwire, nothing pushed (rc=$rc pushed=$(pushed14)): $out"
 # a PR create that fails after a good push: exit 1, pushed is journaled, the branch stays
 fx "$S/fail" 'test -f edited.txt'; mkremote "$S/fail"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; rm -f "$HOME/gh.prs"; touch "$HOME/gh.failcreate"; task14 "$S/fail" keep
 [ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && ! printf '%s\n' "$jr" | grep -qF '"event": "pr_opened"' && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] || fail "o14: a failing PR create wanted exit 1, pushed journaled (rc=$rc): $out"
