@@ -814,8 +814,8 @@ class TaskRun:
         if not num:
             raise Halt(1, "gh pr create printed no pull request URL", kind="infra")
         self.pr_number = int(num[1])
+        self.soft_row(f"PR opened: {self.pr_url}")
         try:
-            self.plan_row(f"PR opened: {self.pr_url}")
             self.follow = self.follow_up()
         except PlatformError as e:
             raise Halt(1, f"{e} (the PR is open: {self.pr_url})", kind="infra")
@@ -823,7 +823,9 @@ class TaskRun:
     def body(self, text):
         """What is posted: screened, the home path read ~, cut under the platform's limit. The marker is added after, by the adapter."""
         text = pr_text(text)[0]
-        return text if len(text) <= BODY_MAX else text[:BODY_MAX] + "\n\n[cut: over the platform's body limit]"
+        if len(text) <= BODY_MAX:
+            return text
+        return text[:max(text.rfind("\n", 0, BODY_MAX), 0) or BODY_MAX] + "\n\n[cut: over the platform's body limit]"  # at a line end: never half a table row
 
     def plan_row(self, state):
         """This task's row in the feature's one plan comment on the plan issue (the claim): created if absent, else edited in place.
@@ -868,15 +870,20 @@ class TaskRun:
             elif not plat.find_issue(ESCALATED, "escalation", key):
                 plat.create_issue(f"escalated: {self.feature} task {self.n}", body, ESCALATED, "escalation", key)
             self.plan_row(f"escalated ({category})")
+        except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
+            raise
         except Exception as e:
             self.journal.write("escalation_post_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
 
-    def finish(self):
-        """The plan row at the end of a pushed run; the PR and its follow-up are already posted, so a failure leaves only a stale row."""
+    def soft_row(self, state):
+        """plan_row for a status display: a failure is a journal line, never an escalation of what is already posted."""
         try:
-            self.plan_row(f"in review: {self.pr_url}" + (f", follow-up {self.follow}" if self.follow else ""))
+            self.plan_row(state)
         except PlatformError as e:
             self.journal.write("plan_row_failed", error=str(e))
+
+    def finish(self):
+        self.soft_row(f"in review: {self.pr_url}" + (f", follow-up {self.follow}" if self.follow else ""))
 
     def push(self):
         """Branch orch/<feature>/task-<n> into <sandbox>.git, a local bare remote made here if absent. Only that ref goes."""
@@ -1003,6 +1010,14 @@ def _keep(run):
         pass
 
 
+def _stopped(run, journal, sandbox, reason):
+    journal.write("stopped", reason=reason, round=run.round)
+    _keep(run)
+    _cleanup(sandbox, run.work)
+    print(f"stopped: {reason}")
+    return 3
+
+
 def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
     """Run one task through gates, review and PR text to a pushed branch (exit 0), or stop (3) or escalate (1). repo is the
     invocation's cwd, unused. Exits 2 on bad input before anything is created."""
@@ -1027,7 +1042,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():
             return bad(f"the sandbox's HEAD is not the platform's main ({tip}): fetch the sandbox")
         try:
-            miss = plat.missing_labels((ESCALATED, FOLLOW_UP))
+            miss = plat.missing_labels((ESCALATED, FOLLOW_UP, "specter:stop"))
         except PlatformError as e:
             return bad(str(e))
         if miss:
@@ -1049,11 +1064,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
     except Exception as e:  # anything else (a non-UTF-8 report, a full disk) escalates with evidence, not a traceback
         h = e if isinstance(e, Halt) else Halt(3, str(e)) if isinstance(e, Stop) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
         if h.code == 3:
-            journal.write("stopped", reason=h.reason, round=run.round)
-            _keep(run)
-            _cleanup(sandbox, run.work)
-            print(f"stopped: {h.reason}")
-            return 3
+            return _stopped(run, journal, sandbox, h.reason)
         run.work.mkdir(parents=True, exist_ok=True)
         src = escalation.evidence_file(h.kind, run.outputs, run.reports)
         category, do = escalation.action(h.kind, escalation.evidence_text(src))
@@ -1066,7 +1077,10 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox, src, tail, report=run.last_report)
         (run.work / "escalation.md").write_text(text)
         if plat and run.claimed:  # before the claim nothing was written, so nothing is posted (task 9 owns those starts)
-            run.post_escalation(h, cost, src, category)
+            try:
+                run.post_escalation(h, cost, src, category)
+            except Stop as s:
+                return _stopped(run, journal, sandbox, str(s))  # the escalated line and escalation.md stand
         _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
         try:
             import board  # the journal's own render ran before escalation.md existed

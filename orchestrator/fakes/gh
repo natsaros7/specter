@@ -37,7 +37,7 @@ prs = json.load(open(db)) if os.path.exists(db) else []
 opt = lambda n: a[a.index(n) + 1] if n in a else None
 load = lambda n: json.load(open(home + "/gh." + n)) if os.path.exists(home + "/gh." + n) else []
 save = lambda n, v: json.dump(v, open(home + "/gh." + n, "w"))
-BOT = {"login": "factory[bot]"}
+BOT = {"login": "factory[bot]", "type": "Bot"}
 if a[0] == "api":
     method, path = a[2], a[3].split("?")[0]
     body = lambda: open(next(v for v in a if v.startswith("body=@"))[6:]).read()
@@ -55,6 +55,8 @@ if a[0] == "api":
         comments.append({"id": len(comments) + 1, "issue": int(m[1]), "body": body(), "user": BOT})
         save("comments", comments)
         print(json.dumps(comments[-1]))
+    elif method == "PATCH" and os.path.exists(home + "/gh.failpatch"):
+        sys.exit("gh: HTTP 500 server error")
     elif method == "PATCH" and re.fullmatch(r"repos/o/r/issues/comments/\d+", path):
         c = next(c for c in comments if c["id"] == int(path.rsplit("/", 1)[1]))
         c["body"] = body()

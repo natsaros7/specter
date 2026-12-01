@@ -115,10 +115,13 @@ class Platform:
         return self._go(write, " ".join(args[:2]), ["gh", *args, "--repo", self.repo], self.dir / "cwd", self._env())
 
     def api(self, method, path, *fields, write=True):
-        """gh api METHOD repos/<repo>/<path>: the repo is pinned here, so the path is relative and may not climb out of it."""
+        """gh api METHOD repos/<repo>/<path>: the repo is pinned here and only the routes this code uses are open: GET, POST and PATCH
+        on issue lists, issue comments and the label list. No DELETE or PUT, no PATCH of an issue itself (its body is never edited),
+        and an encoded `..` matches no route. Task 5's source grep cannot see a method held in a variable, so this is the guard."""
         route = path.split("?")[0]
-        if path.startswith(("/", "repos/")) or ".." in route.split("/"):
-            raise PlatformError(f"api path must be relative to the repository: {route}")
+        if method not in ("GET", "POST", "PATCH") or not re.fullmatch(r"issues(/\d+/comments|/comments/\d+)?|labels", route) \
+                or method == "PATCH" and not route.startswith("issues/comments/"):
+            raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")
         full = f"repos/{self.repo}/{path}"
         return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())
 
@@ -135,7 +138,8 @@ class Platform:
     def _find(self, items, obj, key):
         """The bot's own item whose body holds the marker line for obj and key, of any kind (v100 names the kinds later)."""
         pat = re.compile(rf"^<!-- specter:\w+ obj={re.escape(obj)} {re.escape(key)} -->$", re.M)
-        return next((i for i in items if i["user"]["login"].removesuffix("[bot]") == self.bot and pat.search(i.get("body") or "")), None)
+        mine = lambda u: u.get("type") == "Bot" and u["login"].removesuffix("[bot]") == self.bot  # a human named like the bot is not it
+        return next((i for i in items if mine(i["user"]) and pat.search(i.get("body") or "")), None)
 
     def _body(self, text, obj, key):
         f = self.dir / "body.md"

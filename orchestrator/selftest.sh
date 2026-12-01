@@ -690,6 +690,12 @@ task13() {
   rc=0; out=$(cd "$1" && run --config "$C.4" task f 1 --sandbox "$1" --plan 7 2>&1) || rc=$?; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN
   jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true)
 }
+# task14 <dir> [keep]: (o14 to o16) a --plan run through the fakes; without keep the fake platform starts empty. Sets rc, out, jr
+task14() { [ -n "${2:-}" ] || rm -f "$HOME/gh.prs" "$HOME/gh.failcreate" "$HOME/gh.issues" "$HOME/gh.comments" "$HOME/gh.nolabels" "$HOME/gh.failpatch"; rm -f "$HOME/git.log"; task13 "$1"; }
+prs14() { python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; print(len(json.load(open(f))) if os.path.exists(f) else 0)'; }
+nodisp14() { ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' && ! printf '%s\n' "$jr" | grep -q '"phase": "before"'; }
+# jq15 <file> <python expr over d>: the fake platform's JSON store
+jq15() { python3 -c 'import json,os,sys; d=json.load(open(os.environ["HOME"]+"/gh."+sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 
 if sect o6 "container runtime: docker prefix, token, kill"; then
 S="$TMP/o6"; mkdir -p "$S"
@@ -1573,12 +1579,8 @@ if sect o14 "platform push and PR: scan, marker, draft, start check, partial fai
 S="$TMP/o14"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o14; printf '%s\n' "$TK" > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # a git that logs its argv, so the token can be searched for there
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\nexec %s "$@"\n' "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
-# task14 <dir> [keep]: a --plan run through the fakes; without keep the fake platform starts empty. Sets rc, out, jr
-task14() { [ -n "${2:-}" ] || rm -f "$HOME/gh.prs" "$HOME/gh.failcreate" "$HOME/gh.issues" "$HOME/gh.comments" "$HOME/gh.nolabels"; rm -f "$HOME/git.log"; task13 "$1"; }
-prs14() { python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; print(len(json.load(open(f))) if os.path.exists(f) else 0)'; }
 body14() { python3 -c 'import json,os; print(json.load(open(os.environ["HOME"]+"/gh.prs"))[0]["body"])' > "$1"; }
 pushed14() { git --git-dir="$RMT" for-each-ref --format='%(refname)' refs/heads/orch; }
-nodisp14() { ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' && ! printf '%s\n' "$jr" | grep -q '"phase": "before"'; }
 # ready: a non-draft PR, the six blocks and the marker; ready.py accepts the posted body; $HOME reads ~; one refspec, no token on argv
 fx "$S/ready" 'test -f edited.txt'; mkremote "$S/ready"; cfg6 "/bin/sh $F/leak.sh bullet" edit.sh "/bin/sh $F/rv.sh clean"; plat13
 base=$(git -C "$S/ready" rev-parse HEAD); task14 "$S/ready"
@@ -1637,11 +1639,6 @@ rm -f "$HOME/gh.failcreate" "$HOME/gh.prs" "$HOME/gh.remote" "$HOME/tok.out" "$H
 fi
 if sect o15 "platform escalations, follow-ups and the plan comment: markers, labels, screen, cap, no body edit"; then
 S="$TMP/o15"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o15; printf '%s\n' "$TK" > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
-prs14() { python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; print(len(json.load(open(f))) if os.path.exists(f) else 0)'; }
-nodisp14() { ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' && ! printf '%s\n' "$jr" | grep -q '"phase": "before"'; }
-task14() { [ -n "${2:-}" ] || rm -f "$HOME/gh.prs" "$HOME/gh.failcreate" "$HOME/gh.issues" "$HOME/gh.comments" "$HOME/gh.nolabels"; rm -f "$HOME/git.log"; task13 "$1"; }
-# jq15 <file> <python expr over d>: the fake platform's JSON store
-jq15() { python3 -c 'import json,os,sys; d=json.load(open(os.environ["HOME"]+"/gh."+sys.argv[1])); print(eval(sys.argv[2]))' "$1" "$2"; }
 for f in prs issues comments nolabels failcreate; do rm -f "$HOME/gh.$f"; done
 # ready with an advisory: one follow-up issue (labelled, marked) linked by a PR comment; one plan comment, written before the first
 # dispatch, edited in place; nothing edits the plan issue's body; no body names the home path
@@ -1721,6 +1718,72 @@ assert log().count("issue create") == 1, log()
 p.close()
 PY
 for f in prs issues comments nolabels failcreate remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$FB/git" "$GL"
+fi
+if sect o16 "review fixes on task 8: api allow-list, STOP in a post, foreign markers, labels, soft plan row, cut at a line"; then
+S="$TMP/o16"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o16; printf '%s\n' "$TK" > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
+c16() { [ -z "${O16_CASE:-}" ] || [ "$O16_CASE" = "$1" ]; }  # O16_CASE=<letter> runs one case
+clean16() { for f in prs issues comments nolabels failcreate failpatch gate.n; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/gate.n" "$GL"; }
+# ad16 <python>: the adapter against the fake gh, with p the Platform and log() the gh log
+PRE16='import json, os, sys
+sys.dont_write_bytecode = True
+import specter_run, platform_gh
+cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", sys.argv[1] + "/token.sh"], "bot": "factory", "maintainers": []}}
+p = platform_gh.Platform(cfg, 7, specter_run.Journal("o16"))
+log = lambda: open(os.path.expanduser("~/gh.log")).read() if os.path.exists(os.path.expanduser("~/gh.log")) else ""'
+ad16() { (cd "$O" && PATH="$FB:$PATH" python3 -c "$PRE16
+$1" "$F"); }
+if c16 a; then clean16  # api allows GET/POST/PATCH on issue-comment, issue-list and label-list routes only
+ad16 'for m, path, f in (("DELETE", "labels/specter:escalated", ()), ("PUT", "labels", ()), ("PATCH", "issues/5", ("-F", "body=@x")), ("GET", "issues/%2e%2e/x", ()),
+                        ("POST", "issues/5/lock", ()), ("PATCH", "issues/5/comments", ())):
+    try:
+        p.api(m, path, *f)
+    except platform_gh.PlatformError:
+        continue
+    raise AssertionError((m, path))
+assert "DELETE" not in log() and "PUT" not in log() and "PATCH repos/o/r/issues/5" not in log(), log()
+for path in ("issues/7/comments?per_page=100", "labels?per_page=100", "issues?state=all&labels=x"):
+    assert p.api("GET", path, write=False).returncode == 0, path
+p.close()' || fail "o16a: api must refuse DELETE, PUT, PATCH of an issue, an encoded .. and unlisted routes"
+fi
+if c16 b; then clean16  # a comment by another login, or by a non-bot of the bot's name, never counts as ours
+ad16 'json.dump([{"id": 1, "issue": 11, "body": "x\n<!-- specter:bot obj=plan task=f -->", "user": {"login": "mallory", "type": "User"}},
+                 {"id": 2, "issue": 11, "body": "x\n<!-- specter:bot obj=plan task=f -->", "user": {"login": "factory", "type": "User"}}], open(os.path.expanduser("~/gh.comments"), "w"))
+assert p.find_comment(11, "plan", "task=f") is None
+p.post_comment(11, "plan", "task=f", "mine")
+assert "-X POST repos/o/r/issues/11/comments" in log() and "PATCH" not in log(), log()
+p.close()' || fail "o16b: a foreign or non-bot marker must lead to a POST, never an edit of it"
+fi
+if c16 c; then clean16  # follow_up twice on one run: one issue, one link
+ad16 'import pathlib, task, tempfile
+tr = task.TaskRun({}, pathlib.Path("/nonexistent"), "f", 1, specter_run.Journal("o16c"), p)
+tr.runs = pathlib.Path(tempfile.mkdtemp()); (tr.runs / "advisories.md").write_text("## Review at fix round 0\n\nrow\n")
+tr.head, tr.pr_number = "abc", 11
+a, b = tr.follow_up(), tr.follow_up()
+assert a == b and log().count("issue create") == 1 and log().count("-X POST repos/o/r/issues/11/comments") == 1, log()
+p.close()' || fail "o16c: follow_up twice wanted one issue and one link"
+fi
+if c16 d; then clean16  # a STOP planted after the last gate run, before the escalation posts: exit 3, nothing more written
+fx "$S/stop" "n=\$(cat '$HOME/gate.n' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$HOME/gate.n'; [ \$n -lt 3 ] || touch '$HOME/.specter-run/STOP'; echo 'ERROR boom'; exit 1"
+mkremote "$S/stop"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/stop" keep
+[ "$rc" = 3 ] && printf '%s\n' "$out" | grep -q '^stopped:' && printf '%s\n' "$jr" | grep -q '"event": "escalated"' && printf '%s\n' "$jr" | grep -q '"event": "stopped"' \
+  && [ "$(jq15 comments 'len(d)')" = 1 ] && [ ! -e "$HOME/gh.issues" ] || fail "o16d: STOP before the escalation post wanted exit 3, stopped, and no write after the claim (rc=$rc): $out"
+rm -f "$HOME/.specter-run/STOP"
+fi
+if c16 e; then clean16  # the stop label is required too
+printf 'specter:escalated\nspecter:follow-up\n' > "$HOME/gh.nolabels"; fx "$S/lab" 'test -f edited.txt'; mkremote "$S/lab"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/lab" keep
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qxF 'gh label create specter:stop --repo o/r' && nodisp14 || fail "o16e: a missing specter:stop wanted exit 2 and its label create line (rc=$rc): $out"
+fi
+if c16 f; then clean16  # a failing plan-row edit after the PR is open is a journal line, not an escalation of a good PR
+fx "$S/row" 'test -f edited.txt'; mkremote "$S/row"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; touch "$HOME/gh.failpatch"; task14 "$S/row" keep
+[ "$rc" = 0 ] && [ "$(prs14)" = 1 ] && [ "$(jq15 issues 'len(d)')" = 1 ] && printf '%s\n' "$jr" | grep -q '"event": "plan_row_failed"' && ! printf '%s\n' "$jr" | grep -q '"event": "escalated"' \
+  || fail "o16f: a failing plan-row edit wanted exit 0, the PR and its follow-up, a plan_row_failed line (rc=$rc): $out"
+fi
+if c16 g; then clean16  # an over-long body is cut at a line end
+fx "$S/cut" 'test -f edited.txt'; mkremote "$S/cut"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh advbig"; plat13; task14 "$S/cut" keep
+[ "$rc" = 0 ] && [ "$(jq15 issues 'len(d)')" = 1 ] && [ "$(jq15 issues '"[cut: over" in d[0]["body"] and d[0]["body"].split("\n\n[cut")[0].splitlines()[-1].endswith("|")')" = True ] \
+  || fail "o16g: a cut body wants its last kept line whole (rc=$rc): $(jq15 issues 'd[0]["body"][-300:]')"
+fi
+clean16; rm -f "$HOME/gh.remote" "$HOME/tok.out" "$HOME/git.log" "$GL"
 fi
 [ "$ran" -gt 0 ] || fail "no section ran (ORCH_SELFTEST_ONLY=${ORCH_SELFTEST_ONLY:-})"
 echo "orchestrator selftest: OK"

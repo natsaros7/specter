@@ -231,7 +231,7 @@ push exits 1 with `pushed` in the journal.
 Every body posted (PR, escalation, follow-up, plan comment) goes through `task.pr_text`, then reads `$HOME` as `~`, is cut under 65,000
 characters, and only then gets its marker line `<!-- specter:bot obj=<obj> <key> -->` (the kind is `bot` until v100 names the kinds; a
 lookup matches any kind, on the bot's own items). Finds use list endpoints, never search, so a rerun never posts twice; `Platform.api`
-pins `repos/<repo>/` in every path. Before any dispatch both labels (`specter:escalated`, `specter:follow-up`) must exist, else exit 2
+pins `repos/<repo>/` and opens only GET, POST and PATCH on issue lists, issue comments and the label list (no DELETE, PUT or PATCH of an issue). Before any dispatch the labels `specter:escalated`, `specter:follow-up` and `specter:stop` must exist, else exit 2
 with the `gh label create` lines. The plan comment (one per feature on the `--plan` issue, `obj=plan task=<feature>`, a row per task) is
 the claim: written before the first dispatch, edited in place at the PR, at an escalation and at the end; the issue's body is never edited.
 `advisories.md` becomes one `specter:follow-up` issue per PR (`obj=follow-up task=<feature>/<n> head=<sha>`), linked by a PR comment. An
