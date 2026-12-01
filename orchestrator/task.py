@@ -256,7 +256,7 @@ class TaskRun:
         self.round, self.dispatches, self.outputs = 0, 0, []
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
         self.inv, self.adm = None, {}
-        self.done = self.last_report = self.feedback = self.tier_text = ""
+        self.done = self.last_report = self.feedback = self.tier_text = self.reviewer_tier = ""
         self.rows, self.complexity, self.cost, self.reported = [], None, 0.0, 0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
 
@@ -619,6 +619,7 @@ class TaskRun:
         if j.returncode or t.returncode:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
+        self.reviewer_tier = (data or {}).get("reviewer", "")  # the tier the label requires; the configured reviewer runner is held to it
 
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
@@ -703,7 +704,7 @@ class TaskRun:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
         gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
-        review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}\n"
+        review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}{f' ({self.reviewer_tier})' if self.reviewer_tier else ''}\n"
                   f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head
         if self.complexity:
             review.append(f"- complexity: {self.complexity}")
