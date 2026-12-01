@@ -74,7 +74,8 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   ```` ```x``` ```` inline span or a fence indented four spaces or a tab counted as a fence, so `visible()` hid rows
   GitHub shows; a fence now opens with at most three spaces of indent and closes only on a run of its own character at
   least as long with no info string. Known limits (a `shortcut:` in `check_review`): a verdict table above
-  `### Review`, `| P1 blocker |` after the block, and an unclosed fence inside a list item.
+  `### Review`, `| P1 blocker |` after the block, an unclosed fence inside a list item, and a list item's fence
+  opened at 4+ spaces but closed at 3 or fewer.
 - The Foreman's injection screen fails closed (#172): when `kit/scripts/scan_text.py` does not load, `specter_run.py task`
   halts as a decision (`the injection scanner did not load (kit/scripts/scan_text.py): report withheld`) before any
   reviewer reads a report, and pr.md's gate lines and escalation.md's proposed fix are withheld. The loader moved to

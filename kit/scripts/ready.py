@@ -142,7 +142,7 @@ def family(model):
 
 def check_review(text, base, want="standard"):
     """{implementer, reviewer, same_family, rules, rounds, complexity, blockers, advisories, problems, warnings} for the ### Review block."""
-    # shortcut: 105 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 106 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     r = {"implementer": None, "reviewer": None, "reviewer_tier": None, "same_family": False, "rules": None, "reviewed_at": None, "rounds": None, "complexity": None, "blockers": [], "advisories": [],
          "problems": [], "warnings": []}
     lines, cur, n, after = [], False, 0, []
@@ -218,8 +218,9 @@ def check_review(text, base, want="standard"):
         r["problems"].append("malformed review: %d verdict rows in the block, %d in the table" % (every, rows))
     # the first cell only (list and quote markers dropped), so a trade-off table naming a blocker passes; a
     # `## Review at fix round N` log still counts
-    # shortcut: misses a verdict table above `### Review`, `| P1 blocker |` after the block and an unclosed fence in a
-    # list item: each needs container-block tracking or would flag valid bodies; upgrade if one is seen in a real PR
+    # shortcut: misses a verdict table above `### Review`, `| P1 blocker |` after the block, an unclosed fence in a list
+    # item, and a list item's fence opened at 4+ spaces but closed at 3 or fewer: each needs container-block tracking
+    # (a first try at the last one opened three new holes) or would flag valid bodies; upgrade if one is seen in a real PR
     lead = r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+"
     if any("|" in l and gates.split_row(re.sub(lead, "", l))[0].strip("_*` ").lower() in ("blocker", "advisory") for l in after):
         r["problems"].append("verdict row outside the ### Review block")
