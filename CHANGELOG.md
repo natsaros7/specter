@@ -8,6 +8,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 
 ### Added, orchestrator
+- `orchestrator/platform_gh.py` and `task --plan <issue>` (v090 task 5): the platform adapter. The bot token is minted on the host by `platform.token_cmd` and kept in memory; `gh` and `git` children get `ENV_ALLOW` plus the token, `--repo` and an empty working directory, and git resets credential helpers first. Platform mode refuses the host runtime and an `env_pass` that names a token variable; a write checks STOP and `specter:stop` and is journaled. `app-token.sh` is the GitHub App example.
 - `orchestrator/`: `specter_run.py plan` and `task` run one spec task at a time, offline, in a sandbox clone: a pass list, then the generator, then gates from a trusted base copy, then fix rounds (generator, generator, planner, escalate; cap 7), then a fresh-context review parsed fail closed, then the PR text, and a push to a local bare remote only. Gate G6 runs its selftest. Host mode detects a buggy or over-eager agent; stopping a hostile one needs the container runtime.
 - `docs/overview/factory.html`: a visual explainer of the factory.
 - `kit/playbooks/parallel.md`: remove worktrees after landing.

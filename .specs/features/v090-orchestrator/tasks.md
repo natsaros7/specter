@@ -34,7 +34,7 @@ directory and its environment) plus the other gates via `sh tests/gates.sh --doc
 GitHub Actions minutes anywhere. The first real PR by the bot comes in task 10, after R2 is approved; task 6's probe PR
 makes bot calls only, no agent runs.
 
-- [ ] 5 Platform adapter: `--plan <issue>` turns platform mode on; config `platform` {`repo`, `token_cmd`, `bot`,
+- [x] 5 Platform adapter: `--plan <issue>` turns platform mode on; config `platform` {`repo`, `token_cmd`, `bot`,
   `maintainers` (logins whose label removal clears an escalation), optional `remote`} validated by `load_config`; the token minted on the host by `token_cmd` (no shell, 30 s timeout,
   one line, re-minted after 50 minutes; on a failure only its exit code and output line count are reported, never the
   output); `gh` and `git` child environments built from `ENV_ALLOW` plus the token alone (`GH_TOKEN`, an empty

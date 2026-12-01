@@ -197,6 +197,21 @@ Also not isolated: `specter-box-m2` is shared and writable across runs, so one r
 (boxes only, never the gates). shortcut: shared box cache, re-seed it per run when that matters. The sandbox repo is not mounted,
 so `git` inside the box finds no repository; agents are told not to use it anyway.
 
+## Platform mode (slice 2, task 5)
+
+`task <feature> <n> --sandbox <dir> --plan <issue>` turns platform mode on; without `--plan` a run stays offline. It needs a
+`platform` section (`repo`, `token_cmd`, `bot`, `maintainers`, optional `remote`; see `config.container.example.json`) and
+`"runtime": "container"`: the host runtime and a runner whose `env_pass` names `GH_TOKEN`, `GITHUB_TOKEN` or their enterprise
+forms exit 2. `token_cmd` (a list, no shell, 30 s) prints one installation token; `app-token.sh` is the GitHub App example (key
+from the keychain through `openssl`, header to `curl` on stdin; its ids are arguments in your config, never in the repo). The
+token lives in `platform_gh.Platform`'s memory only, is minted again after 50 minutes, and reaches a `gh` or `git` child in
+that child's environment (`ENV_ALLOW`, `GH_TOKEN`, an empty `GH_CONFIG_DIR`, `GIT_TERMINAL_PROMPT=0`). A `token_cmd` failure
+reports its exit code and line count, never its output. Every `gh` call has `--repo` and an empty working directory; every
+platform `git` call resets credential helpers before the bot's own. A write checks the STOP file and the plan issue's
+`specter:stop` label first (exit 3 on the label) and is journaled as a `platform` event before and after. This task wires the
+startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges, closes a PR, deletes a branch or
+removes `specter:escalated` (G6 greps for it).
+
 ## Threat model (host runtime)
 
 Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary

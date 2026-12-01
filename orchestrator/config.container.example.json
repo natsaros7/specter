@@ -4,6 +4,21 @@
   "box_image": "specter-box:0.1",
   "box_memory": "4g",
   "box_cpus": 2,
+  "platform": {
+    "repo": "<owner>/<sandbox repo>",
+    "token_cmd": [
+      "sh",
+      "orchestrator/app-token.sh",
+      "<app id>",
+      "<installation id>",
+      "<keychain item>",
+      "<sandbox repo name>"
+    ],
+    "bot": "<bot login>",
+    "maintainers": [
+      "<maintainer login>"
+    ]
+  },
   "preflight": [
     "docker",
     "info"
