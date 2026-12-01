@@ -46,3 +46,16 @@ def pr_text(text):
     hit |= {i for i, line in enumerate(lines, 1) if SECRET.search(line) or HIDDEN.search(line)}
     new = {i for i in hit if lines[i - 1] != WITHHELD}  # a hit spanning an earlier marker counts only its new lines
     return "\n".join(WITHHELD if i in hit else mod.UNSAFE.sub("?", line) for i, line in enumerate(lines, 1)), len(new)
+
+
+def tilde(text, home):
+    """text with the home path read as ~: a posted body must not name the operator's machine."""
+    return text.replace(home, "~") if home not in ("", "/") else text
+
+
+# shortcut: exact values (8+ characters, or the home path) and SECRET's few token shapes, so an encoded or split secret passes; upgrade to a
+# real secret scanner before R3
+def leak(diff, values):
+    """What pushed patches must not hold, by name (never the value), or None: one of values ({name: value}) or a SECRET shape."""
+    hit = next((n for n, v in values.items() if v and v != "/" and (len(v) >= 8 or n == "the home path") and v in diff), None)
+    return hit or ("a token or private key shape" if SECRET.search(diff) else None)

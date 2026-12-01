@@ -62,6 +62,7 @@ class Platform:
         self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
         m = re.match(r"https?://[^/]+", pl.get("remote") or "")
         self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
+        self.url = pl.get("remote") or f"{self.host}/{self.repo}.git"  # every push and lookup names it: no remote of any checkout is trusted
         self.dir = Path(tempfile.mkdtemp(prefix="specter-gh-"))
         (self.dir / "cfg").mkdir()
         (self.dir / "cwd").mkdir()
@@ -119,6 +120,33 @@ class Platform:
         h = f"credential.{self.host}.helper"
         argv = ["git", *sr.SAFE, "-c", "credential.helper=", "-c", f"{h}=", "-c", f"{h}={HELPER}", "-C", str(repo), *args]
         return self._go(write, f"git {args[0]}", argv, None, self._env(git=True), **kw)
+
+    def owned(self):
+        """The orchestrator's own empty bare repository: the only place a platform git call runs, so no sandbox config is read."""
+        d = self.dir / "clone"
+        if not d.exists():
+            r = sr._git(self.dir, "init", "--bare", "-q", d.name)
+            if r.returncode:
+                raise PlatformError(f"git init failed: {r.stderr.strip()}")
+        return d
+
+    def remote_sha(self, ref):
+        """The sha the platform remote holds for ref (a full name), or None."""
+        r = self.git(self.owned(), "ls-remote", self.url, ref, write=False)
+        if r.returncode:
+            raise PlatformError(f"git ls-remote failed: exit {r.returncode}")
+        return next((sha for sha, _, name in (l.partition("\t") for l in r.stdout.splitlines()) if name == ref), None)
+
+    def push(self, sandbox, branch):
+        """Branch (already in the sandbox) to the platform remote: its objects are fetched into the owned clone without the token,
+        then one refspec is pushed from there: no force, no tags, and the sandbox's own config and remotes are never read by a push."""
+        ref = f"refs/heads/{branch}"
+        r = sr._git(self.owned(), "fetch", "-q", "--no-tags", str(sandbox), f"+{ref}:{ref}")
+        if r.returncode:
+            raise PlatformError(f"git fetch from the sandbox failed: {r.stderr.strip()}")
+        r = self.git(self.owned(), "push", "-q", "--no-follow-tags", self.url, f"{ref}:{ref}")
+        if r.returncode:
+            raise PlatformError(f"git push failed: {r.stderr.strip()[-300:]}")
 
     def stopped(self):
         r = self.gh("issue", "view", str(self.issue), "--json", "labels", write=False)
