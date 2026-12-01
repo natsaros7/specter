@@ -58,7 +58,10 @@ class Platform:
             raise PlatformError("platform mode needs runtime container (the host runtime lets an agent read the token's neighbours)")
         if not cfg.get("platform"):
             raise PlatformError("--plan needs a platform section in the config")
-        self.repo, self.cmd, self.issue, self.journal = cfg["platform"]["repo"], cfg["platform"]["token_cmd"], issue, journal
+        pl = cfg["platform"]
+        self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
+        m = re.match(r"https?://[^/]+", pl.get("remote") or "")
+        self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
         self.dir = Path(tempfile.mkdtemp(prefix="specter-gh-"))
         (self.dir / "cfg").mkdir()
         (self.dir / "cwd").mkdir()
@@ -76,7 +79,8 @@ class Platform:
         if self._tok is None or time.monotonic() - self._at > REMINT_S:
             env = {k: os.environ[k] for k in sr.ENV_ALLOW if k in os.environ}
             try:
-                r = subprocess.run(self.cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30)
+                r = subprocess.run(self.cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
+                                   cwd=self.dir / "cwd")  # not the checkout, so the command's path is absolute
             except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # never str(e): it may quote the output
                 raise PlatformError(f"token_cmd failed to run ({type(e).__name__})")
             lines = r.stdout.splitlines()
@@ -103,18 +107,21 @@ class Platform:
             if write:
                 self.journal.write("platform", phase="after", call=label, repo=self.repo, rc=rc)
 
-    def gh(self, *args, write=False):
-        """gh with --repo, from an empty directory. write=True: STOP file and label checked, journaled before and after.
+    def gh(self, *args, write=True):
+        """gh with --repo, from an empty directory. write (the default, so it fails closed): STOP file and label checked, journaled
+        before and after; reads pass write=False.
         shortcut: appends --repo, which `gh api` does not take (it carries the repo in its path); upgrade when a task needs `gh api`."""
         return self._go(write, " ".join(args[:2]), ["gh", *args, "--repo", self.repo], self.dir / "cwd", self._env())
 
-    def git(self, repo, *args, write=False, **kw):
-        """git in repo with every inherited credential helper reset, then the bot's own."""
-        argv = ["git", *sr.SAFE, "-c", "credential.helper=", "-c", f"credential.helper={HELPER}", "-C", str(repo), *args]
+    def git(self, repo, *args, write=True, **kw):
+        """git in repo, every inherited credential helper reset, then the bot's own for the platform host only. repo must be an
+        orchestrator-owned clone, and a push names its URL explicitly: the sandbox's own remotes are never trusted."""
+        h = f"credential.{self.host}.helper"
+        argv = ["git", *sr.SAFE, "-c", "credential.helper=", "-c", f"{h}=", "-c", f"{h}={HELPER}", "-C", str(repo), *args]
         return self._go(write, f"git {args[0]}", argv, None, self._env(git=True), **kw)
 
     def stopped(self):
-        r = self.gh("issue", "view", str(self.issue), "--json", "labels")
+        r = self.gh("issue", "view", str(self.issue), "--json", "labels", write=False)
         try:
             return "specter:stop" in {l["name"] for l in json.loads(r.stdout)["labels"]}
         except (ValueError, KeyError, TypeError):

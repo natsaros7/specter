@@ -428,7 +428,7 @@ def main(argv=None):
     from task import run_task
     journal = Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
     plat = None
-    if args.plan:
+    if args.plan is not None:
         import platform_gh
         plat, rc = platform_gh.start(cfg, args.plan, journal)  # mints the token and reads the stop label before any dispatch
         if rc is not None:

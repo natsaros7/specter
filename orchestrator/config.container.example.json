@@ -8,7 +8,7 @@
     "repo": "<owner>/<sandbox repo>",
     "token_cmd": [
       "sh",
-      "orchestrator/app-token.sh",
+      "<absolute path>/app-token.sh",
       "<app id>",
       "<installation id>",
       "<keychain item>",
