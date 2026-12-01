@@ -96,6 +96,8 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- #142: the PR's `### Review` block writes `- reviewer: <model> (<tier>)`, the tier of the configured
+  reviewer model (opus deep, sonnet standard, haiku light), so `ready.py`'s tier check sees the real tier.
 - v110 task 2 (#171): a cost or token count past float range (a 400-digit int) in the agent CLI's result line is
   dropped instead of escalating as an internal error (`num` now lives in `orchestrator/stream.py`). A fix round sends
   only the last gate output, its last 64 000 bytes read with `errors="replace"`, and the planner's diff is cut at
