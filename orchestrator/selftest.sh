@@ -533,6 +533,25 @@ git -C "$S/routine" add -A
 git -C "$S/routine" -c user.name=t -c user.email=t@t commit -q -m tiers
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/routine"
 printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" || fail "o5: Review line wants the reviewer model's tier (deep), not the label's (#142): $pr"
+# #245: a reviewer model below the label's tier halts as a decision before any reviewer call; at or above the label it proceeds
+sonnet_rv() { python3 - "$C.4" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1])); c["runners"]["generator"]["model"] = "claude-haiku-5-5"; c["runners"]["reviewer"]["model"] = "claude-sonnet-5-5"; json.dump(c, open(sys.argv[1], "w"))
+PY
+}
+fx "$S/under" 'test -f edited.txt'
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `.specs/*` | standard | none |\n| critical | `edited.txt` | deep | required |\n' > "$S/under/.specs/steering/autonomy.md"
+git -C "$S/under" add -A; git -C "$S/under" -c user.name=t -c user.email=t@t commit -q -m tiers
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/under"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reviewer model is standard" && printf '%s\n' "$esc" | grep -qF "label asks for deep" && [ "$(disp reviewer)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/under.git/refs/heads/orch/f/task-1" ] \
+  || fail "o5: a sonnet reviewer under a critical label must halt as a decision before the review (the one reviewer dispatch is the pass list) (rc=$rc reviewer=$(disp reviewer)): $out
+$esc"
+fx "$S/atpar" 'test -f edited.txt'
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `edited.txt` `.specs/*` | standard | none |\n| critical | `secret/*` | deep | required |\n' > "$S/atpar/.specs/steering/autonomy.md"
+git -C "$S/atpar" add -A; git -C "$S/atpar" -c user.name=t -c user.email=t@t commit -q -m tiers
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/atpar"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-sonnet-5-5 (standard)" || fail "o5: a sonnet reviewer under a routine label must proceed (rc=$rc): $out
+$esc"
 # one complete blocker, then a clean table: one fix round, and the generator got the blocker
 fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp generator)" = 2 ] && [ "$(disp reviewer)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 generator and 3 reviewer runs (rc=$rc): $out

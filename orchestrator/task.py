@@ -20,6 +20,12 @@ from specter_run import (BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _
                          run_role, stop_requested, task_items)
 
 
+# shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add
+# runners.<role>.tier when MODEL admits non-Claude runners
+FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}
+TIER_RANK = {"light": 0, "standard": 1, "deep": 2}
+
+
 class Halt(Exception):
     """Ends a task early: code 1 escalates to a human (worktrees kept as evidence), code 3 is a stop (cleaned up)."""
     def __init__(self, code, reason, kind=None):
@@ -621,6 +627,10 @@ class TaskRun:
         if j.returncode or t.returncode:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
+        want, have = (data or {}).get("reviewer"), FAMILY_TIER.get(self.cfg["runners"]["reviewer"]["model"].split("-")[1])
+        # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
+        if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):
+            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.reviewer.model", kind="decision")
 
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
@@ -705,9 +715,7 @@ class TaskRun:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
         gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
-        # shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add
-        # runners.<role>.tier when MODEL admits non-Claude runners
-        rt = {"opus": "deep", "sonnet": "standard", "haiku": "light"}.get(runners["reviewer"]["model"].split("-")[1], "")
+        rt = FAMILY_TIER.get(runners["reviewer"]["model"].split("-")[1], "")
         review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}{f' ({rt})' if rt else ''}\n"
                   f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head
         if self.complexity:
