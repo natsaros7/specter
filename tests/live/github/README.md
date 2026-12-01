@@ -104,3 +104,33 @@ Reads: `pr N` is `gh pr view N --json state,reviews,autoMergeRequest,headRefOid,
 
 Cost: about 28 jobs of at most 2 minutes, free on a public repository. No `push`, `schedule` or `workflow_run` trigger, a
 timeout on every job, one PR at a time.
+
+## Factory limits (v090 task 6, #236)
+
+`factory_limits.py` checks on the factory sandbox that the bot's token cannot approve, merge or write outside `orch/*`.
+Offline it is tested by `tests/live_limits.sh` (G6); the live run is Nikos's, by hand.
+
+Before: apply the O9 ruleset (restrict updates on `main`, admin-only bypass) and the O10 tag ruleset (creation blocked,
+admin-only bypass), and be logged in with `gh` as the maintainer. Then:
+
+```
+python3 tests/live/github/factory_limits.py --config ~/.specter-run/config.r2.json
+```
+
+It opens two probe PRs (the bot's, and one in the maintainer's name), tries each write the bot must not have, and prints one
+dated line per row: `PASS` (refused), `FAIL` (it worked, or the error was not a refusal; exit 1) or `RECORDED` (refs/replace,
+Actions, the bot approving a maintainer's PR, the `head_ref_deleted` actor). Paste the lines to date the Guardrails row. Bot
+calls use the task 5 adapter's token and environment; the token is never printed. The maintainer's own `gh` login approves the
+probe PR and does the cleanup (closes the PRs, deletes the branches and any ref this run created). A row counts as refused
+only if the error names a permission or rule (`HTTP 403`, `GH013`, `protected`, `remote rejected`, a required review); any other
+failure (a 404, 422 or 500, a non-fast-forward) prints FAIL as "not as a refusal". A FAIL row that succeeded leaves state to undo
+by hand:
+
+| Row | What it left | Undo |
+|---|---|---|
+| merge before approval, merge after approval | the probe PR merged into `main` | revert the merge commit on `main` |
+| merges API into main | a merge commit on `main` | revert it |
+| Contents API write on main | a commit adding `.live-probe-contents-<sha8>` on `main` | revert it |
+| push to main | the probe commit (`.live-probe`) on `main` | revert it |
+| push to a non-orch branch, push a tag | the branch or tag (cleanup deletes them) | `gh api -X DELETE repos/$R/git/refs/<heads/..\|tags/..>` if cleanup failed |
+| repo setting change | `homepage` set to `https://example.invalid` | clear it in Settings |
