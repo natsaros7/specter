@@ -9,7 +9,7 @@ task: the pass list, three generator or planner rounds and three reviews. Exit c
 `plan` works. `task <feature> <n> --sandbox <dir>` (code in `task.py`) runs the pass list, generator rounds and gates in
 worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the reviewer runner in a separate
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
-`scan_text.py` flags reads `<agent-directed text withheld>`, and so does every line of the whole text that it flags,
+`scan_text.py` flags reads `[agent-directed text withheld]`, and so does every line of the whole text that it flags,
 with no allow-list, or that holds a token; the journal's `pr` event counts them as `withheld`). Gate failures and review blockers spend the same
 fix-round counter (generator, generator, planner); gates run again before every re-review. A fix prompt carries the
 last gate output's last 64 000 bytes, and the planner's also the diff from the base, cut at 200 000 bytes. When `ready.py` says ready,

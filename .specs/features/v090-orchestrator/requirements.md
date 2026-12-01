@@ -85,7 +85,7 @@ the trust layer already requires.
   table), any `### Verification` lines, and the `### Readiness` block from `ready.py --range <base sha>...<head sha>`.
 - The PR text SHALL be scanned whole with `scan_text.py` and no allow-list, before `ready.py` reads it and again with
   its block added: each flagged line, and each line holding a well-known token shape, reads
-  `<agent-directed text withheld>`, other unsafe characters read `?`, the journal's `pr` event counts the withheld lines,
+  `[agent-directed text withheld]`, other unsafe characters read `?`, the journal's `pr` event counts the withheld lines,
   and a scanner that does not load halts as a decision. That screened file is the only text a post step reads (#163).
 - A `not ready` verdict SHALL open the PR as a draft with the reason and an escalation, never as ready for review.
 - It SHALL keep the plan issue current in one comment it edits: tasks claimed, in review, merged, escalated, and what

@@ -5,11 +5,13 @@ import re
 from pathlib import Path
 
 PATH = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "scan_text.py"
-WITHHELD = "<agent-directed text withheld>"
+WITHHELD = "[agent-directed text withheld]"
 # shortcut: a few well-known token shapes (the box's own sk-ant- OAuth token among them), no entropy check; upgrade to a real
 # secret scanner when PR text leaves the sandbox repo
 SECRET = re.compile(r"sk-ant-[\w-]{20,}|\bgh[pousr]_\w{30,}|github_pat_\w{30,}|\bAKIA[0-9A-Z]{16}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----"
                     r"|\bxox[abpr]-[\w-]{10,}")
+# a link reference definition renders as nothing on GitHub, yet bots read the raw text
+HIDDEN = re.compile(r"^\s*(-\s*)?\[[^\]]*\]:\s")
 _mod, error = None, None
 
 
@@ -38,6 +40,7 @@ def pr_text(text):
     if mod is None:
         return None
     lines = text.split("\n")  # scan_text numbers lines by "\n" only
-    hit = {n for first, _, _, last in mod.scan(text, []) for n in range(first, last + 1)}
-    hit |= {i for i, line in enumerate(lines, 1) if SECRET.search(line)}
+    # a marker already withheld is blanked for the scan: "...AI" above "[agent-..." must not match, nor count, a second time
+    hit = {n for first, _, _, last in mod.scan("\n".join("" if line == WITHHELD else line for line in lines), []) for n in range(first, last + 1)}
+    hit |= {i for i, line in enumerate(lines, 1) if SECRET.search(line) or HIDDEN.search(line)}
     return "\n".join(WITHHELD if i in hit else mod.UNSAFE.sub("?", line) for i, line in enumerate(lines, 1)), len(hit)
