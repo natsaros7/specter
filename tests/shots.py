@@ -15,9 +15,10 @@ from playwright.sync_api import sync_playwright
 WIDTHS = (1280, 390)
 # shortcut: a few lines of GitHub's look, not its stylesheet (no network in the container); fetch primer CSS if layout matters
 MD_CSS = ("body{margin:0;background:#fff;color:#1f2328;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',"
-          "Helvetica,Arial,sans-serif}.markdown-body{box-sizing:border-box;max-width:980px;margin:0 auto;padding:32px 16px}"
-          "img{max-width:100%;height:auto}pre,code{font:85% ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;"
-          "background:#f6f8fa;border-radius:6px}pre{padding:16px;overflow:auto}table{border-collapse:collapse;display:block;"
+          "Helvetica,Arial,sans-serif}.markdown-body{box-sizing:border-box;max-width:980px;margin:0 auto;"
+          "padding:32px 16px;overflow-wrap:break-word}img{max-width:100%;height:auto}"
+          "pre,code{font:85% ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f6f8fa;border-radius:6px}"
+          "pre{padding:16px;overflow:auto}table{border-collapse:collapse;display:block;max-width:100%;width:max-content;"
           "overflow:auto}td,th{border:1px solid #d1d9e0;padding:6px 13px}h1,h2{border-bottom:1px solid #d1d9e0;padding-bottom:.3em}")
 
 

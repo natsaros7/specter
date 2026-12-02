@@ -132,32 +132,35 @@ def _style():
 
 # The sample's stars: (state, x, y, hand label, mono sublabel, label x, label y, anchor); the sublabel sits 18 px below
 SAMPLE = [("done", 130, 175, "Plan", "Architect · 40s", 130, 213, "middle"),
-          ("done", 290, 135, "Build", "Builder · 3m 10s", 290, 91, "middle"),
-          ("bad", 450, 160, "Gates", "2 of 5 red", 450, 116, "middle"),
+          ("done", 290, 150, "Build", "Builder · 3m 10s", 290, 112, "middle"),
+          ("bad", 450, 172, "Gates", "2 of 5 red", 450, 134, "middle"),
           ("done", 290, 300, "Fix", "Builder · 2m 02s", 290, 338, "middle"),
           ("done", 450, 285, "Gates", "5 of 5 green", 450, 323, "middle"),
           ("now", 620, 240, "Review", "now · Inspector", 646, 246, "start"),
           ("dest", 840, 150, "PR", "the destination", 840, 196, "middle"),
-          ("todo", 760, 330, "Architect fix", "only if review blocks", 780, 336, "start")]
+          ("todo", 730, 330, "Architect fix", "only if review blocks", 750, 336, "start")]
 LABEL = {"bad": "bad", "now": "now", "todo": "muted"}
 
 
 def _body():
     t, out = TOKENS["dark"], []
-    rng = random.Random(7)  # the night sky's dust: same stars on every run
-    out += [f'<circle cx="{rng.uniform(24, 936):.0f}" cy="{rng.uniform(90, 372):.0f}" r="{rng.choice((0.6, 0.8, 1.1))}" '
-            f'fill="{t["ink"]}" opacity="{rng.uniform(.25, .6):.2f}"/>' for _ in range(46)]
+    rng = random.Random(7)  # the night sky's dust: same stars on every run, kept off the stars and their labels
+    busy = [(n[1], n[2]) for n in SAMPLE] + [(n[5], n[6] + 6) for n in SAMPLE]
+    for _ in range(60):
+        x, y, r, o = rng.uniform(24, 936), rng.uniform(96, 372), rng.choice((0.6, 0.8, 1.1)), rng.uniform(.25, .6)
+        if all(abs(x - bx) > 70 or abs(y - by) > 24 for bx, by in busy):
+            out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="{t["ink"]}" opacity="{o:.2f}"/>')
     out.append(f'<text x="32" y="48" class="serif ink" font-size="26">A task\'s path to its star</text>'
                f'<text x="32" y="72" class="sans muted" font-size="14">specter diagram template · copy it, then replace '
                f'the stars and the labels</text>')
     p = {i: (n[1], n[2]) for i, n in enumerate(SAMPLE)}
     for a, b in ((0, 1), (1, 2), (3, 4), (4, 5)):
         out.append(pen(ink_line(*p[a], *p[b], 300 + a)))
-    out.append(f'<path d="M462,170 C560,210 420,330 304,304" fill="none" stroke="{t["bad"]}" stroke-width="1.6" '
-               f'stroke-dasharray="6 6" opacity="0.8"/><text x="505" y="215" class="hand" font-size="15" '
+    out.append(f'<path d="M440,182 C410,230 340,250 298,288" fill="none" stroke="{t["bad"]}" stroke-width="1.6" '
+               f'stroke-dasharray="6 6" opacity="0.8"/><text x="384" y="244" class="hand" font-size="15" '
                f'fill="{t["bad"]}">back to the Builder</text>')
     out.append(f'<path d="M640,226 L816,160" stroke="{t["faint"]}" stroke-width="1.8" stroke-dasharray="4 8"/>'
-               f'<path d="M636,256 C680,300 710,330 748,330" fill="none" stroke="{t["dim"]}" stroke-width="1.4" '
+               f'<path d="M636,256 C670,300 690,330 718,330" fill="none" stroke="{t["dim"]}" stroke-width="1.4" '
                f'stroke-dasharray="3 7"/>')
     for i, (state, x, y, label, sub, lx, ly, anchor) in enumerate(SAMPLE):
         out.append(star(state, x, y, 70 + i))

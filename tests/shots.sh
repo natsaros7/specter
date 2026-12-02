@@ -5,8 +5,8 @@
 # Runs in the pinned Playwright image (repo read-only, no network) unless a host Playwright is set up:
 # SPECTER_PLAYWRIGHT_PY=<python with playwright>, else ~/.specter-run/venv-playwright. --docker forces the image.
 set -u
-IMAGE=mcr.microsoft.com/playwright/python:v1.52.0-noble
-REPO_SLUG=natsaros7/specter
+BASE=mcr.microsoft.com/playwright/python:v1.52.0-noble
+IMAGE=specter-shots:v1.52.0 # BASE ships the browsers but not the Python package; built once, then offline
 docker=0 md=0
 while [ $# -gt 0 ]; do
   case $1 in
@@ -34,18 +34,24 @@ else
   command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || {
     echo "shots: needs Docker (not found, or its daemon is not running), or a host Playwright via SPECTER_PLAYWRIGHT_PY" >&2
     exit 2; }
+  docker image inspect "$IMAGE" >/dev/null 2>&1 || {
+    # the package version must match BASE's browser build
+    printf 'FROM %s\nRUN pip3 install --no-cache-dir --break-system-packages playwright==1.52.0\n' "$BASE" |
+      docker build -q -t "$IMAGE" - >/dev/null || { echo "shots: building $IMAGE from $BASE failed (network?)" >&2; exit 2; }; }
   in_root=/repo in_out=/out
 fi
 
 target=$in_root/$rel extra=
 if [ "$md" = 1 ]; then
   stem=$(basename "$rel" .md)
-  # GitHub's renderer, so the shot shows what github.com shows; relative links stay relative and resolve via <base>
-  gh api -X POST markdown -f mode=gfm -f context="$REPO_SLUG" -F text=@"$src" > "$out/$stem.html" ||
+  # GitHub's renderer in file mode: mode=gfm is comment mode, where every newline becomes a <br>
+  gh api -X POST markdown -f mode=markdown -F text=@"$src" > "$out/$stem.html" ||
     { echo "shots: gh api markdown failed (gh installed and logged in?)" >&2; exit 1; }
   target=$in_out/$stem.html extra="--md file://$in_root/$(dirname "$rel")/"
 fi
 
+first=$out/$(basename "${rel%.*}")$([ "$md" = 1 ] && echo -md)-1280.png
+rm -f "$first"
 if [ -n "$py" ]; then
   # shellcheck disable=SC2086 # $extra is two words or none
   "$py" "$root/tests/shots.py" "$target" "$in_out" $extra; rc=$?
@@ -55,5 +61,9 @@ else
     -v "$root:/repo:ro" -v "$out:/out" "$IMAGE" python3 /repo/tests/shots.py "$target" /out $extra; rc=$?
 fi
 [ "$md" = 1 ] && rm -f "$out/$stem.html"
+if [ -z "$py" ] && [ ! -f "$first" ]; then
+  # Colima and Docker Desktop share only some host folders; elsewhere the container writes into its VM
+  echo "shots: the container's PNGs never reached $out; use an OUTDIR under \$HOME" >&2; exit 1
+fi
 [ "$rc" = 0 ] && echo "shots: PNGs in $out ($([ -n "$py" ] && echo "host $py" || echo "$IMAGE"))"
 exit "$rc"

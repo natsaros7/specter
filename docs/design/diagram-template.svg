@@ -7,65 +7,56 @@
 .serif{font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif}.hand{font-family:"Hand","Bradley Hand","Segoe Print",cursive}.sans{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif}.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}.ink{fill:#e8ebf8}.muted{fill:#aab2d4}.faint{fill:#8892bd}
 </style>
 <rect x="0.5" y="0.5" width="959" height="439" rx="16" fill="#0e1430" stroke="#2b3767"/>
-<circle cx="319" cy="133" r="1.1" fill="#e8ebf8" opacity="0.27"/>
-<circle cx="773" cy="117" r="1.1" fill="#e8ebf8" opacity="0.27"/>
-<circle cx="487" cy="101" r="0.8" fill="#e8ebf8" opacity="0.40"/>
-<circle cx="243" cy="245" r="0.6" fill="#e8ebf8" opacity="0.54"/>
-<circle cx="137" cy="153" r="1.1" fill="#e8ebf8" opacity="0.45"/>
-<circle cx="80" cy="255" r="0.6" fill="#e8ebf8" opacity="0.59"/>
-<circle cx="66" cy="332" r="0.8" fill="#e8ebf8" opacity="0.40"/>
-<circle cx="517" cy="251" r="1.1" fill="#e8ebf8" opacity="0.54"/>
-<circle cx="189" cy="254" r="1.1" fill="#e8ebf8" opacity="0.32"/>
-<circle cx="113" cy="291" r="1.1" fill="#e8ebf8" opacity="0.27"/>
-<circle cx="212" cy="282" r="0.8" fill="#e8ebf8" opacity="0.52"/>
-<circle cx="449" cy="350" r="0.8" fill="#e8ebf8" opacity="0.35"/>
-<circle cx="748" cy="287" r="0.6" fill="#e8ebf8" opacity="0.28"/>
-<circle cx="298" cy="230" r="0.8" fill="#e8ebf8" opacity="0.51"/>
-<circle cx="287" cy="366" r="0.6" fill="#e8ebf8" opacity="0.43"/>
-<circle cx="174" cy="186" r="0.8" fill="#e8ebf8" opacity="0.40"/>
-<circle cx="901" cy="112" r="1.1" fill="#e8ebf8" opacity="0.45"/>
-<circle cx="822" cy="178" r="1.1" fill="#e8ebf8" opacity="0.37"/>
-<circle cx="477" cy="315" r="0.6" fill="#e8ebf8" opacity="0.54"/>
-<circle cx="886" cy="224" r="1.1" fill="#e8ebf8" opacity="0.27"/>
-<circle cx="691" cy="177" r="1.1" fill="#e8ebf8" opacity="0.60"/>
-<circle cx="774" cy="170" r="0.8" fill="#e8ebf8" opacity="0.56"/>
-<circle cx="340" cy="355" r="0.8" fill="#e8ebf8" opacity="0.31"/>
-<circle cx="131" cy="107" r="0.8" fill="#e8ebf8" opacity="0.30"/>
-<circle cx="250" cy="200" r="0.8" fill="#e8ebf8" opacity="0.28"/>
-<circle cx="434" cy="245" r="0.6" fill="#e8ebf8" opacity="0.54"/>
-<circle cx="812" cy="169" r="0.8" fill="#e8ebf8" opacity="0.60"/>
-<circle cx="647" cy="197" r="0.6" fill="#e8ebf8" opacity="0.30"/>
-<circle cx="185" cy="155" r="0.6" fill="#e8ebf8" opacity="0.25"/>
-<circle cx="782" cy="141" r="0.8" fill="#e8ebf8" opacity="0.25"/>
-<circle cx="406" cy="194" r="1.1" fill="#e8ebf8" opacity="0.36"/>
-<circle cx="138" cy="332" r="1.1" fill="#e8ebf8" opacity="0.48"/>
-<circle cx="699" cy="219" r="1.1" fill="#e8ebf8" opacity="0.53"/>
-<circle cx="382" cy="203" r="0.6" fill="#e8ebf8" opacity="0.42"/>
-<circle cx="389" cy="144" r="0.6" fill="#e8ebf8" opacity="0.40"/>
-<circle cx="124" cy="259" r="0.6" fill="#e8ebf8" opacity="0.25"/>
-<circle cx="162" cy="119" r="0.8" fill="#e8ebf8" opacity="0.46"/>
-<circle cx="88" cy="149" r="0.8" fill="#e8ebf8" opacity="0.30"/>
-<circle cx="254" cy="188" r="0.8" fill="#e8ebf8" opacity="0.42"/>
-<circle cx="129" cy="228" r="0.8" fill="#e8ebf8" opacity="0.42"/>
-<circle cx="308" cy="131" r="1.1" fill="#e8ebf8" opacity="0.37"/>
-<circle cx="265" cy="324" r="0.6" fill="#e8ebf8" opacity="0.43"/>
-<circle cx="211" cy="358" r="0.8" fill="#e8ebf8" opacity="0.30"/>
-<circle cx="519" cy="98" r="1.1" fill="#e8ebf8" opacity="0.35"/>
-<circle cx="610" cy="116" r="0.8" fill="#e8ebf8" opacity="0.43"/>
-<circle cx="852" cy="190" r="0.6" fill="#e8ebf8" opacity="0.44"/>
+<circle cx="773" cy="122" r="1.1" fill="#e8ebf8" opacity="0.27"/>
+<circle cx="487" cy="106" r="0.8" fill="#e8ebf8" opacity="0.40"/>
+<circle cx="243" cy="248" r="0.6" fill="#e8ebf8" opacity="0.54"/>
+<circle cx="80" cy="258" r="0.6" fill="#e8ebf8" opacity="0.59"/>
+<circle cx="66" cy="333" r="0.8" fill="#e8ebf8" opacity="0.40"/>
+<circle cx="517" cy="254" r="1.1" fill="#e8ebf8" opacity="0.54"/>
+<circle cx="189" cy="257" r="1.1" fill="#e8ebf8" opacity="0.32"/>
+<circle cx="113" cy="293" r="1.1" fill="#e8ebf8" opacity="0.27"/>
+<circle cx="212" cy="284" r="0.8" fill="#e8ebf8" opacity="0.52"/>
+<circle cx="748" cy="289" r="0.6" fill="#e8ebf8" opacity="0.28"/>
+<circle cx="298" cy="233" r="0.8" fill="#e8ebf8" opacity="0.51"/>
+<circle cx="901" cy="117" r="1.1" fill="#e8ebf8" opacity="0.45"/>
+<circle cx="886" cy="227" r="1.1" fill="#e8ebf8" opacity="0.27"/>
+<circle cx="691" cy="181" r="1.1" fill="#e8ebf8" opacity="0.60"/>
+<circle cx="774" cy="175" r="0.8" fill="#e8ebf8" opacity="0.56"/>
+<circle cx="131" cy="112" r="0.8" fill="#e8ebf8" opacity="0.30"/>
+<circle cx="250" cy="204" r="0.8" fill="#e8ebf8" opacity="0.28"/>
+<circle cx="434" cy="248" r="0.6" fill="#e8ebf8" opacity="0.54"/>
+<circle cx="647" cy="201" r="0.6" fill="#e8ebf8" opacity="0.30"/>
+<circle cx="406" cy="198" r="1.1" fill="#e8ebf8" opacity="0.36"/>
+<circle cx="138" cy="333" r="1.1" fill="#e8ebf8" opacity="0.48"/>
+<circle cx="699" cy="222" r="1.1" fill="#e8ebf8" opacity="0.53"/>
+<circle cx="382" cy="206" r="0.6" fill="#e8ebf8" opacity="0.42"/>
+<circle cx="124" cy="262" r="0.6" fill="#e8ebf8" opacity="0.25"/>
+<circle cx="162" cy="124" r="0.8" fill="#e8ebf8" opacity="0.46"/>
+<circle cx="254" cy="192" r="0.8" fill="#e8ebf8" opacity="0.42"/>
+<circle cx="211" cy="359" r="0.8" fill="#e8ebf8" opacity="0.30"/>
+<circle cx="519" cy="103" r="1.1" fill="#e8ebf8" opacity="0.35"/>
+<circle cx="610" cy="121" r="0.8" fill="#e8ebf8" opacity="0.43"/>
+<circle cx="734" cy="187" r="0.6" fill="#e8ebf8" opacity="0.46"/>
+<circle cx="743" cy="305" r="0.6" fill="#e8ebf8" opacity="0.53"/>
+<circle cx="770" cy="300" r="0.6" fill="#e8ebf8" opacity="0.32"/>
+<circle cx="432" cy="355" r="0.8" fill="#e8ebf8" opacity="0.58"/>
+<circle cx="332" cy="229" r="1.1" fill="#e8ebf8" opacity="0.54"/>
+<circle cx="626" cy="347" r="1.1" fill="#e8ebf8" opacity="0.51"/>
+<circle cx="702" cy="119" r="0.6" fill="#e8ebf8" opacity="0.31"/>
+<circle cx="140" cy="138" r="0.8" fill="#e8ebf8" opacity="0.53"/>
 <text x="32" y="48" class="serif ink" font-size="26">A task's path to its star</text><text x="32" y="72" class="sans muted" font-size="14">specter diagram template · copy it, then replace the stars and the labels</text>
-<path d="M129.5 173.4 Q210.8 154.2 289.5 136.0" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M129.5 173.4 Q210.8 154.2 289.5 136.0" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
-<path d="M291.0 135.0 Q369.2 148.3 449.9 159.2" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M291.0 135.0 Q369.2 148.3 449.9 159.2" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
+<path d="M129.5 173.4 Q210.8 161.7 289.5 151.0" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M129.5 173.4 Q210.8 161.7 289.5 151.0" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
+<path d="M291.0 150.0 Q369.2 161.8 449.9 171.2" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M291.0 150.0 Q369.2 161.8 449.9 171.2" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <path d="M291.5 299.0 Q366.3 296.2 451.6 286.4" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M291.5 299.0 Q366.3 296.2 451.6 286.4" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <path d="M449.8 286.1 Q532.1 265.4 619.8 239.1" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M449.8 286.1 Q532.1 265.4 619.8 239.1" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
-<path d="M462,170 C560,210 420,330 304,304" fill="none" stroke="#ff9a8a" stroke-width="1.6" stroke-dasharray="6 6" opacity="0.8"/><text x="505" y="215" class="hand" font-size="15" fill="#ff9a8a">back to the Builder</text>
-<path d="M640,226 L816,160" stroke="#8892bd" stroke-width="1.8" stroke-dasharray="4 8"/><path d="M636,256 C680,300 710,330 748,330" fill="none" stroke="#56608c" stroke-width="1.4" stroke-dasharray="3 7"/>
+<path d="M440,182 C410,230 340,250 298,288" fill="none" stroke="#ff9a8a" stroke-width="1.6" stroke-dasharray="6 6" opacity="0.8"/><text x="384" y="244" class="hand" font-size="15" fill="#ff9a8a">back to the Builder</text>
+<path d="M640,226 L816,160" stroke="#8892bd" stroke-width="1.8" stroke-dasharray="4 8"/><path d="M636,256 C670,300 690,330 718,330" fill="none" stroke="#56608c" stroke-width="1.4" stroke-dasharray="3 7"/>
 <circle cx="130" cy="175" r="7" fill="#7fdcae"/><path d="M140.9 171.9 Q141.9 175.1 140.7 178.2 Q139.5 181.2 137.4 184.0 Q135.2 186.7 131.7 186.5 Q128.2 186.3 125.0 185.2 Q121.8 184.2 120.0 181.2 Q118.3 178.2 118.2 174.7 Q118.2 171.3 120.3 168.6 Q122.4 165.9 125.5 164.6 Q128.6 163.3 131.9 163.8 Q135.2 164.4 137.4 166.8 Q139.7 169.2 140.7 172.3 Q141.7 175.4 140.6 178.5 Q139.6 181.6 137.2 184.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M140.9 171.9 Q141.9 175.1 140.7 178.2 Q139.5 181.2 137.4 184.0 Q135.2 186.7 131.7 186.5 Q128.2 186.3 125.0 185.2 Q121.8 184.2 120.0 181.2 Q118.3 178.2 118.2 174.7 Q118.2 171.3 120.3 168.6 Q122.4 165.9 125.5 164.6 Q128.6 163.3 131.9 163.8 Q135.2 164.4 137.4 166.8 Q139.7 169.2 140.7 172.3 Q141.7 175.4 140.6 178.5 Q139.6 181.6 137.2 184.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text x="130" y="213" text-anchor="middle" class="hand" font-size="20" fill="#e8ebf8">Plan</text><text x="130" y="231" text-anchor="middle" class="mono muted" font-size="12">Architect · 40s</text>
-<circle cx="290" cy="135" r="7" fill="#7fdcae"/><path d="M282.5 143.3 Q280.4 140.7 278.8 137.6 Q277.2 134.5 278.5 131.1 Q279.7 127.8 282.5 125.4 Q285.2 123.1 288.7 123.4 Q292.2 123.6 295.1 125.1 Q297.9 126.7 299.4 129.5 Q300.9 132.4 300.9 135.6 Q300.8 138.8 298.8 141.3 Q296.8 143.9 293.9 145.6 Q291.0 147.3 287.7 146.3 Q284.5 145.4 281.8 143.2 Q279.0 141.1 278.3 137.6 Q277.6 134.2 279.1 131.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M282.5 143.3 Q280.4 140.7 278.8 137.6 Q277.2 134.5 278.5 131.1 Q279.7 127.8 282.5 125.4 Q285.2 123.1 288.7 123.4 Q292.2 123.6 295.1 125.1 Q297.9 126.7 299.4 129.5 Q300.9 132.4 300.9 135.6 Q300.8 138.8 298.8 141.3 Q296.8 143.9 293.9 145.6 Q291.0 147.3 287.7 146.3 Q284.5 145.4 281.8 143.2 Q279.0 141.1 278.3 137.6 Q277.6 134.2 279.1 131.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
-<text x="290" y="91" text-anchor="middle" class="hand" font-size="20" fill="#e8ebf8">Build</text><text x="290" y="109" text-anchor="middle" class="mono muted" font-size="12">Builder · 3m 10s</text>
-<circle cx="450" cy="160" r="9" fill="#ff9a8a"/><path d="M446,156l8,8M454,156l-8,8" stroke="#0e1430" stroke-width="2.2" stroke-linecap="round"/>
-<text x="450" y="116" text-anchor="middle" class="hand" font-size="20" fill="#ff9a8a">Gates</text><text x="450" y="134" text-anchor="middle" class="mono muted" font-size="12">2 of 5 red</text>
+<circle cx="290" cy="150" r="7" fill="#7fdcae"/><path d="M282.5 158.3 Q280.4 155.7 278.8 152.6 Q277.2 149.5 278.5 146.1 Q279.7 142.8 282.5 140.4 Q285.2 138.1 288.7 138.4 Q292.2 138.6 295.1 140.1 Q297.9 141.7 299.4 144.5 Q300.9 147.4 300.9 150.6 Q300.8 153.8 298.8 156.3 Q296.8 158.9 293.9 160.6 Q291.0 162.3 287.7 161.3 Q284.5 160.4 281.8 158.2 Q279.0 156.1 278.3 152.6 Q277.6 149.2 279.1 146.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M282.5 158.3 Q280.4 155.7 278.8 152.6 Q277.2 149.5 278.5 146.1 Q279.7 142.8 282.5 140.4 Q285.2 138.1 288.7 138.4 Q292.2 138.6 295.1 140.1 Q297.9 141.7 299.4 144.5 Q300.9 147.4 300.9 150.6 Q300.8 153.8 298.8 156.3 Q296.8 158.9 293.9 160.6 Q291.0 162.3 287.7 161.3 Q284.5 160.4 281.8 158.2 Q279.0 156.1 278.3 152.6 Q277.6 149.2 279.1 146.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
+<text x="290" y="112" text-anchor="middle" class="hand" font-size="20" fill="#e8ebf8">Build</text><text x="290" y="130" text-anchor="middle" class="mono muted" font-size="12">Builder · 3m 10s</text>
+<circle cx="450" cy="172" r="9" fill="#ff9a8a"/><path d="M446,168l8,8M454,168l-8,8" stroke="#0e1430" stroke-width="2.2" stroke-linecap="round"/>
+<text x="450" y="134" text-anchor="middle" class="hand" font-size="20" fill="#ff9a8a">Gates</text><text x="450" y="152" text-anchor="middle" class="mono muted" font-size="12">2 of 5 red</text>
 <circle cx="290" cy="300" r="7" fill="#7fdcae"/><path d="M284.7 310.3 Q281.7 308.8 280.0 305.8 Q278.4 302.8 278.5 299.4 Q278.5 296.0 280.6 293.3 Q282.7 290.5 285.8 289.3 Q289.0 288.0 292.2 288.9 Q295.4 289.8 297.6 292.1 Q299.9 294.5 300.7 297.6 Q301.6 300.7 300.8 304.1 Q300.0 307.4 297.0 309.0 Q293.9 310.5 290.7 311.0 Q287.5 311.5 284.6 309.9 Q281.6 308.4 279.9 305.5 Q278.2 302.5 278.5 299.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M284.7 310.3 Q281.7 308.8 280.0 305.8 Q278.4 302.8 278.5 299.4 Q278.5 296.0 280.6 293.3 Q282.7 290.5 285.8 289.3 Q289.0 288.0 292.2 288.9 Q295.4 289.8 297.6 292.1 Q299.9 294.5 300.7 297.6 Q301.6 300.7 300.8 304.1 Q300.0 307.4 297.0 309.0 Q293.9 310.5 290.7 311.0 Q287.5 311.5 284.6 309.9 Q281.6 308.4 279.9 305.5 Q278.2 302.5 278.5 299.1" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text x="290" y="338" text-anchor="middle" class="hand" font-size="20" fill="#e8ebf8">Fix</text><text x="290" y="356" text-anchor="middle" class="mono muted" font-size="12">Builder · 2m 02s</text>
 <circle cx="450" cy="285" r="7" fill="#7fdcae"/><path d="M459.2 278.6 Q460.8 281.6 460.9 284.8 Q461.0 288.0 459.4 290.8 Q457.8 293.7 454.9 295.6 Q452.0 297.5 448.4 297.1 Q444.9 296.6 442.5 294.1 Q440.2 291.5 439.1 288.3 Q438.1 285.1 439.0 281.9 Q439.9 278.6 442.3 276.0 Q444.7 273.5 448.2 273.3 Q451.7 273.2 454.7 274.7 Q457.7 276.2 459.6 278.9 Q461.5 281.7 461.1 284.9 Q460.7 288.2 459.2 291.2" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M459.2 278.6 Q460.8 281.6 460.9 284.8 Q461.0 288.0 459.4 290.8 Q457.8 293.7 454.9 295.6 Q452.0 297.5 448.4 297.1 Q444.9 296.6 442.5 294.1 Q440.2 291.5 439.1 288.3 Q438.1 285.1 439.0 281.9 Q439.9 278.6 442.3 276.0 Q444.7 273.5 448.2 273.3 Q451.7 273.2 454.7 274.7 Q457.7 276.2 459.6 278.9 Q461.5 281.7 461.1 284.9 Q460.7 288.2 459.2 291.2" fill="none" stroke="#7fdcae" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
@@ -74,8 +65,8 @@
 <text x="646" y="246" text-anchor="start" class="hand" font-size="20" fill="#ffc75e">Review</text><text x="646" y="264" text-anchor="start" class="mono muted" font-size="12">now · Inspector</text>
 <ellipse cx="840" cy="150" rx="56" ry="20" fill="#bcd6ff" opacity="0.08" transform="rotate(-20 840 150)"/><path d="M840.7 127.8 L845.1 144.4 L862.1 150.0 L845.6 154.6 L839.3 172.9 L834.8 156.1 L817.2 149.9 L835.1 144.8 L840.2 129.3Z" fill="none" stroke="#e8ebf8" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M840.7 127.8 L845.1 144.4 L862.1 150.0 L845.6 154.6 L839.3 172.9 L834.8 156.1 L817.2 149.9 L835.1 144.8 L840.2 129.3Z" fill="none" stroke="#e8ebf8" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text x="840" y="196" text-anchor="middle" class="hand" font-size="20" fill="#e8ebf8">PR</text><text x="840" y="214" text-anchor="middle" class="mono muted" font-size="12">the destination</text>
-<circle cx="760" cy="330" r="9" fill="none" stroke="#8892bd" stroke-width="1.5" stroke-dasharray="3 3"/>
-<text x="780" y="336" text-anchor="start" class="hand" font-size="20" fill="#aab2d4">Architect fix</text><text x="780" y="354" text-anchor="start" class="mono muted" font-size="12">only if review blocks</text>
+<circle cx="730" cy="330" r="9" fill="none" stroke="#8892bd" stroke-width="1.5" stroke-dasharray="3 3"/>
+<text x="750" y="336" text-anchor="start" class="hand" font-size="20" fill="#aab2d4">Architect fix</text><text x="750" y="354" text-anchor="start" class="mono muted" font-size="12">only if review blocks</text>
 <path d="M24,384 H936" stroke="#2b3767" stroke-width="1"/>
 <circle cx="40" cy="408" r="5" fill="#7fdcae"/><text x="58" y="413" class="sans muted" font-size="13">done</text>
 <circle cx="134" cy="408" r="9" fill="#ff9a8a"/><path d="M130,404l8,8M138,404l-8,8" stroke="#0e1430" stroke-width="2.2" stroke-linecap="round"/><text x="152" y="413" class="sans muted" font-size="13">fell</text>
