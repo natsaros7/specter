@@ -12,21 +12,21 @@ Who is who, and the same task as the Foreman, Architect, Builder and Inspector s
 
 ## The stations
 
-The times come from one real task, E2 task 1 in the R2 run 1 report: 280 s in all, three agent dispatches on a small Java change. A bigger task takes longer, and a task with a fix round takes about a build and a review longer. Setup and assemble have no timing of their own; together they are the roughly 23 s the other stations leave.
+The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wall time in the report, 280 s of it from reconcile to the PR opened (journal), three agent dispatches on a small Java change. The four timed stations add up to 257 s; the other 23 s is setup, assemble, commits and the tier, which have no timing of their own. A bigger task takes longer. A fix round costs about one more build and gate run, plus a review when the gates are green.
 
 | Station | What it does | Model | Hands on | Time |
 |---|---|---|---|---|
-| Setup (precheck, reconcile, prepare) | Checks the task exists and is ready. Reconciles it against the journal and the platform, so a rerun neither repeats nor duplicates work. Prepares the worktrees, the base and the task copy. | none | a claimed task and clean worktrees | with assemble, about 23 s |
-| Pass list | Reads the spec and writes `done.md`, the list of what done means for this task. It is committed before any code and the builder may not edit it. | Opus | the pass list | 21 s |
-| Build | Writes the failing test, then the code, in the box container. A fix round runs here again with the failure or the review blockers as input. | Sonnet | a head commit | 134 s |
+| Setup (precheck, reconcile, prepare) | Checks the task exists and is ready. Reconciles it against the journal and the platform, so a rerun picks up a pushed branch or PR instead of redoing it. Prepares the worktrees, the base and the task copy. | none | a claimed task and clean worktrees | in the 23 s |
+| Pass list | Reads the spec and writes `done.md`, the list of what done means for this task. It is committed before any code and the builder may not edit it. The `plan` command, which reads a feature's tasks without running one, uses the same specs. | Opus | the pass list | 21 s |
+| Build | Writes the failing test, then the code, in the box container. A fix round runs here again with the failure or the review blockers as input. | Sonnet; the second and last fix round is the planner, on Opus | a head commit | 134 s |
 | Gates | Runs the project's gates from a trusted copy of the base in a second container with no network. | none (scripts) | gate output, green or red | 38 s |
 | Review | A fresh-context reviewer reads the diff against the spec and the pass list and lists blockers and advisories. | Opus | a verdict | 55 s |
-| Assemble | Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents. | none | `pr.md` | see setup |
+| Assemble | Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents. | none | `pr.md` | in the 23 s |
 | Publish | Pushes the `orch/<feature>/task-<n>` branch and opens the PR on the platform. | none | a PR | 9 s |
 
 Gates and review run after every build. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`).
 
-Every station writes to the recorder: the journal (one JSON line per event, the source of every number in the evals), the board and the plan comment on the platform. That is what lets a later session see where a task stands.
+Every station writes to the recorder: the journal (one JSON line per event, the source of every number in the evals), the board, and the plan comment, which holds the task's status on the platform. That is what lets a later session see where a task stands.
 
 ## The harness
 
@@ -34,18 +34,19 @@ The harness is what the stations run inside. [`docs/guardrails.md`](guardrails.m
 
 | Part | What it does |
 |---|---|
-| Box container | Each agent runs in a throwaway container: non-root, no capabilities, no docker socket, limited memory, CPU and processes. It mounts only the run's folders. |
+| Box container | Each agent runs in a throwaway container: non-root, no capabilities, no docker socket, no host shell, limited memory, CPU and processes. It mounts the run's folders and its own Maven cache volume, which is shared and writable across runs (#132). Network egress is open (#131). |
 | Gate container | Gates run in another container with no network and one writable export. |
+| Containment check | After every dispatch and gate run, `workspace.py:verify` checks that the agent changed nothing outside its worktree. |
 | Trust check | The risk tier and the rules are read at the base commit, so a change cannot rewrite its own rules. |
 | PR-text screening | Text that agents wrote is scanned before it is posted. A flagged line is replaced with a note that it was withheld. |
-| Platform adapter | All GitHub writes go through one adapter. Its App token comes from the Keychain and is never printed. The bot may write only `orch/*` branches, its own PRs, issues and comments. |
+| Platform adapter | All GitHub writes go through one adapter. The token is minted on the host by `token_cmd` (the example signs with the App key kept in the Keychain), held in memory and never printed. Rulesets limit the bot's branch writes to `orch/*` and forbid merges and tags; it also adds labels. Writes to `refs/replace/` and approving another login's PR are not blocked by the platform, only by the code (see the gaps in the guardrails). |
 | Resume reconciler | Before any dispatch it decides what a rerun does with the task, from the journal and the platform. |
 
 ## How a human stays in control
 
-- **The merge.** The bot cannot merge or tag; rulesets on the repository forbid it. A person reads the PR, with its tier and readiness verdict, and merges.
-- **Escalation release.** When a task escalates, the orchestrator opens an issue with the label `specter:escalated` and holds the task. Only a login listed in `platform.maintainers` that is not the bot can release it, by closing the issue, deleting the branch or removing the label. A missing actor escalates again. Nothing in the code removes the label.
-- **STOP.** The file `~/.specter-run/STOP` or the label `specter:stop` is checked before every dispatch and every platform write. A stop wins over everything else and the run exits 3 without escalating. Removing the stop label is not actor-checked yet (listed in the guardrails as a gap).
+- **The merge.** The bot cannot merge or tag: the sandbox's O9 and O10 rulesets forbid it (live check of 2026-12-01), and another repository needs the same rulesets. A person reads the PR, with its tier and readiness verdict, and merges.
+- **Escalation release.** When a task escalates, the orchestrator labels the draft PR `specter:escalated` and comments on it, or opens a labelled issue when there is no PR yet. Nothing is posted before the task is claimed. The label holds the task, open or closed; closing the issue does not release it. A maintainer (a login in `platform.maintainers` that is not the bot) releases it by removing the label; for a PR, also by closing it and deleting its branch. A missing actor escalates again. Nothing in the code removes the label.
+- **STOP.** The file `~/.specter-run/STOP` is checked before every dispatch and every platform write. The label `specter:stop` is checked at the start and before every platform write, so mid-task it acts only at the push. A stop wins over everything else and the run exits 3 without escalating. Removing the stop label is not actor-checked yet (listed in the guardrails as a gap).
 - **The rules.** The maintainer approves the spec and the autonomy profile. The orchestrator has no way to change either.
 
 ## Evidence
