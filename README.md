@@ -19,6 +19,14 @@ piece, an orchestrator that runs one task at a time in a sandbox, is on `main`: 
 
 <p align="center"><img src="docs/assets/lint-demo.svg" alt="The lint checks three citations an agent wrote: one is valid, one points past the end of the file, one names a file that doesn't exist. Exit code 1." width="100%"></p>
 
+## How the factory works
+
+<p align="center"><img src="docs/img/factory-line.svg" alt="The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness" width="100%"></p>
+
+The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Sonnet, in a container), gates from a
+trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR or escalates. One real R2 task took 299 s.
+A human merges, only a listed maintainer releases an escalation, and STOP halts it: [every station and its evidence](docs/how-it-works.md).
+
 ## Try it in 2 minutes, no install
 
 You need `git` and Python 3.8+. Nothing is installed and nothing leaves your machine.
@@ -103,25 +111,19 @@ earned from evidence:
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.9 |
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | built in 0.9, hardened in 0.10 to 0.12; review scaling on `main`; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; humans approve specs and handle escalations | slice 1 on `main`: one task, offline, in a sandbox clone; shadow runs (R1) in progress |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; humans approve specs and handle escalations | slice 1 on `main`; R1 shadow runs done; R2 run 1 (first bot PRs) done, verdict NOT YET |
 
-The orchestrator is a script, not an agent: it plans the batch, starts a planner, a generator and a fresh-context
-reviewer as separate headless runs, re-runs the gates from a trusted copy, checks the agents changed nothing outside
-their worktree, and escalates when anything is off. It earns each step on the eval set: dry run (R0), shadow runs in a
-sandbox (R1), real PRs on a sandbox repository with its own bot identity (R2), then real repositories (R3).
-
-<p align="center"><img src="docs/overview/factory-cast.svg" alt="Who is who in the factory: one human, deterministic scripts (the Foreman, gates and trust-layer scripts), three LLM agents (Architect, Builder, Inspector) and three bot identities that are not agents" width="100%"></p>
-<p align="center"><img src="docs/overview/factory-flow.svg" alt="One task through the factory: the Foreman picks a ready task, the Inspector writes the pass list, the Builder writes a failing test and the code, the Foreman runs the gates from a trusted copy, a fresh-context Inspector reviews, the Foreman pushes, and the human acts per risk tier" width="100%"></p>
+The orchestrator earns each step on the eval set: dry run (R0), shadow runs in a sandbox (R1), real PRs on a sandbox repository with
+its own bot identity (R2), then real repositories (R3).
 
 ## Decisions
 
 - Markdown and stdlib Python only: no service, no lock-in, nothing to pay for.
 - Citations are checked by a lint, not by trust in the agent.
 - Risk is read from paths and from the base commit, never from the change under review, so a change cannot rewrite its own rules.
-- The kit stays orchestrator-free. The orchestrator lives beside it in [`orchestrator/`](orchestrator/README.md), is
-  optional, and never merges; the platform merges.
-- `human: none` is earned from merged history, per tier, and a human edits the profile to grant it. Even then it
-  covers only small changes a reviewer calls trivial.
+- The kit stays orchestrator-free. The orchestrator lives beside it in [`orchestrator/`](orchestrator/README.md), is optional, and never merges.
+- `human: none` is earned from merged history, per tier, and a human edits the profile to grant it. It covers only small changes a
+  reviewer calls trivial.
 
 The full list is in [the reference](docs/reference.md#decisions-names-deploy-impact-gates); the method in
 [`PHILOSOPHY.md`](PHILOSOPHY.md).
@@ -160,9 +162,8 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
   advisory first).
 - **The GitLab recipe is an untested sketch**, and the GitHub one has not run live
   ([`kit/docs/review-loop.md`](kit/docs/review-loop.md)).
-- **Stage 5 is not in the kit.** The kit has no orchestrator, queue, scheduler or merge bot. The orchestrator lives
-  beside it in [`orchestrator/`](orchestrator/README.md), runs one task at a time offline in a sandbox, and never merges
-  ([explainer](docs/overview/factory.html)).
+- **Stage 5 is not in the kit.** The kit has no orchestrator, queue, scheduler or merge bot. The orchestrator lives beside it in
+  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and never merges ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.
@@ -172,9 +173,8 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
 
 ## Security
 
-Report a bypass of the human check privately: see [`SECURITY.md`](SECURITY.md). The installer writes `.specs/kit/`,
-marker blocks in agent files and, only with `--hook`, a pre-commit hook. `install.sh <project> --dry-run` lists every
-path first and `--uninstall` removes what it wrote.
+Report a bypass of the human check privately: see [`SECURITY.md`](SECURITY.md). The installer writes `.specs/kit/`, marker blocks in agent
+files and, only with `--hook`, a pre-commit hook. `install.sh <project> --dry-run` lists every path first; `--uninstall` removes them.
 
 ## Docs
 
@@ -188,9 +188,9 @@ diagrams and the deck in [`docs/overview/`](docs/overview/README.md), dated rese
 
 ## Contributing
 
-Issues and PRs are welcome. Every change passes the gates in [`AGENTS.md`](AGENTS.md#working-on-specter-itself):
-`sh tests/gates.sh` runs them offline (`--docker` in a container), and `git config core.hooksPath .githooks` runs
-them before each push. Specter is built with specter: its own specs are in [`.specs/`](.specs/).
+Issues and PRs are welcome. Every change passes the gates in [`AGENTS.md`](AGENTS.md#working-on-specter-itself): `sh tests/gates.sh` runs
+them offline (`--docker` in a container), and `git config core.hooksPath .githooks` runs them before each push. Specter is built with
+specter: its own specs are in [`.specs/`](.specs/).
 
 ## License and credits
 
