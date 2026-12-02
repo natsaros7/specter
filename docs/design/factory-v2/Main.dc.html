@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Specter — the factory floor</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E1430}
+a{color:#E8EBF8}a:hover{color:#FFC75E}
+.sky{background-color:#0E1430;background-image:radial-gradient(1px 1px at 12% 18%,#AAB2D4 50%,transparent 51%),radial-gradient(1px 1px at 37% 62%,#8892BD 50%,transparent 51%),radial-gradient(1.5px 1.5px at 68% 24%,#E8EBF8 50%,transparent 51%),radial-gradient(1px 1px at 84% 71%,#AAB2D4 50%,transparent 51%),radial-gradient(1px 1px at 53% 9%,#8892BD 50%,transparent 51%),radial-gradient(1px 1px at 22% 88%,#8892BD 50%,transparent 51%);background-size:420px 420px}
+.serif{font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif}
+.hand{font-family:'Architects Daughter','Bradley Hand','Segoe Print',cursive}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.panel{background:#141B3C;border:1px solid #2B3767;border-radius:16px}
+</style>
+</helmet>
+<div class="sky" style="min-height:100vh;color:#E8EBF8;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1.55">
+<header style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:12px 40px;border-bottom:1px solid #2B3767;background:#0E1430">
+<div style="display:flex;align-items:center;gap:12px">
+<svg aria-hidden="true" width="22" height="26" viewBox="-13 -15 26 32"><path d="M0,-14a12,12 0 0 1 12,12v15l-4,-3-4,3-4,-3-4,3-4,-3-4,3v-15a12,12 0 0 1 12,-12z" fill="#E6F2FF"/><circle cx="-4" cy="-2" r="1.8" fill="#0E1430"/><circle cx="4" cy="-2" r="1.8" fill="#0E1430"/></svg>
+<span class="serif" style="font-size:20px;font-weight:600">Specter quest map</span>
+<span style="font-size:13px;color:#AAB2D4">Map / <span style="color:#E8EBF8">The factory floor</span></span>
+</div>
+<nav aria-label="Quest map" style="display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:15px">
+<a href="#" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:#E8EBF8">Map</a>
+<a href="#" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:#E8EBF8">Game <span class="mono" style="font-size:12px;color:#AAB2D4">3/14</span></a>
+<a href="#" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:#E8EBF8">Side quests <span class="mono" style="font-size:12px;color:#AAB2D4">9+40</span></a>
+<a href="Main.dc.html" aria-current="page" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:#E8EBF8;background:#1B2450;border-bottom:2px solid #FFC75E">Factory</a>
+<a href="Rules.dc.html" style="padding:8px 12px;border-radius:8px;text-decoration:none;color:#E8EBF8">House rules</a>
+</nav>
+<span class="mono" style="font-size:12px;color:#AAB2D4">live · as of 22:24 UTC</span>
+</header>
+<main style="max-width:1180px;margin:0 auto;box-sizing:border-box;padding:48px 40px 64px;display:flex;flex-direction:column;gap:40px">
+<section style="display:flex;flex-wrap:wrap;gap:40px;align-items:flex-end;justify-content:space-between">
+<div style="flex:1 1 560px;max-width:720px">
+<h1 class="serif" style="margin:0;font-size:44px;line-height:1.15;font-weight:400">The factory floor. One live run, two stars fell tonight, one branch waits for your hand.</h1>
+<p style="margin:16px 0 0;color:#AAB2D4;font-size:16px">Every task is worked by the same four: the Foreman runs it, the Architect plans, the Builder writes, the Inspector checks. You are called in only when a run escalates or a branch needs a human merge.</p>
+</div>
+<div style="text-align:right">
+<div class="serif" style="font-size:48px;line-height:1"><span style="text-decoration:underline;text-decoration-color:#2B3767;text-underline-offset:6px">4</span><span style="font-size:24px;color:#AAB2D4"> runs today</span></div>
+<p class="mono" style="margin:8px 0 0;font-size:13px;color:#AAB2D4">$3.42 spent · no cap set</p>
+</div>
+</section>
+<section aria-labelledby="cast" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px">
+<h2 id="cast" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">The cast</h2>
+<div class="panel" style="padding:18px 20px">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#AAB2D4" stroke-width="1.6" stroke-linecap="round"><path d="M9 3h6M10 3v3M14 3v3M7 8h10l-1 11H8z"/><path d="M12 11v5"/></svg>
+<p class="hand" style="margin:8px 0 0;font-size:22px">Foreman</p>
+<p style="margin:2px 0 0;font-size:13px;color:#AAB2D4">runs the steps, gates and push · not an agent</p>
+<p style="margin:10px 0 0;font-size:13px;color:#7FDCAE">idle between steps</p>
+</div>
+<div class="panel" style="padding:18px 20px">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#AAB2D4" stroke-width="1.6" stroke-linecap="round"><path d="M12 3v3M12 6l-6 15M12 6l6 15M8.5 15h7"/></svg>
+<p class="hand" style="margin:8px 0 0;font-size:22px">Architect</p>
+<p style="margin:2px 0 0;font-size:13px;color:#AAB2D4">planner · takes the last fix round</p>
+<p style="margin:10px 0 0;font-size:13px;color:#8892BD">waiting</p>
+</div>
+<div class="panel" style="padding:18px 20px">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#AAB2D4" stroke-width="1.6" stroke-linecap="round"><path d="M4 20l9-9M13 11l3-3 4 4-3 3zM15 5l4 4"/></svg>
+<p class="hand" style="margin:8px 0 0;font-size:22px">Builder</p>
+<p style="margin:2px 0 0;font-size:13px;color:#AAB2D4">generator · writes and fixes the code</p>
+<p style="margin:10px 0 0;font-size:13px;color:#8892BD">waiting</p>
+</div>
+<div class="panel" style="padding:18px 20px;border-color:#FFC75E">
+<svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#FFC75E" stroke-width="1.6" stroke-linecap="round"><circle cx="10" cy="10" r="6"/><path d="M15 15l5 5"/></svg>
+<p class="hand" style="margin:8px 0 0;font-size:22px;color:#FFC75E">Inspector</p>
+<p style="margin:2px 0 0;font-size:13px;color:#AAB2D4">reviewer · fresh context, different model</p>
+<p style="margin:10px 0 0;font-size:13px;color:#FFC75E">reviewing pay-204, round 1</p>
+</div>
+</section>
+<a href="Run.dc.html" class="panel" style="display:block;text-decoration:none;color:#E8EBF8;padding:24px 28px;position:relative;overflow:hidden">
+<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:baseline">
+<h2 class="serif" style="margin:0;font-size:28px;font-weight:400">pay-204-refund-idempotency <span style="font-size:16px;color:#AAB2D4">task 2</span></h2>
+<span class="mono" style="font-size:13px;color:#AAB2D4">6m 38s · $0.91 · 5 of 7 agent runs</span>
+</div>
+<svg role="img" aria-label="Live run path: four steps done, gates fell once, fix round 1 reached review" viewBox="0 0 1100 170" style="width:100%;height:auto;margin-top:8px">
+<polyline points="40,130 170,100 290,115 410,70" fill="none" stroke="#C9D1EA" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+<polyline points="41,131 171,99 291,116 411,71" fill="none" stroke="#C9D1EA" stroke-width="1" opacity="0.35"/>
+<path d="M410,70 C470,60 470,150 540,140" fill="none" stroke="#C9D1EA" stroke-width="1.6" stroke-dasharray="5 6" opacity="0.6"/>
+<polyline points="540,140 660,125 780,95 900,60" fill="none" stroke="#C9D1EA" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+<line x1="900" y1="60" x2="1050" y2="40" stroke="#8892BD" stroke-width="1.6" stroke-dasharray="4 7"/>
+<g fill="#7FDCAE"><circle cx="40" cy="130" r="7"/><circle cx="170" cy="100" r="7"/><circle cx="290" cy="115" r="7"/><circle cx="540" cy="140" r="7"/><circle cx="660" cy="125" r="7"/><circle cx="780" cy="95" r="7"/></g>
+<g fill="none" stroke="#7FDCAE" stroke-width="1.5" opacity="0.6"><circle cx="40" cy="130" r="11"/><circle cx="170" cy="100" r="11"/><circle cx="290" cy="115" r="11"/><circle cx="540" cy="140" r="11"/><circle cx="660" cy="125" r="11"/><circle cx="780" cy="95" r="11"/></g>
+<circle cx="410" cy="70" r="7" fill="#FF9A8A"/><path d="M405,65l10,10M415,65l-10,10" stroke="#0E1430" stroke-width="2"/>
+<circle cx="900" cy="60" r="20" fill="#FFC75E" opacity="0.15"/><circle cx="900" cy="60" r="13" fill="none" stroke="#FFC75E" stroke-width="2"/><circle cx="900" cy="60" r="8" fill="#FFC75E"/>
+<path d="M1050,26l4,10 10,4-10,4-4,10-4,-10-10,-4 10,-4z" fill="none" stroke="#AAB2D4" stroke-width="1.5"/>
+<g class="hand" font-size="16" fill="#E8EBF8"><text x="40" y="162" text-anchor="middle">Pass list</text><text x="170" y="140" text-anchor="middle">Build</text><text x="290" y="150" text-anchor="middle">Verify</text><text x="410" y="45" text-anchor="middle" fill="#FF9A8A">Gates fell</text><text x="540" y="168" text-anchor="middle">Build fix</text><text x="780" y="132" text-anchor="middle">Gates</text><text x="900" y="30" text-anchor="middle" fill="#FFC75E">Review · now</text><text x="1050" y="80" text-anchor="middle" fill="#AAB2D4">PR</text></g>
+</svg>
+</a>
+<div style="display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start">
+<section id="waiting" aria-labelledby="w" class="panel" style="flex:3 1 520px;padding:24px 28px;border-color:#FFC75E">
+<div style="display:flex;align-items:baseline;gap:12px;flex-wrap:wrap"><h2 id="w" class="serif" style="margin:0;font-size:28px;font-weight:400">Waiting on you</h2><span style="font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:#FFC75E;color:#0E1430">3</span></div>
+<p class="hand" style="margin:4px 0 16px;color:#AAB2D4;font-size:17px">two stars fell, one branch needs your hand</p>
+<div style="display:flex;flex-direction:column;gap:0">
+<a href="Escalation.dc.html" style="display:flex;gap:16px;align-items:flex-start;padding:14px 0;border-top:1px solid #2B3767;text-decoration:none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" style="flex:none;margin-top:3px"><path d="M3,3 L15,15" stroke="#FF9A8A" stroke-width="1.5" stroke-dasharray="2 3"/><circle cx="16" cy="16" r="5" fill="#FF9A8A"/></svg>
+<div style="flex:1"><div style="font-weight:600;color:#E8EBF8">pay-205-vat-export · task 2 <span style="font-weight:400;color:#FF9A8A">fell at Gates, round 2</span></div><div style="font-size:14px;color:#AAB2D4">Do this: edit the spec. The last red gate is a spec check.</div></div>
+</a>
+<a href="Escalation.dc.html" style="display:flex;gap:16px;align-items:flex-start;padding:14px 0;border-top:1px solid #2B3767;text-decoration:none">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 22 22" style="flex:none;margin-top:3px"><path d="M3,3 L15,15" stroke="#FF9A8A" stroke-width="1.5" stroke-dasharray="2 3"/><circle cx="16" cy="16" r="5" fill="#FF9A8A"/></svg>
+<div style="flex:1"><div style="font-weight:600;color:#E8EBF8">pay-198-currency-rounding · task 3 <span style="font-weight:400;color:#FF9A8A">fell at Build, infra fault</span></div><div style="font-size:14px;color:#AAB2D4">Do this: rerun. Builder timed out after 45 min.</div></div>
+</a>
+<a href="Run.dc.html" style="display:flex;gap:16px;align-items:flex-start;padding:14px 0;border-top:1px solid #2B3767;text-decoration:none">
+<svg aria-hidden="true" width="22" height="22" viewBox="-11 -11 22 22" style="flex:none;margin-top:3px"><path d="M0,-9l2.5,6.5 6.5,2.5-6.5,2.5-2.5,6.5-2.5,-6.5-6.5,-2.5 6.5,-2.5z" fill="#93B6FF"/></svg>
+<div style="flex:1"><div style="font-weight:600;color:#E8EBF8">pay-201-ledger-export · task 1 <span style="font-weight:400;color:#93B6FF">reached its star · human required</span></div><div class="mono" style="font-size:13px;color:#AAB2D4">orch/pay-201-ledger-export/task-1 · local branch, no GitHub PR yet (#210)</div></div>
+</a>
+</div>
+</section>
+<section aria-labelledby="t" class="panel" style="flex:2 1 340px;padding:24px 28px">
+<h2 id="t" class="serif" style="margin:0 0 12px;font-size:28px;font-weight:400">Tonight's runs</h2>
+<div style="display:flex;gap:6px;margin-bottom:10px" aria-hidden="true"><span style="width:14px;height:22px;border-radius:4px;background:#FFC75E"></span><span style="width:14px;height:22px;border-radius:4px;background:#7FDCAE"></span><span style="width:14px;height:22px;border-radius:4px;border:1.5px solid #FF9A8A;box-sizing:border-box"></span><span style="width:14px;height:22px;border-radius:4px;border:1.5px solid #FF9A8A;box-sizing:border-box"></span></div>
+<p style="margin:0 0 16px;font-size:13px;color:#AAB2D4"><span style="color:#FFC75E">■</span> live 1 · <span style="color:#7FDCAE">■</span> pushed 1 · <span style="color:#FF9A8A">□</span> escalated 2</p>
+<ul style="margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:14px">
+<li style="display:flex;justify-content:space-between;gap:12px"><a href="Run.dc.html">pay-204 task 2</a><span style="color:#FFC75E">building</span></li>
+<li style="display:flex;justify-content:space-between;gap:12px"><a href="Run.dc.html">pay-201 task 1</a><span style="color:#7FDCAE">pushed</span></li>
+<li style="display:flex;justify-content:space-between;gap:12px"><a href="Escalation.dc.html">pay-205 task 2</a><span style="color:#FF9A8A">escalated</span></li>
+<li style="display:flex;justify-content:space-between;gap:12px"><a href="Escalation.dc.html">pay-198 task 3</a><span style="color:#FF9A8A">escalated</span></li>
+</ul>
+<p class="hand" style="margin:20px 0 0;font-size:15px;color:#8892BD">who started each run, and from which repo, isn't recorded yet · #210</p>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

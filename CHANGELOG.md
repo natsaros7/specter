@@ -19,6 +19,11 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 - `kit/playbooks/parallel.md`: remove worktrees after landing.
 
 ### Added
+- One specter look (#259): `docs/design/style.md` sets the night-sky tokens, the type (serif, Architects Daughter
+  embedded as woff2 under the OFL, system sans, mono), the two-pass sketch pen and the star vocabulary;
+  `docs/design/tokens.json` is the one token source and `specter_style.py` the stdlib helper that also generates
+  `diagram-template.svg` for GitHub. `tests/shots.sh` takes 1280 px and 390 px evidence screenshots of a page, an SVG
+  or GitHub-rendered Markdown, in a pinned Playwright container (or a host Playwright set up on purpose).
 - Review findings become checks (#251): `kit/scripts/guards.py` removes each `# guard: NAME=value` protection in a scratch copy (an `if` becomes `False and (...)`, so its branch never runs) and fails when its named case stays green, on changed lines by default (G6 runs it); G6 sweeps every recorded argv, run output and journal for the fake secret values; `orchestrator/srclint.py` flags a broad except that can swallow Stop or Halt, a child env copied from `os.environ` or a subprocess call with no `env=`, and `write=False` outside platform_gh's read helpers. `docs/retro/lessons.md` maps each finding to its check or checklist line.
 - Trade-offs in every feature design: `kit/templates/feature/design.md` gains a `## Trade-offs` section (the chosen
   option first, then do-nothing and alternatives, with gains, costs, ops impact and why not; fit and verdict;
