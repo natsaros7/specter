@@ -98,3 +98,27 @@ except FileExistsError:
 ' "$S/x" "$S/xo") || fail "o7: export"
 rm -rf "$W"
 fi
+
+if sect o20 "trust: spec-kit.json edits pass only when they lower a size pin or pin a new file (D7)"; then
+S="$TMP/o20"
+# ratchet <name> <python statement editing the config text t> <pass|halt>: the worker edits .specs/spec-kit.json; pass = no trust halt
+ratchet() {
+  rm -rf "$S/e"; fx "$S/e" 'exit 0'; echo x > "$S/e/old.py"; echo x > "$S/e/new.py"
+  printf '{"guards": {"A": "b"}, "hygiene": {"budgets": {"*.py": 400}, "pins": {"old.py": 500}}}\n' > "$S/e/.specs/spec-kit.json"
+  git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm cfg
+  printf 'import json\np = ".specs/spec-kit.json"\nt = open(p).read()\n%s\nopen(p, "w").write(t)\n' "$2" > "$S/ed.py"
+  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\npython3 %s\necho done > "$r"\n' "$S/ed.py" > "$S/ed.sh"
+  cfg4 "/bin/sh $S/ed.sh" edit.sh passlist.sh; task4 "$S/e"
+  if [ "$3" = halt ]; then
+    [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: .specs/spec-kit.json" || fail "o20 $1: wanted a trust halt (rc=$rc): $esc"
+  else
+    ! printf '%s\n' "$esc" | grep -qF "trust path touched" || fail "o20 $1: a ratchet-safe edit halted: $esc"
+  fi
+}
+ratchet lowered   't = t.replace("\"old.py\": 500", "\"old.py\": 450")' pass
+ratchet newfile   't = t.replace("\"old.py\": 500", "\"old.py\": 500, \"new.py\": 900")' pass
+ratchet raised    't = t.replace("\"old.py\": 500", "\"old.py\": 501")' halt
+ratchet other     't = t.replace("\"b\"", "\"c\"")' halt
+ratchet malformed 't = "{nope"' halt
+rm -rf "$W"
+fi
