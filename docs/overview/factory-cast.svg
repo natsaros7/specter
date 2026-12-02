@@ -60,28 +60,28 @@ svg .dot{fill:#aab2d4}svg .dot.on{fill:#ffc75e}
 <text class="e" x="484" y="212">GATES</text>
 <rect class="mask" x="484" y="222" width="220" height="44"/>
 <rect class="b k-s" x="484" y="222" width="220" height="44" rx="6"/>
-<text class="n id" x="496" y="246">G1 Yoda</text>
-<text class="s" x="496" y="262">shell syntax</text>
+<text class="n id" x="496" y="243">G1 Yoda</text>
+<text class="s" x="496" y="260">shell syntax</text>
 <rect class="mask" x="712" y="222" width="220" height="44"/>
 <rect class="b k-s" x="712" y="222" width="220" height="44" rx="6"/>
-<text class="n id" x="724" y="246">G2 Sherlock</text>
-<text class="s" x="724" y="262">specs + citations</text>
+<text class="n id" x="724" y="243">G2 Sherlock</text>
+<text class="s" x="724" y="260">specs + citations</text>
 <rect class="mask" x="484" y="272" width="220" height="44"/>
 <rect class="b k-s" x="484" y="272" width="220" height="44" rx="6"/>
-<text class="n id" x="496" y="296">G3 Culling Game</text>
-<text class="s" x="496" y="312">selftest</text>
+<text class="n id" x="496" y="293">G3 Culling Game</text>
+<text class="s" x="496" y="310">selftest</text>
 <rect class="mask" x="712" y="272" width="220" height="44"/>
 <rect class="b k-s" x="712" y="272" width="220" height="44" rx="6"/>
-<text class="n id" x="724" y="296">G4 Black Mirror</text>
-<text class="s" x="724" y="312">own specs, README</text>
+<text class="n id" x="724" y="293">G4 Black Mirror</text>
+<text class="s" x="724" y="310">own specs, README</text>
 <rect class="mask" x="484" y="322" width="220" height="44"/>
 <rect class="b k-s" x="484" y="322" width="220" height="44" rx="6"/>
-<text class="n id" x="496" y="346">G5 Capsule Corp</text>
-<text class="s" x="496" y="362">build in Docker</text>
+<text class="n id" x="496" y="343">G5 Capsule Corp</text>
+<text class="s" x="496" y="360">build in Docker</text>
 <rect class="mask" x="712" y="322" width="220" height="44"/>
 <rect class="b k-s" x="712" y="322" width="220" height="44" rx="6"/>
-<text class="n id" x="724" y="346">G6 MAGI</text>
-<text class="s" x="724" y="362">orchestrator test</text>
+<text class="n id" x="724" y="343">G6 MAGI</text>
+<text class="s" x="724" y="360">orchestrator test</text>
 <text class="e" x="28" y="392">TRUST LAYER</text>
 <rect class="mask" x="28" y="402" width="296" height="46"/>
 <rect class="b k-s" x="28" y="402" width="296" height="46" rx="4"/>

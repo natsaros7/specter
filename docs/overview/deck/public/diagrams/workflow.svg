@@ -55,7 +55,7 @@
 <circle cx="770" cy="178" r="1.1" fill="#e8ebf8" opacity="0.55"/>
 <circle cx="1204" cy="188" r="0.6" fill="#e8ebf8" opacity="0.28"/>
 <text class="e" x="40" y="44">ONCE PER PROJECT</text>
-<text class="e" x="40" y="244">EVERY CHANGE</text>
+<text class="e" x="140" y="244">EVERY CHANGE</text>
 <path d="M200,106 L248,106" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75" marker-end="url(#workflow-a)"/><path d="M200,106 L248,106" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <path d="M408,106 L456,106" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75" marker-end="url(#workflow-a)"/><path d="M408,106 L456,106" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <path d="M536,142 L536.0,208.0 Q536,216 528.0,216.0 L128.0,216.0 Q120,216 120.0,224.0 L120,270" fill="none" stroke="#ffc75e" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75" marker-end="url(#workflow-ac)"/><path d="M536,142 L536.0,208.0 Q536,216 528.0,216.0 L128.0,216.0 Q120,216 120.0,224.0 L120,270" fill="none" stroke="#ffc75e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
