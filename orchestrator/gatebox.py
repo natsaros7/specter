@@ -28,7 +28,11 @@ OPS = {"&&", "||", ";", "|", "&"}
 # The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
 # /m2ro is absent only under the selftest's fake docker. safe.directory: the bind mount's files can show another owner in the
 # container (Colima), and git then refuses the export, so gates.py could not name the commit.
-PREP = ('mkdir -p "$HOME/.m2" && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+# Under the selftest's fake docker the container's processes inherit run()'s file-size limit (a real container does not; there
+# only the docker client's output cap applies). The copy lifts that limit (run() leaves the hard limit raisable) and puts it
+# back, hard and soft, before the gates start, unconditionally so a fake gate cannot lift it; the && chain fails closed.
+PREP = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+        '&& ulimit -f "$lim" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 
 
@@ -141,7 +145,7 @@ def run(cmd, name, out, cwd, timeout_s, env):
     """The gate container's exit code, or None on timeout. Its output goes to out (created here), capped at OUT_MAX bytes:
     past that the docker client dies of SIGXFSZ. The container is killed by name and confirmed gone on every way out
     (RuntimeError when it is not)."""
-    cap = lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (OUT_MAX, OUT_MAX))
+    cap = lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (OUT_MAX, resource.RLIM_INFINITY))  # hard stays open for PREP's copy
     with open(out, "x") as f:
         p = subprocess.Popen.__new__(subprocess.Popen)  # bound before __init__ spawns, so the finally finds the pid
         try:

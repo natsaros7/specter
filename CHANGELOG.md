@@ -122,6 +122,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- #224: under the selftest's fake docker (G6 inside the gate container, with the real 196 MB acme m2 cache), PREP's copy no longer dies of SIGXFSZ (rc 153) on the 10 MB file-size limit: it lifts the limit for the copy and restores it before the gates start. In a real container the protection stays the docker client's output cap.
 - #240 (R2 run 1, E3): `spec_lint --cites` resolves a bare file name to the project's file when the only other match is an installed kit file
   (`.specs/kit/...`, such as a template of the same name); two project files still report "ambiguous (use the repo-relative path)".
 - #240 (R2 run 1, E4): a dispatch that exits non-zero with a clear network error in its output (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an
