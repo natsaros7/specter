@@ -14,7 +14,7 @@ convergence in 21, the selftest runner in 10, the `Workspace` class in 15), so e
 |---|---|---|
 | **Move** | Code moves verbatim, names may go public, imports change. No observable behaviour changes ([REQ-V110-11]). A consolidation is a move only when a differential test shows the copies agree on every input the old callers accepted. | The controller, at the bar in #110: green gates at the head, a clean Opus review at the head, `provenance.py` PASS, property tests green ([REQ-V110-17]). Trust layer included. |
 | **Tests** | Adds or reorganises tests; product code unchanged. | The controller, at the same bar. |
-| **Behaviour (trust layer)** | Changes what the trust layer does: the Foreman's containment, gate running, review parsing, screening, push (`task.py`, `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
+| **Behaviour (trust layer)** | Changes what the trust layer does: the Foreman's containment, gate running, review parsing, screening, push (`task.py` and its station modules (#259), `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
 | **Behaviour (other)** | Changes behaviour outside the trust layer. | The maintainer (D2 for task 4). |
 
 The audit marks its PR 1 "trust: no", but every change in it lands in `orchestrator/task.py` or the journal, and
@@ -118,10 +118,11 @@ a typed handoff in and out and cuts the places where one station still reads ano
 | `escalate.py` | station | `escalate` (the brief, journal line, post, board); `Escalate`: `post_escalation`, `publish`, `repost` |
 | `task.py` | the line | `TaskRun` (the carrier: `__init__`, `to_green`, the fix-round loop), `run_task`; re-exports what the tests import |
 
-Stations import shared modules only, with three named exceptions step 2 removes (`assemble` reads `review.HEADER`,
-`prepare.precheck` calls `resume.unmerged`, `escalate` reads `resume.ESCALATED`). Step 2 also cuts the reaches through the
-carrier: `recover` calling publish, `resume` calling `repost`, `review` writing the workspace invariants, `assemble`
-reading review's rows and build's report, `publish` reading assemble's `stop`.
+Stations import shared modules only, with named exceptions step 2 removes: `assemble` reads `review.HEADER`, `prepare`
+reads `resume.ESCALATED` and calls `resume.unmerged`, `escalate` reads `resume.ESCALATED`, and the shared `record`
+calls `resume.proc_start`. Step 2 also cuts the reaches through the carrier: `recover` calling publish, `resume`
+calling `repost`, `review` writing the workspace invariants, `assemble` reading review's rows and build's report,
+`publish` reading assemble's `stop`.
 
 ### `orchestrator/specter_run.py` (420 lines, target about 60)
 
