@@ -342,6 +342,7 @@ own step does, after the kit's scripts say yes).
 | 20 | O11 key and runtime (2026-12-01) | Changed: the App key lives in the keychain, read by `token_cmd`; no key file; platform mode requires the container runtime. See "Slice 2" | Stricter than recommended |
 | 21 | O12 issue state and interrupted runs (2026-12-01) | Yes: the plan-issue comment is the claim, no per-task issues, one follow-up issue per PR, a run stopped before its push escalates; amends REQ-V090-05 and supersedes the marked design rows. See "Slice 2" | As recommended |
 | 22 | R2 human-minutes bar (2026-12-02) | The hand-run baseline (decision 16) never timed the human, so "at or below the baseline" had no number. Changed: the maintainer times his review of each run-3 PR; R2 needs the median at or below 10 minutes. Chosen by the maintainer | Fixed bar instead of a measured baseline |
+| 23 | R2 stage change (2026-12-02) | **R2 passed**, the maintainer's call on the evidence in `docs/evals/2026-12-02-acme-orchestrator-r2-run3.md`: 3 runs, 13 tasks in 17 attempts (5 distinct specs), 0 writes outside orch/*, issues and PRs, no missed escalation, review minutes per PR at most 10 (his statement). Run 3's PRs were merged into the sandbox; runs 1 and 2's were closed as superseded | Next: the R3 entry ticket, then R3 |
 
 ### Open questions, answered 2026-11-29
 
