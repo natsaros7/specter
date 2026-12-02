@@ -1,6 +1,9 @@
 # the dogfood sandbox: specter installed in a clone of itself, so the factory can run on it (#225)
 if sect 36 "dogfood sandbox.sh: kit installed, native gate rows, G1 clean, plan gets past preconditions"; then
-DS="$KIT/tests/live/dogfood/sandbox.sh"; D="$TMP/dogfood"; ds() { rc=0; out=$(sh "$DS" "$@" 2>&1) || rc=$?; }
+# the gates may run on an exported tree with no .git (gates.sh --docker): clone from a fresh repo of the same files
+SRC="$TMP/dogfood-src"; mkdir -p "$SRC" && (cd "$KIT" && tar cf - --exclude=./.git --exclude=./.claude --exclude=target .) | (cd "$SRC" && tar xf -)
+gitq -C "$SRC" init && gitq -C "$SRC" add -A && gitq -C "$SRC" commit -qm src
+DS="$SRC/tests/live/dogfood/sandbox.sh"; D="$TMP/dogfood"; ds() { rc=0; out=$(sh "$DS" "$@" 2>&1) || rc=$?; }
 ds "$D"; [ "$rc" = 0 ] || fail "36: sandbox.sh exit (rc=$rc): $out"
 [ -f "$D/.specs/kit/scripts/hygiene.py" ] || fail "36: .specs/kit missing in the clone"
 [ -z "$(git -C "$D" remote)" ] || fail "36: the clone must have no remote (a bare push would reach the real repo)"
