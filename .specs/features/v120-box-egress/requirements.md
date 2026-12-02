@@ -37,7 +37,8 @@ What the box needs on the network, checked 2026-12-02:
   Colima VM's sshd sent its banner. Ports 2375, 2376, 53 and 80 got `Connection refused`, which still means the address
   is reachable. Traffic to the bridge's own address goes to the VM's INPUT chain, and Docker's internal-network rules
   (FORWARD) do not filter it. So every service listening in the VM is open to a box, including sshd and any port a
-  container publishes there.
+  container publishes there. The same day's pre-check (design.md "The network's own gateway") shows the fix: with
+  `inhibit_ipv4`, port 22 gets `Connection refused` and no banner. IPv6 is off in the box.
 
 ## User story
 
@@ -51,7 +52,9 @@ and the factory can work on specter itself.
 
 - In the container runtime, every agent box SHALL join a per-run Docker network created with `--internal` and with no
   host-side address on its bridge (`-o com.docker.network.bridge.inhibit_ipv4=true`, design.md "The network's own
-  gateway"). Its only other member is the egress relay. A box SHALL reach no address of the VM or the host.
+  gateway"). Its only other member is the egress relay. A box SHALL reach no address of the VM or the host, over IPv4
+  or IPv6, link-local included: every box argv carries `--sysctl net.ipv6.conf.all.disable_ipv6=1` and
+  `--sysctl net.ipv6.conf.default.disable_ipv6=1`, and the relay carries `--sysctl net.ipv4.ip_forward=0`.
 - `box_cmd` SHALL require `box["network"]` and `box["proxy"]`, with no default: a box dict without them raises
   `KeyError`, so no path can drop `--network` (Docker's default is the open bridge). Boxes SHALL never get
   `--network bridge`, `host` or any other network.
@@ -63,7 +66,7 @@ and the factory can work on specter itself.
   connect only the normalised name, always to the constant port 443, trying each global address in order.
 - Acceptance: the G6 `egress` section drives the real relay in process and gets a refusal, with no upstream connect, for
   each case above, and a tunnel for an allowlisted host. G6 o6 finds that every box argv carries
-  `--network specter-<run>-net`, that `network create` carries `--internal` and the `inhibit_ipv4` option, and that
+  `--network specter-<run>-net` and the two `disable_ipv6` sysctls, that `network create` carries `--internal` and the `inhibit_ipv4` option, and that
   `box_cmd` with a box dict lacking `network` raises `KeyError`. The live probe (REQ-V120-07) shows the same through
   Docker, the gateway included.
 
@@ -127,8 +130,9 @@ and the factory can work on specter itself.
   orchestrator's own code. It SHALL check, in a real box:
   - the API host is reachable through the relay;
   - a non-allowlisted host gets a 403;
-  - a direct IP connection, the VM gateway (192.168.5.2), the run network's own gateway (ports 22 and 2375) and external
-    DNS all fail;
+  - a direct IP connection, the VM gateway (192.168.5.2), the run network's own gateway (ports 22 and 2375; the subnet's
+    `.1` when `network inspect` gives no address) and external DNS all fail;
+  - `/proc/sys/net/ipv6/conf/eth0/disable_ipv6` reads `1`, and an ICMPv6 echo to `ff02::1%eth0` fails;
   - `claude -p` completes;
   - with the relay stopped, a box reaches nothing.
 - It SHALL print one dated line per check. The maintainer runs it on the factory host. The dated result goes into
@@ -141,7 +145,8 @@ and the factory can work on specter itself.
 
 - The box's mounts, limits, token handling, kill path and the network-error retry SHALL stay as they are.
 - Acceptance: G6 passes with o6 edited only where the new objects show:
-  - the box-prefix assertion (the network, the two proxy variables, `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`);
+  - the box-prefix assertion (the network, the two `disable_ipv6` sysctls, the two proxy variables,
+    `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC`), and the relay argv with its `ip_forward` sysctl;
   - the box dicts its drivers pass to `run_role` (adding `network` and `proxy`);
   - the docker-log parser, which must set apart the relay's `run -d` record and the `network` records from the boxes
     and the gate container.

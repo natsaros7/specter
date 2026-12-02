@@ -18,7 +18,7 @@ so a process that ignores the variable reaches nothing. TLS passes through as an
 |---|---|
 | `orchestrator/container/egress_relay.py` (new) | The relay: Python stdlib, one file, mounted read-only into its container and run with `python3 -I`. CONNECT-only allowlist, JSON-lines log. [REQ-V120-01] [REQ-V120-03] [REQ-V120-05] |
 | `orchestrator/egress.py` (new) | Host side, in the style of `gatebox.py`: `allow(raw)` (the `egress_allow` validator), the network and relay argv, `start`, `check`, `drain` (log to journal), `stop`. The relay file is always `Path(__file__).parent / "container" / "egress_relay.py"`, the Foreman's own copy, never one from a sandbox or worktree. [REQ-V120-02] [REQ-V120-04] [REQ-V120-05] |
-| `orchestrator/specter_run.py#box_cmd` | `--network box["network"]`, `-e HTTPS_PROXY=http://<box["proxy"]>:3128 -e HTTP_PROXY=… -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` in place of `--network bridge`. Both keys are required (`KeyError`, no default). The `shortcut:` goes. [REQ-V120-01] |
+| `orchestrator/specter_run.py#box_cmd` | `--network box["network"]`, `--sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1`, `-e HTTPS_PROXY=http://<box["proxy"]>:3128 -e HTTP_PROXY=… -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` in place of `--network bridge`. Both keys are required (`KeyError`, no default). The `shortcut:` goes. [REQ-V120-01] |
 | `orchestrator/specter_run.py#load_config` | One call to `egress.allow(raw)` (default `["api.anthropic.com"]`), and the key in `warn_unknown`'s list. `specter_run.py` is pinned at 446 lines in `.specs/spec-kit.json`, so the logic lives in `egress.py`. [REQ-V120-02] |
 | `orchestrator/task.py#run_task` | For the container runtime, `start` the relay right after `TaskRun(...)`, inside the `try` and before the `if plat:` block (resume posts nothing, so this is still before any platform write). `stop` in a `finally`. [REQ-V120-04] |
 | `orchestrator/dispatch.py#Dispatch` | `check` before each dispatch; `drain` in a `finally` around `run_role`; the box dict gains `network` and `proxy`. [REQ-V120-04] [REQ-V120-05] |
@@ -62,7 +62,7 @@ flowchart LR
 - Log: one JSON line per decision, `{"ts", "verdict", "host", "port", "reason"}`, where `host` is the validated name or
   `(invalid)`. A `ready` line follows the bind. The relay runs as the host uid with `--read-only`, `--cap-drop ALL`,
   `no-new-privileges`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 128` (32 tunnels at two threads each, plus the
-  listener, fit under it), and `--label specter-run=<run>`. Its only mounts are its own file (read-only) and
+  listener, fit under it), `--sysctl net.ipv4.ip_forward=0` and `--label specter-run=<run>`. Its only mounts are its own file (read-only) and
   `reports/egress/` (read-write). It gets no token and no environment beyond Docker's defaults.
 - Image: the configured `box_image`, which already has `python3`, so no new image is needed.
 
@@ -110,13 +110,65 @@ So every service listening in the VM is open to a box: sshd today, and any port 
 **Hardening (chosen):** create the run network with `-o com.docker.network.bridge.inhibit_ipv4=true`. The bridge then
 has no IPv4 address, so there is nothing on the VM side for a box to reach. The box and the relay still talk over the
 bridge at layer 2, and the embedded DNS (127.0.0.11, inside each container) still resolves the relay's name. The option
-stays in the repo and in the per-run network: no VM state, and G6 pins it in the `network create` argv. The network has
-no IPv6 (no `--ipv6`), so there is no v6 gateway either.
+stays in the repo and in the per-run network: no VM state, and G6 pins it in the `network create` argv.
 
-**Before task 3 is built:** one live command on the factory host shows, on engine 29.5.2, that the option is accepted on
-an `--internal` network, that `curl --noproxy '*' -m 3` from a box to the subnet's `.1` on ports 22 and 2375 now fails
-to connect, and that the box still reaches the relay's port 3128 by name. Its output goes into task 3's PR as Evidence.
-If the engine refuses the option or the gateway still answers, task 3 stops: the fallback, a VM firewall rule that drops
+**IPv6 link-local, closed by construction.** `--ipv6` only decides whether Docker hands out a v6 subnet. Linux gives
+every interface that is up an `fe80::` address unless `disable_ipv6=1` is set, and that includes the run bridge in the VM
+and the box's `eth0`. Docker's default `ping_group_range` lets a box send ICMPv6 echo without `CAP_NET_RAW`. A box could
+then find the bridge's link-local address with an echo to `ff02::1%eth0` and reach the VM's sshd at
+`[fe80::…%eth0]:22` if it listens on `::`. Engine 29.5.2 already sets `disable_ipv6=1` on the `eth0` of an IPv4-only
+network (output below), but that is the engine's default, not ours. So `box_cmd` adds
+`--sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1`. These are per-namespace net
+sysctls, which Docker allows with `--cap-drop ALL`, and G6 pins them in the box prefix. The relay gets
+`--sysctl net.ipv4.ip_forward=0`, so it never routes between its two networks even if the image or engine default
+changes.
+
+**Pre-check, run 2026-12-02 by the controller** (one docker command, engine 29.5.2). It created a network with
+`--internal -o com.docker.network.bridge.inhibit_ipv4=true`, started a listener named `spec131-relay` on port 3128, and
+ran a box twice with `--cap-drop ALL`: without the two sysctls, then with them. The image has no `ping`, so a Python ICMPv6
+datagram socket sends the echo to `ff02::1%eth0`. Output:
+
+```
+network create rc=0
+inspect gateway=[invalid IP] subnet=172.22.0.0/16
+=== box, no sysctls (gw tried: 172.22.0.1)
+disable_ipv6(eth0)=1
+if_inet6:
+00000000000000000000000000000001 01 80 10 80       lo
+ping: not in image
+icmpv6 socket error: [Errno 101] Network is unreachable
+curl: (7) Failed to connect to 172.22.0.1 port 22 after 0 ms: Connection refused
+gw 172.22.0.1:22 rc=7
+curl: (7) Failed to connect to 172.22.0.1 port 2375 after 0 ms: Connection refused
+gw 172.22.0.1:2375 rc=7
+relay by name: http_code=200
+relay rc=0
+=== box, with disable_ipv6 sysctls
+disable_ipv6(eth0)=1
+if_inet6:
+ping: not in image
+icmpv6 socket error: [Errno 99] Cannot assign requested address
+curl: (7) Failed to connect to 172.22.0.1 port 22 after 0 ms: Connection refused
+gw 172.22.0.1:22 rc=7
+curl: (7) Failed to connect to 172.22.0.1 port 2375 after 0 ms: Connection refused
+gw 172.22.0.1:2375 rc=7
+relay by name: http_code=200
+relay rc=0
+cleaned
+```
+
+What it shows:
+- **The engine accepts the option.** `docker network inspect` then reports the gateway as `invalid IP`, so the probe
+  falls back to the subnet's `.1` when the gateway field is empty or not an address.
+- **sshd is no longer reached.** Port 22 on `.1` now gets `Connection refused` (rc 7) where it got the sshd banner
+  before. Something in the VM still answers with a reject, most likely a Docker filter rule, but no service is reached.
+- **IPv6 is off in both runs.** `eth0` has no v6 address and the ICMPv6 echo cannot be sent; with the sysctls even the
+  `lo` v6 address goes.
+- **The box still reaches the relay by name** (HTTP 200).
+
+Task 3's PR quotes this output as Evidence. The controller or the maintainer reruns it (docker commands prompt the
+maintainer, so a dispatched builder never does) only if the engine is no longer 29.5.2. The builder starts after that
+Evidence is posted. If the engine refuses the option or the gateway answers again, task 3 stops: the fallback, a VM firewall rule that drops
 INPUT from a reserved egress subnet (networks made with `--subnet` from it), puts state in the VM outside the repo, so it
 is the maintainer's call (O8). The live probe (task 4) rechecks the gateway on every run.
 
@@ -178,8 +230,9 @@ and a revert restores today's state. It leaves room for later steps: an allowlis
 Maven mirror for a project that cannot run offline, and a parallel batch (a key per box name in the log). Fitness
 functions: G6 o6 checks that every box argv carries `--network specter-<run>-net` and that a box dict without
 `network` raises `KeyError`. The relay section proves each refusal. Guard markers (`kit/scripts/guards.py`) on the host
-equality, the port check, the `is_global` check and the method check prove that the `egress` section bites, and markers
-on `check` and the network argument prove that o6 bites. The live probe is rerun on every CLI or engine upgrade.
+equality, the port check, the `is_global` check and the method check prove that the `egress` section bites, and a marker
+on `check` proves that o6 bites. `box_cmd` is one `return`, so a marker there would bite trivially; the `KeyError` case and
+the pinned prefix guard it instead. The live probe is rerun on every CLI or engine upgrade.
 
 **What it couples:** The box now depends on the relay being up. That is the point: it fails closed. It moves no deploy
 boundary. On partial failure (the relay dies) the task halts as `infra`, the existing escalation path, and no data is
@@ -219,11 +272,12 @@ G6, red first, no network and no Docker:
   address gets a tunnel to the second global address, and `10.0.0.1` is never tried. The log lines parse as JSON, and a host
   holding `\x1b` is logged as `(invalid)`.
 - `container.sh` (o6):
-  - the box prefix now carries `--network specter-<run>-net` and the three variables, and holds no `bridge`;
+  - the box prefix now carries `--network specter-<run>-net`, the two `disable_ipv6` sysctls and the three variables, and
+    holds no `bridge`;
   - the offline "container green" run (`plat=None`) makes the network and the relay like a platform run would;
   - `box_cmd` with a box dict lacking `network` (or `proxy`) raises `KeyError`;
   - the relay argv is pinned: its mounts (the relay file from the Foreman's own `orchestrator/container/`), its limits, its
-    label, no `-e` of the token;
+    label, `--sysctl net.ipv4.ip_forward=0`, no `-e` of the token;
   - `network create` carries `--internal`, the `inhibit_ipv4` option and the label, and comes before the relay;
     `network connect bridge` comes after;
   - the record parser sets apart the relay's `run -d` record and the `network` records before it checks the boxes;
@@ -242,8 +296,12 @@ production argv. Checks, each one dated line:
 
 - `curl -sS -o /dev/null -w '%{http_code}' https://api.anthropic.com/` returns an HTTP code (reachable);
 - `curl https://example.com/` gets the relay's 403;
-- `curl --noproxy '*' https://1.1.1.1/`, the VM gateway (192.168.5.2) and the run network's own gateway (its `.1`, read
-  from `docker network inspect`, ports 22 and 2375) all fail to connect;
+- `curl --noproxy '*' https://1.1.1.1/`, the VM gateway (192.168.5.2) and the run network's own gateway all fail to
+  connect (curl rc 7; a banner or any HTTP reply is a fail). The gateway is read from `docker network inspect`, or is the
+  subnet's `.1` when that field is empty or not an address (under `inhibit_ipv4` it reads `invalid IP`), on ports 22 and
+  2375;
+- `cat /proc/sys/net/ipv6/conf/eth0/disable_ipv6` prints `1`, and an ICMPv6 echo to `ff02::1%eth0` fails or gets no
+  reply (`ping -6 -c1 -W2 ff02::1%eth0` where the image has `ping`, else the Python datagram socket of the pre-check);
 - `getent hosts example.com` fails;
 - `claude -p 'reply ok'` exits 0;
 - the relay log holds only `api.anthropic.com` as allowed;

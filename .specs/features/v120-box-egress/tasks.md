@@ -10,7 +10,8 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
 - **Goal.** Close #131 before R3: boxes reach only the allowlist and no VM address, a refused host is logged, and a live
   probe proves it.
 - **Now.** O1 to O7 answered (a) on 2026-12-02. Review fix wave on PR #289 added B1 (the relay for every container run,
-  `box_cmd` requires `network`) and B2 (the network's own gateway answered on port 22; `inhibit_ipv4`, O8 if it fails).
+  `box_cmd` requires `network`) and B2 (the network's own gateway answered on port 22; `inhibit_ipv4` closed it in the
+  2026-12-02 pre-check; IPv6 off by sysctl). O8 stays closed unless a rerun fails.
   Next: task 2.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`. G5 is not touched.
@@ -43,9 +44,10 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
   - Merged by: controller at the orchestrator bar (gates at head, clean deep-tier review at head, Evidence checked) plus
     a `/claude-security` pass on the diff (O6).
 - [ ] 3 Wire it into the container runtime, failing closed. Trust layer (box isolation) · after: 2 — [REQ-V120-01] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-08]
-  First, before any code: the one live command of design.md "The network's own gateway" (`inhibit_ipv4` accepted, the
-  subnet's `.1` refuses on ports 22 and 2375, the relay still reached by name). Its output goes into the PR's Evidence.
-  If it fails, stop and raise O8.
+  First, before any code: the pre-check of design.md "The network's own gateway". It was run by the controller on
+  2026-12-02 on engine 29.5.2. The controller or the maintainer reruns it only if the engine changed; a dispatched
+  builder never runs docker commands. Its output goes into the PR's Evidence before the builder starts. If it fails,
+  stop and raise O8.
 
   `orchestrator/egress.py` gains:
   - `start(cfg, run_id, reports) -> Egress`, which raises `Halt(1, "egress proxy did not start: …", kind="infra")` after
@@ -61,8 +63,10 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
   `if plat:` block, and `stop` in a `finally`. `Dispatch.dispatch_once` calls `check` before the outbox is made, and
   `drain` in a `finally` around `run_role`. `Dispatch.box` adds `network` and `proxy`. `box_cmd` reads both with no
   default (`KeyError`) and emits `--network <net>`, `-e HTTPS_PROXY=http://<proxy>:3128`,
-  `-e HTTP_PROXY=http://<proxy>:3128` and `-e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`; it loses `bridge` and its
-  `shortcut:`. `# guard: ORCH_SELFTEST_ONLY=o6` markers on `check` and on the network argument. The README's "Container
+  `-e HTTP_PROXY=http://<proxy>:3128`, `-e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` and
+  `--sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1`; it loses `bridge` and its
+  `shortcut:`. The relay gets `--sysctl net.ipv4.ip_forward=0`. A `# guard: ORCH_SELFTEST_ONLY=o6` marker on `check`
+  (none in `box_cmd`, a single `return`; the `KeyError` case and the pinned prefix guard it). The README's "Container
   runtime" gets the new prefix, a relay step, the cleanup line for a leaked relay and network (by run id and label,
   never by pattern), and the egress sentence of "Not isolated" rewritten.
   - Touches: `orchestrator/egress.py`, `orchestrator/specter_run.py` (`box_cmd`), `orchestrator/dispatch.py`
@@ -72,7 +76,7 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
     client gets no test environment), `orchestrator/tests/sections/container.sh` (o6: the box prefix, the drivers' box
     dicts, the record parser), `orchestrator/README.md`, `.specs/spec-kit.json` (hygiene pins).
   - Gate (G6 o6, red first; o6's gate-container assertion and o7 unedited; G1; `guards.py` on the new markers):
-    - the pinned box prefix and relay argv;
+    - the pinned box prefix (the network, both `disable_ipv6` sysctls) and relay argv (`ip_forward=0`);
     - the offline "container green" run (`plat=None`) makes the network and the relay;
     - a box dict without `network` or `proxy` raises `KeyError` in `box_cmd`;
     - `network create` carries `--internal`, `inhibit_ipv4` and the label, and comes before the relay;
@@ -85,7 +89,8 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
     - a symlinked log gives a `warning`.
   - Merged by: controller at the orchestrator bar plus a `/claude-security` pass on the diff (O6).
 - [ ] 4 Live probe and close-out. `tests/live/egress/probe.sh` and a section in `tests/live/github/README.md` (or a new
-  `tests/live/egress/README.md`) run the checks of design.md "Tests" (live), the run network's own gateway included,
+  `tests/live/egress/README.md`) run the checks of design.md "Tests" (live), the run network's own gateway (with the
+  `.1` fallback) and the IPv6 checks included,
   with `egress.start` and `specter_run.box_cmd`. They print one dated line each and clean up by name. The maintainer runs
   it on the factory host. The dated report goes into `docs/evals/<date>-box-egress.md`. In `docs/guardrails.md`, the two
   #131 gaps in section 1 go and a relay row is added (Proven by: G6 `egress`, G6 o6, live), and the known-gaps row
