@@ -393,9 +393,9 @@ without `--plan` a run stays offline, as slice 1 does today. Tasks 5 to 10 in [t
 order; each one merges alone and leaves the loop working. The maintainer answered O9 to O12 on 2026-12-01 (table at
 the end of this section), so nothing in the order waits on a decision.
 
-Today the run ends in `orchestrator/task.py#push`, which pushes `orch/<feature>/task-<n>` into a local bare remote,
-after `orchestrator/task.py#pr` has written `pr.md` and stopped on `not ready` before any push. Advisories go to
-`advisories.md` (`orchestrator/task.py#review`). The only `gh` call is the board's read-only queue refresh
+Today the run ends in `orchestrator/publish.py#push`, which pushes `orch/<feature>/task-<n>` into a local bare remote,
+after `orchestrator/assemble.py#pr` has written `pr.md` and stopped on `not ready` before any push. Advisories go to
+`advisories.md` (`orchestrator/review.py#review`). The only `gh` call is the board's read-only queue refresh
 (`orchestrator/board_queue.py#refresh`).
 
 **Where the token lives and who mints it.** The orchestrator mints it, on the host, for each invocation. The run

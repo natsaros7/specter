@@ -1,0 +1,124 @@
+"""Station: precheck (input and platform preconditions, before anything is created) and prepare (worktrees and
+invariants, the preflight command, the Gates rows this runtime may run). Mixed into TaskRun."""
+import sys
+sys.dont_write_bytecode = True
+import os
+import re
+import signal
+import subprocess
+from pathlib import Path
+
+import gatebox
+from halt import Halt
+from platform_gh import PlatformError
+from record import FOLLOW_UP
+from resume import ESCALATED, unmerged
+from specter_run import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_tasks
+from workspace import _manifest
+
+
+def precheck(sandbox, feature, n, plat):
+    """Exit 2 on bad input, 1 on failed preconditions, before anything is created; None when the task may start."""
+    def bad(msg):
+        print(f"task: {msg}", file=sys.stderr)
+        return 2
+    if not sandbox.is_dir() or _git(sandbox, "rev-parse", "--git-dir").returncode:
+        return bad(f"sandbox: {sandbox} is not a git repository")
+    if _git(sandbox, "status", "--porcelain").stdout.strip():
+        return bad("sandbox: the working tree must be clean")
+    fails = preconditions(sandbox, feature)
+    if fails:
+        print("preconditions: FAIL\n" + "\n".join(f"  - {f}" for f in fails))
+        return 1
+    if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
+        return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
+    if plat:
+        try:
+            tip = plat.remote_sha("refs/heads/main")
+        except PlatformError as e:
+            return bad(str(e))
+        if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():
+            return bad(f"the sandbox's HEAD is not the platform's main ({tip}): fetch the sandbox")
+        try:
+            miss = plat.missing_labels((ESCALATED, FOLLOW_UP, "specter:stop"))
+        except PlatformError as e:
+            return bad(str(e))
+        if miss:
+            return bad("create the missing label(s), then rerun:\n" + "\n".join(f"gh label create {m} --repo {plat.repo}" for m in miss))
+        try:
+            wait = unmerged(plat, feature, n, _show(sandbox, f".specs/features/{feature}/tasks.md"))
+        except PlatformError as e:
+            return bad(str(e))
+        if wait:
+            return bad(f"ticked prerequisite {', '.join(f'task {m}' for m in wait)}: its PR is not merged; merge it, then rerun (#157)")
+    return None
+
+
+def run_setup(cfg):
+    """What this run runs with, for the journal: runtime, each runner's model, cmd and env names (never a value), images, the config
+    path and hash, and specter's own commit. An argument holding the box token's value, and the value of a NAME=value argument
+    (`env API_KEY=...`), are redacted."""
+    tok = os.environ.get(BOX_TOKEN)
+    hide = lambda a: "[redacted]" if tok and tok in a else re.sub(r"^([A-Za-z_]\w*)=.*", r"\1=[redacted]", a, flags=re.S)
+    here = _git(Path(__file__).parent, "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*")  # no tags: the full sha
+    return {"runtime": cfg["runtime"], "config": cfg.get("path"), "config_sha256": cfg.get("sha256"), "box_image": cfg["box_image"], "gate_image": cfg["gate_image"],
+            "specter": here.stdout.strip() if here.returncode == 0 else None,
+            "runners": {r: {"model": c["model"], "cmd": [hide(a) for a in c["cmd"]], "env_pass": c["env_pass"]} for r, c in cfg["runners"].items()}}
+
+
+class Prepare:
+    """Hands the line a workspace at the base, its invariants recorded."""
+
+    def prepare(self):
+        """Worktrees and invariants, the preflight command, the Gates rows this runtime may run: before any dispatch."""
+        self.setup()
+        self.preflight()
+        self.check_gates()
+
+    def setup(self):
+        self.journal.write("run_setup", **run_setup(self.cfg))
+        self.check_remote()
+        self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
+        for d in (self.reports, self.outbox, self.inputs, self.gatesdir):
+            d.mkdir(parents=True)
+        for wt in (self.base_wt, self.task_wt):
+            r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
+            adm = _git(wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""
+            self.adm[wt.name] = adm
+            head = _git(wt, "rev-parse", "HEAD", adm=adm).stdout.strip() if adm else None
+            if head != self.base:
+                raise Halt(1, f"cannot create a worktree at the base: {r.stderr.strip() or head}", kind="infra")
+        self.head = self.base
+        self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
+                    "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
+                    "taskgit": self.taskgit(), "work": ["base", "gates", "inputs", "outbox", "reports", "task"]}
+        self.mark_start()
+
+    def preflight(self):
+        cmd = self.cfg.get("preflight")
+        if not cmd:
+            return
+        out = self.reports / "preflight.out"
+        with open(out, "w") as f:
+            p = subprocess.Popen.__new__(subprocess.Popen)
+            try:
+                p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=self.gates_env(), start_new_session=True)
+                rc = p.wait(timeout=120)
+            except (OSError, subprocess.TimeoutExpired) as e:
+                rc = str(e)
+            finally:
+                if getattr(p, "pid", None):
+                    _killpg(p.pid, signal.SIGKILL)  # a hung grandchild too
+                    p.wait()
+        self.journal.write("preflight", cmd=cmd, rc=rc, output=str(out))
+        if rc != 0:
+            raise Halt(1, f"environment: preflight failed (output in {out.name})", kind="preflight")
+
+    def check_gates(self):
+        """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
+        cmds = gatebox.rows(self.at_base(".specs/steering/spec-rules.md"))
+        if not cmds:
+            raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision")
+        why = gatebox.refusal(cmds, self.cfg["runtime"] == "container", self.guarded)
+        if why:
+            raise Halt(1, why, kind="decision")

@@ -8,7 +8,9 @@ import re
 import subprocess
 
 import specter_run as sr
+from halt import Halt
 from platform_gh import PlatformError
+from specter_run import STATE
 
 ESCALATED = "specter:escalated"
 END = ("escalated", "stopped", "pushed", "pr_opened", "pr_adopted")  # how a run's journal can end, most telling first
@@ -210,7 +212,6 @@ def unmerged(plat, feature, n, tasks_md):
 
 def resume(run):
     """Before any dispatch: None to run the task from scratch, else the exit code. Raises Halt (escalate) and Stop (exit 3)."""
-    from task import Halt
     try:
         d = Resume(run.plat, run.feature, run.n, run.branch).decide()
     except PlatformError as e:
@@ -229,3 +230,37 @@ def resume(run):
         return run.repost(d) if d["act"] == "post" else run.recover(d)
     except PlatformError as e:
         raise Halt(1, str(e), kind="infra")
+
+
+class Reconcile:
+    """Station: reconcile. resume() above decides where the run starts; claim writes the plan row before the first dispatch.
+    Mixed into TaskRun."""
+
+    def claim(self):
+        try:
+            self.plan_row("claimed")
+        except PlatformError as e:
+            raise Halt(1, str(e), kind="infra")  # no task_start yet: a failed claim is no run the reconciler holds, and posts nothing
+        self.claimed = True
+        self.mark_start()  # right after the claim write, so any later escalation belongs to a run the reconciler sees
+
+    def recover(self, d):
+        """Resume rows 3 and 4: the branch is pushed, so the PR is created from the kept pr.md (3) or the bot's own PR adopted (4); the follow-up
+        and the plan row finish; a draft (not ready) goes on to its escalation, as the first run would have. Exit 0, or the Halt."""
+        run_id, push = d["push"]
+        self.runs, self.head = STATE / "runs" / run_id, push["head"]
+        self.stop = Halt(1, push["reason"], kind="decision") if push.get("draft") and push.get("reason") else None
+        self.claim()
+        if d["act"] == "create_pr":
+            if not (self.runs / "pr.md").is_file():
+                raise Halt(1, f"the kept {self.runs / 'pr.md'} is gone: open the PR by hand", kind="infra")
+            self.open_pr()
+        else:
+            self.pr_url = d["pr"]["url"]
+            self.journal.write("pr_adopted", feature=self.feature, n=self.n, repo=self.plat.repo, number=d["pr"]["number"])
+            self.opened()
+        if self.stop:
+            raise self.stop
+        self.finish()
+        print(f"{self.branch}: PR {self.pr_url} {'opened from the kept pr.md' if d['act'] == 'create_pr' else 'adopted'}; nothing dispatched")
+        return 0

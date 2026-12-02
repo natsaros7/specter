@@ -1,0 +1,89 @@
+"""Station: gates, the project's Gates on the committed head (gatebox's container, or gates.py on the host).
+Named gaterun: kit/scripts/gates.py shares sys.path in tests/prop.py. Mixed into TaskRun."""
+import sys
+sys.dont_write_bytecode = True
+import re
+import shutil
+import signal
+import subprocess
+
+import escalation
+import gatebox
+from halt import Halt
+from specter_run import _killpg
+
+ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found", "docker: not found",
+              "command not found: docker", "permission denied while trying to connect to the Docker daemon",
+              r'context "[^"]+": context not found', r'^(docker: )?error during connect: (Get|Post|Head|Delete) "')  # Docker's own wording: a gate failing with one is the host's fault, not the code's
+
+
+def env_fault(text):
+    """The first line of gate output that matches a known container or runtime fault, or None."""
+    return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in ENV_FAULTS)), None)
+
+
+class Gates:
+    """Hands the line the gate rc and its output file."""
+
+    def gates(self):
+        out = self.reports / f"gate-{len(self.outputs)}.out"
+        env = self.gates_env()
+        if self.cfg["runtime"] == "container":
+            rc = self.gate_container(out, env)
+        else:
+            rc = self.gates_host(out, env)
+        self.outputs.append(out)  # a timed-out run's output is evidence too
+        if rc is None:
+            raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s", kind="gate-limit")
+        self.verify("gates")  # gate commands run worker code: they may not touch the base, the sandbox or any ref either
+        self.journal.write("gate", rc=rc, round=self.round, output=str(out))
+        fault = rc and env_fault(out.read_text(errors="replace"))
+        if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
+            line = escalation.clean(fault, 200)
+            raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
+        if rc == -signal.SIGXFSZ:
+            raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
+        if rc not in (0, 1):
+            raise Halt(1, f"gates exited {rc} (neither green nor red)", kind="unexpected")
+        if rc == 0:  # a green gates.py prints no gate output, so a second block or text after the verdict came from elsewhere
+            lines = out.read_text(errors="replace").rstrip().splitlines()
+            if sum(l == "### Gates" for l in lines) != 1 or not lines[-1].startswith("- verdict: "):
+                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="tripwire")
+        return rc
+
+    def gate_container(self, out, env):
+        """The Gates in a throwaway container on a fresh export of the head (gatebox); None on timeout."""
+        c, n = self.cfg, len(self.outputs)
+        dest = self.gatesdir / str(n)
+        try:
+            gatebox.export(self.sandbox, self.head, dest)
+            name = f"specter-{self.journal.path.stem}-gates-{n}"
+            cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["box_cpus"], self.base_wt, dest, c["timeout_s"])
+            rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+            used = gatebox.disk_use(dest)
+            if used > gatebox.EXPORT_MAX:  # after the run: a gate filled the host disk through the export's rw mount
+                shutil.rmtree(dest, ignore_errors=True)
+                raise RuntimeError(f"the export grew to {used} bytes (cap {gatebox.EXPORT_MAX}); removed")
+            return rc
+        except (OSError, RuntimeError) as e:
+            if out.exists():
+                self.outputs.append(out)
+            raise Halt(1, f"gate container: {e}", kind="gate-limit" if "export grew" in str(e) else "infra")
+
+    def gates_host(self, out, env):
+        """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""
+        cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
+               "--file", str(self.base_wt / ".specs/steering/spec-rules.md")]
+        with open(out, "w") as f:
+            # shortcut: bound before __init__ spawns, but a handler can still run between the fork and the pid store (orphaning the
+            # gates), upgrade with a deferring signal handler or the container runtime
+            p = subprocess.Popen.__new__(subprocess.Popen)
+            try:
+                p.__init__(cmd, cwd=self.task_wt, stdin=subprocess.DEVNULL, stdout=f, stderr=subprocess.STDOUT, env=env, start_new_session=True)
+                return p.wait(timeout=self.cfg["timeout_s"])
+            except subprocess.TimeoutExpired:
+                return None
+            finally:
+                if getattr(p, "pid", None) and p.returncode is None:  # spawned and not yet reaped
+                    _killpg(p.pid, signal.SIGKILL)  # stragglers too, also on interrupt
+                    p.wait()

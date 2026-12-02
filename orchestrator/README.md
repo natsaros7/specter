@@ -23,7 +23,7 @@ the last gate output, for gate-related reasons), for gates red after the cap `##
 unverified)` (that section of the last generator or planner report, which both prompts ask for: 30 lines, fenced and
 stripped; "None given" without one; withheld when `kit/scripts/scan_text.py` flags it), then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
-every `Halt(1, ...)` in `task.py` passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
+every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 A kept worktree may
 hold files an agent planted (a nested repo with its own config, a FIFO, symlinks): read it with plain file tools, or inside a

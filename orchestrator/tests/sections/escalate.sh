@@ -1,12 +1,14 @@
-# every halt reason in task.py maps to a category: an unmapped one would escalate as "unexpected state" by accident
+# every halt reason in the orchestrator maps to a category: an unmapped one would escalate as "unexpected state" by accident
 if sect o9 "escalation: every Halt(1) names a valid kind"; then
 python3 -I - "$O" <<'PY' || fail "o9: a Halt(1, ...) lacks a valid kind (listed above), or the brief is not safe"
 import ast, sys, tempfile
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])
 import escalation
-tree = ast.parse(open(sys.argv[1] + "/task.py").read())
-calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Halt" and isinstance(n.args[0], ast.Constant) and n.args[0].value == 1]
+# (file, call) for every Halt(1, ...) in the orchestrator's modules; resume()'s one dynamic kind (d["kind"], o17's rows) is exempt
+calls = [(p.name, n) for p in sorted(Path(sys.argv[1]).glob("*.py")) for n in ast.walk(ast.parse(p.read_text()))
+         if isinstance(n, ast.Call) and getattr(n.func, "id", "") == "Halt" and isinstance(n.args[0], ast.Constant) and n.args[0].value == 1
+         and not (p.name == "resume.py" and any(k.arg == "kind" and ast.unparse(k.value) == "d['kind']" for k in n.keywords))]
 def kinds(c):  # every value the kind= keyword can take; None marks anything that is not a string constant
     def of(n):
         if isinstance(n, ast.IfExp): return of(n.body) + of(n.orelse)
@@ -22,8 +24,8 @@ def lead(n):  # the literal start of a reason
 CONTAINMENT = ("green gate output must end", "the last gate output has no", "nested repository planted", "symlink or gitlink", "trust path touched",
                "worker changed something", "worker committed", "reviewer edited code", "report is not a regular file", "report too large",
                "outbox ", "task worktree has an unreadable")
-bad = [f"line {c.lineno}: kind {kinds(c)}" for c in calls if any(k not in escalation.KINDS for k in kinds(c))]
-bad += [f"line {c.lineno}: containment reason {lead(c.args[1])!r} must be a tripwire" for c in calls if lead(c.args[1]).startswith(CONTAINMENT) and kinds(c) != ["tripwire"]]
+bad = [f"{f}:{c.lineno}: kind {kinds(c)}" for f, c in calls if any(k not in escalation.KINDS for k in kinds(c))]
+bad += [f"{f}:{c.lineno}: containment reason {lead(c.args[1])!r} must be a tripwire" for f, c in calls if lead(c.args[1]).startswith(CONTAINMENT) and kinds(c) != ["tripwire"]]
 assert len(calls) > 40, len(calls)
 for b in bad: print("bad:", b)
 # the brief survives its own failure, and strips C0, C1 and bidi characters

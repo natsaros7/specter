@@ -14,7 +14,7 @@ convergence in 21, the selftest runner in 10, the `Workspace` class in 15), so e
 |---|---|---|
 | **Move** | Code moves verbatim, names may go public, imports change. No observable behaviour changes ([REQ-V110-11]). A consolidation is a move only when a differential test shows the copies agree on every input the old callers accepted. | The controller, at the bar in #110: green gates at the head, a clean Opus review at the head, `provenance.py` PASS, property tests green ([REQ-V110-17]). Trust layer included. |
 | **Tests** | Adds or reorganises tests; product code unchanged. | The controller, at the same bar. |
-| **Behaviour (trust layer)** | Changes what the trust layer does: the Foreman's containment, gate running, review parsing, screening, push (`task.py`, `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
+| **Behaviour (trust layer)** | Changes what the trust layer does: the Foreman's containment, gate running, review parsing, screening, push (`task.py` and its station modules (#259), `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
 | **Behaviour (other)** | Changes behaviour outside the trust layer. | The maintainer (D2 for task 4). |
 
 The audit marks its PR 1 "trust: no", but every change in it lands in `orchestrator/task.py` or the journal, and
@@ -35,10 +35,10 @@ D4 overrides the "Merged by" column for the rest of the pass, except the AGENTS.
 | 9 | 7 | `orchestrator/selftest.sh` into `orchestrator/tests/`, shared lib and fake gh; runner semantics unchanged | Move (tests) | controller |
 | 10 | 6a, 7 | One shared runner: a subshell per section, every failure reported; `gates.sh`, `pre-push`, AGENTS.md | Behaviour (trust), Human-required for AGENTS.md | maintainer |
 | 11 | 8 | `specter_run.py` into procs, config, journal, runner, specs, thin CLI | Move | controller |
-| 12 | 9a | `task.py` into `stream.py`, `review.py` | Move | controller |
-| 13 | 9b | Gate running into `gatebox.py` | Move | controller |
-| 14 | 9c | `verify.py` (functions that take the run), `publish.py`; `task.py` is the loop | Move | controller |
-| 15 | 9c | `verify.py`'s functions into a `Workspace` class | Behaviour (trust): rewires the containment code | maintainer (deferred, D3) |
+| 12 | 9a | `task.py` into stations on a line (#259 step 1): shared `halt`, `stream`, `workspace`, `record`, `dispatch` | Move | controller |
+| 13 | 9b | Stations `prepare`, `passlist`, `build`, `gaterun`, `review`, `assemble`, `publish`, `escalate`; reconcile in `resume.py` (one PR with 12 and 14) | Move | controller |
+| 14 | 9c | `task.py` is the line: `run_task` and the fix-round loop | Move | controller |
+| 15 | 9c | `workspace.py`'s mixin into a `Workspace` object; typed handoffs between stations (#259 step 2) | Behaviour (trust): rewires the containment code | maintainer (deferred, D3) |
 | 16 | 10 | One `### Gates` block parser, one table-row reader, one capped read; properties 8, 10 | Behaviour (trust): the copies differ today | maintainer (deferred, D3) |
 | 17 | 11 | `spec_lint.py` into `gitrefs.py`, `cites.py`, `members.py` | Move | controller (deferred, D3) |
 | 18 | 12 | `tiers.py` into `evidence.py` | Move | controller (deferred, D3) |
@@ -60,8 +60,8 @@ D4 overrides the "Merged by" column for the rest of the pass, except the AGENTS.
 - Tasks 7 to 9 (the selftest splits) come after the fix tasks 2 to 6, which all add red-first cases to the two
   selftests. A verbatim move of a file that four open PRs are adding to only buys conflicts. Task 10 changes the
   runner once both files are split, so one PR changes one shared runner.
-- Tasks 12, 13 and 14 run in order: each moves code out of `task.py`. Task 15 needs `verify.py` (14).
-- Task 16 needs `review.py` (12) and the gate running in `gatebox.py` (13). Task 17 needs task 16, which moves
+- Tasks 12, 13 and 14 land as one PR (#259 step 1), after task 9's selftest split. Task 15 needs `workspace.py` (12).
+- Task 16 needs `review.py` and `gaterun.py` (13). Task 17 needs task 16, which moves
   `spec_lint`'s table readers onto `gates.split_row` before `spec_lint` is split. Task 18 needs `gitrefs.py` (17).
   Task 19 needs `evidence.py` (18).
 - Task 20 needs `gitrefs.py` (17). Tasks 20, 21 and 22 run in that order: 21 needs `procs.py` (11) and edits
@@ -82,16 +82,47 @@ flowchart LR
 
 ## Module map
 
-### `orchestrator/task.py` (884 lines at `7b6c341`, target about 300)
+### `orchestrator/task.py`: stations on a line (#259; 1,176 lines at `eef1d1d`)
 
-| New module | Moves there | Why this seam |
+Each station does its part and hands its work to the next; `run_task` is the line and calls them in order; the journal,
+the kept evidence and the plan row are the recorder every station writes to. Step 1 (tasks 12 to 14) is a pure move: each
+station is a mixin whose methods move byte for byte, and `TaskRun` stays the carrier. Step 2 (task 15) gives each station
+a typed handoff in and out and cuts the places where one station still reads another's state through the carrier.
+
+```
+0 precheck   TaskSpec{cfg, sandbox, feature, n, plat}       -> ok | exit code
+1 reconcile  TaskSpec + journal + platform                  -> fresh | exit | repost | recover; then the claim
+2 prepare    TaskSpec + work dir                            -> Workspace{base, head, worktrees, invariants}
+3 pass list  Workspace                                      -> PassList{text, round0}
+  loop, bounded by ROUNDS: 4 build -> Built{head, report}; 5 gates -> GateResult{rc, output}; 6 review -> Verdict{tier, rows, feedback}
+7 assemble   Workspace, report, last gate output, Verdict   -> PrText{pr.md, ready, stop}
+8 publish    Workspace, branch, PrText, advisories          -> Published{pr url, number, follow-up}
+9 escalate   Halt, the run's ledger                         -> exit 1 (3 on STOP)
+```
+
+| Module | Kind | Holds |
 |---|---|---|
-| `stream.py` (pure, ~170) | `_open_regular`, `read_report`, `_stream`, `_text`, `read_stdout`, `piped`, `_clip`, the `*_MAX` caps, `USAGE` (`board_model` imports it instead of its copy), plus `num` and `ts` from `board_model` | Hostile-input parsers with no state: unit and property tests reach them directly |
-| `review.py` (pure, ~120) | `parse_review`, `HEADER`, `gates_text`, `MASK*`, `KNOWN`; `screened` moves as a function that takes the run, unchanged | Verdict and PR-text parsing; the Foreman keeps only the journal writes |
-| `verify.py` (~200) | task 14: `_manifest`, `gitstate`, `snapshot`, `taskgit`, `verify`, `nested_repos`, `changed`, `guarded`, `trust_check`, `TIERS_CHILD`, `GUARD_EXTRA`, verbatim, the methods as functions that take the run: a state read `self.x` becomes `run.x`, and a call between two moved methods, `self.f(a)`, becomes the plain call `f(run, a)`. Task 15: a `Workspace` (sandbox, base_wt, task_wt, adm, work, inv) holding them | The containment contract in one place: what may not change under a worker |
-| `gatebox.py` (+~110) | `gates`, `gate_container`, `gates_host`, `env_fault`, `ENV_FAULTS`, `preflight`, `gates_env`, `check_gates` | gatebox is already gate policy and the gate container; host runs belong beside it |
-| `publish.py` (~110) | `pr`, `check_remote`, `push`, `REMOTE_MARK`, `IDENT`, `run_setup` | What leaves the run: PR text and the one pushed ref |
-| `task.py` (~300) | `Halt`, `TaskRun` (setup, dispatch, box, usage, keep, commit, review orchestration, `to_green`), `run_task`, `_cleanup`, `_keep` | The loop only |
+| `halt.py` | shared | `Halt` |
+| `stream.py` | shared | `num`, `read_stdout` and its parsers, `_open_regular`, the `*_MAX` caps, `USAGE` |
+| `workspace.py` | shared | `Workspace`: worktree git, invariants and `verify`, `commit`, `guarded`, `kit`, `check_remote`, `gates_env`; `read_report`, `tail_text`, `_manifest`, `_cleanup` |
+| `record.py` | shared | `Record`: `mark_start`, `keep`, `body`, `plan_row`, `soft_row`; `pr_text`, `_keep`, `_stopped` |
+| `dispatch.py` | shared | `Dispatch`: `dispatch` (one retry on a network error), `box`, `usage`, `spec`, `task_line`; `ROUNDS`, `FAMILY_TIER` |
+| `prepare.py` | station | `precheck`, `run_setup`; `Prepare`: `prepare`, `setup`, `preflight`, `check_gates` |
+| `resume.py` | station (reconcile) | the resume table, `resume`, `unmerged`; `Reconcile`: `claim`, `recover` |
+| `passlist.py` | station | `PassList.pass_list` |
+| `build.py` | station | `Build`: `build`, `trust_check` |
+| `gaterun.py` | station | `Gates`: `gates`, `gate_container`, `gates_host`; `env_fault` (not `gates.py`: `kit/scripts` shares `sys.path` in `tests/prop.py`) |
+| `review.py` | station | `Review`: `tier`, `screened`, `review`; `parse_review`, `HEADER`, `MASK`, `KNOWN` |
+| `assemble.py` | station | `Assemble.pr`, `gates_text` |
+| `publish.py` | station | `Publish`: `tripwire`, `push`, `push_platform`, `open_pr`, `opened`, `follow_up`, `finish` |
+| `escalate.py` | station | `escalate` (the brief, journal line, post, board); `Escalate`: `post_escalation`, `publish`, `repost` |
+| `task.py` | the line | `TaskRun` (the carrier: `__init__`, `to_green`, the fix-round loop), `run_task`; re-exports what the tests import |
+
+Stations import shared modules only, with named exceptions step 2 removes: `assemble` reads `review.HEADER`, `prepare`
+reads `resume.ESCALATED` and calls `resume.unmerged`, `escalate` reads `resume.ESCALATED`, and the shared `record`
+calls `resume.proc_start`. Step 2 also cuts the reaches through the carrier: `recover` calling publish, `resume`
+calling `repost`, `review` writing the workspace invariants, `assemble` reading review's rows and build's report,
+`publish` reading assemble's `stop`.
 
 ### `orchestrator/specter_run.py` (420 lines, target about 60)
 
@@ -137,8 +168,9 @@ installer change, and `tiers.GUARDED` already covers `.specs/kit/*`.
 - Task 7: `tests/selftest.sh` sources `tests/lib.sh` and then each section file into the one shell, in the files'
   order. `fail`, `DEPS` and `SELFTEST_ONLY` behave as today; only the layout and the order change, so the check is the
   sorted section-id list.
-- Task 9: the same for `orchestrator/selftest.sh`: `orchestrator/tests/o1.sh` to `o11.sh`, with `repo`, `cfg4`,
-  `cfg6`, the fake docker and `fx` in `orchestrator/tests/lib.sh`. The fake gh is the one in `tests/lib.sh`.
+- Task 9: the same for `orchestrator/selftest.sh`: `orchestrator/tests/lib.sh` (`repo`, `cfg4`, `cfg6`, `fx`, the fake
+  docker, the platform helpers) and `orchestrator/tests/sections/*.sh`, named for the station each section mirrors, with
+  `orchestrator/tests/sections.order` and the order check of task 7.
 - Task 10: one runner, `tests/run.sh`, used by both. It runs every section as `( . <lib>; <needed…>; <section> )`, so
   environment, `PATH` and helpers cannot leak between sections and one red check never hides the rest of its file.
   A subshell isolates variables, not files, so sourcing `<lib>` creates a fresh `TMP` (and `HOME` under it) for each
@@ -215,8 +247,8 @@ about: `|`, backticks, `\r`, `\n`, U+202E, U+200B, NFKC fullwidth forms, huge in
 | 2 | `drop_block(put_block(x)) == x` and `drop_line(ensure_line(x)) == x`, byte for byte (CRLF, no final newline, empty, markers in text) | `install.py` | 6 |
 | 3 | `gatebox.rows(t)` equals the commands of `gates.gate_rows(t)` for every `t` that `gate_rows` accepts | gatebox, gates ([REQ-V110-18]) | 6 |
 | 4 | `specter_run.task_items` and `spec_lint.task_blocks` give the same tasks; the two `STATUS` regexes agree | specs, spec_lint ([REQ-V110-18]) | 6 |
-| 5 | after `TaskRun.screened` (called on a stub run that holds the report and an allow-list), `scan(out, [])` finds nothing; `redact` is idempotent; NFKC-equal inputs get equal verdicts; `PHRASE` and the shell `PATTERNS` flag the same phrases | `task.py` today, `review.py` after task 12; scan_text, `scan-agent-text.sh` ([REQ-V110-18]) | 6 |
-| 6 | `parse_review` raises only `Halt` and never loses a verdict row | `task.py` today, `review.py` after task 12 | 6 |
+| 5 | after `TaskRun.screened` (called on a stub run that holds the report and an allow-list), `scan(out, [])` finds nothing; `redact` is idempotent; NFKC-equal inputs get equal verdicts; `PHRASE` and the shell `PATTERNS` flag the same phrases | `review.py` (task 12); scan_text, `scan-agent-text.sh` ([REQ-V110-18]) | 6 |
+| 6 | `parse_review` raises only `Halt` and never loses a verdict row | `review.py` (task 12) | 6 |
 | 7 | `escalation.clean(x, cap)` holds no unsafe character, is idempotent and is at most `cap` long; `Halt.reason` likewise | escalation | 6 |
 | 8 | `report_table` never crashes on random journal lines, and its exact total equals `math.fsum` of the rows; its `num`/`ts` copy agrees with `stream`'s | `report_table.py` ([REQ-V110-18]) | 16 |
 | 9 | for generated `` `p:a-b,c` `` and `` `p#sym` `` citations every range comes back, and a never-matching shape stays unmatched | `spec_lint.CITE` and `parse_ranges` today, `cites.py` after task 17 | 6 |
@@ -280,8 +312,8 @@ first (red first for a fix).
 
 ### Task 9: orchestrator selftest into section files
 
-- **Touches:** `orchestrator/selftest.sh`, new `orchestrator/tests/lib.sh`, new `orchestrator/tests/o*.sh`,
-  `tests/lib.sh` (the shared fake gh), `orchestrator/README.md`.
+- **Touches:** `orchestrator/selftest.sh`, new `orchestrator/tests/lib.sh`, new `orchestrator/tests/sections/*.sh`,
+  new `orchestrator/tests/sections.order`, `.specs/spec-kit.json` (its pins).
 
 ### Task 10: one runner that reports every failure
 
@@ -297,24 +329,16 @@ first (red first for a fix).
   `orchestrator/gatebox.py`, `orchestrator/board.py`; `orchestrator/board_queue.py` (`OWNER` check);
   `orchestrator/tests/o9.sh` (its file list).
 
-### Task 12: stream.py and review.py out of task.py
+### Tasks 12 to 14: task.py into stations on a line (one PR, #259 step 1)
 
-- **Touches:** `orchestrator/task.py`, `orchestrator/stream.py`, new `orchestrator/review.py`,
-  `orchestrator/board_model.py` (`USAGE` import), `tests/prop.py`, `orchestrator/tests/o10.sh`,
-  `orchestrator/tests/o11.sh`.
+- **Touches:** `orchestrator/task.py`, `orchestrator/stream.py`, `orchestrator/resume.py`, new `orchestrator/halt.py`,
+  `workspace.py`, `record.py`, `dispatch.py`, `prepare.py`, `passlist.py`, `build.py`, `gaterun.py`, `review.py`,
+  `assemble.py`, `publish.py`, `escalate.py`; `tests/prop.py` (property 5 patches `review._git`); the o9 section (every
+  module's `Halt(1)`); `orchestrator/README.md`; `.specs/spec-kit.json` (`task.py` pin).
 
-### Task 13: gate running into gatebox.py
+### Task 15: the Workspace object and typed handoffs (#259 step 2)
 
-- **Touches:** `orchestrator/task.py`, `orchestrator/gatebox.py`.
-
-### Task 14: verify.py and publish.py; task.py is the loop
-
-- **Touches:** `orchestrator/task.py`, new `orchestrator/verify.py`, new `orchestrator/publish.py`,
-  `.specs/spec-kit.json` (`task.py` pin).
-
-### Task 15: the Workspace class
-
-- **Touches:** `orchestrator/verify.py`, `orchestrator/task.py` (the calls into `verify`).
+- **Touches:** `orchestrator/workspace.py`, every station module, `orchestrator/task.py` (the line passes handoffs).
 
 ### Task 16: one parser per format
 
