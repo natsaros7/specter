@@ -38,7 +38,10 @@ def problem(req, cap=600):
         out += line.rstrip() + "\n"
         if len(out) >= cap:  # too long: cut at the last sentence end under cap, else at a word with an ellipsis
             ends = list(re.finditer(r"[.?!](?=\s)", out[:cap + 1]))
-            return out[:ends[-1].end()].strip() if ends else out[:cap].rsplit(None, 1)[0] + "…"
+            if ends:
+                return out[:ends[-1].end()].strip()
+            head = out[:cap - 1]  # room for the ellipsis; one long token or a blank head is kept as is, never indexed past
+            return (head.rsplit(None, 1)[0] if len(head.split()) > 1 else head.strip()) + "…"
     return out.strip()
 
 

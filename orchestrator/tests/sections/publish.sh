@@ -254,7 +254,7 @@ fi
 if c19 f; then  # one 800-character paragraph with no sentence end: cut at a word, then "…"
 Y=$(python3 -c 'print(" ".join(["wordy"]*134))')
 wbody19 "$S/f" "$Y"
-[ "$rc" = 0 ] && [ "$(python3 -c 'import sys; t=open(sys.argv[1]).read().strip(); print(len(t)<=601 and t.endswith(" wordy…"))' "$S/f.wy")" = True ] \
+[ "$rc" = 0 ] && [ "$(python3 -c 'import sys; t=open(sys.argv[1]).read().strip(); print(len(t)<=600 and t.endswith(" wordy…"))' "$S/f.wy")" = True ] \
   || fail "o19f: no sentence end wants a word and an ellipsis (rc=$rc): $(cat "$S/f.wy")"
 fi
 if c19 g; then  # a first paragraph over the cap, then a short one: the cut first paragraph, not the short one
