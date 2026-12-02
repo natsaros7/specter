@@ -93,6 +93,12 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   targets and row labels too) print. `escalation.clean` keeps an equal copy, checked by G6. A `scan_text.py` without
   `scan`, `parse_allow` or `redact` counts as not loaded.
 
+### Changed, orchestrator
+- `orchestrator/task.py` split into stations on a line (#259 step 1, v110 tasks 12 to 14): `prepare`, `passlist`, `build`,
+  `gaterun`, `review`, `assemble`, `publish`, `escalate` and reconcile in `resume.py`, over shared `halt`, `stream`,
+  `workspace`, `record` and `dispatch`; `task.py` keeps `run_task` and the fix-round loop. A pure move: no behaviour change,
+  and the `task.py` size pin is gone.
+
 ### Fixed
 - `--uninstall` kept no copy of an agent, skill, Cursor rule or pre-commit hook you had edited (v110 task 4, #173). It
   now removes such a file only when its bytes equal its `.specs/kit/MANIFEST` row and lists the others under

@@ -76,10 +76,10 @@ Everything else is specter's own code and tests.
 - [ ] 8 Replace the eight PR-text and six profile fixture writers with `pr_text` and `profile` in `tests/lib.sh`, and
   rename the redefined one-letter helpers. Move (tests), the controller merges. Characterise first: task 7 green; the
   diff is fixture code only. Proves it: G3 — [REQ-V110-11]
-- [ ] 9 Split `orchestrator/selftest.sh` into `orchestrator/tests/lib.sh` and `o1.sh` to `o11.sh`, sections moved
-  verbatim, runner semantics unchanged; one fake gh shared with `tests/lib.sh`, the sections' assertions unchanged.
-  Move (tests), the controller merges. Characterise first: the sorted section-id list is identical. Proves it: G1, G3,
-  G6 — [REQ-V110-11]
+- [ ] 9 Split `orchestrator/selftest.sh` into `orchestrator/tests/lib.sh` and `orchestrator/tests/sections/*.sh` named
+  for the stations (#259), sections moved verbatim, runner semantics unchanged, with `sections.order` and task 7's order
+  check. Move (tests), the controller merges. Characterise first: the section ids in order are identical. Proves it: G1,
+  G3, G6 — [REQ-V110-11]
 - [ ] 10 Replace both runners with one shared runner: every section in its own subshell, every failure printed, skips
   counted, `N failed of M`, rc 1 on any failure, `SELFTEST_ONLY` and `ORCH_SELFTEST_ONLY` kept with the empty-run
   failure; `DEPS` stays in the runner, which runs a needed section inside the needer's subshell, so no section body
@@ -92,19 +92,20 @@ Everything else is specter's own code and tests.
   with public names and no circular import; code moves verbatim; `board_queue.OWNER` stays a copy under an equality
   check against `track.OWNER`. Move, the controller merges. Characterise first: o1 to o3 and o6 green unchanged; o9's
   static Halt check covers the new files; property 4. Proves it: G6 — [REQ-V110-11] [REQ-V110-18]
-- [ ] 12 Move the stdout and report parsers into `orchestrator/stream.py` (`board_model` imports its `USAGE`) and the
-  review and PR-text parsing into `orchestrator/review.py`. Move, the controller merges. Characterise first: properties
-  1, 5 and 6 green before and after; o10 and o11 unchanged. Proves it: G3, G6 — [REQ-V110-11] [REQ-V110-17]
-- [ ] 13 Move gate running (`gates`, `gates_host`, `gate_container`, `env_fault`, `preflight`, `gates_env`,
-  `check_gates`) into `orchestrator/gatebox.py`. Move, the controller merges. Characterise first: o4, o6 and o7
-  unchanged; property 3. Proves it: G6 — [REQ-V110-11]
-- [ ] 14 Move the containment checks verbatim into `orchestrator/verify.py` as functions that take the run (a state read
-  `self.x` becomes `run.x`, a call between two moved methods `self.f(a)` becomes the plain call `f(run, a)`, nothing
-  else), and the PR text and push into `orchestrator/publish.py`, leaving `task.py` the loop
-  (about 300 lines); lower its pin to 400. Move, the controller merges. Characterise first: o4, o5 and o7 tripwire
-  cases unchanged. Proves it: G1, G6 — [REQ-V110-11] [REQ-V110-13]
-- [ ] 15 (deferred, D3) Turn `verify.py`'s functions and the run state they read (`sandbox`, `base_wt`, `task_wt`, `adm`, `work`,
-  `inv`) into a `Workspace` class. Behaviour (trust): it rewires the containment checks, the maintainer merges.
+- [ ] 12 Move `task.py`'s shared code into `halt.py`, `stream.py`, `workspace.py`, `record.py` and `dispatch.py`
+  (#259 step 1, one PR with 13 and 14). Move, the controller merges. Characterise first: properties 1, 5 and 6 green
+  before and after, property 5 patching `review._git` where `screened` now reads it. Proves it: G3, G6 — [REQ-V110-11]
+  [REQ-V110-17]
+- [ ] 13 Move each station's methods byte for byte into its mixin module: `prepare.py`, `passlist.py`, `build.py`,
+  `gaterun.py`, `review.py`, `assemble.py`, `publish.py`, `escalate.py`, and reconcile into `resume.py`. Move, the
+  controller merges. Characterise first: o4 to o7 and the tripwire cases unchanged; o9 scans every module. Proves it:
+  G6, `guards.py` on the moved markers — [REQ-V110-11]
+- [ ] 14 Leave `task.py` the line: `TaskRun` as the carrier, `to_green` the fix-round loop calling build, gates and
+  review, `run_task` calling precheck and escalate; drop its pin. Move, the controller merges. Characterise first:
+  a move check (every moved unit text-identical; the stripped-line diff only imports, class headers and the extracted
+  entries' headers and calls). Proves it: G1, G6 — [REQ-V110-11] [REQ-V110-13]
+- [ ] 15 (deferred, D3) Turn `workspace.py`'s mixin and the run state it reads (`sandbox`, `base_wt`, `task_wt`, `adm`, `work`,
+  `inv`) into a `Workspace` object, and give each station a typed handoff (#259 step 2). Behaviour (trust): it rewires the containment checks, the maintainer merges.
   Characterise first: o4, o5 and o7 tripwire cases and every o-section that halts on containment unchanged. Proves it:
   G6 — [REQ-V110-11]
 - [ ] 16 (deferred, D3) Replace the `### Gates` block readers with one `gates.parse_block`, `spec_lint`'s table readers and
