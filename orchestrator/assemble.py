@@ -26,17 +26,19 @@ STATUS = re.compile(r"^\s*(?:>|Status:|Tracker:|\|)")  # the spec's own status a
 
 def problem(req, cap=600):
     """The problem statement of a requirements.md: its Why (or Problem, Context, Background) section, else the intro under the title,
-    without status lines and headings, cut at a line end under cap characters. "" when there is none."""
+    without status lines and headings, cut at a sentence end (else a word and "…") under cap characters. "" when there is none."""
     m = WHY.search(req)
     text = m.group(1) if m else re.split(r"^## ", req, maxsplit=1, flags=re.M)[0].split("\n", 1)[-1]
     out = ""
     for line in text.splitlines():
         if line.startswith("#"):  # a sub-heading ends the statement
             break
-        if line.strip() and not STATUS.match(line) and len(out) + len(line) < cap:
-            out += line.rstrip() + "\n"
-        elif out and len(out) + len(line) >= cap:
-            break
+        if not line.strip() or STATUS.match(line):
+            continue
+        out += line.rstrip() + "\n"
+        if len(out) >= cap:  # too long: cut at the last sentence end under cap, else at a word with an ellipsis
+            ends = list(re.finditer(r"[.?!](?=\s)", out[:cap + 1]))
+            return out[:ends[-1].end()].strip() if ends else out[:cap].rsplit(None, 1)[0] + "…"
     return out.strip()
 
 
