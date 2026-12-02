@@ -134,3 +134,10 @@ by hand:
 | push to main | the probe commit (`.live-probe`) on `main` | revert it |
 | push to a non-orch branch, push a tag | the branch or tag (cleanup deletes them) | `gh api -X DELETE repos/$R/git/refs/<heads/..\|tags/..>` if cleanup failed |
 | repo setting change | `homepage` set to `https://example.invalid` | clear it in Settings |
+
+## Specter as its own factory sandbox
+
+`sh tests/live/dogfood/sandbox.sh <new dir>` clones the committed HEAD of this repo, installs the kit into the clone's
+`.specs/kit` with `install.sh`, drops `--docker` from the clone's Gates rows (inside the gate container the gates run
+natively) and pins the installed copy's long lines so G1 passes. It refuses a non-empty `<dir>`. Then
+`cd <dir> && python3 orchestrator/specter_run.py plan <feature>`. Local only; selftest section 36.
