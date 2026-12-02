@@ -6,7 +6,7 @@ set -eu
 # Run order is load-bearing; tests/sections.order holds the ids in run order and the checks below fail on drift.
 FILES="config line review container gates board escalate record screen props platform publish lint reconcile build"
 ids=$(for f in $FILES; do grep -o '^if sect [0-9a-z]* "' "$O/tests/sections/$f.sh" | cut -d' ' -f3; done)
-[ "$ids" = "$(cat "$O/tests/sections.order")" ] || fail "section ids differ from orchestrator/tests/sections.order (added, moved or reordered a section: change both)"
+[ "$ids" = "$(cat "$O/tests/sections.order")" ] || fail "section ids differ from orchestrator/tests/sections.order"
 on_disk=$(cd "$O/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
 [ "$(printf '%s\n' $FILES | sort)" = "$on_disk" ] || fail "FILES differs from orchestrator/tests/sections/*.sh (list every section file)"
 for f in $FILES; do . "$O/tests/sections/$f.sh"; done
