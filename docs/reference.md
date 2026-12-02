@@ -1,6 +1,7 @@
 # specter reference
 
 The README is the short version. This page holds the details: layout, roles, scripts, config, adopting, upgrades.
+Every check and guardrail, with where it is enforced and what proves it, is listed in [guardrails.md](guardrails.md).
 
 ## What lives where
 

@@ -1,0 +1,230 @@
+# Guardrails catalog
+
+Every check and guardrail in specter on one page, grouped by layer. Before this page they were spread over the Gates
+table, the autonomy template, the v090 design, the orchestrator README, the lessons ledger and the code.
+
+## How to read this
+
+Each layer has one table. The columns:
+
+- **Guardrail**: the rule.
+- **What it stops**: the failure it prevents, in one line.
+- **Where**: the `file:symbol` that enforces it, or `platform` for a setting on the hosting side.
+- **Proven by**: the case that turns red when the guardrail is removed. `G6 o14` is a section of
+  `orchestrator/selftest.sh` (a letter after it is the `O16_CASE` or `O17_CASE` selector); `G3 13b` is a case id in
+  `tests/sections/*.sh`; `guard o5` is a `# guard:` marker that `kit/scripts/guards.py` mutates in G6 to prove its case
+  goes red; `live` is the hand-run check `tests/live/github/factory_limits.py` (report:
+  [2026-12-01](evals/2026-12-01-factory-limits.md)). "not traced" means no case was found.
+- **Status**: **tested** means a case goes red without it. **enforced** means code or the platform enforces it, but no
+  gate case was found that proves it. **policy only** means prose and a human keep it.
+- **Gap / shortcut**: the known limit. A `file:line` points at its `shortcut:` comment.
+
+Run `python3 kit/scripts/guards.py --specs .specs --all --list` for the current guard markers.
+
+## Threat summary
+
+Specter treats everything an agent writes as hostile: its code, its report, its test output, the files it plants in a
+worktree, and any text that reaches a prompt or a PR. Remote output is hostile too: `gh` responses, PR bodies, labels and
+comments on the platform, and gate output produced by code the agent wrote. What specter trusts is short. It trusts the
+base commit (the rules, the Gates table, the autonomy profile and the kit scripts read at the base sha, never from the
+working tree or the PR), the run configuration under `~/.specter-run/` that no PR can change, the maintainer's logins
+listed in `platform.maintainers`, and the platform's own refusals once they have been checked live. Verdicts come from
+kit scripts run as programs from a trusted worktree of the base, never from agent text. The orchestrator opens PRs; it
+never approves or merges.
+
+## 1. Agent box and gate container
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| Each agent dispatch runs in a throwaway `docker run --rm` box: non-root uid, `--cap-drop ALL`, `no-new-privileges`, memory, CPU and pids limits, no docker socket, clean `HOME` | an agent reaching the host, the operator's files or the docker daemon | `orchestrator/specter_run.py:box_cmd` | G6 o6 (docker prefix) | tested | network is the open default bridge (`orchestrator/specter_run.py:160`, #131) |
+| Box mounts only the run's folders: base read-only, task worktree read-write for builders, review inputs read-only, one fresh outbox; the Foreman's own files are never mounted | an agent editing the trusted base, its prompts or gate outputs | `orchestrator/task.py:TaskRun.box` | G6 o6 (docker prefix, pre-existing outbox) | tested | |
+| `runtime: container` needs `container_allowed` with a real date and an approver | the container runtime being switched on without a recorded OK | `orchestrator/specter_run.py:load_config` | G6 o1 (bad `container_allowed`) | tested | |
+| A host-mode runner with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` in any argument is refused | an agent with a shell on the host | `orchestrator/specter_run.py:BOX_ONLY`, `load_config` | G6 o6 (host runner refused) | tested | host agents still read files outside their worktree (`orchestrator/README.md`, probe of 2026-11-29) |
+| The report is read with `O_NOFOLLOW`, as a regular file of at most 1 MB, from an outbox that did not exist before | a symlinked or huge report reading or flooding host files | `orchestrator/task.py:_open_regular`, `read_report` | G6 o6 (symlinked, oversize, existing outbox) | tested | |
+| Deadline and kill: `timeout` inside the box, then `docker kill` and `docker container inspect` must say it is gone; host mode kills by process group | a stuck or orphaned agent holding a slot or running on | `orchestrator/specter_run.py:_box_kill`, `run_role` | G6 o6 (lingering box, failing kill, SIGTERM), G6 o3 (hang, fork-and-hang) | tested | host mode: a descendant that calls `setsid` escapes (`orchestrator/specter_run.py:203`) |
+| Gates run in a second container: `--network none`, no `HOME`, no socket, the export the only writable mount, the gates' Maven cache mounted read-only and copied in | agent-written gate code reaching the network, the host or the next run's cache | `orchestrator/gatebox.py:argv` | G6 o7 (export, container row) | tested | cache name is acme's (`orchestrator/gatebox.py:22`) |
+| The gates see an export of the head's tracked files only, after `git clean -ffdx`; a nested `.git`, a symlink or a gitlink halts the task | a planted repo config, filter or link running on the host or escaping the worktree | `orchestrator/task.py:TaskRun.nested_repos`, `trust_check`; `orchestrator/gatebox.py:export` | G6 o7 (nested repo, link, commit-link, unreadable dir) | tested | |
+| A green gate run must end in exactly one `### Gates` block; output is capped at 10 MB; an export past 4 GB halts | a gate faking a green block or filling the host | `orchestrator/gatebox.py:OUT_MAX`, `EXPORT_MAX` | G6 o7 (second Gates block) | tested | size is checked after the run (`orchestrator/gatebox.py:24`) |
+| Host-mode Gates rows may only be `sh`, `bash` or `python3` on a guarded script, or `mkdir -p`; anything else is refused before the first dispatch | a worker-edited build file running on the host | `orchestrator/gatebox.py:refusal` | G6 o7 (host row refused, allowlisted rows pass) | tested | a guarded script that calls a build tool still runs worker files (`orchestrator/gatebox.py:75`) |
+| Host-mode containment check after every dispatch: repo config, hooks, refs, the sandbox tree and a sha256 manifest of the base worktree must match setup | an agent writing outside its worktree or tampering with the trusted copy | `orchestrator/task.py:TaskRun.verify` | G6 o4 (escape, tag, sandbox write, base write, gate tamper) | tested | detects a buggy agent, not a same-uid adversary (`orchestrator/task.py:317`) |
+| The Foreman's own git runs with hooks, fsmonitor, global and system config off, no submodule recursion, no maintenance | a planted hook or filter running inside the trusted process | `orchestrator/specter_run.py:SAFE`, `NOCONF` | G6 o4 (sandbox hook, fsmonitor, global filter) | tested | |
+| Only the gates child inherits `DOCKER_HOST`, `DOCKER_CONTEXT` and `DOCKER_CONFIG`; agents and the tier and ready children do not | agents reaching the docker daemon | `orchestrator/specter_run.py:GATES_ENV_EXTRA` | G6 o4 (agent and tier children see no `DOCKER_*`) | tested | hygiene, not isolation, in host mode (`orchestrator/specter_run.py:152`) |
+| The box never mounts the gates' Maven cache, only its own `specter-box-m2` | an agent planting a jar that the trusted gates later run | `orchestrator/specter_run.py:box_cmd` | not traced | enforced | the box cache is shared and writable across runs (`orchestrator/README.md`, #132) |
+| Run limits: `max_dispatches` 1 to 7, `timeout_s` 60 to 14400 | a runaway task spending tokens or time | `orchestrator/specter_run.py:load_config` | G6 o1 (bad `timeout_s`, `max_dispatches`) | tested | |
+| `tests/gates.sh --docker` copies tracked and unignored files into a `python:3.12` container with the source read-only and `--memory 2g` | host scanners and a stray `__pycache__` skewing gate runs | `tests/gates.sh` | not traced | enforced | image tag not pinned by digest (`tests/gates.sh:31`) |
+
+## 2. Gates G1 to G6
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| G1: every shell file parses (`sh -n`), then `hygiene.py` | a syntax error or a size regression landing | `tests/gates.sh` (G1) | G3 34b | tested | |
+| G2: the acme-shop example specs lint and their citations resolve; zero citations fails | a broken example or a citation check that counts nothing | `tests/gates.sh` (G2) | not traced | enforced | |
+| G3: the selftest; a set `SELFTEST_ONLY` prints `G3 PARTIAL` and exits 1 | a partial run reported as green | `tests/gates.sh`, `tests/selftest.sh` | not traced | enforced | |
+| G4: specter's own specs, citations, README checks and the AGENTS.md gate rows; a release must refresh `docs/overview/` | stale specs, README or overview shipping | `tests/gates.sh` (G4), `tests/readme_check.py`, `tests/agents_gates.py` | G3 34c (proposed rows) | tested | |
+| G5: the acme-shop build in a container; must run when the diff touches `examples/acme-shop/` outside `.specs/` | a broken example build | `tests/acme-build.sh` | not traced | policy only | `gates.sh` does not run it; a human decides when it applies |
+| G6: the orchestrator selftest, then `guards.py` on every guard whose line changed (all of them when there is no merge base) | an orchestrator regression, a guard that no longer bites | `tests/gates.sh` (G6) | G3 34d | tested | |
+| `gates.py` runs only the Gates table's commands, stdin closed, stops at the first failure, reports `tree changed during gates` and the commit taken after the run; a placeholder or a row without one code span exits 2 | a gate that edits the tree, a guessed command, a hanging prompt | `kit/scripts/gates.py:main` | G3 section 11 (`gates:` cases) | tested | no timeout (`kit/scripts/gates.py:118`); untracked file content not compared (`kit/scripts/gates.py:64`) |
+| Pre-push hook: every pushed sha must be `HEAD`, the tree clean, no assume-unchanged or skip-worktree files; it unsets `SELFTEST_ONLY`, `ORCH_SELFTEST_ONLY`, `BASE_VERSION` and `GUARDS` | pushing code the gates did not test | `.githooks/pre-push` | not traced | enforced | local only: `--no-verify` or `SPECTER_SKIP_GATES=1` skips it; not a platform required check (specter's own Guardrails row stays undeclared) |
+| The controller re-runs the gates at the PR head after any subagent returns | trusting a builder's own gate claim | `docs/retro/ledger.md` working rule 6 | none | policy only | |
+
+## 3. Trust check and trust paths
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| Guarded paths (the profile, the installed kit, Knowledge targets, agent files, `.gitattributes`, `.gitmodules`) always take the last Tiers row; `--check` fails a guarded path listed in a higher tier | an agent loosening the rules it runs under | `kit/scripts/tiers.py:GUARDED`, `guarded_globs` | G3 13b | tested | the skills-folder list is kept by hand (`kit/scripts/tiers.py:104`) |
+| Paths are compared NFKC and case-folded, as APFS and NTFS open them | a guarded file renamed to a lookalike spelling | `kit/scripts/tiers.py:hit` | G3 13b (folding filesystem names) | tested | |
+| The profile and Tiers table are read at the base, never the working tree | a branch relabelling itself by editing the table | `kit/scripts/tiers.py:profile_at` | G3 13b (branch rewrites the table), G3 13e B2 | tested | |
+| Orchestrator trust check: the base's `tiers.py` guarded globs plus `GUARD_EXTRA` (the orchestrator, `requirements.md`, `tasks.md`, gate scripts, `mvnw`, `.mvn/`), run in an isolated child; a hit is a tripwire and no PR | a worker diff that edits a trust-layer file | `orchestrator/task.py:TaskRun.trust_check`, `guarded`, `GUARD_EXTRA` | G6 o4 (trust, orchwrite, reqwrite, taskswrite, rename), G6 o7 (trust halt before the gates) | tested | the orchestrator keeps its own list beside `tiers.py` (design.md step 4); a task that edits its own spec always escalates (`orchestrator/task.py:38`) |
+| Every kit script (tiers, sort_diff, ready) runs from the base worktree as an isolated child | a PR shipping a patched verdict script | `orchestrator/task.py:TaskRun.kit` | G6 o5 (reviewer reads the standards from the base worktree) | tested | |
+| Preconditions: the spec at the tip has `Status: In progress`, no open DECISION, and `spec_lint.py` passes for it | running an unapproved spec | `orchestrator/specter_run.py:preconditions` | G6 o2 | tested | own Status and task-line parsing (`orchestrator/specter_run.py:22`) |
+| Prompts are built only from the spec and role briefs at the base and the orchestrator's templates; issue bodies and PR comments never reach a prompt | prompt injection through tracker text | `orchestrator/task.py:TaskRun.dispatch` | not traced | enforced | |
+| The run configuration lives under `~/.specter-run/`, outside every repository | a PR changing the limits it runs under | `orchestrator/specter_run.py:STATE` | not traced | enforced | |
+
+## 4. Merge gate: `ready.py` and `provenance.py`
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| The `### Gates` block must match the base's Gates table row for row, every row `pass`, commit equal to the head and not dirty; a PR that changes the table goes to a human | a PR that edits or skips gates and claims green | `kit/scripts/ready.py:check_gates` | G3 11b (a PR that edits the table) | tested | equal commands do not mean equal scripts (`kit/scripts/ready.py:353`) |
+| Review block: two model ids, `rules:` a prefix of the base, `rounds:` at most 2, one verdict table; an open blocker is not ready; a verdict row hidden outside the table is not ready | merging past an open blocker or a forged table | `kit/scripts/ready.py:check_review` | G3 11c (incl. #211 rows outside the table), G3 13e A6 | tested | rounds are declared, not counted (`kit/scripts/ready.py:238`); some table shapes are missed (`kit/scripts/ready.py:221`) |
+| A shared model family is a warning, and reports Human `none` as `spot` | one model family marking its own homework as trivial | `kit/scripts/ready.py:family` | G3 11c, G3 13c2 | tested | fixed vendor lists (`kit/scripts/ready.py:135`); the factory is Claude only (#252) |
+| A reviewer below the label's tier is a warning in `ready.py` | an under-tier review passing | `kit/scripts/ready.py:check_review` | G3 11e | tested | warning only (`kit/scripts/ready.py:235`); the orchestrator halts instead (layer 11) |
+| Verification lines need a REQ defined at the head and a path that is a regular file there (no `..`, absolute path or symlink) | citing evidence that does not exist | `kit/scripts/ready.py:check_verification` | G3 11d | tested | `req_id_pattern` comes from the working tree (`kit/scripts/ready.py:329`) |
+| PR text is parsed, never run; HTML comments and fenced code count for nothing | a PR body executing code or hiding rows | `kit/scripts/ready.py:visible` | G3 11b (a gate-looking command stays inert), G3 11e (commented and fenced Gates blocks), G3 ready.sh (#232 fences) | tested | |
+| `--auto-merge` exits 0 only for `ready`, Human `none` and no warning; a `Human-Findings:` line in the PR text or a range commit bars it | an agent PR reaching auto-merge with a caveat | `kit/scripts/ready.py:main` | G3 13e B1, G3 13e t14 | tested | |
+| `provenance.py`: the gates hold at the head, and the reviewed sha is the head or every commit after it is a clean merge of the base | a fix pushed after the review, an ungated merge of the base | `kit/scripts/provenance.py:check` | G3 33 | tested | the SHAs are self-reported in the PR body (`kit/scripts/provenance.py:44`) |
+| Merge only after `provenance.py` passes, with `gh pr merge --match-head-commit <sha>` | a push between the check and the merge | `docs/retro/ledger.md` working rule 6 | none | policy only | |
+| The shipped auto-merge workflow: actions pinned by sha, same-repo head and trusted author only, no `GITHUB_TOKEN`, approve and merge bound to the checked sha, approvals dismissed on a failed re-check | a fork PR or a moved head being auto-merged | `kit/templates/github/specter-auto-merge.yml` | G3 14b (text checks) | tested | text only: no live platform run |
+
+## 5. Tiers and autonomy
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| `tiers.py --check`: unique tiers, a glob per row, Human never decreasing, last row `required`, no placeholder | a profile that grants more than it says | `kit/scripts/tiers.py:parse_tiers` | G3 13b | tested | |
+| Human `none` only on the lowest row, with every Guardrails row declared, the tier `eligible` and the base at the `merged_ref` tip; otherwise `spot` | no-human merges before the evidence is in | `kit/scripts/tiers.py:label`, `earned` | G3 13c, G3 13c2, G3 13e | tested | |
+| A `none` change over the size cap, touching a Git LFS pointer, a filtered path, or editing a test other than by adding lines is `spot` | a large or test-weakening change merging without a human | `kit/scripts/tiers.py:small` | G3 13c2 (t23, t31, t70b to t70d) | tested | whole patch held in memory (`kit/scripts/tiers.py:481`); git below 2.40 fails closed (`kit/scripts/tiers.py:506`); an added skip marker passes, the reviewer's `complexity:` is the backstop |
+| Evidence counts merged, reverted, escaped and human-caught per tier from history, prints a `demote:` line on a breach, and edits nothing | a tier keeping `none` after it starts breaking things | `kit/scripts/tiers.py:evidence` | G3 13c evidence, G3 13c demote | tested | a recently dated commit deep in history widens the window (`kit/scripts/tiers.py:613`) |
+| Guardrails rows count as declared only with a named enforcer and a past date | a placeholder row unlocking `none` | `kit/scripts/tiers.py:parse_guardrails` | G3 13c, G3 14b | tested | specter records the declaration and probes nothing |
+| Specter's own profile: `trust` tier (kit scripts, tests, AGENTS.md, steering) needs a deep reviewer and a human; no tier is `none` | a trust-layer change merging on a light review | `.specs/steering/autonomy.md` | none | policy only | branch protection on main is not set, and that row stays undeclared |
+| Human `none` stays off for factory PRs until an eval justifies it | the factory merging without a human | design.md decision 13 (O5) | none | policy only | |
+| Fix-round cap: generator, generator, planner, then escalation; one counter for gate and review failures | an agent looping on its own failure | `orchestrator/task.py:ROUNDS`, `TaskRun.to_green` | G6 o4 (red after gen, gen, planner) | tested | the kit's cap is fixed at 2 (`kit/docs/review-loop.md:49`) |
+
+## 6. Secrets
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| The platform token is minted per run by `token_cmd`: the App key read from the keychain, signed with `openssl`, the auth header passed to `curl` on stdin; no key file | a long-lived key or token on disk or on argv | `orchestrator/app-token.sh`, `orchestrator/platform_gh.py:Platform.token` | G6 o13 (app-token.sh greps) | tested | |
+| A failing `token_cmd` reports its exit code and line count, never its output | a token printed in an error | `orchestrator/platform_gh.py:Platform.token` | G6 o13 (failing, empty, two-line token command) | tested | |
+| The token stays in memory and reaches a `gh` or `git` child only through that child's env: `ENV_ALLOW`, `GH_TOKEN`, an empty `GH_CONFIG_DIR`, `GIT_TERMINAL_PROMPT=0`; re-minted after 50 minutes | the token in `os.environ`, a file, the journal, or `gh` falling back to the operator's login | `orchestrator/platform_gh.py:Platform._env` | G6 o13 (token only in gh's env, not under `~/.specter-run`) | tested | |
+| A runner whose `env_pass` names `GH_TOKEN`, `GITHUB_TOKEN` or their enterprise forms is refused | the platform token entering a box | `orchestrator/platform_gh.py:TOKEN_VARS`, `parse` | G6 o13 (env_pass refused) | tested | |
+| The box's model token comes from the keychain into the shell and is passed as `-e NAME`, never its value | the box token on argv, in the config or the journal | `orchestrator/specter_run.py:BOX_TOKEN` | G6 o6 (token value in the journal), sweep | tested | the token lives in the box's env, and egress is open (#131) |
+| Child envs are built from an allow-list, never `os.environ` or a copy; a subprocess call with no `env=` needs a reason | a secret inherited by every child | `orchestrator/srclint.py` rule 2 | G6 lint | tested | |
+| Pushed-diff tripwire: every pushed commit's patch (`--text --no-ext-diff --no-textconv`) is scanned for the box token, the platform token, any `env_pass` value, token and private-key shapes and `$HOME`; a hit pushes nothing | a secret leaving in the pushed history, even one a later round removed | `orchestrator/task.py:TaskRun.tripwire`, `orchestrator/scan.py:leak` | guard o14, G6 o14 (each leak, undo case) | tested | exact values and a few shapes, so an encoded or split secret passes (`orchestrator/scan.py:56`) |
+| Token shapes in posted text read withheld | a token in a PR, issue or comment body | `orchestrator/scan.py:SECRET`, `pr_text` | G6 o15 (advisory with a token shape) | tested | a few well-known shapes, no entropy check (`orchestrator/scan.py:9`) |
+| Closing secret sweep: no fake secret in any child argv, run stdout, stderr or journal; the recorder is proved on a planted value first | a secret leaking through a path no case looked at | `orchestrator/selftest.sh` (sweep), `orchestrator/fakes/rec` | G6 sweep | tested | G6 has no real box to sweep (`docs/retro/lessons.md`) |
+
+## 7. Platform
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| The App's token lists exactly one installation repository, the factory sandbox | the bot writing to any other repository | platform (App installation) | live | enforced | |
+| The bot cannot push to `main`, merge (before or after approval), use the merges API or write `main` through the Contents API | the bot landing code | platform (ruleset O9, admin-only bypass) | live | enforced | |
+| The bot cannot push a branch outside `orch/**` | the bot writing anywhere but its own branches | platform (branch ruleset) | live | enforced | |
+| The bot cannot push a tag | a forged release | platform (tag ruleset O10) | live | enforced | |
+| The bot cannot approve its own PR or change repository settings | self-approval, loosening the rules | platform (App permissions) | live | enforced | the bot can approve a PR another login opened (live, recorded); outside the sandbox the review rule needs "require approval of the most recent reviewable push" |
+| Actions are disabled on the sandbox | an `orch/*` PR carrying a workflow that runs with a repository token | platform (repository setting) | live (recorded enabled, then disabled by hand) | enforced | no script re-checks it between live runs |
+| The orchestrator pushes one `refs/heads/orch/...` refspec: no force, no tags, hooks off, from its own bare clone to the explicit URL | `refs/replace/` or tag pushes, which the platform accepts | `orchestrator/platform_gh.py:Platform.push` | G6 o14 (git argv: token, force, tags) | tested | `refs/replace/` is a code-only control (live: accepted) |
+| `api()` pins `repos/<repo>/` and opens only GET, POST and PATCH on issue lists, issue comments and the label list, GET alone on item events; no DELETE, PUT or PATCH of an issue | a method or route held in a variable escaping the source grep | `orchestrator/platform_gh.py:Platform.api` | guard o16a, G6 o16 a, G6 o17 k | tested | |
+| Source grep: no approve, merge, close, branch delete or `specter:escalated` removal in `orchestrator/`, in string or list form; each form is proved on a scratch file first | a platform call that merges or releases | `orchestrator/selftest.sh` (o13 `RE`) | G6 o13 | tested | |
+| Writes are the default and check the STOP file and the `specter:stop` label first, journaled before and after; only named read helpers pass `write=False` | an unguarded or unjournaled write | `orchestrator/platform_gh.py:Platform._go`; `orchestrator/srclint.py` rule 3 | guard o13, G6 lint | tested | |
+| Every `gh` call names `--repo` and runs from an empty directory | a checkout's config picking the target repository | `orchestrator/platform_gh.py:Platform.gh` | G6 o13 (gh records) | tested | |
+| Find, then create: list endpoints (never search), keyed on the bot author and the marker; no write is retried in a run | a duplicate PR, issue or comment | `orchestrator/platform_gh.py:Platform._find`, `_list` | G6 o14 (rerun), G6 o16 b, c | tested | |
+| The local remote must be absent or marked as specter's, never a sandbox remote, and no `insteadOf` rewrite may exist | a push landing in someone else's repository | `orchestrator/task.py:TaskRun.check_remote` | G6 o5 (coll, ins, pushu, urlc, urlf) | tested | any rewrite halts (`orchestrator/task.py:768`) |
+| Platform mode requires `runtime: container`, a sandbox at the remote's `main` tip, and the three `specter:` labels | host-mode agents near the platform, a stale base | `orchestrator/platform_gh.py:start`, `missing_labels`; `orchestrator/task.py` | G6 o13 (host runtime), G6 o14 (base behind), G6 o15 (missing label) | tested | PR base and remote tip are both `main` (`orchestrator/task.py:811`) |
+| The live check itself runs offline against a fake `gh` and a bare repo | the live script silently passing a non-refusal | `tests/live_limits.sh` | G6 o12 | tested | |
+
+## 8. Posted text
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| Every posted body goes through `pr_text`: a line `scan_text.py` flags (no allow-list), a token shape or a hidden link-reference line reads `(agent-directed text withheld)`; control and invisible characters read `?` | agent text instructing the bots and humans that read a PR | `orchestrator/scan.py:pr_text`, `kit/scripts/scan_text.py` | G6 o5 (inj), G6 o15 (flagged advisory), G3 29 | tested | a tripwire, not a classifier (`kit/scripts/scan_text.py:16`) |
+| The marker is appended after the screen and built from the feature, task, run id and sha only | a forged marker, or the screen eating the marker | `orchestrator/platform_gh.py:Platform._body` | G6 o14 (body marker) | tested | |
+| `$HOME` reads `~` in every posted body | the operator's machine named in public | `orchestrator/scan.py:tilde` | G6 o14, G6 o15 | tested | |
+| Bodies are cut under 65,000 characters, at a line end | a rejected post, a half line | `orchestrator/platform_gh.py:Platform._body` | G6 o15 (over-long body), G6 o16 g | tested | |
+| The plan issue's body is never edited; only the bot's marked comment is | the bot rewriting the maintainer's plan | `orchestrator/platform_gh.py:Platform.api` | G6 o15 (no call edits the plan issue) | tested | |
+| Escalation text: agent and gate text fenced, control characters stripped, capped; the Paths section stays local | terminal escapes or local paths reaching the issue | `orchestrator/escalation.py:clean`, `post_text` | G6 o4 (control character, fence line), G6 o17 f (no Paths) | tested | |
+| Reviewer inputs: each flagged line of the builder's report is masked; past 5 the whole report is withheld | the builder steering the reviewer | `orchestrator/task.py:TaskRun.screened` | G6 o11 (masked, withheld) | tested | an instruction no phrase matches still reaches the reviewer |
+| A scanner that does not load withholds the report and escalates | a broken scanner passing everything | `orchestrator/task.py:NOSCAN` | not traced | enforced | |
+| Advisories become one follow-up issue, linked by a PR comment, so the PR body `ready.py` checked never changes | a body edit after the readiness check | `orchestrator/task.py:TaskRun.follow_up` | G6 o15 | tested | |
+| The orchestrator reads back only labels and its own marked comments, by bot author | another login's comment steering the run | `orchestrator/platform_gh.py:Platform._find`; `orchestrator/resume.py:Resume.ours` | G6 o16 b | tested | |
+
+## 9. Resume and human release
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| Before any dispatch the task is reconciled against the Slice 2 table, rows 1 to 15, and a last row that escalates anything else with no write | a rerun redoing or duplicating work | `orchestrator/resume.py:Resume.decide` | G6 o17 a to q | tested | |
+| A close or branch delete clears a task only when the newest such event is by a login in `platform.maintainers` that is not the bot; a missing actor escalates | the bot or a stranger releasing an escalated task | `orchestrator/resume.py:Resume.human`, `closed_gone` | guard o17 e (three markers) | tested | |
+| Every page of an item's events is read, and the newest event wins | an old event on page one deciding | `orchestrator/platform_gh.py:Platform.events` | guard o17 e | tested | |
+| A removed `specter:escalated` label clears a run only when a maintainer removed it from that run's own item | an earlier run's cleared item releasing a later one | `orchestrator/resume.py:Resume.quiet_rows` | G6 o17 g, l | tested | |
+| An escalated item, open or closed, holds the task; no code removes the label | an agent retrying past the cap | `orchestrator/resume.py:Resume.escalation_row`; o13 source grep | G6 o17 h, G6 o13 | tested | |
+| A recorded PID counts as alive only with the same start time | a reused PID reading as a live run | `orchestrator/resume.py:proc_start` | G6 o17 d | tested | |
+| A run stopped before its push escalates and is never resumed | a half-done run continuing on unknown state | `orchestrator/resume.py:Resume.quiet_rows` | G6 o17 d | tested | `orchestrator/resume.py:177` |
+| A ticked prerequisite counts only once its `orch/` PR is merged | a task running on a base that lacks its prerequisite | `orchestrator/resume.py:unmerged` | G6 o17 j | tested | |
+| A refused push's local branch is reused, but never forced over a branch the remote holds | overwriting a remote branch | `orchestrator/task.py:TaskRun.push_platform` | guard o17 q | tested | |
+| STOP (the file or the `specter:stop` label) is checked before every dispatch and platform write, wins, and exits 3; a broad `except` re-raises it | a stop swallowed into an escalation | `orchestrator/specter_run.py:stop_requested`, `Platform.check`; `orchestrator/srclint.py` rule 1 | G6 o4 (STOP), G6 o16 d, e, G6 lint | tested | removing the stop label is not actor-checked (`orchestrator/platform_gh.py:229`) |
+| One invocation per task at a time | two runs racing on one task | none | none | policy only | no lock; one maintainer starts runs by hand (design.md, Slice 2 smaller choices) |
+
+## 10. Code-quality checks
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| srclint 1: a broad `except` re-raises `Halt` and `Stop` first, or says why | a STOP or an escalation swallowed (#249) | `orchestrator/srclint.py` | G6 lint | tested | |
+| srclint 2: no child env from `os.environ`; a subprocess call with no `env=` needs a reason | a token inherited by a child (#241) | `orchestrator/srclint.py` | G6 lint | tested | a name counts as a copy anywhere in the file (`orchestrator/srclint.py:61`) |
+| srclint 3: `write=False` only inside `platform_gh.py`'s read helpers | a write skipping the STOP check and journal (#241) | `orchestrator/srclint.py:READS` | G6 lint | tested | a new read helper is added by hand, in review |
+| Guard mutations: each marked protection is removed in a scratch copy and its case must go red; a case red with nothing removed fails | a test that passes with the protection gone | `kit/scripts/guards.py` | G3 34d | tested | changing a case's test alone does not select its guard (`kit/scripts/guards.py:197`); the baseline has no timeout (`kit/scripts/guards.py:112`); a marker on a continued line breaks (`kit/scripts/guards.py:82`) |
+| Hygiene ratchets: file budgets with exact pins, an 80-line function budget whose exceptions carry a `shortcut:` comment, long-line counts, the `VAR=x func` lint | files and functions growing until agents copy the mess | `kit/scripts/hygiene.py` | G3 34 | tested | five functions over budget (`kit/scripts/ready.py:145`, `:295`, `kit/scripts/tiers.py:572`, `kit/scripts/spec_lint.py:633`, `kit/scripts/install.py:384`; #191, #203) |
+| Every `Halt(1)` names a kind that `escalation.py` maps to a category and action | an escalation with no next step | `orchestrator/escalation.py:KINDS` | G6 o9 | tested | |
+| Seeded property tests | edge cases the example cases miss | `tests/prop.py` | G6 o12, G3 35 | tested | |
+| `spec_lint.py`: tasks, decisions, review rounds, the autonomy profile, citations | specs drifting from the code they cite | `kit/scripts/spec_lint.py` | G3 13, G3 13a, G3 citations.sh | tested | git below 2.31 ignores `GIT_CONFIG_COUNT` (`kit/scripts/spec_lint.py:84`) |
+| Spec-sync pre-commit hook in installed projects | code committed without its spec change | `kit/hooks/pre-commit`, `kit/scripts/spec_sync_check.py` | not traced | enforced | local hook, `--no-verify` skips it |
+
+## 11. Review process
+
+| Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
+|---|---|---|---|---|---|
+| The reviewer model id must differ from the builder's; it runs in a fresh process, in a detached worktree of the head, with the rules read at the base | a builder reviewing its own work | `orchestrator/specter_run.py:load_config`; `orchestrator/task.py:TaskRun.review` | G6 o1 (same model refused), G6 o5 | tested | same family allowed (#252) |
+| The reviewer's tier must reach the label's tier, or the run halts before the review | a light review of a critical change | `orchestrator/task.py:TaskRun.tier` | guard o5 | tested | the tier comes from the model id's family (`orchestrator/task.py:24`) |
+| The reviewer's worktree must be clean after it exits | a reviewer quietly fixing code | `orchestrator/task.py:TaskRun.review` | G6 o5 (redit, pyc) | tested | |
+| A blocker with an empty cell escalates as an incomplete review; a decorated or malformed verdict row fails closed | a blocker demoted to an advisory | `orchestrator/task.py:parse_review` | G6 o5 (#209) | tested | |
+| Containment and trust-layer fixes are built on the deep tier from the first round | patching instances instead of the class | `docs/retro/ledger.md` working rule 3 | none | policy only | |
+| A fresh deep review at the head, the gates re-run, and provenance before any merge; a fix wave gets its own review | merging a head nobody reviewed | `docs/retro/ledger.md` working rule 6 | `provenance.py` checks the claim (layer 4) | policy only | |
+| Builder security checklist (#136), nine items, in every builder brief | the secret, credential, actor, refusal and catch-all traps reviews kept finding | issue #136 | items 1, 2, 3, 5, 7, 8 have scripted checks (layers 6, 7, 10) | policy only | items 4 (actor checks), 6 (refusal by reason text) and 9 (catch-all row) are not scriptable (`docs/retro/lessons.md`) |
+| Every review finding gets a lessons row and the strongest check that fits: script, then checklist line, then the row | a lesson living only in a chat | `docs/retro/lessons.md` | none | policy only | |
+| Sprints end in a retro; working rules come from it, and a rule that repeats becomes a check | the same pain recurring | `docs/retro/ledger.md` | none | policy only | |
+
+## Known gaps
+
+These are open on purpose. Each has a `shortcut:` comment or an issue that names when it gets fixed.
+
+| Gap | Where it is recorded | Upgrade trigger |
+|---|---|---|
+| The box has open egress: it can reach the internet and the host's loopback services | `orchestrator/specter_run.py:160`, `orchestrator/README.md`, #131 | before any repository beyond the sandbox (R3 entry) |
+| The box Maven cache is shared and writable across runs | `orchestrator/README.md`, #132 | re-seed per run when it matters; the gates' cache is never exposed |
+| One model family: the factory is Claude only, so `ready.py` warns on every factory PR and Human `none` stays off for them | design.md decision 13, `kit/scripts/ready.py:135`, #252 | a second vendor or an eval that justifies a rule change |
+| #256 | named by the maintainer as an open gap; its scope is not recorded in the repository | not traced |
+| Removing `specter:stop` is not actor-checked | `orchestrator/platform_gh.py:229` | when a scheduled run exists (O6) |
+| No lock between two invocations on one task | design.md, Slice 2 smaller choices | when a scheduled run exists (O6) |
+| A run stopped before its push escalates instead of resuming | `orchestrator/resume.py:177` | R2 shows more than one interrupted run per 10 tasks |
+| The bot can approve a PR another login opened; only O9 keeps that harmless on the sandbox | `docs/evals/2026-12-01-factory-limits.md` | outside the sandbox: "require approval of the most recent reviewable push" and/or code owners without the bot |
+| `refs/replace/` pushes are accepted by the platform; only the orchestrator's single refspec stops them | design.md O10 | none named |
+| The secret scan matches exact values and a few token shapes; an encoded or split secret passes | `orchestrator/scan.py:9`, `orchestrator/scan.py:56` | a real secret scanner before R3 |
+| `scan_text.py` is a tripwire: synonyms, homoglyphs and split text pass | `kit/scripts/scan_text.py:16` | extend the phrase list when a new phrasing shows up; the container is the boundary |
+| `provenance.py` trusts the SHAs the PR body reports | `kit/scripts/provenance.py:44` | slice 2 takes the reviewed sha from a platform review's `commit_id` |
+| `ready.py`: equal Gates commands do not mean equal scripts, `req_id_pattern` comes from the working tree, an under-tier reviewer is only a warning, rounds are declared | `kit/scripts/ready.py:353`, `:329`, `:235`, `:238` | as each comment says |
+| `gates.py` has no timeout and does not compare untracked file content | `kit/scripts/gates.py:118`, `:64` | when a gate can hang or edits untracked files |
+| Host-mode containment is detection only: a same-uid adversary, `setsid`, build tools behind a guarded script | `orchestrator/task.py:317`, `orchestrator/specter_run.py:203`, `orchestrator/gatebox.py:75` | the container runtime, which platform mode already requires |
+| Headless agents in host mode load the operator's user-scope agent instructions and settings | `orchestrator/README.md` (headless CLI notes) | the container runtime's clean `HOME` removes it |
+| The gate container's disk use is checked after the run | `orchestrator/gatebox.py:24` | none named |
+| The `--docker` gate image is not pinned by digest | `tests/gates.sh:31` | when CI uses it |
+| Specter's own `main` has no branch protection and no CI; the pre-push hook is local and skippable | `.specs/steering/autonomy.md` Guardrails | a maintainer decision; the Guardrails row stays undeclared until then |
+| G6 has no real box, so the secret sweep cannot cover what a box sees | `docs/retro/lessons.md` | builder checklist item 1 covers it meanwhile |
+| Actions being off on the sandbox is checked only by the hand-run live check | `docs/evals/2026-12-01-factory-limits.md` | the next live run |

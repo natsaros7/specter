@@ -182,7 +182,7 @@ path first and `--uninstall` removes what it wrote.
 profile, upgrade and uninstall, and short answers (model choice, cost, silencing the hook). The method is in
 [`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), the stages from triage to merge in
 [`kit/docs/pipeline.md`](kit/docs/pipeline.md), scheduled spec health in [`kit/docs/chores.md`](kit/docs/chores.md), running several agents at once in
-[`kit/playbooks/parallel.md`](kit/playbooks/parallel.md),
+[`kit/playbooks/parallel.md`](kit/playbooks/parallel.md), every check and guardrail in [`docs/guardrails.md`](docs/guardrails.md),
 diagrams and the deck in [`docs/overview/`](docs/overview/README.md), dated research in
 [`docs/research/`](docs/research/README.md), changes in [`CHANGELOG.md`](CHANGELOG.md).
 
