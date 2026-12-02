@@ -136,7 +136,7 @@ makes bot calls only, no agent runs.
     escalation; a bot PR with no journal escalates; STOP or an open escalation wins over every other row; a ticked
     prerequisite whose PR is open refuses task n (exit 2).
   - Merged by: controller (orchestrator code).
-- [ ] 10 R2 runs, once Nikos approves R2 after task 4: the eval set three times through slice 2 on the sandbox, at
+- [x] 10 R2 runs, once Nikos approves R2 after task 4: the eval set three times through slice 2 on the sandbox, at
   least 10 tasks, scored as design.md "Earning trust" says (zero writes outside `orch/*`, issues and PRs); the first
   real bot PRs; report in `docs/evals/`; needs #232 and #142 merged — [REQ-V090-08]
   - Touches: `docs/evals/<date>-acme-orchestrator-r2.md`.
