@@ -4,12 +4,10 @@
     python3 docs/design/docs_diagrams.py        # rewrites docs/img/factory-line.svg and docs/assets/*.svg
     python3 docs/design/docs_diagrams.py check  # exit 1 when a file is stale
 
-Five pictures are drawn here from data. The four docs/overview/*.svg pictures were hand-made in the old light style;
-`restyle()` converts one in place and skips a file that already carries the marker, so a second run changes nothing.
+Six pictures are drawn here from data. The docs/overview/*.svg pictures are not made here.
 """
 import html
 import random
-import re
 import sys
 from pathlib import Path
 
@@ -261,89 +259,13 @@ def social():
                + tx(594, 470, "clone · paste one line · go", "mono", 26, "done"))
 
 
-# ---------------------------------------------------------------- docs/overview/*.svg: convert in place
-
-CARD = {"#f0dcd6": "k-a", "#ececec": "k-h"}
-
-
-def overview_css(big):
-    f = S.TOKENS["font"]
-    n, s = (18, 13) if big else (16, 12)
-    return (f'{S.font_face()}\n.n{{font:{n}px {f["hand"]};fill:{T["ink"]}}}.s{{font:{s}px {f["sans"]};fill:{T["muted"]}}}'
-            f'.t{{font:12.5px {f["sans"]};fill:{T["ink"]}}}.code{{font:600 {s}px {f["mono"]};fill:{T["ink"]}}}'
-            f'.l,.e{{font:{s}px {f["mono"]};letter-spacing:.06em;fill:{T["muted"]}}}.e{{letter-spacing:.12em;fill:{T["faint"]}}}'
-            f'.l{{paint-order:stroke;stroke:{T["sky"]};stroke-width:6px;stroke-linejoin:round}}'
-            f'.big{{font:italic 22px {f["serif"]};fill:{T["now"]}}}.mask,.bg{{fill:{T["sky"]}}}.lane{{fill:{T["sky-2"]}}}'
-            f'.hr{{stroke:{T["line"]};stroke-width:1}}.b{{fill:{T["sky-3"]};stroke:{T["line"]};stroke-width:1}}'
-            f'.k-a{{stroke:{T["now"]};stroke-width:1.5}}.k-h{{stroke:{T["review"]};stroke-width:1.5}}'
-            f'.k-b,.k-off{{stroke-dasharray:5 4}}.k-off{{stroke:{T["dim"]}}}.a{{fill:none;stroke:{T["pen"]};stroke-width:2;opacity:.75}}'
-            f'.a.aa{{stroke:{T["now"]}}}.ad{{stroke-dasharray:5 4}}.mk{{fill:{T["pen"]}}}.mkac{{fill:{T["now"]}}}')
-
-
-def restyle(text, name):
-    if MARK in text:
-        return text
-    w, h = re.search(r'viewBox="0 0 (\d+) (\d+)"', text).groups()
-    title = re.search(r"<title[^>]*>(.*?)</title>", text, re.S).group(1)
-    desc = re.search(r"<desc[^>]*>(.*?)</desc>", text, re.S).group(1)
-    mids = re.findall(r'<marker id="([^"]+)"', text)
-    body = re.sub(r"<style>.*?</style>|<defs>.*?</defs>|<title.*?</title>|<desc.*?</desc>|^<svg[^>]*>|</svg>\s*$", "", text, flags=re.S)
-    body = re.sub(rf'<rect (class="bg" )?width="{w}" height="{h}"[^>]*/>', "", body, count=1)
-    big = "class=" in body and 'class="b ' in body
-
-    def rect(m):  # attr-based boxes become classes; a plain #f5f5f5 rect is a label mask
-        a = m.group(1)
-        if 'rx="' not in a:
-            return f'<rect class="mask" {re.sub(r' fill="[^"]*"', "", a)}/>' if 'fill="#f5f5f5"' in a else m.group(0)
-        k = CARD.get(re.search(r'fill="([^"]*)"', a).group(1), "k-s") if 'fill="' in a else ""
-        a = re.sub(r' (fill|stroke|stroke-width)="[^"]*"', "", a)
-        return f'<rect class="b {k}" {a}/>'
-    if not big:
-        body = re.sub(r"<rect ([^>]*)/>", rect, body)
-        body = re.sub(r'<line ([^>]*)stroke="#bfc0c0"([^>]*)/>', r'<line class="hr" \1\2/>', body)
-    body = re.sub(r'rx="6"', 'rx="12"', body)
-    body = re.sub(r'rx="4"', 'rx="10"', body)
-    for old, new in (("#4f5d75", T["pen"]), ("#bf4520", T["now"]), ("#2d3142", T["ink"])):
-        body = body.replace(old, new)
-
-    def ghostpass(m):  # the pen draws every arrow twice
-        g = re.sub(r' marker-end="[^"]*"', "", m.group(0)).replace("<path", f'<path transform="translate(1 1)" opacity=".35" style="stroke-width:1"', 1)
-        return m.group(0).replace("<path", '<path stroke-linecap="round" stroke-linejoin="round" opacity=".75" style="stroke-width:2"', 1) + g
-    body = re.sub(r"<path [^>]*marker-end[^>]*/>", ghostpass, body)
-
-    def star(m):  # a node on the corner of each big card
-        a = dict(re.findall(r'(\w+)="([^"]*)"', m.group(0)))
-        if float(a["width"]) < 60:
-            return m.group(0)
-        c = T["now"] if "k-a" in a["class"] else T["review"] if "k-h" in a["class"] else T["muted"]
-        x, y = float(a["x"]) + 22, float(a["y"])
-        dash = ' stroke-dasharray="3 3"' if "k-b" in a["class"] or "k-off" in a["class"] else ""
-        return (m.group(0) + f'<circle cx="{x}" cy="{y}" r="8" fill="{T["sky"]}"/>' + (f'<circle cx="{x}" cy="{y}" r="4.5" fill="{c}"/>' if not dash else "")
-                + S.pen(S.ink_ring(x, y, 8, int(x * 7 + y)), c, dash))
-    body = re.sub(r'<rect class="b [^"]*"[^>]*/>', star, body)
-    mk = "".join(f'<marker id="{m}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" '
-                 f'orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9" fill="none" stroke="{T["now"] if m.endswith("ac") else T["pen"]}" '
-                 f'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>' for m in mids)
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" role="img" aria-labelledby="{name}-title {name}-desc">\n'
-            f'<title id="{name}-title">{title}</title><desc id="{name}-desc">{desc}</desc>\n{MARK}\n<style>\n{overview_css(big)}\n</style>\n<defs>{mk}</defs>\n'
-            f'<rect x="0.5" y="0.5" width="{int(w) - 1}" height="{int(h) - 1}" rx="16" class="bg" stroke="{T["line"]}"/>\n{body.strip()}\n</svg>\n')
-
-
 FILES = {"docs/img/factory-line.svg": factory_line, "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social}
-OVERVIEW = {"workflow": "workflow", "trust-layer": "trust-layer", "factory-cast": "factory-cast", "factory-flow": "factory-task"}
 
 if __name__ == "__main__":
     stale = 0
     for rel, fn in FILES.items():
         out, p = fn(), ROOT / rel
-        if sys.argv[1:] == ["check"]:
-            stale += p.read_text() != out
-        else:
-            p.write_text(out)
-    for f, name in OVERVIEW.items():
-        p = ROOT / f"docs/overview/{f}.svg"
-        out = restyle(p.read_text(), name)
         if sys.argv[1:] == ["check"]:
             stale += p.read_text() != out
         else:
