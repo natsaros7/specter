@@ -32,6 +32,8 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__: the kit folder is a trust path, so a .pyc there trips the trust check
+
 
 def evidence(output):
     """The line a passing gate is quoted by: the last one with a letter or digit once a leading `[INFO]`-style tag is dropped
