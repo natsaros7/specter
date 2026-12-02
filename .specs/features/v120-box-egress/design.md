@@ -6,7 +6,8 @@ deep tier, plus a `/claude-security` pass on the diffs of tasks 2 and 3.
 ## Recommendation in short
 
 Put each run's boxes on a per-run Docker `--internal` network whose only exit is a small CONNECT-only relay container,
-attached to that network and to the default bridge. The relay allows `api.anthropic.com` on port 443 and nothing else, and logs
+attached to that network and to the default bridge. The network's bridge gets no host-side address, so a box cannot
+reach the VM's own services either. The relay allows `api.anthropic.com` on port 443 and nothing else, and logs
 every decision to the run's reports. Boxes get `HTTPS_PROXY` pointing at it. They have no route and no DNS of their own,
 so a process that ignores the variable reaches nothing. TLS passes through as an opaque tunnel. The gate container stays
 `--network none`. If the relay is down, nothing is dispatched.
@@ -16,18 +17,18 @@ so a process that ignores the variable reaches nothing. TLS passes through as an
 | Where | What |
 |---|---|
 | `orchestrator/container/egress_relay.py` (new) | The relay: Python stdlib, one file, mounted read-only into its container and run with `python3 -I`. CONNECT-only allowlist, JSON-lines log. [REQ-V120-01] [REQ-V120-03] [REQ-V120-05] |
-| `orchestrator/egress.py` (new) | Host side, in the style of `gatebox.py`: the network and relay argv, `start`, `check`, `drain` (log to journal), `stop`. [REQ-V120-04] [REQ-V120-05] |
-| `orchestrator/specter_run.py#box_cmd` | `--network <run net>`, `-e HTTPS_PROXY=… -e HTTP_PROXY=… -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` in place of `--network bridge`; the `shortcut:` goes. [REQ-V120-01] |
-| `orchestrator/specter_run.py#load_config` | `egress_allow` (default `["api.anthropic.com"]`), validated. [REQ-V120-02] |
-| `orchestrator/task.py#run_task` | Start the relay after `resume` and before `claim`; stop it in a `finally`. [REQ-V120-04] |
-| `orchestrator/dispatch.py#Dispatch` | `check` before each dispatch; `drain` after it; the box dict gains `network` and `proxy`. [REQ-V120-04] [REQ-V120-05] |
+| `orchestrator/egress.py` (new) | Host side, in the style of `gatebox.py`: `allow(raw)` (the `egress_allow` validator), the network and relay argv, `start`, `check`, `drain` (log to journal), `stop`. The relay file is always `Path(__file__).parent / "container" / "egress_relay.py"`, the Foreman's own copy, never one from a sandbox or worktree. [REQ-V120-02] [REQ-V120-04] [REQ-V120-05] |
+| `orchestrator/specter_run.py#box_cmd` | `--network box["network"]`, `-e HTTPS_PROXY=http://<box["proxy"]>:3128 -e HTTP_PROXY=… -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` in place of `--network bridge`. Both keys are required (`KeyError`, no default). The `shortcut:` goes. [REQ-V120-01] |
+| `orchestrator/specter_run.py#load_config` | One call to `egress.allow(raw)` (default `["api.anthropic.com"]`), and the key in `warn_unknown`'s list. `specter_run.py` is pinned at 446 lines in `.specs/spec-kit.json`, so the logic lives in `egress.py`. [REQ-V120-02] |
+| `orchestrator/task.py#run_task` | For the container runtime, `start` the relay right after `TaskRun(...)`, inside the `try` and before the `if plat:` block (resume posts nothing, so this is still before any platform write). `stop` in a `finally`. [REQ-V120-04] |
+| `orchestrator/dispatch.py#Dispatch` | `check` before each dispatch; `drain` in a `finally` around `run_role`; the box dict gains `network` and `proxy`. [REQ-V120-04] [REQ-V120-05] |
 | `orchestrator/tests/sections/egress.sh` (new), `container.sh`, `lib.sh` | The relay in process; the wiring through the fake docker. [REQ-V120-01] to [REQ-V120-06] |
 | `tests/live/egress/probe.sh` (new) | The hand-run probe. [REQ-V120-07] |
 
 ```mermaid
 flowchart LR
   subgraph VM["Colima VM (dockerd)"]
-    subgraph NET["specter-RUN-net (--internal: no gateway, no external DNS)"]
+    subgraph NET["specter-RUN-net (--internal, inhibit_ipv4: no gateway address, no external DNS)"]
       BOX["agent box<br/>HTTPS_PROXY=http://specter-RUN-egress:3128"]
       RELAY["specter-RUN-egress<br/>egress_relay.py"]
     end
@@ -42,14 +43,17 @@ flowchart LR
 
 ### The relay
 
-- Listens on all interfaces, port 3128. It reads one request head of at most 8 KiB within 10 s; anything else gets `400`. A method
+- Listens on all interfaces, port 3128. It reads one request head of at most 8 KiB within 10 s and decodes it as strict
+  ASCII; anything else gets `400`. A method
   other than CONNECT gets `405`. A refused host or port gets `403`. A resolve or connect failure (10 s connect timeout) gets
   `502`. More than 32 open tunnels gets `503`. Every reply closes the connection except a `200`.
 - Host check: lowercase, strip one trailing dot, require a DNS name (labels of 1 to 63 `[a-z0-9-]`, not starting or ending
   in `-`, at most 253 characters, at least two labels, an alphabetic last label). The check is exact equality with an
-  allowlist entry, so an IP literal fails the name rule. Then `getaddrinfo(host, 443)`, and a connect to the first address
-  for which `ipaddress.ip_address(a).is_global` holds. If no address is global, the request is refused with
-  `non-global address`. This keeps a poisoned or rebinding answer from turning the relay into a path to the VM gateway or
+  allowlist entry, so an IP literal fails the name rule. The port must equal the string `443` (so `0443` and `+443` fail).
+  From here on only the normalised name is used: it is what gets resolved, logged and connected, always to the constant
+  443, never to the port text from the request. Then `getaddrinfo(name, 443)`, and a connect to each address in order for
+  which `ipaddress.ip_address(a).is_global` holds, until one succeeds. If no address is global, the request is refused with
+  `non-global address`; if every global address fails, `502`. This keeps a poisoned or rebinding answer from turning the relay into a path to the VM gateway or
   to the Mac.
 - Tunnel: after `HTTP/1.1 200 Connection established`, two threads copy bytes until either side closes, or until 900 s
   pass with no byte in either direction (streamed API responses send ping events, so a live call should never idle that
@@ -57,17 +61,20 @@ flowchart LR
   termination and no CA.
 - Log: one JSON line per decision, `{"ts", "verdict", "host", "port", "reason"}`, where `host` is the validated name or
   `(invalid)`. A `ready` line follows the bind. The relay runs as the host uid with `--read-only`, `--cap-drop ALL`,
-  `no-new-privileges`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 64`. Its only mounts are its own file (read-only) and
+  `no-new-privileges`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 128` (32 tunnels at two threads each, plus the
+  listener, fit under it), and `--label specter-run=<run>`. Its only mounts are its own file (read-only) and
   `reports/egress/` (read-write). It gets no token and no environment beyond Docker's defaults.
 - Image: the configured `box_image`, which already has `python3`, so no new image is needed.
 
 ### Lifecycle and failing closed
 
-1. `egress.start(cfg, run_id, reports)` runs `docker network create --internal --label specter-run=<run> specter-<run>-net`,
-   then `docker run -d --rm --init --name specter-<run>-egress … --network specter-<run>-net …`, then
-   `docker network connect bridge specter-<run>-egress`. It then waits up to 10 s for the `ready` line. On any failure it
-   removes whatever it created and raises `Halt(1, "egress proxy did not start: …", kind="infra")`, so the task halts
-   before `claim` writes to the platform.
+1. `egress.start(cfg, run_id, reports)` runs `docker network create --internal -o com.docker.network.bridge.inhibit_ipv4=true
+   --label specter-run=<run> specter-<run>-net`, then `docker run -d --rm --init --name specter-<run>-egress
+   --label specter-run=<run> … --network specter-<run>-net …`, then `docker network connect bridge specter-<run>-egress`.
+   It then waits up to 10 s for the `ready` line. On any failure it removes whatever it created and raises
+   `Halt(1, "egress proxy did not start: …", kind="infra")`. `run_task` calls it for every container-runtime task, with or
+   without `--plan`, before the `if plat:` block, so an offline container run is fenced exactly like a platform run and a
+   failed start halts before `claim` writes to the platform.
 2. `check()` before every dispatch runs `docker container inspect --format {{.State.Running}} specter-<run>-egress` and
    expects `true`. Anything else raises `Halt(1, "egress proxy down", kind="infra")`. If the relay dies mid-dispatch, that
    dispatch fails or times out: with the relay refusing or gone, the CLI keeps retrying (about 30 CONNECTs in 45 s in the
@@ -76,8 +83,42 @@ flowchart LR
 3. `stop()` in `run_task`'s `finally` reuses `specter_run._box_kill` (kill by name, confirm gone), then
    `docker network rm specter-<run>-net`. A failure is a journal `warning`, not an escalation: a leftover relay forwards
    only to the allowlist and holds no secret.
-4. Boxes have no fallback. `box_cmd` has no branch that emits `bridge`, and there is no config key to open the network. A
-   rollback is a revert.
+4. Boxes have no fallback. `box_cmd` reads `box["network"]` and `box["proxy"]` with no default, so a box dict built
+   without the relay raises `KeyError` instead of silently omitting `--network`, which Docker would read as the open
+   default bridge. There is no config key to open the network. A rollback is a revert.
+
+A leaked relay or network (after a SIGKILLed Foreman) is cleaned up by the run id, never by pattern. The README gets
+this line: `docker rm -f specter-<run>-egress; docker network rm specter-<run>-net`, with
+`docker ps -a --filter label=specter-run` and `docker network ls --filter label=specter-run` to list them.
+
+### The network's own gateway
+
+An `--internal` network still gets a bridge in the VM with an address (the `.1` of its subnet). A box can reach that
+address, and traffic to it goes to the VM's INPUT chain, which Docker's internal-network rules (FORWARD) do not filter.
+The probe of 2026-12-02 shows it on a fresh internal network (subnet 172.22.0.0/16, gateway 172.22.0.1):
+
+```
+curl: (1) Received HTTP/0.9 when not allowed        <- port 22: the Colima VM's sshd sent its banner
+curl: (7) Failed to connect to 172.22.0.1 port 2375 after 0 ms: Connection refused
+curl: (7) Failed to connect to 172.22.0.1 port 2376 after 0 ms: Connection refused
+curl: (7) Failed to connect to 172.22.0.1 port 53 after 0 ms: Connection refused
+curl: (7) Failed to connect to 172.22.0.1 port 80 after 0 ms: Connection refused
+```
+
+So every service listening in the VM is open to a box: sshd today, and any port a container publishes there.
+
+**Hardening (chosen):** create the run network with `-o com.docker.network.bridge.inhibit_ipv4=true`. The bridge then
+has no IPv4 address, so there is nothing on the VM side for a box to reach. The box and the relay still talk over the
+bridge at layer 2, and the embedded DNS (127.0.0.11, inside each container) still resolves the relay's name. The option
+stays in the repo and in the per-run network: no VM state, and G6 pins it in the `network create` argv. The network has
+no IPv6 (no `--ipv6`), so there is no v6 gateway either.
+
+**Before task 3 is built:** one live command on the factory host shows, on engine 29.5.2, that the option is accepted on
+an `--internal` network, that `curl --noproxy '*' -m 3` from a box to the subnet's `.1` on ports 22 and 2375 now fails
+to connect, and that the box still reaches the relay's port 3128 by name. Its output goes into task 3's PR as Evidence.
+If the engine refuses the option or the gateway still answers, task 3 stops: the fallback, a VM firewall rule that drops
+INPUT from a reserved egress subnet (networks made with `--subnet` from it), puts state in the VM outside the repo, so it
+is the maintainer's call (O8). The live probe (task 4) rechecks the gateway on every run.
 
 ### How the claude CLI uses the relay
 
@@ -109,9 +150,10 @@ is ([REQ-V120-06]).
 
 ### Journal
 
-After each dispatch, `drain()` journals one `egress` event: `{dispatch, allowed: <n>, refused: [{host, reason}]}`. It holds
+After each dispatch, in a `finally` around `run_role` (so a failed or timed-out dispatch is drained too), `drain()` journals one `egress` event: `{dispatch, allowed: <n>, refused: [{host, reason}]}`. It holds
 at most 20 unique refused pairs, with `truncated: true` past that. Dispatches within a run are serial, so a log offset
-attributes lines to a dispatch. The board reads unknown events as nothing, so no board change is needed. shortcut: per-run
+attributes lines to a dispatch. The board attaches an event it has no handler for to the current step's raw events, so
+the `egress` event shows there with no board change. shortcut: per-run
 offsets attribute refusals to a dispatch only while a run dispatches one box at a time; key the log by box name when
 batches run boxes in parallel.
 
@@ -121,7 +163,7 @@ batches run boxes in parallel.
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Door | Why not |
 |---|---|---|---|---|---|
-| **Relay container on a per-run `--internal` network, box `HTTPS_PROXY` (chosen)** | A real network boundary: no route, no DNS without the relay. Hostname allowlist without tracking IPs. Lives in the repo, so a PR shows it and G6 tests it. Works on any dockerd (Colima, Docker Desktop, Linux) | One more container and network per run, about 1 s at start. A relay to maintain. Clients must honour the proxy variable (the CLI does; others simply fail) | Monitoring: the `egress` journal event per dispatch, `reports/egress/egress.jsonl` per run. Debugging: the log names every refused host and reason; `docker logs` and `docker network inspect` show live state. Rollback: revert the PR (code only, no state) | Two-way | — |
+| **Relay container on a per-run `--internal` network with no bridge address, box `HTTPS_PROXY` (chosen)** | A real network boundary: no route, no DNS without the relay, no VM address to reach. Hostname allowlist without tracking IPs. Lives in the repo, so a PR shows it and G6 tests it. Works on any dockerd (Colima, Docker Desktop, Linux) | One more container and network per run, about 1 s at start. A relay to maintain. Clients must honour the proxy variable (the CLI does; others simply fail) | Monitoring: the `egress` journal event per dispatch, `reports/egress/egress.jsonl` per run. Debugging: the log names every refused host and reason; `docker logs` and `docker network inspect` show live state. Rollback: revert the PR (code only, no state) | Two-way | — |
 | Do nothing | No work | Open egress: the token and the code can go anywhere, the Mac's loopback services are reachable, R3 is blocked by its own entry rule | Nothing to watch, nothing logged | Two-way now; one-way the day something leaks | Fails the R3 entry rule and the guardrails' known gap |
 | Same shape, tinyproxy or squid in place of the stdlib relay | Mature code with years of use. A config-only filter | A new image to pin and patch. Filter semantics in regex config (tinyproxy `Filter` with `FilterDefaultDeny`, squid `dstdomain` ACLs) that we must get right anyway. Text logs to parse. Not runnable in G6 without Docker, so the selftest could only check config text | Monitoring: proxy access log, parsed. Debugging: two config languages. Rollback: revert, plus an image to remove | Two-way | O2: the relay's whole policy is about 100 lines a reviewer reads in one sitting, and G6 drives it for real; the tools' extra features (caching, auth, HTTP inspection) are surface we would turn off |
 | iptables/nftables rules in the Colima VM (`DOCKER-USER` chain) | No proxy, no client cooperation. Catches every protocol | Rules work on IPs, and the API host's addresses can change, so the allowlist needs a refresher job. The rules live in the VM, outside the repo: lost on `colima delete`, invisible to a PR, untestable in G6. Needs root in the VM. Colima only | Monitoring: kernel counters, no hostnames. Debugging: `iptables -L` inside the VM, no per-dispatch attribution. Rollback: flush rules by hand, easy to leave half-applied | Two-way in principle; in practice a hidden, drifting host state | Not reviewable, not tested, not portable, and an IP list is the wrong unit for a hostname rule |
@@ -134,8 +176,10 @@ host where it is valid · verdict: must, before R3.
 **Reversibility and future look:** Two-way. It is code, a config key with a safe default and two per-run Docker objects,
 and a revert restores today's state. It leaves room for later steps: an allowlist per role (the reviewer may need less), a
 Maven mirror for a project that cannot run offline, and a parallel batch (a key per box name in the log). Fitness
-functions: G6 greps `box_cmd` for `bridge`, the relay section proves each refusal, and the live probe is rerun on every
-CLI or engine upgrade.
+functions: G6 o6 checks that every box argv carries `--network specter-<run>-net` and that a box dict without
+`network` raises `KeyError`. The relay section proves each refusal. Guard markers (`kit/scripts/guards.py`) on the host
+equality, the port check, the `is_global` check and the method check prove that the `egress` section bites, and markers
+on `check` and the network argument prove that o6 bites. The live probe is rerun on every CLI or engine upgrade.
 
 **What it couples:** The box now depends on the relay being up. That is the point: it fails closed. It moves no deploy
 boundary. On partial failure (the relay dies) the task halts as `infra`, the existing escalation path, and no data is
@@ -161,27 +205,36 @@ G6, red first, no network and no Docker:
   `allow={"allowed.test"}`, and an injected `connect` that records every call and links to a local echo server. For each
   of these, assert the status and that `connect` was never called:
   - `CONNECT evil.test:443` gets 403 `not allowed`;
-  - `CONNECT allowed.test:22` gets 403 `port`;
+  - `CONNECT allowed.test:22` and `CONNECT allowed.test:0443` get 403 `port`;
+  - a head holding a non-ASCII byte gets 400;
   - `CONNECT 160.79.104.10:443` and `CONNECT [::1]:443` get 403 `invalid host`;
   - `CONNECT allowed.test.evil.test:443` and `CONNECT xallowed.test:443` get 403;
   - `GET http://allowed.test/` gets 405;
   - a 9 KiB head and a head not sent within the timeout get 400;
   - the 33rd tunnel gets 503.
 
-  For `CONNECT ALLOWED.TEST.:443`, the reply is 200, and 64 KiB of random bytes go through the tunnel and come back
-  unchanged. A resolver that returns only `10.0.0.1` gets 403 `non-global address`. The log lines parse as JSON, and a host
+  For `CONNECT ALLOWED.TEST.:443`, the reply is 200, `connect` was called with `("allowed.test", 443)`, and 64 KiB of
+  random bytes go through the tunnel and come back unchanged. A resolver that returns only `10.0.0.1` gets 403
+  `non-global address`. A resolver that returns `10.0.0.1`, then a global address whose connect fails, then a second global
+  address gets a tunnel to the second global address, and `10.0.0.1` is never tried. The log lines parse as JSON, and a host
   holding `\x1b` is logged as `(invalid)`.
 - `container.sh` (o6):
   - the box prefix now carries `--network specter-<run>-net` and the three variables, and holds no `bridge`;
-  - the relay argv is pinned (its mounts, limits, no `-e` of the token);
-  - `network create --internal` comes before the relay, and `network connect bridge` after;
-  - three failure modes, through fake-docker switches: the relay never starts, it is never ready, and `inspect` says it is
-    gone before the reviewer. Each halts `infra`, the dispatch count stays unchanged, and the journal ends with the relay
+  - the offline "container green" run (`plat=None`) makes the network and the relay like a platform run would;
+  - `box_cmd` with a box dict lacking `network` (or `proxy`) raises `KeyError`;
+  - the relay argv is pinned: its mounts (the relay file from the Foreman's own `orchestrator/container/`), its limits, its
+    label, no `-e` of the token;
+  - `network create` carries `--internal`, the `inhibit_ipv4` option and the label, and comes before the relay;
+    `network connect bridge` comes after;
+  - the record parser sets apart the relay's `run -d` record and the `network` records before it checks the boxes;
+  - three failure modes, through fake-docker switch files (`$FAKE_DOCKER_LOG.egress-fail`, `.egress-noready`,
+    `.egress-down`, `.egress-refused`), since `egress.py`'s docker client gets no test environment, like the gates'
+    client: the relay never starts, it is never ready, and `inspect` says it is gone before the reviewer. Each halts `infra`, the dispatch count stays unchanged, and the journal ends with the relay
     killed and the network removed;
   - a planted refused line gives the `egress` event;
   - a symlinked log gives a `warning`.
 - `config.sh` (o1): every bad `egress_allow` form in [REQ-V120-02] exits 2 naming it.
-- o7 unedited ([REQ-V120-06]).
+- o6's gate-container assertion and the o7 section unedited ([REQ-V120-06]).
 
 Live, by hand: `tests/live/egress/probe.sh` (task 4) on the factory host, with the built box image and the token in the
 shell. It uses `egress.start` and `specter_run.box_cmd` (the probe's commands replace the runner `cmd`), so it tests the
@@ -189,7 +242,8 @@ production argv. Checks, each one dated line:
 
 - `curl -sS -o /dev/null -w '%{http_code}' https://api.anthropic.com/` returns an HTTP code (reachable);
 - `curl https://example.com/` gets the relay's 403;
-- `curl --noproxy '*' https://1.1.1.1/` and the VM gateway fail to connect;
+- `curl --noproxy '*' https://1.1.1.1/`, the VM gateway (192.168.5.2) and the run network's own gateway (its `.1`, read
+  from `docker network inspect`, ports 22 and 2375) all fail to connect;
 - `getent hosts example.com` fails;
 - `claude -p 'reply ok'` exits 0;
 - the relay log holds only `api.anthropic.com` as allowed;
@@ -216,6 +270,12 @@ start. Rollback: revert task 3's PR; task 2 alone changes no behaviour.
 | O5 | What happens on a refused host? | (a) journal it (an `egress` event per dispatch), the task goes on; (b) escalate the task on any refusal | **(a).** An agent trying `pip install` is noise that would make runs fragile. The journal and the run log give the forensics. Revisit with (b) if a refused host ever shows up in a run whose diff also looks wrong |
 | O6 | Who merges tasks 2 and 3 (trust layer: box isolation)? | (a) the controller at the orchestrator bar (gates at head, clean deep-tier review at head, Evidence checked) plus a `/claude-security` pass on the diff; (b) the maintainer | **(a)**, with the maintainer running the live probe (task 4) as the R3 entry check. Choose (b) if you want your own eyes on the relay before it carries R3 |
 | O7 | External DNS on the internal network | (a) rely on the engine (no forwarding for internal-only containers, seen on 29.5.2) and recheck in the live probe; (b) add a probe box at every run start | **(a).** (b) costs a container start per run to recheck something only an engine upgrade can change; the probe is rerun on upgrades |
+
+Added after review on 2026-12-02 (blocker B2), open only if task 3's pre-check fails:
+
+| # | Question | Options | Recommended |
+|---|---|---|---|
+| O8 | `inhibit_ipv4` refused, or the gateway still answers | (a) a VM firewall rule dropping INPUT from a reserved egress subnet (`colima ssh`, re-applied after `colima delete`), the run networks made from that subnet; (b) stop and rethink | **(a)**, written down in the README as a one-time host step with a live-probe check, because a box that can reach the VM's sshd is not fenced |
 
 ## Spec and doc impact
 
