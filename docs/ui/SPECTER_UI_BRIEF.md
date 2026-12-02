@@ -53,7 +53,7 @@ Orchestrator entities (one run = one task):
 
 Spec and kit entities (per repo):
 
-- **Feature** **exists**: `.specs/features/<kebab-name>/` (`requirements.md`, `design.md`, `tasks.md`, `done.md` = pass list);
+- **Feature** **exists**: `.specs/features/<kebab-name>/` (`requirements.md`, `design.md`, `tasks.md`, `done-<n>.md` = the pass list of task n);
   `Status:` `Proposed|In progress|Blocked|Done|Dropped` plus optional date (`spec_lint.py#STATES`).
 - **Task** **exists**: a checkbox line in `tasks.md`: `n: int`, `ticked: bool`, text, optional `after: <n>[, <n>]`; an unticked
   `DECISION` blocks the run; `Touches:` in `design.md` (`specter_run.py#task_items`, `#ready_tasks`, `#touches`).
