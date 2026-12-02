@@ -3,7 +3,8 @@ import sys
 sys.dont_write_bytecode = True
 from dispatch import ROUNDS
 from halt import Halt
-from workspace import tail_text
+import ratchet
+from workspace import _git, tail_text
 
 # a fix prompt: the last gate output's tail (the GATE FAILED line and the ### Gates block are at its end), the planner's diff's head
 GATE_OUT_MAX, DIFF_MAX = 64_000, 200_000
@@ -34,6 +35,20 @@ class Build:
         files = [f for f in self.changed(self.base) if f != self.passlist]
         hits = self.guarded(files)
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
+        if ratchet.CFG in hits and self.ratchet_ok():  # guard: ORCH_SELFTEST_ONLY=o20
+            hits.remove(ratchet.CFG)
         self.journal.write("trust_check", files=len(files), guarded=hits)
         if hits:
             raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)), kind="tripwire")
+
+    def ratchet_ok(self):
+        """D7: a spec-kit.json edit that only lowers size pins or pins new files is no trust breach; the verdict is journaled."""
+        def show(rev):  # a file missing at a rev reads as "" and fails the check closed; bad bytes halt inside check
+            r = _git(self.task_wt, "show", f"{rev}:{ratchet.CFG}", adm=self.adm["task"], errors="replace")
+            return r.stdout if r.returncode == 0 else ""
+
+        def tree(rev):
+            return set(self.git("ls-tree", "-r", "--name-only", "-z", rev, errors="replace").split("\0"))
+        why = ratchet.check(show(self.base), show(self.head), tree(self.base), tree(self.head))
+        self.journal.write("ratchet", path=ratchet.CFG, verdict=why)
+        return why == "ok"
