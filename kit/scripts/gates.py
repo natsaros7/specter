@@ -10,7 +10,7 @@ the table decides what runs. Treat the table like code, and read it before runni
 Reads the first table whose header has a Gate and a Command column (a # column is optional and joins the label).
 Each row's Command cell holds exactly one `code span`: that is the command, with \\| read as |. Commands run with
 `sh -c` from the folder holding .specs/, in table order.
-Exit 0: all green; stdout gets a `### Gates` block: one line per gate (`pass (<last output line>)`), then
+Exit 0: all green; stdout gets a `### Gates` block: one line per gate (`pass (<last meaningful output line>)`), then
         `tree changed during gates` when a gate changed git status or the diff against HEAD, then
         `commit: <sha>[+dirty]`, taken after the gates ran (`none` outside git), then `verdict: ready (N passed)`.
         ready.py refuses a block whose gates changed the tree: the commit is not what they checked. Stdin is closed.
@@ -24,12 +24,28 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
 Exit 2: no file, no table, a row without exactly one code span, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
+import importlib.util
 import json
 import re
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+
+def evidence(output):
+    """The line a passing gate is quoted by: the last one with a letter or digit once a leading `[INFO]`-style tag is dropped
+    (so never a blank, `[INFO] ----` or `=====`), and not one scan_text.py flags (a test library's notice to agents often ends
+    the output). If every such line is flagged, the last one: the PR text screen withholds it. `exit 0` when nothing is left."""
+    lines = [l.strip() for l in output.splitlines() if re.search(r"[A-Za-z0-9]", re.sub(r"^\s*\[\w+\]", "", l))]
+    try:  # sibling script, by path: gates.py also runs with -I, which has no script directory on sys.path
+        spec = importlib.util.spec_from_file_location("scan_text", Path(__file__).with_name("scan_text.py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        clean = [l for l in lines if not mod.scan(l, [])]
+    except Exception:  # noqa: BLE001 - no scanner here: the PR text screen still runs on the line
+        clean = lines
+    return (clean or lines or ["exit 0"])[-1]
 
 
 def split_row(line):
@@ -163,8 +179,7 @@ def main(argv):
             failed, nfail = failed or run.returncode, nfail + 1
             summary.append("- " + label + ": FAIL (exit " + str(run.returncode) + ")")
             continue
-        last = [l for l in run.stdout.splitlines() if l.strip()]
-        summary.append("- " + label + ": pass (" + (last[-1].strip() if last else "exit 0") + ")")
+        summary.append("- " + label + ": pass (" + evidence(run.stdout) + ")")
     skipped = sum(l.endswith(": not run") for l in summary)  # a gate's output sits inside "pass (...)", so it can't end so
     verdict = "not ready (%d failed, %d not run)" % (nfail, skipped) if failed else "ready (%d passed)" % len(summary)
     changed = "\n- tree changed during gates" if tree(root) != before else ""

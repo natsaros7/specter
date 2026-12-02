@@ -44,7 +44,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.outbox, self.inputs = self.work / "outbox", self.work / "inputs"  # outbox/<dispatch>: the agent's one writable report dir; inputs: read-only for the reviewer
         self.gatesdir = self.work / "gates"  # gates/<n>: the export one gate container checks; never mounted into an agent's box
         self.base = self.head = self.round0 = None
-        self.passlist = f".specs/features/{feature}/done.md"  # the pass list as committed in round 0; the worker may not edit it
+        self.passlist = f".specs/features/{feature}/done-{n}.md"  # one pass list per task (#141), committed in round 0; the worker may not edit it
         self.round, self.dispatches, self.outputs = 0, 0, []
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
         self.inv, self.adm = None, {}

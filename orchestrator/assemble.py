@@ -7,6 +7,7 @@ from dispatch import FAMILY_TIER
 from halt import Halt
 from record import pr_text
 from review import HEADER
+from specter_run import task_items
 
 
 def gates_text(block):
@@ -19,9 +20,45 @@ def gates_text(block):
     quoted = lambda m: m.group(1) + hide(m.group(2)) + ")"
     return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
 
+WHY = re.compile(r"^## (?:Why|Problem|Context|Background)[ \t]*\n(.*?)(?=^#{1,2} |\Z)", re.M | re.S)
+STATUS = re.compile(r"^\s*(?:>|Status:|Tracker:|\|)")  # the spec's own status and tracker lines, and tables, are not the problem statement
+
+
+def problem(req, cap=600):
+    """The problem statement of a requirements.md: its Why (or Problem, Context, Background) section, else the intro under the title,
+    without status lines and headings, cut at a line end under cap characters. "" when there is none."""
+    m = WHY.search(req)
+    text = m.group(1) if m else re.split(r"^## ", req, maxsplit=1, flags=re.M)[0].split("\n", 1)[-1]
+    out = ""
+    for line in text.splitlines():
+        if line.startswith("#"):  # a sub-heading ends the statement
+            break
+        if line.strip() and not STATUS.match(line) and len(out) + len(line) < cap:
+            out += line.rstrip() + "\n"
+        elif out and len(out) + len(line) >= cap:
+            break
+    return out.strip()
+
+
+def task_words(item, cap=72):
+    """A task item as plain words: no checkbox or number, no trailing REQ citations, cut at a word under cap characters."""
+    text = re.sub(r"^- \[[ xX]\]\s*\d+\s*", "", item)
+    text = re.sub(r"(?:\s*[\u2014-]*\s*\[[^\]]*\])+\s*$", "", text).strip()
+    return text if len(text) <= cap else text[:cap].rsplit(" ", 1)[0].rstrip(" ,;:") + "..."
+
 
 class Assemble:
     """Hands the line pr.md and stop, the draft reason when not ready."""
+
+    def what_and_why(self):
+        """The ### What and why block: the problem and the task line from the spec at the base, linked to its folder. Screened with the rest."""
+        folder = f".specs/features/{self.feature}"
+        task = next((item for n, _, item in task_items(self.at_base(f"{folder}/tasks.md")) if n == self.n), "")
+        self.words = task_words(task) or f"task {self.n}"
+        # shortcut: a github.com URL, upgrade when a sandbox lives on another host
+        link = f"[`{folder}/`](https://github.com/{self.plat.repo}/tree/{self.base}/{folder})" if self.plat else f"`{folder}/` at `{self.base[:9]}`"
+        return "\n\n".join(["### What and why", problem(self.at_base(f"{folder}/requirements.md")) or "No problem statement in the spec.",
+                            f"Task {self.n}: {task_words(task, 300) or '(no task line)'}", f"Spec: {link}"])
 
     def pr(self):
         """pr.md in the kit's block order, ready.py's verdict appended, screened whole by pr_text: the one text a later post step
@@ -43,12 +80,15 @@ class Assemble:
         if self.complexity:
             review.append(f"- complexity: {self.complexity}")
         review += [HEADER, "|---|---|---|---|---|---|", *self.rows]
-        blocks = ["### Behaviour\n" + (behaviour or "- Visible change: unknown"),
+        why = self.what_and_why()
+        blocks = [why, "### Behaviour\n" + (behaviour or "- Visible change: unknown"),
                   sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base",
                   gate_block, self.tier_text, "\n".join(review)]
         self.runs.mkdir(parents=True, exist_ok=True)
         body, withheld = pr_text("\n\n".join(blocks) + "\n")
         pr.write_text(body)  # ready.py judges the screened text, the one that is posted
+        title, hits = pr_text(f"{self.words} [{self.feature}/{self.n}]")  # the task's own words, screened: a hit keeps the old plain title
+        (self.runs / "pr-title.txt").write_text(f"orch: {self.feature} task {self.n}" if hits else title)
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision")

@@ -74,7 +74,9 @@ class Publish:
         file = self.runs / "pr-body.md"
         file.write_text(body + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n")
         # shortcut: the PR base and the remote tip checked at start are both `main`; upgrade when a sandbox's default branch differs
-        r = self.plat.gh("pr", "create", "--head", self.branch, "--base", "main", "--title", f"orch: {self.feature} task {self.n}", "--body-file", str(file),
+        title = self.runs / "pr-title.txt"  # assemble's, kept beside pr.md so a rerun after a failed create reads the same one
+        r = self.plat.gh("pr", "create", "--head", self.branch, "--base", "main", "--title",
+                         title.read_text().strip() if title.exists() else f"orch: {self.feature} task {self.n}", "--body-file", str(file),
                          *(["--draft"] if self.stop else []))
         if r.returncode:
             raise Halt(1, f"gh pr create failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
