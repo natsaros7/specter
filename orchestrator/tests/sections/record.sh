@@ -14,7 +14,7 @@ ev = [json.loads(l) for l in text.splitlines()]
 kinds = [e["event"] for e in ev]
 assert kinds.count("run_setup") == 1 and kinds.index("run_setup") < kinds.index("task_start"), kinds
 s, cfg = ev[kinds.index("run_setup")], json.load(open(cfgp))
-assert s["runtime"] == "container" and s["box_image"] == "specter-box:0.1" and s["gate_image"] is None and s["config"] == cfgp, s
+assert s["runtime"] == "container" and s["box_image"] == "specter-box:0.2" and s["gate_image"] is None and s["config"] == cfgp, s
 masked = lambda cmd: [a.split("=")[0] + "=[redacted]" if "=" in a and not a.startswith("-") else a for a in cmd]
 assert s["runners"] == {r: {"model": c["model"], "cmd": masked(c["cmd"]), "env_pass": c["env_pass"]} for r, c in cfg["runners"].items()}, s["runners"]
 assert s["runners"]["generator"]["cmd"][-1] == "API_KEY=[redacted]" and s["config_sha256"] == hashlib.sha256(open(cfgp, "rb").read()).hexdigest(), s

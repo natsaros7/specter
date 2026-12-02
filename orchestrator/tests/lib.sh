@@ -87,7 +87,7 @@ case $1 in
   run) ;;
   *) exit 0;;
 esac
-while [ $# -gt 0 ] && [ "$1" != "specter-box:0.1" ]; do shift; done
+while [ $# -gt 0 ] && [ "$1" != "specter-box:0.2" ]; do shift; done
 shift
 [ "$1" != timeout ] || shift 4
 [ -z "${FAKE_DOCKER_HANG:-}" ] || { cat > /dev/null; trap '' TERM; sleep 300; }

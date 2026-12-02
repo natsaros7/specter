@@ -1,7 +1,7 @@
 {
   "runtime": "container",
   "container_allowed": "2026-11-29 <who approved>",
-  "box_image": "specter-box:0.1",
+  "box_image": "specter-box:0.2",
   "box_memory": "4g",
   "box_cpus": 2,
   "platform": {
