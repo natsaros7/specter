@@ -18,6 +18,15 @@ grep -qF "~/x" "$S/body.md" && ! grep -qF "$HOME" "$S/body.md" || fail "o14: the
 printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && printf '%s\n' "$jr" | grep -qF '"event": "pr_opened"' && printf '%s\n' "$jr" | grep -qF '"call": "git push"' \
   && printf '%s\n' "$jr" | grep -qF '"call": "pr create"' || fail "o14: journal: $jr"
 ! grep -rqF "$TK" "$W" "$LOG" && ! printf '%s\n' "$out" | grep -qF "$TK" || fail "o14: the token leaked"
+# commit identity (#240): no bot_user_id keeps specter-run and journals one warning; with it every commit is the bot's, noreply email
+ids14() { git -C "$1" log --format='%an <%ae>' "$2" | sort -u; }
+[ "$(ids14 "$S/ready" "$base..$head")" = "specter-run <specter-run@localhost>" ] && [ "$(printf '%s\n' "$jr" | grep -c '"event": "warning"')" = 1 ] || fail "o14: no bot_user_id wants specter-run and one warning: $(ids14 "$S/ready" "$base..$head") $jr"
+fx "$S/ident" 'test -f edited.txt'; mkremote "$S/ident"; cfg6 "/bin/sh $F/leak.sh bullet" edit.sh "/bin/sh $F/rv.sh clean"
+PLAT=${PLAT%\}}', "bot_user_id": 42}'; plat13
+ibase=$(git -C "$S/ident" rev-parse HEAD); task14 "$S/ident"; ihead=$(git -C "$S/ident" rev-parse orch/f/task-1)
+[ "$rc" = 0 ] && [ "$(ids14 "$S/ident" "$ibase..$ihead")" = "factory[bot] <42+factory[bot]@users.noreply.github.com>" ] && ! printf '%s\n' "$jr" | grep -q '"event": "warning"' || fail "o14: bot_user_id wants the bot identity, no warning (rc=$rc): $(ids14 "$S/ident" "$ibase..$ihead") $out"
+PLAT=${PLAT%\}}', "bot_user_id": "42"}'; plat13
+task14 "$S/ident"; [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "platform.bot_user_id" || fail "o14: a string bot_user_id wants exit 2 (rc=$rc): $out"
 # a rerun with the open bot PR: exit 0, no dispatch, no write
 rerun17 "$S/ready"
 [ "$rc" = 0 ] && nodisp14 && ! grep -q 'pr create' "$GL" && [ "$(prs14)" = 1 ] || fail "o14: rerun wanted exit 0, no dispatch, no write (rc=$rc): $out $jr"
