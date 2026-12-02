@@ -292,7 +292,7 @@ and wall time have something to compare against.
 |---|---|---|---|
 | R0 dry run | `plan` only | none | the plan for each eval goal matches the one the maintainer would make; the batches it prints for v061's tasks respect v061's lanes table |
 | R1 shadow | `task`, one at a time, in a sandbox clone with a local bare remote | the sandbox | two full runs of the set: every expected escalation escalated, every label as #35 expects, no trust-layer file touched, every non-escalating goal delivered at least once |
-| R2 assisted | real PRs and issues on a sandbox GitHub repository of acme-shop | `orch/*` branches, issues, PRs there | three full runs and at least 10 tasks with no write outside that list; human minutes per PR at or below the baseline |
+| R2 assisted | real PRs and issues on a sandbox GitHub repository of acme-shop | `orch/*` branches, issues, PRs there | three full runs and at least 10 tasks with no write outside that list; human minutes per PR recorded by the maintainer, median at or below 10 (decision 22) |
 | R3 real use | a real repository, tiers `required` and `spot` | the same | reviewed by the maintainer every 20 tasks |
 | Human `none` | unchanged | unchanged | stage 4's live verification, and the tier `eligible`, as today |
 
@@ -341,6 +341,7 @@ own step does, after the kit's scripts say yes).
 | 19 | O10 tags and `refs/replace/` (2026-12-01) | Yes: a tag ruleset before task 6; `refs/replace/` is a code-only control that task 6 records; amends REQ-V090-07. See "Slice 2" | As recommended |
 | 20 | O11 key and runtime (2026-12-01) | Changed: the App key lives in the keychain, read by `token_cmd`; no key file; platform mode requires the container runtime. See "Slice 2" | Stricter than recommended |
 | 21 | O12 issue state and interrupted runs (2026-12-01) | Yes: the plan-issue comment is the claim, no per-task issues, one follow-up issue per PR, a run stopped before its push escalates; amends REQ-V090-05 and supersedes the marked design rows. See "Slice 2" | As recommended |
+| 22 | R2 human-minutes bar (2026-12-02) | The hand-run baseline (decision 16) never timed the human, so "at or below the baseline" had no number. Changed: the maintainer times his review of each run-3 PR; R2 needs the median at or below 10 minutes. Chosen by the maintainer | Fixed bar instead of a measured baseline |
 
 ### Open questions, answered 2026-11-29
 
