@@ -93,7 +93,7 @@ Everything else is specter's own code and tests.
   check against `track.OWNER`. Move, the controller merges. Characterise first: o1 to o3 and o6 green unchanged; o9's
   static Halt check covers the new files; property 4. Proves it: G6 — [REQ-V110-11] [REQ-V110-18]
 - [ ] 12 Move `task.py`'s shared code into `halt.py`, `stream.py`, `workspace.py`, `record.py` and `dispatch.py`
-  (#259 step 1, one PR with 13 and 14); `board_model` imports `stream.USAGE` instead of its copy. Move, the controller
+  (#259 step 1, one PR with 13 and 14); `board_model`'s `USAGE` copy → `stream.USAGE`: follow-up (#264). Move, the controller
   merges. Characterise first: properties 1, 5 and 6 green before and after, property 5 patching `review._git` where
   `screened` now reads it. Proves it: G3, G6 — [REQ-V110-11] [REQ-V110-17]
 - [ ] 13 Move each station's methods byte for byte into its mixin module: `prepare.py`, `passlist.py`, `build.py`,
