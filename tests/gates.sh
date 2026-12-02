@@ -34,7 +34,7 @@ if [ "$docker" = 1 ]; then
   # Only tracked and unignored files go in (a stray __pycache__ must not reach G3). The list is made on the host because a
   # worktree's .git file points outside the mount; -z keeps odd names whole, --ignore-failed-read skips a tracked file
   # deleted in the work tree. .git stays out: no gate reads it in the container (BASE_VERSION is passed in).
-  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -e GUARDS="$GUARDS" -v "$here":/src:ro python:3.12 sh -c \
+  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -e GATES_PAR=1 -e GUARDS="$GUARDS" -v "$here":/src:ro python:3.12 sh -c \
     '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
      mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh ${only:+--only "$only"}
   exit $?
@@ -43,11 +43,19 @@ fi
 cd "$(dirname "$0")/.." || exit 2
 export PYTHONDONTWRITEBYTECODE=1
 first=0
+# GATES_PAR=1 (set by --docker, where the VM has spare cores): G3 and G6 each work in their own mktemp dir, so they run in
+# the background beside G1, G2 and G4 and their output is printed whole after those. Without it, every gate runs in line.
+par=${GATES_PAR:-0}; ran=; po=$(mktemp -d) || exit 2; trap 'rm -rf "$po"' EXIT
 gate() { # id command
   [ -z "$only" ] || [ "$only" = "$1" ] || return 0
+  ran="$ran $1"
+  if [ "$par" = 1 ] && { [ "$1" = G3 ] || [ "$1" = G6 ]; }; then
+    ( rc=0; sh -c "$2" || rc=$?; echo "$1 rc=$rc"; echo $rc > "$po/$1.rc" ) > "$po/$1.out" 2>&1 &
+    return 0
+  fi
   rc=0; sh -c "$2" || rc=$?
   echo "$1 rc=$rc"
-  [ "$first" != 0 ] || first=$rc
+  echo $rc > "$po/$1.rc"
 }
 # G1: every shell file by find, never git ls-files (the --docker copy has no .git). Names reach the loop as arguments, so a
 # space survives; one sh -n per file (sh -n a b checks only a), one loop per batch. Worktrees under .claude/ are other trees.
@@ -58,6 +66,12 @@ gate G2 'python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o
 gate G3 'sh tests/selftest.sh'
 gate G4 'python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
 gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
+wait
+for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done
+for g in $ran; do # the first non-zero rc, in gate order; a gate with no rc file (killed, disk full) is red, never green
+  r=$(cat "$po/$g.rc" 2>/dev/null) || r=; [ -n "$r" ] || { echo "$g rc=? (no result)"; r=1; }
+  [ "$first" != 0 ] || first=$r
+done
 # A partial selftest is not a green G3: say so and fail overall.
 if [ -n "${SELFTEST_ONLY:-}" ] && { [ -z "$only" ] || [ "$only" = G3 ]; }; then
   echo "G3 PARTIAL (SELFTEST_ONLY=$SELFTEST_ONLY)"; [ "$first" != 0 ] || first=1

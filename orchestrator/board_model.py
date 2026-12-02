@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from stream import num
+from stream import USAGE, num
 
 END = ("pushed", "escalated", "stopped")
 STALE_S = 4 * 3600  # shortcut: a run killed without a final event reads as stale after the longest runner timeout, upgrade to a pid check
@@ -20,7 +20,6 @@ GATE_TAIL = 64_000  # the ### Gates block is at the end; a huge output is read f
 # shortcut: the board reads the newest 50 journals only, to keep each render fast, so the escalations still waiting and today's
 # totals see only those runs; upgrade to paging, or a cached summary, when a day runs more than 50 tasks
 MAX_RUNS = 50
-USAGE = ("input_tokens", "output_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")
 
 
 # --- untrusted values ---------------------------------------------------------------------------------------------------
