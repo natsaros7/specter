@@ -21,7 +21,11 @@ GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/fe
                "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and the batch tick PR (O3) are not a worker's to make
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 REPORT_MAX = 1_000_000
-IDENT = ("-c", "user.name=specter-run", "-c", "user.email=specter-run@localhost", "-c", "commit.gpgsign=false")
+def ident(name, email):
+    return ("-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false")
+
+
+OFFLINE_IDENT = ident("specter-run", "specter-run@localhost")
 # Run in an isolated child: the base's tiers.py says which of the changed files (JSON on stdin) are guarded.
 TIERS_CHILD = """
 import json, sys
@@ -163,13 +167,13 @@ class Workspace:
                 found += [os.path.relpath(os.path.join(dirpath, n), self.task_wt) for n in dirs + files if n.lower() == ".git"]
         return sorted(found)
 
-    def commit(self, message):
+    def commit(self, message, ident):
         nested = self.nested_repos()  # before any git call that could recurse into one
         if nested:
             raise Halt(1, "nested repository planted in the task worktree: " + ", ".join(nested[:5]), kind="tripwire")
         self.verify("before commit")
         self.git("add", "-A")
-        self.git(*IDENT, "commit", "-q", "--allow-empty", "-m", message)
+        self.git(*ident, "commit", "-q", "--allow-empty", "-m", message)
         self.head = self.git("rev-parse", "HEAD").strip()
         self.git("clean", "-ffdxq")  # what the commit left out (ignored or nested-repo plants) must not reach a gate or a later step
         self.journal.write("commit", round=self.round, message=message, head=self.head)

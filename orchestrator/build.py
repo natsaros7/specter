@@ -22,7 +22,7 @@ class Build:
             diff = raw[:DIFF_MAX].decode(errors="ignore") + f"\n[diff cut at {DIFF_MAX} bytes]"
         outputs = "\n\n".join([tail_text(p, GATE_OUT_MAX) for p in self.outputs[-1:]] + [self.feedback] * bool(self.feedback)) or "(none)"
         self.last_report = self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=self.done, diff=diff)
-        self.commit(f"round {self.round}: {role}")
+        self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
 
     def trust_check(self):

@@ -34,7 +34,7 @@ def parse(p, runners):
         return None
     if not isinstance(p, dict):
         sr.die("platform", "must be an object")
-    sr.warn_unknown(p, ("repo", "token_cmd", "bot", "maintainers", "remote"), "platform.")
+    sr.warn_unknown(p, ("repo", "token_cmd", "bot", "maintainers", "remote", "bot_user_id"), "platform.")
     if not isinstance(p.get("repo"), str) or not re.fullmatch(r"\w[\w.-]*/\w[\w.-]*", p["repo"]):
         sr.die("platform.repo", "must be a string like owner/name")
     cmd = p.get("token_cmd")
@@ -47,10 +47,12 @@ def parse(p, runners):
         sr.die("platform.maintainers", "must be a list of logins")
     if p.get("remote") is not None and (not isinstance(p["remote"], str) or not re.fullmatch(r"[^-\s]\S*", p["remote"])):
         sr.die("platform.remote", "must be a URL or path (no leading dash)")
+    if p.get("bot_user_id") is not None and (type(p["bot_user_id"]) is not int or p["bot_user_id"] < 1):
+        sr.die("platform.bot_user_id", "must be the bot's GitHub user id (a positive integer)")
     for role, r in runners.items():
         if set(r["env_pass"]) & set(TOKEN_VARS):
             sr.die(f"runners.{role}.env_pass", "must not name a platform token variable")
-    return {k: p.get(k) for k in ("repo", "token_cmd", "bot", "maintainers", "remote")}
+    return {k: p.get(k) for k in ("repo", "token_cmd", "bot", "maintainers", "remote", "bot_user_id")}
 
 
 class Platform:
@@ -62,6 +64,7 @@ class Platform:
         pl = cfg["platform"]
         self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
         self.bot, self.maintainers = pl["bot"].removesuffix("[bot]"), pl["maintainers"]
+        self.bot_user_id = pl.get("bot_user_id")
         m = re.match(r"https?://[^/]+", pl.get("remote") or "")
         self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
         self.url = pl.get("remote") or f"{self.host}/{self.repo}.git"  # every push and lookup names it: no remote of any checkout is trusted

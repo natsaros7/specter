@@ -15,5 +15,5 @@ class PassList:
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):
             raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list", kind="decision")
         (self.task_wt / self.passlist).write_text(self.done + "\n")
-        self.commit("round 0: pass list")
+        self.commit("round 0: pass list", self.ident)
         self.round0 = self.head
