@@ -27,7 +27,7 @@ def tx(x, y, s, cls="sans", size=13, fill="muted", anchor="start", extra=""):
             f'fill="{T.get(fill, fill)}"{extra}>{s}</text>')
 
 
-def svg(name, title, desc, w, h, body, dust=True):
+def svg(name, title, desc, w, h, body, dust=True, css=""):
     """One standalone night-sky panel: title and desc first, the font embedded, dust drawn behind everything."""
     rng, sky = random.Random(sum(map(ord, name))), []
     for _ in range(int(w * h / 4500) if dust else 0):
@@ -36,7 +36,7 @@ def svg(name, title, desc, w, h, body, dust=True):
                    f'opacity="{rng.uniform(.15, .4):.2f}"/>')
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" role="img" '
             f'aria-labelledby="{name}-title {name}-desc">\n<title id="{name}-title">{esc(title)}</title>\n'
-            f'<desc id="{name}-desc">{esc(desc)}</desc>\n{MARK}\n<style>\n{S._style()}\n</style>\n'
+            f'<desc id="{name}-desc">{esc(desc)}</desc>\n{MARK}\n<style>\n{S._style()}{css}\n</style>\n'
             f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="{S.TOKENS["radius"]}" fill="{T["sky"]}" '
             f'stroke="{T["line"]}"/>\n' + "\n".join(sky) + f"\n{body}\n</svg>\n")
 
@@ -81,6 +81,29 @@ def wrap(s, n):
         else:
             line = f"{line} {w}".strip()
     return out + [line]
+
+
+# Motion is opt-in: the default frame is complete and still. Animation runs only under no-preference, and only
+# opacity (and one SMIL dot) moves, so a reduced-motion reader loses nothing.
+def motion(period, rules=""):
+    """CSS for a walk: `.st` groups dim then light in turn (var --d is when), `.lit` rings glow with them."""
+    return ("\n.lit{opacity:0}\n@media (prefers-reduced-motion:no-preference){"
+            f".st{{opacity:.5;animation:glow {period}s ease-out infinite both;animation-delay:var(--d)}}"
+            f".st .lit{{opacity:0;animation:ring {period}s ease-out infinite both;animation-delay:var(--d)}}"
+            "@keyframes glow{0%,17%,100%{opacity:.5}3%,14%{opacity:1}}"
+            "@keyframes ring{0%,17%,100%{opacity:0}3%,14%{opacity:1}}" + rules + "}"
+            "\n@media (prefers-reduced-motion:reduce){.dot{display:none}}")
+
+
+def lit_ring(x, y, seed):
+    """The 'now' ring a walk lights on a step; invisible until an animation drives it."""
+    return f'<g class="lit">{S.pen(S.ink_ring(x, y, 19, seed), T["now"])}</g>'
+
+
+def dot(x, y, path, dur):
+    """A gold dot that travels `path` (relative to its start); where SMIL is off it rests on the start."""
+    return (f'<circle class="dot" cx="{x}" cy="{y}" r="4" fill="{T["now"]}">'
+            f'<animateMotion dur="{dur}s" repeatCount="indefinite" path="{path}"/></circle>')
 
 
 # ---------------------------------------------------------------- docs/img/factory-line.svg
@@ -136,6 +159,7 @@ def factory_line():
             ly += 16
         if secs:
             b += tx(x, ly + 4, secs, "mono", 12, "faint", "middle")
+    b += dot(xs[0], y, f"M0 0 H{xs[6] - xs[0]}", 14)  # the task walking the line
     # Escalate fell, Human merge waits for a human
     b += S.star("bad", hx, ey)
     b += tx(hx - 22, ey - 2, "Escalate", "hand", 20, "bad", "end")
@@ -157,16 +181,17 @@ def factory_line():
     return svg("fl", "The specter factory line and its harness",
                "Seven stations in a line from setup to publish with measured times, a fix-round loop from review to build, "
                "an escalation exit, a human merge, the recorder under every station and the harness checks around them.",
-               W, H, b)
+               W, H, b, css="\n@media (prefers-reduced-motion:reduce){.dot{display:none}}")
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
 
 def go_flow():
+    # Steps follow GO.md: look (:25), propose (:40), install (:83), interview and approve (setup.md Phase 3-4), generate (Phase 5-6).
     steps = [("Look", ["read-only scan:", "layout, parts,", "agents in use"], None),
-             ("Propose", ["fit table +", "exact file list"], "you: ok"),
+             ("Propose", ["fit table +", "exact file list"], "you: yes"),
              ("Install", [".specs/kit/, skill", "per agent, rules", "block, git hook"], None),
-             ("Interview", ["4–8 questions:", "requirements,", "architecture, gate"], "you: ok"),
+             ("Interview", ["4–8 questions,", "1–2 rounds,", "gaps only"], "you: ok"),
              ("Approve", ["domain map +", "files to write"], "you: go"),
              ("Generate", [".specs/ written,", "linted, citations", "checked"], "✓ commit? yes")]
     xs = [105 + 150 * i for i in range(6)]
@@ -175,45 +200,68 @@ def go_flow():
         b += link(xs[i] + 16, 128, xs[i + 1] - 18, 128, 80 + i)
     for i, (name, lines, pl) in enumerate(steps):
         x = xs[i]
+        b += f'<g class="st" style="--d:{2 * i}s">' + lit_ring(x, 128, 70 + i)
         b += node(x, 128, 90 + i, T["now"] if pl else None)
         b += tx(x, 172, f'<tspan class="mono faint" font-size="12">{i + 1}</tspan> {name}', "hand", 20, "ink", "middle")
         for j, ln in enumerate(lines):
             b += tx(x, 194 + 17 * j, esc(ln), "sans", 12.5, "muted", "middle")
-        if pl:
-            b += pill(x - 53, 252, 106, pl, T["done"] if pl.startswith("✓") else T["now"])
-    b += tx(32, 312, "≈ 20 minutes · nothing changes before step 3 · setup resumes if the session ends", "sans", 13, "muted")
+        if pl and i < 5:
+            b += pill(x - 53, 252, 106, pl, T["now"])
+        b += "</g>"
+        if pl and i == 5:  # the commit prompt appears last, once the specs are written
+            b += '<g class="done">' + pill(x - 53, 252, 106, pl, T["done"]) + "</g>"
+    b += tx(32, 312, "Nothing changes before step 3 · setup resumes if the session ends", "sans", 13, "muted")
+    b += tx(32, 332, "A project that already has a kit or specs is upgraded or adopted instead, with no interview.", "sans", 13, "muted")
     return svg("go-flow", "Follow GO.md: six steps from one paste",
                "Paste one line; the agent looks, proposes, installs on your yes, interviews you, and generates the specs.",
-               960, 332, b)
+               960, 352, b, css=motion(14, ".done{opacity:0;animation:done 14s ease-out infinite both}"
+                                        "@keyframes done{0%,85%,100%{opacity:0}88%,98%{opacity:1}}"))
 
 
 def daily_loop():
     ai, sc, hu = T["glow"], T["faint"], T["now"]
-    nodes = {"Spec": (150, 170, "requirements → design", "planner · you approve", ai),
-             "Task": (430, 170, "one box in tasks.md", "generator", ai),
-             "Gate": (710, 170, "build · tests · spec_lint", "script, no AI", sc),
-             "Review": (570, 320, "fresh context, file:line", "reviewer", ai),
-             "Sync": (290, 320, "domains/ in same commit", "you commit", hu)}
-    (sx, sy), (tx_, ty), (gx, gy), (rx, ry), (yx, yy) = [v[:2] for v in nodes.values()]
+    xs = [90 + 156 * i for i in range(6)]
+    ya, yb = 190, 430
+    # (name, description, who, colour); the hand path follows pipeline.md and README "What it does on every change"
+    hand = [("Spec", "requirements → design", "planner", ai), ("Plan", "tasks, [REQ-…] IDs", "planner · you approve", ai),
+            ("Build", "test first, then code", "generator", ai), ("Gates", "the project's gates", "script, no AI", sc),
+            ("Review", "fresh context", "reviewer", ai), ("PR", "you, or auto-merge", "at tier none", hu)]
     b = head("Every change, the same loop",
-             "One task at a time. Scripts decide pass or fail; a fresh reviewer reads the frozen diff; the spec ships with the code.")
-    b += link(sx + 18, sy, tx_ - 20, ty, 100) + link(tx_ + 18, ty, gx - 20, gy, 101)
-    b += S.pen(f"M{gx + 14},{gy + 4} Q{gx + 120},{gy + 4} {gx + 110},{gy + 80} Q{gx + 100},{ry} {rx + 22},{ry}") + chevron(rx + 20, ry, 3.1416, 0, T["pen"])
-    b += link(rx - 18, ry, yx + 20, yy, 103)
-    b += S.pen(f"M{yx - 18},{yy} C80,{yy} 40,{sy + 80} 60,{sy + 20} Q70,{sy} {sx - 18},{sy}") + chevron(sx - 18, sy, 0, 0, T["pen"])
-    b += S.pen(f"M{gx - 14},{gy - 12} C{gx - 60},{gy - 70} {tx_ + 60},{ty - 70} {tx_ + 12},{ty - 12}", T["bad"], ' stroke-dasharray="6 6"') \
-        + chevron(tx_ + 12, ty - 12, 2.2, 0, T["bad"])
-    b += tx((tx_ + gx) // 2, 112, "red → retry once · red twice → planner", "hand", 17, "bad", "middle")
-    b += tx(430, 270, "Not true yet? → a dated row in the Drift Register.", "sans", 13, "muted", "middle")
-    b += tx(430, 290, "Not known? → UNKNOWN, never a guess.", "sans", 13, "muted", "middle")
-    for i, (name, (x, y, d, who, wc)) in enumerate(nodes.items()):
-        b += node(x, y, 110 + i, wc)
-        b += tx(x, y + 38, name, "hand", 20, "ink", "middle") + tx(x, y + 56, esc(d), "sans", 12.5, "muted", "middle")
-        b += tx(x, y + 74, esc(who), "mono", 12, wc if wc != ai else T["muted"], "middle")
-    b += (tx(32, 428, "● AI role", "sans", 13, ai) + tx(124, 428, "● script", "sans", 13, sc) + tx(206, 428, "● human", "sans", 13, hu))
+             "Two ways to run it. Scripts decide pass or fail; a fresh reviewer reads the frozen diff.")
+    b += tx(32, 108, "By hand: you and the agent in chat", "hand", 20, "ink")
+    for i in range(5):
+        b += link(xs[i] + 18, ya, xs[i + 1] - 20, ya, 100 + i)
+    b += S.pen(f"M{xs[3] - 8},{ya - 16} C{xs[3] - 30},{ya - 76} {xs[2] + 30},{ya - 76} {xs[2] + 8},{ya - 16}", T["bad"], ' stroke-dasharray="6 6"') \
+        + chevron(xs[2] + 8, ya - 16, 2.0, 0, T["bad"])
+    b += tx((xs[2] + xs[3]) // 2 + 100, ya - 90, "red gate or blocker: 2 fix rounds, then you decide", "hand", 17, "bad", "middle")
+    b += tx(32, 300, "The factory: specter-run takes the spec's tasks to a PR", "hand", 20, "ink")
+    fx = [130, 480, 870]
+    b += link(fx[0] + 18, yb, fx[1] - 20, yb, 120) + link(fx[1] + 18, yb, fx[2] - 20, yb, 121)
+    b += S.pen(f"M{fx[1] - 14},{yb - 16} C{fx[1] - 40},{yb - 76} {fx[1] + 40},{yb - 76} {fx[1] + 14},{yb - 16}", T["bad"], ' stroke-dasharray="6 6"') \
+        + chevron(fx[1] + 14, yb - 16, 1.1, 0, T["bad"])
+    b += tx(fx[1], yb - 90, "red gate or review blocker: 2 fix rounds, then escalate", "hand", 17, "bad", "middle")
+    for i, (name, d, who, wc) in enumerate(hand):
+        x = xs[i]
+        b += f'<g class="st" style="--d:{round(2.4 * i - .4, 1)}s">' + lit_ring(x, ya, 110 + i) + node(x, ya, 130 + i, wc)
+        b += tx(x, ya + 38, name, "hand", 20, "ink", "middle") + tx(x, ya + 56, esc(d), "sans", 12.5, "muted", "middle")
+        b += tx(x, ya + 74, esc(who), "mono", 12, wc if wc != ai else T["muted"], "middle") + "</g>"
+    fac = [("Approved spec", ["tasks.md"], "you approve", hu, 0),
+           ("specter-run", ["Setup · Pass list · Build · Gates", "Review · Assemble · Publish"], "a script, not an agent", sc, 5.7),
+           ("PR", ["a person merges"], "you", hu, 11.6)]
+    for i, (name, lines, who, wc, at) in enumerate(fac):
+        x = fx[i]
+        b += f'<g class="st" style="--d:{at}s">' + lit_ring(x, yb, 140 + i) + node(x, yb, 150 + i, wc)
+        b += tx(x, yb + 38, name, "hand", 20, "ink", "middle")
+        for j, ln in enumerate(lines):
+            b += tx(x, yb + 56 + 17 * j, esc(ln), "sans", 12.5, "muted", "middle")
+        b += tx(x, yb + 56 + 17 * len(lines) + 1, esc(who), "mono", 12, wc, "middle") + "</g>"
+    b += dot(xs[0], ya, f"M0 0 H{xs[5] - xs[0]}", 12) + dot(fx[0], yb, f"M0 0 H{fx[2] - fx[0]}", 12)
+    b += tx(32, 566, "After the merge, “Sync specs” folds the change into domains/. Not true yet: a dated row in the Drift Register. Not known: UNKNOWN.",
+            "sans", 13, "muted")
+    b += (tx(32, 590, "● AI role", "sans", 13, ai) + tx(124, 590, "● script", "sans", 13, sc) + tx(206, 590, "● human", "sans", 13, hu))
     return svg("daily-loop", "Every change, the same loop",
-               "Spec, task, gate, review, sync: scripts decide pass or fail, a fresh reviewer reads the frozen diff, and a red gate "
-               "retries once and then goes to the planner.", 960, 450, b)
+               "By hand: spec, plan, build, gates, review, PR. Or the factory: specter-run takes the spec's tasks through its stations "
+               "to a PR. Gates are scripts, review reads a frozen diff, and the merge is a person's or, at tier none, auto-merge.", 960, 612, b, css=motion(12))
 
 
 def lint_demo():

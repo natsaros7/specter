@@ -18,18 +18,23 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec_lint  # noqa: E402
 
 CSS = """
-:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2128;--mute:#667085;--line:#e4e7ec;--ok:#1a7f4b;--warn:#b54708;--bad:#c0262d;--bar:#2e6bd6}
-@media(prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#171c23;--fg:#e6e9ee;--mute:#98a2b3;--line:#2a313b;--ok:#4cc38a;--warn:#f0a35e;--bad:#f27278;--bar:#6b9bf2}}
-*{box-sizing:border-box}body{margin:0;padding:2rem 1rem;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
-main{max-width:960px;margin:auto}h1{margin:0}h2{margin:0 0 .75rem;font-size:1.05rem}.mute{color:var(--mute);font-size:.85rem}
+/* the specter look: tokens from docs/design/tokens.json, system fonts only (no font loads) */
+:root{--sky:#0e1430;--sky-2:#141b3c;--line:#2b3767;--ink:#e8ebf8;--muted:#aab2d4;--done:#7fdcae;--review:#93b6ff;--now:#ffc75e;--bad:#ff9a8a;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:light){:root{--sky:#eef2fb;--sky-2:#fbfcff;--line:#c9d1ea;--ink:#161e48;--muted:#454f80;
+--done:#157a55;--review:#2a55c4;--now:#9a5800;--bad:#b3392b}}
+*{box-sizing:border-box}body{margin:0;padding:2rem 1rem;background:var(--sky);color:var(--ink);font:15px/1.5 var(--sans)}
+main{max-width:960px;margin:auto}h1{margin:0;font:400 2.2rem/1.2 var(--serif)}h2{margin:0 0 .75rem;font:400 1.3rem/1.3 var(--serif)}.mute{color:var(--muted);font-size:.85rem}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:1.25rem 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:1rem 1.25rem;margin-bottom:1rem}
-.row .card{margin:0}.num{font-size:1.9rem;font-weight:650}.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.card{background:var(--sky-2);border:1px solid var(--line);border-radius:16px;padding:1rem 1.25rem;margin-bottom:1rem}
+.row .card{margin:0}.num{font:400 2.2rem/1.2 var(--serif)}.ok{color:var(--done)}.warn{color:var(--now)}.bad{color:var(--bad)}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mute);font-weight:500;font-size:.8rem}tr:last-child td{border:0}tr.old td{background:color-mix(in srgb,var(--warn) 12%,transparent)}
-.badge{margin-left:.4rem;padding:0 .4rem;border:1px solid var(--warn);border-radius:4px;font-size:.75rem;color:var(--warn)}
-.bar{height:8px;min-width:90px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--bar)}
-a{color:var(--bar)}ul{margin:0;padding-left:1.2rem}code{font-size:.85em}
+th{color:var(--muted);font-weight:500;font-size:.8rem}tr:last-child td{border:0}tr.old td{background:color-mix(in srgb,var(--now) 12%,transparent)}
+.badge{margin-left:.4rem;padding:0 .4rem;border:1px solid var(--now);border-radius:4px;font-size:.75rem;color:var(--now)}
+.bar{height:8px;min-width:90px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--review)}
+a{color:var(--review)}ul{margin:0;padding-left:1.2rem}code{font:.85em var(--mono)}
 """
 
 

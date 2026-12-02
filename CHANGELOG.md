@@ -99,6 +99,9 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   targets and row labels too) print. `escalation.clean` keeps an equal copy, checked by G6. A `scan_text.py` without
   `scan`, `parse_allow` or `redact` counts as not loaded.
 
+### Changed, docs look
+- The README's pictures finish the specter look (#259): `go-flow.svg` and `daily-loop.svg` get their animation back (steps light in turn, a dot walks the loop; still and complete under `prefers-reduced-motion`), and now match `GO.md` and the factory (the daily loop shows the by-hand path and the factory path); `factory-line.svg` gains a dot walking the line. The spec report page (`spec_report.py`) takes the tokens and system fonts, and its screenshot and the terminal screenshots in `docs/overview/` are redrawn from captured output with `docs/design/terminal_shot.py`.
+
 ### Changed, orchestrator
 - `tests/gates.sh --docker` runs G3 and G6 side by side in the one container (own temp dirs, memory cap 4g), their output printed whole after G1, G2 and G4; a full run drops from about 190 s to about 140 s (#259). `board_model` imports `stream.USAGE` instead of keeping a copy (#264). A gate with no result file now fails the run instead of passing it.
 - `gates.py` opt-in lanes: `"gates_parallel": ["G3", "G6"]` in `.specs/spec-kit.json` runs those rows together (default: in order); the `### Gates` block keeps table order, a lane with no result is a FAIL, and a lane that fails still lets the rest of its group finish. Specter turns it on for G3 and G6 (#259).
