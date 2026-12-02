@@ -47,6 +47,11 @@ printf '| # | Gate | Command |\n|---|---|---|\n| G1 | ok | `echo one` |\n| G2 | 
 out=$(gates 2>/dev/null) || fail "gates.py failed a green table"
 printf '### Gates\n- G1 ok: pass (one)\n- G2 pipe: pass (y)\n' > "$TMP/g.want"; echo "$out" | head -3 | cmp -s - "$TMP/g.want" || fail "gates block: $out"
 echo "$out" | tail -1 | grep -qx -- "- verdict: ready (2 passed)" || fail "gates verdict: $out"
+# no bytecode in the kit folder (a trust path): gates.py loads scan_text.py, guards.py imports hygiene.py; the outer env must not hide it
+NB="$TMP/nobyte"; mkdir -p "$NB"; cp -R "$KIT/kit/scripts" "$NB/scripts"; rm -rf "$NB/scripts/__pycache__"
+env -u PYTHONDONTWRITEBYTECODE python3 "$NB/scripts/gates.py" --specs "$GT/.specs" >/dev/null 2>&1 || fail "no-bytecode: gates.py green run failed"
+env -u PYTHONDONTWRITEBYTECODE python3 "$NB/scripts/guards.py" --list --specs "$GT/.specs" >/dev/null 2>&1 || true
+[ -z "$(find "$NB" -name __pycache__ -o -name '*.pyc')" ] || fail "kit scripts wrote bytecode: $(find "$NB" -name __pycache__ -o -name '*.pyc')"
 echo "$out" | grep -Eq "^- commit: [0-9a-f]{7,}\+dirty$" || fail "gates commit line: $out"
 printf '| # | Gate | Command |\n|---|---|---|\n| G1 | out | `printf "built\\n[INFO] -----\\n\\n=====\\n"` |\n' > "$GR"
 gates 2>/dev/null | grep -qx -- "- G1 out: pass (built)" || fail "gates: the quoted line must skip separators and blanks"

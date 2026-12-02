@@ -111,6 +111,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   and the `task.py` size pin is gone.
 
 ### Fixed
+- `gates.py` and `guards.py` set `sys.dont_write_bytecode` before loading a sibling script, so running them never leaves a `__pycache__` in the kit folder (a trust path: the orchestrator escalated on a `scan_text` `.pyc`, #240). Selftest section 11 runs both with `PYTHONDONTWRITEBYTECODE` unset and asserts no bytecode appears.
 - `--uninstall` kept no copy of an agent, skill, Cursor rule or pre-commit hook you had edited (v110 task 4, #173). It
   now removes such a file only when its bytes equal its `.specs/kit/MANIFEST` row and lists the others under
   `Kept (edited)`. With no MANIFEST it deletes none of them: each moves to `.specter-uninstalled/<its path>`, the hook

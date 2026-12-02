@@ -32,6 +32,7 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__: the kit folder is a trust path, so a .pyc there trips the trust check
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from hygiene import nested, walk  # noqa: E402  the same tree hygiene.py reads: no .git, target, node_modules, nested repos
 
