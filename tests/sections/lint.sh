@@ -48,6 +48,8 @@ out=$(gates 2>/dev/null) || fail "gates.py failed a green table"
 printf '### Gates\n- G1 ok: pass (one)\n- G2 pipe: pass (y)\n' > "$TMP/g.want"; echo "$out" | head -3 | cmp -s - "$TMP/g.want" || fail "gates block: $out"
 echo "$out" | tail -1 | grep -qx -- "- verdict: ready (2 passed)" || fail "gates verdict: $out"
 echo "$out" | grep -Eq "^- commit: [0-9a-f]{7,}\+dirty$" || fail "gates commit line: $out"
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | out | `printf "built\\n[INFO] -----\\n\\n=====\\n"` |\n' > "$GR"
+gates 2>/dev/null | grep -qx -- "- G1 out: pass (built)" || fail "gates: the quoted line must skip separators and blanks"
 gitq -C "$GT" add -A; gitq -C "$GT" commit -qm rules
 printf '| # | Gate | Command |\n|---|---|---|\n| G1 | ok | `echo fine` |\n' > "$GR"; gitq -C "$GT" commit -qam ok
 out=$(gates 2>/dev/null) && echo "$out" | grep -Eq "^- commit: [0-9a-f]{7,}$" && ! echo "$out" | grep -q "tree changed" || fail "gates: a clean run is not clean: $out"
