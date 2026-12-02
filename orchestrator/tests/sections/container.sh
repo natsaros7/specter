@@ -65,7 +65,8 @@ g = gates[0]
 name = g[g.index("--name") + 1]
 assert name == f"specter-{re.search(r'/work/([^/]+)$', work).group(1)}-gates-0", name
 base, exp = f"{work}/base", f"{work}/gates/0"
-prep = ('mkdir -p "$HOME/.m2" && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+prep = ('mkdir -p "$HOME/.m2" && { [ ! -d /m2ro ] || { lim=$(ulimit -f) && ulimit -f unlimited && cp -R /m2ro/. "$HOME/.m2/" '
+        '&& ulimit -f "$lim"; }; } '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
             "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",

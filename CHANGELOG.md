@@ -122,6 +122,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- #224: the gate container's PREP copies the m2 cache with the 10 MB file-size limit lifted and puts it back before the gates start, so a cache over 10 MB (the 196 MB acme one) no longer dies of SIGXFSZ (rc 153); gate commands stay capped and cannot lift the limit.
 - #240 (R2 run 1, E3): `spec_lint --cites` resolves a bare file name to the project's file when the only other match is an installed kit file
   (`.specs/kit/...`, such as a template of the same name); two project files still report "ambiguous (use the repo-relative path)".
 - #240 (R2 run 1, E4): a dispatch that exits non-zero with a clear network error in its output (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an
