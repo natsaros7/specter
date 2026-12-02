@@ -19,8 +19,12 @@ import spec_lint  # noqa: E402
 
 CSS = """
 /* the specter look: tokens from docs/design/tokens.json, system fonts only (no font loads) */
-:root{--sky:#0e1430;--sky-2:#141b3c;--line:#2b3767;--ink:#e8ebf8;--muted:#aab2d4;--done:#7fdcae;--review:#93b6ff;--now:#ffc75e;--bad:#ff9a8a;--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media(prefers-color-scheme:light){:root{--sky:#eef2fb;--sky-2:#fbfcff;--line:#c9d1ea;--ink:#161e48;--muted:#454f80;--done:#157a55;--review:#2a55c4;--now:#9a5800;--bad:#b3392b}}
+:root{--sky:#0e1430;--sky-2:#141b3c;--line:#2b3767;--ink:#e8ebf8;--muted:#aab2d4;--done:#7fdcae;--review:#93b6ff;--now:#ffc75e;--bad:#ff9a8a;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+--sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+@media(prefers-color-scheme:light){:root{--sky:#eef2fb;--sky-2:#fbfcff;--line:#c9d1ea;--ink:#161e48;--muted:#454f80;
+--done:#157a55;--review:#2a55c4;--now:#9a5800;--bad:#b3392b}}
 *{box-sizing:border-box}body{margin:0;padding:2rem 1rem;background:var(--sky);color:var(--ink);font:15px/1.5 var(--sans)}
 main{max-width:960px;margin:auto}h1{margin:0;font:400 2.2rem/1.2 var(--serif)}h2{margin:0 0 .75rem;font:400 1.3rem/1.3 var(--serif)}.mute{color:var(--muted);font-size:.85rem}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:1.25rem 0}

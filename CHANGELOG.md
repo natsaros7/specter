@@ -98,6 +98,9 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   targets and row labels too) print. `escalation.clean` keeps an equal copy, checked by G6. A `scan_text.py` without
   `scan`, `parse_allow` or `redact` counts as not loaded.
 
+### Changed, docs look
+- The README's pictures finish the specter look (#259): `go-flow.svg` and `daily-loop.svg` get their animation back (steps light in turn, a dot walks the loop; still and complete under `prefers-reduced-motion`), and now match `GO.md` and the factory (the daily loop shows the by-hand path and the factory path); `factory-line.svg` gains a dot walking the line. The spec report page (`spec_report.py`) takes the tokens and system fonts, and its screenshot and the terminal screenshots in `docs/overview/` are redrawn from captured output with `docs/design/terminal_shot.py`.
+
 ### Changed, orchestrator
 - `orchestrator/task.py` split into stations on a line (#259 step 1, v110 tasks 12 to 14): `prepare`, `passlist`, `build`,
   `gaterun`, `review`, `assemble`, `publish`, `escalate` and reconcile in `resume.py`, over shared `halt`, `stream`,
