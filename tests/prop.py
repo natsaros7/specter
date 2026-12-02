@@ -13,7 +13,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "kit/scripts"), str(ROOT / "orchestrator")]
-import escalation, gatebox, gates, install, scan_text, spec_lint, specter_run, task  # noqa: E401
+import escalation, gatebox, gates, install, review, scan_text, spec_lint, specter_run, task  # noqa: E401
 
 SEED = int(os.environ.get("PROP_SEED") or random.randrange(2**32))
 failed = []
@@ -245,11 +245,11 @@ def p5(case):
     if allow:
         rep += "\n" + allow[0]
     stub = type("S", (), {"sandbox": ".", "base": "b", "last_report": rep, "journal": Journal()})()
-    orig, task._git = task._git, lambda *a, **k: Out("\n".join(allow), 0 if allow else 1)
+    orig, review._git = review._git, lambda *a, **k: Out("\n".join(allow), 0 if allow else 1)  # screened reads _git in review.py
     try:
         out = task.TaskRun.screened(stub, "r")
     finally:
-        task._git = orig
+        review._git = orig
     assert scan_text.scan(out, []) == [], out  # whatever the reviewer reads, the scanner finds nothing in
     allowed = scan_text.parse_allow("\n".join(allow)) if allow else []
     once = scan_text.redact(rep, allowed, task.KNOWN)

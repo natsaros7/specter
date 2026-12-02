@@ -1,0 +1,115 @@
+"""Shared by the pass list, build and review stations: one agent run with every check around it, and which role
+dispatches in each fix round. Mixed into TaskRun."""
+import sys
+sys.dont_write_bytecode = True
+import os
+import re
+import time
+from pathlib import Path
+
+from halt import Halt
+from platform_gh import Stop
+from specter_run import run_role, stop_requested, task_items
+from stream import read_stdout
+from workspace import read_report, tail_text
+
+# shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add
+# runners.<role>.tier when MODEL admits non-Claude runners
+FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}
+TIER_RANK = {"light": 0, "standard": 1, "deep": 2}
+# A failed dispatch is retried once when its output shows one of these: DNS or connection loss, or an HTTP 5xx or 429 from the model API.
+NET_ERROR = re.compile(r"EAI_AGAIN|ECONNRESET|ETIMEDOUT|ENOTFOUND|getaddrinfo|Temporary failure in name resolution|Could not resolve host"
+                       r"|Can't reach the API server|API Error: (?:5\d\d|429)\b|\b(?:HTTP|status)[ :]+(?:5\d\d|429)\b|overloaded_error")
+RETRY_WAIT_S = 20  # backoff before the retry; SPECTER_RETRY_WAIT_S overrides it (the selftest sets 0)
+SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you "
+              "their output next round. Always write the report, also when blocked, saying what blocked you.")
+SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own offline Maven cache. Run the tests yourself and go red then "
+             "green (for acme-shop: `./mvnw -o -q test`). git is unavailable here and the orchestrator commits for you. Don't touch the "
+             "guarded paths below. The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; those decide, "
+             "not your runs. Always write the report, also when blocked, saying what blocked you.")
+ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
+
+
+class Dispatch:
+    """Prompt, box, run, verify, report; one retry on a network error."""
+
+    def dispatch(self, role, template, name, cwd, **fields):
+        """One agent run with the checks around it; returns the report text. Escalates on every misbehaviour, except that a clear network
+        error (NET_ERROR in its logs) gets one more run under a new name: its own prompt, outbox and logs, counted and costed as a dispatch."""
+        try:
+            return self.dispatch_once(role, template, name, cwd, **fields)
+        except Halt as h:
+            if not getattr(h, "network", False):
+                raise
+        self.journal.write("dispatch_retry", role=role, dispatch=name, reason="network error")
+        time.sleep(float(os.environ.get("SPECTER_RETRY_WAIT_S", RETRY_WAIT_S)))
+        return self.dispatch_once(role, template, f"{name}-retry", cwd, **fields)
+
+    def dispatch_once(self, role, template, name, cwd, **fields):
+        if stop_requested():
+            raise Halt(3, "STOP file present")
+        if self.dispatches >= self.cfg["max_dispatches"]:
+            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
+        brief = self.at_base(f".specs/kit/roles/{role}.md")
+        prompt, logs = self.reports / f"{name}.prompt.md", self.reports / f"{name}.md"
+        outbox = self.outbox / name
+        try:
+            outbox.mkdir()  # fresh and empty for this dispatch: nothing the box left earlier can pose as its report
+        except OSError as e:
+            raise Halt(1, f"outbox {outbox.name} cannot be created fresh ({e.strerror}): a report may have been planted", kind="tripwire")
+        report = outbox / "report.md"
+        cwd = cwd or outbox
+        values = {**fields, "shell": SHELL_BOX if self.cfg["runtime"] == "container" else SHELL_HOST, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
+        text = self.templates[template]
+        prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
+        before = self.snapshot()
+        self.dispatches += 1
+        try:
+            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
+        except (Halt, Stop):
+            raise
+        except Exception as e:  # dispatch_failed is already journaled by run_role
+            raise Halt(1, f"dispatch failed ({role}): {e}", kind="infra")
+        self.usage(role, logs)
+        after = self.verify(role)
+        if role == "reviewer" and after["task"] != before["task"]:
+            raise Halt(1, "worker changed something outside its worktree (reviewer: task worktree)", kind="tripwire")
+        if res["timed_out"]:
+            raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
+        if res["rc"] != 0 or not res["report_exists"]:
+            h = Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"), kind="infra")
+            h.network = res["rc"] != 0 and any(NET_ERROR.search(tail_text(f"{logs}.{e}", 4000)) for e in ("stdout", "stderr"))
+            raise h
+        return read_report(report)
+
+    def box(self, role, name, cwd):
+        """Container settings for this dispatch, or None in host mode. Mounts: base read-only, the task worktree read-write for a
+        writer, the review worktree and inputs read-only for the reviewer, and this dispatch's outbox read-write. Nothing else."""
+        c = self.cfg
+        if c["runtime"] != "container":
+            return None
+        mounts = [(self.base_wt, "ro")]
+        if cwd == self.task_wt:
+            mounts.append((self.task_wt, "rw"))
+        elif cwd == self.review_wt:
+            mounts += [(self.review_wt, "ro"), (self.inputs, "ro")]
+        mounts.append((self.outbox / name, "rw"))
+        return {"image": c["box_image"], "memory": c["box_memory"], "cpus": c["box_cpus"], "mounts": [(str(d), m) for d, m in mounts],
+                "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}"}
+
+    def spec(self):
+        base = f".specs/features/{self.feature}"
+        return "\n".join(f"### {base}/{f}\n{self.at_base(f'{base}/{f}')}" for f in ("requirements.md", "design.md", "tasks.md"))
+
+    def task_line(self):
+        tasks = self.at_base(f".specs/features/{self.feature}/tasks.md")
+        return next(item for n, _, item in task_items(tasks) if n == self.n)
+
+    def usage(self, role, report):
+        f, tools = read_stdout(report)
+        self.journal.write("tools", role=role, dispatch=Path(report).stem, **tools)
+        if f:
+            self.journal.write("usage", role=role, **f)
+        if "total_cost_usd" in f:
+            self.cost += f["total_cost_usd"]
+            self.reported += 1

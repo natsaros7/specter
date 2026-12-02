@@ -1,0 +1,138 @@
+"""Station: review, the risk tier at the head, the screened report, the reviewer's verdict table. Mixed into TaskRun."""
+import sys
+sys.dont_write_bytecode = True
+import json
+import re
+
+from dispatch import FAMILY_TIER, ROUNDS, TIER_RANK
+from halt import Halt
+from record import NOSCAN
+from specter_run import _git
+
+MASK = "[withheld: scan_text flagged this line]"
+MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it
+KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of text the base allow-list clears
+HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
+
+
+def parse_review(text):
+    """(complexity or None, [(row line, 6 cells)]) of the verdict table in a review report; Halt on no table, a short
+    row or an unknown severity. Cells split on unescaped `|` only, as gates.split_row does; `\\|` stays as written."""
+    lines = text.splitlines()
+    heads = [i for i, l in enumerate(lines) if " ".join(l.split()) == HEADER]
+    if not heads:
+        raise Halt(1, f"the reviewer's report has no verdict table (header {HEADER})", kind="review-shape")
+    if len(heads) > 1:
+        raise Halt(1, "malformed review: the verdict table header appears more than once", kind="review-shape")
+    start = heads[0]
+    rows = []
+    for line in lines[start + 1:]:
+        if not line.strip().startswith("|"):
+            break
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+        if "-" in line and set("".join(cells)) <= set("-: "):
+            continue  # the |---| separator
+        if len(cells) != 6:
+            raise Halt(1, f"the reviewer's verdict row has {len(cells)} cells, not 6: {line.strip()[:80]}", kind="review-shape")
+        cells[0] = cells[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
+        if cells[0] not in ("blocker", "advisory"):
+            raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory", kind="review-shape")
+        rows.append(("| " + " | ".join(cells) + " |", cells))  # rebuilt, so pr.md and the feedback carry the clean severity
+    # any line with a pipe and a severity word anywhere (no \b: `_advisory_` has no word boundary); every table row is one,
+    # the header is not. Prose with both halts: fail closed beats chasing row shapes
+    every = [l for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I)]
+    if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
+        raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table", kind="review-shape")
+    m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
+    return (m.group(1).lower() if m else None), rows
+
+
+class Review:
+    """Hands the line the verdict: tier, complexity, rows, blockers as feedback, advisories.md."""
+
+    def tier(self):
+        rng = f"{self.base}...{self.head}"
+        j, t = (self.kit("tiers.py", "--specs", ".specs", "--range", rng, *a) for a in (("--json",), ()))
+        if j is None:
+            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
+        try:
+            data = json.loads(j.stdout)
+        except ValueError:
+            data = None
+        self.journal.write("tier", rc=j.returncode, tier=data)
+        if j.returncode or t.returncode:
+            raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
+        self.tier_text = t.stdout.strip()
+        want, have = (data or {}).get("reviewer"), FAMILY_TIER.get(self.cfg["runners"]["reviewer"]["model"].split("-")[1])
+        # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
+        if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):  # guard: ORCH_SELFTEST_ONLY=o5
+            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.reviewer.model", kind="decision")
+
+    def screened(self, name):
+        """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
+        one-line note past MASK_MAX of them, and every text the allow-list clears replaced by KNOWN, so an allowed match never
+        reaches the reviewer in the worker's words. Halts as a decision when the scanner does not load: no screen, no review.
+        Masking removes flagged phrases only: against an instruction no phrase matches, the reviewer treats the report as
+        data and the Foreman parses its verdict."""
+        from scan import load
+        scan, rel = load(), ".specs/steering/scan-allow.txt"
+        if scan is None:
+            raise Halt(1, NOSCAN, kind="decision")
+        r = _git(self.sandbox, "show", f"{self.base}:{rel}")  # a non-UTF-8 file raises in _git: an "internal error" halt, fails closed
+        try:
+            allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
+        except re.error as e:
+            raise Halt(1, f"{rel} at base has a bad re: line: {e}", kind="decision")
+        except ValueError as e:  # a literal under scan_text.ALLOW_MIN characters
+            raise Halt(1, f"{rel} at base: {e}", kind="decision")
+        bad = {n for first, _, _, last in scan.scan(self.last_report, allowed) for n in range(first, last + 1)}
+        # redact() keeps every "\n", and the text is NFKC as the phrase pass reads it; split on "\n" only: scan_text numbers lines
+        # by "\n", splitlines() would also split on \r, \x85 and U+2028
+        lines = scan.redact(self.last_report, allowed, KNOWN).split("\n")
+        out = [MASK if i in bad else line for i, line in enumerate(lines, 1)]
+        # the reviewer reads the delivered (NFKC) text, which the checks above never saw as such: a fullwidth "<!--" arrives as a
+        # real one. Scan it as delivered, with no allow-list, and mask what it flags too
+        late = {n for first, _, _, last in scan.scan("\n".join(out), []) for n in range(first, last + 1)}
+        hit = bad | late  # one decision, one journal event, so report_table.py counts each review once
+        if len(hit) > MASK_MAX:
+            self.journal.write("withheld", file=name, lines=len(hit), reason="scan_text.py flags the implementer's report")
+            return "Withheld: kit/scripts/scan_text.py flags this report; judge the patch alone.\n"
+        if hit:
+            self.journal.write("masked", file=name, lines=len(hit))
+        return "\n".join(MASK if i in hit else line for i, line in enumerate(out, 1))
+
+    def review(self):
+        """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""
+        self.tier()
+        self.verify("before review")
+        if self.review_wt.exists():
+            _git(self.sandbox, "worktree", "remove", "--force", str(self.review_wt))
+        r = _git(self.sandbox, "worktree", "add", "--detach", str(self.review_wt), self.head)
+        adm = _git(self.review_wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""
+        if not adm:
+            raise Halt(1, f"cannot create the reviewer worktree: {r.stderr.strip()}", kind="infra")
+        self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
+        patch = self.inputs / f"review-{self.round}.patch"
+        patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
+        genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
+        genreport.write_text(self.screened(genreport.name))
+        text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
+                             genreport=str(genreport), author=ROUNDS[self.round][0], passlist=self.done)
+        st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
+        if st.returncode or st.stdout.strip():
+            raise Halt(1, "reviewer edited code", kind="tripwire")
+        self.complexity, rows = parse_review(text)
+        self.rows = [line for line, _ in rows]
+        for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
+            if c[0] == "blocker" and not all(c[1:]):
+                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}", kind="review-shape")
+        complete = lambda c: c[0] == "blocker"
+        blockers = [line for line, c in rows if complete(c)]
+        advisories = [line for line, c in rows if not complete(c)]
+        if advisories:
+            self.runs.mkdir(parents=True, exist_ok=True)
+            with open(self.runs / "advisories.md", "a") as f:
+                f.write(f"## Review at fix round {self.round}\n\n{HEADER}\n|---|---|---|---|---|---|\n" + "\n".join(advisories) + "\n\n")
+        self.feedback = f"Review blockers, fix the root cause:\n{HEADER}\n" + "\n".join(blockers) if blockers else ""
+        self.journal.write("review", round=self.round, blockers=len(blockers), advisories=len(advisories))
+        return not blockers
