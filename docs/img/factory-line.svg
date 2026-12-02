@@ -11,9 +11,10 @@
 <line x1="559" y1="153.0" x2="578" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
 <line x1="697" y1="153.0" x2="716" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
 <line x1="835" y1="153.0" x2="854" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M499,110 V76" fill="none" stroke="#c2410c" stroke-width="1.5"/>
 <path d="M638.0,110 V84 Q638.0,76 630.0,76 H370.0 Q362.0,76 362.0,84 V109" fill="none" stroke="#c2410c" stroke-width="1.5" marker-end="url(#ac)"/>
-<rect x="352" y="56" width="296" height="14" fill="#ffffff"/>
-<text x="500.0" y="67" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">RED GATE OR BLOCKERS: FIX ROUND, MAX 2</text>
+<rect x="300" y="56" width="400" height="14" fill="#ffffff"/>
+<text x="500.0" y="67" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">RED GATE (FROM GATES) OR BLOCKERS (FROM REVIEW): MAX 2 FIX ROUNDS</text>
 <path d="M668.0,196 V257" fill="none" stroke="#4b5563" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ar)"/>
 <rect x="676.0" y="226" width="64" height="16" fill="#ffffff"/>
 <text x="680.0" y="238" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">ANY HALT</text>
@@ -57,7 +58,7 @@
 <text x="914.0" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">9 s</text>
 <rect x="538.0" y="258" width="260" height="56" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5" stroke-dasharray="5,4"/>
 <text x="668.0" y="281" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Escalate</text>
-<text x="668.0" y="299" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">PR or issue, labelled; maintainer unlabels</text>
+<text x="668.0" y="299" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">labelled; maintainer releases (see doc)</text>
 <rect x="853" y="258" width="120" height="56" rx="6" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
 <text x="913" y="281" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a3412">Human merge</text>
 <text x="913" y="299" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#9a3412">the bot cannot</text>
@@ -79,13 +80,13 @@
 <text x="758" y="475" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">agent-directed text withheld</text>
 <rect x="43" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
 <text x="53" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Platform adapter</text>
-<text x="53" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">App token from the Keychain</text>
+<text x="53" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">token minted on the host, never printed</text>
 <rect x="278" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
 <text x="288" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Resume reconciler</text>
 <text x="288" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">only a listed maintainer releases</text>
 <rect x="513" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
 <text x="523" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">STOP</text>
-<text x="523" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">file every step; label at push</text>
+<text x="523" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">file: dispatch and writes; label: start, writes</text>
 <rect x="748" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
 <text x="758" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Containment check</text>
 <text x="758" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">after every dispatch and gate run</text>

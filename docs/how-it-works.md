@@ -12,19 +12,19 @@ Who is who, and the same task as the Foreman, Architect, Builder and Inspector s
 
 ## The stations
 
-The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wall time in the report, 280 s of it from reconcile to the PR opened (journal), three agent dispatches on a small Java change. The four timed stations add up to 257 s; the other 23 s is setup, assemble, commits and the tier, which have no timing of their own. A bigger task takes longer. A fix round costs about one more build and gate run, plus a review when the gates are green.
+The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wall time in the report, 280 s of it from reconcile to the PR opened (journal), three agent dispatches on a small Java change. The five timed stations add up to 257 s; the other 23 s is setup, assemble, commits and the tier, which have no timing of their own. A bigger task takes longer. A fix round costs about one more build and gate run, plus a review when the gates are green.
 
 | Station | What it does | Model | Hands on | Time |
 |---|---|---|---|---|
-| Setup (precheck, reconcile, prepare) | Checks the task exists and is ready. Reconciles it against the journal and the platform, so a rerun picks up a pushed branch or PR instead of redoing it. Prepares the worktrees, the base and the task copy. | none | a claimed task and clean worktrees | in the 23 s |
-| Pass list | Reads the spec and writes `done.md`, the list of what done means for this task. It is committed before any code and the builder may not edit it. The `plan` command, which reads a feature's tasks without running one, uses the same specs. | Opus | the pass list | 21 s |
+| Setup (precheck, reconcile, prepare) | Checks the task exists and is ready. Reconciles it against the journal and the platform, so a rerun picks up a pushed branch or PR instead of redoing it. `plan` lists the ready tasks and what each touches. Prepares the worktrees, the base and the task copy. | none | a claimed task and clean worktrees | mostly in the 23 s; precheck and the token mint run before it |
+| Pass list | Reads the spec and writes `done.md`, the list of what done means for this task. It is committed before any code and the builder may not edit it. | Opus | the pass list | 21 s |
 | Build | Writes the failing test, then the code, in the box container. A fix round runs here again with the failure or the review blockers as input. | Sonnet; the second and last fix round is the planner, on Opus | a head commit | 134 s |
 | Gates | Runs the project's gates from a trusted copy of the base in a second container with no network. | none (scripts) | gate output, green or red | 38 s |
 | Review | A fresh-context reviewer reads the diff against the spec and the pass list and lists blockers and advisories. | Opus | a verdict | 55 s |
 | Assemble | Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents. | none | `pr.md` | in the 23 s |
 | Publish | Pushes the `orch/<feature>/task-<n>` branch and opens the PR on the platform. | none | a PR | 9 s |
 
-Gates and review run after every build. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`).
+Gates run after every build; review runs only when they are green. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`).
 
 Every station writes to the recorder: the journal (one JSON line per event, the source of every number in the evals), the board, and the plan comment, which holds the task's status on the platform. That is what lets a later session see where a task stands.
 
@@ -45,7 +45,7 @@ The harness is what the stations run inside. [`docs/guardrails.md`](guardrails.m
 ## How a human stays in control
 
 - **The merge.** The bot cannot merge or tag: the sandbox's O9 and O10 rulesets forbid it (live check of 2026-12-01), and another repository needs the same rulesets. A person reads the PR, with its tier and readiness verdict, and merges.
-- **Escalation release.** When a task escalates, the orchestrator labels the draft PR `specter:escalated` and comments on it, or opens a labelled issue when there is no PR yet. Nothing is posted before the task is claimed. The label holds the task, open or closed; closing the issue does not release it. A maintainer (a login in `platform.maintainers` that is not the bot) releases it by removing the label; for a PR, also by closing it and deleting its branch. A missing actor escalates again. Nothing in the code removes the label.
+- **Escalation release.** When a task escalates, the orchestrator labels the PR `specter:escalated` (a ready PR can be labelled too, when a follow-up fails) and comments on it, or opens a labelled issue when there is no PR yet. Nothing is posted before the task is claimed. The label holds the task, open or closed; closing the issue does not release it. A maintainer (a login in `platform.maintainers` that is not the bot) releases it by removing the label; for a PR, also by closing it and deleting its branch. A missing actor escalates again. Nothing in the code removes the label.
 - **STOP.** The file `~/.specter-run/STOP` is checked before every dispatch and every platform write. The label `specter:stop` is checked at the start and before every platform write, so mid-task it acts only at the push. A stop wins over everything else and the run exits 3 without escalating. Removing the stop label is not actor-checked yet (listed in the guardrails as a gap).
 - **The rules.** The maintainer approves the spec and the autonomy profile. The orchestrator has no way to change either.
 
