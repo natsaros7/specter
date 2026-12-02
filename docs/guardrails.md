@@ -147,7 +147,7 @@ never approves or merges.
 | Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
 |---|---|---|---|---|---|
 | Every posted body goes through `pr_text`: a line `scan_text.py` flags (no allow-list), a token shape or a hidden link-reference line reads `(agent-directed text withheld)`; control and invisible characters read `?` | agent text instructing the bots and humans that read a PR | `orchestrator/scan.py:pr_text`, `kit/scripts/scan_text.py` | G6 o5 (inj), G6 o15 (flagged advisory), G3 29 | tested | a tripwire, not a classifier (`kit/scripts/scan_text.py:16`) |
-| The marker is appended after the screen and built from the feature, task, run id and sha only | a forged marker, or the screen eating the marker | `orchestrator/platform_gh.py:Platform._body` | G6 o14 (body marker) | tested | |
+| The marker is appended after the screen and built from the feature, task, run id and sha only | a forged marker, or the screen eating the marker | `orchestrator/task.py:TaskRun.open_pr` (PR body); `orchestrator/platform_gh.py:Platform._body` (comments, issues) | G6 o14 (body marker) | tested | |
 | `$HOME` reads `~` in every posted body | the operator's machine named in public | `orchestrator/scan.py:tilde` | G6 o14, G6 o15 | tested | |
 | Bodies are cut under 65,000 characters, at a line end | a rejected post, a half line | `orchestrator/task.py:TaskRun.body`, `BODY_MAX` | G6 o15 (over-long body), G6 o16 g | tested | |
 | The plan issue's body is never edited; only the bot's marked comment is | the bot rewriting the maintainer's plan | `orchestrator/platform_gh.py:Platform.api` | G6 o15 (no call edits the plan issue) | tested | |
@@ -155,7 +155,7 @@ never approves or merges.
 | Reviewer inputs: each flagged line of the builder's report is masked; past 5 the whole report is withheld | the builder steering the reviewer | `orchestrator/task.py:TaskRun.screened` | G6 o11 (masked, withheld) | tested | an instruction no phrase matches still reaches the reviewer |
 | A scanner that does not load withholds the report and escalates | a broken scanner passing everything | `orchestrator/task.py:NOSCAN` | G6 o11 (missing scanner) | tested | |
 | Advisories become one follow-up issue, linked by a PR comment, so the PR body `ready.py` checked never changes | a body edit after the readiness check | `orchestrator/task.py:TaskRun.follow_up` | G6 o15 | tested | |
-| The orchestrator reads back only labels and its own marked comments, by bot author | another login's comment steering the run | `orchestrator/platform_gh.py:Platform._find`; `orchestrator/resume.py:Resume.ours` | G6 o16 b | tested | |
+| The orchestrator reads back labels, PR and event metadata, and only its own marked comments, by bot author | another login's comment steering the run | `orchestrator/platform_gh.py:Platform._find`; `orchestrator/resume.py:Resume.ours` | G6 o16 b | tested | |
 
 ## 9. Resume and human release
 
