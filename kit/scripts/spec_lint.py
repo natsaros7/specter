@@ -825,6 +825,8 @@ def cites(specs):
             hits = [f for f in hits if parts[1] in f.split("/")[0]] or hits
         if len(hits) > 1 and ignore:
             hits = [f for f in hits if not any(fnmatch.fnmatch(f, g) for g in ignore)] or hits
+        if len(hits) > 1:  # an installed kit file (a template) shares names with the project's own: a bare name means the project's
+            hits = [f for f in hits if not f.startswith(".specs/kit/")] or hits
         if len(hits) == 1:
             return root / hits[0], None
         return None, "ambiguous (use the repo-relative path): " + ", ".join(hits[:3]) if hits else "no such file"

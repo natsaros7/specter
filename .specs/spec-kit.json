@@ -13,12 +13,12 @@
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
       "kit/scripts/install.py": 675,
-      "kit/scripts/spec_lint.py": 975,
+      "kit/scripts/spec_lint.py": 977,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/selftest.sh": 2136,
+      "orchestrator/selftest.sh": 2151,
       "orchestrator/specter_run.py": 446,
-      "orchestrator/task.py": 1156,
+      "orchestrator/task.py": 1176,
       "tests/live/github/sandbox.sh": 180
     },
     "long_lines": {
@@ -62,6 +62,7 @@
       "tests/selftest.sh": 1
     },
     "functions": [
+      "factory_limits.main",
       "install.install",
       "ready.check_review",
       "ready.main",

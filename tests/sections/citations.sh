@@ -37,6 +37,18 @@ L --specs "$E/.specs" --cites >/dev/null || fail "head-elided path did not resol
 printf '`.../conf.yml:1`\n' > "$E/.specs/domains/x/design.md"
 L --specs "$E/.specs" --cites | grep -q ambiguous || fail "headless elision not ambiguous"
 
+fi; if sect 5f3 "a bare name never resolves to an installed kit file when another file has it (R2 run 1, E3)"; then
+L() { python3 "$KIT/kit/scripts/spec_lint.py" "$@"; }
+K="$TMP/kitshadow"; mkdir -p "$K/.specs/domains/x" "$K/.specs/steering" "$K/.specs/kit/templates/steering" "$K/a" "$K/b"; gitq -C "$K" init
+echo l > "$K/.specs/steering/lessons.md"; echo l > "$K/.specs/kit/templates/steering/lessons.md"
+echo c > "$K/a/c.txt"; echo c > "$K/b/c.txt"; gitq -C "$K" add .
+printf '`lessons.md:1`\n' > "$K/.specs/domains/x/design.md"
+L --specs "$K/.specs" --cites >/dev/null || fail "bare lessons.md still ambiguous next to the kit template"
+printf '`c.txt:1`\n' > "$K/.specs/domains/x/design.md"
+L --specs "$K/.specs" --cites | grep -q "ambiguous (use the repo-relative path)" || fail "two non-kit files must stay ambiguous"
+printf '`.specs/kit/templates/steering/lessons.md:1`\n' > "$K/.specs/domains/x/design.md"
+L --specs "$K/.specs" --cites >/dev/null || fail "an explicit kit path must still resolve"
+
 fi; if sect 5g "drift aging: old open row warns, resolved and null do not; exit code unchanged"; then
 G="$TMP/drift"; mkdir -p "$G/.specs"; gitq -C "$G" init
 printf '| # | Sev | Drift | Logged |\n|---|---|---|---|\n| D1 | x | old | 2020-01-01 |\n| D2 | x | gone **RESOLVED** | 2020-01-01 |\n| D3 | x | undated | |\n| D4 | x | fresh | %s |\n' "$(date +%Y-%m-%d)" > "$G/.specs/drift.md"

@@ -10,6 +10,7 @@ import shutil
 import signal
 import stat
 import subprocess
+import time
 from pathlib import Path
 
 import escalation
@@ -25,6 +26,12 @@ from specter_run import (BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _
 # runners.<role>.tier when MODEL admits non-Claude runners
 FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}
 TIER_RANK = {"light": 0, "standard": 1, "deep": 2}
+
+
+# A failed dispatch is retried once when its output shows one of these: DNS or connection loss, or an HTTP 5xx or 429 from the model API.
+NET_ERROR = re.compile(r"EAI_AGAIN|ECONNRESET|ETIMEDOUT|ENOTFOUND|getaddrinfo|Temporary failure in name resolution|Could not resolve host"
+                       r"|Can't reach the API server|API Error: (?:5\d\d|429)\b|\b(?:HTTP|status)[ :]+(?:5\d\d|429)\b|overloaded_error")
+RETRY_WAIT_S = 20  # backoff before the retry; SPECTER_RETRY_WAIT_S overrides it (the selftest sets 0)
 
 
 class Halt(Exception):
@@ -373,7 +380,18 @@ class TaskRun:
         return next(item for n, _, item in task_items(tasks) if n == self.n)
 
     def dispatch(self, role, template, name, cwd, **fields):
-        """One agent run with the checks around it; returns the report text. Escalates on every misbehaviour."""
+        """One agent run with the checks around it; returns the report text. Escalates on every misbehaviour, except that a clear network
+        error (NET_ERROR in its logs) gets one more run under a new name: its own prompt, outbox and logs, counted and costed as a dispatch."""
+        try:
+            return self.dispatch_once(role, template, name, cwd, **fields)
+        except Halt as h:
+            if not getattr(h, "network", False):
+                raise
+        self.journal.write("dispatch_retry", role=role, dispatch=name, reason="network error")
+        time.sleep(float(os.environ.get("SPECTER_RETRY_WAIT_S", RETRY_WAIT_S)))
+        return self.dispatch_once(role, template, f"{name}-retry", cwd, **fields)
+
+    def dispatch_once(self, role, template, name, cwd, **fields):
         if stop_requested():
             raise Halt(3, "STOP file present")
         if self.dispatches >= self.cfg["max_dispatches"]:
@@ -405,7 +423,9 @@ class TaskRun:
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
         if res["rc"] != 0 or not res["report_exists"]:
-            raise Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"), kind="infra")
+            h = Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"), kind="infra")
+            h.network = res["rc"] != 0 and any(NET_ERROR.search(tail_text(f"{logs}.{e}", 4000)) for e in ("stdout", "stderr"))
+            raise h
         return read_report(report)
 
     def box(self, role, name, cwd):
