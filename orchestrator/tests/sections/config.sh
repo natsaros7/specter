@@ -44,7 +44,7 @@ bad container_allowed 'c["container_allowed"]="yes"'
 bad container_allowed 'c["container_allowed"]="2026-99-99 x"'
 for v in '"api.anthropic.com"' 'None' '[]' '["a.test"]*11' '[1]' '[True]' '[""]' '["*.anthropic.com"]' '["api.anthropic.com:443"]' \
          '["https://api.anthropic.com"]' '["160.79.104.10"]' '["[::1]"]' '["localhost"]' '["API.anthropic.com"]' '["api.anthropic.com."]' \
-         '["a_b.test"]' '["-a.test"]' '["a.test","b.1"]' '["a.test\n"]' '["a"*64+".test"]'; do
+         '["a_b.test"]' '["-a.test"]' '["a.test","b.1"]' '["a.test\n"]' '["a"*64+".test"]' '["a."+"b"*64]'; do
   bad egress_allow "c[\"egress_allow\"]=$v"
 done
 cp "$C" "$C.good"; mk 'c["egress_allow"]=["api.anthropic.com", "b.example.test"]'

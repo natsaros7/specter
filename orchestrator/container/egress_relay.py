@@ -22,7 +22,7 @@ import time
 
 HEAD_MAX = 8192
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
-NAME = re.compile(rf"(?:{LABEL}\.)+[a-z]+", re.A)
+NAME = re.compile(rf"(?:{LABEL}\.)+[a-z]{{1,63}}", re.A)
 REPLY = {200: "Connection established", 400: "Bad Request", 403: "Forbidden", 405: "Method Not Allowed",
          502: "Bad Gateway", 503: "Service Unavailable"}
 
@@ -33,10 +33,11 @@ def name_ok(name):
 
 
 def _global(addr):
-    try:
-        return ipaddress.ip_address(addr.split("%")[0]).is_global
+    try:  # IPv4 only: is_global is True for NAT64, site-local and v4-compatible IPv6 forms of loopback and private addresses
+        ip = ipaddress.ip_address(addr)
     except ValueError:
         return False
+    return ip.version == 4 and ip.is_global and not ip.is_multicast
 
 
 def _dial(name, port, addr):
@@ -44,7 +45,7 @@ def _dial(name, port, addr):
 
 
 def _resolve(name, port):
-    return [ai[4][0] for ai in socket.getaddrinfo(name, port, type=socket.SOCK_STREAM)]
+    return [ai[4][0] for ai in socket.getaddrinfo(name, port, family=socket.AF_INET, type=socket.SOCK_STREAM)]
 
 
 def _tunnel(a, b, idle_s):
@@ -121,8 +122,8 @@ def serve(port, allow, log, connect=None, resolve=None, max_tunnels=32, idle_s=9
                 if not held:
                     return self.refuse(503, host, 443, "too many tunnels")
                 try:
-                    addrs = resolve(host, 443)
-                except OSError:
+                    addrs = resolve(host + ".", 443)  # absolute: glibc never applies the resolv.conf search list
+                except (OSError, ValueError):  # ValueError: getaddrinfo cannot encode the name
                     return self.refuse(502, host, 443, "resolve failed", "error")
                 use = []
                 for a in addrs:
@@ -154,6 +155,8 @@ def serve(port, allow, log, connect=None, resolve=None, max_tunnels=32, idle_s=9
                     if s:
                         s.close()
 
+    # shortcut: connections still sending their head are not capped by max_tunnels, so a flood can deny this run's egress;
+    # upgrade: a BoundedSemaphore in process_request if seen in a run
     class Server(socketserver.ThreadingTCPServer):
         allow_reuse_address, daemon_threads = True, True
 

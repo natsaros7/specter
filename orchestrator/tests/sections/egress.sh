@@ -23,9 +23,13 @@ def connect(name, port, addr):
     if addr in DOWN:
         raise OSError("down")
     return socket.create_connection(("127.0.0.1", echo.getsockname()[1]))
+asked = []
 def resolve(name, port):
+    asked.append(name)
     if ADDRS is None:
         raise OSError("nxdomain")
+    if ADDRS == "bad":
+        raise UnicodeEncodeError("idna", "x", 0, 1, "label too long")
     return list(ADDRS)
 n = [0]
 def start(**kw):
@@ -78,8 +82,16 @@ refuse(port, log, "CONNECT allowed.test:443 HTTP/1.1\r\nX: é\r\n\r\n".encode(),
 refuse(port, log, b"CONNECT allowed.test:443 HTTP/1.1\r\nX: " + b"a" * 9000 + b"\r\n\r\n", 400)
 ADDRS[:] = ["10.0.0.1", "192.168.5.2", "::1", "fe80::1%eth0"]
 refuse(port, log, conn("allowed.test:443"), 403, "non-global address", "allowed.test")
+# IPv4 only, no multicast: an IPv6 answer (even a global-looking or v4-embedded one) and a multicast one are never dialled
+for bad in (["2001:4860:4860::8888"], ["64:ff9b::7f00:1", "fec0::1", "::127.0.0.1"], ["224.0.0.1"]):
+    ADDRS[:] = bad
+    refuse(port, log, conn("allowed.test:443"), 403, "non-global address", "allowed.test")
+# a resolver error that is not an OSError (a label getaddrinfo cannot encode) is a 502, not a traceback
+ADDRS = "bad"; before = len(calls); got, _ = ask(port, conn("allowed.test:443")); assert got == 502 and len(calls) == before, got
+assert last(log)["verdict"] == "error", last(log)
+ADDRS = ["10.0.0.1"]
 # a connect failure is a 502, and still the non-global address is never tried
-ADDRS[:] = ["10.0.0.1", "8.8.8.8"]; DOWN.add("8.8.8.8")
+ADDRS = ["10.0.0.1", "8.8.8.8"]; DOWN.add("8.8.8.8")
 before = len(calls); got, _ = ask(port, conn("allowed.test:443")); assert got == 502, got
 assert [c[2] for c in calls[before:]] == ["8.8.8.8"], calls[before:]
 ADDRS = None; before = len(calls); got, _ = ask(port, conn("allowed.test:443")); assert got == 502 and len(calls) == before
@@ -92,6 +104,7 @@ s.close()
 before = len(calls)
 got, s = ask(port, conn("ALLOWED.TEST.:443"), wait=False); assert got == 200, got
 assert calls[before][:2] == ("allowed.test", 443), calls[before]
+assert asked[-1] == "allowed.test.", ("the resolver gets the absolute name", asked[-1])
 blob = os.urandom(65536); s.sendall(blob); back = b""
 while len(back) < len(blob):
     d = s.recv(65536); assert d, "tunnel closed early"; back += d
