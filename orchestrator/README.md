@@ -270,8 +270,9 @@ worktree. Any difference
 escalates.
 
 Ratchet exception (D7, #223): `.specs/spec-kit.json` is a trust file, but the trust check lets an edit through when it changes only
-`hygiene.pins` and every change lowers a pin, adds a pin for a file that exists, or drops the pin of a file that is gone
-(`orchestrator/ratchet.py`, journaled as a `ratchet` event). A raised pin, a pin removed for a file that still exists, any other
+`hygiene.pins` and every change lowers a pin or adds a pin for a new file (in the head git tree, not the base's) that no
+`budgets` glob covers, so the pin is an exact size where there was no limit (`orchestrator/ratchet.py`, journaled as a `ratchet`
+event). A raised pin, any removed pin (so no rename carry-over), a pin for an existing file or one under a budget, any other
 key, malformed JSON, a duplicate key or a type change still halts with `trust path touched`. Every other trust path is unchanged.
 
 Gates in host mode run on the host, so a row may only be `sh|bash|python3 <guarded script> ...` or `mkdir -p <dir>`

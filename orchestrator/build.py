@@ -43,9 +43,12 @@ class Build:
 
     def ratchet_ok(self):
         """D7: a spec-kit.json edit that only lowers size pins or pins new files is no trust breach; the verdict is journaled."""
-        def show(rev):  # a file missing at a rev reads as "" and fails the check closed
-            r = _git(self.task_wt, "show", f"{rev}:{ratchet.CFG}", adm=self.adm["task"])
+        def show(rev):  # a file missing at a rev reads as "" and fails the check closed; bad bytes halt inside check
+            r = _git(self.task_wt, "show", f"{rev}:{ratchet.CFG}", adm=self.adm["task"], errors="replace")
             return r.stdout if r.returncode == 0 else ""
-        why = ratchet.check(show(self.base), show(self.head), lambda p: (self.task_wt / p).is_file())
+
+        def tree(rev):
+            return set(self.git("ls-tree", "-r", "--name-only", "-z", rev, errors="replace").split("\0"))
+        why = ratchet.check(show(self.base), show(self.head), tree(self.base), tree(self.head))
         self.journal.write("ratchet", path=ratchet.CFG, verdict=why)
         return why == "ok"
