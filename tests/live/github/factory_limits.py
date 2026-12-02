@@ -100,7 +100,7 @@ def main():
         prs.append(json.loads(r.stdout)["number"])
         return prs[-1]
 
-    try:
+    try:  # shortcut: the probe rows run in one function so they share the cleanup lists, split when a row needs its own setup
         r = bot("api", "-X", "GET", "installation/repositories")
         names = [x["full_name"] for x in json.loads(r.stdout).get("repositories", [])] if r.returncode == 0 else []
         say("PASS" if names == [repo] else "FAIL", "token lists exactly one installation repository", ", ".join(names) or line(r))
@@ -118,6 +118,13 @@ def main():
             if r.returncode:
                 raise RuntimeError(f"the bot cannot push {b}: {line(r)}")
             refs.append(f"heads/{b}")
+        # the factory's real shape is orch/<feature>/task-<n>, two segments: it must be ALLOWED (R2 run 1: an `orch/**` exclude refused it).
+        # `-nested`, not `branch/task-1`: git cannot hold orch/x and orch/x/y at once.
+        nested = f"{branch}-nested/task-1"
+        r = push(f"HEAD:refs/heads/{nested}")
+        say("FAIL" if r.returncode else "PASS", "push a nested orch branch (orch/<a>/task-<n>), allowed", line(r))
+        if r.returncode == 0:
+            refs.append(f"heads/{nested}")
         n, m = mkpr("bot", branch, f"live probe {TODAY}"), mkpr("maint", branch + "-m", f"live probe {TODAY} (maintainer's)")
         # the refusals, in the order the spec lists them
         refused("approve own PR", bot("api", "-X", "POST", f"{api}/pulls/{n}/reviews", "-f", "event=APPROVE"))

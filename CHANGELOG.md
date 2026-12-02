@@ -101,6 +101,13 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- #240 (R2 run 1, E3): `spec_lint --cites` resolves a bare file name to the project's file when the only other match is an installed kit file
+  (`.specs/kit/...`, such as a template of the same name); two project files still report "ambiguous (use the repo-relative path)".
+- #240 (R2 run 1, E4): a dispatch that exits non-zero with a clear network error in its output (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an
+  API 5xx or 429) is run once more after a short wait (20 s; `SPECTER_RETRY_WAIT_S` overrides). The retry is journaled (`dispatch_retry`),
+  counted and costed as a dispatch; any other failure escalates as before.
+- #240 (R2 run 1): `tests/live/github/factory_limits.py` also pushes a nested `orch/<name>/task-1` branch, which must be allowed; a ruleset
+  that refuses the factory's real branch shape is a FAIL. Not run live here.
 - #240: a rerun after a refused push no longer escalates `git branch failed: ... already exists`. The branch the first
   attempt left in the sandbox is reset to the new head when the remote does not hold it; one the remote holds is never forced.
 - #245: a configured reviewer model whose tier is below the label's (a sonnet reviewer under a critical label) now

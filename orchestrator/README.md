@@ -5,7 +5,7 @@ different model than the generator). It is not installed: `install.sh` copies no
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. `max_dispatches` (default 7, range 1 to 7) caps agent runs per
-task: the pass list, three generator or planner rounds and three reviews. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
+task: the pass list, three generator or planner rounds and three reviews; a dispatch that dies on a network error (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an API 5xx or 429) is run once more after 20 s and counts as another dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
 `plan` works. `task <feature> <n> --sandbox <dir>` (code in `task.py`) runs the pass list, generator rounds and gates in
 worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the reviewer runner in a separate
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
