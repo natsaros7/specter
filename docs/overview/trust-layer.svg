@@ -111,7 +111,7 @@
 <text class="e" x="64" y="58">RULES AT THE</text>
 <text class="e" x="64" y="72">BASE COMMIT</text>
 <text class="e" x="360" y="256">DECLARED BY THE PR, CHECKED AGAINST THE BASE</text>
-<text class="e" x="980" y="430">AFTER THE MERGE</text>
+<text class="e" x="1088" y="430" text-anchor="end">AFTER THE MERGE</text>
 <line x1="40" x2="1260" y1="632" y2="632" stroke="#2b3767"/>
 <path d="M40,650 L68,650" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M40,650 L68,650" fill="none" stroke="#c9d1ea" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text class="s" x="78" y="654">judged before merge</text>
