@@ -170,6 +170,17 @@ gitq -C "$D" init; gitq -C "$D" add -A; gitq -C "$D" commit -m base; sed -i.bak 
 ( gd --list --base main; [ "$rc" = 0 ] && [ "$out" = "lib.py:9" ] || fail "34d: --list wants the one changed guard (rc=$rc): $out"
   gd --base main; [ "$rc" = 0 ] && saw "CASE=b: bites" && ! saw "CASE=a" || fail "34d: the default runs changed guards only (rc=$rc): $out" ) || r=1
 [ "$r" = 0 ] || fail "34d: see the FAIL lines above"
+fi; if sect 34e "gates.sh: a gate that leaves no result is red, never green (parallel lane killed, mktemp fails)"; then
+X="$TMP/g34e"; mkdir -p "$X/tests" "$X/bin"; sed "s|^gate G3 .*|gate G3 'kill -9 \$PPID'|" "$KIT/tests/gates.sh" > "$X/tests/gates.sh"
+grep -q 'kill -9' "$X/tests/gates.sh" || fail "34e: the stub did not replace the G3 row"
+run() { out=$(cd "$X" && GUARDS=x BASE_VERSION= "$@" 2>&1) && rc=0 || rc=$?; }
+run env GATES_PAR=1 sh tests/gates.sh --only G3
+[ "$rc" != 0 ] && echo "$out" | grep -q "G3 rc=? (no result)" || fail "34e: a killed lane passed (rc=$rc): $out"
+run env GATES_PAR=0 sh tests/gates.sh --only G3
+[ "$rc" != 0 ] || fail "34e: a killed gate in line passed (rc=$rc): $out"
+printf '#!/bin/sh\nexit 1\n' > "$X/bin/mktemp"; chmod +x "$X/bin/mktemp"
+run env PATH="$X/bin:$PATH" sh tests/gates.sh --only G3
+[ "$rc" = 2 ] || fail "34e: a failed mktemp wants exit 2 (rc=$rc): $out"
 fi; if sect 35 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
 python3 "$KIT/tests/prop.py" || fail "35: a property failed, replay with the PROP_SEED it printed"
 fi

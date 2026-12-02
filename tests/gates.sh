@@ -45,10 +45,11 @@ export PYTHONDONTWRITEBYTECODE=1
 first=0
 # GATES_PAR=1 (set by --docker, where the VM has spare cores): G3 and G6 each work in their own mktemp dir, so they run in
 # the background beside G1, G2 and G4 and their output is printed whole after those. Without it, every gate runs in line.
-par=${GATES_PAR:-0}; po=$(mktemp -d); trap 'rm -rf "$po"' EXIT
+par=${GATES_PAR:-0}; ran=; po=$(mktemp -d) || exit 2; trap 'rm -rf "$po"' EXIT
 gate() { # id command
   [ -z "$only" ] || [ "$only" = "$1" ] || return 0
-  if [ "$par" = 1 ] && [ -z "$only" ] && { [ "$1" = G3 ] || [ "$1" = G6 ]; }; then
+  ran="$ran $1"
+  if [ "$par" = 1 ] && { [ "$1" = G3 ] || [ "$1" = G6 ]; }; then
     ( rc=0; sh -c "$2" || rc=$?; echo "$1 rc=$rc"; echo $rc > "$po/$1.rc" ) > "$po/$1.out" 2>&1 &
     return 0
   fi
@@ -67,8 +68,9 @@ gate G4 'python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/
 gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
 wait
 for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done
-for g in G1 G2 G3 G4 G6; do # the first non-zero rc, in gate order
-  [ "$first" = 0 ] && [ -f "$po/$g.rc" ] && first=$(cat "$po/$g.rc")
+for g in $ran; do # the first non-zero rc, in gate order; a gate with no rc file (killed, disk full) is red, never green
+  r=$(cat "$po/$g.rc" 2>/dev/null) || r=; [ -n "$r" ] || { echo "$g rc=? (no result)"; r=1; }
+  [ "$first" != 0 ] || first=$r
 done
 # A partial selftest is not a green G3: say so and fail overall.
 if [ -n "${SELFTEST_ONLY:-}" ] && { [ -z "$only" ] || [ "$only" = G3 ]; }; then
