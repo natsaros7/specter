@@ -253,5 +253,29 @@ fx "$S/d" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; ta
   && ! git -C "$S/d" show orch/f/task-1:.specs/features/f/done.md >/dev/null 2>&1 \
   || fail "o19d: the pass list wants .specs/features/f/done-1.md and no done.md (rc=$rc): $out"
 fi
+# The cut cases: a long Why ends whole (a sentence, else a word and "…"), and a long first paragraph is cut, never skipped.
+wbody19() {  # wbody19 <dir> <why>: runs the task, leaves the What and why paragraph in <dir>.wy
+fx "$1" 'test -f edited.txt'; why19 "$1" "$2" "Cut the why"
+mkremote "$1"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$1"; body14 "$1.body"
+sed -n '3,/^Task 1:/p' "$1.body" | sed '$d' | sed '$d' > "$1.wy"
+}
+if c19 e; then  # several sentences over the cap: the cut lands on a sentence end
+W=$(python3 -c 'print(" ".join("Sentence number %d explains the problem." % i for i in range(30)))')
+wbody19 "$S/e" "$W"
+[ "$rc" = 0 ] && [ "$(wc -c < "$S/e.wy")" -lt 601 ] && [ "$(wc -c < "$S/e.wy")" -gt 300 ] && grep -q 'problem\.$' "$S/e.wy" \
+  || fail "o19e: a long Why wants a whole last sentence (rc=$rc): $(cat "$S/e.wy")"
+fi
+if c19 f; then  # one 800-character paragraph with no sentence end: cut at a word, then "…"
+W=$(python3 -c 'print(" ".join(["wordy"]*134))')
+wbody19 "$S/f" "$W"
+[ "$rc" = 0 ] && [ "$(python3 -c 'import sys; t=open(sys.argv[1]).read().strip(); print(len(t)<=601 and t.endswith(" wordy…"))' "$S/f.wy")" = True ] \
+  || fail "o19f: no sentence end wants a word and an ellipsis (rc=$rc): $(cat "$S/f.wy")"
+fi
+if c19 g; then  # a first paragraph over the cap, then a short one: the cut first paragraph, not the short one
+W=$(python3 -c 'print(" ".join("Opening sentence %d is long." % i for i in range(40)) + "\n\nShort second.")')
+wbody19 "$S/g" "$W"
+[ "$rc" = 0 ] && grep -q 'Opening sentence 0 is long' "$S/g.wy" && ! grep -q 'Short second' "$S/g.wy" && grep -q 'long\.$' "$S/g.wy" \
+  || fail "o19g: a long first paragraph wants its cut, never a skip (rc=$rc): $(cat "$S/g.wy")"
+fi
 for f in prs issues comments nolabels failcreate failpatch remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$FB/git" "$GL"
 fi
