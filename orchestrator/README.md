@@ -269,6 +269,11 @@ calls ignore hooks, fsmonitor, global and system git config, start no background
 worktree. Any difference
 escalates.
 
+Ratchet exception (D7, #223): `.specs/spec-kit.json` is a trust file, but the trust check lets an edit through when it changes only
+`hygiene.pins` and every change lowers a pin, adds a pin for a file that exists, or drops the pin of a file that is gone
+(`orchestrator/ratchet.py`, journaled as a `ratchet` event). A raised pin, a pin removed for a file that still exists, any other
+key, malformed JSON, a duplicate key or a type change still halts with `trust path touched`. Every other trust path is unchanged.
+
 Gates in host mode run on the host, so a row may only be `sh|bash|python3 <guarded script> ...` or `mkdir -p <dir>`
 (redirections allowed); `./mvnw`, `make`, `npm`, `env`, `timeout`, `.`, `sh -c`, `python3 -m` and an unguarded script are
 refused before the first dispatch. shortcut: detection only for build tools: a guarded script that runs a build tool on the
