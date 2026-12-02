@@ -17,7 +17,7 @@ The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wa
 | Station | What it does | Model | Hands on | Time |
 |---|---|---|---|---|
 | Setup (precheck, reconcile, prepare) | Checks the task exists and is ready. Reconciles it against the journal and the platform, so a rerun picks up a pushed branch or PR instead of redoing it. `plan` lists the ready tasks and what each touches. Prepares the worktrees, the base and the task copy. | none | a claimed task and clean worktrees | mostly in the 23 s; precheck and the token mint run before it |
-| Pass list | Reads the spec and writes `done.md`, the list of what done means for this task. It is committed before any code and the builder may not edit it. | Opus | the pass list | 21 s |
+| Pass list | Reads the spec and writes `done-<n>.md`, the list of what done means for this task. It is committed before any code and the builder may not edit it. | Opus | the pass list | 21 s |
 | Build | Writes the failing test, then the code, in the box container. A fix round runs here again with the failure or the review blockers as input. | Sonnet; the second and last fix round is the planner, on Opus | a head commit | 134 s |
 | Gates | Runs the project's gates from a trusted copy of the base in a second container with no network. | none (scripts) | gate output, green or red | 38 s |
 | Review | A fresh-context reviewer reads the diff against the spec and the pass list and lists blockers and advisories. | Opus | a verdict | 55 s |
