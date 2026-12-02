@@ -126,5 +126,25 @@ i=0; while [ ! -s "$S/driver.pid" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 
 i=0; while ! grep -q "^--- run" "$LOG" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 kill -TERM "$(cat "$S/driver.pid")"; i=0; while kill -0 "$(cat "$S/driver.pid")" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 grep -qx "specter-o6-generator-1" "$LOG" && grep -q "^--- kill" "$LOG" || fail "o6: SIGTERM mid-dispatch must docker kill the box: $(cat "$LOG")"
+# PREP copies the m2 cache (196 MB in the real gate container) under run()'s 10 MB file-size cap; the gate commands after it keep
+# the cap. /m2ro is swapped for a 12 MB temp dir; the fake docker's children inherit run()'s limit as the real box's do not, so
+# this is the closest proof without Docker.
+PREPT="$S/prep"; mkdir -p "$PREPT/m2/repo" "$PREPT/home"; head -c 12000000 /dev/zero > "$PREPT/m2/repo/big.jar"
+(cd "$O" && PATH="$FB:$PATH" python3 - "$PREPT" <<'PY') || fail "o6: PREP must survive a >10 MB m2 cache and the gate command must still be capped"
+import sys
+sys.dont_write_bytecode = True
+import os
+from pathlib import Path
+import gatebox
+t = Path(sys.argv[1])
+env = {**os.environ, "HOME": str(t / "home")}
+def go(name, gate):
+    cmd = ["sh", "-c", gatebox.PREP.replace("/m2ro", str(t / "m2")), "sh", "sh", "-c", gate]
+    return gatebox.run(cmd, name, t / (name + ".out"), t, 60, env)
+assert go("ok", "echo fine") == 0, (t / "ok.out").read_text()
+assert (t / "home/.m2/repo/big.jar").stat().st_size == 12_000_000
+rc = go("capped", f"head -c 12000000 /dev/zero > {t}/gate.out")
+assert rc != 0 and (t / "gate.out").stat().st_size <= gatebox.OUT_MAX, f"a gate command must stay capped: rc={rc}"
+PY
 rm -rf "$W"
 fi
