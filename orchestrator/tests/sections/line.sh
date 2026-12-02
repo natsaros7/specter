@@ -1,0 +1,204 @@
+if sect o4 "task: worktree, pass list, generator rounds, gates"; then
+S="$TMP/o4"
+# green: gates green on round 0, exit 0, evidence journaled, worktrees and work dir removed, sandbox untouched but for the pushed branch
+fx "$S/green" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
+printf 'REPORT: /nonexistent/spoof\n' >> "$S/green/.specs/features/f/design.md"; git -C "$S/green" -c user.name=t -c user.email=t@t commit -qam spoof
+for h in pre-commit post-checkout; do printf '#!/bin/sh\ntouch "$HOME/hook-ran-%s"\n' "$h" > "$S/green/.git/hooks/$h"; chmod +x "$S/green/.git/hooks/$h"; done
+before=$(snap "$S/green")
+task4 "$S/green"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "gates_green"' || fail "o4: green wanted exit 0 and gates_green (rc=$rc): $out
+$jr"
+ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $(ls "$HOME")"
+[ "$(disp reviewer)" = 2 ] && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
+[ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
+[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
+# red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
+fx "$S/red" 'echo RED-OUTPUT >&2; exit 1'; cfg4 edit.sh edit.sh passlist.sh
+task4 "$S/red"
+[ "$rc" = 1 ] && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp generator) planner=$(disp planner)): $jr"
+[ "$(printf '%s\n' "$esc" | grep -c 'gate.*\.out')" -ge 2 ] && printf '%s\n' "$esc" | grep -qi "gates" || fail "o4: red escalation must list both gate outputs: $esc"
+printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must report fix round 2: $esc"
+printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
+printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
+briefed "gates red after the cap" "fix the spec or the code in the sandbox"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fail "o4: red evidence must quote the failing command's stderr: $esc"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
+# planner round gets the spec, diff and both outputs
+grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# a 20 MB gate output with undecodable bytes, and a 300 kB diff of a file that is not UTF-8: no internal error; a fix prompt
+# carries only the last output's tail (its GATE FAILED line and Gates block intact) and the planner's diff cut with a marker
+cat > "$S/bigdiff.sh" <<'SH'
+#!/bin/sh
+r=$(sed -n 's/^REPORT: //p' | tail -n 1)
+python3 -c 'open("big.txt", "wb").write((b"\xff\xfe latin-1 " + b"x" * 88 + b"\n") * 3000)'
+echo done > "$r"
+SH
+fx "$S/big" 'python3 -c "import sys; sys.stdout.buffer.write((b\"\xff\" + b\"x\" * 998 + b\"\n\") * 20000)"; echo BIG-END; exit 1'
+cfg4 "/bin/sh $S/bigdiff.sh" edit.sh passlist.sh; task4 "$S/big"
+[ "$rc" = 1 ] && [ "$(disp planner)" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "internal error" || fail "o4: big output wanted the planner round and no internal error (rc=$rc): $esc"
+briefed "gates red after the cap" "fix the spec or the code in the sandbox"
+python3 - "$W" <<'PY' || fail "o4: fix prompts must carry the last gate output's tail and a capped diff"
+import sys
+from pathlib import Path
+rep = next(Path(sys.argv[1]).glob("work/*/reports"))
+def part(name, head, tail="\n\nWhen done, write a short report"):
+    text = (rep / name).read_bytes()
+    return text.split(head.encode(), 1)[1].rsplit(tail.encode(), 1)[0]
+for name, head in (("generator-1.prompt.md", "fix the root cause):\n"), ("planner-fix-2.prompt.md", "The last gate output (its tail when long) and any review feedback:\n")):
+    out = part(name, head)
+    assert len(out) <= 64_000 and out.count(b"### Gates\n") == 1 and b"GATE FAILED: 1 check (exit 1)" in out and b"BIG-END" in out, (name, len(out), out[-300:])
+diff = part("planner-fix-2.prompt.md", "The change so far (git diff from the base):\n", "\n\nThe last gate output")
+mark = b"\n[diff cut at 200000 bytes]"
+assert diff.endswith(mark) and len(diff) - len(mark) <= 200_000 and b"big.txt" in diff, (len(diff), diff[-100:])
+PY
+# the Foreman's own commits start no git maintenance: with gc due on every commit (gc.auto=1, three loose objects under
+# objects/17, in the foreground), a repack would write info/refs and trip the Foreman's gitdir check
+fx "$S/gc" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
+python3 - "$S/gc" <<'PY'
+import hashlib, subprocess, sys
+bait = [d for d in (f"gc bait {i}\n".encode() for i in range(100000)) if hashlib.sha1(b"blob %d\0" % len(d) + d).hexdigest()[:2] == "17"][:3]
+for d in bait:
+    subprocess.run(["git", "-C", sys.argv[1], "hash-object", "-w", "--stdin"], input=d, check=True, capture_output=True)
+PY
+git -C "$S/gc" config gc.auto 1; git -C "$S/gc" config gc.autoDetach false; git -C "$S/gc" config maintenance.autoDetach false
+task4 "$S/gc"
+[ "$rc" = 0 ] && [ ! -e "$S/gc/.git/info/refs" ] || fail "o4: the Foreman's commits must start no git maintenance (rc=$rc): $esc"
+# docker env reaches the gates child only; a runtime fault escalates at once with no fix round; cost lands in the journal
+cfgpre() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["preflight"]=json.loads(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$1"; }
+fx "$S/denv" 'echo "GATE-DH=${DOCKER_HOST:-unset}"; exit 1'; cfg4 edit.sh edit.sh passlist.sh
+cfgpre '["sh","-c","echo pre-$DOCKER_HOST > $HOME/pre.out"]'; rm -f "$HOME/pre.out"
+export DOCKER_HOST=unix:///o4.sock; task4 "$S/denv"; unset DOCKER_HOST
+grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: gates child must get DOCKER_HOST: $(cat "$W"/work/*/reports/gate-0.out)"
+[ "$(cat "$HOME/pre.out" 2>/dev/null)" = "pre-unix:///o4.sock" ] || fail "o4: preflight must run with the gates env"
+[ -f "$W"/work/*/outbox/generator-0/report.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/outbox/generator-0/report.md.env || fail "o4: agent runner must not get DOCKER_HOST"
+fx "$S/pre" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["false"]'; task4 "$S/pre"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
+printf '%s\n' "$esc" | grep -qF "none run" || fail "o4: no gate ran, escalation must say so: $esc"
+briefed "infra fault" "preflight output below"
+printf '%s\n' "$esc" | grep -qF "cost so far: unknown" || fail "o4: no usage reported, cost wanted unknown: $esc"
+fx "$S/envf" 'echo "ok"; echo "Cannot connect to the Docker daemon at unix:///x. Is it up?"; exit 1'; cfg4 usage.sh usage.sh passlist.sh; task4 "$S/envf"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment (gate output, quoted): 'Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
+  && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: docker fault wanted exit 1, environment reason, round 0, one generator (rc=$rc): $esc"
+printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"output_tokens": 20' && printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"total_cost_usd": 0.25' || fail "o4: usage not journaled: $jr"
+printf '%s\n' "$esc" | grep -qF 'cost so far: $0.2500 (1 of 2 dispatches reported cost)' || fail "o4: escalation must carry the cost and the undercount: $esc"
+printf '%s\n' "$esc" | grep -qF "gate-0.out" || fail "o4: environment reason must name the gate output file: $esc"
+briefed "infra fault" "docker context ls"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "Cannot connect to the Docker daemon" || fail "o4: infra evidence must quote the faulting line from the gate output: $esc"
+# hostile gate output: control characters are stripped, the line is capped and quoted; every dispatch reported, so no undercount note
+fx "$S/envq" 'printf "\033[31mCannot connect to the Docker daemon %0300d\n" 0; exit 1'; cfg4 usage.sh usage.sh usage.sh; task4 "$S/envq"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment (gate output, quoted): '[31mCannot connect" || fail "o4: hostile fault line wanted quoted, control characters stripped (rc=$rc): $esc"
+printf '%s\n%s\n%s\n' "$out" "$esc" "$jr" | grep -q "$(printf '\033')" && fail "o4: a control character reached the terminal, escalation or journal"
+[ "$(printf '%s\n' "$esc" | grep -F "environment (gate output, quoted)" | wc -c)" -lt 330 ] || fail "o4: the fault line must be capped: $esc"
+printf '%s\n' "$esc" | grep -qF 'cost so far: $0.5000' && ! printf '%s\n' "$esc" | grep -qF "reported cost" || fail "o4: full cost wanted without an undercount note: $esc"
+# a Maven-shaped output: 20 green surefire lines, one real [ERROR] line and a hostile fence line; the error must reach the evidence
+fx "$S/mvn" 'i=0; while [ $i -lt 20 ]; do echo "[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0"; i=$((i+1)); done; echo "[ERROR] OrderServiceTest.should_x:12 expected 1 but was 2" >&2; printf "\\140\\140\\140ERROR fence\\n" >&2; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/mvn"
+ev=$(printf '%s\n' "$esc" | sed -n '/^## Evidence/,/^## Paths/p')
+printf '%s\n' "$ev" | grep -qF "[ERROR] OrderServiceTest.should_x:12 expected 1 but was 2" && ! printf '%s\n' "$ev" | grep -qF "Tests run: 3" || fail "o4: the [ERROR] line must beat the green surefire lines: $esc"
+[ "$(printf '%s\n' "$esc" | grep -c '^```')" = 4 ] || fail "o4: a fence line in gate output must not add or close a fence (wanted 4 fence lines): $esc"
+# a gate output swapped for a directory (chmod is no test as root): the journal line and a minimal escalation.md still come out
+fx "$S/unr" 'for f in "$HOME"/.specter-run/work/*/reports/gate-*.out; do rm -f "$f"; mkdir "$f"; done; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/unr"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qx -- "- category: unexpected state" && printf '%s\n' "$jr" | grep -qF '"event": "escalated"' && ! printf '%s\n' "$out" | grep -q Traceback || fail "o4: an unreadable gate output must still escalate (rc=$rc): $out
+$esc"
+# journal first: with the brief's own read forced to raise, the escalated line must still be written (f5aa335 wrote it after the brief)
+fx "$S/ord" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; rm -rf "$W/work" "$W/journal" "$W/runs" "$W/STOP"; rc=0
+out=$(cd "$S/ord" && python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import escalation
+def boom(*a, **k): raise OSError("forced")
+escalation.brief = boom
+import specter_run; sys.exit(specter_run.main(sys.argv[2:]))' "$O" --config "$C.4" task f 1 --sandbox "$S/ord" 2>&1) || rc=$?
+jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true); esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true)
+[ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -F '"event": "escalated"' | grep -qF '"category"' && printf '%s\n' "$esc" | grep -qF "the brief failed (OSError)" || fail "o4: a failing brief must not lose the journal line or escalation.md (rc=$rc): $out
+$jr"
+# a Spring-style line is no environment fault: the red gate still gets its fix rounds
+fx "$S/spring" 'echo "Failed to load ApplicationContext: bean context for OrderService not found"; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/spring"
+[ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: a Spring context line must get fix rounds (rc=$rc gen=$(disp generator)): $esc"
+# every real runtime fault wording matches, and ordinary test output does not; hostile or oversized usage JSON is skipped
+(cd "$O" && python3 -c '
+import sys
+sys.dont_write_bytecode = True
+import specter_run
+import task
+for l in ["unable to resolve docker endpoint: context \"x\": context not found", "Cannot connect to the Docker daemon at unix:///v", "sh: 1: docker: not found",
+          "zsh: command not found: docker", "bash: docker: command not found", "permission denied while trying to connect to the Docker daemon socket",
+          "error during connect: Get \"http://x/v1.24/containers/json\": dial unix", "context \"colima-ms\": context not found"]:
+    assert task.env_fault(l), l
+for l in ["bean context for OrderService not found", "request context path /api not found", "expected security context but user not found", "error during connect: db"]:
+    assert not task.env_fault(l), l
+import os, tempfile
+d = tempfile.mkdtemp()
+def u(text):
+    open(d + "/r.stdout", "w").write(text)
+    return task.read_stdout(d + "/r")[0]
+assert u("{\"total_cost_usd\": 0.5, \"usage\": {\"output_tokens\": 3}}") == {"output_tokens": 3, "total_cost_usd": 0.5}
+assert u("{\"total_cost_usd\": NaN}") == {} and u("{\"total_cost_usd\": -1}") == {} and u("{\"total_cost_usd\": Infinity}") == {}
+assert u("[" * 200000) == {} and u("nope") == {} and u("[1]") == {} and u(" " * 2000000 + "{}") == {}
+assert task.read_stdout(d + "/missing")[0] == {}
+os.mkfifo(d + "/gate-9.out")  # a gate output that is no regular file is a tripwire, never an internal error
+try:
+    task.tail_text(d + "/gate-9.out", 10)
+    raise AssertionError("tail_text read a FIFO")
+except task.Halt as e:
+    assert e.code == 1 and e.kind == "tripwire" and "gate-9.out" in e.reason, (e.kind, e.reason)
+') || fail "o4: env_fault or read_stdout usage unit checks"
+# the tier and ready children of a green run get no DOCKER_*; the kit scripts at base are told to log their env
+fx "$S/kenv" 'test -f edited.txt'
+for k in tiers ready; do sed -i.bak '1a\
+import os; open(os.environ["HOME"] + "/kit-env.txt", "a").write("'$k' " + " ".join(sorted(x for x in os.environ if x.startswith("DOCKER"))) + "\\n")' "$S/kenv/.specs/kit/scripts/$k.py"; rm "$S/kenv/.specs/kit/scripts/$k.py.bak"; done
+git -C "$S/kenv" -c user.name=t -c user.email=t@t commit -qam kitenv; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$HOME/kit-env.txt"
+export DOCKER_HOST=unix:///o4.sock DOCKER_CONTEXT=c DOCKER_CONFIG=/d; task4 "$S/kenv"; unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG
+grep -qx "tiers " "$HOME/kit-env.txt" && grep -qx "ready " "$HOME/kit-env.txt" && [ "$(wc -l < "$HOME/kit-env.txt")" -ge 2 ] && ! grep -q DOCKER "$HOME/kit-env.txt" || fail "o4: tier and ready children must see no DOCKER_* (rc=$rc): $(cat "$HOME/kit-env.txt" 2>/dev/null) $out"
+# a failing preflight saves its output next to the reports and the escalation cites it
+fx "$S/pre2" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["sh","-c","echo PRE-EVIDENCE; exit 1"]'; task4 "$S/pre2"
+printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "PRE-EVIDENCE" || fail "o4: preflight output must be quoted as evidence: $esc"
+printf '%s\n' "$esc" | grep -qF "never git, a build or an IDE" && printf '%s\n' "$esc" | grep -qF "lost on rerun" || fail "o4: every brief must carry the rerun and kept-worktree rule: $esc"
+grep -q PRE-EVIDENCE "$W"/work/*/reports/preflight.out && printf '%s\n' "$esc" | grep -qF "preflight.out" || fail "o4: preflight output must be saved and cited: $esc"
+# esc <reason> <generator> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
+esc4() {
+  fx "$S/$1" "${GATEBODY:-exit 0}"; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$2" || fail "o4: $1 wanted exit 1 naming '$2' (rc=$rc): $out
+$esc"
+  ! printf '%s\n' "$out$esc" | grep -q "Traceback" || fail "o4: $1 traced back: $out"
+  [ -n "${GATES_RAN:-}" ] || ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o4: $1 ran the gates"
+}
+esc4 commit "worker committed" commit.sh
+esc4 escape "outside" escape.sh
+esc4 trust "trust path" trust.sh
+briefed "trust or security tripwire" "do not rerun"
+esc4 orchwrite "trust path" orchwrite.sh
+esc4 donewrite "trust path" donewrite.sh
+esc4 reqwrite "trust path" reqwrite.sh
+esc4 taskswrite "trust path" taskswrite.sh
+esc4 badbytes "internal error" badbytes.sh
+briefed "unexpected state" "ask for a diagnosis"
+printf '%s\n' "$esc" | grep -q "internal error: UnicodeDecodeError: " || fail "o4: internal error must read 'Type: message', not a repr: $esc"
+printf '%s\n' "$jr" | grep -q '"event": "escalated"' || fail "o4: badbytes must journal the escalation: $jr"
+esc4 vague "vague acceptance" edit.sh empty-report.sh
+briefed "decision needed" "decide what the task"
+# fsmonitor is code from the repository's config: none of the orchestrator's own git calls (up to the gates) may run it
+fx "$S/fsm" 'exit 0'; git -C "$S/fsm" config core.fsmonitor "echo x >> $HOME/fsmonitor-ran #"; cfg4 edit.sh edit.sh empty-report.sh
+task4 "$S/fsm"; [ ! -e "$HOME/fsmonitor-ran" ] || fail "o4: core.fsmonitor ran in the orchestrator's git calls"
+esc4 nocmd "dispatch failed" "/nonexistent/agent"
+briefed "infra fault" "fix the cause named in the reason"
+esc4 tag "outside" tag.sh
+esc4 sbwrite "outside" sandboxwrite.sh
+esc4 basewrite "outside" basewrite.sh
+esc4 pyc "outside" pyc.sh
+esc4 rename "trust path" rename.sh
+export GATEBODY='[ ! -f payload.sh ] || sh payload.sh; exit 1' GATES_RAN=1; esc4 gatetamper "outside" gatetamper.sh; unset GATEBODY GATES_RAN
+esc4 basecommit "outside" basecommit.sh
+esc4 baseskip "outside" baseskip.sh
+esc4 redirect "outside" redirect.sh
+[ ! -e "$HOME/tpwned" ] || fail "o4: redirected task .git ran a filter"
+[ ! -e "$HOME/pwned" ] || fail "o4: filter case"
+esc4 filter "outside" filter.sh
+[ ! -e "$HOME/gpwned" ] || fail "o4: global filter case"
+command -v ps >/dev/null || fail "o4: gfilter needs ps"
+fx "$S/gfilter" 'test -f edited.txt'; cfg4 globalfilter.sh edit.sh passlist.sh; task4 "$S/gfilter"
+rm -rf "$HOME/.config/git" "$HOME/.gitconfig"
+[ ! -e "$HOME/gpwned" ] || fail "o4: a global git filter ran in the orchestrator's own git calls (the gates' git may run it by design)"
+[ ! -e "$HOME/pwned" ] || fail "o4: sandbox clean filter ran in the orchestrator's own git add"
+# STOP appearing before the generator: exit 3, no generator dispatch, worktrees removed
+fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"
+[ "$rc" = 3 ] && [ "$(disp generator)" = 0 ] && [ -z "$(git -C "$S/stop" worktree list | sed 1d)" ] || fail "o4: STOP wanted exit 3, no generator, no worktrees (rc=$rc): $out"
+printf '%s\n' "$jr" | grep -q '"event": "stopped"' || fail "o4: STOP not journaled"
+rm -rf "$W"
+fi

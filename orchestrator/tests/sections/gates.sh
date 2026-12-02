@@ -1,0 +1,100 @@
+if sect o7 "gates: guarded scripts, host allowlist, clean export, no planted files or symlinks"; then
+S="$TMP/o7"
+# the scripts a Gates row runs are trust files: editing one halts before any gate runs (both runtimes' dispatch path)
+for edit in scripts/check.sh mvnw .mvn/wrapper.properties scripts/sub/x.sh; do
+  rm -rf "$S/e"; fx "$S/e" 'exit 0'; mkdir -p "$S/e/$(dirname "$edit")"; echo x > "$S/e/$edit"; git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm "add $edit"
+  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\nmkdir -p "$(dirname %s)"; echo y >> %s\necho done > "$r"\n' "$edit" "$edit" > "$S/edit-$$.sh"
+  cfg4 "/bin/sh $S/edit-$$.sh" edit.sh passlist.sh; task4 "$S/e"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $edit" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o7: editing $edit wanted a trust halt before the gates (rc=$rc): $esc"
+done
+[ ! -e "$HOME/gate-script-ran" ] || fail "o7: a gate script ran"
+# fxrow <dir> <check.sh body> <row>: fx with that one Gates row
+fxrow() {
+  fx "$1" "$2"
+  python3 - "$1/.specs/steering/spec-rules.md" "$3" <<'PY'
+import sys
+p, cmd = sys.argv[1:]
+s = open(p).read().replace("`sh scripts/check.sh`", "`" + cmd.replace("|", "\\|") + "`")
+open(p, "w").write(s)
+PY
+  git -C "$1" -c user.name=t -c user.email=t@t commit -qam "row"
+}
+nodisp() { [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ]; }
+# host: a row that runs a repo-relative script nobody guards is refused before any dispatch
+for cmd in 'sh tools/check.sh' 'bash tools/check.sh' 'python3 tools/check.py' 'sh scripts/check.sh && sh tools/other.sh'; do
+  rm -rf "$S/u"; fxrow "$S/u" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/u"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "tools/" && printf '%s\n' "$esc" | grep -qiF "not guarded" && nodisp || fail "o7: row '$cmd' wanted a halt naming the unguarded script, no dispatch (rc=$rc): $esc"
+done
+# host: allowlist only, so build tools and interpreters of worker files never run on the host
+for cmd in './mvnw -q test' 'make test' 'npm test' 'env sh scripts/check.sh' 'timeout 60 sh scripts/check.sh' '. scripts/check.sh' \
+           'sh -c "sh scripts/check.sh"' 'python3 -m pytest' 'FOO=1 sh scripts/check.sh' 'sh scripts/check.sh $(cat x)' \
+           'sh scripts/check.sh & make' './tools/check.sh' 'sh -e scripts/check.sh'; do
+  rm -rf "$S/a"; fxrow "$S/a" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/a"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "runtime host runs only" && nodisp || fail "o7: host row '$cmd' wanted an allowlist halt, no dispatch (rc=$rc): $esc"
+done
+# host: guarded scripts, mkdir -p and redirections pass
+fxrow "$S/ok" 'test -f edited.txt' 'python3 .specs/kit/scripts/gates.py --help > /dev/null && mkdir -p target && sh scripts/check.sh > target/build.log 2>&1'
+echo 'target/' >> "$S/ok/.gitignore"; git -C "$S/ok" -c user.name=t -c user.email=t@t commit -qam ignore
+cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/ok"
+[ "$rc" = 0 ] || fail "o7: allowlisted rows must pass (rc=$rc): $out $esc"
+# container: a row that needs docker is refused by name (the gate container has none); any other shape runs in it
+fxrow "$S/cd" 'exit 0' 'sh scripts/mvnw-docker.sh -B verify'; cfg6 edit.sh edit.sh passlist.sh; task6 "$S/cd"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "mvnw-docker.sh -B verify" && printf '%s\n' "$esc" | grep -qF "no docker" && nodisp || fail "o7: container row needing docker wanted a halt naming it (rc=$rc): $esc"
+fxrow "$S/cok" 'test -f edited.txt' 'sh -c "sh scripts/check.sh"'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; task6 "$S/cok"
+[ "$rc" = 0 ] || fail "o7: container must run a row host mode refuses (rc=$rc): $out $esc"
+# a green gate run must carry exactly one Gates block, its verdict last
+rm -rf "$S/cok" "$S/cok.git"; fx "$S/cok" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; : > "$LOG.trailer"; task6 "$S/cok"; rm -f "$LOG.trailer"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "Gates block" || fail "o7: a second Gates block after a green run wanted a halt (rc=$rc): $esc"
+# planted files the commit leaves out never reach a gate: an ignored json.py next to a kit script (via a .gitignore edit),
+# an ignored target/build.log symlink out of the sandbox. Host mode: git clean after the commit; container mode: the export.
+for mode in 4 6; do
+  rm -f "$HOME/planted-ran"; rm -rf "$S/j" "$S/j.git"; fxrow "$S/j" 'test -f edited.txt' 'python3 .specs/kit/scripts/spec_lint.py --specs .specs && sh scripts/check.sh'
+  cfg$mode "/bin/sh $F/plant.sh json" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/j"
+  [ ! -e "$HOME/planted-ran" ] || fail "o7: runtime $mode: a gate imported the planted, ignored json.py"
+  [ "$rc" = 0 ] || fail "o7: runtime $mode: json plant wanted a green run without it (rc=$rc): $out $esc"
+  echo orig > "$HOME/victim"; rm -rf "$S/l" "$S/l.git"; fxrow "$S/l" 'test -f edited.txt' 'mkdir -p target && sh scripts/check.sh > target/build.log 2>&1'
+  cfg$mode "/bin/sh $F/plant.sh link" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/l"
+  [ "$(cat "$HOME/victim")" = orig ] || fail "o7: runtime $mode: a gate wrote through the planted target/build.log symlink"
+  [ "$rc" = 0 ] || fail "o7: runtime $mode: link plant wanted a green run without it (rc=$rc): $out $esc"
+  # a symlink in the committed diff halts before any gate
+  rm -rf "$S/s" "$S/s.git"; fx "$S/s" 'test -f edited.txt'; cfg$mode "/bin/sh $F/plant.sh commit-link" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/s"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "symlink" && printf '%s\n' "$esc" | grep -qF "committed-link" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
+    || fail "o7: runtime $mode: a committed symlink wanted a halt before the gates (rc=$rc): $esc"
+  # a nested repo: git would recurse into it as a gitlink and run its own config's clean filter on the host
+  rm -f "$HOME/nested-ran"; rm -rf "$S/n" "$S/n.git"; fx "$S/n" 'test -f edited.txt'; cfg$mode "/bin/sh $F/plant.sh nested" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/n"
+  [ ! -e "$HOME/nested-ran" ] || fail "o7: runtime $mode: a host git ran the nested repo's clean filter"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "nested repository" && printf '%s\n' "$esc" | grep -qF "sub/.git" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
+    || fail "o7: runtime $mode: a nested repo wanted a halt before git add (rc=$rc): $esc"
+  # the same repo behind an unlistable directory: the walk must halt, not skip it
+  rm -f "$HOME/nested-ran"; rm -rf "$S/n" "$S/n.git"; fx "$S/n" 'test -f edited.txt'; cfg$mode "/bin/sh $F/plant.sh xonly" edit.sh "/bin/sh $F/rv.sh clean"; task$mode "$S/n"
+  chmod -R u+rwx "$W"/work/*/task/d 2>/dev/null || true  # so the next run can remove the kept worktree
+  why="unreadable directory: d/sub"; [ "$(id -u)" != 0 ] || why="nested repository planted in the task worktree: d/sub/.git"  # root lists a 111 dir
+  [ ! -e "$HOME/nested-ran" ] && [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "$why" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
+    || fail "o7: runtime $mode: an unlistable directory wanted a halt before git add (rc=$rc): $esc"
+done
+[ "$(cat "$HOME/victim")" = orig ] || fail "o7: the victim file changed"
+# the export holds exactly the head's tracked files (and a .git at that commit), never an ignored or untracked plant
+rm -rf "$S/x" "$S/xo"; fx "$S/x" 'exit 0'; printf 'target/\nj.py\n' >> "$S/x/.gitignore"; git -C "$S/x" -c user.name=t -c user.email=t@t commit -qam ign
+mkdir -p "$S/x/target"; ln -s "$HOME/victim" "$S/x/target/build.log"; echo x > "$S/x/j.py"; echo x > "$S/x/untracked.txt"
+(cd "$O" && python3 -c '
+import sys
+from pathlib import Path
+import gatebox, specter_run as s
+src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+head = s._git(src, "rev-parse", "HEAD").stdout.strip()
+gatebox.export(src, head, dst)
+want = sorted(s._git(src, "ls-files").stdout.split())
+got = sorted(str(p.relative_to(dst)) for p in dst.rglob("*") if ".git" not in p.relative_to(dst).parts and not p.is_dir())
+assert got == want, (got, want)
+assert s._git(dst, "rev-parse", "HEAD").stdout.strip() == head
+(dst / "big").write_bytes(b"x" * 300_000); (dst / "ln").symlink_to("big")
+assert 300_000 <= gatebox.disk_use(dst) < 300_000 + 10_000_000, gatebox.disk_use(dst)
+(dst / "big").unlink(); (dst / "ln").unlink()
+try:
+    gatebox.export(src, head, dst)
+    raise SystemExit("export reused an existing dir")
+except FileExistsError:
+    pass
+' "$S/x" "$S/xo") || fail "o7: export"
+rm -rf "$W"
+fi

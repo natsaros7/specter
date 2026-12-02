@@ -1,0 +1,138 @@
+if sect o5 "task: tier, review, readiness, PR text, push"; then
+cfg5() { cfg4 "$1" edit.sh "$2"; }  # <generator fake> <reviewer fake and mode>: the planner is never the point here
+task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
+rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }
+# the reviewer fake takes a mode, so its command starts with a path (cfg4 splits those on spaces)
+S="$TMP/o5"
+fx "$S/clean" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/clean"
+[ "$rc" = 0 ] || fail "o5: clean wanted exit 0 (rc=$rc): $out
+$esc"
+heads=$(printf '%s\n' "$pr" | grep '^### ' | tr '\n' '|')
+[ "$heads" = "### Behaviour|### Where to look|### Gates|### Risk tier|### Review|### Readiness|" ] || fail "o5: pr.md blocks: $heads"
+printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the generator report: $pr"
+printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -q -- "- reviewer: claude-opus-5-5" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
+  && printf '%s\n' "$pr" | grep -q -- "- rules: $(git -C "$S/clean" rev-parse HEAD)" \
+  && printf '%s\n' "$pr" | grep -qx -- "- reviewed at: $(git -C "$S/clean" rev-parse orch/f/task-1)" || fail "o5: Review block: $pr"
+printf '%s\n' "$pr" | grep -qF -- "| Severity | Location | Evidence | Trigger | Consequence | Fix |" || fail "o5: verdict table header: $pr"
+printf '%s\n' "$pr" | grep -q -- "- verdict: ready" || fail "o5: readiness verdict: $pr"
+[ "$(rem "$S/clean")" = "refs/heads/orch/f/task-1" ] || fail "o5: bare remote must hold exactly orch/f/task-1: $(rem "$S/clean")"
+[ "$(git --git-dir="$S/clean.git" rev-parse refs/heads/orch/f/task-1)" = "$(git -C "$S/clean" rev-parse orch/f/task-1)" ] || fail "o5: pushed head differs from the branch"
+grep -q "check.sh:1" "$W"/runs/*/advisories.md && [ -s "$W"/runs/*/journal.jsonl ] || fail "o5: advisories.md or journal not kept under runs/"
+[ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -C "$S/clean" worktree list | sed 1d)" ] || fail "o5: clean left worktrees or a work dir"
+printf '%s\n' "$jr" | grep -q '"script": "tiers.py"' || fail "o5: tier not journaled"
+# #142: the Review line carries the tier of the reviewer model (opus: deep) even where the label (routine: standard) asks for less
+fx "$S/routine" 'test -f edited.txt'
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `edited.txt` `.specs/*` | standard | none |\n| critical | `secret/*` | deep | required |\n' > "$S/routine/.specs/steering/autonomy.md"
+git -C "$S/routine" add -A
+git -C "$S/routine" -c user.name=t -c user.email=t@t commit -q -m tiers
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/routine"
+printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" || fail "o5: Review line wants the reviewer model's tier (deep), not the label's (#142): $pr"
+# #245: a reviewer model below the label's tier halts as a decision before any reviewer call; at or above the label it proceeds
+sonnet_rv() { python3 - "$C.4" <<'PY'
+import json, sys
+c = json.load(open(sys.argv[1])); c["runners"]["generator"]["model"] = "claude-haiku-5-5"; c["runners"]["reviewer"]["model"] = "claude-sonnet-5-5"; json.dump(c, open(sys.argv[1], "w"))
+PY
+}
+fx "$S/under" 'test -f edited.txt'
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `.specs/*` | standard | none |\n| critical | `edited.txt` | deep | required |\n' > "$S/under/.specs/steering/autonomy.md"
+git -C "$S/under" add -A; git -C "$S/under" -c user.name=t -c user.email=t@t commit -q -m tiers
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/under"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reviewer model is standard" && printf '%s\n' "$esc" | grep -qF "label asks for deep" && [ "$(disp reviewer)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/under.git/refs/heads/orch/f/task-1" ] \
+  || fail "o5: a sonnet reviewer under a critical label must halt as a decision before the review (the one reviewer dispatch is the pass list) (rc=$rc reviewer=$(disp reviewer)): $out
+$esc"
+fx "$S/atpar" 'test -f edited.txt'
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `edited.txt` `.specs/*` | standard | none |\n| critical | `secret/*` | deep | required |\n' > "$S/atpar/.specs/steering/autonomy.md"
+git -C "$S/atpar" add -A; git -C "$S/atpar" -c user.name=t -c user.email=t@t commit -q -m tiers
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/atpar"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-sonnet-5-5 (standard)" || fail "o5: a sonnet reviewer under a routine label must proceed (rc=$rc): $out
+$esc"
+# one complete blocker, then a clean table: one fix round, and the generator got the blocker
+fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp generator)" = 2 ] && [ "$(disp reviewer)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 generator and 3 reviewer runs (rc=$rc): $out
+$jr"
+[ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
+[ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
+# esc5 <name> <reviewer mode> <reason> [generator]: exit 1 naming the reason, nothing pushed
+esc5() {
+  fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$3" || fail "o5: $1 wanted exit 1 naming '$3' (rc=$rc): $out
+$esc"
+  [ -z "$(rem "$S/$1")" ] || fail "o5: $1 pushed: $(rem "$S/$1")"
+  ! printf '%s\n' "$out$esc" | grep -q Traceback || fail "o5: $1 traced back: $out"
+}
+esc5 redit edit "reviewer edited code"
+esc5 notable notable "verdict table"
+esc5 noreport noreport "without a report"
+esc5 badsev badsev "severity"
+esc5 always blocker "review blockers remain after 2 fix rounds"
+briefed "review blockers" "blocker rows"
+esc5 incomplete incomplete "incomplete review"
+esc5 incomplete2 incomplete2 "incomplete review"
+esc5 quote quote "malformed review"
+esc5 empty empty "verdict table"
+esc5 twotables twotables "malformed review"
+esc5 split split "malformed review"
+esc5 fence fence "malformed review"
+esc5 pyc pyc "reviewer edited code"
+# #209: a decorated blocker row after the table never passes; emphasis in the severity cell is normalised; a malformed one halts
+(cd "$O" && python3 -c '
+import sys
+sys.dont_write_bytecode = True
+import specter_run
+import task
+T = task.HEADER + "\n|---|---|---|---|---|---|\n| advisory | a.py:1 | \"x\" | y | z | fix |\n"
+def verdict(text):
+    try:
+        return [c[0] for _, c in task.parse_review(text)[1]]
+    except task.Halt as e:
+        assert e.kind == "review-shape", e.kind
+        return "halt"
+assert verdict(T) == ["advisory"], verdict(T)
+assert verdict(T.replace("| advisory", "| _Advisory_")) == ["advisory"], "emphasis on an advisory is normalised"
+assert task.parse_review(T.replace("| advisory", "| _Advisory_"))[1][0][0] == "| advisory | a.py:1 | \"x\" | y | z | fix |", "the row line carries the clean severity"
+for b in ["1. | blocker | a | b | c | d | e |", "| _blocker_ | a | b | c | d | e |", "| **blocker** | a | b | c | d | e |", "| `blocker` | a | b | c | d | e |",
+          "blocker | a.py:1 | \"x\" | y | z | fix |", "| blocker (critical) | a | b | c | d | e |", "Note: | blocker | only two |",
+          "1. blocker | a.py:1 | \"x\" | y | z | fix |", "| P1 blocker | a | b | c | d | e |", "- | BLOCKER | a | b | c | d | e |", "| blockers | a | b | c | d | e |"]:
+    for sep in ["", "\n"]:
+        v = verdict(T + sep + b + "\n")
+        assert v == "halt" or "blocker" in v, (sep, b, v)
+assert verdict(T + "| **blocker** | a | b | c | d | e |\n") == ["advisory", "blocker"], "emphasis on a table blocker is normalised"
+assert verdict(T + "\nNote: | blocker | only two |\n") == "halt", "a loose verdict row outside the table halts"
+E = "| advisory | a.py:1 | \"a \\| b\" | y | z | fix |"
+assert task.parse_review(T.replace("| advisory | a.py:1 | \"x\" | y | z | fix |", E))[1][0][0] == E, "an escaped pipe stays in its cell"
+') || fail "o5: parse_review must fail closed on decorated or malformed verdict rows (#209)"
+for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
+for t in generator planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done
+for t in generator planner-fix reviewer; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
+grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/reviewer.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
+esc5 nobeh clean "behaviour" edit.sh
+[ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
+# only bullets of the generator's Behaviour section reach the PR text
+fx "$S/inj" 'test -f edited.txt'; cfg5 genx.sh "/bin/sh $F/rv.sh clean"; task5 "$S/inj"
+[ "$rc" = 0 ] && ! printf '%s\n' "$pr" | grep -q INJECTED && printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: inj wanted exit 0 and no prose line in Behaviour (rc=$rc): $pr"
+# no sort_diff.py at the base: the block says so
+fx "$S/nosort" 'test -f edited.txt'; git -C "$S/nosort" rm -q .specs/kit/scripts/sort_diff.py; git -C "$S/nosort" -c user.name=t -c user.email=t@t commit -qm nosort
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/nosort"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx "sort_diff.py not at base" || fail "o5: nosort wanted exit 0 and the fallback line (rc=$rc): $out"
+# the local remote: never an existing repo specter did not make, never a remote of the sandbox, no receive hooks, no tags
+MARK="specter-run local remote"
+fx "$S/coll" 'test -f edited.txt'; git init -q --bare "$S/coll.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/coll"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "not made by specter" && [ -z "$(rem "$S/coll")" ] || fail "o5: coll wanted exit 1 'not made by specter' and no push (rc=$rc): $out"
+fx "$S/urlc" 'test -f edited.txt'; git -C "$S/urlc" remote add origin "$S/urlc.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/urlc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlc.git" ] || fail "o5: urlc wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
+fx "$S/urlf" 'test -f edited.txt'; git -C "$S/urlf" remote add origin "file://$S/urlf.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/urlf"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.url" && [ ! -e "$S/urlf.git" ] || fail "o5: urlf wanted exit 1 naming remote.origin.url and no remote made (rc=$rc): $out"
+fx "$S/pushu" 'test -f edited.txt'; git -C "$S/pushu" remote add origin "$S/elsewhere.git"; git -C "$S/pushu" config remote.origin.pushurl "$S/pushu.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/pushu"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "remote.origin.pushurl" && [ ! -e "$S/pushu.git" ] || fail "o5: pushu wanted exit 1 naming remote.origin.pushurl and no remote made (rc=$rc): $out"
+fx "$S/ins" 'test -f edited.txt'; git -C "$S/ins" config "url.$S/elsewhere.git.pushInsteadOf" "$S/ins.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/ins"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "pushinsteadof" && [ ! -e "$S/ins.git" ] || fail "o5: ins wanted exit 1 naming pushinsteadof and no remote made (rc=$rc): $out"
+fx "$S/hook" 'test -f edited.txt'; git init -q --bare "$S/hook.git"; printf '%s\n' "$MARK" > "$S/hook.git/description"
+printf '#!/bin/sh\ntouch "$HOME/hook-ran-receive"\n' > "$S/hook.git/hooks/post-receive"; chmod +x "$S/hook.git/hooks/post-receive"
+git -C "$S/hook" config push.followTags true; git -C "$S/hook" -c user.name=t -c user.email=t@t tag -a v1 -m v1; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/hook"
+[ "$rc" = 0 ] && [ ! -e "$HOME/hook-ran-receive" ] && [ "$(rem "$S/hook")" = "refs/heads/orch/f/task-1" ] || fail "o5: hook wanted exit 0, no receive hook run, only the branch pushed (rc=$rc): $(rem "$S/hook") $out"
+# a gate that dirties the tree makes ready.py say not ready: no push, escalate with the reason
+fx "$S/dirty" 'test -f edited.txt && echo x >> stamp.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/dirty"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "not ready" && [ -z "$(rem "$S/dirty")" ] && grep -q "### Readiness" "$W"/runs/*/pr.md || fail "o5: dirty wanted exit 1 'not ready', pr.md and no push (rc=$rc): $out
+$esc"
+rm -rf "$W"
+fi
