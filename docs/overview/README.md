@@ -1,6 +1,6 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a sandbox). Next: shadow runs, then real PRs on a sandbox repository.
+Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and pages use the night-sky look from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output and keep their own look. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a sandbox). Next: shadow runs, then real PRs on a sandbox repository.
 
 ## Diagrams
 
