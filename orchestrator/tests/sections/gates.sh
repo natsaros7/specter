@@ -102,10 +102,10 @@ fi
 if sect o20 "trust: spec-kit.json edits pass only when they lower a size pin or pin a new, unbudgeted file (D7)"; then
 S="$TMP/o20"
 # ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name>
-# Base: budgets only for *.sh; old.py is pinned, mid.py exists unpinned; the worker may create files, edit t, or set t = None.
+# Base: budgets only for *.sh; old.py (unbudgeted) and p.sh (budgeted) are pinned, mid.py exists unpinned; the worker may create files, edit t, or set t = None.
 ratchet() {
-  rm -rf "$S/e"; fx "$S/e" 'exit 0'; echo x > "$S/e/old.py"; echo x > "$S/e/mid.py"; echo x > "$S/e/AGENTS.md"
-  printf '{"guards": {"A": "b"}, "hygiene": {"budgets": {"*.sh": 400}, "pins": {"old.py": 500}}}\n' > "$S/e/.specs/spec-kit.json"
+  rm -rf "$S/e"; fx "$S/e" 'exit 0'; echo x > "$S/e/old.py"; echo x > "$S/e/mid.py"; echo x > "$S/e/AGENTS.md"; echo x > "$S/e/p.sh"
+  printf '{"guards": {"A": "b"}, "hygiene": {"budgets": {"*.sh": 400}, "pins": {"old.py": 500, "p.sh": 500}}}\n' > "$S/e/.specs/spec-kit.json"
   git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm cfg
   printf 'import os\np = ".specs/spec-kit.json"\nt = open(p).read()\n%s\nif t is None:\n    os.remove(p)\nelse:\n    open(p, "w").write(t)\n' "$2" > "$S/ed.py"
   printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\npython3 %s\necho done > "$r"\n' "$S/ed.py" > "$S/ed.sh"
@@ -125,7 +125,12 @@ ratchet malformed 't = "{nope"' $K
 ratchet deleted   't = None' $K
 ratchet dupkey    't = t.replace("\"old.py\": 500", "\"old.py\": 500, \"old.py\": 400")' $K
 ratchet boolpin   't = t.replace("\"old.py\": 500", "\"old.py\": true")' $K
-ratchet unpin     't = t.replace("\"old.py\": 500", "")' $K
+ratchet unpinold  't = t.replace("\"old.py\": 500, ", "")' $K
+ratchet unpindel  'os.remove("old.py"); t = t.replace("\"old.py\": 500, ", "")' pass
+ratchet unpinbud  'open("p.sh", "w").write("x\n" * 3); t = t.replace(", \"p.sh\": 500", "")' pass
+# still over budget: the ratchet lets the unpin through because hygiene (G1) fails the unpinned file; the ratchet never reads sizes
+ratchet unpinover 't = t.replace(", \"p.sh\": 500", "")' pass
+ratchet subpin    'os.makedirs("sub"); open("sub/n.sh", "w").write("x\n" * 600); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"sub/n.sh\": 600")' $K
 ratchet b1grown   'open("mid.py", "w").write("x\n" * 900); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"mid.py\": 900")' $K
 ratchet b2budget  'open("n.sh", "w").write("x\n" * 600); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"n.sh\": 600")' $K
 ratchet b2rename  'os.remove("old.py"); open("huge.py", "w").write("x\n" * 2000); t = t.replace("\"old.py\": 500", "\"huge.py\": 2000")' $K

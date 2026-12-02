@@ -32,10 +32,10 @@ def _without_pins(cfg):
 
 
 def check(base_text, head_text, base_files, head_files):
-    """'ok' only when head differs from base in hygiene.pins alone and every change lowers a pin or pins a new file no budget glob
-    covers (a pin is then an exact size where there was no limit); else the reason it escalates. base_files and head_files are the
-    git trees' paths, so no filesystem is read. Fails closed on anything odd. shortcut: any removed pin escalates, upgrade when
-    deleting a pinned file by hand becomes a routine at R3."""
+    """'ok' only when head differs from base in hygiene.pins alone and every change lowers a pin, removes one (file gone or
+    budgeted) or pins a new file no budget glob covers (a pin is then an exact size where there was no limit); a diff that both
+    removes and adds a pin escalates (no carry-over of a limit). Else the reason it escalates. base_files and head_files are the git
+    trees' paths, so no filesystem is read. Fails closed on anything odd."""
     try:
         base, head = _load(base_text), _load(head_text)
         bp, hp = _pins(base), _pins(head)
@@ -43,15 +43,20 @@ def check(base_text, head_text, base_files, head_files):
             return "an edit outside hygiene.pins"
         budgets = base["hygiene"].get("budgets")
         globs = list(budgets) if isinstance(budgets, dict) else []
+        if set(bp) - set(hp) and set(hp) - set(bp):
+            return "a pin removed and another added: no carry-over of a limit"
         for path in sorted(set(bp) | set(hp)):
-            if path not in hp:
-                return f"pin removed: {path}"
+            covered = any(fnmatch.fnmatch(path, g) for g in globs)
+            if path not in hp:  # nothing loosens when the file is gone or a budget still bounds it (hygiene fails it if over budget)
+                if path in head_files and not covered:
+                    return f"pin removed for a file with no budget: {path}"
+                continue
             if path in bp:
                 if hp[path] > bp[path]:
                     return f"pin raised: {path} {bp[path]} -> {hp[path]}"
             elif path not in head_files or path in base_files:
                 return f"pin added for a file that is not new: {path}"
-            elif any(fnmatch.fnmatch(path, g) for g in globs):
+            elif covered:
                 return f"pin added for a new file under a budget: {path}"
     except (ValueError, RecursionError) as e:
         return f"unreadable {CFG}: {e}"
