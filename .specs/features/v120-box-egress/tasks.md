@@ -13,7 +13,7 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`. G5 is not touched.
 
-- [ ] 1 DECISION: the maintainer answers O1 to O7 in design.md ("Open questions for the maintainer"). The answers go into
+- [x] 1 DECISION: the maintainer answers O1 to O7 in design.md ("Open questions for the maintainer"). The answers go into
   design.md as a dated Decisions table, the losing options stay in Trade-offs, and Status becomes `In progress`. Nothing
   below starts before this is ticked — [REQ-V120-01] [REQ-V120-02] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-07] [REQ-V120-08]
   - Merged by: controller (spec text), after the maintainer's answers.

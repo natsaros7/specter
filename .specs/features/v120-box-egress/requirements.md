@@ -1,6 +1,6 @@
 # v120 Box egress allowlist — Requirements
 
-Status: Proposed
+Status: In progress
 Tracker: #131 (one issue per task, filed as each starts). Branch `spec/box-egress`. Size M.
 
 ## Why

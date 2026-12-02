@@ -205,6 +205,8 @@ start. Rollback: revert task 3's PR; task 2 alone changes no behaviour.
 
 ## Open questions for the maintainer
 
+**Answered 2026-12-02 by the maintainer: (a) for all seven, as recommended.**
+
 | # | Question | Options | Recommended |
 |---|---|---|---|
 | O1 | Which control? | (a) relay container on a per-run internal network; (b) VM firewall rules; (c) `--network none` plus a host relay; (d) DNS pinning; (e) nothing | **(a).** The only option that is reviewable in a PR, tested in G6, portable across dockerd hosts and fail-closed by construction (no route without the relay) |
