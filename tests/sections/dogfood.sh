@@ -3,6 +3,7 @@ if sect 36 "dogfood sandbox.sh: kit installed, native gate rows, G1 clean, plan 
 DS="$KIT/tests/live/dogfood/sandbox.sh"; D="$TMP/dogfood"; ds() { rc=0; out=$(sh "$DS" "$@" 2>&1) || rc=$?; }
 ds "$D"; [ "$rc" = 0 ] || fail "36: sandbox.sh exit (rc=$rc): $out"
 [ -f "$D/.specs/kit/scripts/hygiene.py" ] || fail "36: .specs/kit missing in the clone"
+[ -z "$(git -C "$D" remote)" ] || fail "36: the clone must have no remote (a bare push would reach the real repo)"
 rows=$(grep '^ *| G[0-9b]* |' "$D/.specs/steering/spec-rules.md")
 [ -n "$rows" ] && ! printf '%s\n' "$rows" | grep -q -- '--docker' || fail "36: Gates rows must exist and carry no --docker: $rows"
 grep -q -- '--docker' "$KIT/.specs/steering/spec-rules.md" || fail "36: the real Gates table must keep --docker"

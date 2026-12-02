@@ -11,6 +11,7 @@ root=$(cd "$(dirname "$0")/../../.." && pwd)
 [ -z "$(ls -A "$dir" 2>/dev/null)" ] || { echo "sandbox: $dir already exists and is not empty; remove it to rebuild" >&2; exit 2; }
 git clone -q "$root" "$dir"
 d=$(cd "$dir" && pwd -P)
+git -C "$d" remote remove origin  # a bare push in the sandbox must never reach the real repo
 sh "$root/install.sh" "$d" --agents=claude >/dev/null
 rules=$d/.specs/steering/spec-rules.md
 # Gates rows only: the prose around the table also mentions --docker.
