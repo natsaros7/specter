@@ -28,10 +28,11 @@ OPS = {"&&", "||", ";", "|", "&"}
 # The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
 # /m2ro is absent only under the selftest's fake docker. safe.directory: the bind mount's files can show another owner in the
 # container (Colima), and git then refuses the export, so gates.py could not name the commit.
-# The copy runs with the file-size limit lifted (run() leaves the hard limit raisable) and puts it back, hard and soft, before
-# the gates start, so a gate command stays capped and cannot lift it.
-PREP = ('mkdir -p "$HOME/.m2" && { [ ! -d /m2ro ] || { lim=$(ulimit -f) && ulimit -f unlimited && cp -R /m2ro/. "$HOME/.m2/" '
-        '&& ulimit -f "$lim"; }; } '
+# Under the selftest's fake docker the container's processes inherit run()'s file-size limit (a real container does not; there
+# only the docker client's output cap applies). The copy lifts that limit (run() leaves the hard limit raisable) and puts it
+# back, hard and soft, before the gates start, unconditionally so a fake gate cannot lift it; the && chain fails closed.
+PREP = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+        '&& ulimit -f "$lim" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 
 
