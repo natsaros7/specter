@@ -56,7 +56,7 @@ for a in runs:
                 "--network", "bridge", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN",
                 "-e", "PYTHONDONTWRITEBYTECODE=1"]
     for mnt in want_mounts: expected += ["-v", mnt]
-    expected += ["-w", cwd, "-v", "specter-box-m2:/home/agent/.m2", "specter-box:0.1", "timeout", "-k", "10", "2730", *cmd]
+    expected += ["-w", cwd, "-v", "specter-box-m2:/home/agent/.m2", "specter-box:0.2", "timeout", "-k", "10", "2730", *cmd]
     assert a == expected, f"prefix differs for {leaf}:\n got {a}\nwant {expected}"
     seen[leaf] = name
 assert len(set(seen.values())) == 3 and len(seen) == 3, seen
@@ -69,7 +69,7 @@ prep = ('mkdir -p "$HOME/.m2" && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/";
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
             "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
-            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}", "-v", "specter-acme-m2:/m2ro:ro", "-w", exp, "specter-box:0.1",
+            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}", "-v", "specter-acme-m2:/m2ro:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",
             "--specs", f"{exp}/.specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
 assert g == expected, f"gate container argv differs:\n got {g}\nwant {expected}"
@@ -108,7 +108,7 @@ import specter_run as s
 s._term_to_exit()
 d = Path(sys.argv[1])
 (d / "driver.pid").write_text(str(os.getpid()))
-box = {"image": "specter-box:0.1", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1"}
+box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1"}
 r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", int(sys.argv[2]), s.Journal("o6", d / "state"), grace_s=0.5, box=box)
 assert r["timed_out"], r
 ' "$S" "$1")

@@ -118,7 +118,7 @@ helpers), and it ends with a sweep of every recorded argv, run output and journa
 
 - Print mode: `claude -p` reads the prompt on stdin. `--model <full id>`, `--permission-mode acceptEdits`,
   `--allowedTools Read Edit Write Glob Grep` (variadic, so keep it last), `--output-format stream-json --verbose` (without
-  `--verbose` print mode refuses stream-json; probed 2026-11-30 in `specter-box:0.1`). Its last line is the same result object
+  `--verbose` print mode refuses stream-json; probed 2026-11-30 in `specter-box:0.2`). Its last line is the same result object
   `json` prints; the lines before it carry every tool call and result.
 - Auth: the CLI reads its login from the macOS keychain, found through `HOME` plus **`USER`**. With only the default
   allowlist (no `USER`) it prints `Not logged in`; `LOGNAME` alone does not help. So `config.example.json` sets
@@ -142,18 +142,18 @@ Principle: freedom inside the box, strict at the exit. With `"runtime": "contain
 the invariants (`verify`), the trust-file check, review parsing, the push guard. The gates run in a gate container (item 7).
 `config.container.example.json` is the config; it needs `container_allowed` (a date and who approved it).
 
-1. Build the image (once, and after a version bump): `docker build -t specter-box:0.1 orchestrator/container`. It holds a
-   glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`). No docker CLI, no socket,
+1. Build the image (once, and after a version bump): `docker build -t specter-box:0.2 orchestrator/container`. It holds a
+   glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`), on Ubuntu 24.04 (python 3.12, git 2.43; 0.1 had python 3.10 and `board_view.py` did not parse). After moving from 0.1, rebuild and re-seed the box m2 volume (step 2). No docker CLI, no socket,
    a clean `HOME` (`/home/agent`, so no operator CLAUDE.md or settings).
 2. Seed the box's Maven cache once, by copying the gates' cache into the box's own volume. The box never mounts
    `specter-acme-m2` (an agent could plant a jar that the trusted gates would later run), only `specter-box-m2`:
-   `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.1 sh -c 'cp -a /from/. /to/'`
+   `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/. /to/'`
    (the volume is created on first use; if it is root-owned, add `--user 0`). Re-seed it when the dependencies change.
 3. Set the token in your shell only, from Keychain, never in a file: `export CLAUDE_CODE_OAUTH_TOKEN=$(security
    find-generic-password -s specter-factory-claude -w)`. The Foreman passes it as `-e CLAUDE_CODE_OAUTH_TOKEN` (name only,
    Docker reads the value from its own environment), so it is not on argv, in the config or in the journal. `load_config`
    exits 2 when it is unset.
-4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.1`), `box_memory` (default `4g`),
+4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
    `box_cpus` (default `2`), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network bridge --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN <mounts> -w <cwd>

@@ -96,10 +96,10 @@ def load_config(path):
         for role, r in runners.items():
             if any(word in a for a in r["cmd"] for word in BOX_ONLY):  # substrings: --allowedTools=Bash, "Read,Bash", --x=bypassPermissions
                 die(f"runners.{role}.cmd", "Bash and permission bypass are for runtime container only")
-    images = {k: raw.get(k, d) for k, d in (("box_image", "specter-box:0.1"), ("gate_image", None))}
+    images = {k: raw.get(k, d) for k, d in (("box_image", "specter-box:0.2"), ("gate_image", None))}
     for k, v in images.items():
         if v is not None and not (isinstance(v, str) and re.fullmatch(r"[a-z0-9][\w./:@-]*", v, re.A)):  # a leading "-" would parse as a docker flag
-            die(k, "must be an image reference like specter-box:0.1 (no leading dash)")
+            die(k, "must be an image reference like specter-box:0.2 (no leading dash)")
     box_memory = raw.get("box_memory", "4g")
     if not isinstance(box_memory, str) or not re.fullmatch(r"[1-9]\d*[mg]", box_memory):
         die("box_memory", 'must be a string like "4g" or "512m"')
