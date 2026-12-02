@@ -204,8 +204,11 @@ so `git` inside the box finds no repository; agents are told not to use it anywa
 ## Platform mode (slice 2, task 5)
 
 `task <feature> <n> --sandbox <dir> --plan <issue>` turns platform mode on; without `--plan` a run stays offline. It needs a
-`platform` section (`repo`, `token_cmd`, `bot`, `maintainers`, optional `remote`; see `config.container.example.json`) and
-`"runtime": "container"`: the host runtime and a runner whose `env_pass` names `GH_TOKEN`, `GITHUB_TOKEN` or their enterprise
+`platform` section (`repo`, `token_cmd`, `bot`, `maintainers`, optional `remote`, optional `bot_user_id`; see `config.container.example.json`) and
+`"runtime": "container"`. `bot_user_id` (a positive integer, the bot's GitHub user id) makes every commit of a platform run
+`<bot>[bot] <bot_user_id+<bot>[bot]@users.noreply.github.com>`, which GitHub links to the bot (a ruleset that requires extra
+approval for unattributed changes otherwise blocks its PRs); without it commits stay `specter-run@localhost` and the journal
+records a `warning`. Offline runs always commit as `specter-run@localhost`. The host runtime and a runner whose `env_pass` names `GH_TOKEN`, `GITHUB_TOKEN` or their enterprise
 forms exit 2. `token_cmd` (a list, no shell, 30 s, run from an empty directory, so give an absolute path to the script) prints one installation token; `app-token.sh` is the GitHub App example (key
 from the keychain through `openssl`, header to `curl` on stdin; its ids are arguments in your config, never in the repo). The
 token lives in `platform_gh.Platform`'s memory only, is minted again after 50 minutes, and reaches a `gh` or `git` child in

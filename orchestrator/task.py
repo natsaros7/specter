@@ -19,7 +19,7 @@ from record import Record, _keep, _stopped
 from resume import Reconcile, resume
 from review import Review
 from specter_run import STATE
-from workspace import Workspace, _cleanup
+from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident
 # re-exported for the selftest (o4, o8, o10, o11) and tests/prop.py, which import them from here
 from assemble import gates_text
 from gaterun import env_fault
@@ -35,6 +35,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
 
     def __init__(self, cfg, sandbox, feature, n, journal, plat=None):
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
+        self.ident = self.commit_ident()
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
         self.started = False  # task_start is journaled: from here on the reconciler sees this run
@@ -51,6 +52,16 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.done = self.last_report = self.feedback = self.tier_text = ""
         self.rows, self.complexity, self.cost, self.reported = [], None, 0.0, 0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
+
+    def commit_ident(self):
+        """Platform mode commits as the bot, so GitHub attributes them; offline, or without platform.bot_user_id, as specter-run."""
+        if not self.plat:
+            return OFFLINE_IDENT
+        if not self.plat.bot_user_id:
+            self.journal.write("warning", message="platform.bot_user_id is not set: commits stay specter-run@localhost and GitHub shows them unattributed")
+            return OFFLINE_IDENT
+        bot = f"{self.plat.bot}[bot]"
+        return ident(bot, f"{self.plat.bot_user_id}+{bot}@users.noreply.github.com")
 
     def to_green(self):
         """Setup, pass list, then rounds of one counter until the gates are green and the review leaves no complete blocker."""

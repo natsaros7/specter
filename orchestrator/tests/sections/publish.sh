@@ -18,6 +18,11 @@ grep -qF "~/x" "$S/body.md" && ! grep -qF "$HOME" "$S/body.md" || fail "o14: the
 printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && printf '%s\n' "$jr" | grep -qF '"event": "pr_opened"' && printf '%s\n' "$jr" | grep -qF '"call": "git push"' \
   && printf '%s\n' "$jr" | grep -qF '"call": "pr create"' || fail "o14: journal: $jr"
 ! grep -rqF "$TK" "$W" "$LOG" && ! printf '%s\n' "$out" | grep -qF "$TK" || fail "o14: the token leaked"
+# commit identity (#240): without bot_user_id commits stay specter-run and the journal holds one warning
+ids14() { git -C "$1" log --format='%an <%ae>' "$2" | sort -u; }
+warns14() { printf '%s\n' "$jr" | grep -c '"event": "warning"' || true; }
+ids=$(ids14 "$S/ready" "$base..$head")
+[ "$ids" = "specter-run <specter-run@localhost>" ] && [ "$(warns14)" = 1 ] || fail "o14: no bot_user_id wants specter-run and one warning: $ids $jr"
 # a rerun with the open bot PR: exit 0, no dispatch, no write
 rerun17 "$S/ready"
 [ "$rc" = 0 ] && nodisp14 && ! grep -q 'pr create' "$GL" && [ "$(prs14)" = 1 ] || fail "o14: rerun wanted exit 0, no dispatch, no write (rc=$rc): $out $jr"
@@ -59,7 +64,15 @@ fx "$S/undo" 'test -f edited.txt'; mkremote "$S/undo"; cfg6 "/bin/sh $F/leak.sh 
 # a PR create that fails after a good push: exit 1, pushed is journaled, the branch stays
 fx "$S/fail" 'test -f edited.txt'; mkremote "$S/fail"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; rm -f "$HOME/gh.prs" "$HOME/gh.issues" "$HOME/gh.comments"; touch "$HOME/gh.failcreate"; task14 "$S/fail" keep
 [ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -qF '"event": "pushed"' && ! printf '%s\n' "$jr" | grep -qF '"event": "pr_opened"' && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] || fail "o14: a failing PR create wanted exit 1, pushed journaled (rc=$rc): $out"
+# bot_user_id set: every commit is the bot's with the noreply email and no warning; a string id exits 2
+fx "$S/ident" 'test -f edited.txt'; mkremote "$S/ident"; cfg6 "/bin/sh $F/leak.sh bullet" edit.sh "/bin/sh $F/rv.sh clean"
+PLAT=${PLAT%\}}', "bot_user_id": 42}'; plat13
+ibase=$(git -C "$S/ident" rev-parse HEAD); task14 "$S/ident"; ihead=$(git -C "$S/ident" rev-parse orch/f/task-1)
+ids=$(ids14 "$S/ident" "$ibase..$ihead"); want="factory[bot] <42+factory[bot]@users.noreply.github.com>"
+[ "$rc" = 0 ] && [ "$ids" = "$want" ] && [ "$(warns14)" = 0 ] || fail "o14: bot_user_id wants the bot identity, no warning (rc=$rc): $ids $out"
+PLAT=${PLAT%\}}', "bot_user_id": "42"}'; plat13
 rm -f "$HOME/gh.failcreate" "$HOME/gh.prs" "$HOME/gh.remote" "$HOME/tok.out" "$HOME/git.log" "$FB/git"
+task14 "$S/ident"; [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "platform.bot_user_id" || fail "o14: a string id wants exit 2 (rc=$rc): $out"
 fi
 if sect o15 "platform escalations, follow-ups and the plan comment: markers, labels, screen, cap, no body edit"; then
 S="$TMP/o15"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o15; printf '%s\n' "$TK" > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
