@@ -64,7 +64,7 @@ already has specs? See [the reference](docs/reference.md#adding-specter-to-a-pro
 
 ## What it does on every change
 
-<p align="center"><img src="docs/assets/daily-loop.svg" alt="Spec, task, gate, review, sync loop" width="100%"></p>
+<p align="center"><img src="docs/assets/daily-loop.svg" alt="Every change, two ways: by hand (spec, plan, build, gates, review, PR) or through the factory (approved spec, specter-run, PR), each with a red-gate fix loop" width="100%"></p>
 
 Say these to your agent. With the skill installed, `/spec-first …` (Claude Code) or `$spec-first …` (Codex) also works.
 

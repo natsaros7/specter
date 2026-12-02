@@ -223,17 +223,17 @@ def daily_loop():
     xs = [90 + 156 * i for i in range(6)]
     ya, yb = 190, 430
     # (name, description, who, colour); the hand path follows pipeline.md and README "What it does on every change"
-    hand = [("Spec", "requirements → design", "planner · you approve", ai), ("Plan", "tasks, [REQ-…] IDs", "planner", ai),
+    hand = [("Spec", "requirements → design", "planner", ai), ("Plan", "tasks, [REQ-…] IDs", "planner · you approve", ai),
             ("Build", "test first, then code", "generator", ai), ("Gates", "the project's gates", "script, no AI", sc),
-            ("Review", "fresh context", "reviewer", ai), ("PR", "a person merges", "you", hu)]
+            ("Review", "fresh context", "reviewer", ai), ("PR", "you, or auto-merge", "at tier none", hu)]
     b = head("Every change, the same loop",
-             "Two ways to run it. Scripts decide pass or fail; a fresh reviewer reads the frozen diff; a person merges.")
+             "Two ways to run it. Scripts decide pass or fail; a fresh reviewer reads the frozen diff.")
     b += tx(32, 108, "By hand: you and the agent in chat", "hand", 20, "ink")
     for i in range(5):
         b += link(xs[i] + 18, ya, xs[i + 1] - 20, ya, 100 + i)
     b += S.pen(f"M{xs[3] - 8},{ya - 16} C{xs[3] - 30},{ya - 76} {xs[2] + 30},{ya - 76} {xs[2] + 8},{ya - 16}", T["bad"], ' stroke-dasharray="6 6"') \
         + chevron(xs[2] + 8, ya - 16, 2.0, 0, T["bad"])
-    b += tx((xs[2] + xs[3]) // 2 + 90, ya - 90, "red: 2 fix rounds, then you decide", "hand", 17, "bad", "middle")
+    b += tx((xs[2] + xs[3]) // 2 + 100, ya - 90, "red gate or blocker: 2 fix rounds, then you decide", "hand", 17, "bad", "middle")
     b += tx(32, 300, "The factory: specter-run takes the spec's tasks to a PR", "hand", 20, "ink")
     fx = [130, 480, 870]
     b += link(fx[0] + 18, yb, fx[1] - 20, yb, 120) + link(fx[1] + 18, yb, fx[2] - 20, yb, 121)
@@ -245,7 +245,7 @@ def daily_loop():
         b += f'<g class="st" style="--d:{round(2.4 * i - .4, 1)}s">' + lit_ring(x, ya, 110 + i) + node(x, ya, 130 + i, wc)
         b += tx(x, ya + 38, name, "hand", 20, "ink", "middle") + tx(x, ya + 56, esc(d), "sans", 12.5, "muted", "middle")
         b += tx(x, ya + 74, esc(who), "mono", 12, wc if wc != ai else T["muted"], "middle") + "</g>"
-    fac = [("Plan issue", ["the spec's tasks"], "you approve", hu, 0),
+    fac = [("Approved spec", ["tasks.md"], "you approve", hu, 0),
            ("specter-run", ["Setup · Pass list · Build · Gates", "Review · Assemble · Publish"], "a script, not an agent", sc, 5.7),
            ("PR", ["a person merges"], "you", hu, 11.6)]
     for i, (name, lines, who, wc, at) in enumerate(fac):
@@ -261,7 +261,7 @@ def daily_loop():
     b += (tx(32, 590, "● AI role", "sans", 13, ai) + tx(124, 590, "● script", "sans", 13, sc) + tx(206, 590, "● human", "sans", 13, hu))
     return svg("daily-loop", "Every change, the same loop",
                "By hand: spec, plan, build, gates, review, PR. Or the factory: specter-run takes the spec's tasks through its stations "
-               "to a PR. Gates are scripts, review reads a frozen diff, and a person merges.", 960, 612, b, css=motion(12))
+               "to a PR. Gates are scripts, review reads a frozen diff, and the merge is a person's or, at tier none, auto-merge.", 960, 612, b, css=motion(12))
 
 
 def lint_demo():
