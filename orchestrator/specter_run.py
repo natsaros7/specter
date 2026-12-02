@@ -161,6 +161,7 @@ def box_cmd(box, cmd, cwd, timeout_s):
     return ["docker", "run", "--rm", "-i", "--init", "--name", box["name"], "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", box["memory"], "--cpus", str(box["cpus"]), "--pids-limit", "1024", "--network", "bridge",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", BOX_TOKEN,
+            "-e", "PYTHONDONTWRITEBYTECODE=1",  # a .pyc an agent writes into the kit folder trips the trust check
             *[a for d, mode in box["mounts"] for a in ("-v", f"{d}:{d}" + (":ro" if mode == "ro" else ""))],
             "-w", str(cwd), "-v", f"{BOX_M2}:/home/agent/.m2", box["image"], "timeout", "-k", "10", str(timeout_s + 30), *cmd]
 

@@ -53,7 +53,8 @@ for a in runs:
         "review-0": ([ro(base), ro(review), ro(inputs), rw(outbox)], review, rv),
     }[leaf]
     expected = ["run", "--rm", "-i", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
-                "--network", "bridge", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN"]
+                "--network", "bridge", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN",
+                "-e", "PYTHONDONTWRITEBYTECODE=1"]
     for mnt in want_mounts: expected += ["-v", mnt]
     expected += ["-w", cwd, "-v", "specter-box-m2:/home/agent/.m2", "specter-box:0.1", "timeout", "-k", "10", "2730", *cmd]
     assert a == expected, f"prefix differs for {leaf}:\n got {a}\nwant {expected}"
