@@ -99,6 +99,7 @@ Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
   `scan`, `parse_allow` or `redact` counts as not loaded.
 
 ### Changed, orchestrator
+- `tests/gates.sh --docker` runs G3 and G6 side by side in the one container (own temp dirs, memory cap 4g), their output printed whole after G1, G2 and G4; a full run drops from about 190 s to about 140 s (#259). `board_model` imports `stream.USAGE` instead of keeping a copy (#264).
 - `orchestrator/task.py` split into stations on a line (#259 step 1, v110 tasks 12 to 14): `prepare`, `passlist`, `build`,
   `gaterun`, `review`, `assemble`, `publish`, `escalate` and reconcile in `resume.py`, over shared `halt`, `stream`,
   `workspace`, `record` and `dispatch`; `task.py` keeps `run_task` and the fix-round loop. A pure move: no behaviour change,
