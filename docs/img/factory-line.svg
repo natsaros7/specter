@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 580" width="1000" height="580" role="img" aria-labelledby="fl-title fl-desc">
+<title id="fl-title">The specter factory line and its harness</title>
+<desc id="fl-desc">Seven stations in a line from setup to publish with measured times, a fix-round loop from review to build, an escalation exit, a human merge, the recorder under every station and the harness checks around them.</desc>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#4b5563"/></marker><marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L9,5 L0,9 z" fill="#c2410c"/></marker></defs>
+<rect width="1000" height="580" fill="#ffffff"/>
+<text x="27" y="34" font-family="Helvetica, Arial, sans-serif" font-size="20" font-weight="700" fill="#111827">One task through the factory</text>
+<text x="27" y="54" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#4b5563">Times are from one real run (E2 task 1, 280 s in all). Every station writes to the recorder.</text>
+<line x1="145" y1="153.0" x2="164" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="283" y1="153.0" x2="302" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="421" y1="153.0" x2="440" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="559" y1="153.0" x2="578" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="697" y1="153.0" x2="716" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<line x1="835" y1="153.0" x2="854" y2="153.0" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<path d="M638.0,110 V84 Q638.0,76 630.0,76 H370.0 Q362.0,76 362.0,84 V109" fill="none" stroke="#c2410c" stroke-width="1.5" marker-end="url(#ac)"/>
+<rect x="408.0" y="68" width="184" height="16" fill="#ffffff"/>
+<text x="500.0" y="80" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#c2410c">BLOCKERS: FIX ROUND, MAX 2</text>
+<path d="M668.0,196 V257" fill="none" stroke="#4b5563" stroke-width="1.5" stroke-dasharray="5,4" marker-end="url(#ar)"/>
+<rect x="676.0" y="226" width="64" height="16" fill="#ffffff"/>
+<text x="680.0" y="238" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">ANY HALT</text>
+<path d="M944.0,196 V257" fill="none" stroke="#4b5563" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="27" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="86.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Setup</text>
+<text x="86.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">precheck, reconcile,</text>
+<text x="86.0" y="165" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">prepare</text>
+<text x="86.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">no model</text>
+<rect x="165" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="224.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Pass list</text>
+<text x="224.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">what done means</text>
+<text x="224.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">Opus</text>
+<text x="224.0" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">21 s</text>
+<rect x="303" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="362.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Build</text>
+<text x="362.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">code and tests</text>
+<text x="362.0" y="165" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">in the box</text>
+<text x="362.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">Sonnet</text>
+<text x="362.0" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">134 s</text>
+<rect x="441" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="500.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Gates</text>
+<text x="500.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">from a trusted copy</text>
+<text x="500.0" y="165" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">gate container</text>
+<text x="500.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">scripts</text>
+<text x="500.0" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">38 s</text>
+<rect x="579" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="638.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Review</text>
+<text x="638.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">fresh context</text>
+<text x="638.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">Opus</text>
+<text x="638.0" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">55 s</text>
+<rect x="717" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="776.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Assemble</text>
+<text x="776.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">PR text, screened</text>
+<text x="776.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">no model</text>
+<rect x="855" y="110" width="118" height="86" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5"/>
+<text x="914.0" y="134" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Publish</text>
+<text x="914.0" y="152" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">push and PR</text>
+<text x="914.0" y="186" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" font-weight="700" fill="#374151">platform</text>
+<text x="914.0" y="212" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#111827">9 s</text>
+<rect x="538.0" y="258" width="260" height="56" rx="6" fill="#f9fafb" stroke="#374151" stroke-width="1.5" stroke-dasharray="5,4"/>
+<text x="668.0" y="281" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#111827">Escalate</text>
+<text x="668.0" y="299" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">issue and label; a maintainer releases</text>
+<rect x="853" y="258" width="120" height="56" rx="6" fill="#fff7ed" stroke="#c2410c" stroke-width="2"/>
+<text x="913" y="281" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#9a3412">Human merge</text>
+<text x="913" y="299" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#9a3412">the bot cannot</text>
+<rect x="27" y="346" width="946" height="34" rx="6" fill="#f3f4f6" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="500" y="368" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#111827">Recorder: <tspan font-weight="400">journal, board, plan comment</tspan></text>
+<rect x="27" y="404" width="946" height="150" rx="6" fill="none" stroke="#9ca3af" stroke-width="1.2" stroke-dasharray="3,3"/>
+<text x="43" y="428" font-family="Helvetica, Arial, sans-serif" font-size="13" font-weight="700" fill="#111827">Harness around the line</text>
+<rect x="43" y="440" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="53" y="459" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Box container</text>
+<text x="53" y="475" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">agents: no host, no socket</text>
+<rect x="278" y="440" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="288" y="459" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Gate container</text>
+<text x="288" y="475" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">no network</text>
+<rect x="513" y="440" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="523" y="459" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Trust check</text>
+<text x="523" y="475" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">rules read at the base commit</text>
+<rect x="748" y="440" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="758" y="459" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">PR-text screening</text>
+<text x="758" y="475" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">agent-directed text withheld</text>
+<rect x="43" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="53" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Platform adapter</text>
+<text x="53" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">App token from the Keychain</text>
+<rect x="278" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="288" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">Resume reconciler</text>
+<text x="288" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">only a listed maintainer releases</text>
+<rect x="513" y="496" width="205" height="44" rx="4" fill="#ffffff" stroke="#6b7280" stroke-width="1"/>
+<text x="523" y="515" font-family="Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#111827">STOP</text>
+<text x="523" y="531" font-family="Helvetica, Arial, sans-serif" font-size="10.5" fill="#4b5563">file or label, before every step</text>
+<text x="748" y="524" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">Setup and Assemble take about 23 s</text>
+<text x="748" y="540" font-family="Helvetica, Arial, sans-serif" font-size="11" fill="#4b5563">of the 280 s total.</text>
+</svg>

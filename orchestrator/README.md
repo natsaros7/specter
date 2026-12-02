@@ -1,5 +1,7 @@
 # orchestrator
 
+A diagram and plain-language walk-through of the whole line is in [`docs/how-it-works.md`](../docs/how-it-works.md).
+
 `specter_run.py` runs a spec's tasks through planner, generator and reviewer agents (Claude only, reviewer on a
 different model than the generator). It is not installed: `install.sh` copies nothing from this directory.
 
