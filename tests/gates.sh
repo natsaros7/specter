@@ -34,7 +34,7 @@ if [ "$docker" = 1 ]; then
   # Only tracked and unignored files go in (a stray __pycache__ must not reach G3). The list is made on the host because a
   # worktree's .git file points outside the mount; -z keeps odd names whole, --ignore-failed-read skips a tracked file
   # deleted in the work tree. .git stays out: no gate reads it in the container (BASE_VERSION is passed in).
-  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 4g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -e GATES_PAR=1 -e GUARDS="$GUARDS" -v "$here":/src:ro python:3.12 sh -c \
+  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -e GATES_PAR=1 -e GUARDS="$GUARDS" -v "$here":/src:ro python:3.12 sh -c \
     '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
      mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh ${only:+--only "$only"}
   exit $?

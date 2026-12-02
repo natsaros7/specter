@@ -181,6 +181,26 @@ run env GATES_PAR=0 sh tests/gates.sh --only G3
 printf '#!/bin/sh\nexit 1\n' > "$X/bin/mktemp"; chmod +x "$X/bin/mktemp"
 run env PATH="$X/bin:$PATH" sh tests/gates.sh --only G3
 [ "$rc" = 2 ] || fail "34e: a failed mktemp wants exit 2 (rc=$rc): $out"
+fi; if sect 34f "gates.py: gates_parallel lanes run together, rc captured per lane, table order and fail-fast kept"; then
+PT="$TMP/g34f"; mkdir -p "$PT/.specs/steering"; PR="$PT/.specs/steering/spec-rules.md"; PK="$PT/.specs/spec-kit.json"
+pg() { rm -f "$PT/a2" "$PT/a3"; rc=0; out=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>/dev/null) || rc=$?; }
+has() { printf '%s\n' "$out" | grep -qxF -- "$1"; }
+# each lane waits (5 s at most) for the other's marker, so both pass only when they really run at the same time
+w() { printf 'touch a%s; i=0; while [ ! -e a%s ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; [ -e a%s ] \\|\\| exit 1; ' "$1" "$2" "$2"; }
+tbl() { printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `echo one` |\n| G2 | two | `%s%s` |\n| G3 | three | `%s%s` |\n' \
+  "$(w 2 3)" "$1" "$(w 3 2)" "$2" > "$PR"; printf '| G4 | four | `echo four` |\n' >> "$PR"; }
+tbl 'echo two' 'echo three'; printf '{"gates_parallel": ["G2", "G3"]}\n' > "$PK"; pg
+printf '### Gates\n- G1 one: pass (one)\n- G2 two: pass (two)\n- G3 three: pass (three)\n- G4 four: pass (four)\n' > "$TMP/g34f.want"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | head -5 | cmp -s - "$TMP/g34f.want" \
+  || fail "34f: parallel lanes wanted rc 0 and the block in table order (rc=$rc): $out"
+tbl 'echo two; exit 3' 'echo three'; pg
+[ "$rc" = 1 ] && has '- G2 two: FAIL (exit 3)' && has '- G3 three: pass (three)' && has '- G4 four: not run' \
+  && has '- verdict: not ready (1 failed, 1 not run)' || fail "34f: a red lane wanted its FAIL, the other lane's pass, G4 not run (rc=$rc): $out"
+tbl 'echo two' 'exit 4'; pg
+[ "$rc" = 1 ] && has '- G3 three: FAIL (exit 4)' && has '- G2 two: pass (two)' || fail "34f: a red second lane wanted FAIL (exit 4) (rc=$rc): $out"
+printf '{"gates_parallel": "G3"}\n' > "$PK"; pg; [ "$rc" = 2 ] || fail "34f: a non-list gates_parallel wants exit 2 (rc=$rc): $out"
+rm "$PK"; tbl 'echo two' 'echo three'; pg
+[ "$rc" = 1 ] || fail "34f: without gates_parallel the lanes run in order, so the handshake times out (rc=$rc): $out"
 fi; if sect 35 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
 python3 "$KIT/tests/prop.py" || fail "35: a property failed, replay with the PROP_SEED it printed"
 fi

@@ -7,6 +7,7 @@
   "req_id_pattern": "REQ-[A-Z0-9]+-[0-9]+",
   "upstream_req_pattern": null,
   "required_sections": {"requirements": [], "design": []},
+  "gates_parallel": ["G3", "G6"],
   "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh"},
   "hygiene": {
     "budgets": {"orchestrator/*.py": 400, "kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
