@@ -73,6 +73,8 @@ if a[0] == "api":
         print(json.dumps(c))
     else:
         sys.exit("gh: Resource not accessible by integration (HTTP 403)")
+elif a[:2] == ["issue", "create"] and os.path.exists(home + "/gh.failissue"):
+    sys.exit("gh: HTTP 500 server error")
 elif a[:2] == ["issue", "create"]:
     issues = load("issues")
     issues.append({"number": 100 + len(issues), "title": opt("--title"), "body": open(opt("--body-file")).read(), "labels": [{"name": opt("--label")}], "user": BOT,

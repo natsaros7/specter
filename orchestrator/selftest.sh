@@ -1829,7 +1829,7 @@ c17() { [ -z "${O17_CASE:-}" ] || [ "$O17_CASE" = "$1" ]; }  # O17_CASE=<letter>
 # a git that logs its argv and, with $HOME/git.killpush, kills the orchestrator once the push is made
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\ncase " $* " in *" branch orch/f/task-1 "*) [ ! -f "$HOME/git.mkrem" ] || %s --git-dir="$(cat "$HOME/gh.remote")" update-ref refs/heads/orch/f/task-1 "$(cat "$HOME/git.mkrem")";; esac\n%s "$@"; rc=$?\ncase " $* " in *" push "*) [ ! -f "$HOME/git.killpush" ] || kill -9 $PPID;; esac\nexit $rc\n' "$(command -v git)" "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
 clean17() {
-  for f in prs issues comments nolabels failcreate failpatch failedit events killafter killbefore; do rm -f "$HOME/gh.$f"; done
+  for f in prs issues comments nolabels failcreate failpatch failedit failissue events killafter killbefore; do rm -f "$HOME/gh.$f"; done
   rm -f "$HOME/git.killpush" "$HOME/git.mkrem" "$GL" "$HOME/git.log"; rm -rf "$W/journal" "$W/work" "$W/runs" "$W/STOP"
   [ -z "${RMT:-}" ] || git --git-dir="$RMT" update-ref -d refs/heads/orch/f/task-1 2>/dev/null || true
 }
@@ -2042,7 +2042,7 @@ fi
 if c17 p; then clean17  # a refused push leaves the local orch/ branch: the reset rerun reuses it (stale, off the remote)
 fx "$S/p" 'test -f edited.txt'; mkremote "$S/p"; ok17
 printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; task14 "$S/p"
-git -C "$S/p" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && ! git --git-dir="$RMT" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && esc17 'git push failed' \
+git -C "$S/p" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && ! git --git-dir="$RMT" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null && esc17 'git push of' \
   || fail "o17p: the refused push wanted a local branch, none on the remote, an infra escalation (rc=$rc): $out"
 rm -f "$RMT/hooks/pre-receive"
 python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.issues"; d=json.load(open(f)); d[0]["labels"]=[]; json.dump(d,open(f,"w"))'  # the maintainer removes the label
@@ -2057,6 +2057,56 @@ git -C "$S/q" push -q "$RMT" "$OLD:refs/heads/seed"; echo "$OLD" > "$HOME/git.mk
 task14 "$S/q"
 [ "$rc" = 1 ] && esc17 'already exists' && [ "$(git -C "$S/q" rev-parse orch/f/task-1)" = "$OLD" ] && [ "$(git --git-dir="$RMT" rev-parse refs/heads/orch/f/task-1)" = "$OLD" ] \
   || fail "o17q: a branch on the remote wanted an escalation and both tips untouched (rc=$rc): $out"
+fi
+if c17 r; then clean17  # #240: a long refused-push reason keeps its head and tail, and "Do this" names the ruleset and the branch
+fx "$S/r" 'test -f edited.txt'; mkremote "$S/r"; ok17
+printf '#!/bin/sh\necho "remote: START-MARK $(printf "x%%.0s" $(seq 900))" >&2\necho "remote: push declined due to repository rule violations" >&2\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; task14 "$S/r"
+esc=$(cat "$W"/work/*/escalation.md); bd=$(jq15 issues 'd[0]["body"]')
+for t in "$esc" "$bd"; do
+  printf '%s\n' "$t" | grep -q 'START-MARK' && printf '%s\n' "$t" | grep -q 'failed to push some refs' && printf '%s\n' "$t" | grep -qF '…' \
+    && printf '%s\n' "$t" | grep -iq 'ruleset.*orch/f/task-1' || fail "o17r: the reason wanted both ends around a marker and a ruleset action naming the branch (rc=$rc): $t"
+done
+(cd "$O" && python3 -c '
+import escalation
+a = lambda r: escalation.action("infra", "", r)[1].lower()
+P = "git push of orch/f/task-9 failed: "
+assert "network: rerun when online" in a(P + "fatal: unable to access x: Could not resolve host: github.com"), a(P + "Could not resolve host")
+assert "network: rerun when online" in a("gh api GET issues failed (exit 1) Could not resolve host")
+assert "orch/f/task-9" in a("git branch orch/f/task-9 failed: fatal: x")
+r = a(P + "remote: error: GH013: Repository rule violations found (push protection: secret)")
+assert "ref_name" not in r and "orch/f/task-9" in r and "read the remote" in r, r
+# text an agent or the remote controls, outside the orchestrator\x27s own prefix, gets the generic action
+for x in ("git push failed: rule violation orch/evil-x/y", "trust check failed to run: Could not resolve host", "reviewer exited 1 Could not resolve host",
+          "dispatch failed (x): rule violation orch/evil-x/y"):
+    assert a(x) == "fix the cause named in the reason.", (x, a(x))
+import subprocess, task
+from pathlib import Path
+from platform_gh import PlatformError
+class S: pass
+st = S(); st.feature, st.n, st.round, st.dispatches, st.sandbox, st.outputs, st.last_report = "f", 1, 0, 0, "/x", [], ""
+st.body = lambda t: t; st.journal = S(); st.journal.path = Path("run-1"); st.journal.rows = []; st.journal.write = lambda e, **k: st.journal.rows.append(e)
+def boom(*x): raise PlatformError("gh api GET issues failed (exit 1)")
+def hang(*x): raise subprocess.TimeoutExpired("gh", 600)
+st.publish, st.soft_row = boom, hang
+task.TaskRun.post_escalation(st, task.Halt(1, "r", kind="infra"), "$0", None, "infra fault")
+assert st.journal.rows == ["escalation_post_failed", "plan_row_failed"], st.journal.rows
+assert escalation.action("infra")[1] == "Fix the cause named in the reason."
+s = escalation.ends("A" * 500 + "B" * 500, 100); assert s.startswith("A") and s.endswith("B") and "…" in s and len(s) <= 100, s
+assert escalation.ends("short", 100) == "short"
+') || fail "o17r: escalation.action/ends unit checks failed"
+fi
+if c17 s; then clean17  # #240: the post fails (issue create), so the plan row says so instead of "claimed"
+fx "$S/s" 'test -f edited.txt'; mkremote "$S/s"; ok17
+printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; touch "$HOME/gh.failissue"; task14 "$S/s" keep
+[ "$rc" = 1 ] && [ -f "$W"/work/*/escalation.md ] && printf '%s\n' "$jr" | grep -q '"event": "escalation_post_failed"' && [ ! -e "$HOME/gh.issues" ] \
+  && jq15 comments 'd[0]["body"]' | grep -q 'task 1: escalated (post failed: .*), rerun posts it' && ! jq15 comments 'd[0]["body"]' | grep -q 'claimed' \
+  || fail "o17s: a failed post wanted exit 1, escalation.md kept and the plan row saying post failed (rc=$rc): $out $(jq15 comments 'd' 2>&1)"
+fi
+if c17 t; then clean17  # #240: the post and the plan row both fail: still exit 1, escalation.md and the journal stand
+fx "$S/t" 'test -f edited.txt'; mkremote "$S/t"; ok17
+printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; touch "$HOME/gh.failissue" "$HOME/gh.failpatch"; task14 "$S/t" keep
+[ "$rc" = 1 ] && [ -f "$W"/work/*/escalation.md ] && printf '%s\n' "$jr" | grep -q '"event": "escalation_post_failed"' && printf '%s\n' "$jr" | grep -q '"event": "plan_row_failed"' \
+  && ! printf '%s\n' "$out" | grep -q Traceback || fail "o17t: both writes failing wanted exit 1, escalation.md, both journal lines (rc=$rc): $out"
 fi
 if c17 k; then clean17  # the api allow-list: issue events are read-only, and only for a numbered item
 PRE17='import json, os, sys

@@ -11,6 +11,7 @@ import tempfile
 import time
 from pathlib import Path
 
+import escalation
 import specter_run as sr
 
 TOKEN_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
@@ -223,7 +224,7 @@ class Platform:
             raise PlatformError(f"git fetch from the sandbox failed: {r.stderr.strip()}")
         r = self.git(self.owned(), "push", "-q", "--no-follow-tags", self.url, f"{ref}:{ref}")
         if r.returncode:
-            raise PlatformError(f"git push failed: {r.stderr.strip()[-300:]}")
+            raise PlatformError(f"git push of {branch} failed: {escalation.ends(r.stderr.strip(), 1500)}")
 
     def stopped(self):
         # shortcut: stop-label removal is not actor-checked (anyone who can edit labels can lift a stop), upgrade when a scheduled run exists (O6)
