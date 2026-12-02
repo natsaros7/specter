@@ -1,0 +1,103 @@
+if sect o13 "platform adapter: token, gh and git children, refusals, write guard, grep"; then
+S="$TMP/o13"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o13
+cfg13() { cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; }
+rm -f "$HOME/tok.rc" "$HOME/gh.labels"
+# green: the token reaches gh's environment alone; gh runs from an empty directory with an empty config dir and --repo
+printf '%s\n' "$TK" > "$HOME/tok.out"; fx "$S/green" 'test -f edited.txt'; mkremote "$S/green"; cfg13; task13 "$S/green"
+[ "$rc" = 0 ] && [ -f "$GL" ] || fail "o13: green --plan wanted exit 0 and a gh call (rc=$rc): $out"
+python3 - "$GL" "$TK" <<'PY' || fail "o13: gh records"
+import sys
+log, tok = sys.argv[1:]
+recs = open(log).read().split("--- ")[1:]
+assert recs
+for r in recs:
+    argv, *rest = r.split("\n")
+    assert argv.endswith(" --repo o/r") or argv.startswith("api -X ") and " repos/o/r/" in argv, argv  # gh api carries the repo in its path
+    assert tok not in argv
+    assert "cwd: 0" in rest and "cfg: 0" in rest and f"token: {tok}" in rest, rest
+    names = set(next(l for l in rest if l.startswith("env: "))[5:].split()) - {"PWD", "OLDPWD", "SHLVL", "_"}
+    assert names <= {"PATH", "HOME", "LANG", "TERM", "GH_TOKEN", "GH_CONFIG_DIR", "GIT_TERMINAL_PROMPT"}, names
+PY
+grep -rqF "$TK" "$W" "$LOG" && fail "o13: the token is under ~/.specter-run or in the docker log"
+printf '%s\n' "$out" | grep -qF "$TK" && fail "o13: the token is in the output: $out"
+# a token command that fails (printing the token), prints nothing or prints two lines: exit 2 before any dispatch, no token out
+for mode in "3 $TK" "0 -" "0 $TK|$TK"; do
+  rcn=${mode%% *}; txt=${mode#* }; [ "$txt" != - ] || txt=; printf '%s' "$txt" | tr '|' '\n' > "$HOME/tok.out"; echo "$rcn" > "$HOME/tok.rc"
+  task13 "$S/green"
+  [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^platform: token_cmd" && ! printf '%s\n' "$out$jr" | grep -qF "$TK" \
+    && ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' && [ ! -e "$GL" ] || fail "o13: token_cmd '$mode' wanted exit 2 before dispatch, no token (rc=$rc): $out"
+done
+printf '%s\n' "$TK" > "$HOME/tok.out"; rm -f "$HOME/tok.rc"
+# the label on the plan issue stops the run before dispatch; refusals: host runtime, a token variable in env_pass
+printf 'specter:stop\n' > "$HOME/gh.labels"; task13 "$S/green"
+[ "$rc" = 3 ] && ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o13: specter:stop wanted exit 3 and no dispatch (rc=$rc): $out"
+rm -f "$HOME/gh.labels" "$GL"; cp "$C" "$C.4"; plat13
+rc=0; out=$(run --config "$C.4" task f 1 --sandbox "$S/green" --plan 7 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^platform: .*container" && [ ! -e "$GL" ] || fail "o13: host runtime with --plan wanted exit 2 (rc=$rc): $out"
+rc=0; out=$(run --config "$C.4" task f 1 --sandbox "$S/green" --plan 0 2>&1) || rc=$?
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^platform: .*container" || fail "o13: --plan 0 must still turn platform mode on (rc=$rc): $out"
+for v in GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN; do
+  cp "$C" "$C.4"; plat13 $v
+  rc=0; out=$(run --config "$C.4" plan f 2>&1) || rc=$?
+  [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: runners.planner.env_pass" || fail "o13: env_pass [$v] wanted exit 2 (rc=$rc): $out"
+done
+# write guard and git: STOP file and label mean no write call; a planted credential helper never runs
+git init -q "$S/gitrepo"; git -C "$S/gitrepo" config credential.helper '!touch "$HOME/helper-ran"; true'
+printf 'protocol=https\nhost=github.com\n\n' > "$S/credin"
+(cd "$S/gitrepo" && GIT_CONFIG_GLOBAL=/dev/null git credential fill < "$S/credin" > /dev/null 2>&1 || true)
+[ -e "$HOME/helper-ran" ] || fail "o13: the planted helper must run under plain git, or the check proves nothing"
+rm -f "$HOME/helper-ran" "$GL"
+(cd "$O" && PATH="$FB:$PATH" python3 - "$S/gitrepo" "$S/credin" "$F" "$TK" <<'PY') || fail "o13: write guard or git helper"
+import json, os, sys
+sys.dont_write_bytecode = True
+import specter_run, platform_gh
+repo, credin, fakes, tok = sys.argv[1:]
+cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", fakes + "/token.sh"], "bot": "b", "maintainers": []}}
+j = specter_run.Journal("o13")
+p = platform_gh.Platform(cfg, 7, j)
+cwd = open(os.path.expanduser("~/tok.cwd")).read().strip()
+assert cwd.endswith("/cwd") and "specter-gh-" in cwd, f"token_cmd must run from the empty dir, ran in {cwd}"
+stop, log = specter_run.STATE / "STOP", os.path.expanduser("~/gh.log")
+labels = os.path.expanduser("~/gh.labels")
+def writes():
+    return open(log).read().count("--- pr create") if os.path.exists(log) else 0
+def refused():
+    try:
+        p.gh("pr", "create")
+    except platform_gh.Stop:
+        return True
+    return False
+stop.parent.mkdir(parents=True, exist_ok=True); stop.touch()
+assert refused() and writes() == 0, "STOP file"
+stop.unlink(); open(labels, "w").write("specter:stop\n")
+assert refused() and writes() == 0, "label"
+os.unlink(labels)
+assert not refused() and writes() == 1
+ev = [json.loads(l) for l in open(j.path) if '"platform"' in l]
+assert [(e["phase"], e["call"]) for e in ev] == [("before", "pr create"), ("after", "pr create")], ev
+assert tok not in open(j.path).read()
+r = p.git(repo, "credential", "fill", input=open(credin).read(), write=False)
+assert "host=github.com" in open(credin).read()
+assert "username=x-access-token" in r.stdout and f"password={tok}" in r.stdout, r.stdout
+assert not os.path.exists(os.path.expanduser("~/helper-ran")), "planted helper ran under the platform git"
+r = p.git(repo, "credential", "fill", input="protocol=https\nhost=example.com\n\n", write=False)
+assert tok not in r.stdout and "x-access-token" not in r.stdout, "the helper answered a host other than github.com"
+new = tok + "-new"
+open(os.path.expanduser("~/tok.out"), "w").write(new + "\n")
+p._at -= 3001
+p.gh("issue", "view", "7", write=False)
+assert f"token: {new}" in open(log).read().split("--- ")[-1], "the token was not minted again after 50 minutes"
+p.close()
+PY
+# source grep: no approve, merge, close, branch delete or escalation-label removal anywhere in the orchestrator's code, in string
+# or list form; PATCH stays allowed. RE is proved on a scratch copy holding each form first.
+RE='pr["'"'"', ]+(merge|review|close)|--approve|--auto|/merge|pulls/[^ "]*/reviews|--delete|git/refs|state=closed|--remove-label|(-X|--method)["'"'"', =]+(PUT|DELETE)|(^|[[:space:]"'"'"'])[:]refs/heads/'
+mkdir -p "$S/scratch"
+for c in 'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close","5")' 'p.gh("api","-X","PUT","x")' 'p.gh("api","--method","DELETE","x")' '["gh","pr","merge"]' 'p.gh("api","-X","PATCH","x")'; do
+  printf '%s\n' "$c" > "$S/scratch/x.py"; hit=0; grep -qE "$RE" "$S/scratch/x.py" || hit=1
+  case $c in *PATCH*) [ $hit = 1 ] || fail "o13: the grep must allow PATCH: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
+done
+if grep -rnE "$RE" "$O" --include='*.py' --include='*.sh' --exclude=selftest.sh; then fail "o13: a forbidden platform call is in orchestrator/"; fi
+grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
+rm -f "$HOME/tok.out" "$HOME/gh.log"
+fi

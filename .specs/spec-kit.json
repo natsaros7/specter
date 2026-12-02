@@ -16,7 +16,6 @@
       "kit/scripts/spec_lint.py": 977,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/selftest.sh": 2151,
       "orchestrator/specter_run.py": 446,
       "orchestrator/task.py": 1176,
       "tests/live/github/sandbox.sh": 180
@@ -38,7 +37,6 @@
       "orchestrator/fakes/propose.sh": 1,
       "orchestrator/fakes/rv.sh": 2,
       "orchestrator/fakes/stream.sh": 1,
-      "orchestrator/selftest.sh": 208,
       "orchestrator/specter_run.py": 3,
       "orchestrator/task.py": 12,
       "tests/gates.sh": 5,
