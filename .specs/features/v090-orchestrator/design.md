@@ -560,7 +560,8 @@ runtime. With open egress a box can leak what it already holds in R1 (the model 
 sandbox) and reach the host's loopback services; slice 2 changes none of that. Slice 2 opens two new channels to the
 outside, both through the orchestrator rather than the box's network: the PR and issue text, screened by `pr_text`,
 and the pushed diff, scanned before the push. That verdict holds only while those conditions hold; #131 must land
-before any repository beyond the sandbox, as its own `shortcut:` says.
+before any repository beyond the sandbox, as its own `shortcut:` says. **Closed 2026-12-03:** the relay is wired in (#293) and
+the live probe passed 14 of 14 (`docs/evals/2026-12-03-box-egress.md`).
 
 **Prerequisites outside this list.** #163 (PR #231) merges before task 7 posts anything. #232 (ready.py fail-open
 rows) and #142 (the reviewer tier in `pr.md`) land before task 10, so R2 judges real bot PRs with a closed `ready.py`
