@@ -199,7 +199,7 @@ import specter_run as s
 s._term_to_exit()
 d = Path(sys.argv[1])
 (d / "driver.pid").write_text(str(os.getpid()))
-box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1"}
+box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1", "network": "specter-o6-net", "proxy": "specter-o6-egress"}
 r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", int(sys.argv[2]), s.Journal("o6", d / "state"), grace_s=0.5, box=box)
 assert r["timed_out"], r
 ' "$S" "$1")
