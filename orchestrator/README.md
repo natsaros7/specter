@@ -175,7 +175,9 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    mode, which the journal's `tools` event keeps as `permissionMode`; a `warning` event follows when it differs from the cmd's.
    `sh tests/live/box/permissions.sh` shows what each mode does on an ASCII and a non-ASCII `Edit`. If `acceptEdits` still
    refuses the non-ASCII edit, the builder's `Bash` route stays the workaround.
-   PROBE RESULT: <filled by the controller after tests/live/box/permissions.sh>
+   Probe of 2026-12-03 (`specter-box:0.2`, #313): the CLI reported the mode asked for in every case (`default`,
+   `acceptEdits`), and both modes edited the ASCII and the non-ASCII file with no `permission_denials`. Run 1's
+   non-ASCII refusal (#307) did not reproduce.
    A host-mode config with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` anywhere in a runner arg
    (`--allowedTools=Bash`, `Read,Bash` too) is refused.
 6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the Foreman is gone. On a timeout,
