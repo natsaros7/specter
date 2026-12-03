@@ -10,7 +10,7 @@ ds "$D"; [ "$rc" = 0 ] || fail "36: sandbox.sh exit (rc=$rc): $out"
 [ -z "$(git -C "$D" remote)" ] || fail "36: the clone must have no remote (a bare push would reach the real repo)"
 rows=$(grep '^ *| G[0-9b]* |' "$D/.specs/steering/spec-rules.md")
 [ -n "$rows" ] && ! printf '%s\n' "$rows" | grep -q -- '--docker' || fail "36: Gates rows must exist and carry no --docker: $rows"
-grep -q -- '--docker' "$KIT/.specs/steering/spec-rules.md" || fail "36: the real Gates table must keep --docker"
+cmp -s "$KIT/.specs/steering/spec-rules.md" "$SRC/.specs/steering/spec-rules.md" || fail "36: sandbox.sh edited its source tree"
 [ -z "$(git -C "$D" status --porcelain)" ] && [ "$(git -C "$D" log --format=%s | grep -c .)" -gt 1 ] \
   || fail "36: want a clean tree with the sandbox commit on top"
 rc=0; out=$(cd "$D" && python3 -I .specs/kit/scripts/hygiene.py --specs .specs 2>&1) || rc=$?
