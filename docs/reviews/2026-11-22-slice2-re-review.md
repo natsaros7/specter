@@ -1,7 +1,7 @@
 # Confirmation re-review: specter 0.7.0 slice 2 fixes (`e54d7fb..3a877d3`)
 
 Deep tier, security first. Commits `ecbd154` (tiers.py) and `3a877d3` (ready.py, docs). Line numbers are at `3a877d3`.
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects/9b14f693-fb68-4017-8c4d-7666b85ba497/scratchpad/review-070-r2/`
+Scratch: `<session scratchpad>/review-070-r2/`
 (`kit/` = `git archive HEAD`; `setup.sh DIR` makes a repo with that kit installed, the acme `autonomy.md`, and
 G1 `grep -q ok shop/security/Auth.java \|\| exit 1; echo lint ok` + G2 `echo two`; `t1/` and `t15/` are the repos used).
 No tracked file was changed. The uncommitted `CHANGELOG.md` in the repo is someone else's draft. I left it alone.

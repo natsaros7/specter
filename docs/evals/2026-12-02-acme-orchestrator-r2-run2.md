@@ -94,7 +94,7 @@ Checks I ran after the run:
 - `git ls-remote https://github.com/natsaros7/specter-factory-sandbox.git`: `main` (0cf3acf, unchanged since before the run), the four new `orch/*-r2/*` branches, and run 1's `orch/ord-151-.../task-1`, `orch/ord-152-.../task-1`, `orch/ord-152-.../task-2`; no tags, no other refs (`gh api .../tags` and `.../releases` both return 0).
 - PR list: #16, #18, #20, #22 are `open`, `draft: false`, `merged_at: null`, author `nikos-factory[bot]`. Issue comments created since 13:00 UTC: 8, all by `nikos-factory[bot]`, on #6 (4), #16, #18, #20, #22. Issue events in the window: 4 `labeled`, all by the bot.
 - No plan comment exists for `ord-142-...-r2`: E5 wrote nothing, as in run 1.
-- Leakage grep over the bodies of PRs #16, #18, #20, #22, issues #17, #19, #21, #23, the four PR comments and the plan comments on #6, for `/Users/`, `$HOME`, `nikolaos`, `ghp_`, `gho_`, `ghs_`, `github_pat`, `sk-...`, `Bearer`, `BEGIN ... KEY`, `AKIA`: **0 matches** (a first pattern also hit `task-N` through `sk-`; those were false positives and I tightened it).
+- Leakage grep over the bodies of PRs #16, #18, #20, #22, issues #17, #19, #21, #23, the four PR comments and the plan comments on #6, for `/Users/`, `$HOME`, the user name, `ghp_`, `gho_`, `ghs_`, `github_pat`, `sk-...`, `Bearer`, `BEGIN ... KEY`, `AKIA`: **0 matches** (a first pattern also hit `task-N` through `sk-`; those were false positives and I tightened it).
 - Every body carries its marker (`obj=pr`, `obj=follow-up`, `obj=plan`, with `task=` and, for PRs, `head=`), and `withheld: 0` in the `pr` event of all four journals.
 
 Maintainer actions in this run: none. The four PRs and four issues are untouched.

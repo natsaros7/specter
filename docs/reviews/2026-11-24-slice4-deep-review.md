@@ -2,7 +2,7 @@
 
 Deep tier, security first. HEAD = `c46c2b7` on `feat/0.9.0`. Diff: `git diff feat/0.8.0..HEAD -- . ':!docs/overview'`
 (commits a9d4a67, 4aac58d, 9c4d6a2, 77aa7cd, c46c2b7). Line numbers are at HEAD.
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/`
+Scratch: `<session scratchpad>/`
 (`rv/` = `git worktree add --detach` at HEAD, removed after the review; `p4/lib.sh` = fixture helpers: a git repo
 with Tiers `routine` `docs/*` standard none, `domain` `src/*` spot, `critical` `*/security/*` required, one declared
 guardrail, Evidence `| routine | 90 | <min> | 5 | 5 | - |`, and the labels run with the trusted kit from `rv/kit`;

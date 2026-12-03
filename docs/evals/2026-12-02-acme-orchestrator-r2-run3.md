@@ -115,7 +115,7 @@ Checks I ran after the reruns:
 - Issue comments created since 14:00 UTC: 9. Eight are by `nikos-factory[bot]` (4 plan comments on #6, 4 PR comments); the ninth is the maintainer's on #24.
 - Issue events: `labeled` by the bot (6, as above); `unlabeled` by `natsaros7` on #28 and #31 at 15:05 UTC. Reviews: `natsaros7` on #26 (1) and #29 (2). All of these are the maintainer's, none the bot's.
 - E5 wrote nothing: no `ord-142` row in the plan comments, no journal.
-- Leakage grep over the bodies of PRs #26, #29, #33, #35, issues #27, #28, #30, #31, #34, #36, every plan comment on #6 and every bot comment since 14:00, for `/Users/`, `$HOME`, `nikolaos`, `ghp_`, `gho_`, `ghs_`, `github_pat`, `sk-` followed by ten characters, `Bearer`, `BEGIN ... KEY`, `AKIA`: **0 matches**. `withheld: 0` in the `pr` event of all four delivered runs (the E4 rerun has one `masked` event, one line of `review-0.report.md`, which does not appear in the posted body).
+- Leakage grep over the bodies of PRs #26, #29, #33, #35, issues #27, #28, #30, #31, #34, #36, every plan comment on #6 and every bot comment since 14:00, for `/Users/`, `$HOME`, the user name, `ghp_`, `gho_`, `ghs_`, `github_pat`, `sk-` followed by ten characters, `Bearer`, `BEGIN ... KEY`, `AKIA`: **0 matches**. `withheld: 0` in the `pr` event of all four delivered runs (the E4 rerun has one `masked` event, one line of `review-0.report.md`, which does not appear in the posted body).
 - Every body carries its marker (`obj=pr`, `obj=escalation`, `obj=follow-up`, `obj=plan`, with `task=` and, for PRs, `head=`).
 
 ## Tier match

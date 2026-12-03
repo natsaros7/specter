@@ -6,6 +6,7 @@ gitq -C "$SRC" init && gitq -C "$SRC" add -A && gitq -C "$SRC" commit -qm src
 DS="$SRC/tests/live/dogfood/sandbox.sh"; D="$TMP/dogfood"; ds() { rc=0; out=$(sh "$DS" "$@" 2>&1) || rc=$?; }
 ds "$D"; [ "$rc" = 0 ] || fail "36: sandbox.sh exit (rc=$rc): $out"
 [ -f "$D/.specs/kit/scripts/hygiene.py" ] || fail "36: .specs/kit missing in the clone"
+! grep -rqF --exclude-dir=.git "$SRC" "$D" || fail "36: the clone names the kit source path; a public mirror would publish it"
 [ -z "$(git -C "$D" remote)" ] || fail "36: the clone must have no remote (a bare push would reach the real repo)"
 rows=$(grep '^ *| G[0-9b]* |' "$D/.specs/steering/spec-rules.md")
 [ -n "$rows" ] && ! printf '%s\n' "$rows" | grep -q -- '--docker' || fail "36: Gates rows must exist and carry no --docker: $rows"

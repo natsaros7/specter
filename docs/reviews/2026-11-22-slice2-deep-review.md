@@ -1,7 +1,7 @@
 # Gate review: specter 0.7.0 slice 2 (`feat/0.6.5-acme-java...feat/0.7.0`)
 
 Deep tier, security first. Line numbers are at `feat/0.7.0`. All repros ran in scratch repos under
-`/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects/9b14f693-fb68-4017-8c4d-7666b85ba497/scratchpad/review-070/`
+`<session scratchpad>/review-070/`
 (`kit070/` = `git archive feat/0.7.0`, installed with its own `install.sh`; the acme `autonomy.md` was the profile).
 No tracked file was changed.
 

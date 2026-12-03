@@ -6,7 +6,7 @@ head)` with the contains-the-change check, `no_merge or warnings`, step 5 of rev
 2026-11-24 amendments, CHANGELOG, selftest 13e N1/N2). Earlier rounds: `2026-11-24-slice4-deep-review.md` (B1–B3, A4–A9)
 and `2026-11-24-slice4-re-review.md` (N1–N4). Line numbers are at HEAD.
 
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/`.
+Scratch: `<session scratchpad>/`.
 `rv3/` = `git worktree add --detach` at HEAD, removed after the review. `p4/` and `p5/` = the earlier probe repos, with
 `p4/lib.sh` repointed to `rv3/kit` (`p5/ci2` had its tag re-fetched from `p5/up2`). `p6/` = new probe: `up` (working
 repo), `srv.git` (a bare git server, receive-pack of git 2.54), `ci1` (the `p5/lib5.sh` CI-style checkout: `git init`,

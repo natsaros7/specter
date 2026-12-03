@@ -8,7 +8,7 @@ passed** in about 9 s. The journal holds no cleanup warning: the relay, the netw
 ## Output
 
 ```
-probe probe-20261203T072436-76722: revision v0.12.0-420-g457bb7e, engine 29.5.2, image specter-box:0.2, work /Users/nikolaos.atsaros/.specter-run/probe.k6fKiB
+probe probe-20261203T072436-76722: revision v0.12.0-420-g457bb7e, engine 29.5.2, image specter-box:0.2, work ~/.specter-run/probe.k6fKiB
 2026-12-03T07:24:37Z PASS run network has no gateway address; its .1 is the relay: inspect gateway=None; .1=172.22.0.1; relay 172.22.0.1 e6:92:1e:d1:f8:ca
 2026-12-03T07:24:37Z PASS api reachable through the relay: rc=0 http_code=404
 2026-12-03T07:24:38Z PASS example.com refused by the relay: rc=56 connect_code=403curl: (56) CONNECT tunnel failed, response 403
