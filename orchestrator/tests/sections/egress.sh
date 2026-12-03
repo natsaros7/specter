@@ -122,5 +122,15 @@ p3, l3 = start(max_tunnels=1)
 got, held = ask(p3, conn("allowed.test:443"), wait=False); assert got == 200
 refuse(p3, l3, conn("allowed.test:443"), 503)
 held.close()
+# A3: the deny lines per run are capped; one final "log capped" line, then no more denies, while other verdicts still log
+p4, l4 = start(deny_max=5)
+for _ in range(9):
+    ask(p4, conn("evil.test:443"))
+denies = [r for r in map(json.loads, open(l4)) if r["verdict"] == "deny"]
+assert len(denies) == 6 and denies[-1]["reason"] == "log capped" and denies[-1]["host"] == "(invalid)", denies
+assert all(r["reason"] == "not allowed" for r in denies[:5]), denies
+got, s = ask(p4, conn("allowed.test:443"), wait=False); assert got == 200, "a capped log still serves allowed hosts"
+s.close()
+assert last(l4)["verdict"] == "allow" and sum(r["verdict"] == "deny" for r in map(json.loads, open(l4))) == 6
 PY
 fi
