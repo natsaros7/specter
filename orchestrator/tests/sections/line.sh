@@ -27,15 +27,15 @@ printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 che
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
-  fx "$1" 'test -f edited.txt'
+  fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it
   if [ -n "$2" ]; then printf '%s\n' "$2" > "$1/.specs/spec-kit.json"; else rm "$1/.specs/spec-kit.json"; fi
   [ -z "$3" ] || printf '\n### Task 1\n\n- **Touches:** %s\n' "$3" >> "$1/.specs/features/f/design.md"
   git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m hygiene
-  cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$1"
+  cfg4 edit.sh edit.sh passlist.sh; task4 "$1"
   gp=$(cat "$W"/work/*/reports/generator-0.prompt.md 2>/dev/null || true)
 }
 hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3}, "pins": {"orch/*.py": 450}}}' '`a.sh` `orch/x.py`'
-for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/x.py`: pinned at 450 lines' 'lower a count or pin' 'drop its pin' '(except as Hygiene says below)'; do
+for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/*.py`: pinned at 450 lines' 'lower a count or pin' 'drop its pin' '(except as Hygiene says below)'; do
   printf '%s\n' "$gp" | grep -qF -- "$want" || fail "o4: hygiene prompt lacks '$want': $gp"
 done
 printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | sed -n '/^Task:/,$p' | grep -qF "Hygiene at the base" || fail "o4: the Hygiene block belongs with the rules, before Task:"

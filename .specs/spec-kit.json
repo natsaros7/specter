@@ -34,7 +34,7 @@
       "orchestrator/board_model.py": 2,
       "orchestrator/board_queue.py": 4,
       "orchestrator/board_view.py": 10,
-      "orchestrator/dispatch.py": 2,
+      "orchestrator/dispatch.py": 1,
       "orchestrator/escalate.py": 1,
       "orchestrator/escalation.py": 1,
       "orchestrator/fakes/propose.sh": 1,

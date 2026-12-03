@@ -10,8 +10,17 @@ above that says otherwise:
 - Before you change code, read the project's standards: `.specs/steering/code-standards.md` with the sources it links,
   `.specs/steering/lessons.md` (when present) and the repo's `AGENTS.md`. Follow them. Where one conflicts with the task,
   record an open question in your report and stop.
-- Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json`, agent instruction files (`AGENTS.md`,
+- Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json` (except as Hygiene says below), agent instruction files (`AGENTS.md`,
   `CLAUDE.md`, ...), `orchestrator/`, the pass list `.specs/features/<feature>/done-<n>.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: the batch tick PR does (O3).
+Hygiene at the base (`.specs/kit/scripts/hygiene.py` checks every count exactly, both ways; in a box you may run it):
+{hygiene}
+- A line you add or change stays at or under {line_chars} characters: wrap it. A count that went up is yours to bring
+  back down.
+- When hygiene asks for a tighter entry, make exactly that edit in `.specs/spec-kit.json`: lower a count or pin to the
+  exact value hygiene prints, or remove the entry when it says "drop its pin" or "take it off" (a file shrunk to or
+  under its budget, a deleted file, a function split under the limit). Never raise or add a count, pin or
+  `functions` entry, and change nothing else in that file: the Foreman halts the run on it. Do not rename a file
+  that has a count or pin: put the rename in a `## Proposed fix`.
 
 Task:
 {task}
