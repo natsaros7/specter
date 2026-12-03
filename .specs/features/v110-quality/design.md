@@ -430,6 +430,15 @@ runs it.
 - `orchestrator/README.md`: the module list after tasks 11 to 15.
 - External: none.
 
+## Trade-offs
+
+| # | Decision | Chosen | Alternatives |
+|---|---|---|---|
+| D1 | Merge split (the maintainer, 2026-11-30, #110) | "Mechanical moves: me; fixes: you" picked the controller's option, quoted whole because the short form is ambiguous alone: "I merge pure moves and splits (no behaviour change) after green gates, clean Opus review at the head, provenance.py PASS and the property tests green. The bug fixes that change trust-layer behaviour still come to you". Result: the maintainer merges 11 tasks (1, 2, 3, 4, 5, 10, 15, 16, 20, 21, 22, with task 4 the maintainer's by D2), the controller 12 (widened by D4; cut by D3). #110 expected about 4 for the maintainer; the count is higher because the move PRs were kept pure, and each behaviour piece that sat inside a move (the runner, the `Workspace` class, the parser merge, the timed git, the spawn convergence and the gh-wrapper merge) became its own maintainer task (widened by D4; cut by D3) | not recorded in this file |
+| D2 | Who merges task 4, the uninstall fix (the maintainer, 2026-11-30, #169; was O1) | "O1 (a) I merge task 4": the maintainer. A wrong compare there loses user data. | not recorded in this file |
+| D3 | Scope cut (the maintainer, 2026-11-30, evening) | "Cut at 14": tasks 1 to 14 finish this pass, 15 to 23 go to the backlog (issues stay open). requirements.md D3 | not recorded in this file |
+| D4 | Merge authority widened (the maintainer, 2026-11-30, evening) | "start merging my man": the controller merges the maintainer's tasks too, at D1's bar, for the rest of this pass. requirements.md D4 | not recorded in this file |
+
 ## Decisions
 
 | # | Decision | Answer |
