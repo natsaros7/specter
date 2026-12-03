@@ -21,7 +21,7 @@ ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
 FEATURE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # shortcut: own task-line and Status parsing (spec_lint's is not importable from an installed repo without path
 # guessing), so a change to the kit's grammar must be mirrored here; upgrade when the kit exposes a parser module
-TASK = re.compile(r"^\s*- \[([ xX])\] (\d+)\b")
+TASK = re.compile(r"^\s*- \[([ xX])\] (\d+)\b(?!\.\d)")  # never 11.1 as task 11 (#297)
 AFTER = re.compile(r"after:\s*(\d+(?:\s*,\s*\d+)*)\s*(?:—|$)")
 STATUS = re.compile(r"^\s*>?\s*(?:\*\*Status:\*\*|\*\*Status\*\*:|Status:)\s*(.*)$", re.I | re.M)
 
@@ -341,10 +341,10 @@ def preconditions(repo, feature):
     tasks, req = _show(repo, f"{base}/tasks.md"), _show(repo, f"{base}/requirements.md")
     if tasks is None or req is None:
         return [f"feature: {base}/ (requirements.md, tasks.md) not found at HEAD"]
-    fails = []
-    m = STATUS.search(req.split("\n## ")[0])
+    fails, m = [], STATUS.search(req.split("\n## ")[0])
     if not m or not m.group(1).replace("**", "").strip().lower().startswith("in progress"):
         fails.append(f"Status: must be In progress (found {m.group(1).strip() if m else 'none'!r})")
+    fails += [f"task {t}: sub-numbered ids are not supported, number tasks 1, 2, 3" for t in re.findall(r"(?m)^\s*- \[[ xX]\] (\d+\.\d[\d.]*)", tasks)]
     for n, ticked, item in task_items(tasks):
         if not ticked and "DECISION" in item:
             fails.append(f"DECISION: task {n} is an unticked decision: {item}")
