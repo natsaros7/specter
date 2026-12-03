@@ -35,10 +35,12 @@ hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empt
   gp=$(cat "$W"/work/*/reports/generator-0.prompt.md 2>/dev/null || true)
 }
 hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3}, "pins": {"orch/*.py": 450}}}' '`a.sh` `orch/x.py`'
-for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/*.py`: pinned at 450 lines' 'lower a count or pin' 'drop its pin' '(except as Hygiene says below)'; do
+for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/*.py`: pinned at 450 lines' 'lower a count or pin' \
+  'drop its pin' '(except as Hygiene says below)'; do
   printf '%s\n' "$gp" | grep -qF -- "$want" || fail "o4: hygiene prompt lacks '$want': $gp"
 done
-printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | sed -n '/^Task:/,$p' | grep -qF "Hygiene at the base" || fail "o4: the Hygiene block belongs with the rules, before Task:"
+printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | sed -n '/^Task:/,$p' | grep -qF "Hygiene at the base" \
+  || fail "o4: the Hygiene block belongs with the rules, before Task:"
 hyg "$S/hy2" '{"hygiene": {"long_lines": {"a.sh": 3}}}' ''
 printf '%s\n' "$gp" | grep -qF "The task declares no Touches" || fail "o4: settings and no Touches wanted the no-Touches line: $gp"
 hyg "$S/hy3" '{}' '`a.sh`'
