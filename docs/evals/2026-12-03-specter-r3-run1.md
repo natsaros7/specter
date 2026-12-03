@@ -41,15 +41,16 @@ Models: generator `claude-sonnet-5-5`; pass-list and reviewer `claude-opus-5-5` 
 | v110 8 | 0.412 | 0.620 | | | |
 | v130 4 | 0.176 | 0.292 | | | |
 
-Opus (pass lists and reviews) cost 2.43 USD, Sonnet (generators) 1.75. Reviews are the largest single item.
+Opus (pass lists and reviews) cost 2.43 USD, Sonnet (generators) 1.75. The largest single dispatch is the v110 8 generator
+(0.620); the four reviews total 1.55.
 
 ## PR readability (both read in full)
 
 - **#2 (spot):** a reader can approve it from Behaviour, Where to look (3 files, +55), Gates, Risk tier and Readiness. It
   opens with an unrelated paragraph (finding 4). The one advisory (no do-nothing row) is correctly left to the maintainer,
   because the spec forbids invented text.
-- **#4 (required):** Behaviour names REQ-V130-02 and the red-first proof, and Where to look lists ready.py (+4 -4) as the
-  hot spot. It has the same opening paragraph (finding 4) and the `done-3.md` advisory (finding 7).
+- **#4 (required):** Behaviour names REQ-V130-02 and the red-first proof. Where to look says "Hot spots: none" and lists
+  ready.py (+4 -4) under Logic. It has the same opening paragraph (finding 4) and the `done-3.md` advisory (finding 7).
 
 ## Platform writes
 
