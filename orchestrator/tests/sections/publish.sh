@@ -233,6 +233,34 @@ why19() {
   printf '# F-1 — Tasks\n\n- [ ] 1 %s — [REQ-F-01]\n' "$3" > "$1/.specs/features/f/tasks.md"
   git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -qm why
 }
+# req19 <dir> <task cites> <row>...: a table-form spec whose design and tasks trace every REQ row (spec_lint halts otherwise), then the PR body in <dir>.body
+req19() {
+  d=$1; cites=$2; shift 2
+  fx "$d" 'test -f edited.txt'
+  { printf '# F-1 Feature\n\nStatus: In progress\n\n## Why\n\nAn unrelated paragraph about the whole feature.\n\n## Requirements\n\n| ID | Requirement | Acceptance |\n|---|---|---|\n'
+    printf '%s\n' "$@"; } > "$d/.specs/features/f/requirements.md"
+  printf '# F-1 Feature — Design\n\n## Approach (%s)\n\nx\n' "$(grep -o '\[REQ-F-[0-9]*\]' "$d/.specs/features/f/requirements.md" | sort -u | tr '\n' ' ')" > "$d/.specs/features/f/design.md"
+  printf '# F-1 — Tasks\n\n- [ ] 1 Publish one OrderCancelled per cancel — %s\n- [ ] 2 other — [REQ-F-01] [REQ-F-02]\n' "$cites" > "$d/.specs/features/f/tasks.md"
+  git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm req
+  mkremote "$d"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$d"; [ -f "$HOME/gh.prs" ] || fail "o19 ${d##*/}: no PR (rc=$rc): $out"
+  body14 "$d.body"
+}
+R1='| [REQ-F-01] | First SHALL hold. | o1 |'; R2='| [REQ-F-02] | Second SHALL hold. | o2 |'
+if c19 i; then  # two cited rows, one cited twice: both quoted, in the task's order, once each
+req19 "$S/i" "[REQ-F-02] [REQ-F-01] [REQ-F-02]" "$R1" "$R2"
+[ "$rc" = 0 ] && [ "$(sed -n 3,4p "$S/i.body" | tr '\n' '|')" = "Second SHALL hold.|First SHALL hold.|" ] && [ "$(grep -c 'Second SHALL' "$S/i.body")" = 1 ] \
+  || fail "o19i: What and why wants both rows in order, once each (rc=$rc): $(cat "$S/i.body")"
+fi
+if c19 j; then  # cited rows whose cells are all empty: the Why is the fallback
+req19 "$S/j" "[REQ-F-01] [REQ-F-02]" '| [REQ-F-01] |  | o1 |' '| [REQ-F-02] |  | o2 |'
+[ "$rc" = 0 ] && grep -qF "An unrelated paragraph" "$S/j.body" \
+  || fail "o19j: empty cited rows want the Why (rc=$rc): $(cat "$S/j.body")"
+fi
+if c19 k; then  # a pipe inside backticks, and an escaped one, stay in the cell
+req19 "$S/k" "[REQ-F-01]" '| [REQ-F-01] | It SHALL accept `a|b` and x\|y whole. | o1 |' "$R2"
+[ "$rc" = 0 ] && grep -qF 'It SHALL accept `a|b` and x\|y whole.' "$S/k.body" \
+  || fail "o19k: a backticked or escaped pipe wants to stay in the cell (rc=$rc): $(cat "$S/k.body")"
+fi
 if c19 a; then  # the body opens with the problem and the task, linked to the spec folder; the title is the task's words and the ids
 fx "$S/a" 'test -f edited.txt'; why19 "$S/a" "A duplicate order event is published twice when the cancel is retried." "Publish one OrderCancelled per cancel"
 mkremote "$S/a"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/a"; body14 "$S/a.body"

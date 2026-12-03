@@ -10,7 +10,7 @@ $esc"
 heads=$(printf '%s\n' "$pr" | grep '^### ' | tr '\n' '|')
 [ "$heads" = "### What and why|### Behaviour|### Where to look|### Gates|### Risk tier|### Review|### Readiness|" ] || fail "o5: pr.md blocks: $heads"
 printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the generator report: $pr"
-printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -q -- "- reviewer: claude-opus-5-5" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
+printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
   && printf '%s\n' "$pr" | grep -q -- "- rules: $(git -C "$S/clean" rev-parse HEAD)" \
   && printf '%s\n' "$pr" | grep -qx -- "- reviewed at: $(git -C "$S/clean" rev-parse orch/f/task-1)" || fail "o5: Review block: $pr"
 printf '%s\n' "$pr" | grep -qF -- "| Severity | Location | Evidence | Trigger | Consequence | Fix |" || fail "o5: verdict table header: $pr"
