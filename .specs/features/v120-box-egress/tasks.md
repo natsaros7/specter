@@ -43,7 +43,7 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
     JSON lines) and every bad `egress_allow` form exits 2 naming it. No Docker, no network.
   - Merged by: controller at the orchestrator bar (gates at head, clean deep-tier review at head, Evidence checked) plus
     a `/claude-security` pass on the diff (O6).
-- [ ] 3 Wire it into the container runtime, failing closed. Trust layer (box isolation) · after: 2 — [REQ-V120-01] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-08]
+- [x] 3 Wire it into the container runtime, failing closed. Trust layer (box isolation) · after: 2 — [REQ-V120-01] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-08]
   First, before any code: the pre-check of design.md "The network's own gateway". It was run by the controller on
   2026-12-02 on engine 29.5.2. The controller or the maintainer reruns it only if the engine changed; a dispatched
   builder never runs docker commands. Its output goes into the PR's Evidence before the builder starts. If it fails,
