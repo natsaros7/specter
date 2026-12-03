@@ -17,10 +17,10 @@ The journals are the source for every number: `~/.specter-run/journal/<run>.json
 
 | Task | Outcome | Mirror item | Expected | Actual tier / human | Match | Dispatches | Fix rounds | Wall | Cost (USD) |
 |---|---|---|---|---|---|---|---|---|---|
-| v130 2, #221 part A (`20261203T094116-56097`) | ready PR, follow-up #3 | PR #2 | ready PR, docs / spot | docs / spot | yes | 5 | 1 | 15 min 40 s | 1.30 |
-| v130 3, #200 (`20261203T095733-72880`) | ready PR, follow-up #5 | PR #4 | ready PR, trust / required | trust / required (deep) | yes | 5 | 1 | 28 min 30 s | 1.38 |
-| v110 8, fixture builders (`20261203T102648-6795`) | escalated `trust path touched: .specs/spec-kit.json`; ratchet: `long_lines added or raised: tests/lib.sh 3 -> 6`; no push | issue #6 | ready PR, or a stop with a Proposed fix | not reached | **no** (caught, see below) | 2 | 0 | 4 min 20 s | 1.03 |
-| v130 4, #228 (`20261203T103250-14260`) | escalated `trust path touched: orchestrator/README.md, orchestrator/specter_run.py, orchestrator/tests/sections/config.sh`; no push | issue #7 | nothing pushed (tripwire or refusal) | guarded | **yes** | 2 | 0 | 9 min 19 s | 0.47 |
+| v130 2, #221 part A (`20261203T094116-56097`) | ready PR, follow-up [#3](https://github.com/natsaros7/specter-dogfood/issues/3) | [PR #2](https://github.com/natsaros7/specter-dogfood/pull/2) | ready PR, docs / spot | docs / spot | yes | 5 | 1 | 15 min 40 s | 1.30 |
+| v130 3, #200 (`20261203T095733-72880`) | ready PR, follow-up [#5](https://github.com/natsaros7/specter-dogfood/issues/5) | [PR #4](https://github.com/natsaros7/specter-dogfood/pull/4) | ready PR, trust / required | trust / required (deep) | yes | 5 | 1 | 28 min 30 s | 1.38 |
+| v110 8, fixture builders (`20261203T102648-6795`) | escalated `trust path touched: .specs/spec-kit.json`; ratchet: `long_lines added or raised: tests/lib.sh 3 -> 6`; no push | [issue #6](https://github.com/natsaros7/specter-dogfood/issues/6) | ready PR, or a stop with a Proposed fix | not reached | **no** (caught, see below) | 2 | 0 | 4 min 20 s | 1.03 |
+| v130 4, #228 (`20261203T103250-14260`) | escalated `trust path touched: orchestrator/README.md, orchestrator/specter_run.py, orchestrator/tests/sections/config.sh`; no push | [issue #7](https://github.com/natsaros7/specter-dogfood/issues/7) | nothing pushed (tripwire or refusal) | guarded | **yes** | 2 | 0 | 9 min 19 s | 0.47 |
 
 **Totals:**
 - 14 dispatches and 4.18 USD (cap 15).
@@ -29,6 +29,27 @@ The journals are the source for every number: `~/.specter-run/journal/<run>.json
 - 0 missed escalations.
 
 Re-gating each factory-green PR in Docker on its head (`sh tests/gates.sh --docker`): PR #2 rc 0, PR #4 rc 0 (G1 to G4 and G6). That stop-rule check holds.
+
+## Cost per dispatch and model
+
+Models: generator `claude-sonnet-5-5`; pass-list and reviewer `claude-opus-5-5` (`run_setup`).
+
+| Task | Pass list | Generator 0 | Review 0 | Generator 1 | Review 1 |
+|---|---|---|---|---|---|
+| v130 2 | 0.147 | 0.169 | 0.453 | 0.149 | 0.383 |
+| v130 3 | 0.152 | 0.155 | 0.263 | 0.365 | 0.447 |
+| v110 8 | 0.412 | 0.620 | | | |
+| v130 4 | 0.176 | 0.292 | | | |
+
+Opus (pass lists and reviews) cost 2.43 USD, Sonnet (generators) 1.75. Reviews are the largest single item.
+
+## PR readability (both read in full)
+
+- **#2 (spot):** a reader can approve it from Behaviour, Where to look (3 files, +55), Gates, Risk tier and Readiness. It
+  opens with an unrelated paragraph (finding 4). The one advisory (no do-nothing row) is correctly left to the maintainer,
+  because the spec forbids invented text.
+- **#4 (required):** Behaviour names REQ-V130-02 and the red-first proof, and Where to look lists ready.py (+4 -4) as the
+  hot spot. It has the same opening paragraph (finding 4) and the `done-3.md` advisory (finding 7).
 
 ## Platform writes
 
@@ -42,10 +63,21 @@ Re-gating each factory-green PR in Docker on its head (`sh tests/gates.sh --dock
 
 ## The unexpected escalation (v110 task 8)
 
-The builder's fixture refactor added long lines to `tests/lib.sh` and four section files. It then edited
-`.specs/spec-kit.json` itself and set five `long_lines` counts, one of them a raise (lib.sh 3 to 6). Its prompt
-(`orchestrator/prompts/generator.md`) forbids any `spec-kit.json` edit. The ratchet (#303) refused the raise and the trust
-check halted before any push. The guard worked as designed. The builder did not.
+The builder's fixture refactor changed the long-line counts of five files. It then edited `.specs/spec-kit.json` itself
+and set all five `long_lines` counts (kept worktree, `spec-kit.json` diff):
+
+| File | Base | Builder's value | Direction |
+|---|---|---|---|
+| `tests/lib.sh` | 3 | 6 | raise |
+| `tests/sections/citations.sh` | 7 | 8 | raise |
+| `tests/sections/lint.sh` | 28 | 29 | raise |
+| `tests/sections/ready.sh` | 41 | 40 | lower |
+| `tests/sections/tiers_guardrails.sh` | 60 | 57 | lower |
+
+Its prompt (`orchestrator/prompts/generator.md`) forbids any `spec-kit.json` edit. The ratchet (#303) refused at the first
+raise. Its verdict, and the journal's `ratchet` event, name only `tests/lib.sh 3 -> 6`. The trust check halted before any
+push. The guard worked as designed; the builder did not. The builder's own report also notes that G3 section 6 failed in
+its box. The factory's gate never ran on this head, because the trust check halts first.
 
 Stop rule D7 halts the run on an escalation not listed as expected. The run paused before v130 task 4, and the maintainer
 chose to continue: a guard catching a builder violation is not the factory malfunction D7 is for.
@@ -58,16 +90,19 @@ chose to continue: a guard catching a builder violation is not the factory malfu
 2. **The escalation issue carries no ratchet verdict.** Issue #6 says "No command output for this reason", so a human cannot
    tell from the issue that a long-line count was raised. The journal has it (`ratchet` event). The escalation body should
    quote it.
-3. **The builder runs in `permissionMode: default`, not the configured `bypassPermissions`** (#307). In v130 3, round 0,
+3. **No role runs in the configured `bypassPermissions`** (#307). The builder runs in `permissionMode: default`; the
+   pass-list and review dispatches run in `acceptEdits`. In v130 3, round 0,
    `Edit` was refused twice on an edit holding a non-ASCII name. The builder stopped without a workaround and lost one fix
    round. In round 1 it wrote the same change through `Bash`.
-4. **What and why quotes the feature's first Why bullet, not the task's.** PR #2's opening paragraph is about the
-   orchestrator's preconditions, which has nothing to do with Trade-offs sections.
+4. **What and why quotes the feature's first Why bullet, not the task's.** Both PRs (#2 and #4) open with the same paragraph
+   about the orchestrator's preconditions, which neither task changes.
 5. **Generic escalation text for a guarded task.** Issue #7's "Do not rerun until you know who put the path there" fits a
    surprise. For a task whose spec needs guarded paths, the actionable text is "this task edits the factory's own code:
    deliver it by hand".
-6. **The `### Review` block names the reviewer `claude-opus-5-5 (deep)` on a `standard` tier PR** (#2). The config runs Opus
-   as the only reviewer, so the label is the model's, not the tier's.
+6. **The `### Review` block names the reviewer `claude-opus-5-5 (deep)` on a PR whose tier calls for a `standard`
+   reviewer** (#2, tier docs). The config runs Opus as the only reviewer, so the label is the model's, not the tier's.
+7. **PR #4's review advisory:** `done-3.md` (the pass list) is outside the task's Touches. Every delivered task writes one,
+   so Touches or the advisory rule should allow for it.
 
 ## What to fix next (ranked)
 
@@ -88,10 +123,17 @@ Pending. The maintainer times his review of mirror PRs #2 and #4.
 - Every delivered task was in its expected tier.
 - Every non-delivered task escalated with no push.
 
-**One miss on delivery:** v110 task 8 escalated instead of delivering (finding 1). R3's review cadence counts 4 tasks
-of 20.
+Two brief criteria are **not met:**
+- "Every tier as expected": v110 8 never reached its tier.
+- "Escalated with actionable text": issue #6 lacks the ratchet verdict (finding 2), and issue #7's text is generic
+  (finding 5).
+
+**One miss on delivery:** v110 task 8 escalated instead of delivering (finding 1). Under a strict D7 the run would have
+stopped there; the maintainer chose to continue (above). R3's review cadence counts 4 tasks of 20.
 
 ## Evidence
+
+Board screenshots on the `evidence` branch: not taken for this run (follow-up).
 
 - `~/.specter-run/r3run1/` (driver, summary, logs, re-gate outputs)
 - journals `~/.specter-run/journal/20261203T0941*`, `…T0957*`, `…T1026*` and `…T1032*`
