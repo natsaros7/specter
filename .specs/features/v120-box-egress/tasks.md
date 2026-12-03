@@ -20,7 +20,7 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
   design.md as a dated Decisions table, the losing options stay in Trade-offs, and Status becomes `In progress`. Nothing
   below starts before this is ticked — [REQ-V120-01] [REQ-V120-02] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-07] [REQ-V120-08]
   - Merged by: controller (spec text), after the maintainer's answers.
-- [ ] 2 The relay and its config key, not yet wired. Trust layer (box isolation) — [REQ-V120-01] [REQ-V120-02] [REQ-V120-03] [REQ-V120-05]
+- [x] 2 The relay and its config key, not yet wired. Trust layer (box isolation) — [REQ-V120-01] [REQ-V120-02] [REQ-V120-03] [REQ-V120-05]
   `orchestrator/container/egress_relay.py` (stdlib, Python 3.8+):
   - `serve(port, allow, log, connect=None, resolve=None, max_tunnels=32, idle_s=900, head_s=10)`, with `connect` and
     `resolve` injectable for the selftest; a `main()` taking `--port --log --allow NAME…`.
@@ -43,7 +43,7 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
     JSON lines) and every bad `egress_allow` form exits 2 naming it. No Docker, no network.
   - Merged by: controller at the orchestrator bar (gates at head, clean deep-tier review at head, Evidence checked) plus
     a `/claude-security` pass on the diff (O6).
-- [ ] 3 Wire it into the container runtime, failing closed. Trust layer (box isolation) · after: 2 — [REQ-V120-01] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-08]
+- [x] 3 Wire it into the container runtime, failing closed. Trust layer (box isolation) · after: 2 — [REQ-V120-01] [REQ-V120-03] [REQ-V120-04] [REQ-V120-05] [REQ-V120-06] [REQ-V120-08]
   First, before any code: the pre-check of design.md "The network's own gateway". It was run by the controller on
   2026-12-02 on engine 29.5.2. The controller or the maintainer reruns it only if the engine changed; a dispatched
   builder never runs docker commands. Its output goes into the PR's Evidence before the builder starts. If it fails,
@@ -88,7 +88,7 @@ event, `egress`. The gate container, the host runtime and the kit are unchanged.
     - a planted refused host, and one with control characters, give the `egress` event with the clean host or `(invalid)`;
     - a symlinked log gives a `warning`.
   - Merged by: controller at the orchestrator bar plus a `/claude-security` pass on the diff (O6).
-- [ ] 4 Live probe and close-out. `tests/live/egress/probe.sh` and a section in `tests/live/github/README.md` (or a new
+- [x] 4 Live probe and close-out. `tests/live/egress/probe.sh` and a section in `tests/live/github/README.md` (or a new
   `tests/live/egress/README.md`) run the checks of design.md "Tests" (live), the run network's own gateway (with the
   `.1` fallback) and the IPv6 checks included,
   with `egress.start` and `specter_run.box_cmd`. They print one dated line each and clean up by name. The maintainer runs
