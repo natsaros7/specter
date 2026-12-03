@@ -298,3 +298,49 @@ goals. The maintainer noticed before the controller did ("are all those forgotte
   9. **The maintainer's features went quiet:** #100 (self-improvement) and #130 untouched since 11-30, #210 never touched. Cause: #76's macro tracks the trust ladder only. Action: #76 shows a vision row per feature with its last activity, and #330's check lists the ones over a week quiet.
   10. **One gate run per head is slow** (o4 about 12 min on the host; full gates about 7 min in Docker). Action: input to the refactor check below; #281 (measure process starts per section).
 - **Refactor check (the maintainer asked: is more refactoring needed?):** for the board to weigh. Signals: 644 long lines and 78 `shortcut:` comments; `spec_lint.py`, `tiers.py` and `install.py` over budget; v110 tasks 8 to 11 open and 15 to 23 deferred; G6 sections that build three-round fixtures for prompt-only asserts (#322 N-6).
+
+### Board pass
+Five lens agents (Sonnet) reviewed the sprint independently ([`sprint-3/`](sprint-3/)). Every lens wrote its own draft before reading the ledger.
+
+| Theme | Lenses | Action |
+|---|---|---|
+| Tests that never run or pass vacuously (#229, #295, #318, #325) | builder, inspector, draft | #334 (case counter and section reachability in G6) |
+| The merge bar, the run config and the worktree state live outside the repo; #76's resume steps contradict themselves (expect 0 / 14 / 27 mismatches); worktrees and pycache outlive landings | maintainer, foreman, draft | #335 (merge bar, landing audit and `resume --check` in the kit) |
+| Refactor: **needed, but narrow**. The churn sits in ready.py, the trust halt, spec_lint and tiers, not everywhere | architect, builder | #336 (ready.py plus one verdict parser, one trust-halt decision point, spec_lint/tiers split) |
+| Classes reviewers keep finding by hand (table-row wrap, fenced Gates, prompt premises, parsers with no grammar), and spec churn (v110: 5 rounds, renumbered twice) | inspector, architect | #337 (each class a check; design template sections; issues after a clean spec review; waves above 12 tasks) |
+| What the ladder claims is unmeasured (wall time, maintainer decision latency, Evidence on 8 of 78 PRs, tier labels) | foreman, maintainer, inspector | #338 |
+| GraphQL limit twice; filing and boarding are two steps | foreman, draft | #339 (with #193) |
+| Rule 5 never moved; builders collided twice | builder, draft | #340 (the maintainer merges playbook rules) |
+| No retro for 3.5 days; retro notes never collected | draft (builder: "structurally impossible: no prompt asks") | #330 (retro gate, retro notes check) |
+| A down Colima read as a code failure | draft | #327 |
+
+What the board found that the draft missed:
+- **No spec-quality item at all** (architect). The v110 spec churn, the verdict-reader chain with no input grammar, and unchecked premises (#322 I-1, #178) are now in #337.
+- **Only 8 of 78 PRs carry `### Evidence`**, although the cycle requires it (inspector). Now in #338.
+- **#76 contradicts its own resume step** (maintainer). "Durable handoff held" is true for the restart and the pause, but the resume steps themselves are inconsistent. Now in #335.
+- **The maintainer-effort criteria rest on a statement or a waiver** (maintainer). Decision waits cost 4.5 h on #309 and #310. Now in #338.
+- **Gates killed without an rc after a restart are their own failure class** (foreman). They are rerun at the head today; this stays a working practice.
+- Correction to the foreman lens: the worktree `.claude/worktrees/agent-acb4…` is the parked board-v2 spec (#219, an open draft PR), not a stale one. `~/.specter-run/__pycache__` was stale and is removed.
+
+Verdict on the board: **keep it.** The missed list held a whole category the draft didn't have (spec quality), plus the Evidence gap and the #76 contradiction.
+
+Maintainer quotes this sprint (on #76, #179 and the new issues):
+- "are all those forgotten somewhere?"
+- "the retros should be in the code as a gate not somewhere written and forgotten"
+- "create issues in the board so you dont forget stuff we say along the way"
+- "i wanna start using the factory as soon as possible"
+- Docker only for our runs: "use only for our runs agents gates etc"
+
+### Working rules changed
+- Rule 13 now reads: **anything the maintainer says (an idea, a wish, a rule) gets an issue on the board, or a comment on the issue that covers it, in the same turn.** Rules that must hold become code or a gate (#330), not only a line here. (Retro 3)
+- Rule 18: Colima (Docker) runs only while our gates, runs, probes or agents need it, and stops right after. #327 makes this code. (Retro 3)
+- Rules 5 and 9 failed twice and move to tools: #340 and #330.
+
+### Carried into sprint 4
+Goal, in the maintainer's order (12-03): **use the factory, and give it a planner and an intake.**
+1. The v140 checkpoint: #325 and task 4 (#314), then the v140 ticks.
+2. The organizer and the intake (#331, #333): a brainstorm with the maintainer on the deep tier, then a spec.
+3. R3 run 2 (#329) alongside step 2, as recommended, pending the maintainer's yes.
+4. The process gates, in parallel and small: #330 (retro gate), #334 (case counter), #335 (merge bar in the kit).
+5. Then slice 3 (#332) and the narrow refactor wave (#336, ready.py first).
+- Open actions to check at retro 4: #330, #334 to #340, #327, the carried #135, #136, #150, #160, and rules 1 to 18.
