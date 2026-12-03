@@ -59,12 +59,15 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
     after the review. (Retro 2 board)
 12. A run brief carries a "known facts" block from the last run: where to run `plan`, the pinned base sha, the known flaky tests,
     the token export, and the acceptance lines the slice can't meet. (Retro 2 board)
-13. A follow-up named in chat ("queued after X") gets an issue in the same turn. (Retro 2 board)
+13. Anything the maintainer says (an idea, a wish, a rule) and any follow-up named in chat gets an issue on the board, or a
+    comment on the issue that covers it, in the same turn. Rules that must hold become code or a gate. (Retro 2 board; Retro 3)
 14. Before sending a fix round, check its premise in the code. (Retro 2 draft)
 15. A UI brief carries a reading budget: one idea per screen and a word cap per section. (Retro 2 draft)
 16. At every landing, list the running agents and check each for a sign of life. A run whose journal has ended needs its
     report within 15 min, or a nudge. (Retro 2; the maintainer: "watch out for agents stalling")
 17. Write the retro draft before dispatching the board, and don't read lens outputs until it's committed. (Retro 2 review)
+18. Colima (Docker) runs only while our gates, runs, probes or agents need it, and stops right after; #327 makes it code.
+    (Retro 3)
 
 ---
 
