@@ -1,4 +1,6 @@
 # Inspector lens
+
+> Facilitator correction (review of #341): "8 of 78 PRs carry `### Evidence`" counts one heading level only. 57 of 78 have an Evidence section (48 use `## Evidence`); 21 have none.
 Evidence below is from `docs/retro/sprint-3/inputs/retro3-inputs.md` (cited as "inputs §n"); PR round and blocker counts there are regex estimates.
 
 ## Went well

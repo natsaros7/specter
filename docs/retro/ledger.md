@@ -276,7 +276,7 @@ goals. The maintainer noticed before the controller did ("are all those forgotte
 
 | Numbers | Value | Source |
 |---|---|---|
-| PRs merged | 78 (#162 to #326), median open-to-merge 22 min | `gh pr list --state merged --search "merged:>=2026-11-30T12:00:00Z"` |
+| PRs merged | 78 (#162 to #324, to 12-03 21:30Z), median open-to-merge 22 min | `gh pr list --state merged --search "merged:>=2026-11-30T12:00:00Z"` |
 | Review rounds | 36 PRs at one round, 17 at two, 16 at three, #205 at five, #296 at six; about 47 blockers across 25 PRs | PR bodies' `### Review` blocks (regex) |
 | Factory runs | R2 runs 1 to 3: 13 tasks in 17 attempts, 11 ready PRs, 0 writes outside the allowed set, 0 missed escalations, 11.53 USD. R3 run 1: 4 tasks, 2 PRs, 2 caught escalations, 4.18 USD | the eval reports; journals re-summed |
 | Retro issues | 8 opened, 7 still open; 0 `learn:` issues from the factory | `gh issue list --label retro` |
@@ -292,8 +292,8 @@ goals. The maintainer noticed before the controller did ("are all those forgotte
 - **Pain, cause, action:**
   1. **No retro for 3.5 days and 78 PRs.** Cause: the cycle lives in prose (this file, memory) and nothing stops work when a sprint ends. Action: #330, a retro gate in the kit (`retro.py --due` fails a push and the merge bar once a sprint is over its limit).
   2. **Retro notes are not collected** (rule 9, from retro 1). 0 of 78 PR bodies carry them, the factory's prompts don't ask, and the controller's own briefs dropped the block on 12-03. Cause: prose rule, repeated across two retros. Action: becomes a check in #330 (prompts and brief templates carry `### Retro notes`).
-  3. **Tests that never run, or pass without testing anything:** #229 (an unlisted section file), #295 (an ICMPv6 line passed vacuously), #318 (new cases sat in a block that never ran), and the builder's tests missed #325's exponential regex. Cause: a red run is shown for some cases, not for every case, and nothing counts the cases that ran. Action: a selftest case counter (each section declares its cases, and the run fails if one did not execute) — new `retro` issue.
-  4. **The board and #76 drift** (track audit 14, then 27 mismatches on 12-03; new issues filed without a board column). Repeated from retros 1 and 2. Cause: `track.py` moves an issue but filing and boarding are two steps. Action: `track.py` files and boards in one step, and the audit runs at every landing as a check, not a habit — new `retro` issue.
+  3. **Tests that never run, pass vacuously, or miss the case:** two never ran or passed vacuously (#295, an ICMPv6 line; #318, cases in a block that never ran), one guard gap (#229, an unlisted section file would never run), and one missed case (the builder's tests missed #325's exponential regex. Cause: a red run is shown for some cases, not for every case, and nothing counts the cases that ran. Action: a selftest case counter (each section declares its cases, and the run fails if one did not execute) — new `retro` issue.
+  4. **The board and #76 drift** (#76 said 14; `track.py --audit` at the #326 landing, 12-03 about 22:00Z, printed 27; new issues filed without a board column). Repeated from retros 1 and 2. Cause: `track.py` moves an issue but filing and boarding are two steps. Action: `track.py` files and boards in one step, and the audit runs at every landing as a check, not a habit — new `retro` issue.
   5. **GitHub's GraphQL limit, twice** (11-30 and 12-03). `track.py` makes about 5 GraphQL calls per issue (`gh label list --limit 1000` each time), and subagents share the budget. Action: cache labels and project fields per run, a batch mode, REST for writes (#193).
   6. **The merge bar lives outside the repo** (`~/.specter-run/merge-at-bar.sh`). Cause: written as a hot fix after #288. Action: move it into the kit next to `provenance.py`, so every repo gets it (lessons become kit tools) — new `retro` issue.
   7. **A down Colima read as a code failure** (G1 "no such file docker.sock", 12-03). Action: #327 (Colima lifecycle in code, its own message and exit code).
@@ -303,15 +303,15 @@ goals. The maintainer noticed before the controller did ("are all those forgotte
 - **Refactor check (the maintainer asked: is more refactoring needed?):** for the board to weigh. Signals: 644 long lines and 78 `shortcut:` comments; `spec_lint.py`, `tiers.py` and `install.py` over budget; v110 tasks 8 to 11 open and 15 to 23 deferred; G6 sections that build three-round fixtures for prompt-only asserts (#322 N-6).
 
 ### Board pass
-Five lens agents (Sonnet) reviewed the sprint independently ([`sprint-3/`](sprint-3/)). Every lens wrote its own draft before reading the ledger.
+Five lens agents (Sonnet) reviewed the sprint independently ([`sprint-3/`](sprint-3/)). Each lens wrote its findings, then compared them with the draft (the foreman read the ledger last; the builder and maintainer lenses cite draft lines).
 
 | Theme | Lenses | Action |
 |---|---|---|
-| Tests that never run or pass vacuously (#229, #295, #318, #325) | builder, inspector, draft | #334 (case counter and section reachability in G6) |
-| The merge bar, the run config and the worktree state live outside the repo; #76's resume steps contradict themselves (expect 0 / 14 / 27 mismatches); worktrees and pycache outlive landings | maintainer, foreman, draft | #335 (merge bar, landing audit and `resume --check` in the kit) |
+| Tests that never run or pass vacuously (#295, #318), a guard gap (#229) and a missed case (#325) | builder, inspector, draft | #334 (case counter and section reachability in G6) |
+| The merge bar, the run config and the worktree state live outside the repo; #76's resume steps contradict themselves (expect 0 / 14 / 27 mismatches); worktrees and pycache outlive landings | maintainer, foreman, inspector, draft | #335 (merge bar, landing audit and `resume --check` in the kit) |
 | Refactor: **needed, but narrow**. The churn sits in ready.py, the trust halt, spec_lint and tiers, not everywhere | architect, builder | #336 (ready.py plus one verdict parser, one trust-halt decision point, spec_lint/tiers split) |
 | Classes reviewers keep finding by hand (table-row wrap, fenced Gates, prompt premises, parsers with no grammar), and spec churn (v110: 5 rounds, renumbered twice) | inspector, architect | #337 (each class a check; design template sections; issues after a clean spec review; waves above 12 tasks) |
-| What the ladder claims is unmeasured (wall time, maintainer decision latency, Evidence on 8 of 78 PRs, tier labels) | foreman, maintainer, inspector | #338 |
+| What the ladder claims is unmeasured (wall time, maintainer decision latency, no Evidence section on 21 of 78 PRs and the heading drifted from `###` to `##`, tier labels) | foreman, maintainer, inspector | #338 |
 | GraphQL limit twice; filing and boarding are two steps | foreman, draft | #339 (with #193) |
 | Rule 5 never moved; builders collided twice | builder, draft | #340 (the maintainer merges playbook rules) |
 | No retro for 3.5 days; retro notes never collected | draft (builder: "structurally impossible: no prompt asks") | #330 (retro gate, retro notes check) |
@@ -319,7 +319,7 @@ Five lens agents (Sonnet) reviewed the sprint independently ([`sprint-3/`](sprin
 
 What the board found that the draft missed:
 - **No spec-quality item at all** (architect). The v110 spec churn, the verdict-reader chain with no input grammar, and unchecked premises (#322 I-1, #178) are now in #337.
-- **Only 8 of 78 PRs carry `### Evidence`**, although the cycle requires it (inspector). Now in #338.
+- **21 of 78 PRs have no Evidence section**, although the cycle requires it (inspector; count corrected in review: the lens and the inputs counted only the `### Evidence` heading, 8, while 48 more use `## Evidence`). The heading drifted after #198. Now in #338.
 - **#76 contradicts its own resume step** (maintainer). "Durable handoff held" is true for the restart and the pause, but the resume steps themselves are inconsistent. Now in #335.
 - **The maintainer-effort criteria rest on a statement or a waiver** (maintainer). Decision waits cost 4.5 h on #309 and #310. Now in #338.
 - **Gates killed without an rc after a restart are their own failure class** (foreman). They are rerun at the head today; this stays a working practice.
@@ -343,7 +343,7 @@ Maintainer quotes this sprint (on #76, #179 and the new issues):
 Goal, in the maintainer's order (12-03): **use the factory, and give it a planner and an intake.**
 1. The v140 checkpoint: #325 and task 4 (#314), then the v140 ticks.
 2. The organizer and the intake (#331, #333): a brainstorm with the maintainer on the deep tier, then a spec.
-3. R3 run 2 (#329) alongside step 2, as recommended, pending the maintainer's yes.
+3. R3 run 2 (#329), serially after step 2 (the maintainer, 12-03: "no serial").
 4. The process gates, in parallel and small: #330 (retro gate), #334 (case counter), #335 (merge bar in the kit).
 5. Then slice 3 (#332) and the narrow refactor wave (#336, ready.py first).
 - Open actions to check at retro 4: #330, #334 to #340, #327, the carried #135, #136, #150, #160, and rules 1 to 18.
