@@ -301,14 +301,14 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
 - [ ] 19 The tick PR per batch (O3; needs O13): when every member is merged or escalated, one PR on
   `orch/<feature>/ticks-<a>-<b>-<c>` (the merged numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c>`), one commit on
   the tip flipping exactly those task lines to `[x]` and nothing else; the parent checks its diff (one file, those
-  characters, no DECISION line) before the push; the body has a `### Gates` block from a gate run on the commit, the
+  characters, no decision task's line) before the push; the body has a `### Gates` block from a gate run on the commit, the
   `### Risk tier` block and a "generated, no review" line, through `pr_text`; it opens as a queued draft like a member
   and the queue step turns it ready (its own head tree is gated, so no extra run); with O13 (a) the next batch waits for
   its merge, and task 17's "the maintainer ticks them" rule goes · after: 17 — [REQ-V090-04] [REQ-V090-05]
   - Touches: `orchestrator/batch.py` (the ticks step), `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
   - Gate (G6, red first, section `batch`): after two merged members and one escalated, the tick PR ticks exactly the two;
-    a rerun finds it and opens no second one; a DECISION line or any other changed line refuses the push; while it is open
-    `batch` forms nothing (exit 0); after the fake merge the next batch forms.
+    a rerun finds it and opens no second one; a decision task's line or any other changed line refuses the push; while
+    it is open `batch` forms nothing (exit 0); after the fake merge the next batch forms.
   - Merged by: controller (orchestrator code).
 - [ ] 20 The fixture for a live batch (needs O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
   and tasks 2 to 4 name `after: 1` with disjoint design.md `### Task N` Touches, two of them a planted R2-style pair (task 2
