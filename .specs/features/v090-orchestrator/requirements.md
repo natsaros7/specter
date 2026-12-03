@@ -118,7 +118,9 @@ the trust layer already requires.
   repository's agent files, `lessons.md`, its own code and its run configuration. A worker diff touching any of them, or
   any path `tiers.py` treats as guarded, SHALL be an escalation, not a PR.
 - It SHALL run `tiers.py --evidence` before each batch. A `breach` or a `demote:` line SHALL pause dispatch for that tier
-  and escalate; the profile edit stays the human's.
+  and escalate; the profile edit stays the human's. The pause for a tier ends when its verdict leaves `breach`, or when a
+  maintainer removes `specter:escalated` from that tier's evidence issue (decision 7) — amended 2026-12-03
+  (maintainer, #296 O14).
 - A change whose `Deploy impact:` is not `none`, a disputed finding, and a red tip SHALL each escalate.
 - Acceptance: the orchestrator's source has no call that approves or merges (a selftest greps for the platform calls);
   a fake worker that edits the autonomy profile ends in an escalation with no push.
