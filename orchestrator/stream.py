@@ -116,6 +116,9 @@ def read_stdout(report):
         tools["bash_dropped"] = nbash - len(bash)
     if truncated:
         tools["truncated"] = True
+    first = events[0] if events else {}  # only the first event counts: a later line forged in the box never does
+    if first.get("type") == "system" and first.get("subtype") == "init" and isinstance(first.get("permissionMode"), str):
+        tools["permissionMode"] = _clip(first["permissionMode"], 40)
     return usage, tools
 
 

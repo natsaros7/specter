@@ -129,9 +129,12 @@ for c in "mode=default --permission-mode acceptEdits:1" "mode=default --permissi
   fx "$S/pm" 'test -f edited.txt'; cfg4 "/bin/sh $F/stream.sh x $cmd" edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/pm"
   n=$(printf '%s\n' "$jr" | grep -c '"event": "warning"' || true)
   [ "$rc" = 0 ] && [ "$n" = "$want" ] || fail "o10: '$cmd' wanted $want warning(s) and exit 0 (rc=$rc, warnings=$n): $out"
-  case $cmd in mode=*) m=${cmd#mode=}; m=${m%% *}; printf '%s\n' "$jr" | grep '"event": "tools"' | grep -qF "\"permissionMode\": \"$m\"" || fail "o10: '$cmd' wanted permissionMode $m in tools: $jr";; esac
-  [ "$want" = 0 ] || printf '%s\n' "$jr" | grep '"event": "warning"' | grep -q 'default.*acceptEdits\|acceptEdits.*default' || fail "o10: '$cmd' warning must name both modes: $jr"
-  rm -rf "$S/pm"
+  case $cmd in mode=*)
+    m=${cmd#mode=}; m=${m%% *}
+    printf '%s\n' "$jr" | grep '"event": "tools"' | grep -qF "\"permissionMode\": \"$m\"" || fail "o10: '$cmd' wanted permissionMode $m: $jr";;
+  esac
+  [ "$want" = 0 ] || printf '%s\n' "$jr" | grep '"event": "warning"' | grep 'default' | grep -q acceptEdits || fail "o10: '$cmd' warning names both modes: $jr"
+  rm -rf "$S/pm" "$S/pm.git"
 done
 rm -rf "$W"
 fi

@@ -168,9 +168,14 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    defence there is that the reviewer treats reports as data and the Foreman parses its verdict. The Foreman's own files (prompts,
    stdout and stderr, gate outputs, `escalation.md`) are in `reports/` and never mounted. The Foreman reads the report with
    `O_NOFOLLOW`, as a regular file of at most 1 MB, and halts when the outbox already exists. The passlist dispatch runs in its outbox.
-5. Runner flags for the box (see the example): planner and generator use `--permission-mode bypassPermissions` plus `Bash`
-   in the allowed tools; the reviewer stays as in host mode. If the org policy refuses bypass, the fallback is
-   `--permission-mode acceptEdits` with `--allowedTools Read Edit Write Glob Grep Bash`. The trial shows which one works.
+5. Runner flags for the box (see the example): planner, generator and reviewer use `--permission-mode acceptEdits`; planner and
+   generator add `Bash` to `--allowedTools Read Edit Write Glob Grep Bash`. The config does not ask for `bypassPermissions`:
+   the box fetches the account's managed settings from `api.anthropic.com`, and where they disable bypass the CLI runs
+   `default` instead (run 1: #307), so the config would claim a mode that never runs. Each dispatch's `init` event reports its
+   mode, which the journal's `tools` event keeps as `permissionMode`; a `warning` event follows when it differs from the cmd's.
+   `sh tests/live/box/permissions.sh` shows what each mode does on an ASCII and a non-ASCII `Edit`. If `acceptEdits` still
+   refuses the non-ASCII edit, the builder's `Bash` route stays the workaround.
+   PROBE RESULT: <filled by the controller after tests/live/box/permissions.sh>
    A host-mode config with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` anywhere in a runner arg
    (`--allowedTools=Bash`, `Read,Bash` too) is refused.
 6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the Foreman is gone. On a timeout,
