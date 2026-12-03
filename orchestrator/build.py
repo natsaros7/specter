@@ -39,7 +39,8 @@ class Build:
             hits.remove(ratchet.CFG)
         self.journal.write("trust_check", files=len(files), guarded=hits)
         if hits:
-            raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)), kind="tripwire")
+            note = f" (ratchet: {self.ratchet_why})" if ratchet.CFG in hits else ""
+            raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)) + note, kind="tripwire")
 
     def ratchet_ok(self):
         """D7: a spec-kit.json edit that only tightens hygiene pins, long_lines or functions is no trust breach; the verdict is journaled."""
@@ -49,6 +50,6 @@ class Build:
 
         def tree(rev):
             return set(self.git("ls-tree", "-r", "--name-only", "-z", rev, errors="replace").split("\0"))
-        why = ratchet.check(show(self.base), show(self.head), tree(self.base), tree(self.head))
-        self.journal.write("ratchet", path=ratchet.CFG, verdict=why)
-        return why == "ok"
+        self.ratchet_why = ratchet.check(show(self.base), show(self.head), tree(self.base), tree(self.head))
+        self.journal.write("ratchet", path=ratchet.CFG, verdict=self.ratchet_why)
+        return self.ratchet_why == "ok"

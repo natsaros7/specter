@@ -101,7 +101,8 @@ fi
 
 if sect o20 "trust: spec-kit.json edits pass only when they tighten pins, long_lines or functions (D7)"; then
 S="$TMP/o20"
-# ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name> [text the halt reason must also hold]
+# ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name>
+#   [text the halt reason must also hold]
 # Base: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) are pinned and in long_lines, mid.py exists unpinned;
 # the worker may create files, edit t, or set t = None.
 ratchet() {

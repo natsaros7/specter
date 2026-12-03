@@ -53,9 +53,9 @@ def check(base_text, head_text, base_files, head_files):
         added = _names(head["hygiene"]) - _names(base["hygiene"])
         if json.dumps(_rest(base)) != json.dumps(_rest(head)):  # order and type count: budget_of takes the first matching glob
             return "an edit outside hygiene." + ", ".join(RATCHETED)
-        for path in sorted(hl):
-            if hl[path] > bl.get(path, -1):  # guard: ORCH_SELFTEST_ONLY=o20
-                return f"long_lines added or raised: {path} {bl.get(path, 'none')} -> {hl[path]}"
+        raised = [f"{path} {bl.get(path, 'none')} -> {hl[path]}" for path in sorted(hl) if hl[path] > bl.get(path, -1)]
+        if raised:  # guard: ORCH_SELFTEST_ONLY=o20
+            return "long_lines added or raised: " + ", ".join(raised)
         # an entry exempts a function from the budget; only removing one tightens
         if added:  # guard: ORCH_SELFTEST_ONLY=o20
             return "functions entry added: " + ", ".join(sorted(added))
