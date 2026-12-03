@@ -34,11 +34,12 @@ hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empt
   cfg4 edit.sh edit.sh passlist.sh; task4 "$1"
   gp=$(cat "$W"/work/*/reports/generator-0.prompt.md 2>/dev/null || true)
 }
-hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3}, "pins": {"orch/*.py": 450}}}' '`a.sh` `orch/x.py`'
-for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/*.py`: pinned at 450 lines' 'lower a count or pin' \
+hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3, "b.sh": 9}, "pins": {"orch/x.py": 450}}}' '`a.sh` `orch/*.py`'
+for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/x.py`: pinned at 450 lines' 'lower a count or pin' \
   'drop its pin' '(except as Hygiene says below)'; do
   printf '%s\n' "$gp" | grep -qF -- "$want" || fail "o4: hygiene prompt lacks '$want': $gp"
 done
+printf '%s\n' "$gp" | grep -qF '`b.sh`' && fail "o4: a key outside Touches must not be listed: $gp"
 printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | sed -n '/^Task:/,$p' | grep -qF "Hygiene at the base" \
   || fail "o4: the Hygiene block belongs with the rules, before Task:"
 hyg "$S/hy2" '{"hygiene": {"long_lines": {"a.sh": 3}}}' ''
@@ -47,6 +48,8 @@ hyg "$S/hy3" '{}' '`a.sh`'
 printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: no hygiene object wanted the no-settings line: $gp"
 hyg "$S/hy4" '' '`a.sh`'
 printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: no settings file wanted the no-settings line, not a halt (rc=$rc): $gp"
+hyg "$S/hy5" '{"hygiene": {"long_lines": ["a.sh"], "pins": 3}}' '`a.sh`'
+printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: non-dict long_lines wanted the no-settings line, not a halt: $gp"
 # a 20 MB gate output with undecodable bytes, and a 300 kB diff of a file that is not UTF-8: no internal error; a fix prompt
 # carries only the last output's tail (its GATE FAILED line and Gates block intact) and the planner's diff cut with a marker
 cat > "$S/bigdiff.sh" <<'SH'
