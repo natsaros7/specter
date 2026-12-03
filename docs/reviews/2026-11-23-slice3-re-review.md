@@ -2,7 +2,7 @@
 
 Deep tier, security first. HEAD = `983d8da` on `feat/0.8.0`. Line numbers are at HEAD.
 First review: `docs/reviews/2026-11-23-slice3-deep-review.md` (at `0176d0f`).
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/r2/`
+Scratch: `<session scratchpad>/r2/`
 (`head/` and `old/` = `git archive` of `983d8da` and `0176d0f`; `fx/` = copies of the round-1 fixtures `probe/b1`…`a4s`
 with the HEAD `kit/scripts` swapped in; `p1.sh`…`p10.sh` = new probes, built with `probe/lib.sh`, repos in `p/`;
 `wt/` = `git worktree add --detach 983d8da` for the gates, removed afterwards). No tracked file was changed; this file is

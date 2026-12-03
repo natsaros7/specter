@@ -3,7 +3,7 @@
 Deep tier, security first (review 3). HEAD = `6f85946` on `feat/0.8.0`. Line numbers are at HEAD.
 Earlier reviews: `docs/reviews/2026-11-23-slice3-deep-review.md` (at `0176d0f`) and
 `docs/reviews/2026-11-23-slice3-re-review.md` (at `983d8da`: blocker N1, advisories A1 to A7).
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/r4/`
+Scratch: `<session scratchpad>/r4/`
 (`head/` = `git archive 6f85946`; `p1.sh`…`p14.sh` = probes built with `../probe/lib.sh`, repos in `p/`; round-2
 probes are the `r2/` scripts with the HEAD kit swapped in; `p11`…`p14` are new; `e2e/` = the end-to-end install;
 `wt/` = `git worktree add --detach 6f85946` for the gates, removed afterwards). No tracked file was changed; this file
