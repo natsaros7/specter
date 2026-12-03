@@ -102,6 +102,7 @@ fi
 if sect o20 "trust: spec-kit.json edits pass only when they tighten pins, long_lines or functions (D7)"; then
 S="$TMP/o20"
 # ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name>
+#   [text the halt reason must also hold]
 # Base: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) are pinned and in long_lines, mid.py exists unpinned;
 # the worker may create files, edit t, or set t = None.
 ratchet() {
@@ -117,12 +118,13 @@ ratchet() {
     ! printf '%s\n' "$esc" | grep -qF "trust path touched" || fail "o20 $1: a ratchet-safe edit halted: $esc"
   else
     [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $3" || fail "o20 $1: wanted a trust halt on $3 (rc=$rc): $esc"
+    [ -z "${4:-}" ] || printf '%s\n' "$esc" | grep -qF "$4" || fail "o20 $1: the halt does not quote '$4': $esc"
   fi
 }
 K=.specs/spec-kit.json
 ratchet lowered   't = t.replace("\"old.py\": 500", "\"old.py\": 450")' pass
 ratchet newfile   'open("new.py", "w").write("x\n" * 5); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"new.py\": 5")' pass
-ratchet raised    't = t.replace("\"old.py\": 500", "\"old.py\": 501")' $K
+ratchet raised    't = t.replace("\"old.py\": 500", "\"old.py\": 501")' $K 'ratchet: pin raised: old.py 500 -> 501'
 ratchet other     't = t.replace("\"b\"", "\"c\"")' $K
 ratchet budorder  't = t.replace("{\"p*.sh\": 300, \"*.sh\": 400}", "{\"*.sh\": 400, \"p*.sh\": 300}")' $K
 ratchet budfloat  't = t.replace("\"*.sh\": 400", "\"*.sh\": 400.0")' $K
@@ -160,5 +162,11 @@ ratchet llneg     't = t.replace("\"old.py\": 3", "\"old.py\": -1")' $K
 ratchet fnnotlst  't = t.replace("[\"m.f\", \"m.g\"]", "{\"m.f\": 1}")' $K
 ratchet fnnotstr  't = t.replace("\"m.g\"", "7")' $K
 ratchet newkey    't = t.replace("\"budgets\"", "\"function_lines\": 90, \"budgets\"")' $K
+# the verdict names every raised long_lines entry, not the first (a direct call: no task run)
+two=$(cd "$O" && python3 -c '
+import ratchet
+c = lambda a, b: "{\"hygiene\": {\"long_lines\": {\"a\": %d, \"b\": %d}}}" % (a, b)
+print(ratchet.check(c(3, 7), c(6, 8), set(), set()))')
+[ "$two" = "long_lines added or raised: a 3 -> 6, b 7 -> 8" ] || fail "o20 verdict must name both raised entries: $two"
 rm -rf "$W"
 fi
