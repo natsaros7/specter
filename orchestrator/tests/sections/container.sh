@@ -140,7 +140,8 @@ done
 unset SPECTER_EGRESS_WAIT_S
 # SIGTERM mid-dispatch: the unwinding kills the box and then the relay
 fx "$S/term" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG" "$LOG.relay"
-(cd "$S/term" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK exec python3 "$O/specter_run.py" --config "$C.4" task f 1 --sandbox "$S/term" >/dev/null 2>&1) &
+(cd "$S/term" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK \
+  exec python3 "$O/specter_run.py" --config "$C.4" task f 1 --sandbox "$S/term" >/dev/null 2>&1) &
 tp=$!; i=0; while ! grep -qx -- '-i' "$LOG" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
 grep -qx -- '-i' "$LOG" || fail "o6: the hanging box never started"
 kill -TERM "$tp"; i=0; while kill -0 "$tp" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done; wait "$tp" 2>/dev/null || true
@@ -160,7 +161,8 @@ import json, sys
 ev = [json.loads(l) for l in sys.stdin]
 eg = [e for e in ev if e["event"] == "egress" and e["dispatch"] == "generator-0"]
 assert len(eg) == 1, ev
-want = [{"host": "evil.test", "reason": "not allowed"}, {"host": "(invalid)", "reason": "invalid host"}, {"host": "api.anthropic.com", "reason": "connect failed"}]
+want = [{"host": "evil.test", "reason": "not allowed"}, {"host": "(invalid)", "reason": "invalid host"},
+        {"host": "api.anthropic.com", "reason": "connect failed"}]
 assert eg[0]["allowed"] == 1 and eg[0]["refused"] == want, eg[0]
 ' || fail "o6: a failed dispatch must journal the egress event with the clean host or (invalid)"
 ! printf '%s\n' "$jr" | grep -qF 'b.test' || fail "o6: a host with a control character reached the journal"
@@ -199,7 +201,8 @@ import specter_run as s
 s._term_to_exit()
 d = Path(sys.argv[1])
 (d / "driver.pid").write_text(str(os.getpid()))
-box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1", "network": "specter-o6-net", "proxy": "specter-o6-egress"}
+box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1",
+       "network": "specter-o6-net", "proxy": "specter-o6-egress"}
 r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", int(sys.argv[2]), s.Journal("o6", d / "state"), grace_s=0.5, box=box)
 assert r["timed_out"], r
 ' "$S" "$1")
