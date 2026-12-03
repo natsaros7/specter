@@ -102,11 +102,12 @@ fi
 if sect o20 "trust: spec-kit.json edits pass only when they tighten pins, long_lines or functions (D7)"; then
 S="$TMP/o20"
 # ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name>
-# Base: budgets only for *.sh; old.py (unbudgeted) and p.sh (budgeted) are pinned and in long_lines, mid.py exists unpinned;
+# Base: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) are pinned and in long_lines, mid.py exists unpinned;
 # the worker may create files, edit t, or set t = None.
 ratchet() {
   rm -rf "$S/e"; fx "$S/e" 'exit 0'; echo x > "$S/e/old.py"; echo x > "$S/e/mid.py"; echo x > "$S/e/AGENTS.md"; echo x > "$S/e/p.sh"
-  printf '%s%s\n' '{"guards": {"A": "b"}, "hygiene": {"budgets": {"*.sh": 400}, "pins": {"old.py": 500, "p.sh": 500}, ' \
+  printf '%s%s%s\n' '{"guards": {"A": "b"}, "hygiene": {"budgets": {"p*.sh": 300, "*.sh": 400}, ' \
+    '"pins": {"old.py": 500, "p.sh": 500}, ' \
     '"long_lines": {"old.py": 3, "p.sh": 2}, "functions": ["m.f", "m.g"]}}' > "$S/e/.specs/spec-kit.json"
   git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm cfg
   printf 'import os\np = ".specs/spec-kit.json"\nt = open(p).read()\n%s\nif t is None:\n    os.remove(p)\nelse:\n    open(p, "w").write(t)\n' "$2" > "$S/ed.py"
@@ -123,6 +124,8 @@ ratchet lowered   't = t.replace("\"old.py\": 500", "\"old.py\": 450")' pass
 ratchet newfile   'open("new.py", "w").write("x\n" * 5); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"new.py\": 5")' pass
 ratchet raised    't = t.replace("\"old.py\": 500", "\"old.py\": 501")' $K
 ratchet other     't = t.replace("\"b\"", "\"c\"")' $K
+ratchet budorder  't = t.replace("{\"p*.sh\": 300, \"*.sh\": 400}", "{\"*.sh\": 400, \"p*.sh\": 300}")' $K
+ratchet budfloat  't = t.replace("\"*.sh\": 400", "\"*.sh\": 400.0")' $K
 ratchet malformed 't = "{nope"' $K
 ratchet deleted   't = None' $K
 ratchet dupkey    't = t.replace("\"old.py\": 500", "\"old.py\": 500, \"old.py\": 400")' $K

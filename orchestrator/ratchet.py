@@ -51,7 +51,7 @@ def check(base_text, head_text, base_files, head_files):
         bp, hp = _ints(base["hygiene"], "pins"), _ints(head["hygiene"], "pins")
         bl, hl = _ints(base["hygiene"], "long_lines"), _ints(head["hygiene"], "long_lines")
         added = _names(head["hygiene"]) - _names(base["hygiene"])
-        if _rest(base) != _rest(head):
+        if json.dumps(_rest(base)) != json.dumps(_rest(head)):  # order and type count: budget_of takes the first matching glob
             return "an edit outside hygiene." + ", ".join(RATCHETED)
         for path in sorted(hl):
             if hl[path] > bl.get(path, -1):  # guard: ORCH_SELFTEST_ONLY=o20
