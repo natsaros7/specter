@@ -804,8 +804,9 @@ commit, on the tip, flips `[ ]` to `[x]` on exactly those task lines of the feat
 the `▶ Resume here` block stays human-written and the plan comment carries the live state. Before the push the parent
 checks its own diff: one file, only those checkbox characters, no DECISION task ticked (a DECISION task never has an
 `orch/` PR, so it is never in the merged set). The body carries a `### Gates` block from a gate run on the tick commit and
-the `### Risk tier` block; it has no review, so `ready.py` is not run and the body says the change is generated. The
-maintainer merges it. With O13 (a) the next batch forms only after that merge, so the ready set at the tip is right by
+the `### Risk tier` block; it has no review, so `ready.py` is not run and the body says the change is generated. It
+opens as a queued draft, like a member, and the queue step turns it ready with no extra gate run (its own head tree is
+gated). The maintainer merges it. With O13 (a) the next batch forms only after that merge, so the ready set at the tip is right by
 construction and `ready_tasks` does not change.
 
 **Resume.** The batch record is a journal at `~/.specter-run/batch/<owner>-<name>/<batch-id>.jsonl` (the feature is in
