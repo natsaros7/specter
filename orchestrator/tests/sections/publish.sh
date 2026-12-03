@@ -237,10 +237,13 @@ why19() {
 req19() {
   d=$1; cites=$2; shift 2
   fx "$d" 'test -f edited.txt'
-  { printf '# F-1 Feature\n\nStatus: In progress\n\n## Why\n\nAn unrelated paragraph about the whole feature.\n\n## Requirements\n\n| ID | Requirement | Acceptance |\n|---|---|---|\n'
+  { printf '# F-1 Feature\n\nStatus: In progress\n\n## Why\n\nAn unrelated paragraph about the whole feature.\n\n## Requirements\n\n'
+    printf '| ID | Requirement | Acceptance |\n|---|---|---|\n'
     printf '%s\n' "$@"; } > "$d/.specs/features/f/requirements.md"
-  printf '# F-1 Feature — Design\n\n## Approach (%s)\n\nx\n' "$(grep -o '\[REQ-F-[0-9]*\]' "$d/.specs/features/f/requirements.md" | sort -u | tr '\n' ' ')" > "$d/.specs/features/f/design.md"
-  printf '# F-1 — Tasks\n\n- [ ] 1 Publish one OrderCancelled per cancel — %s\n- [ ] 2 other — [REQ-F-01] [REQ-F-02]\n' "$cites" > "$d/.specs/features/f/tasks.md"
+  rids=$(grep -o '\[REQ-F-[0-9]*\]' "$d/.specs/features/f/requirements.md" | sort -u | tr '\n' ' ')
+  printf '# F-1 Feature — Design\n\n## Approach (%s)\n\nx\n' "$rids" > "$d/.specs/features/f/design.md"
+  printf '# F-1 — Tasks\n\n- [ ] 1 Publish one OrderCancelled per cancel — %s\n' "$cites" > "$d/.specs/features/f/tasks.md"
+  printf -- '- [ ] 2 other — [REQ-F-01] [REQ-F-02]\n' >> "$d/.specs/features/f/tasks.md"
   git -C "$d" add -A; git -C "$d" -c user.name=t -c user.email=t@t commit -qm req
   mkremote "$d"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$d"; [ -f "$HOME/gh.prs" ] || fail "o19 ${d##*/}: no PR (rc=$rc): $out"
   body14 "$d.body"
