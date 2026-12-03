@@ -118,6 +118,8 @@ out=$(vb '- [REQ-F-01] ./docs/a.png: x' | rd) && echo "$out" | grep -q "./docs/a
 for t in docs docs/ .; do nr "directory target $t" "$(vb "- [REQ-F-01] $t: x")" "not a file"; done
 js=$(vb '- [REQ-F-01] docs/a.png: s' | rd --json) && printf '%s' "$js" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["verification"]=={"lines":[{"req":"REQ-F-01","target":"docs/a.png","status":"ok"}],"problems":[]}, d' || fail "11d: --json verification shape: $js"
 js=$(blk "$OK" "$RH" "ready (2 passed)" | rd --json) && printf '%s' "$js" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["verdict"]=="ready" and d["verification"]["lines"]==[], d' || fail "11d: no block is ready: $js"
+echo g > "$R/docs/αβγ-é.png"; gitq -C "$R" add -A; gitq -C "$R" commit -m greek; GH=$(git -C "$R" rev-parse --short HEAD)
+GN="docs/αβγ-é.png"; RH=$GH; out=$(vb "- [REQ-F-01] $GN: x" | rd) && echo "$out" | grep -q "$GN: ok" || fail "11d: non-ASCII path: $out"
 
 fi; if sect 11e "ready.py: head gate commands, staged base and stale block, blocker forms, tiers, ids, hidden blocks, no __pycache__"; then
 rv() { blk "$OK" "$RH" "ready (1 passed)" | sed '/^### Review/,$d'; RV "$1"; }
@@ -145,6 +147,8 @@ G2='- G2 Tests: pass (b)\n'
 snr "clean-HEAD block with staged files" "$(sg "$W" "$G2" 2)" "staged"
 out=$(sg "$W+dirty" "$G2" 2 | sr) || fail "11e: staged +dirty block should be ready: $out"
 snr "directory target in the index" "$(sg "$W+dirty" "$G2" 2; printf '\n### Verification\n- [REQ-F-01] docs: x\n')" "not a file"
+GN="docs/αβγ-é.png"; mkdir -p "$S2/docs"; echo g > "$S2/$GN"; gitq -C "$S2" add -A
+out=$({ sg "$W+dirty" "$G2" 2; printf '\n### Verification\n- [REQ-F-01] %s: x\n' "$GN"; } | sr) && echo "$out" | grep -q "$GN: ok" || fail "11e: staged: $out"
 printf '| # | Gate | Command |\n|---|---|---|\n| G1 | Lint | `echo a` |\n' > "$S2/.specs/steering/spec-rules.md"; gitq -C "$S2" add -A; gitq -C "$S2" commit -m drop-g2; W=$(git -C "$S2" rev-parse --short HEAD)
 snr "worker-committed gate removal, block lists both" "$(sg "$W+dirty" "$G2" 2)" "Gates table changed in this change"
 snr "worker-committed gate removal, block lists one" "$(sg "$W+dirty" "" 1)" "G2 Tests"

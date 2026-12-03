@@ -257,10 +257,10 @@ def check_verification(text, root, head, ranged, req_pattern):
     if len(blocks) > 1:
         v["problems"].append("needs at most one ### Verification block, found " + str(len(blocks)))
     ref = head + ":" if ranged else ":"
-    listing = ["ls-tree", "-r", "--name-only", head] if ranged else ["ls-files"]
+    listing = ["ls-tree", "-r", "--name-only", "-z", head] if ranged else ["ls-files", "-z"]
     defined_re = re.compile(r"\[(" + req_pattern + r")\]")
     defined = set()
-    for f in (tiers.git(root, *listing) or "").splitlines():
+    for f in tiers.gitz(root, *listing) or []:
         if re.fullmatch(r"(?:.*/)?(?:features|domains)/[^/]+/requirements\.md", f):
             defined.update(defined_re.findall(tiers.git(root, "show", ref + f) or ""))
     for line in blocks[0] if len(blocks) == 1 else []:
@@ -275,8 +275,8 @@ def check_verification(text, root, head, ranged, req_pattern):
             status = "path outside the repository"
         else:
             path = posixpath.normpath(target)
-            out = tiers.git(root, "--literal-pathspecs", "ls-tree" if ranged else "ls-files", *(["-s"] if not ranged else []), *([head] if ranged else []), "--", path) or ""
-            ent = [x.split() for x in out.splitlines() if x.partition("\t")[2] == path]  # a directory lists its children, not itself
+            out = tiers.gitz(root, "--literal-pathspecs", "ls-tree" if ranged else "ls-files", "-z", *(["-s"] if not ranged else []), *([head] if ranged else []), "--", path) or []
+            ent = [x.split() for x in out if x.partition("\t")[2] == path]  # a directory lists its children, not itself
             status = "ok" if ent and ent[0][0] in ("100644", "100755") else "symlink or not a file" if ent or out or path == "." else "missing at the head"
         v["lines"].append({"req": req, "target": target, "status": status})
         if req not in defined:
