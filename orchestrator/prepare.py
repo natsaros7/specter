@@ -80,7 +80,7 @@ class Prepare:
         self.check_remote()
         self.base = _git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
         for d in (self.reports, self.outbox, self.inputs, self.gatesdir):
-            d.mkdir(parents=True)
+            d.mkdir(parents=True, exist_ok=d == self.reports)  # egress.start made reports/egress already; the other three still fail on a reused run id
         for wt in (self.base_wt, self.task_wt):
             r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
             adm = _git(wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""

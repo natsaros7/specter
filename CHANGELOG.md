@@ -8,7 +8,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
 
 ### Added, orchestrator
-- `orchestrator/container/egress_relay.py` and the `egress_allow` config key (v120 task 2, #131): the CONNECT-only egress allowlist relay and its validator `egress.allow`, tested in process (G6 `egress`, o1). Not wired into the box yet.
+- Egress allowlist wired in (v120 task 3, #131): every container-runtime task runs its boxes on a per-run `--internal` network with no gateway address and IPv6 off, reaching out only through the relay (`HTTPS_PROXY`); the relay is checked before each dispatch, its refusals journaled as `egress` events after each, and removed at the end. A relay that does not start or dies halts `infra`. The open default bridge is gone. The relay caps its deny log at 1000 lines.
+- `orchestrator/container/egress_relay.py` and the `egress_allow` config key (v120 task 2, #131): the CONNECT-only egress allowlist relay and its validator `egress.allow`, tested in process (G6 `egress`, o1).
 - Box image `specter-box:0.2` (#226): base `eclipse-temurin:21.0.13_9-jdk-noble` (Ubuntu 24.04, python 3.12, git 2.43) replaces the Ubuntu 22.04 base whose python 3.10 could not parse `board_view.py`; `PYTHONDONTWRITEBYTECODE=1` baked in. Rebuild the image and re-seed `specter-box-m2`.
 - `tests/live/dogfood/sandbox.sh` (#225): a clone of specter with the kit installed as `.specs/kit`, native Gates rows and G1 pins, so the factory can run on specter itself; selftest section 36.
 - Ratchet-aware trust check (#223, D7): an edit to `.specs/spec-kit.json` that only lowers a `hygiene.pins` entry, drops one for a deleted or budgeted file (hygiene fails it if still over budget) or pins a new file under no budget (new = in the head git tree, not the base's) no longer halts as `trust path touched`; raises and every other edit still do (`orchestrator/ratchet.py`).

@@ -78,13 +78,39 @@ snap() { git -C "$1" for-each-ref | grep -v "refs/heads/orch/" || true; git -c c
 # Fake docker (o6, o7): records one record per call (a "--- <subcommand>" line, then one argv per line) in $FAKE_DOCKER_LOG,
 # default $LOG (the gates' docker client gets no test env); `run` executes what follows the image locally.
 # FAKE_DOCKER_HANG: the run hangs. FAKE_DOCKER_LIVE: `container inspect` says the box still runs. FAKE_DOCKER_KILLFAIL: `kill` fails.
+# The relay (v120): `run -d` writes the ready line to its --log path and notes it in $FAKE_DOCKER_LOG.relay (gone after a kill of
+# it); switch files: .egress-fail (run -d fails), .egress-noready (no ready line), .egress-down (inspect says it stopped),
+# .egress-refused (each box run plants refused lines in the relay log), .egress-link (each box run turns that log into a symlink).
 FB="$TMP/fakebin"; LOG="$TMP/docker.log"; mkdir -p "$FB"
 { echo '#!/bin/sh'; echo "FAKE_DOCKER_LOG=\${FAKE_DOCKER_LOG:-$LOG}"; cat <<'SH'; } > "$FB/docker"
 { echo "--- $1"; printf '%s\n' "$@"; } >> "$FAKE_DOCKER_LOG"  # printf: dash's echo expands backslashes in an arg
 case $1 in
-  kill) [ -z "${FAKE_DOCKER_KILLFAIL:-}" ] || { echo "Error: cannot kill" >&2; exit 1; }; exit 0;;
-  container) [ -z "${FAKE_DOCKER_LIVE:-}" ] || { echo true; exit 0; }; echo "Error: No such container" >&2; exit 1;;
-  run) ;;
+  kill) [ -z "${FAKE_DOCKER_KILLFAIL:-}" ] || { echo "Error: cannot kill" >&2; exit 1; }
+    case $2 in *-egress) rm -f "$FAKE_DOCKER_LOG.relay";; esac; exit 0;;
+  container) [ -z "${FAKE_DOCKER_LIVE:-}" ] || { echo true; exit 0; }
+    for n; do :; done
+    case $n in *-egress)
+      [ ! -e "$FAKE_DOCKER_LOG.egress-down" ] || { echo false; exit 0; }
+      [ ! -e "$FAKE_DOCKER_LOG.relay" ] || { echo true; exit 0; };;
+    esac
+    echo "Error: No such container" >&2; exit 1;;
+  network) exit 0;;
+  run) case $2 in -d)
+      [ ! -e "$FAKE_DOCKER_LOG.egress-fail" ] || { echo "Error: cannot start the relay" >&2; exit 125; }
+      for a; do [ "${p:-}" != --log ] || elog=$a; p=$a; done
+      printf '%s\n' "$elog" > "$FAKE_DOCKER_LOG.relay"
+      [ -e "$FAKE_DOCKER_LOG.egress-noready" ] || printf '{"ts": "t", "verdict": "ready", "host": "", "port": "3128", "reason": "ready"}\n' >> "$elog"
+      exit 0;;
+    esac
+    case " $* " in *" -e CLAUDE_CODE_OAUTH_TOKEN "*) [ -s "$FAKE_DOCKER_LOG.relay" ] && elog=$(cat "$FAKE_DOCKER_LOG.relay") || elog=
+      if [ -n "$elog" ] && [ -e "$FAKE_DOCKER_LOG.egress-refused" ]; then
+        printf '%s\n' '{"ts": "t", "verdict": "deny", "host": "evil.test", "port": "443", "reason": "not allowed"}' \
+          '{"ts": "t", "verdict": "deny", "host": "a\u001bb.test", "port": "443", "reason": "invalid host"}' \
+          '{"ts": "t", "verdict": "error", "host": "api.anthropic.com", "port": "443", "reason": "connect failed"}' \
+          '{"ts": "t", "verdict": "allow", "host": "api.anthropic.com", "port": "443", "reason": "ok"}' >> "$elog"
+      fi
+      if [ -n "$elog" ] && [ -e "$FAKE_DOCKER_LOG.egress-link" ]; then rm -f "$elog"; ln -s /dev/null "$elog"; fi;;
+    esac;;
   *) exit 0;;
 esac
 while [ $# -gt 0 ] && [ "$1" != "specter-box:0.2" ]; do shift; done
@@ -104,7 +130,7 @@ cfg6() {
 import json, sys
 c = json.load(open(sys.argv[1]))
 c["runtime"], c["container_allowed"] = "container", "2026-11-29 test"
-for r in c["runners"].values(): r["env_pass"] = ["FAKE_DOCKER_LOG", "FAKE_DOCKER_LIVE", "FAKE_DOCKER_KILLFAIL"]
+for r in c["runners"].values(): r["env_pass"] = ["FAKE_DOCKER_LOG", "FAKE_DOCKER_LIVE", "FAKE_DOCKER_KILLFAIL", "FAKE_DOCKER_HANG"]
 json.dump(c, open(sys.argv[1], "w"))
 PY
 }

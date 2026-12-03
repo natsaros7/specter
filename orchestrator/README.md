@@ -156,7 +156,9 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
    `box_cpus` (default `2`), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
-   --network bridge --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN <mounts> -w <cwd>
+   --network specter-<run>-net --sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1
+   --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -e PYTHONDONTWRITEBYTECODE=1
+   -e HTTPS_PROXY=http://specter-<run>-egress:3128 -e HTTP_PROXY=.. -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 <mounts> -w <cwd>
    -v specter-box-m2:/home/agent/.m2 <image> timeout -k 10 <timeout_s+30> <cmd>`. `env_pass` reaches only the docker client,
    never the box (the token goes in by name).
    Mounts, each at the same absolute path, nothing else from the host: `base/` read-only; the `task/` worktree read-write for
@@ -195,18 +197,32 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
 
 Isolated: the host filesystem (only the mounts above), the
 operator's HOME, config and keychain, the docker socket, the gates' Maven cache, Linux capabilities, memory and CPU. Not
-isolated: the network is the open default bridge for the trial, so the agent can reach the internet and the Mac's loopback
-services (through the VM's host gateway), and the token lives in its environment. shortcut: open egress, upgrade to an allowlist proxy before any repo beyond the sandbox.
+isolated: egress to the `egress_allow` names on port 443, through the relay below (so the agent can still send what it reads
+to those hosts), and the token lives in its environment.
 Also not isolated: `specter-box-m2` is shared and writable across runs, so one run can poison the box cache of later runs
 (boxes only, never the gates). shortcut: shared box cache, re-seed it per run when that matters. The sandbox repo is not mounted,
 so `git` inside the box finds no repository; agents are told not to use it anyway.
 
-### Egress relay (v120, not wired yet)
+### Egress relay (v120)
 
-`container/egress_relay.py` is the CONNECT-only allowlist relay that will replace the open bridge: it tunnels `CONNECT <name>:443`
+`container/egress_relay.py` is the CONNECT-only allowlist relay, the box's only way out: it tunnels `CONNECT <name>:443`
 byte for byte for the names in the config key `egress_allow` (default `["api.anthropic.com"]`, 1 to 10 lowercase DNS names, validated by
 `egress.allow`; exit 2 otherwise) and refuses the rest, only ever to global addresses, and logs one JSON line per decision.
-Nothing starts it yet and the box still uses the bridge above; v120 task 3 wires it in. G6 section `egress` runs it in process.
+After 1000 deny lines it writes one `log capped` line and logs no more denies. G6 section `egress` runs it in process.
+
+Every container-runtime task, before any platform write (`egress.start`): `docker network create --internal -o
+com.docker.network.bridge.inhibit_ipv4=true --label specter-run=<run> specter-<run>-net` (no route out and no gateway address
+on it, so a box cannot reach the VM or the Mac), then the relay `specter-<run>-egress` on it from `box_image`, running the
+Foreman's own copy of the relay mounted read-only (`--read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m
+--cpus 0.5 --pids-limit 128 --sysctl net.ipv4.ip_forward=0`), then `docker network connect bridge` for the relay alone. The
+task waits up to `SPECTER_EGRESS_WAIT_S` (10 s) for the relay's `ready` line. Any failure removes what was made and halts
+`infra` (`egress proxy did not start`). Before every dispatch the Foreman checks that the relay runs (else `egress proxy down`,
+no dispatch spent). After every dispatch, failed ones too, it reads the relay's new log lines (`reports/egress/egress.jsonl`,
+`O_NOFOLLOW`, at most 1 MB per read) into one `egress` journal event: the allowed count and at most 20 refused host and reason
+pairs, a host or reason that fails the relay's own rule shown as `(invalid)`. At the end it kills the relay, confirms it gone
+and removes the network; a failure there is a journal `warning` with the commands to run by hand. To list leftovers after a
+SIGKILLed Foreman: `docker ps -a --filter label=specter-run` and `docker network ls --filter label=specter-run`; remove one run's
+by its id, never by pattern: `docker rm -f specter-<run>-egress; docker network rm specter-<run>-net`.
 
 ## Platform mode (slice 2, task 5)
 

@@ -22,12 +22,14 @@ fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
 task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"
-python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$F" <<'PY' || fail "o6: docker prefix"
+python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$F" "$O" <<'PY' || fail "o6: docker prefix"
 import re, sys
-log, tok, user, fakes = sys.argv[1:]
+log, tok, user, fakes, orch = sys.argv[1:]
 text = open(log).read()
 recs = [r.split("\n")[:-1] for r in text.split("--- ")[1:]]
 runs = [r[1:] for r in recs if r[0] == "run"]
+relays = [a for a in runs if a[1] == "-d"]  # the egress relay's `run -d`, and the `network` records, are not boxes
+runs = [a for a in runs if a[1] != "-d"]
 gates = [a for a in runs if re.fullmatch(r"specter-[\w.-]+-gates-\d+", a[a.index("--name") + 1])]
 runs = [a for a in runs if a not in gates]
 assert len(runs) == 3, f"want 3 dispatches (passlist, generator, reviewer), got {len(runs)}"
@@ -52,14 +54,37 @@ for a in runs:
         "generator-0": ([ro(base), rw(task), rw(outbox)], task, gen),
         "review-0": ([ro(base), ro(review), ro(inputs), rw(outbox)], review, rv),
     }[leaf]
+    rid, relay = m.group(1), f"specter-{m.group(1)}-egress"
+    proxy = f"http://{relay}:3128"
     expected = ["run", "--rm", "-i", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
-                "--network", "bridge", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN",
-                "-e", "PYTHONDONTWRITEBYTECODE=1"]
+                "--network", f"specter-{rid}-net", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1", "--sysctl", "net.ipv6.conf.default.disable_ipv6=1",
+                "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN",
+                "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}",
+                "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"]
     for mnt in want_mounts: expected += ["-v", mnt]
     expected += ["-w", cwd, "-v", "specter-box-m2:/home/agent/.m2", "specter-box:0.2", "timeout", "-k", "10", "2730", *cmd]
     assert a == expected, f"prefix differs for {leaf}:\n got {a}\nwant {expected}"
+    assert "bridge" not in a, "a box is never on the default bridge"
     seen[leaf] = name
 assert len(set(seen.values())) == 3 and len(seen) == 3, seen
+# the relay and its network: an offline run (no --plan) is fenced like a platform run. Order: network create, relay, connect bridge, the boxes
+net, relay_file, eg = f"specter-{rid}-net", f"{orch}/container/egress_relay.py", f"{work}/reports/egress"
+assert len(relays) == 1, relays
+want = ["run", "-d", "--rm", "--init", "--name", relay, "--label", f"specter-run={rid}", "--network", net, "--user", user, "--read-only",
+        "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "128m", "--cpus", "0.5", "--pids-limit", "128",
+        "--sysctl", "net.ipv4.ip_forward=0", "-v", f"{relay_file}:{relay_file}:ro", "-v", f"{eg}:{eg}", "specter-box:0.2",
+        "python3", "-I", relay_file, "--log", f"{eg}/egress.jsonl", "--allow", "api.anthropic.com"]
+assert relays[0] == want, f"relay argv differs:\n got {relays[0]}\nwant {want}"
+seq = [[r[0]] + r[2:] for r in recs]
+def at(rec):
+    assert rec in seq, (rec, seq)
+    return seq.index(rec)
+create = ["network", "create", "--internal", "-o", "com.docker.network.bridge.inhibit_ipv4=true", "--label", f"specter-run={rid}", net]
+first_box = next(i for i, r in enumerate(recs) if r[0] == "run" and r[2] == "--rm")
+assert at(create) < next(i for i, r in enumerate(recs) if r[2:3] == ["-d"]) < at(["network", "connect", "bridge", relay]) < first_box, seq
+kills = [r[1:] for r in recs if r[0] == "kill"]
+assert ["kill", relay] in kills and at(["network", "rm", net]) > max(i for i, r in enumerate(recs) if r[0] == "run"), (kills, seq)
+assert sum(r[0] == "network" for r in recs) == 3, "one network create, connect and rm"
 # the gate container: no network, the export of the head its only writable mount, gates.py and the table from base read-only
 g = gates[0]
 name = g[g.index("--name") + 1]
@@ -78,6 +103,80 @@ kills = [r[1:] for r in recs if r[0] == "kill"]
 assert ["kill", name] in kills, f"the gate container must be killed by name and confirmed gone: {kills}"
 PY
 ! printf '%s\n' "$jr" | grep -qF "$TOK" || fail "o6: token value in the journal"
+# box_cmd has no default for the run network or the proxy: a box dict built without the relay is a KeyError, never an open network
+(cd "$O" && python3 - <<'PY') || fail "o6: box_cmd must raise KeyError without network or proxy"
+import sys
+sys.dont_write_bytecode = True
+import specter_run as s
+b = {"image": "i", "memory": "1g", "cpus": 1, "mounts": [], "name": "n", "network": "net", "proxy": "px"}
+cmd = s.box_cmd(b, ["x"], "/w", 1)
+assert cmd[cmd.index("--network") + 1] == "net" and "HTTPS_PROXY=http://px:3128" in cmd and "bridge" not in cmd, cmd
+for k in ("network", "proxy"):
+    try:
+        s.box_cmd({a: v for a, v in b.items() if a != k}, ["x"], "/w", 1)
+    except KeyError:
+        continue
+    raise AssertionError(f"a box dict without {k} must raise KeyError")
+PY
+# the relay fails closed: it never starts, is never ready, or is gone before the first dispatch. Each halts infra with no dispatch, the
+# relay killed and its network removed
+relaygone() { python3 - "$LOG" <<'PY'
+import sys
+recs = [r.split("\n")[:-1] for r in open(sys.argv[1]).read().split("--- ")[1:]]
+assert not [r for r in recs if r[0] == "run" and r[2:4] == ["--rm", "-i"]], "a box ran"
+assert any(r[0] == "kill" and r[2].endswith("-egress") for r in recs), "the relay was not killed"
+assert any(r[0] == "network" and r[2] == "rm" for r in recs), "the network was not removed"
+PY
+}
+export SPECTER_EGRESS_WAIT_S=0.5
+for sw in fail noready down; do
+  fx "$S/eg-$sw" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-$sw"
+  task6 "$S/eg-$sw"; rm -f "$LOG.egress-$sw"
+  want="egress proxy did not start"; [ "$sw" != down ] || want="egress proxy down"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "$want" && ! printf '%s\n' "$jr" | grep -q '"event": "dispatch"' \
+    || fail "o6: egress-$sw wanted an infra halt '$want' and no dispatch (rc=$rc): $esc"
+  relaygone || fail "o6: egress-$sw: relay killed and network removed"
+done
+unset SPECTER_EGRESS_WAIT_S
+# SIGTERM mid-dispatch: the unwinding kills the box and then the relay
+fx "$S/term" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG" "$LOG.relay"
+(cd "$S/term" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK \
+  exec python3 "$O/specter_run.py" --config "$C.4" task f 1 --sandbox "$S/term" >/dev/null 2>&1) &
+tp=$!; i=0; while ! grep -qx -- '-i' "$LOG" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+grep -qx -- '-i' "$LOG" || fail "o6: the hanging box never started"
+kill -TERM "$tp"; i=0; while kill -0 "$tp" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done; wait "$tp" 2>/dev/null || true
+python3 - "$LOG" <<'PY' || fail "o6: SIGTERM mid-dispatch must kill the relay and remove the network after the box"
+import sys
+recs = [r.split("\n")[:-1] for r in open(sys.argv[1]).read().split("--- ")[1:]]
+box = next(i for i, r in enumerate(recs) if r[0] == "run" and r[2:4] == ["--rm", "-i"])
+relay = [i for i, r in enumerate(recs) if r[0] == "kill" and r[2].endswith("-egress")]
+assert relay and relay[0] > box and any(i > relay[0] and r[0] == "network" and r[2] == "rm" for i, r in enumerate(recs)), recs
+PY
+# SIGTERM while start waits for the ready line: start never returned, yet the relay is killed and the network removed
+fx "$S/termst" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-noready"
+(cd "$S/termst" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" SPECTER_EGRESS_WAIT_S=30 CLAUDE_CODE_OAUTH_TOKEN=$TOK \
+  exec python3 "$O/specter_run.py" --config "$C.4" task f 1 --sandbox "$S/termst" >/dev/null 2>&1) &
+tp=$!; i=0; while ! grep -qx connect "$LOG" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+kill -TERM "$tp"; i=0; while kill -0 "$tp" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done; wait "$tp" 2>/dev/null || true
+rm -f "$LOG.egress-noready"; relaygone || fail "o6: SIGTERM during egress.start must kill the relay and remove the network"
+# a failed dispatch is drained too; a refused host gives the egress event, a hostile one reads (invalid)
+fx "$S/drain" 'exit 0'; cfg6 fail.sh edit.sh passlist.sh; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-refused"
+task6 "$S/drain"; rm -f "$LOG.egress-refused"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "generator exited 1" || fail "o6: the failing generator wanted an infra halt (rc=$rc): $esc"
+printf '%s\n' "$jr" | python3 -c '
+import json, sys
+ev = [json.loads(l) for l in sys.stdin]
+eg = [e for e in ev if e["event"] == "egress" and e["dispatch"] == "generator-0"]
+assert len(eg) == 1, ev
+want = [{"host": "evil.test", "reason": "not allowed"}, {"host": "(invalid)", "reason": "invalid host"},
+        {"host": "api.anthropic.com", "reason": "connect failed"}]
+assert eg[0]["allowed"] == 1 and eg[0]["refused"] == want, eg[0]
+' || fail "o6: a failed dispatch must journal the egress event with the clean host or (invalid)"
+! printf '%s\n' "$jr" | grep -qF 'b.test' || fail "o6: a host with a control character reached the journal"
+# a log that is a symlink is not followed: a warning instead
+fx "$S/link2" 'exit 0'; cfg6 fail.sh edit.sh passlist.sh; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-link"
+task6 "$S/link2"; rm -f "$LOG.egress-link"
+printf '%s\n' "$jr" | grep '"event": "warning"' | grep -qF "egress log" || fail "o6: a symlinked egress log wanted a warning: $jr"
 # prompts: container mode lets the agent run the tests, host mode keeps "no shell"
 fx "$S/red" 'echo RED; exit 1'; cfg6 edit.sh edit.sh passlist.sh
 task6 "$S/red"
@@ -109,7 +208,8 @@ import specter_run as s
 s._term_to_exit()
 d = Path(sys.argv[1])
 (d / "driver.pid").write_text(str(os.getpid()))
-box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1"}
+box = {"image": "specter-box:0.2", "memory": "4g", "cpus": "2", "mounts": [[str(d / "cwd"), "rw"]], "name": "specter-o6-generator-1",
+       "network": "specter-o6-net", "proxy": "specter-o6-egress"}
 r = s.run_role("generator", {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "env_pass": ["FAKE_DOCKER_LOG", "FAKE_DOCKER_HANG"]}, d / "prompt", d / "cwd", d / "report.md", int(sys.argv[2]), s.Journal("o6", d / "state"), grace_s=0.5, box=box)
 assert r["timed_out"], r
 ' "$S" "$1")

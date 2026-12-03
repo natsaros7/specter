@@ -50,6 +50,8 @@ class Dispatch:
             raise Halt(3, "STOP file present")
         if self.dispatches >= self.cfg["max_dispatches"]:
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
+        if self.egress:
+            self.egress.check()  # before anything is made: a dead relay costs no dispatch
         brief = self.at_base(f".specs/kit/roles/{role}.md")
         prompt, logs = self.reports / f"{name}.prompt.md", self.reports / f"{name}.md"
         outbox = self.outbox / name
@@ -70,6 +72,9 @@ class Dispatch:
             raise
         except Exception as e:  # dispatch_failed is already journaled by run_role
             raise Halt(1, f"dispatch failed ({role}): {e}", kind="infra")
+        finally:
+            if self.egress:
+                self.egress.drain(self.journal, name)
         self.usage(role, logs)
         after = self.verify(role)
         if role == "reviewer" and after["task"] != before["task"]:
@@ -95,7 +100,7 @@ class Dispatch:
             mounts += [(self.review_wt, "ro"), (self.inputs, "ro")]
         mounts.append((self.outbox / name, "rw"))
         return {"image": c["box_image"], "memory": c["box_memory"], "cpus": c["box_cpus"], "mounts": [(str(d), m) for d, m in mounts],
-                "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}"}
+                "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}", "network": self.egress.net, "proxy": self.egress.relay}
 
     def spec(self):
         base = f".specs/features/{self.feature}"
