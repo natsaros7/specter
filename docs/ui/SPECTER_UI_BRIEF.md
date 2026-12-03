@@ -148,7 +148,7 @@ turns `bad`; in a stale run it turns `bad` with the note "no closing event" (`bo
 | infra fault | `infra`, `docker`, `preflight` |
 | gates red after the cap | `gates` (action becomes "edit the spec" when the last red gate is a spec check), `gate-limit` (timeout, output > 10 MB, export > 4 GB) |
 | review blockers | `review` |
-| trust or security tripwire | `tripwire` (change outside the worktree, guarded path, symlink, nested repo, planted report) |
+| trust or security tripwire | `tripwire` (change outside the worktree, guarded path, symlink, nested repo, planted report), `guarded-task` (the task's own Touches name the guarded path: deliver it by hand) |
 | decision needed | `decision` (`max_dispatches` reached, vague pass list, missing kit file, not ready, unsafe remote) |
 | unexpected state | `unexpected`, `review-shape` |
 

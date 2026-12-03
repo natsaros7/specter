@@ -20,6 +20,9 @@ KINDS = {
     "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None),
     "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md in reports/", None),
     "tripwire": (TRIP, "do not rerun until you know who put the path named in the reason there (worktree paths are in the kept task worktree; report and outbox paths are under outbox/ and reports/ in the work dir)", None),
+    "guarded-task": (TRIP, "this task edits the factory's own code: its Touches name the guarded paths in the reason, and the factory "
+                           "never delivers its own trust layer. Deliver it by hand on a branch and PR of your own, or move those "
+                           "paths into a task a human delivers", None),
     "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None),
     "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis", None),
 }
