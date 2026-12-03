@@ -42,6 +42,14 @@ bad container_allowed 'c["container_allowed"]=1'
 bad container_allowed 'c["container_allowed"]=["x"]'
 bad container_allowed 'c["container_allowed"]="yes"'
 bad container_allowed 'c["container_allowed"]="2026-99-99 x"'
+for v in '"api.anthropic.com"' 'None' '[]' '["a.test"]*11' '[1]' '[True]' '[""]' '["*.anthropic.com"]' '["api.anthropic.com:443"]' \
+         '["https://api.anthropic.com"]' '["160.79.104.10"]' '["[::1]"]' '["localhost"]' '["API.anthropic.com"]' '["api.anthropic.com."]' \
+         '["a_b.test"]' '["-a.test"]' '["a.test","b.1"]' '["a.test\n"]' '["a"*64+".test"]' '["a."+"b"*64]'; do
+  bad egress_allow "c[\"egress_allow\"]=$v"
+done
+cp "$C" "$C.good"; mk 'c["egress_allow"]=["api.anthropic.com", "b.example.test"]'
+rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF sandbox && ! printf '%s\n' "$out" | grep -qF egress_allow || fail "o1: good egress_allow (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runners"]["plannr"]={}'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
 printf '%s\n' "$out" | grep -qF "unknown key: runners.plannr" || fail "o1: unknown role must warn: $out"
 cp "$C" "$C.good"; mk 'c["bogus"]=1; c["runners"]["planner"]["extra"]=1'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"

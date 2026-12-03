@@ -17,7 +17,7 @@
       "kit/scripts/spec_lint.py": 977,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/specter_run.py": 446,
+      "orchestrator/specter_run.py": 448,
       "tests/live/github/sandbox.sh": 180
     },
     "long_lines": {

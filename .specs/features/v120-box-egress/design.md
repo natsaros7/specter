@@ -45,24 +45,24 @@ flowchart LR
 
 - Listens on all interfaces, port 3128. It reads one request head of at most 8 KiB within 10 s and decodes it as strict
   ASCII; anything else gets `400`. A method
-  other than CONNECT gets `405`. A refused host or port gets `403`. A resolve or connect failure (10 s connect timeout) gets
+  other than CONNECT gets `405`. A refused host or port gets `403`. A resolve or connect failure (10 s connect timeout; a resolver `ValueError` counts as a resolve failure) gets
   `502`. More than 32 open tunnels gets `503`. Every reply closes the connection except a `200`.
 - Host check: lowercase, strip one trailing dot, require a DNS name (labels of 1 to 63 `[a-z0-9-]`, not starting or ending
   in `-`, at most 253 characters, at least two labels, an alphabetic last label). The check is exact equality with an
   allowlist entry, so an IP literal fails the name rule. The port must equal the string `443` (so `0443` and `+443` fail).
   From here on only the normalised name is used: it is what gets resolved, logged and connected, always to the constant
-  443, never to the port text from the request. Then `getaddrinfo(name, 443)`, and a connect to each address in order for
-  which `ipaddress.ip_address(a).is_global` holds, until one succeeds. If no address is global, the request is refused with
+  443, never to the port text from the request. Then `getaddrinfo(name + ".", 443)` for IPv4 only (the trailing dot makes the lookup absolute, so glibc never applies the resolv.conf search list; the bare name stays what is logged and passed to `connect`), and a connect to each address in order for
+  which `ipaddress.ip_address(a)` is IPv4, `is_global` and not `is_multicast` (IPv6 is never dialled: `is_global` is true for NAT64, site-local and v4-compatible forms of loopback and private addresses), until one succeeds. If no address is global, the request is refused with
   `non-global address`; if every global address fails, `502`. This keeps a poisoned or rebinding answer from turning the relay into a path to the VM gateway or
   to the Mac.
-- Tunnel: after `HTTP/1.1 200 Connection established`, two threads copy bytes until either side closes, or until 900 s
+- Tunnel: after `HTTP/1.1 200 Connection established`, one thread per tunnel copies bytes in both directions with `select` until either side closes, or until 900 s
   pass with no byte in either direction (streamed API responses send ping events, so a live call should never idle that
   long; the probe's `claude -p` covers the common case). The relay never reads the tunnelled bytes, so there is no TLS
   termination and no CA.
-- Log: one JSON line per decision, `{"ts", "verdict", "host", "port", "reason"}`, where `host` is the validated name or
+- Log: one JSON line per decision, `{"ts", "verdict", "host", "port", "reason"}` with `verdict` one of `ready`, `allow`, `deny` (400, 403, 405, 503) or `error` (502), where `host` is the validated name or
   `(invalid)`. A `ready` line follows the bind. The relay runs as the host uid with `--read-only`, `--cap-drop ALL`,
-  `no-new-privileges`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 128` (32 tunnels at two threads each, plus the
-  listener, fit under it), `--sysctl net.ipv4.ip_forward=0` and `--label specter-run=<run>`. Its only mounts are its own file (read-only) and
+  `no-new-privileges`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 128` (32 tunnels at one thread each, plus the
+  listener and handlers still reading a head, fit under it), `--sysctl net.ipv4.ip_forward=0` and `--label specter-run=<run>`. Its only mounts are its own file (read-only) and
   `reports/egress/` (read-write). It gets no token and no environment beyond Docker's defaults.
 - Image: the configured `box_image`, which already has `python3`, so no new image is needed.
 

@@ -201,6 +201,13 @@ Also not isolated: `specter-box-m2` is shared and writable across runs, so one r
 (boxes only, never the gates). shortcut: shared box cache, re-seed it per run when that matters. The sandbox repo is not mounted,
 so `git` inside the box finds no repository; agents are told not to use it anyway.
 
+### Egress relay (v120, not wired yet)
+
+`container/egress_relay.py` is the CONNECT-only allowlist relay that will replace the open bridge: it tunnels `CONNECT <name>:443`
+byte for byte for the names in the config key `egress_allow` (default `["api.anthropic.com"]`, 1 to 10 lowercase DNS names, validated by
+`egress.allow`; exit 2 otherwise) and refuses the rest, only ever to global addresses, and logs one JSON line per decision.
+Nothing starts it yet and the box still uses the bridge above; v120 task 3 wires it in. G6 section `egress` runs it in process.
+
 ## Platform mode (slice 2, task 5)
 
 `task <feature> <n> --sandbox <dir> --plan <issue>` turns platform mode on; without `--plan` a run stays offline. It needs a

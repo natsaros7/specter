@@ -67,7 +67,7 @@ def load_config(path):
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight",
-                     "box_image", "box_memory", "box_cpus", "queue", "platform"))  # queue: read by board_queue.py
+                     "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow"))  # queue: read by board_queue.py
     if isinstance(raw.get("runners"), dict):
         warn_unknown(raw["runners"], ("planner", "generator", "reviewer"), "runners.")
     runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
@@ -113,10 +113,12 @@ def load_config(path):
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
     import platform_gh  # imports this module back: main() registers it as specter_run first
+    import egress  # same
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre, "container_allowed": allowed, "timeout_s": t,
             "max_dispatches": md, "runners": runners, "gate_image": images["gate_image"],
-            "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus}
+            "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus,
+            "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
