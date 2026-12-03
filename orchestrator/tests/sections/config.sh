@@ -130,6 +130,11 @@ repo "$R/mal" "In progress" "$GOOD"; printf '{nope' > "$R/mal/.specs/spec-kit.js
 # an uncommitted bad tasks.md must not fail plan when HEAD is clean
 repo "$R/dirty" "In progress" "$GOOD"; printf -- '- [ ] 1 x — [REQ-NOPE-99]\n' > "$R/dirty/.specs/features/f/tasks.md"; plan_in "$R/dirty"
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx "ready: 2" || fail "o2: plan must judge HEAD, not the working tree (rc=$rc): $out"
+# a sub-numbered task id (11.1) is refused by name, never read as task 11 (#297); ids are integers end to end
+repo "$R/sub" "In progress" "- [x] 1 a — [REQ-F-01]
+- [ ] 2.1 b — [REQ-F-01]"; plan_in "$R/sub"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "task 2.1" && ! printf '%s\n' "$out" | grep -q "^ready:" \
+  || fail "o2: a sub-numbered task wanted exit 1 naming 'task 2.1' (rc=$rc): $out"
 # wrapped task: after: on a continuation line still blocks; DECISION on a continuation line still refuses
 repo "$R/wrap" "In progress" "- [ ] 1 a — [REQ-F-01]
 - [ ] 2 b
