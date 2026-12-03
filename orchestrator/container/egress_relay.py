@@ -64,16 +64,24 @@ def _tunnel(a, b, idle_s):
         return
 
 
-def serve(port, allow, log, connect=None, resolve=None, max_tunnels=32, idle_s=900, head_s=10):
+def serve(port, allow, log, connect=None, resolve=None, max_tunnels=32, idle_s=900, head_s=10, deny_max=1000):
     """Bind, write the ready line, return the server; the caller runs serve_forever(). `connect(name, port, addr)` and
-    `resolve(name, port) -> [addr]` are injectable for the selftest."""
+    `resolve(name, port) -> [addr]` are injectable for the selftest. After `deny_max` deny lines one `log capped` deny is written
+    and no more: a hostile box cannot fill the disk with refusals (one client wrote ~130 KB/s)."""
     connect, resolve, allow = connect or _dial, resolve or _resolve, set(allow)
     fd, lock, open_now = os.open(log, os.O_WRONLY | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW, 0o644), threading.Lock(), [0]
+    denied = [0]
 
     def note(verdict, host, port_text, reason):
-        line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "verdict": verdict, "host": host,
-                           "port": str(port_text)[:16], "reason": reason}) + "\n"
         with lock:
+            if verdict == "deny":
+                if denied[0] > deny_max:  # guard: ORCH_SELFTEST_ONLY=egress
+                    return
+                denied[0] += 1
+                if denied[0] > deny_max:
+                    host, port_text, reason = "(invalid)", "", "log capped"
+            line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "verdict": verdict, "host": host,
+                               "port": str(port_text)[:16], "reason": reason}) + "\n"
             os.write(fd, line.encode())
 
     def read_head(c):
