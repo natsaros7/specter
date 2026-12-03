@@ -76,7 +76,7 @@ Everything else is specter's own code and tests.
 - [ ] 8 Replace the eight PR-text and six profile fixture writers with `pr_text` and `profile` in `tests/lib.sh`, and
   rename the redefined one-letter helpers. Move (tests), the controller merges. Characterise first: task 7 green; the
   diff is fixture code only. Proves it: G3 — [REQ-V110-11]
-- [ ] 9 Split `orchestrator/selftest.sh` into `orchestrator/tests/lib.sh` and `orchestrator/tests/sections/*.sh` named
+- [x] 9 Split `orchestrator/selftest.sh` into `orchestrator/tests/lib.sh` and `orchestrator/tests/sections/*.sh` named
   for the stations (#259), sections moved verbatim, runner semantics unchanged, with `sections.order` and task 7's order
   check. Move (tests), the controller merges. Characterise first: the section ids in order are identical. Proves it: G1,
   G3, G6 — [REQ-V110-11]
@@ -92,15 +92,15 @@ Everything else is specter's own code and tests.
   with public names and no circular import; code moves verbatim; `board_queue.OWNER` stays a copy under an equality
   check against `track.OWNER`. Move, the controller merges. Characterise first: o1 to o3 and o6 green unchanged; o9's
   static Halt check covers the new files; property 4. Proves it: G6 — [REQ-V110-11] [REQ-V110-18]
-- [ ] 12 Move `task.py`'s shared code into `halt.py`, `stream.py`, `workspace.py`, `record.py` and `dispatch.py`
+- [x] 12 Move `task.py`'s shared code into `halt.py`, `stream.py`, `workspace.py`, `record.py` and `dispatch.py`
   (#259 step 1, one PR with 13 and 14); `board_model`'s `USAGE` copy → `stream.USAGE`: follow-up (#264). Move, the controller
   merges. Characterise first: properties 1, 5 and 6 green before and after, property 5 patching `review._git` where
   `screened` now reads it. Proves it: G3, G6 — [REQ-V110-11] [REQ-V110-17]
-- [ ] 13 Move each station's methods byte for byte into its mixin module: `prepare.py`, `passlist.py`, `build.py`,
+- [x] 13 Move each station's methods byte for byte into its mixin module: `prepare.py`, `passlist.py`, `build.py`,
   `gaterun.py`, `review.py`, `assemble.py`, `publish.py`, `escalate.py`, and reconcile into `resume.py`. Move, the
   controller merges. Characterise first: o4 to o7 and the tripwire cases unchanged; o9 scans every module. Proves it:
   G6, `guards.py` on the moved markers — [REQ-V110-11]
-- [ ] 14 Leave `task.py` the line: `TaskRun` as the carrier, `to_green` the fix-round loop calling build, gates and
+- [x] 14 Leave `task.py` the line: `TaskRun` as the carrier, `to_green` the fix-round loop calling build, gates and
   review, `run_task` calling precheck and escalate; drop its pin. Move, the controller merges. Characterise first:
   a move check (every moved unit text-identical; the stripped-line diff only imports, class headers and the extracted
   entries' headers and calls). Proves it: G1, G6 — [REQ-V110-11] [REQ-V110-13]
