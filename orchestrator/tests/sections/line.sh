@@ -45,6 +45,9 @@ printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | 
 for f in "$W"/work/*/reports/planner-fix-2.prompt.md; do
   grep -qF "Hygiene at the base" "$f" && grep -qF "at or under 160 characters" "$f" || fail "o4: planner-fix prompt lacks the hygiene block or line_chars"
 done
+for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/generator-1.prompt.md; do
+  grep -qF -- "--specs .specs" "$f" || fail "o4: $f lacks '--specs .specs' (hygiene.py in specter needs it)"
+done
 hyg "$S/hy2" '{"hygiene": {"long_lines": {"a.sh": 3}}}' ''
 printf '%s\n' "$gp" | grep -qF "The task declares no Touches" || fail "o4: settings and no Touches wanted the no-Touches line: $gp"
 hyg "$S/hy3" '{}' '`a.sh`'
