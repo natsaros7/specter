@@ -40,7 +40,8 @@ class Build:
         self.journal.write("trust_check", files=len(files), guarded=hits)
         if hits:
             note = f" (ratchet: {self.ratchet_why})" if ratchet.CFG in hits else ""
-            raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)) + note, kind="tripwire")
+            declared = set(hits) <= set(self.touched_paths()) and not {ratchet.CFG, self.passlist} & set(hits)  # exact tokens, no globs
+            raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)) + note, kind="guarded-task" if declared else "tripwire")
 
     def ratchet_ok(self):
         """D7: a spec-kit.json edit that only tightens hygiene pins, long_lines or functions is no trust breach; the verdict is journaled."""

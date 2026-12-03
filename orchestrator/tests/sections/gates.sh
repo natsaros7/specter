@@ -139,7 +139,7 @@ decl_ratchet() {
   printf '{"hygiene": {"pins": {"old.py": 500}}}\n' > "$S/e/.specs/spec-kit.json"
   printf '\n### Task 1\n\n- **Touches:** `.specs/spec-kit.json`\n' >> "$S/e/.specs/features/f/design.md"
   git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm cfg
-  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\nsed -i.bak "s/500/501/" .specs/spec-kit.json; rm -f .specs/spec-kit.json.bak\necho done > "$r"\n' > "$S/ed.sh"
+  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\nsed -i.bak "s/500/501/" .specs/spec-kit.json\necho done > "$r"\n' > "$S/ed.sh"
   cfg4 "/bin/sh $S/ed.sh" edit.sh passlist.sh; task4 "$S/e"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $K" && printf '%s\n' "$esc" | grep -qF "ratchet: pin raised: old.py 500 -> 501" \
     || fail "o20 declared: wanted the trust halt with the ratchet quote (rc=$rc): $esc"
