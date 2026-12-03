@@ -286,7 +286,9 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   draft (`gh pr ready --undo`, `tip-check` says `queued`, a label kept), and it also runs before task 16's red-tip exit;
   the promote half, while none is ready, takes the first queued draft without the label, fetches it with
   `Platform.git(..., write=False)` (equal to the marker's `head=`, else `unexpected`), merges it onto the tip, gates it
-  unless the tree is cached, and turns it ready (`gh pr ready`) on green or escalates it as at collect · after: 17 —
+  unless the tree is cached, and on green re-reads the platform tip (`Platform.remote_sha`) and turns it ready
+  (`gh pr ready`) only if the tip is still the one gated, else leaves it a draft; red escalates it as at collect ·
+  after: 17 —
   [REQ-V090-05] [REQ-V090-06]
   - Touches: `orchestrator/batch.py` (the order and queue steps, the demote before the red-tip exit),
     `orchestrator/fakes/gh` (`pr ready`, `pr ready --undo`), `orchestrator/tests/sections/batch.sh`,
@@ -301,26 +303,32 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     and is never promoted while labelled, and `batch` forms nothing while a labelled ready PR is open; a queued draft
     turned ready by hand and not merged is turned back into a draft at the next invocation; a red tip demotes every
     ready PR whose merge onto it is not a gated tree before the exit; a squash merge of A (same tree as tip+A) turns B
-    ready with no gate run; B turned ready by hand and merged before A: the next invocation turns A back into a draft,
-    gates it on the new tip and turns it ready only on green; a ready `task` PR of another feature left open when the
-    tip moves (a fake human merge) goes back to draft and is re-gated before it turns ready; an orphan child's draft PR
-    in no gated order is gated on the current tip before it turns ready; a slice 2 draft (`**Not ready:**`) is never
-    turned ready; the escalation text names closing, deleting the branch and removing the label; a head that differs
-    from the journaled push or the marker escalates `unexpected`; no source line pushes a merge commit (grep).
+    ready with no gate run; the ready PR merged between the tip read and the promote (a fake `ls-remote` returning a new
+    tip) leaves the next draft a draft; B turned ready by hand and merged before A: the next invocation turns A back
+    into a draft, gates it on the new tip and turns it ready only on green; a ready `task` PR of another feature left
+    open when the tip moves (a fake human merge) goes back to draft and is re-gated before it turns ready; an orphan
+    child's draft PR in no gated order is gated on the current tip before it turns ready; a slice 2 draft (`**Not
+    ready:**`) is never turned ready; the escalation text names closing, deleting the branch and removing the label; a
+    head that differs from the journaled push or the marker escalates `unexpected`; no source line pushes a merge commit
+    (grep).
   - Merged by: controller (orchestrator code).
-- [ ] 19 The tick PR per batch (O3; needs O13): when every member is merged or escalated, one PR on
-  `orch/<feature>/ticks-<a>-<b>-<c>` (the merged numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c>
-  head=<sha>`), one commit on the tip flipping exactly those task lines to `[x]` and nothing else; the parent checks its
+- [ ] 19 The tick PR per batch (O3; needs O13): when every member is merged or escalated, or with no open batch when a
+  task of the feature has a merged `orch/` PR and an unticked line, one PR on `orch/<feature>/ticks-<a>-<b>-<c>` (the
+  ticked numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c> head=<sha>`), one commit on the tip flipping to
+  `[x]` exactly the batch's merged members and every other task of the feature whose `orch/` PR is merged and whose
+  line is unticked, and nothing else; the parent checks its
   diff (one file, those characters, no decision task's line) before the push; the body has a `### Gates` block from a
   gate run on the commit, the `### Risk tier` block and a "generated, no review" line, through `pr_text`; it opens as a
   queued draft like a member and task 18's queue step, which reads `obj=ticks` markers too, turns it ready (its own head
   tree is gated, so no extra run); with O13 (a) the next batch waits for its merge, and task 17's "the maintainer ticks
-  them" rule goes · after: 17 — [REQ-V090-04] [REQ-V090-05]
+  them" rule goes · after: 18 — [REQ-V090-04] [REQ-V090-05]
   - Touches: `orchestrator/batch.py` (the ticks step), `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
   - Gate (G6, red first, section `batch`): after two merged members and one escalated, the tick PR ticks exactly the two;
     a rerun finds it and opens no second one; a decision task's line or any other changed line refuses the push; while
     it is open `batch` forms nothing (exit 0); the next invocation's queue step turns it ready with no gate run, and its
-    marker's `head=` is checked against the fetched head; after the fake merge of the ready tick PR the next batch forms.
+    marker's `head=` is checked against the fetched head; after the fake merge of the ready tick PR the next batch forms;
+    a member escalated at collect, then cleared and merged after its batch's tick PR, is ticked by the next tick PR,
+    and with no open batch it gets a tick PR of its own.
   - Merged by: controller (orchestrator code).
 - [ ] 20 The fixture for a live batch (needs O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
   and tasks 2 to 4 name `after: 1` with disjoint design.md `### Task N` Touches, two of them a planted R2-style pair (task 2

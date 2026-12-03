@@ -733,7 +733,8 @@ hand skips the guard, not a trust check, and the PR it opens is a draft.`
    task=<feature> tier=<name>`) quoting the demote line, exit 1. Exit 2 from `tiers.py` escalates `unexpected`.
 5. **The open batch, if any.** Members whose PRs are open: update the plan comment, exit 0. Every member merged or
    escalated: open the tick PR (O13), exit 0. Tick PR open: exit 0. Tick PR merged, or nothing to tick: the batch is
-   closed; go on.
+   closed; go on. With no open batch, a task of the feature whose `orch/` PR is merged and whose line is still unticked
+   (a member escalated, cleared and merged after its batch's tick PR) gets a tick PR of its own: open it, exit 0.
 6. **Form** the next batch as above (also requiring that every open bot PR on the repository is a labelled draft, and
    no blocking `tripwire` record). Empty: write the plan comment ("nothing ready"), exit 0.
 7. **Spawn.** Journal `batch_start` (feature, members, tip, worst-case dispatches), write the plan comment's `- batch:`
@@ -784,10 +785,12 @@ next invocation, which turns it back; a merge before that is the shortcut below.
   - *Promote half.* While no PR is ready, it takes the first queued draft (a draft without the label whose body or
     `tip-check` comment says `queued`), in queue order. It fetches the head from the platform (a read through
     `Platform.git` with `write=False`; the head must equal the marker's `head=`, else `unexpected`), merges it onto the
-    current tip, and gates the result unless it is cached. Green: the tree is cached, the PR is turned ready
-    (`gh pr ready`), and its `tip-check` comment names the tip. Red or a conflict: escalated as at collect, and the next
-    queued draft is tried. After A is squash-merged the tip's tree is tip+A, so B's merge onto it is the cached tip+A+B
-    and B turns ready with no gate run.
+    current tip, and gates the result unless it is cached. Green: the tree is cached; just before `gh pr ready` the
+    parent re-reads the platform's main tip (`Platform.remote_sha`, an `ls-remote`), and only if it still equals the tip
+    that was gated is the PR turned ready and its `tip-check` comment updated to name the tip; otherwise it stays a
+    draft for the next invocation (the maintainer merged the ready PR between step 2 and now). Red or a conflict:
+    escalated as at collect, and the next queued draft is tried. After A is squash-merged the tip's tree is tip+A, so
+    B's merge onto it is the cached tip+A+B and B turns ready with no gate run.
 - *Who re-gates, and when.* The parent of the next `batch` invocation on the repository, for any feature, in its queue
   step: it demotes every ready PR beyond the first gated one, then gates a queued draft before it turns it ready. Safety
   does not wait on that invocation: until it runs, every queued PR stays a draft and cannot be merged. Progress does:
@@ -811,18 +814,19 @@ REQ-V090-06 as written has no release clause, so this maintainer release is the 
 only if the maintainer accepts O14's dated amendment, and without it the pause lifts only when the verdict leaves
 `breach` (O14 (b)).
 
-**The tick PR (O3).** When every member is merged or escalated, the parent opens one PR on
-`orch/<feature>/ticks-<a>-<b>-<c>` (the merged task numbers, so a rerun finds it by name and marker `obj=ticks
-task=<feature> tasks=<a>,<b>,<c> head=<sha>`). Its one commit, on the tip, flips `[ ]` to `[x]` on exactly those task
-lines of the feature's tasks.md and changes nothing else: the `▶ Resume here` block stays human-written and the plan
-comment carries the live state. Before the push the parent checks its own diff: one file, only those checkbox
-characters, no DECISION task ticked (a DECISION task never has an `orch/` PR, so it is never in the merged set). The
-body carries a `### Gates` block from a gate run on the tick commit and the `### Risk tier` block; it has no review, so
-`ready.py` is not run and the body says the change is generated. It opens as a queued draft, like a member, and the
-queue step, which reads `obj=ticks` markers as it reads `obj=pr`, turns it ready with no extra gate run (its own head
-tree is gated). The maintainer merges it. With O13 (a)
-the next batch forms only after that merge, so the ready set at the tip is right by construction and `ready_tasks` does
-not change.
+**The tick PR (O3).** When every member is merged or escalated, or when step 5 finds a merged but unticked task, the
+parent opens one PR on `orch/<feature>/ticks-<a>-<b>-<c>` (the ticked task numbers, so a rerun finds it by name and
+marker `obj=ticks task=<feature> tasks=<a>,<b>,<c> head=<sha>`). The tick set is the batch's merged members plus every
+other task of the feature whose `orch/` PR is merged and whose line is unticked, whatever its batch, so a member kept
+and merged after its batch's tick PR is not left `[ ]` with its `after:` dependants blocked. Its one commit, on the tip,
+flips `[ ]` to `[x]` on exactly those task lines of the feature's tasks.md and changes nothing else: the `▶ Resume here`
+block stays human-written and the plan comment carries the live state. Before the push the parent checks its own diff:
+one file, only those checkbox characters, no DECISION task ticked (a DECISION task never has an `orch/` PR, so it is
+never in the merged set). The body carries a `### Gates` block from a gate run on the tick commit and the `### Risk
+tier` block; it has no review, so `ready.py` is not run and the body says the change is generated. It opens as a queued
+draft, like a member, and the queue step, which reads `obj=ticks` markers as it reads `obj=pr`, turns it ready with no
+extra gate run (its own head tree is gated). The maintainer merges it. With O13 (a) the next batch forms only after that
+merge, so the ready set at the tip is right by construction and `ready_tasks` does not change.
 
 **Resume.** The batch record is a journal at `~/.specter-run/batch/<owner>-<name>/<batch-id>.jsonl` (the feature is in
 `batch_start`), beside the repository's `queue.jsonl`, outside `journal/`, so the board does not read either as a run.
