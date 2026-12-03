@@ -99,13 +99,15 @@ except FileExistsError:
 rm -rf "$W"
 fi
 
-if sect o20 "trust: spec-kit.json edits pass only when they lower a size pin or pin a new, unbudgeted file (D7)"; then
+if sect o20 "trust: spec-kit.json edits pass only when they tighten pins, long_lines or functions (D7)"; then
 S="$TMP/o20"
 # ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name>
-# Base: budgets only for *.sh; old.py (unbudgeted) and p.sh (budgeted) are pinned, mid.py exists unpinned; the worker may create files, edit t, or set t = None.
+# Base: budgets only for *.sh; old.py (unbudgeted) and p.sh (budgeted) are pinned and in long_lines, mid.py exists unpinned;
+# the worker may create files, edit t, or set t = None.
 ratchet() {
   rm -rf "$S/e"; fx "$S/e" 'exit 0'; echo x > "$S/e/old.py"; echo x > "$S/e/mid.py"; echo x > "$S/e/AGENTS.md"; echo x > "$S/e/p.sh"
-  printf '{"guards": {"A": "b"}, "hygiene": {"budgets": {"*.sh": 400}, "pins": {"old.py": 500, "p.sh": 500}}}\n' > "$S/e/.specs/spec-kit.json"
+  printf '%s%s\n' '{"guards": {"A": "b"}, "hygiene": {"budgets": {"*.sh": 400}, "pins": {"old.py": 500, "p.sh": 500}, ' \
+    '"long_lines": {"old.py": 3, "p.sh": 2}, "functions": ["m.f", "m.g"]}}' > "$S/e/.specs/spec-kit.json"
   git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm cfg
   printf 'import os\np = ".specs/spec-kit.json"\nt = open(p).read()\n%s\nif t is None:\n    os.remove(p)\nelse:\n    open(p, "w").write(t)\n' "$2" > "$S/ed.py"
   printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\npython3 %s\necho done > "$r"\n' "$S/ed.py" > "$S/ed.sh"
@@ -136,5 +138,24 @@ ratchet b2budget  'open("n.sh", "w").write("x\n" * 600); t = t.replace("\"old.py
 ratchet b2rename  'os.remove("old.py"); open("huge.py", "w").write("x\n" * 2000); t = t.replace("\"old.py\": 500", "\"huge.py\": 2000")' $K
 ratchet ghost     't = t.replace("\"old.py\": 500", "\"old.py\": 500, \"ghost.py\": 3")' $K
 ratchet mixed     'open("AGENTS.md", "w").write("y\n"); t = t.replace("\"old.py\": 500", "\"old.py\": 450")' AGENTS.md
+# R3 P1 (#299): lowering or dropping a long_lines entry and dropping a functions entry tighten; adding, raising or any garble halts
+ratchet lllower   't = t.replace("\"old.py\": 3", "\"old.py\": 1")' pass
+ratchet lldrop    't = t.replace("\"old.py\": 3, ", "")' pass
+ratchet lldropdel 'os.remove("p.sh"); t = t.replace(", \"p.sh\": 2", "").replace(", \"p.sh\": 500", "")' pass
+ratchet fndrop    't = t.replace(", \"m.g\"", "")' pass
+ratchet tighten3  't = t.replace("\"old.py\": 500", "\"old.py\": 450").replace("\"old.py\": 3", "\"old.py\": 2").replace("\"m.f\", ", "")' pass
+ratchet llraise   't = t.replace("\"old.py\": 3", "\"old.py\": 4")' $K
+ratchet lladd     't = t.replace("\"old.py\": 3", "\"old.py\": 3, \"mid.py\": 1")' $K
+ratchet lladdnew  'open("new.py", "w").write("x" * 200 + "\n"); t = t.replace("\"old.py\": 3", "\"old.py\": 3, \"new.py\": 1")' $K
+ratchet fnadd     't = t.replace("\"m.g\"", "\"m.g\", \"m.h\"")' $K
+ratchet fnswap    't = t.replace("\"m.g\"", "\"m.h\"")' $K
+ratchet budget    't = t.replace("400", "300")' $K
+ratchet tightrse  't = t.replace("\"old.py\": 3", "\"old.py\": 1").replace("\"p.sh\": 2", "\"p.sh\": 5")' $K
+ratchet llnotmap  't = t.replace("{\"old.py\": 3, \"p.sh\": 2}", "[\"old.py\"]")' $K
+ratchet llbool    't = t.replace("\"old.py\": 3", "\"old.py\": true")' $K
+ratchet llneg     't = t.replace("\"old.py\": 3", "\"old.py\": -1")' $K
+ratchet fnnotlst  't = t.replace("[\"m.f\", \"m.g\"]", "{\"m.f\": 1}")' $K
+ratchet fnnotstr  't = t.replace("\"m.g\"", "7")' $K
+ratchet newkey    't = t.replace("\"budgets\"", "\"function_lines\": 90, \"budgets\"")' $K
 rm -rf "$W"
 fi

@@ -292,13 +292,16 @@ calls ignore hooks, fsmonitor, global and system git config, start no background
 worktree. Any difference
 escalates.
 
-Ratchet exception (D7, #223): `.specs/spec-kit.json` is a trust file, but the trust check lets an edit through when it changes only
-`hygiene.pins` and every change lowers a pin, removes one, or adds a pin for a new file (in the head git tree, not the base's)
-that no `budgets` glob covers, so the pin is an exact size where there was no limit (`orchestrator/ratchet.py`, journaled as a
-`ratchet` event). A pin may be removed when its file is gone or a budget glob covers it: nothing loosens, and the ratchet never
-reads sizes, so hygiene (G1) fails a budgeted file that is still over budget once unpinned. A raised pin, a pin removed for a
-file still present under no budget (and no diff that both removes and adds a pin: no rename carry-over), a pin for an existing file or one under a budget, any other
-key, malformed JSON, a duplicate key or a type change still halts with `trust path touched`. Every other trust path is unchanged.
+Ratchet exception (D7, #223): `.specs/spec-kit.json` is a trust file, but the trust check lets an edit through when it changes
+only `hygiene.pins`, `hygiene.long_lines` and `hygiene.functions` and every change tightens: a pin is lowered, removed, or added
+for a new file (in the head git tree, not the base's) that no `budgets` glob covers, so the pin is an exact size where there was
+no limit; a `long_lines` count is lowered or removed (its default is 0); a `functions` entry is removed
+(`orchestrator/ratchet.py`, journaled as a `ratchet` event). Hygiene (G1) fails a file the tighter limit no longer fits. A pin may
+be removed when its file is gone or a budget glob covers it: nothing loosens, and the ratchet never reads sizes, so hygiene (G1)
+fails a budgeted file that is still over budget once unpinned. A raised pin, a `long_lines` entry added or raised, a `functions`
+entry added, a pin removed for a file still present under no budget (and no diff that both removes and adds a pin: no rename
+carry-over), a pin for an existing file or one under a budget, a `budgets` change, any other key, malformed JSON, a duplicate key
+or a type change still halts with `trust path touched`. Every other trust path is unchanged.
 
 Gates in host mode run on the host, so a row may only be `sh|bash|python3 <guarded script> ...` or `mkdir -p <dir>`
 (redirections allowed); `./mvnw`, `make`, `npm`, `env`, `timeout`, `.`, `sh -c`, `python3 -m` and an unguarded script are

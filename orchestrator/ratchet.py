@@ -5,6 +5,7 @@ import sys
 sys.dont_write_bytecode = True
 
 CFG = ".specs/spec-kit.json"
+RATCHETED = ("pins", "long_lines", "functions")  # the hygiene keys an edit may tighten; any other change escalates
 
 
 def _load(text):
@@ -19,28 +20,45 @@ def _load(text):
     return obj
 
 
-def _pins(cfg):
-    hyg = cfg.get("hygiene")
-    pins = hyg.get("pins") if isinstance(hyg, dict) else None
-    if not isinstance(pins, dict) or not all(type(v) is int and v >= 0 for v in pins.values()):
-        raise ValueError("hygiene.pins is not a map of non-negative integers")
-    return pins
+def _ints(hyg, key):
+    v = hyg.get(key, {})
+    if not isinstance(v, dict) or not all(type(n) is int and n >= 0 for n in v.values()):
+        raise ValueError(f"hygiene.{key} is not a map of non-negative integers")
+    return v
 
 
-def _without_pins(cfg):
-    return {k: v for k, v in cfg.items() if k != "hygiene"}, {k: v for k, v in cfg["hygiene"].items() if k != "pins"}
+def _names(hyg):
+    v = hyg.get("functions", [])
+    if not isinstance(v, list) or not all(isinstance(f, str) for f in v):
+        raise ValueError("hygiene.functions is not a list of strings")
+    return set(v)
+
+
+def _rest(cfg):
+    return {k: v for k, v in cfg.items() if k != "hygiene"}, {k: v for k, v in cfg["hygiene"].items() if k not in RATCHETED}
 
 
 def check(base_text, head_text, base_files, head_files):
-    """'ok' only when head differs from base in hygiene.pins alone and every change lowers a pin, removes one (file gone or
-    budgeted) or pins a new file no budget glob covers (a pin is then an exact size where there was no limit); a diff that both
-    removes and adds a pin escalates (no carry-over of a limit). Else the reason it escalates. base_files and head_files are the git
-    trees' paths, so no filesystem is read. Fails closed on anything odd."""
+    """'ok' only when head differs from base in hygiene.pins, long_lines and functions alone and every change tightens: a pin is
+    lowered, removed (file gone or budgeted) or added for a new file no budget glob covers (a pin is then an exact size where there
+    was no limit); a long_lines count is lowered or removed (the default is 0); a functions entry is removed. Hygiene fails a file
+    the tighter limit no longer fits. A diff that both removes and adds a pin escalates (no carry-over of a limit). Else the reason
+    it escalates. base_files and head_files are the git trees' paths, so no filesystem is read. Fails closed on anything odd."""
     try:
         base, head = _load(base_text), _load(head_text)
-        bp, hp = _pins(base), _pins(head)
-        if _without_pins(base) != _without_pins(head):
-            return "an edit outside hygiene.pins"
+        if not isinstance(base.get("hygiene"), dict) or not isinstance(head.get("hygiene"), dict):
+            raise ValueError("hygiene is not an object")
+        bp, hp = _ints(base["hygiene"], "pins"), _ints(head["hygiene"], "pins")
+        bl, hl = _ints(base["hygiene"], "long_lines"), _ints(head["hygiene"], "long_lines")
+        added = _names(head["hygiene"]) - _names(base["hygiene"])
+        if _rest(base) != _rest(head):
+            return "an edit outside hygiene." + ", ".join(RATCHETED)
+        for path in sorted(hl):
+            if hl[path] > bl.get(path, -1):  # guard: ORCH_SELFTEST_ONLY=o20
+                return f"long_lines added or raised: {path} {bl.get(path, 'none')} -> {hl[path]}"
+        # an entry exempts a function from the budget; only removing one tightens
+        if added:  # guard: ORCH_SELFTEST_ONLY=o20
+            return "functions entry added: " + ", ".join(sorted(added))
         budgets = base["hygiene"].get("budgets")
         globs = list(budgets) if isinstance(budgets, dict) else []
         if set(bp) - set(hp) and set(hp) - set(bp):

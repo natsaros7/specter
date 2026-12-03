@@ -42,7 +42,7 @@ class Build:
             raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)), kind="tripwire")
 
     def ratchet_ok(self):
-        """D7: a spec-kit.json edit that only lowers size pins or pins new files is no trust breach; the verdict is journaled."""
+        """D7: a spec-kit.json edit that only tightens hygiene pins, long_lines or functions is no trust breach; the verdict is journaled."""
         def show(rev):  # a file missing at a rev reads as "" and fails the check closed; bad bytes halt inside check
             r = _git(self.task_wt, "show", f"{rev}:{ratchet.CFG}", adm=self.adm["task"], errors="replace")
             return r.stdout if r.returncode == 0 else ""
