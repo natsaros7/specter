@@ -581,11 +581,13 @@ counts only when its PR is merged.
 
 Slice 3 runs up to three tasks of one feature at once, on the sandbox platform, and keeps main green between merges.
 It adds one command, `batch <feature> --sandbox <dir> --plan <issue>`, next to `task`, which stays as it is apart from two
-locks. Tasks 14 to 21 in [tasks.md](tasks.md) build it, in an order where no merged task ships a `batch` that skips a
-SHALL: the formation rule, the shared-state locks and the tip and evidence steps land before the command that uses them.
-14 and 15 depend on no open question; 16 to 21 wait on the maintainer's answers to O13 to O21 below. No SHALL changes:
-every recommended answer meets REQ-V090-05, 06 and 07 as written, and two are stricter (pattern overlap and the evidence
-pause).
+locks, a liveness check, an open-PR guard and a `--batch` flag. Tasks 14 to 21 in [tasks.md](tasks.md) build it, in the
+order their `after:` lines give, where no merged task ships a `batch` that skips a SHALL: the formation rule, the
+shared-state locks and the tip and evidence steps land before the command that uses them. 14 and 15 depend on no open
+question; 16 to 21 wait on the maintainer's answers to O13 to O21 below. One SHALL question is open: O14 (a), the
+recommended release of the evidence pause, ends the pause while `tiers.py` still says `breach`, which REQ-V090-06 as
+written does not allow, so O14 proposes a dated amendment for the maintainer to accept or refuse. Every other
+recommended answer meets REQ-V090-05, 06 and 07 as written, and pattern overlap is stricter than the REQ.
 
 Today `plan` prints the ready set and each task's declared Touches (`orchestrator/specter_run.py#plan`, reading
 `orchestrator/specter_run.py#touches`), and nothing groups them. `run_task` (`orchestrator/task.py#run_task`) runs one task
@@ -602,11 +604,11 @@ constructor) and E4 (`ord-156-currency-rule-in-order-api`, which gave that const
 have prevented it. The overlap rule below would not have put them in one batch either: E4 declares the folder
 `orders-api/src/test/java/com/acme/shop/orders/order/`, which holds E1's `OrderServiceTest.java`. The break came from
 PRs built on one base and merged in sequence. That is what the repo-wide rules below address: one open batch per
-repository, gate checks of the batch's merge order before any merge, and a re-gate of every open bot PR when main
-moves in an unexpected way.
+repository, the batch's merge order gated before any merge, and one ready bot PR per repository, every other open bot PR
+a draft until it is gated on the tip it would merge into.
 
 **How a batch is formed.** From the ready set at the tip (`orchestrator/specter_run.py#ready_tasks`, unchanged) minus the
-tasks that already have an open or merged `orch/` PR, an item labelled `specter:escalated`, or a live run, the batch takes
+tasks that already have an open or merged `orch/` PR, an open item labelled `specter:escalated`, or a live run, the batch takes
 tasks in number order while they fit, up to `max_agents`. That is a new run configuration key (integer, 1 to 3, default
 1, so a config that does not set it stays serial). A task fits when its `### Task N` section in design.md has a
 `- **Touches:**` line, every item of that line names a path, and no path of it overlaps a path of a task already in. A
@@ -616,11 +618,14 @@ task that fails the first two runs alone: it starts a batch only when the batch 
   parentheses is a path; one inside parentheses is a symbol and is ignored (`` `orchestrator/task.py` (`run_task`) `` is
   one path). An item with no path, such as v110 task 15's "every station module", makes the task run alone, so prose
   never hides a file.
-- *Overlap, pair by pair, with no expansion against the tree.* Two paths overlap when either one fnmatch-matches the
-  other; when one ends in `/` and the other starts with it; when one is a bare name (no `/`) and it fnmatch-matches the
-  other's last segment, or the other is a folder or a glob (a bare name can be anywhere); or when both hold a wildcard
-  and the folder part before the first wildcard of one is a prefix of the other's. Anything else is disjoint. A new
-  file under a declared folder or glob therefore overlaps it, which an expansion against existing files would miss.
+- *Overlap, pair by pair, with no expansion against the tree.* Each path is first normalised: a `<...>` placeholder
+  (`<id>`, `<date>`) reads as `*`, and a path that ends in `/` reads as that folder plus `*`. fnmatch's `*` crosses `/`,
+  so `a/*` covers every file under `a/` at any depth. Two paths then overlap when either one fnmatch-matches the other;
+  when one is a bare name (no `/`) and it fnmatch-matches the other's last segment, or the other holds a wildcard (a
+  bare name can be anywhere); or when both hold a wildcard and the literal part before the first wildcard of one is a
+  prefix of the other's. Anything else is disjoint. A new file under a declared folder or glob therefore overlaps it,
+  which an expansion against existing files would miss, and so does a folder against a mid-path glob
+  (`features/*/requirements.md` and `features/x/`), or a placeholder folder against a file under it.
 - *Why file level.* REQ-V090-05 asks for "the same file or function". Splitting by function inside one file buys little,
   and R2 shows that even disjoint files conflict, so the cheaper rule loses nothing.
 
@@ -632,8 +637,9 @@ batch, which is what R0 compares with a spec's lanes table.
 
 | Spec | Ready set (`ready_tasks`) | First batch | Why |
 |---|---|---|---|
-| v110 | 8 | 8 | Open tasks 8 to 23 have no `after:`, so each waits for every lower-numbered open task (next-task.md); only tasks 4 and 5 name `after: 1`, both ticked. Tasks 12 to 14 sit under one `### Tasks 12 to 14` heading, which `touches` does not match, so they would run alone anyway |
-| v110, if 8 to 10 named `after: 7` | 8, 9, 10 | 8, 9 | 8 (`tests/lib.sh`, `tests/sections/*.sh`) and 9 (`orchestrator/selftest.sh`, `orchestrator/tests/...`, `.specs/spec-kit.json`) are disjoint; 10 names `tests/lib.sh` and `orchestrator/selftest.sh`, so it waits. `.specs/spec-kit.json` (the hygiene pins) is in tasks 9, 12 to 14, 17, 18, 19 and 23, which keeps those apart |
+| v110 | 8 | 8 | Open tasks 8 to 11 and 15 to 23 have no `after:`, so each waits for every lower-numbered open task (next-task.md); only tasks 4 and 5 name `after: 1`, and tasks 1 to 7 and 12 to 14 are ticked |
+| v110, if 8 to 10 named `after: 7` | 8, 9, 10 | 8, 9 | 8 (`tests/lib.sh`, `tests/sections/*.sh`) and 9 (`orchestrator/selftest.sh`, `orchestrator/tests/...`, `.specs/spec-kit.json`) are disjoint; 10 names `tests/lib.sh` and `orchestrator/selftest.sh`, so it waits. `.specs/spec-kit.json` (the hygiene pins) is in open tasks 9, 17, 18, 19 and 23, which keeps those apart |
+| v090 (this spec, with this PR's `after:` lines) | 2, 14, 15 | 2, alone | design.md has no `### Task N` sections, so `plan` prints "none declared (runs alone)" for each task; 14 and 15 name `after: 10`; 11 and 16 to 21 wait on their `after:` tasks, 12 and 13 on every lower open task |
 | ord-142 (E5) | 1, a DECISION | none | `precheck` stops at the open DECISION |
 | ord-151 (E1), ord-155 (E3), ord-156 (E4) | 1 each | 1 each | one task per feature |
 | ord-152 (E2) | 1 | 1 | task 2 has no `after:` and no Touches |
@@ -654,10 +660,10 @@ running; journal names, `_lint`'s worktree and temp paths are keyed by `os.getpi
 parent waits with a blocking `os.waitpid` (no polling loop), records each exit code, and forwards SIGTERM to the PIDs it
 recorded, never by pattern. Ctrl-C reaches the children through the shared process group; the parent catches its own
 `KeyboardInterrupt` and keeps reaping until every child has exited (each kills its boxes on the way out), then writes
-`batch_end`. `run_batch` is a second line in a new `orchestrator/batch.py` with its own steps (tip, evidence, form,
-spawn, collect, re-gate, ticks), each taking and returning an explicit record. It calls plain helpers (`gatebox`,
-`escalation`, the `Platform` adapter, and a gate-verdict function task 15 extracts from `Gates.gates`), never a `TaskRun`
-method, so `run_task` stays the only caller of the task stations (O18).
+`batch_end`. `run_batch` is a second line in a new `orchestrator/batch.py` with its own steps (tip, queue, evidence,
+form, spawn, collect, ticks), each taking and returning an explicit record. It calls plain helpers (`gatebox`,
+`escalation`, the `Platform` adapter, and two functions task 15 extracts: the gate verdict from `Gates.gates` and the plan
+comment from `plan_row`), never a `TaskRun` method, so `run_task` stays the only caller of the task stations (O18).
 
 **One sandbox clone per task.** Three children in one sandbox would trip each other's `verify`: each `git worktree add`
 changes the git common dir, and each branch a child creates changes the refs every sibling recorded at setup. Relaxing
@@ -681,7 +687,7 @@ security-sensitive part of v120. #131's live probe then covers each relay as it 
 
 | What | Risk with three children | Answer |
 |---|---|---|
-| The plan comment | two read-modify-writes interleave and lose a row; GitHub's list can lag a create, so two children could each create "the" comment | the parent creates or patches the comment, with its `- batch:` line, before it spawns, so children only patch; `plan_row` holds an exclusive `fcntl.flock` on `~/.specter-run/locks/plan-<feature>.lock` from its find to its post, the parent's writes too, and keeps `- batch:` lines as it keeps task rows |
+| The plan comment | two read-modify-writes interleave and lose a row; GitHub's list can lag a create, so two children could each create "the" comment | the parent creates or patches the comment, with its `- batch:` line, before it spawns, so children only patch. Both write through one plain function that task 15 extracts from `plan_row`, as it extracts `gaterun.verdict`: `record.plan_comment(plat, feature, rows=..., batch=...)` holds an exclusive `fcntl.flock` on `~/.specter-run/locks/plan-<feature>.lock` from its find to its post, parses `- task N:` and `- batch:` lines with one grammar, and screens the text as `Record.body` does (`pr_text`, cut at `BODY_MAX`; that logic becomes a plain function both call). `plan_row` calls it for a child; the parent calls it directly, never a `TaskRun` method |
 | Gate containers | REQ-V090-07: one at a time when the policy flag is on | `gate_container` holds `~/.specter-run/locks/gates.lock` (blocking `flock`) around the run; the wait is journaled as `gate_wait` seconds and is not counted in `timeout_s`. The parent's gate runs take the same lock. STOP is checked before the lock is taken, so a child that is waiting acts on STOP once it holds the lock: at most one gate run's `timeout_s` later. O17 |
 | `board.html` | three writers | already atomic (`board.write_file`: temp file, then `os.replace`); the last writer wins |
 | `specter-box-m2` | three boxes write one Maven cache | `shortcut: boxes share a writable Maven cache, run with -o, so writes are rare; give each task a copy of the volume when a batch shows a corrupt artifact` |
@@ -691,59 +697,95 @@ A lock file is released by the kernel when its holder dies, so a killed process 
 
 **The repository lock.** One `batch` invocation at a time per repository: `~/.specter-run/locks/repo-<owner>-<name>.lock`,
 taken without blocking (held: exit 0, "a batch runs"). `task --plan` takes the same lock, so a hand-run `task` and a
-`batch` never overlap; a child started with `--batch` skips it, because its parent holds it. A new batch also forms only
-when no bot PR other than an escalated one is open on the repository (any feature, `task` or `batch`), so the merge
-order gated at collect covers every open bot PR. This closes slice 2's "no lock between two invocations" shortcut. O19
-has the per-feature alternative. `shortcut: --batch is the parent's flag and skips the lock; a human who passes it by
-hand skips the guard, not a trust check.`
+`batch` never overlap; a child started with `--batch` skips it, because its parent holds it. The lock dies with its
+holder, and a SIGKILLed parent's children run on, so the lock alone does not show a live batch. Batch journals are
+therefore kept per repository (`~/.specter-run/batch/<owner>-<name>/`, every feature's batches in one folder), and the
+liveness check (step 1) reads every `spawned` record there: a live child of any batch of the repository makes `batch`,
+for any feature, report and exit 0, and `task --plan` runs the same check. A new batch forms only when no open bot PR
+without the `specter:escalated` label is on the repository (any feature, `task` or `batch`) and no `tripwire` record
+blocks (Failure isolation). `task --plan` refuses the same way (exit 0, "bot PRs are open: #a, #b; run `batch`"), its own
+task's PR excepted, which resume handles. So the open, non-escalated bot PRs of a repository are always one batch's
+members, or one `task` PR, or one tick PR, and the queue below orders them. This closes slice 2's "no lock between two
+invocations" shortcut. O19 has the per-feature alternative. `shortcut: --batch is the parent's flag and skips the lock;
+a human who passes it by hand skips the guard, not a trust check, and the PR it opens is a draft.`
 
 **The batch invocation, step by step.** One invocation runs at most one batch, then exits; it never sleeps in a loop.
 
 1. **Preflight.** `--plan` and `runtime: container` are required (as platform mode requires them), else exit 2. STOP file
-   or `specter:stop` label: exit 3. Take the repository lock. If any child of the last batch is still alive (each
-   `spawned` record's PID and start time, checked as `resume.proc_start` checks them): report, exit 0, start nothing.
-2. **Tip.** Read the platform's main tip. If its tree is not one already gated (the batch journal caches `tip_gates` by
-   tree sha, so a squash merge of a gated merge-order prefix is not gated twice), gate it: an export of the tip, the tip's
-   own `gates.py` and Gates table from the parent's trusted worktree of the tip, in the gate container under the gate
-   lock, judged by the extracted verdict function (a Docker fault is an `infra` escalation, never red). Red: post or
-   update one bot issue for the repository (marker `obj=tip task=main`), exit 1, dispatch nothing (REQ-V090-06 "A red
-   tip"). Dispatch resumes when a later tip gates green; the issue stays open for the maintainer, since the factory never
-   closes one.
-3. **Re-gate after an unexpected tip.** If the tip moved and its tree equals none of the gated merge-order prefixes (a PR
-   merged out of order, or anything else landed), re-gate every open bot PR on the repository (next paragraph but one).
+   or `specter:stop` label: exit 3. Take the repository lock. If any child of any batch of the repository is still alive
+   (each `spawned` record's PID and start time, checked as `resume.proc_start` checks them): report, exit 0, start
+   nothing. The sandbox's HEAD must be the platform's main tip, as `precheck` checks it (`orchestrator/prepare.py#precheck`),
+   else exit 2 ("fetch the sandbox"): the tip, queue and evidence steps read the parent's clone of the sandbox, whose
+   `origin/HEAD` is the sandbox's branch, so a stale sandbox would gate and count an old tip.
+2. **Tip.** Read the platform's main tip. If its tree is not one already gated (the repository's `queue.jsonl` caches
+   `tip_gates` and `order_gates` by tree sha, so a squash merge of a gated merge-order prefix is not gated twice), gate
+   it: an export of the tip, the tip's own `gates.py` and Gates table from the parent's trusted worktree of the tip, in
+   the gate container under the gate lock, judged by the extracted verdict function (a Docker fault is a `docker` halt,
+   with its `docker_action` hint, never red). Red: post or update one bot issue for the repository (marker `obj=tip
+   task=main`), exit 1, dispatch nothing (REQ-V090-06 "A red tip"). Dispatch resumes when a later tip gates green; the
+   issue stays open for the maintainer, since the factory never closes one.
+3. **Queue.** Keep one ready bot PR per repository, gated on the current tip (the queue step, below).
 4. **Evidence.** `tiers.py --evidence --json` from the same worktree. A tier whose verdict is `breach` (exactly the tiers
    with a non-null `demote`) pauses the batch (O14): post or update one bot issue per tier (marker `obj=evidence
    task=<feature> tier=<name>`) quoting the demote line, exit 1. Exit 2 from `tiers.py` escalates `unexpected`.
 5. **The open batch, if any.** Members whose PRs are open: update the plan comment, exit 0. Every member merged or
    escalated: open the tick PR (O13), exit 0. Tick PR open: exit 0. Tick PR merged, or nothing to tick: the batch is
    closed; go on.
-6. **Form** the next batch as above (also requiring no open non-escalated bot PR on the repository). Empty: write the plan
-   comment ("nothing ready"), exit 0.
+6. **Form** the next batch as above (also requiring no open non-escalated bot PR on the repository and no blocking
+   `tripwire` record). Empty: write the plan comment ("nothing ready"), exit 0.
 7. **Spawn.** Journal `batch_start` (feature, members, tip, worst-case dispatches), write the plan comment's `- batch:`
    line, make the clones, start the children, journal `spawned` (n, PID, start time, clone) for each.
-8. **Collect.** Wait for every child; journal `child_exit` (n, rc) as each ends. Then gate the merge order (next
-   paragraph), then `batch_end` with the summed reported cost. Remove the clones the rule above allows. Exit 1 when any
+8. **Collect.** Wait for every child; journal `child_exit` (n, rc) as each ends. Then gate the merge order and run the
+   queue step (next paragraph), then `batch_end` with the summed reported cost. Remove the clones the rule above allows. Exit 1 when any
    child or merge-order check escalated, 3 when any child stopped, else 0.
 
 **Gates before and after each merge.** The factory never merges (REQ-V090-06): the maintainer does, or the approver job
-for Human `none`, which stays off for factory PRs (decision 13). So the factory cannot gate a merge as it happens. It can
-gate, before any merge, the trees main will hold if the members are merged in the planned order (O15 (d), O20). At
-collect, the members that opened a ready PR are ordered by task number, A, B, C. In its own clone the parent fetches each
-head from the member's clone (a local fetch; the head must equal the head that child journaled as `pushed`, else
-`unexpected`), builds local merge commits tip+A, tip+A+B and tip+A+B+C in a detached worktree (never pushed; the clone's
-fresh config defines no merge driver), and gates each under the gate lock: at most `max_agents` runs, since each child
-already gated tip+X alone. The first prefix that conflicts or is red escalates its last member as slice 2 escalates a
-draft (label `specter:escalated`, a comment with the first gate error lines, kind `decision`, "conflicts with the earlier
-members merged in order; close it and delete its branch, and the next `batch` reruns it on the new tip", resume row 8);
-the prefix goes on without it. Each green member gets one comment (marker `obj=tip-check task=<feature>/<n> tip=<sha>`)
-giving its place in the order, and the plan comment's `- batch:` line names the order. With E1 and E4 as two members, the
-tip+E1+E4 run would have been red before the first merge.
+for Human `none`, which stays off for factory PRs (decision 13). Nor does it run between invocations (decision 1: no
+daemon; O6: no CI trigger). So it cannot gate a merge as it happens. It keeps an invariant instead, over every open bot
+PR on the repository, whatever command opened it and whether its parent is alive or dead: **a bot PR is ready only
+while its head, merged onto the current main tip, is a tree the factory gated green; every other open bot PR is a
+draft** (O15 (e), O20 (b)). A draft cannot be merged, so no bot PR reaches main ungated after another merges. A
+maintainer who turns a draft ready by hand overrides the queue, as a ruleset bypass would.
 
-After a merge, step 2 sees a new tip. When its tree equals a gated prefix, nothing more is needed. When it does not
-(step 3), the parent re-gates every open bot PR on the repository by its `obj=pr` marker, whatever feature or command
-opened it: it fetches the PR's head from the platform (a read through `Platform.git` with `write=False`; the head must
-equal the marker's `head=`), merges it locally onto the new tip and gates it, and posts a `tip-check` comment or
-escalates as above. This is the fallback that covers PRs opened by `task`, and a human who merged out of order.
+- *Who opens drafts.* A child started with `--batch` opens its PR as a draft whatever its verdict, with a `queued` line
+  in the body, and so does the tick PR; only a batch parent turns them ready. `task --plan` without `--batch` opens a
+  ready PR as now: its guard makes it the only open non-escalated bot PR, and its own gate ran on the tip it was pushed
+  onto. Slice 2's drafts (`**Not ready:**`, labelled `specter:escalated`) are never in the queue.
+- *Gated trees.* A tree counts as gated green when it is a `tip_gates` or `order_gates` entry in the repository's
+  `queue.jsonl`, or when it is a PR's own head tree and the PR was built on that tip (its own `### Gates` block ran on
+  it). Checking a PR costs one local merge of its head onto the tip in the parent's clone, and a gate run only when the
+  resulting tree is not cached.
+- *At collect.* The members that opened a PR are ordered by task number, A, B, C. In its own clone the parent fetches each
+  head from the member's clone (a local fetch; the head must equal the head that child journaled as `pushed`, else
+  `unexpected`), builds local merge commits tip+A, tip+A+B and tip+A+B+C in a detached worktree (never pushed; the
+  clone's fresh config defines no merge driver), and gates each under the gate lock: at most `max_agents` runs, since
+  each child already gated tip+X alone. Each green tree goes into `order_gates`. The first prefix that conflicts or is red
+  escalates its last member as slice 2 escalates a draft (label `specter:escalated`, a comment with the first gate error
+  lines, kind `decision`, "conflicts with the earlier members merged in order; close it, delete its branch and remove
+  the label, and the next `batch` reruns it on the new tip", resume row 8); the prefix goes on without it. Each green
+  member gets one comment (marker `obj=tip-check task=<feature>/<n> tip=<sha>`) giving its place in the order, and the
+  plan comment's `- batch:` line names the order. Then the queue step turns A ready. With E1 and E4 as two members, the
+  tip+E1+E4 run would have been red before the first merge.
+- *The queue step* runs at step 3 of every `batch` invocation, for any feature, and at the end of collect. It lists the
+  open bot PRs of the repository by their `obj=pr` marker (any feature, from `task` or `batch`, the tick PR included) and
+  skips those labelled `specter:escalated`. A ready PR whose head merged onto the current tip is not a gated tree (a merge
+  from outside the queue moved main) is turned back into a draft (`gh pr ready --undo`) and its `tip-check` comment says
+  `queued`. Then, while no PR is ready, it takes the first queued draft (a draft whose body or `tip-check` comment says
+  `queued`), in order: the open batch's members by task number, then any other by PR number. It fetches the head from
+  the platform (a read through `Platform.git` with `write=False`; the head must equal the marker's `head=`, else
+  `unexpected`), merges it onto the current tip, and gates the result unless it is cached. Green: the tree is cached, the
+  PR is turned ready (`gh pr ready`), and its `tip-check` comment names the tip. Red or a conflict: escalated as at
+  collect, and the next queued draft is tried. After A is squash-merged the tip's tree is tip+A, so B's merge onto it is
+  the cached tip+A+B and B turns ready with no gate run.
+- *Who re-gates, and when.* The parent of the next `batch` invocation on the repository, for any feature, in its queue
+  step, before it turns any PR ready. Safety does not wait on that invocation: until it runs, every queued PR stays a
+  draft and cannot be merged. Progress does: after each merge the next PR turns ready at the next invocation, and
+  `task --plan` refuses while bot PRs are open and says to run `batch`. An orphan child's PR, opened after its parent
+  died, is a queued draft like any other and is gated before it turns ready.
+
+`shortcut: a merge from outside the factory (a human's own PR, an admin push) between the ready PR's gate and its merge is
+seen only at the next invocation, which turns that PR back into a draft and re-gates it, while the tip gate catches a red
+main; a commit status that a ruleset requires (O15 (b)) closes the gap, take it if such a merge breaks main.`
 
 **The evidence pause.** REQ-V090-06 pauses dispatch "for that tier" on a breach, but a task's tier is known only after
 its diff exists, so the batch pauses all dispatch while any tier is in breach (O14). Applying the demote does not end
@@ -752,6 +794,9 @@ the breach: `tiers.py` does not compare the Human column, so the same reverted c
 says `breach` for it, or when a login in `platform.maintainers` other than the bot removes `specter:escalated` from that
 tier's evidence issue, checked from the item's events as resume row 14 checks it. The clearance holds for that tier
 until its verdict leaves `breach` once; a later breach labels the issue again. The profile edit stays the maintainer's.
+REQ-V090-06 as written has no release clause, so this maintainer release is the one SHALL question of slice 3: it holds
+only if the maintainer accepts O14's dated amendment, and without it the pause lifts only when the verdict leaves
+`breach` (O14 (b)).
 
 **The tick PR (O3).** When every member is merged or escalated, the parent opens one PR on `orch/<feature>/ticks-<a>-<b>-<c>`
 (the merged task numbers, so a rerun finds it by name and marker `obj=ticks task=<feature> tasks=<a>,<b>,<c>`). Its one
@@ -763,13 +808,13 @@ the `### Risk tier` block; it has no review, so `ready.py` is not run and the bo
 maintainer merges it. With O13 (a) the next batch forms only after that merge, so the ready set at the tip is right by
 construction and `ready_tasks` does not change.
 
-**Resume.** The batch record is a journal at `~/.specter-run/batch/<feature>/<batch-id>.jsonl`, outside `journal/`, so the
-board does not read it as a run.
+**Resume.** The batch record is a journal at `~/.specter-run/batch/<owner>-<name>/<batch-id>.jsonl` (the feature is in
+`batch_start`), beside the repository's `queue.jsonl`, outside `journal/`, so the board does not read either as a run.
 
 | Found at the start of `batch` | Action |
 |---|---|
 | the repository lock held | another invocation runs: exit 0 |
-| a child of the last batch alive (PID and start time) | report, exit 0; restart nothing and remove no clone |
+| a child of any batch of the repository alive (PID and start time) | report, exit 0; restart nothing and remove no clone |
 | `batch_start` with no `batch_end`, the parent and every child dead | per member, by its own journal: an end event (`pushed`, `pr_opened`, `escalated`, `stopped`) needs nothing; `task_start` and no end restarts the child on its clone, and the Slice 2 table escalates it as interrupted (row 12); no `task_start` gets a new clone at the current tip, after step 2, and runs. A restarted child's exit 0 never removes a clone. Then collect as in step 8 |
 | a child that exited 2 (bad input, such as the tip moving under it) | printed; the member is retried at the next invocation, with no dispatch spent |
 | a clone or work dir under `work/batch-<id>/` that no record names | left alone, listed in the plan comment for the maintainer, never deleted by pattern |
@@ -778,30 +823,38 @@ board does not read it as a run.
 clones, boxes and relays, and run on. Its dependents (tasks whose `after:` names it) stay blocked by the ready set. The
 exception is a tripwire (a trust path touched, a write outside the worktree, a leaked secret in the diff). Runtime
 isolation does not cover inputs: every sibling read the same spec at the same base, and a planted instruction there
-reaches all of them. So with O16 (a′) the siblings finish and open their PRs, the parent labels each sibling PR
-`specter:escalated` (kind `decision`, "a sibling tripped: <reason>"), and no new batch forms for the repository until a
-maintainer clears them. STOP stops every child at its next check, as it stops one task now.
+reaches all of them. So with O16 (a′) the siblings finish and open their PRs (drafts, as every batch child's), the
+parent labels each sibling PR `specter:escalated` (kind `decision`, "a sibling tripped: <reason>"), and it journals
+`tripwire` (the tripwired task and its escalation item) in the batch journal. No batch forms for the repository while
+any of its batch journals holds a `tripwire` record whose escalation item still carries `specter:escalated`; the
+formation guard's "non-escalated" exemption does not lift this. The tripwire is **cleared** when a login in
+`platform.maintainers` other than the bot removes that label from the tripwired task's escalation item, read from the
+item's events as resume row 14 reads them; a removal by anyone else does not clear it (row 14a). Each sibling PR is then
+cleared on its own, as any escalated PR: the maintainer removes its label to keep it, and it rejoins the queue as a
+draft that is gated before it turns ready; or closes it, deletes its branch and removes the label, and the task reruns
+(row 8). STOP stops every child at its next check, as it stops one task now.
 
 **Journal and board.** Each child journals as a single task does, plus `batch` on `task_start`. The batch journal holds
-`batch_start`, `spawned`, `child_exit`, `tip_gates`, `order_gates`, `regate`, `tick_pr` and `batch_end`. The board needs no
+`batch_start`, `spawned`, `child_exit`, `tripwire`, `tick_pr` and `batch_end`; the repository's `queue.jsonl` holds
+`tip_gates`, `order_gates` and `queue` (each PR turned ready or back to draft). The board needs no
 change: it already lists concurrent runs, running ones first. Grouping runs by batch id on the board is left for later.
 
 **Cost and resources.** Per-task caps stay (`max_dispatches`, `timeout_s`). A batch's worst case is `max_agents` ×
 `max_dispatches` dispatches (21 at most); `plan` prints it and `batch_start` records it. `batch_end` records the sum of the
 cost its children reported. Gates add one tip run per new tree, at most `max_agents` merge-order runs per batch, and a
-re-gate per open bot PR after an unexpected tip, all serialized by the gate lock. `shortcut: no per-batch or per-day cost
+queue run per PR whose merge onto the tip is not a cached tree, all serialized by the gate lock. `shortcut: no per-batch or per-day cost
 cap; one human starts each invocation and it runs one batch; add a budget key when a scheduled run exists (O6).`
 
 #### Trade-offs
 
 | Option | Gains | Costs | Ops impact | Why not |
 |---|---|---|---|---|
-| **A. A batch parent that starts one `task` child process per member, each on its own sandbox clone with its own relay; one open batch per repository; the merge order gated at collect, and every open bot PR re-gated after an unexpected tip** | Every slice 1 and 2 invariant and resume row holds per task unchanged; failure isolation comes from the OS; Ctrl-C and SIGTERM already work per child; `run_task` untouched; R2's break is caught before the first merge | One new module and command; three clones, three relays; three lock files; gate runs serialized | One journal per task as now, plus a batch journal; the board shows the children as runs; rollback is not running `batch` | Chosen |
+| **A. A batch parent that starts one `task` child process per member, each on its own sandbox clone with its own relay; one open batch per repository; the merge order gated at collect, and one ready bot PR per repository, every other a draft until gated on the current tip** | Every slice 1 and 2 invariant and resume row holds per task unchanged; failure isolation comes from the OS; Ctrl-C and SIGTERM already work per child; `run_task` untouched; R2's break is caught before the first merge | One new module and command; three clones, three relays; three lock files; gate runs serialized | One journal per task as now, plus a batch journal; the board shows the children as runs; rollback is not running `batch` | Chosen |
 | B. Threads in one process, each calling `run_task` | No clones or child processes | `signal.signal` is main-thread only, so boxes outlive a SIGTERM; PID-keyed journal and paths collide; `sys.exit` in `die`; one crash can take every line | One journal file shared or renamed; debugging interleaved stacks | Breaks the kill and resume guarantees |
 | C. One process multiplexing three agents (select or asyncio over `run_role`) | One journal, one token | Rewrites the synchronous line into an event loop; every station changes | A new failure mode per station | Far more code for no gain over A |
 | D. One shared sandbox, `verify` relaxed to ignore siblings' refs and worktrees | No clones | Weakens the tripwire for exactly the writes it exists to catch; sibling branches in one ref space | A tripwire that fires on siblings, or stays silent on a worker | Trades safety for disk the clones barely use |
 | E. A platform merge queue, or "require branches up to date" with a status check | The platform enforces gate-before-merge | GitHub's merge queue needs CI checks (Actions minutes, ruled out by O6); "up to date" makes the bot merge main into its branches, which moves the reviewed head and voids the review | CI logs, Actions billing | Ruled out by local-first CI and by review-at-head |
-| F. Do nothing: stay serial, `max_agents` 1 | No new code | No throughput; R2's blind-merge risk stays for several `task` PRs open at once | None new | A with `max_agents: 1` is F plus the merge-order and re-gate checks |
+| F. Do nothing: stay serial, `max_agents` 1 | No new code | No throughput; R2's blind-merge risk stays for several `task` PRs open at once | None new | A with `max_agents: 1` is F plus the merge-order gate and the queue |
 
 Smaller choices: pattern overlap per file rather than per function, with no tree expansion (stricter, and new files under
 a declared folder count); a relay per task rather than a shared one (no relay change); the gate lock rather than parallel
@@ -814,7 +867,7 @@ three lock files and one extracted helper; no dependency; nothing in `kit/`. It 
 second line beside `run_task` that calls helpers, not task stations.
 
 **Reversibility.** Two-way: `batch` is a separate command and `max_agents: 1` makes it serial; `task` changes only by the
-two locks and the `--batch` field. What is posted (tip-check comments, tick PRs, escalations) goes through `pr_text`, as
+two locks, the liveness check, the open-PR guard and `--batch` (the `batch` field, a draft PR). What is posted (tip-check comments, tick PRs, escalations) goes through `pr_text`, as
 every slice 2 body does.
 
 #### Open questions for the maintainer
@@ -822,13 +875,13 @@ every slice 2 body does.
 | # | Question | Options | Recommended |
 |---|---|---|---|
 | O13 | When does the next batch start? | (a) after the batch's tick PR is merged; (b) as soon as every member is merged or escalated, counting a merged `orch/` PR as ticked in `ready_tasks`, `precheck` and #157's check | **(a).** No change to the ready set's meaning; the tick PR is the batch's checkpoint for the human. Cost: one more small merge per batch (at most one per three tasks). Revisit if human minutes per task rise |
-| O14 | What does a `breach` from `tiers.py --evidence` pause, and what lifts it? | (a) every batch, since the tier is unknown before the diff; lifted per tier when `--evidence` no longer says breach, or when a listed maintainer removes the label from that tier's evidence issue (actor-checked like resume row 14); (b) the same scope, lifted only when `--evidence` clears, which can take weeks and has no human action at `required`; (c) only tasks whose label lands on the breached tier, found after the build, so their dispatches are spent | **(a).** Keeps REQ-V090-06 (the pause contains "that tier"), and gives the maintainer a release that does not teach him to loosen the Evidence row. Applying the demote alone does not clear a breach |
-| O15 | How are the trees main will hold checked before the human merges? | (a) after each merge, re-gate the batch's other open PRs on the new tip; (b) (a) plus a commit status that a ruleset requires (the App's commit-statuses write permission and a new `Platform.api` route); (c) tip gates only, after the fact; (d) at collect, gate the merge order's prefixes tip+A, tip+A+B, tip+A+B+C as local merges, and after a merge re-gate every open bot PR on the repository only when the new tip's tree is not a gated prefix | **(d).** It catches R2's break before the first merge, with at most `max_agents` extra gate runs and heads from local clones; (a) relies on the human rerunning `batch` between merges and, scoped to one batch, would not have seen E1 and E4 at all. (b) only if a blind merge happens again |
-| O16 | Does a tripwire in one task stop its siblings? | (a) siblings finish and their PRs stand; (a′) siblings finish, their PRs are labelled `specter:escalated` ("a sibling tripped"), and no new batch forms until the maintainer clears them; (b) kill the siblings at once | **(a′).** Runtime isolation does not cover the spec and base they all read; their work is kept, but nothing reads as mergeable until a human looks. One label per sibling, no new mechanism |
+| O14 | What does a `breach` from `tiers.py --evidence` pause, and what lifts it? | (a) every batch, since the tier is unknown before the diff; lifted per tier when `--evidence` no longer says breach, or when a listed maintainer removes the label from that tier's evidence issue (actor-checked like resume row 14). REQ-V090-06 has no release clause, so (a) needs a dated amendment of it, recorded as O10 and O12 were: "The pause for a tier ends when its verdict leaves `breach`, or when a maintainer removes `specter:escalated` from that tier's evidence issue (decision 7)"; (b) the same scope, lifted only when `--evidence` stops saying breach: meets REQ-V090-06 as written, but no tier then has a human release short of loosening the Evidence row, since applying the demote does not clear a breach at any tier, so the pause can last until the reverted commits leave the window (weeks); (c) only tasks whose label lands on the breached tier, found after the build, so their dispatches are spent; (d) (a) or (b), but a breach at a tier whose Human is already `required` is recorded (its evidence issue is posted) and pauses nothing, since every PR there already waits for a human; also an amendment, since "that tier" then pauses nothing | **(a), with the amendment.** It gives the maintainer a release that does not teach him to loosen the Evidence row, through the release the factory already uses (decision 7). If he refuses the amendment, (b) is the answer that meets the SHALL as written |
+| O15 | How are the trees main will hold checked before the human merges? | (a) after each merge, re-gate the batch's other open PRs on the new tip; the PRs stay ready, so this holds only if the human runs `batch` between merges, and scoped to one batch it would not have seen E1 and E4; (b) a commit status from the factory's gate run that a ruleset requires for merging: the platform enforces it on every merge, a human's own PR in between included; needs the App's commit-statuses write permission and a new `Platform.api` route; (c) tip gates only, after the fact; (d) at collect, gate the merge order's prefixes tip+A, tip+A+B, tip+A+B+C as local merges; the PRs stay ready, and after a merge every open bot PR is re-gated only when the new tip is not a gated prefix, so an out-of-order merge, or a `task` PR opened between invocations, is re-gated only if the human runs `batch` before the next merge (round 2's B-1); (e) (d)'s prefixes at collect, plus one ready bot PR per repository: every other open bot PR, from `batch` or `task`, is a draft until the queue step of the next `batch` gates it on the current tip (cached by tree, so a gated prefix costs no run) and turns it ready | **(e), with O20 (b).** It catches R2's break before the first merge, and no bot PR reaches main ungated after another merges without relying on the human to run `batch`: a draft cannot be merged. Cost: one `batch` run between merges to turn the next PR ready. A merge from outside the factory is still seen only afterwards; (b) closes that, if it happens |
+| O16 | Does a tripwire in one task stop its siblings? | (a) siblings finish and their PRs stand; (a′) siblings finish, their PRs are labelled `specter:escalated` ("a sibling tripped"), and a `tripwire` record in the batch journal blocks every new batch on the repository until a listed maintainer removes the label from the tripwired task's escalation item (actor-checked as resume row 14); each sibling PR is then cleared on its own, as any escalated PR; (b) kill the siblings at once | **(a′).** Runtime isolation does not cover the spec and base they all read; their work is kept, but nothing reads as mergeable until a human looks. One label per sibling and one journal record; the clearance is the label removal the factory already uses (decision 7) |
 | O17 | Gate containers in a batch: one at a time? | (a) yes, a host lock, as REQ-V090-07 says; (b) up to `max_agents` at once, which amends REQ-V090-07 | **(a).** A gate run is minutes and an agent run tens of minutes, so the queue costs little; memory stays bounded on the laptop. Amend only if the batch report shows gate waits dominating |
 | O18 | The stations rule says only `run_task` calls stations. Is a second line, `run_batch` in `batch.py`, with its own steps and handoff records, allowed? | (a) yes, two lines: batch steps call plain helpers (`gatebox`, `escalation`, the adapter, the extracted gate verdict), never `TaskRun` methods, and children run `task`; (b) fold batching into `run_task` | **(a).** It keeps `run_task` as is and gives the batch steps their own tests, mirroring the stations |
-| O19 | Lock scope: one batch per feature or per repository? | (a) per repository: one invocation at a time, `task --plan` takes the same lock, and a new batch forms only when no non-escalated bot PR is open on the repository; (b) per feature: batches of several features open at once, each gating only its own members | **(a).** Main is shared, so the merge order is only fully gated when the open PRs are one batch. Cost: features wait for each other; with at most three agents that is the same throughput |
-| O20 | In what order are the members merged? | (a) task-number order, gated as prefixes; the PRs stay ready and the order is advice (a `tip-check` comment per PR and the plan comment); (b) the same, but every member except the next is a draft (`gh pr ready --undo`), and the next invocation marks the next one ready; (c) any order the human picks, with a re-gate after each merge | **(a).** The prefixes are gated before any merge, and an out-of-order merge still triggers the re-gate of every open bot PR (step 3). Take (b), which makes the queue structural, if an out-of-order merge happens |
+| O19 | Lock scope: one batch per feature or per repository? | (a) per repository: one invocation at a time, `task --plan` takes the same lock and refuses while another non-escalated bot PR is open, and a new batch forms only when no non-escalated bot PR is open on the repository; (b) per feature: batches of several features open at once; with O15 (e)'s queue their PRs wait as drafts behind one another, so main stays gated, at the cost of longer queues, more queue gate runs and several features' tick PRs in one queue | **(a).** The simplest state to check: the open bot PRs are one batch, one `task` PR or one tick PR. Cost: features wait for each other, and throughput is bounded by the maintainer's review and merge latency, not by agent slots: no batch forms until every open bot PR, the tick PR included, is merged or escalated. (b) lets feature Y run while X waits for review; take it if PRs wait for review longer than a batch takes to run |
+| O20 | In what order are the members merged? | (a) task-number order, gated as prefixes; the PRs stay ready and the order is advice (a `tip-check` comment per PR and the plan comment); an out-of-order merge is re-gated only if the human runs `batch` before the next merge; (b) the same order, but only the queue's first PR is ready and every other is a draft; the queue step of the next invocation turns the next one ready after its gate on the current tip (O15 (e)); (c) any order the human picks, with a re-gate after each merge, which again holds only if `batch` runs between merges | **(b).** The only option that enforces the order: a draft cannot be merged by a slip. Cost: one `batch` run between merges. O15 (e) needs it; with (a), round 2's B-1 stays open |
 | O21 | Who writes the `after:` lines that make tasks batchable, and the fixture for the live run? | (a) spec authors write `after:` by hand (the planner, once the triage stage exists); the controller adds one eval fixture spec (task 20); a "write `after:` for parallel work" line in the kit's task template is a separate kit proposal; (b) batches span features (the first ready task of several features), which makes the eval set batchable today (ord-151 with ord-155) but needs a tick PR and plan comment per feature; (c) the orchestrator drops next-task.md's "lower-numbered open task" rule when Touches are disjoint, which diverges from a kit rule | **(a).** No change to the kit or the ready set; the fixture proves batching and the merge-order gate on purpose, with a planted R2-style constructor pair |
 
 ## Traceability
