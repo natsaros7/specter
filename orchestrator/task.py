@@ -8,6 +8,7 @@ from pathlib import Path
 from assemble import Assemble
 from build import Build
 from dispatch import ROUNDS, Dispatch
+import egress
 from escalate import Escalate, escalate
 from gaterun import Gates
 from halt import Halt
@@ -49,6 +50,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.round, self.dispatches, self.outputs = 0, 0, []
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
         self.inv, self.adm = None, {}
+        self.egress = None  # the relay, once started (container runtime)
         self.done = self.last_report = self.feedback = self.tier_text = ""
         self.rows, self.complexity, self.cost, self.reported = [], None, 0.0, 0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
@@ -88,6 +90,8 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         return rc
     run = TaskRun(cfg, sandbox, feature, n, journal, plat)
     try:
+        if cfg["runtime"] == "container":
+            run.egress = egress.start(cfg, journal.path.stem, run.reports)  # before any platform write: a box has no network without it
         if plat:
             done = resume(run)  # design.md Slice 2's table: before any dispatch, from the journal and the platform
             if done is not None:
@@ -105,6 +109,9 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         if h.code == 3:
             return _stopped(run, journal, sandbox, h.reason)
         return escalate(run, h, journal, sandbox, feature, n, plat)
+    finally:
+        if run.egress:
+            run.egress.stop(journal)
     _keep(run)
     shutil.copy(journal.path, run.runs / "journal.jsonl")  # pr.md and advisories.md are already in runs/<id>/, outside the worktrees
     _cleanup(sandbox, run.work)

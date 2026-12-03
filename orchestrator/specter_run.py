@@ -159,10 +159,12 @@ GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates ru
 def box_cmd(box, cmd, cwd, timeout_s):
     """The runner cmd wrapped in a throwaway container. box["mounts"] is [(host dir, "rw"|"ro")], each at the same path;
     `timeout` inside bounds the box even when the Foreman is gone."""
-    # shortcut: open egress on the default bridge network, upgrade to an allowlist proxy before any non-sandbox repo
+    proxy = f"http://{box['proxy']}:3128"  # network and proxy have no default: a missing one is a KeyError, never the open default bridge
     return ["docker", "run", "--rm", "-i", "--init", "--name", box["name"], "--user", f"{os.getuid()}:{os.getgid()}",
-            "--memory", box["memory"], "--cpus", str(box["cpus"]), "--pids-limit", "1024", "--network", "bridge",
+            "--memory", box["memory"], "--cpus", str(box["cpus"]), "--pids-limit", "1024", "--network", box["network"],
+            "--sysctl", "net.ipv6.conf.all.disable_ipv6=1", "--sysctl", "net.ipv6.conf.default.disable_ipv6=1",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", BOX_TOKEN, "-e", "PYTHONDONTWRITEBYTECODE=1",
+            "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}", "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
             *[a for d, mode in box["mounts"] for a in ("-v", f"{d}:{d}" + (":ro" if mode == "ro" else ""))],
             "-w", str(cwd), "-v", f"{BOX_M2}:/home/agent/.m2", box["image"], "timeout", "-k", "10", str(timeout_s + 30), *cmd]
 
