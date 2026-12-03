@@ -1,9 +1,8 @@
 #!/bin/sh
 # Live probe of the box egress allowlist (v120 task 4, REQ-V120-07): sh tests/live/egress/probe.sh [box_image]
-# Run by hand on the factory host, never by a gate: it needs docker, the built box image, the box Maven volume and the
-# token in the shell (export CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w)).
-# It builds the network, relay and box argv with the orchestrator's own egress.start and specter_run.box_cmd, runs each
-# check in a fresh box, prints one dated PASS/FAIL line per check, and removes its relay, network and boxes by name.
+# Run by hand on the factory host, never by a gate; needs docker, the box image and the box token (tests/live/egress/README.md).
+# Builds the network, relay and box argv with egress.start and box_cmd, prints one dated PASS/FAIL line per check in a fresh
+# box, and removes its relay, network and boxes by name.
 # Exit 0: every check passed. Exit 1: a check failed, or the probe crashed (read the traceback). Exit 2: a precondition.
 set -eu
 root=$(cd "$(dirname "$0")/../../.." && pwd)
@@ -19,7 +18,6 @@ from pathlib import Path
 sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
 import egress, specter_run as s
 from halt import Halt
-
 work, image = Path(sys.argv[2]), sys.argv[3]
 boxdir = work / "box"  # the only mount: boxes never see the relay log or the journal, as in production
 run = f"probe-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{os.getpid()}"
@@ -28,8 +26,7 @@ boxdir.mkdir()
 s._term_to_exit()  # SIGTERM unwinds through the finally below
 def line(ok, check, detail):
     print(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {'PASS' if ok else 'FAIL'} {check}: {detail}", flush=True)
-    if not ok:
-        fails.append(check)
+    fails.extend([] if ok else [check])
 def docker(*args):
     return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=60)
 def box(eg, cmd, timeout_s=60):
@@ -51,7 +48,6 @@ def curl_rc(eg, args):  # curl rc 7 is "could not connect"; 28 (timeout) is ambi
     rc, out = box(eg, f"curl -sS -m 5 -o /dev/null {args} 2>&1; echo rc=$?")
     m = re.search(r"rc=(\d+)\s*$", out)
     return int(m.group(1)) if m else -1, out[-160:].replace("\n", " | ")
-
 NPORTS = 1029  # SCAN's list below: 1-1024, 2375, 2376, 3128, 5000, 8080
 SCAN = r'''
 import errno, socket, sys
@@ -80,13 +76,13 @@ print("scanned", len(res), "unexpected:", " ".join(bad[:20]) or "none")
 '''
 ICMP = r'''
 import socket
-try:
-    s = socket.socket(socket.AF_INET6, socket.SOCK_DGRAM, socket.IPPROTO_ICMPV6)
+try:  # a 4-tuple: a 2-tuple drops the %eth0 scope, so the kernel would refuse the send before it reaches eth0 (EINVAL)
+    idx, s = socket.if_nametoindex("eth0"), socket.socket(socket.AF_INET6, socket.SOCK_DGRAM, socket.IPPROTO_ICMPV6)
 except OSError as e:
     raise SystemExit(print("NOSOCKET", e.errno))
 s.settimeout(2)
 try:
-    s.sendto(bytes([128, 0, 0, 0, 0, 1, 0, 1]), ("ff02::1%eth0", 0))
+    s.sendto(bytes([128, 0, 0, 0, 0, 1, 0, 1]), ("ff02::1", 0, 0, idx))
 except OSError as e:
     raise SystemExit(print("SENDFAIL", e.errno))
 try:
@@ -95,18 +91,19 @@ except socket.timeout:
     print("NOREPLY")
 '''
 eng = docker("version", "-f", "{{.Server.Version}}").stdout.strip()
-print(f"probe {run}: engine {eng or '?'}, image {image}, work {work}")
+rev = subprocess.run(["git", "-C", str(Path(sys.argv[1]).parent), "describe", "--always", "--dirty"], capture_output=True,
+                     text=True).stdout.strip()
+print(f"probe {run}: revision {rev or '?'}, engine {eng or '?'}, image {image}, work {work}")
 eg = None
 try:
     eg = egress.start({"box_image": image, "egress_allow": egress.DEFAULT}, run, work / "reports")
     ipam = json.loads(docker("network", "inspect", "-f", "{{json .IPAM.Config}}", eg.net).stdout)[0]
     nets = json.loads(docker("inspect", "-f", "{{json .NetworkSettings.Networks}}", eg.relay).stdout)
     rip, rmac = nets[eg.net]["IPAddress"], nets[eg.net]["MacAddress"]
-    gw = ipam.get("Gateway", "")
-    nogw = not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", gw or "")  # under inhibit_ipv4 it reads "invalid IP": take the subnet's .1
-    gw = re.sub(r"\.\d+/\d+$", ".1", ipam["Subnet"]) if nogw else gw
-    who = "the relay (the bridge has no IPv4)" if gw == rip else "not the relay"
-    line(nogw, "run network has no gateway address", f"inspect gateway={ipam.get('Gateway')!r}; {gw} is {who}; relay {rip} {rmac}")
+    nogw = not re.fullmatch(r"\d+\.\d+\.\d+\.\d+", ipam.get("Gateway") or "")  # inhibit_ipv4: absent or "invalid IP"
+    gw = re.sub(r"\.\d+/\d+$", ".1", ipam["Subnet"]) if nogw else ipam["Gateway"]
+    line(nogw and gw == rip, "run network has no gateway address; its .1 is the relay",
+         f"inspect gateway={ipam.get('Gateway')!r}; .1={gw}; relay {rip} {rmac}")
     rc, out = box(eg, ["curl", "-sS", "-m", "20", "-o", "/dev/null", "-w", "%{http_code}", "https://api.anthropic.com/"])
     line(rc == 0 and re.fullmatch(r"[1-5]\d\d", out or "") is not None, "api reachable through the relay", f"rc={rc} http_code={out[-60:]}")
     rc, out = box(eg, ["curl", "-sS", "-m", "20", "-o", "/dev/null", "-w", "%{http_connect}", "https://example.com/"])
@@ -124,7 +121,7 @@ try:
     line(out == "1", "IPv6 off on eth0", f"disable_ipv6={out[-20:]}")
     rc, out = box(eg, ["python3", "-I", "-c", ICMP])
     last = out.splitlines()[-1] if out else ""
-    line(re.fullmatch(r"SENDFAIL \d+|NOREPLY|NOSOCKET 97", last) is not None, "ICMPv6 echo to ff02::1%eth0 fails", f"rc={rc} {last[-80:]}")
+    line(re.fullmatch(r"SENDFAIL (99|101)|NOREPLY|NOSOCKET 97", last) is not None, "ICMPv6 echo to ff02::1%eth0 fails", f"rc={rc} {last[-80:]}")
     rc, out = box(eg, "getent hosts example.com")
     line(rc == 2, "external DNS (example.com) fails", f"rc={rc} {out[-80:]}")
     rc, out = box(eg, ["claude", "-p", "reply ok"], timeout_s=180)
@@ -132,15 +129,18 @@ try:
     rows = [json.loads(l) for l in eg.log.read_text().splitlines() if l.strip()]
     allowed = sorted({r.get("host") for r in rows if r.get("verdict") == "allow"})
     line(allowed == ["api.anthropic.com"], "relay log allows only api.anthropic.com", f"allowed={allowed}")
-    docker("kill", eg.relay)
-    for what, args in (("through the proxy", "https://api.anthropic.com/"), ("direct", "--noproxy '*' https://api.anthropic.com/")):
-        rc, out = curl_rc(eg, args)  # 5: proxy name gone, 6: no DNS, 7: no route; a 28 or a TLS error means something answered
-        line(rc in (5, 6, 7), f"with the relay killed, the API {what} is unreachable", f"curl rc={rc} {out}")
+    k = docker("kill", eg.relay)
+    for what, args, want in (("the API through the proxy", "https://api.anthropic.com/", (5, 7)),
+                             ("direct IP 1.1.1.1", "--noproxy '*' https://1.1.1.1/", (7,))):  # a 28 or a TLS error: something answered
+        rc, out = curl_rc(eg, args)
+        line(k.returncode == 0 and rc in want, f"with the relay killed, {what} is unreachable", f"kill rc={k.returncode} curl rc={rc} {out}")
 except Halt as h:
     line(False, "egress.start", h.reason)
 finally:
-    if live[0]:
-        s._box_kill(live[0], os.environ)
+    try:
+        live[0] and s._box_kill(live[0], os.environ)
+    except RuntimeError as e:  # still remove the relay and network below
+        print(f"probe: box {live[0]} not confirmed gone: {e}")
     if eg:
         eg.stop(journal)
     for l in (journal.path.read_text().splitlines() if journal.path.exists() else []):
