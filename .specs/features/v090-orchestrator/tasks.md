@@ -225,30 +225,31 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (orchestrator code).
 - [ ] 17 The batch line (needs O16, O18, O19): `specter_run.py batch <feature> --sandbox <dir> --plan <issue>`; without
   `--plan` or with `runtime: host` exit 2; STOP or the stop label exit 3; the repository lock
-  `~/.specter-run/locks/repo-<owner>-<name>.lock` taken without blocking (held: exit 0), and taken by `task --plan` too unless
-  it has `--batch`; batch journals per repository, `~/.specter-run/batch/<owner>-<name>/<id>.jsonl` (`batch_start` with the
-  feature, `spawned` with PID and start time, `child_exit`, `tripwire`, `batch_end` with the summed cost); a live child of
-  any batch of the repository (PID and start time) means report and exit 0, nothing restarted, for `batch` of any feature
-  and for `task --plan`; the sandbox HEAD must equal the platform's main tip (else exit 2, "fetch the sandbox") before
-  task 16's tip and evidence steps; exit 2 with the numbers when `max_agents` × (`box_memory` + 128 MB) + `box_memory`
-  exceeds `docker info`'s `MemTotal`; formation excludes tasks with an open or merged `orch/` PR, an open item labelled
-  `specter:escalated` or a live run, and forms nothing while a bot PR without that label is open on the repository, a
-  `tripwire` record blocks, or an earlier batch of the feature has unticked merged members (until task 19, the maintainer
-  ticks them); `task --plan` refuses while a bot PR without the label, other than its own task's, is open (exit 0, "bot
-  PRs are open: ...; run `batch`"); a child started with `--batch` opens its PR as a draft with a `queued` line whatever
-  its verdict (until task 18 nothing turns it ready); the parent writes its `- batch:` line through `record.plan_comment`
-  before spawning; one `git clone --local` of the sandbox per member under `~/.specter-run/work/batch-<id>/<n>/` (with
-  `SAFE` and `NOCONF`); one child per member (`task ... --sandbox <clone> --plan <issue> --batch <id>`, same process
-  group), with an env of `ENV_ALLOW`, the box token's name, the docker variables, the runners' `env_pass` names, set
-  `SPECTER_*` variables, and `PYTHONPATH` and `SWEEP_ARGV` when set (never `os.environ`); waited on with a blocking
-  `os.waitpid`; SIGTERM forwarded to the recorded PIDs; on Ctrl-C the parent keeps reaping, then writes `batch_end`;
-  resume per design.md "Slice 3" (by each member's own journal; a restarted child's exit 0 never removes a clone); a
-  clone is removed only when the child this parent spawned exited 0 and its journal ends in `pushed` or `pr_opened`; a
-  child's escalation leaves its siblings running; after a tripwire the parent labels each sibling's PR
-  `specter:escalated` (kind `decision`, "a sibling tripped") and journals `tripwire`, which blocks formation on the
-  repository until a login in `platform.maintainers` other than the bot removes the label from the tripwired task's
-  escalation item (newest `unlabeled` event, as resume row 14; O16 (a′)); exit 1 when any child escalated, 3 when any
-  stopped · after: 16 — [REQ-V090-05] [REQ-V090-07]
+  `~/.specter-run/locks/repo-<owner>-<name>.lock` taken without blocking (held: exit 0), and taken by `task --plan` too
+  unless it has `--batch`; batch journals per repository, `~/.specter-run/batch/<owner>-<name>/<id>.jsonl`
+  (`batch_start` with the feature, `spawned` with PID and start time, `child_exit`, `tripwire`, `batch_end` with the
+  summed cost); a live child of any batch of the repository (PID and start time) means report and exit 0, nothing
+  restarted, for `batch` of any feature and for `task --plan`; the sandbox HEAD must equal the platform's main tip (else
+  exit 2, "fetch the sandbox") before task 16's tip and evidence steps; exit 2 with the numbers when `max_agents` ×
+  (`box_memory` + 128 MB) + `box_memory` exceeds `docker info`'s `MemTotal`; formation excludes tasks with an open or
+  merged `orch/` PR, an open item labelled `specter:escalated` or a live run, and forms nothing while a bot PR other
+  than a labelled draft is open on the repository (a labelled ready PR blocks), a `tripwire` record blocks, or an
+  earlier batch of the feature has unticked merged members (until task 19, the maintainer ticks them); `task --plan`
+  refuses while a bot PR other than a labelled draft or its own task's is open (exit 0, "bot PRs are open: ...; run
+  `batch`"); a child started with `--batch` opens its PR as a draft with a `queued` line whatever its verdict (until
+  task 18 nothing turns it ready); the parent writes its `- batch:` line through `record.plan_comment` before spawning;
+  one `git clone --local` of the sandbox per member under `~/.specter-run/work/batch-<id>/<n>/` (with `SAFE` and
+  `NOCONF`); one child per member (`task ... --sandbox <clone> --plan <issue> --batch <id>`, same process group), with
+  an env of `ENV_ALLOW`, the box token's name, the docker variables, the runners' `env_pass` names, set `SPECTER_*`
+  variables, and `PYTHONPATH` and `SWEEP_ARGV` when set (never `os.environ`); waited on with a blocking `os.waitpid`;
+  SIGTERM forwarded to the recorded PIDs; on Ctrl-C the parent keeps reaping, then writes `batch_end`; resume per
+  design.md "Slice 3" (by each member's own journal; a restarted child's exit 0 never removes a clone); a clone is
+  removed only when the child this parent spawned exited 0 and its journal ends in `pushed` or `pr_opened`; a child's
+  escalation leaves its siblings running; after a tripwire the parent labels each sibling's PR `specter:escalated` (kind
+  `decision`, "a sibling tripped") and journals `tripwire`, which blocks formation on the repository until a login in
+  `platform.maintainers` other than the bot removes the label from the tripwired task's escalation item (newest
+  `unlabeled` event, as resume row 14; O16 (a′)); exit 1 when any child escalated, 3 when any stopped · after: 16 —
+  [REQ-V090-05] [REQ-V090-07]
   - Touches: `orchestrator/batch.py` (`run_batch`, spawn, collect, resume), `orchestrator/specter_run.py` (`main`),
     `orchestrator/task.py` (`run_task`: the repository lock, the liveness check, the open-PR guard),
     `orchestrator/publish.py` (`open_pr`: a draft under `--batch`), `orchestrator/fakes/gh`, the fake `docker` (`info`),
@@ -258,8 +259,9 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     round escalates its task and the other two still open PRs (exit 1); a tripwire fake (`trust.sh`) lets its siblings
     finish, labels their PRs, journals `tripwire`, and the next `batch` forms nothing; after a listed maintainer removes
     the label from the tripwired task's escalation item the next `batch` forms, after the bot or an unlisted login does,
-    it does not; a second `batch`, or a `task --plan`, while one runs exits 0 with no dispatch; a `task --plan` while a
-    non-escalated bot PR of another feature is open exits 0 with no dispatch; a live orphan child of feature X (its parent
+    it does not; a second `batch`, or a `task --plan`, while one runs exits 0 with no dispatch; a `task --plan` or a
+    `batch` while an unlabelled bot PR of another feature is open, or a labelled one that is ready, exits 0 with no
+    dispatch, and a labelled draft does not block either; a live orphan child of feature X (its parent
     SIGKILLed) makes `batch Y` and `task --plan` exit 0 with no dispatch; a sandbox HEAD behind the platform tip exits 2;
     SIGTERM to the parent leaves no recorded PID alive, and the rerun escalates the started members as interrupted (row
     12) and runs the never-started one; SIGKILL of the parent with a slow fake runner, then a rerun: no second child is
@@ -277,38 +279,48 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   comment with the first gate error lines, kind `decision`, action "close it, delete its branch and remove the label, and
   the next `batch` reruns it on the new tip") and the prefix goes on without it; each green member gets one `tip-check`
   comment (marker `obj=tip-check task=<feature>/<n> tip=<sha>`) with its place, and the plan comment's `- batch:` line
-  names the order; the queue step, at step 3 of every `batch` invocation (any feature) and at the end of collect: over
-  every open bot PR of the repository by its `obj=pr` marker, labelled ones skipped, a ready PR whose head merged onto
-  the current tip is not a gated tree goes back to draft (`gh pr ready --undo`, `tip-check` says `queued`); while none is
-  ready, the first queued draft (open batch's members by task number, then by PR number) is fetched with
-  `Platform.git(..., write=False)` (equal to the marker's `head=`, else `unexpected`), merged onto the tip, gated unless
-  the tree is cached, and turned ready (`gh pr ready`) on green or escalated as at collect · after: 17 — [REQ-V090-05]
-  [REQ-V090-06]
-  - Touches: `orchestrator/batch.py` (the order and queue steps), `orchestrator/fakes/gh` (`pr ready`, `pr ready --undo`),
-    `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
+  names the order; the queue step, at step 3 of every `batch` invocation (any feature) and at the end of collect, over
+  every open bot PR of the repository by its `obj=pr` or `obj=ticks` marker, in queue order (open batch's members by
+  task number, the tick PR, then by PR number): the demote half checks every PR that is not a draft, labelled or not,
+  keeps ready only the first whose head merged onto the current tip is a gated tree, and turns every other back to
+  draft (`gh pr ready --undo`, `tip-check` says `queued`, a label kept), and it also runs before task 16's red-tip exit;
+  the promote half, while none is ready, takes the first queued draft without the label, fetches it with
+  `Platform.git(..., write=False)` (equal to the marker's `head=`, else `unexpected`), merges it onto the tip, gates it
+  unless the tree is cached, and turns it ready (`gh pr ready`) on green or escalates it as at collect · after: 17 —
+  [REQ-V090-05] [REQ-V090-06]
+  - Touches: `orchestrator/batch.py` (the order and queue steps, the demote before the red-tip exit),
+    `orchestrator/fakes/gh` (`pr ready`, `pr ready --undo`), `orchestrator/tests/sections/batch.sh`,
+    `orchestrator/README.md`.
   - Gate (G6, red first, section `batch`): the R2 case as a fixture (member A changes a constructor, member B's new test
     calls the old one; each green alone): tip+A+B is red at collect, B is escalated with the compile error before any
-    merge, and nothing is pushed; a clean member gets one `tip-check` comment, edited not duplicated on a rerun at the same
-    tip; a textual conflict escalates; after every queue step at most one bot PR of the repository is ready; after collect
-    only A is ready; a squash merge of A (same tree as tip+A) turns B ready with no gate run; B turned ready by hand and
-    merged before A: the next invocation turns A back into a draft, gates it on the new tip and turns it ready only on
-    green; a ready `task` PR of another feature left open when the tip moves (a fake human merge) goes back to draft and
-    is re-gated before it turns ready; an orphan child's draft PR in no gated order is gated on the current tip before it
-    turns ready; a slice 2 draft (`**Not ready:**`) is never turned ready; the escalation text names closing, deleting the
-    branch and removing the label; a head that differs from the journaled push or the marker escalates `unexpected`; no
-    source line pushes a merge commit (grep).
+    merge, and nothing is pushed; a clean member gets one `tip-check` comment, edited not duplicated on a rerun at the
+    same tip; a textual conflict escalates; after every queue step at most one bot PR of the repository is ready,
+    checked on each row below; after collect only A is ready; two ready PRs both built on the current tip (the rollout
+    state: two slice 2 `task` PRs) end with the lower-ordered one ready and the other a queued draft; a labelled ready
+    PR next to a queued member: the first gated stays ready, the other is demoted, a demoted labelled PR keeps its label
+    and is never promoted while labelled, and `batch` forms nothing while a labelled ready PR is open; a queued draft
+    turned ready by hand and not merged is turned back into a draft at the next invocation; a red tip demotes every
+    ready PR whose merge onto it is not a gated tree before the exit; a squash merge of A (same tree as tip+A) turns B
+    ready with no gate run; B turned ready by hand and merged before A: the next invocation turns A back into a draft,
+    gates it on the new tip and turns it ready only on green; a ready `task` PR of another feature left open when the
+    tip moves (a fake human merge) goes back to draft and is re-gated before it turns ready; an orphan child's draft PR
+    in no gated order is gated on the current tip before it turns ready; a slice 2 draft (`**Not ready:**`) is never
+    turned ready; the escalation text names closing, deleting the branch and removing the label; a head that differs
+    from the journaled push or the marker escalates `unexpected`; no source line pushes a merge commit (grep).
   - Merged by: controller (orchestrator code).
 - [ ] 19 The tick PR per batch (O3; needs O13): when every member is merged or escalated, one PR on
-  `orch/<feature>/ticks-<a>-<b>-<c>` (the merged numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c>`), one commit on
-  the tip flipping exactly those task lines to `[x]` and nothing else; the parent checks its diff (one file, those
-  characters, no decision task's line) before the push; the body has a `### Gates` block from a gate run on the commit, the
-  `### Risk tier` block and a "generated, no review" line, through `pr_text`; it opens as a queued draft like a member
-  and the queue step turns it ready (its own head tree is gated, so no extra run); with O13 (a) the next batch waits for
-  its merge, and task 17's "the maintainer ticks them" rule goes · after: 17 — [REQ-V090-04] [REQ-V090-05]
+  `orch/<feature>/ticks-<a>-<b>-<c>` (the merged numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c>
+  head=<sha>`), one commit on the tip flipping exactly those task lines to `[x]` and nothing else; the parent checks its
+  diff (one file, those characters, no decision task's line) before the push; the body has a `### Gates` block from a
+  gate run on the commit, the `### Risk tier` block and a "generated, no review" line, through `pr_text`; it opens as a
+  queued draft like a member and task 18's queue step, which reads `obj=ticks` markers too, turns it ready (its own head
+  tree is gated, so no extra run); with O13 (a) the next batch waits for its merge, and task 17's "the maintainer ticks
+  them" rule goes · after: 17 — [REQ-V090-04] [REQ-V090-05]
   - Touches: `orchestrator/batch.py` (the ticks step), `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
   - Gate (G6, red first, section `batch`): after two merged members and one escalated, the tick PR ticks exactly the two;
     a rerun finds it and opens no second one; a decision task's line or any other changed line refuses the push; while
-    it is open `batch` forms nothing (exit 0); after the fake merge the next batch forms.
+    it is open `batch` forms nothing (exit 0); the next invocation's queue step turns it ready with no gate run, and its
+    marker's `head=` is checked against the fetched head; after the fake merge of the ready tick PR the next batch forms.
   - Merged by: controller (orchestrator code).
 - [ ] 20 The fixture for a live batch (needs O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
   and tasks 2 to 4 name `after: 1` with disjoint design.md `### Task N` Touches, two of them a planted R2-style pair (task 2
