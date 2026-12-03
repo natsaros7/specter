@@ -25,7 +25,7 @@ CONTAINMENT = ("green gate output must end", "the last gate output has no", "nes
                "worker changed something", "worker committed", "reviewer edited code", "report is not a regular file", "report too large",
                "outbox ", "task worktree has an unreadable")
 bad = [f"{f}:{c.lineno}: kind {kinds(c)}" for f, c in calls if any(k not in escalation.KINDS for k in kinds(c))]
-bad += [f"{f}:{c.lineno}: containment reason {lead(c.args[1])!r} must be a tripwire" for f, c in calls if lead(c.args[1]).startswith(CONTAINMENT) and kinds(c) != ["tripwire"]]
+bad += [f"{f}:{c.lineno}: containment reason {lead(c.args[1])!r} must be a tripwire category" for f, c in calls if lead(c.args[1]).startswith(CONTAINMENT) and not all(escalation.KINDS.get(k, (None,))[0] == escalation.TRIP for k in kinds(c))]
 assert len(calls) > 40, len(calls)
 for b in bad: print("bad:", b)
 # the brief survives its own failure, and strips C0, C1 and bidi characters

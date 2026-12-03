@@ -8,6 +8,17 @@ for edit in scripts/check.sh mvnw .mvn/wrapper.properties scripts/sub/x.sh; do
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $edit" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o7: editing $edit wanted a trust halt before the gates (rc=$rc): $esc"
 done
 [ ! -e "$HOME/gate-script-ran" ] || fail "o7: a gate script ran"
+# v140 task 4: a guarded path the task's Touches name exactly is a guarded-task halt (deliver by hand); a glob or no Touches stays a tripwire
+for decl in '`orchestrator/x`' '`orchestrator/*`' ''; do
+  rm -rf "$S/e"; fx "$S/e" 'exit 0'; mkdir -p "$S/e/orchestrator"; echo x > "$S/e/orchestrator/x"
+  [ -z "$decl" ] || printf '\n### Task 1\n\n- **Touches:** %s\n' "$decl" >> "$S/e/.specs/features/f/design.md"
+  git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm decl
+  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\necho y >> orchestrator/x\necho done > "$r"\n' > "$S/edit-$$.sh"
+  cfg4 "/bin/sh $S/edit-$$.sh" edit.sh passlist.sh; task4 "$S/e"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: orchestrator/x" || fail "o7: declared '$decl' wanted a trust halt (rc=$rc): $esc"
+  if [ "$decl" = '`orchestrator/x`' ]; then briefed "trust or security tripwire" "deliver it by hand"
+  else briefed "trust or security tripwire" "do not rerun until you know who put the path"; fi
+done
 # fxrow <dir> <check.sh body> <row>: fx with that one Gates row
 fxrow() {
   fx "$1" "$2"
@@ -122,6 +133,20 @@ ratchet() {
   fi
 }
 K=.specs/spec-kit.json
+# v140 task 4: a Touches that declares spec-kit.json never relabels its refused raise: tripwire text and the ratchet quote stay
+decl_ratchet() {
+  rm -rf "$S/e"; fx "$S/e" 'exit 0'; echo x > "$S/e/old.py"
+  printf '{"hygiene": {"pins": {"old.py": 500}}}\n' > "$S/e/.specs/spec-kit.json"
+  printf '\n### Task 1\n\n- **Touches:** `.specs/spec-kit.json`\n' >> "$S/e/.specs/features/f/design.md"
+  git -C "$S/e" add -A; git -C "$S/e" -c user.name=t -c user.email=t@t commit -qm cfg
+  printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\nsed -i.bak "s/500/501/" .specs/spec-kit.json; rm -f .specs/spec-kit.json.bak\necho done > "$r"\n' > "$S/ed.sh"
+  cfg4 "/bin/sh $S/ed.sh" edit.sh passlist.sh; task4 "$S/e"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $K" && printf '%s\n' "$esc" | grep -qF "ratchet: pin raised: old.py 500 -> 501" \
+    || fail "o20 declared: wanted the trust halt with the ratchet quote (rc=$rc): $esc"
+  briefed "trust or security tripwire" "do not rerun until you know who put the path"
+  ! printf '%s\n' "$esc" | grep -qiF "deliver it by hand" || fail "o20 declared: a refused spec-kit.json edit must not read as a guarded task: $esc"
+}
+decl_ratchet
 ratchet lowered   't = t.replace("\"old.py\": 500", "\"old.py\": 450")' pass
 ratchet newfile   'open("new.py", "w").write("x\n" * 5); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"new.py\": 5")' pass
 ratchet raised    't = t.replace("\"old.py\": 500", "\"old.py\": 501")' $K 'ratchet: pin raised: old.py 500 -> 501'
