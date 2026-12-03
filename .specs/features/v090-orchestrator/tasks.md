@@ -152,8 +152,8 @@ makes bot calls only, no agent runs.
 Slice 3, batches on the sandbox repository: tasks 14 to 21, in the order their `after:` lines give (14 and 15 first, side
 by side, and 20 beside 15 to 19), each mergeable alone, and none ships a `batch` that skips a SHALL (the formation rule,
 the locks and the tip and evidence steps land before the command). Design: design.md "Slice 3" (trade-offs, the batch
-invocation, the queue, resume, what the rules batch today, open questions). 14 and 15 need no answer; 16 to 21 start
-only after the maintainer answers O13 to O21 there, and are rewritten here if an answer differs from the recommendation.
+invocation, the queue, resume, what the rules batch today, the answered questions). The maintainer answered O13 to O21
+on 2026-12-03, each as recommended (design.md Decisions rows 24 to 32), so 16 to 21 stand as written.
 Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows first, plus the other gates via
 `sh tests/gates.sh --docker`; no GitHub Actions minutes. No live batch runs before 18 and 19 are merged.
 
@@ -204,16 +204,16 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     held by a killed process is taken at once; `verdict` maps each case above as `Gates.gates` did (o7's existing rows
     pass unchanged); `task_start` carries `batch` when given and no `batch` key when not.
   - Merged by: controller (orchestrator code).
-- [ ] 16 Tip gates and the evidence pause as `batch.py` steps, offline-testable, no command yet (needs O14 and, for the
-  maintainer release, its amendment of REQ-V090-06): a platform
-  main tip whose tree is not yet gated (cached by tree sha as `tip_gates`) is gated from a trusted worktree of the tip, in the
-  gate container under the gate lock, judged by `gaterun.verdict` (a Docker fault escalates `docker`, never red); red posts or
-  updates one bot issue for the repository (marker `obj=tip task=main`) and returns "no dispatch", and a later green tip
-  returns "go" with the issue left for the maintainer; then `tiers.py --evidence --json` from the same worktree: a tier in
-  `breach` posts or updates its bot issue (marker `obj=evidence task=<feature> tier=<name>`, labelled `specter:escalated`)
-  quoting the demote line and pauses; the pause for a tier lifts when its verdict leaves `breach`, or when a login in
-  `platform.maintainers` other than the bot removed the label (newest `unlabeled` event, every page, as resume row 14);
-  `tiers.py` exit 2 escalates `unexpected` · after: 14, 15 — [REQ-V090-06] [REQ-V090-05]
+- [ ] 16 Tip gates and the evidence pause as `batch.py` steps, offline-testable, no command yet (O14 (a); REQ-V090-06 as
+  amended 2026-12-03): a platform main tip whose tree is not yet gated (cached by tree sha as `tip_gates`) is gated from
+  a trusted worktree of the tip, in the gate container under the gate lock, judged by `gaterun.verdict` (a Docker fault
+  escalates `docker`, never red); red posts or updates one bot issue for the repository (marker `obj=tip task=main`) and
+  returns "no dispatch", and a later green tip returns "go" with the issue left for the maintainer; then `tiers.py
+  --evidence --json` from the same worktree: a tier in `breach` posts or updates its bot issue (marker `obj=evidence
+  task=<feature> tier=<name>`, labelled `specter:escalated`) quoting the demote line and pauses; the pause for a tier
+  lifts when its verdict leaves `breach`, or when a login in `platform.maintainers` other than the bot removed the label
+  (newest `unlabeled` event, every page, as resume row 14); `tiers.py` exit 2 escalates `unexpected` · after: 14, 15 —
+  [REQ-V090-06] [REQ-V090-05]
   - Touches: `orchestrator/batch.py` (tip and evidence steps), `orchestrator/escalation.py` (the `red-tip` and `evidence`
     kinds), `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
   - Gate (G6, red first, section `batch`): a red tip posts one issue, a rerun on the same tip posts nothing new, a second red
@@ -223,7 +223,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     a listed maintainer lifts the pause, by the bot or an unlisted login does not; `tiers.py` exit 2 escalates; every new
     `Halt` kind maps to a category (the existing escalation check).
   - Merged by: controller (orchestrator code).
-- [ ] 17 The batch line (needs O16, O18, O19): `specter_run.py batch <feature> --sandbox <dir> --plan <issue>`; without
+- [ ] 17 The batch line (O16, O18, O19): `specter_run.py batch <feature> --sandbox <dir> --plan <issue>`; without
   `--plan` or with `runtime: host` exit 2; STOP or the stop label exit 3; the repository lock
   `~/.specter-run/locks/repo-<owner>-<name>.lock` taken without blocking (held: exit 0), and taken by `task --plan` too
   unless it has `--batch`; batch journals per repository, `~/.specter-run/batch/<owner>-<name>/<id>.jsonl`
@@ -271,7 +271,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     (REQ-V090-05 acceptance); the memory check exits 2; the sweep finds at least one argv recorded by a child (a `docker
     run` line), and no fake secret value in any argv, output or journal.
   - Merged by: controller (orchestrator code).
-- [ ] 18 The merge order gated before any merge, and the queue (needs O15, O17, O20): at collect, the members with a PR in
+- [ ] 18 The merge order gated before any merge, and the queue (O15, O17, O20): at collect, the members with a PR in
   task-number order A, B, C; their heads fetched from the members' clones (each equal to the child's journaled `pushed`
   head, else `unexpected`); local merge commits tip+A, tip+A+B, tip+A+B+C in a detached worktree of the parent's clone
   (never pushed), each gated under the gate lock and judged by `gaterun.verdict`, green trees cached as `order_gates` in
@@ -312,16 +312,16 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     head that differs from the journaled push or the marker escalates `unexpected`; no source line pushes a merge commit
     (grep).
   - Merged by: controller (orchestrator code).
-- [ ] 19 The tick PR per batch (O3; needs O13): when every member is merged or escalated, or with no open batch when a
-  task of the feature has a merged `orch/` PR and an unticked line, one PR on `orch/<feature>/ticks-<a>-<b>-<c>` (the
-  ticked numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c> head=<sha>`), one commit on the tip flipping to
-  `[x]` exactly the batch's merged members and every other task of the feature whose `orch/` PR is merged and whose
-  line is unticked, and nothing else; the parent checks its
-  diff (one file, those characters, no decision task's line) before the push; the body has a `### Gates` block from a
-  gate run on the commit, the `### Risk tier` block and a "generated, no review" line, through `pr_text`; it opens as a
-  queued draft like a member and task 18's queue step, which reads `obj=ticks` markers too, turns it ready (its own head
-  tree is gated, so no extra run); with O13 (a) the next batch waits for its merge, and task 17's "the maintainer ticks
-  them" rule goes · after: 18 — [REQ-V090-04] [REQ-V090-05]
+- [ ] 19 The tick PR per batch (O3, O13): when every member is merged or escalated, or with no open batch when a task of
+  the feature has a merged `orch/<feature>/task-<n>` PR and an unticked line (and no tick PR of the feature is open,
+  found by its marker), one PR on `orch/<feature>/ticks-<a>-<b>-<c>` (the ticked numbers; marker `obj=ticks
+  task=<feature> tasks=<a>,<b>,<c> head=<sha>`), one commit on the tip flipping to `[x]` exactly the batch's merged
+  members and every other task of the feature whose `orch/` PR is merged and whose line is unticked, and nothing else;
+  the parent checks its diff (one file, those characters, no decision task's line) before the push; the body has a `###
+  Gates` block from a gate run on the commit, the `### Risk tier` block and a "generated, no review" line, through
+  `pr_text`; it opens as a queued draft like a member and task 18's queue step, which reads `obj=ticks` markers too,
+  turns it ready (its own head tree is gated, so no extra run); with O13 (a) the next batch waits for its merge, and
+  task 17's "the maintainer ticks them" rule goes · after: 18 — [REQ-V090-04] [REQ-V090-05]
   - Touches: `orchestrator/batch.py` (the ticks step), `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
   - Gate (G6, red first, section `batch`): after two merged members and one escalated, the tick PR ticks exactly the two;
     a rerun finds it and opens no second one; a decision task's line or any other changed line refuses the push; while
@@ -330,7 +330,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     a member escalated at collect, then cleared and merged after its batch's tick PR, is ticked by the next tick PR,
     and with no open batch it gets a tick PR of its own.
   - Merged by: controller (orchestrator code).
-- [ ] 20 The fixture for a live batch (needs O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
+- [ ] 20 The fixture for a live batch (O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
   and tasks 2 to 4 name `after: 1` with disjoint design.md `### Task N` Touches, two of them a planted R2-style pair (task 2
   changes a constructor in main code, task 3 adds a test that calls the old one), so the live run proves both batching
   and the merge-order gate; `plan` on it prints the batch 2, 3, 4 · after: 14 — [REQ-V090-08] [REQ-V090-05]
