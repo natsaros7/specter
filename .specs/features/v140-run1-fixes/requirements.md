@@ -11,9 +11,10 @@ Verified on `main` 2026-12-03 (`4efc8e5`):
 - **The builder edits `.specs/spec-kit.json` when hygiene goes red (finding 1).** In v110 task 8 it set five
   `long_lines` counts, three of them raises (`tests/lib.sh` 3 -> 6, `tests/sections/citations.sh` 7 -> 8,
   `tests/sections/lint.sh` 28 -> 29), and the run escalated. Two causes in the code:
-  `orchestrator/prompts/generator.md` bans every `spec-kit.json` edit, while `kit/scripts/hygiene.py#check` FAILs a
-  lowered count with "lower its pin" (counts are exact both ways) and `orchestrator/ratchet.py#check` accepts exactly
-  that lowering (D7, #303). So a refactor that removes a long line can only pass by breaking the prompt rule. And the
+  `orchestrator/prompts/generator.md` bans every `spec-kit.json` edit, while `kit/scripts/hygiene.py` FAILs a lowered
+  count with "lower its pin" (counts are exact both ways), a pin a file no longer needs with "drop its pin", and a stale
+  `functions` entry with "take it off"; `orchestrator/ratchet.py#check` accepts each of those tightenings (D7, #303). So
+  a refactor that removes a long line can only pass by breaking the prompt rule. And the
   prompt never says what the counts are: the builder only meets them in a red hygiene run, after it has changed the files.
 - **The escalation does not say why the ratchet refused (finding 2).** `orchestrator/build.py#trust_check` halts with
   `trust path touched: .specs/spec-kit.json`; the verdict goes to the journal's `ratchet` event only
@@ -45,10 +46,10 @@ escalation tells a human what to do from the issue alone, and the config says wh
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| [REQ-V140-01] | The generator and planner prompts SHALL carry the base's exact hygiene counts (`long_lines`, `pins`) for every path the task's Touches names, and a `spec-kit.json` rule that agrees with the ratchet: a lowering to the file's new exact value only, never a raise or an add. | A G6 o4 case: a fixture whose task declares `a.sh` (base `long_lines` 3) renders `generator-0.prompt.md` with the line ``- `a.sh`: 3 lines over 160 characters`` and the rule; a task with no Touches renders the no-Touches line. Red on the base. |
+| [REQ-V140-01] | The generator and planner prompts SHALL carry the base's exact hygiene counts (`long_lines`, `pins`) for every path the task's Touches names, and a `spec-kit.json` rule that allows only the tightenings hygiene asks for, each of which the ratchet accepts: a lowering to the new exact value, or a removal hygiene asks for ("drop its pin", "take it off"); never a raise, an add or any other edit. | A G6 o4 case: a fixture whose task declares `a.sh` (base `long_lines` 3) renders `generator-0.prompt.md` with the line ``- `a.sh`: 3 lines over 160 characters``, "lower a count or pin" and "drop its pin"; a fixture with settings and no Touches renders the no-Touches line, one without settings "No hygiene settings at the base." Red on the base. |
 | [REQ-V140-02] | A refused `spec-kit.json` edit SHALL halt with the ratchet's verdict in the reason, and the verdict SHALL name every raised or added `long_lines` entry. | G6 o20: the `raised` case's escalation.md reason holds `ratchet: pin raised: old.py 500 -> 501`; a direct `ratchet.check` call with two raised counts names both. The posted text carries the same reason. |
-| [REQ-V140-03] | The container example config SHALL ask for the permission mode the box really runs in, the README SHALL say why, and each dispatch SHALL journal the mode the CLI reports and warn when it differs from the one asked for. | A live probe (`tests/live/box/permissions.sh`) recorded on the task's issue; G6 o6: `config.container.example.json` holds no `bypassPermissions`; G6 o10: a fake stream whose `init` says `default` under a cmd asking `acceptEdits` journals a `warning` naming both. |
-| [REQ-V140-04] | When every guarded path a trust halt names is declared in the task's own Touches, the escalation SHALL say the task edits the factory's own code and is delivered by hand; any other trust halt keeps today's text. | G6 o7: a task declaring `orchestrator/x` that edits it escalates with "deliver it by hand" in "Do this"; an undeclared guarded edit keeps "do not rerun until you know who put the path". o9 green. |
+| [REQ-V140-03] | The container example config SHALL ask for the permission mode the box really runs in, the README SHALL say why, and each dispatch SHALL journal the mode the CLI reports and warn when it differs from the one asked for (`--permission-mode X` or `=X`), never when the stream reports none. | A live probe (`tests/live/box/permissions.sh`) recorded on the task's issue; G6 o6: `config.container.example.json` holds no `bypassPermissions`; G6 o10: a fake stream whose `init` says `default` under a cmd asking `acceptEdits` journals a `warning` naming both, the `=X` form too; a stream with no mode writes none, and o14 passes unedited. |
+| [REQ-V140-04] | When every guarded path a trust halt names is declared exactly in the task's own Touches, and neither `.specs/spec-kit.json` nor the pass list is among them, the escalation SHALL say the task edits the factory's own code and is delivered by hand; any other trust halt keeps today's text. | G6 o7: a task declaring `orchestrator/x` that edits it escalates with "deliver it by hand" in "Do this"; an undeclared guarded edit keeps "do not rerun until you know who put the path". G6 o20: a refused `spec-kit.json` raise in a task that declares that file stays a tripwire with the ratchet verdict. o9, its containment check widened to any `TRIP`-category kind, green. |
 | [REQ-V140-05] | The PR's What and why SHALL quote the task's own requirement rows; the Review block SHALL name the tier's reviewer when it differs from the model's; the reviewer prompt SHALL exempt the pass list from scope findings. | G6 o19: a fixture whose Why differs from its task's REQ row shows the row's text, not the Why; o19 a to g pass unedited. G6 o5: a docs-tier PR reads `(deep; tier asks standard)`. `prompts/reviewer.md` names `done-<n>.md` as the Foreman's. |
 | [REQ-V140-06] | Behaviour outside these changes is unchanged. | G1, G4 and G6 green; existing G6 cases pass unedited except where a task names the case. |
 
@@ -62,9 +63,11 @@ escalation tells a human what to do from the issue alone, and the config says wh
 ## Open decisions
 
 - DECISION (maintainer, settled at this spec's PR review): task 1's `spec-kit.json` rule. (a) Recommended: the prompt
-  allows a lowering to the new exact value, which the ratchet already accepts, and bans every other edit. (b) Strict: the
+  allows the tightenings hygiene asks for (a lowering to the new exact value; a removal on "drop its pin" or "take it
+  off"), all of which the ratchet already accepts, and bans every other edit. (b) Strict: the
   prompt keeps the blanket ban; a count that must drop ends in a `## Proposed fix` and an escalation. design.md "Task 1"
-  holds the trade-off table; the tasks are written for (a), and (b) changes one prompt bullet.
+  holds the trade-off table; the tasks are written for (a), and (b) changes one prompt bullet. Under (b) a pin that
+  must be dropped also ends in a `## Proposed fix`.
 - DECISION (maintainer, settled at this spec's PR review): task 3's mode. Recommended: `acceptEdits` with `Bash` in
   `--allowedTools` for the box generator and planner, the README's documented fallback, unless the probe shows it also
   refuses the non-ASCII edit (then the issue records it and the mode stays `acceptEdits`, the best the policy allows).
