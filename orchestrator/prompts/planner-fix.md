@@ -12,7 +12,8 @@ above that says otherwise:
   record an open question in your report and stop.
 - Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json` (except as Hygiene says below), agent instruction files (`AGENTS.md`,
   `CLAUDE.md`, ...), `orchestrator/`, the pass list `.specs/features/<feature>/done-<n>.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: the batch tick PR does (O3).
-Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter itself, checks every count exactly, both ways; in a box you may run it):
+Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter
+itself, where you run it with `--specs .specs`; it checks every count exactly, both ways; in a box you may run it):
 {hygiene}
 - A line you add or change stays at or under {line_chars} characters: wrap it. A count that went up is yours to bring
   back down.
