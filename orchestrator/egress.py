@@ -37,6 +37,9 @@ def allow(raw):
 
 def start(cfg, run_id, reports):
     """Create the network and the relay, wait for its ready line. On any failure remove what was made and raise Halt."""
+    wait = float(os.environ.get("SPECTER_EGRESS_WAIT_S", 10))  # parsed before anything exists: a bad value leaks nothing
+    if not 0 < wait <= 300:
+        raise Halt(1, "egress proxy did not start: SPECTER_EGRESS_WAIT_S must be a number of seconds in (0, 300]", kind="infra")
     eg = Egress(run_id, Path(reports) / "egress")
     try:
         eg.eg_dir.mkdir(parents=True, exist_ok=True)
@@ -48,14 +51,16 @@ def start(cfg, run_id, reports):
                   "-v", f"{RELAY}:{RELAY}:ro", "-v", f"{eg.eg_dir}:{eg.eg_dir}", cfg["box_image"],
                   "python3", "-I", str(RELAY), "--log", str(eg.log), "--allow", *cfg["egress_allow"])
         eg.docker("network", "connect", "bridge", eg.relay)
-        deadline = time.monotonic() + float(os.environ.get("SPECTER_EGRESS_WAIT_S", 10))
+        deadline = time.monotonic() + wait
         while not any(r.get("reason") == "ready" for r in eg.rows(eg.read()[0])):
             if time.monotonic() >= deadline:
                 raise RuntimeError("the relay wrote no ready line")
             time.sleep(0.1)
-    except (OSError, RuntimeError, subprocess.SubprocessError) as e:
+    except BaseException as e:  # SIGTERM (SystemExit) too: start never returned, so run_task's finally has nothing to stop
         eg.down()
-        raise Halt(1, f"egress proxy did not start: {str(e)[:300]}", kind="infra")
+        if isinstance(e, (OSError, RuntimeError, subprocess.SubprocessError)):
+            raise Halt(1, f"egress proxy did not start: {str(e)[:300]}", kind="infra") from e
+        raise
     return eg
 
 

@@ -109,6 +109,8 @@ and the factory can work on specter itself.
 - The relay SHALL write one JSON line per decision (`ready`, `allowed`, `refused` with a reason, `error`) to a log in the
   run's `reports/` directory, which is never mounted into a box. A host in the log SHALL be a validated DNS name or the
   literal `(invalid)`.
+- Deny lines SHALL be capped at 1000 per relay (per run): the next deny writes one `deny` line with host `(invalid)` and
+  reason `log capped`, and later denies are refused unlogged. `allow` and `error` lines are not capped.
 - After each dispatch, in a `finally` around the agent run so a failed or timed-out dispatch is drained too, the Foreman
   SHALL journal one `egress` event: the dispatch name, the count of allowed tunnels, and
   the unique refused hosts with their reasons, at most 20. It SHALL read the log with `O_NOFOLLOW`, as a regular file,

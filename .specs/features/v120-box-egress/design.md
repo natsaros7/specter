@@ -60,7 +60,7 @@ flowchart LR
   long; the probe's `claude -p` covers the common case). The relay never reads the tunnelled bytes, so there is no TLS
   termination and no CA.
 - Log: one JSON line per decision, `{"ts", "verdict", "host", "port", "reason"}` with `verdict` one of `ready`, `allow`, `deny` (400, 403, 405, 503) or `error` (502), where `host` is the validated name or
-  `(invalid)`. A `ready` line follows the bind. The relay runs as the host uid with `--read-only`, `--cap-drop ALL`,
+  `(invalid)`. A `ready` line follows the bind. After 1000 `deny` lines one `deny` with `(invalid)` and `log capped` closes the deny log for the run (A3, #131); refusals go on, unlogged. The relay runs as the host uid with `--read-only`, `--cap-drop ALL`,
   `no-new-privileges`, `--memory 128m`, `--cpus 0.5`, `--pids-limit 128` (32 tunnels at one thread each, plus the
   listener and handlers still reading a head, fit under it), `--sysctl net.ipv4.ip_forward=0` and `--label specter-run=<run>`. Its only mounts are its own file (read-only) and
   `reports/egress/` (read-write). It gets no token and no environment beyond Docker's defaults.

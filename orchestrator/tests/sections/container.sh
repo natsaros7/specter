@@ -152,6 +152,13 @@ box = next(i for i, r in enumerate(recs) if r[0] == "run" and r[2:4] == ["--rm",
 relay = [i for i, r in enumerate(recs) if r[0] == "kill" and r[2].endswith("-egress")]
 assert relay and relay[0] > box and any(i > relay[0] and r[0] == "network" and r[2] == "rm" for i, r in enumerate(recs)), recs
 PY
+# SIGTERM while start waits for the ready line: start never returned, yet the relay is killed and the network removed
+fx "$S/termst" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-noready"
+(cd "$S/termst" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" SPECTER_EGRESS_WAIT_S=30 CLAUDE_CODE_OAUTH_TOKEN=$TOK \
+  exec python3 "$O/specter_run.py" --config "$C.4" task f 1 --sandbox "$S/termst" >/dev/null 2>&1) &
+tp=$!; i=0; while ! grep -qx connect "$LOG" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done
+kill -TERM "$tp"; i=0; while kill -0 "$tp" 2>/dev/null && [ "$i" -lt 200 ]; do sleep 0.1; i=$((i + 1)); done; wait "$tp" 2>/dev/null || true
+rm -f "$LOG.egress-noready"; relaygone || fail "o6: SIGTERM during egress.start must kill the relay and remove the network"
 # a failed dispatch is drained too; a refused host gives the egress event, a hostile one reads (invalid)
 fx "$S/drain" 'exit 0'; cfg6 fail.sh edit.sh passlist.sh; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-refused"
 task6 "$S/drain"; rm -f "$LOG.egress-refused"
