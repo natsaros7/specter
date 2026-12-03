@@ -217,6 +217,19 @@ already the trusted-text rule.
 | S5 | Bots | `trusted_bots` in the `memory` key | app comments often carry association NONE |
 | S6 | Scanner | in scope (#107), before the reader | memory makes tracker text the first input of every session |
 
+## Trade-offs
+
+| # | Chosen | Other options and their trade-offs |
+|---|---|---|
+| O1 | (b) warn in the hook, and block the lead session's end until the reader exits 0 | (a) warn everywhere (hook and session start), never block; (c) warn for workers, block in the hook when the push comes from the lead's checkout (marked by `SPECTER_LEAD=1`) — (a) no friction, but a stale body survives as long as nobody reads the warning. (c) is mechanical, but relies on an env marker that is easy to forget or to set by mistake, and blocks pushes that have nothing to do with the body |
+| O2 | (a) specter-on-specter now; add (b), the sandbox goal, when R2 runs on the sandbox | (b) an acme-shop goal on the sandbox GitHub repository, with a seeded resume issue and comments — (b) repeatable (reset the seeded issue), so memory.md versions can be compared; costs a seed script, and the history is synthetic |
+| O3 | (a) `resume_issue: <n>` in the `memory` key | (b) the pinned issue at run time (GitHub `isPinned`; Gitea's pinned-issues endpoint), with an error when not exactly one is pinned — (b) no number to keep, and pinning is already the convention; one more call per session, and a second pinned issue is an error the user must fix |
+| O4 | (a) one `learn:` issue per pattern | (b) a draft PR per pattern holding the proposed check with its red test, waiting for the maintainer's merge — (b) approval is one merge and the check is concrete; but it writes code for proposals that may be rejected, and most land in the trust tier, so each needs a deep review |
+| O5 | (a) specter first (docs and kit tiers), then other projects | (b) keep #76's order: a personal project first, then specter — (b) meets a foreign codebase and its surprises sooner, which specter's familiar tree hides |
+| O6 | (c) by source: tracker text is quoted and the session continues; an agent report or PR text in the orchestrator escalates | (a) always quote and continue: the hit is shown escaped and the text is treated as data; (b) always escalate: any hit stops for the maintainer — (a) never stalls, but an injected report would still be parsed. (b) safest, but one HTML comment from an issue template stops every session |
+
+Scope rows S1 to S6: see their Why column in the table under 'Settled in review round 1'.
+
 ## Decisions (accepted by the maintainer on 2026-11-29)
 
 | # | Decision | Answer |
