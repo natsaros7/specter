@@ -25,6 +25,34 @@ printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fai
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
+hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
+  fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it
+  if [ -n "$2" ]; then printf '%s\n' "$2" > "$1/.specs/spec-kit.json"; else rm "$1/.specs/spec-kit.json"; fi
+  [ -z "$3" ] || printf '\n### Task 1\n\n- **Touches:** %s\n' "$3" >> "$1/.specs/features/f/design.md"
+  git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m hygiene
+  cfg4 edit.sh edit.sh passlist.sh; task4 "$1"
+  gp=$(cat "$W"/work/*/reports/generator-0.prompt.md 2>/dev/null || true)
+}
+hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3, "b.sh": 9}, "pins": {"orch/x.py": 450}}}' '`a.sh` `orch/*.py`'
+for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/x.py`: pinned at 450 lines' 'lower a count or pin' \
+  'drop its pin' '(except as Hygiene says below)'; do
+  printf '%s\n' "$gp" | grep -qF -- "$want" || fail "o4: hygiene prompt lacks '$want': $gp"
+done
+printf '%s\n' "$gp" | grep -qF '`b.sh`' && fail "o4: a key outside Touches must not be listed: $gp"
+printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | sed -n '/^Task:/,$p' | grep -qF "Hygiene at the base" \
+  || fail "o4: the Hygiene block belongs with the rules, before Task:"
+for f in "$W"/work/*/reports/planner-fix-2.prompt.md; do
+  grep -qF "Hygiene at the base" "$f" && grep -qF "at or under 160 characters" "$f" || fail "o4: planner-fix prompt lacks the hygiene block or line_chars"
+done
+hyg "$S/hy2" '{"hygiene": {"long_lines": {"a.sh": 3}}}' ''
+printf '%s\n' "$gp" | grep -qF "The task declares no Touches" || fail "o4: settings and no Touches wanted the no-Touches line: $gp"
+hyg "$S/hy3" '{}' '`a.sh`'
+printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: no hygiene object wanted the no-settings line: $gp"
+hyg "$S/hy4" '' '`a.sh`'
+printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: no settings file wanted the no-settings line, not a halt (rc=$rc): $gp"
+hyg "$S/hy5" '{"hygiene": {"long_lines": ["a.sh"], "pins": 3}}' '`a.sh`'
+printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: non-dict long_lines wanted the no-settings line, not a halt: $gp"
 # a 20 MB gate output with undecodable bytes, and a 300 kB diff of a file that is not UTF-8: no internal error; a fix prompt
 # carries only the last output's tail (its GATE FAILED line and Gates block intact) and the planner's diff cut with a marker
 cat > "$S/bigdiff.sh" <<'SH'

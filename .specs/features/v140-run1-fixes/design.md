@@ -36,10 +36,11 @@ changes unless the task says so.
   `orchestrator/prompts/planner-fix.md`, `orchestrator/tests/sections/line.sh` (o4), `.specs/spec-kit.json`
   (`hygiene.long_lines` of `orchestrator/dispatch.py` 2 -> 1: the `values = {...}` line this task edits is 162
   characters today and is wrapped).
-- Two `Dispatch` methods (mixed into `TaskRun`, so task 4 reuses the first): `touched_paths()`, the backtick-quoted
-  tokens of the task's Touches at the base (`specter_run.touches`), and `hygiene_note()`. `dispatch_once` adds
+- Three `Dispatch` methods (mixed into `TaskRun`, so task 4 reuses the first): `touched_paths()`, the backtick-quoted
+  tokens of the task's Touches at the base (`specter_run.touches`), `hygiene_cfg()` (the `hygiene` object, shared by `hygiene_note()` and
+  `line_chars`; None when missing, unreadable or not a dict of dicts), and `hygiene_note()`. `dispatch_once` adds
   `hygiene` (the note) and `line_chars` to its `values`. The note lists every `hygiene.long_lines` and `hygiene.pins` key
-  equal to a token or matching one with `fnmatch`, with `L` the file's `line_chars` (default 160):
+  equal to a token or matching one with `fnmatch(key, token)` (keys are literal paths, a token may be a glob), with `L` the file's `line_chars` (default 160):
   ``- `tests/lib.sh`: 3 lines over L characters`` and ``- `orchestrator/specter_run.py`: pinned at 450 lines``. Then
   one line: "Any other file: its count in `.specs/spec-kit.json` (default 0), and within its budget." Precedence: a missing
   or unreadable file, or one without a `hygiene` object, renders "No hygiene settings at the base."; else no Touches
@@ -48,7 +49,7 @@ changes unless the task says so.
 - Both writer prompts: the do-not-edit list says `.specs/spec-kit.json` "(except as Hygiene says below)", and a new
   block, the same in both, placed with the rules before `Task:` (never inside the diff that o4's `part()` slices):
   ```
-  Hygiene at the base (`.specs/kit/scripts/hygiene.py` checks every count exactly, both ways; in a box you may run it):
+  Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter itself, checks every count exactly, both ways; in a box you may run it):
   {hygiene}
   - A line you add or change stays at or under {line_chars} characters: wrap it. A count that went up is yours to bring
     back down.

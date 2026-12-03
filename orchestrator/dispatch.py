@@ -2,6 +2,8 @@
 dispatches in each fix round. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import fnmatch
+import json
 import os
 import re
 import time
@@ -9,7 +11,7 @@ from pathlib import Path
 
 from halt import Halt
 from platform_gh import Stop
-from specter_run import run_role, stop_requested, task_items
+from specter_run import run_role, stop_requested, task_items, touches
 from stream import read_stdout
 from workspace import read_report, tail_text
 
@@ -61,7 +63,9 @@ class Dispatch:
             raise Halt(1, f"outbox {outbox.name} cannot be created fresh ({e.strerror}): a report may have been planted", kind="tripwire")
         report = outbox / "report.md"
         cwd = cwd or outbox
-        values = {**fields, "shell": SHELL_BOX if self.cfg["runtime"] == "container" else SHELL_HOST, "role": brief, "report": str(report), "task": self.task_line(), "spec": self.spec()}
+        values = {**fields, "shell": SHELL_BOX if self.cfg["runtime"] == "container" else SHELL_HOST, "role": brief, "report": str(report),
+                  "task": self.task_line(), "spec": self.spec(), "hygiene": self.hygiene_note(),
+                  "line_chars": str((self.hygiene_cfg() or {}).get("line_chars", 160))}
         text = self.templates[template]
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
@@ -105,6 +109,32 @@ class Dispatch:
     def spec(self):
         base = f".specs/features/{self.feature}"
         return "\n".join(f"### {base}/{f}\n{self.at_base(f'{base}/{f}')}" for f in ("requirements.md", "design.md", "tasks.md"))
+
+    def touched_paths(self):
+        """The backtick-quoted tokens of this task's Touches at the base."""
+        return re.findall(r"`([^`]+)`", touches(self.at_base(f".specs/features/{self.feature}/design.md"), self.n) or "")
+
+    def hygiene_cfg(self):
+        """`hygiene` of .specs/spec-kit.json at the base, or None when the file or object is missing or unreadable; never halts."""
+        try:
+            cfg = json.loads(self.at_base(".specs/spec-kit.json")).get("hygiene")
+        except (Halt, ValueError, AttributeError, RecursionError):
+            return None
+        ok = isinstance(cfg, dict) and all(isinstance(cfg.get(k) or {}, dict) for k in ("long_lines", "pins"))
+        return cfg if ok else None
+
+    def hygiene_note(self):
+        """The base's exact hygiene counts for the paths this task touches: what the writer prompts show before the builder edits."""
+        cfg = self.hygiene_cfg()
+        if cfg is None:
+            return "No hygiene settings at the base."
+        paths = self.touched_paths()
+        if not paths:
+            return "The task declares no Touches; the counts are `hygiene` in `.specs/spec-kit.json` at the base."
+        chars = cfg.get("line_chars", 160)
+        lines = [f"- `{p}`: {n} lines over {chars} characters" for p, n in (cfg.get("long_lines") or {}).items() if any(fnmatch.fnmatch(p, t) for t in paths)]
+        lines += [f"- `{p}`: pinned at {n} lines" for p, n in (cfg.get("pins") or {}).items() if any(fnmatch.fnmatch(p, t) for t in paths)]
+        return "\n".join(lines + ["Any other file: its count in `.specs/spec-kit.json` (default 0), and within its budget."])
 
     def task_line(self):
         tasks = self.at_base(f".specs/features/{self.feature}/tasks.md")
