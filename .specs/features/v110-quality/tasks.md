@@ -92,15 +92,15 @@ Everything else is specter's own code and tests.
   with public names and no circular import; code moves verbatim; `board_queue.OWNER` stays a copy under an equality
   check against `track.OWNER`. Move, the controller merges. Characterise first: o1 to o3 and o6 green unchanged; o9's
   static Halt check covers the new files; property 4. Proves it: G6 — [REQ-V110-11] [REQ-V110-18]
-- [ ] 12 Move `task.py`'s shared code into `halt.py`, `stream.py`, `workspace.py`, `record.py` and `dispatch.py`
+- [x] 12 Move `task.py`'s shared code into `halt.py`, `stream.py`, `workspace.py`, `record.py` and `dispatch.py`
   (#259 step 1, one PR with 13 and 14); `board_model`'s `USAGE` copy → `stream.USAGE`: follow-up (#264). Move, the controller
   merges. Characterise first: properties 1, 5 and 6 green before and after, property 5 patching `review._git` where
   `screened` now reads it. Proves it: G3, G6 — [REQ-V110-11] [REQ-V110-17]
-- [ ] 13 Move each station's methods byte for byte into its mixin module: `prepare.py`, `passlist.py`, `build.py`,
+- [x] 13 Move each station's methods byte for byte into its mixin module: `prepare.py`, `passlist.py`, `build.py`,
   `gaterun.py`, `review.py`, `assemble.py`, `publish.py`, `escalate.py`, and reconcile into `resume.py`. Move, the
   controller merges. Characterise first: o4 to o7 and the tripwire cases unchanged; o9 scans every module. Proves it:
   G6, `guards.py` on the moved markers — [REQ-V110-11]
-- [ ] 14 Leave `task.py` the line: `TaskRun` as the carrier, `to_green` the fix-round loop calling build, gates and
+- [x] 14 Leave `task.py` the line: `TaskRun` as the carrier, `to_green` the fix-round loop calling build, gates and
   review, `run_task` calling precheck and escalate; drop its pin. Move, the controller merges. Characterise first:
   a move check (every moved unit text-identical; the stripped-line diff only imports, class headers and the extracted
   entries' headers and calls). Proves it: G1, G6 — [REQ-V110-11] [REQ-V110-13]
