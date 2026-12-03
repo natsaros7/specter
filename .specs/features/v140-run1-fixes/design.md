@@ -49,7 +49,8 @@ changes unless the task says so.
 - Both writer prompts: the do-not-edit list says `.specs/spec-kit.json` "(except as Hygiene says below)", and a new
   block, the same in both, placed with the rules before `Task:` (never inside the diff that o4's `part()` slices):
   ```
-  Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter itself, checks every count exactly, both ways; in a box you may run it):
+  Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter
+  itself, where you run it with `--specs .specs`; it checks every count exactly, both ways; in a box you may run it):
   {hygiene}
   - A line you add or change stays at or under {line_chars} characters: wrap it. A count that went up is yours to bring
     back down.
