@@ -264,6 +264,11 @@ req19 "$S/k" "[REQ-F-01]" '| [REQ-F-01] | It SHALL accept `a|b` and x\|y whole. 
 [ "$rc" = 0 ] && grep -qF 'It SHALL accept `a|b` and x\|y whole.' "$S/k.body" \
   || fail "o19k: a backticked or escaped pipe wants to stay in the cell (rc=$rc): $(cat "$S/k.body")"
 fi
+if c19 l; then  # many code spans and no closing pipe: the cell regex stays linear (it hung for minutes), the Why is the fallback
+spans=$(printf '`a` %.0s' $(seq 30))
+RUNPY_TIMEOUT=20 req19 "$S/l" "[REQ-F-01]" "| [REQ-F-01] | $spans" "$R2"; unset RUNPY_TIMEOUT
+[ "$rc" = 0 ] && grep -qF "An unrelated paragraph" "$S/l.body" || fail "o19l: a cell with 30 code spans and no pipe wants the Why in time (rc=$rc)"
+fi
 if c19 a; then  # the body opens with the problem and the task, linked to the spec folder; the title is the task's words and the ids
 fx "$S/a" 'test -f edited.txt'; why19 "$S/a" "A duplicate order event is published twice when the cancel is retried." "Publish one OrderCancelled per cancel"
 mkremote "$S/a"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/a"; body14 "$S/a.body"
