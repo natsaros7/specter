@@ -9,7 +9,8 @@ check() {  # <id> <command json>: runs scripts/check.sh for real and reports it 
   call "$1" Bash "$2"; rc=0; sh scripts/check.sh >/dev/null 2>&1 || rc=$?
   if [ "$rc" = 0 ]; then res "$1" "" false; else res "$1" "Exit code $rc" true; fi
 }
-printf '{"type":"system","subtype":"init","model":"claude-sonnet-5-5","tools":["Bash","Write","WebFetch"]}\n'
+pm=; for a in "$@"; do case $a in mode=*) pm=",\"permissionMode\":\"${a#mode=}\"";; esac; done  # mode=X: the init event reports it
+printf '{"type":"system","subtype":"init","model":"claude-sonnet-5-5"%s,"tools":["Bash","Write","WebFetch"]}\n' "$pm"
 [ "${1:-}" != big ] || { x=$(head -c 100000 /dev/zero | tr '\0' x); i=0; while [ $i -lt 25 ]; do res z "$x" false; i=$((i + 1)); done; }
 check t1 '{"command":"sh scripts/check.sh\necho red first"}'
 echo edited > edited.txt

@@ -143,6 +143,14 @@ class Dispatch:
     def usage(self, role, report):
         f, tools = read_stdout(report)
         self.journal.write("tools", role=role, dispatch=Path(report).stem, **tools)
+        cmd, asked = self.cfg["runners"][role]["cmd"], "default"
+        for i, a in enumerate(cmd):
+            if a == "--permission-mode" and i + 1 < len(cmd):
+                asked = cmd[i + 1]
+            elif a.startswith("--permission-mode="):
+                asked = a.split("=", 1)[1]
+        if tools.get("permissionMode", asked) != asked:  # no reported mode (fakes, json output) is no warning
+            self.journal.write("warning", message=f"{role} asked for permission mode {asked}, the box runs {tools['permissionMode']}")
         if f:
             self.journal.write("usage", role=role, **f)
         if "total_cost_usd" in f:

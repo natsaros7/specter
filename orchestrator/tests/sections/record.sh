@@ -122,4 +122,19 @@ sys.exit(specter_run.main(sys.argv[1:]))' --config "$C.4" task f 1 --sandbox "$S
 [ "$rc" = 1 ] && ls "$W"/work/*/escalation.md >/dev/null 2>&1 && grep -q '"event": "escalated"' "$W"/journal/*.jsonl \
   && ! printf '%s\n' "$out" | grep -q Traceback || fail "o10: a failing keep() must leave the escalation and its brief (rc=$rc): $out"
 rm -rf "$W"
+# the box's reported permissionMode is journaled in `tools`; a mismatch with the cmd's mode is a warning, never a halt (#307)
+for c in "mode=default --permission-mode acceptEdits:1" "mode=default --permission-mode=acceptEdits:1" "mode=acceptEdits --permission-mode acceptEdits:0" \
+         "--permission-mode acceptEdits:0" "mode=acceptEdits:1" "mode=default:0"; do
+  cmd=${c%:*}; want=${c##*:}
+  fx "$S/pm" 'test -f edited.txt'; cfg4 "/bin/sh $F/stream.sh x $cmd" edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/pm"
+  n=$(printf '%s\n' "$jr" | grep -c '"event": "warning"' || true)
+  [ "$rc" = 0 ] && [ "$n" = "$want" ] || fail "o10: '$cmd' wanted $want warning(s) and exit 0 (rc=$rc, warnings=$n): $out"
+  case $cmd in mode=*)
+    m=${cmd#mode=}; m=${m%% *}
+    printf '%s\n' "$jr" | grep '"event": "tools"' | grep -qF "\"permissionMode\": \"$m\"" || fail "o10: '$cmd' wanted permissionMode $m: $jr";;
+  esac
+  [ "$want" = 0 ] || printf '%s\n' "$jr" | grep '"event": "warning"' | grep 'default' | grep -q acceptEdits || fail "o10: '$cmd' warning names both modes: $jr"
+  rm -rf "$S/pm" "$S/pm.git"
+done
+rm -rf "$W"
 fi
