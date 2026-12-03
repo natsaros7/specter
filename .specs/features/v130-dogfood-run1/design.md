@@ -40,7 +40,7 @@ Touches per task, in the orchestrator's `- **Touches:**` form.
   v100 and directly above `## Decisions` in v110. Every other line of both files stays as is.
 - v100: one table, columns `#` | `Chosen` | `Other options and their trade-offs`, one row per O1 to O6. `Chosen` is the
   answer from "Decisions"; the third column quotes that row's other options and their text from "Open questions". Under
-  the table one line: "Scope rows S1 to S6: see their Why column in Approach." (no copy).
+  the table one line: "Scope rows S1 to S6: see their Why column in the table under 'Settled in review round 1'." (no copy).
 - v110: one table, columns `#` | `Decision` | `Chosen` | `Alternatives`, one row per D1 to D4, quoted from "Decisions".
   `Alternatives` is `not recorded in this file` unless the row's own text names the other option.
 - No **Fit** or **Reversibility** lines (no source text holds them). Invent nothing; no decision, REQ or task changes.
@@ -52,9 +52,9 @@ Touches per task, in the orchestrator's `- **Touches:**` form.
   `CHANGELOG.md` (one line under the unreleased kit fixes).
 - Test first, red on the base ("symlink or not a file" or "missing at the head"), green after: in 11d, commit a file
   with a Greek and an accented name (for example `docs/αβγ-é.png`) and a `### Verification` line naming it, checked
-  with `--range`; and one staged case (no `--range`), built with 11e's staged-base helper, where the same name is
-  staged, not committed. Existing 11d and 11e cases stay unedited.
-- Fix: both listings (line 260, the defined-REQ listing, and line 278, the per-path listing) go through the existing
+  with `--range`; and one staged case (no `--range`), built like 11e's "directory target in the index" case (its `S2` repo and the `sr`/`sg`
+  helpers, placed before the `drop-g2` commit), where the same name is staged, not committed. Existing 11d and 11e cases stay unedited.
+- Fix: both listings (lines 260 and 263, the defined-REQ listing, and line 278, the per-path listing) go through the existing
   `tiers.gitz(root, ...)` (`kit/scripts/tiers.py`, NUL-split, never parses quoted paths) with `-z` added; keep
   `--literal-pathspecs` and the exact-path compare. No other check changes. Do not refresh the `.specs/kit/` copy.
 - Hygiene is exact: `kit/scripts/ready.py` has 5 lines over 160 characters and `tests/sections/ready.sh` 41; both
