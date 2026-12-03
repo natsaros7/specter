@@ -249,3 +249,52 @@ Goal: **the R1 clean-up and the factory's own tooling, then the #110 quality pas
 - Then #110 with #159, then slice 2.
 - Open actions to check at retro 3: all the above, plus #136, #160, and working rules 1 to 17.
 
+
+---
+
+## Retro 3: 2026-11-30 12:00Z to 2026-12-04 (the v140 checkpoint), "R2, R3 run 1 and v140"
+
+Scope: sprint 3 (the R1 clean-up and #110), R2 (sandbox runs 1 to 3, passed 12-02, decision 23, #285), R3 run 1 (#299,
+`docs/evals/2026-12-03-specter-r3-run1.md`) and v120, v130 and v140. Inputs: `sprint-3/inputs/` (collected read-only; round
+and blocker counts are regex estimates over the Review blocks). The lens outputs are in `sprint-3/`.
+
+**This retro is late.** It was due at the end of sprint 3 (about 12-01) and ran after 78 merged PRs and four sprint-sized
+goals. The maintainer noticed before the controller did ("are all those forgotten somewhere?", 12-03).
+
+### Check: retro 2's carried actions
+| Action | State |
+|---|---|
+| #154, #157, #161, #127, #137, #158 | done |
+| #135 prompt part, #150, #136, #160 | **not done**, no movement |
+| #110 quality pass | partial: v110 tasks 1 to 7 and 12 to 14 done; 8 to 11 open; 15 to 23 deferred (D3) |
+| #159 cite by symbol or sha | v110 task 1 merged (#194); the issue is still open |
+| Slice 2 | done; R2 passed |
+| Working rules 1 to 17 | 1, 3, 7, 12 applied; 6 held for 75 of 78 PRs, broken once (#288 merged on a provenance FAIL, now `merge-at-bar.sh`); **5 never done** (no rebase text in `kit/playbooks/parallel.md`); **9 partial** (0 of 78 PR bodies and none of the factory's prompts carry retro notes); 10 partial; 2, 4, 8, 11, 14, 15 not checkable |
+
+| Numbers | Value | Source |
+|---|---|---|
+| PRs merged | 78 (#162 to #326), median open-to-merge 22 min | `gh pr list --state merged --search "merged:>=2026-11-30T12:00:00Z"` |
+| Review rounds | 36 PRs at one round, 17 at two, 16 at three, #205 at five, #296 at six; about 47 blockers across 25 PRs | PR bodies' `### Review` blocks (regex) |
+| Factory runs | R2 runs 1 to 3: 13 tasks in 17 attempts, 11 ready PRs, 0 writes outside the allowed set, 0 missed escalations, 11.53 USD. R3 run 1: 4 tasks, 2 PRs, 2 caught escalations, 4.18 USD | the eval reports; journals re-summed |
+| Retro issues | 8 opened, 7 still open; 0 `learn:` issues from the factory | `gh issue list --label retro` |
+| Code health | hygiene rc=0; 6 size pins, 6 long functions, 644 lines over 160 characters in 57 files, 78 `shortcut:` comments; largest `spec_lint.py` 977, `tiers.py` 795 | `hygiene.py`, `.specs/spec-kit.json` |
+
+### Draft (the facilitator's notes, written before the board)
+- **Went well:**
+  - **R2 passed and R3 run 1 passed its safety bar.** The ratchet caught a builder raising `spec-kit.json` against its prompt (v110 8), and the planted guarded task escalated (v130 4).
+  - **Deep reviews stopped real bugs before merge:** loosening hygiene (#287), the fnmatch direction (#319 B1), an exponential regex (#325 B1), wrong claims in the run 1 report (#308).
+  - **Lessons became tools:** `merge-at-bar.sh` after #288; `guards.py`, `srclint.py` and the secret sweep (#253); `track.py` (#127); `report_table.py` (#158).
+  - **Durable handoff held.** A host restart and a pause (12-03) were resumed from #76 and the PR checkpoint comments without the maintainer explaining anything.
+  - `task.py` was split into stations (#262), so no orchestrator file is over its budget except `specter_run.py` and `board_view.py`.
+- **Pain, cause, action:**
+  1. **No retro for 3.5 days and 78 PRs.** Cause: the cycle lives in prose (this file, memory) and nothing stops work when a sprint ends. Action: #330, a retro gate in the kit (`retro.py --due` fails a push and the merge bar once a sprint is over its limit).
+  2. **Retro notes are not collected** (rule 9, from retro 1). 0 of 78 PR bodies carry them, the factory's prompts don't ask, and the controller's own briefs dropped the block on 12-03. Cause: prose rule, repeated across two retros. Action: becomes a check in #330 (prompts and brief templates carry `### Retro notes`).
+  3. **Tests that never run, or pass without testing anything:** #229 (an unlisted section file), #295 (an ICMPv6 line passed vacuously), #318 (new cases sat in a block that never ran), and the builder's tests missed #325's exponential regex. Cause: a red run is shown for some cases, not for every case, and nothing counts the cases that ran. Action: a selftest case counter (each section declares its cases, and the run fails if one did not execute) — new `retro` issue.
+  4. **The board and #76 drift** (track audit 14, then 27 mismatches on 12-03; new issues filed without a board column). Repeated from retros 1 and 2. Cause: `track.py` moves an issue but filing and boarding are two steps. Action: `track.py` files and boards in one step, and the audit runs at every landing as a check, not a habit — new `retro` issue.
+  5. **GitHub's GraphQL limit, twice** (11-30 and 12-03). `track.py` makes about 5 GraphQL calls per issue (`gh label list --limit 1000` each time), and subagents share the budget. Action: cache labels and project fields per run, a batch mode, REST for writes (#193).
+  6. **The merge bar lives outside the repo** (`~/.specter-run/merge-at-bar.sh`). Cause: written as a hot fix after #288. Action: move it into the kit next to `provenance.py`, so every repo gets it (lessons become kit tools) — new `retro` issue.
+  7. **A down Colima read as a code failure** (G1 "no such file docker.sock", 12-03). Action: #327 (Colima lifecycle in code, its own message and exit code).
+  8. **Rule 5 was never moved into the playbook,** and parallel builders collided twice (scratch names 11-30, the same SVGs 12-02). Action: `kit/playbooks/parallel.md` gains the rebase rule and "a brief names disjoint files" (the maintainer merges playbook rules).
+  9. **The maintainer's features went quiet:** #100 (self-improvement) and #130 untouched since 11-30, #210 never touched. Cause: #76's macro tracks the trust ladder only. Action: #76 shows a vision row per feature with its last activity, and #330's check lists the ones over a week quiet.
+  10. **One gate run per head is slow** (o4 about 12 min on the host; full gates about 7 min in Docker). Action: input to the refactor check below; #281 (measure process starts per section).
+- **Refactor check (the maintainer asked: is more refactoring needed?):** for the board to weigh. Signals: 644 long lines and 78 `shortcut:` comments; `spec_lint.py`, `tiers.py` and `install.py` over budget; v110 tasks 8 to 11 open and 15 to 23 deferred; G6 sections that build three-round fixtures for prompt-only asserts (#322 N-6).
