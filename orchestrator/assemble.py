@@ -24,6 +24,17 @@ WHY = re.compile(r"^## (?:Why|Problem|Context|Background)[ \t]*\n(.*?)(?=^#{1,2}
 STATUS = re.compile(r"^\s*(?:>|Status:|Tracker:|\|)")  # the spec's own status and tracker lines, and tables, are not the problem statement
 
 
+def clip(out, cap=600):
+    """out cut at the last sentence end under cap, else at a word with an ellipsis; as is when it is shorter."""
+    if len(out) < cap:
+        return out.strip()
+    ends = list(re.finditer(r"[.?!](?=\s)", out[:cap + 1]))
+    if ends:
+        return out[:ends[-1].end()].strip()
+    head = out[:cap - 1]  # room for the ellipsis; one long token or a blank head is kept as is, never indexed past
+    return (head.rsplit(None, 1)[0] if len(head.split()) > 1 else head.strip()) + "…"
+
+
 def problem(req, cap=600):
     """The problem statement of a requirements.md: its Why (or Problem, Context, Background) section, else the intro under the title,
     without status lines and headings, cut at a sentence end (else a word and "…") under cap characters. "" when there is none."""
@@ -36,12 +47,8 @@ def problem(req, cap=600):
         if not line.strip() or STATUS.match(line):
             continue
         out += line.rstrip() + "\n"
-        if len(out) >= cap:  # too long: cut at the last sentence end under cap, else at a word with an ellipsis
-            ends = list(re.finditer(r"[.?!](?=\s)", out[:cap + 1]))
-            if ends:
-                return out[:ends[-1].end()].strip()
-            head = out[:cap - 1]  # room for the ellipsis; one long token or a blank head is kept as is, never indexed past
-            return (head.rsplit(None, 1)[0] if len(head.split()) > 1 else head.strip()) + "…"
+        if len(out) >= cap:
+            return clip(out, cap)
     return out.strip()
 
 
@@ -62,7 +69,11 @@ class Assemble:
         self.words = task_words(task) or f"task {self.n}"
         # shortcut: a github.com URL, upgrade when a sandbox lives on another host
         link = f"[`{folder}/`](https://github.com/{self.plat.repo}/tree/{self.base}/{folder})" if self.plat else f"`{folder}/` at `{self.base[:9]}`"
-        return "\n\n".join(["### What and why", problem(self.at_base(f"{folder}/requirements.md")) or "No problem statement in the spec.",
+        req = self.at_base(f"{folder}/requirements.md")
+        # the REQ rows the task cites say what it is for; the Why is the feature's, so it is the fallback only
+        rows = (re.search(r"^\|\s*\[" + re.escape(i) + r"\]\s*\|([^|]*)\|", req, re.M) for i in re.findall(r"\[(REQ-[^\]\s]+)\]", task))
+        quoted = "\n".join(clip(" ".join(m.group(1).split())) for m in rows if m)
+        return "\n\n".join(["### What and why", quoted or problem(req) or "No problem statement in the spec.",
                             f"Task {self.n}: {task_words(task, 300) or '(no task line)'}", f"Spec: {link}"])
 
     def pr(self):
@@ -80,7 +91,8 @@ class Assemble:
         gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
         rt = FAMILY_TIER.get(runners["reviewer"]["model"].split("-")[1], "")
-        review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}{f' ({rt})' if rt else ''}\n"
+        label = f" ({rt}{f'; tier asks {self.tier_reviewer}' if self.tier_reviewer and self.tier_reviewer != rt else ''})" if rt else ""
+        review = [f"### Review\n- implementer: {runners['generator']['model']}\n- reviewer: {runners['reviewer']['model']}{label}\n"
                   f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head
         if self.complexity:
             review.append(f"- complexity: {self.complexity}")

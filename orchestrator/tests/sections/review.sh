@@ -26,7 +26,7 @@ printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|
 git -C "$S/routine" add -A
 git -C "$S/routine" -c user.name=t -c user.email=t@t commit -q -m tiers
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/routine"
-printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" || fail "o5: Review line wants the reviewer model's tier (deep), not the label's (#142): $pr"
+printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep; tier asks standard)" || fail "o5: Review line wants the model's tier (deep) and what the label asks (standard) (#142, #315): $pr"
 # #245: a reviewer model below the label's tier halts as a decision before any reviewer call; at or above the label it proceeds
 sonnet_rv() { python3 - "$C.4" <<'PY'
 import json, sys
