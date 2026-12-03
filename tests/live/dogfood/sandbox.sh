@@ -13,6 +13,10 @@ git clone -q "$root" "$dir"
 d=$(cd "$dir" && pwd -P)
 git -C "$d" remote remove origin  # a bare push in the sandbox must never reach the real repo
 sh "$root/install.sh" "$d" --agents=claude >/dev/null
+# The installer writes its absolute source path into the agent files; a public mirror would publish the user's home path.
+grep -rlF --exclude-dir=.git "$root" "$d" | while IFS= read -r f; do python3 -I -c 'import sys; p, s = sys.argv[1:]
+t = open(p, encoding="utf-8").read(); open(p, "w", encoding="utf-8").write(t.replace(s + "/", "").replace(s, "."))' "$f" "$root"; done
+! grep -rqF --exclude-dir=.git "$root" "$d" || { echo "sandbox: the clone still names $root" >&2; exit 1; }
 rules=$d/.specs/steering/spec-rules.md
 # Gates rows only: the prose around the table also mentions --docker.
 sed -i.bak '/^ *| G[0-9b]* |/s| --docker||' "$rules" && rm "$rules.bak"

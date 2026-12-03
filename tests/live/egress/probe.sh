@@ -93,7 +93,7 @@ except socket.timeout:
 eng = docker("version", "-f", "{{.Server.Version}}").stdout.strip()
 rev = subprocess.run(["git", "-C", str(Path(sys.argv[1]).parent), "describe", "--always", "--dirty"], capture_output=True,
                      text=True).stdout.strip()
-print(f"probe {run}: revision {rev or '?'}, engine {eng or '?'}, image {image}, work {work}")
+print(f"probe {run}: revision {rev or '?'}, engine {eng or '?'}, image {image}, work {str(work).replace(str(Path.home()), "~", 1)}")
 eg = None
 try:
     eg = egress.start({"box_image": image, "egress_allow": egress.DEFAULT}, run, work / "reports")

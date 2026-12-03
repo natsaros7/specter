@@ -1,7 +1,7 @@
 # Confirmation review 3: specter 0.7.0, fix commit `c37a41c`
 
 Deep tier, security first. HEAD = `c37a41c` on `feat/0.7.0`. Line numbers are at HEAD.
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects/9b14f693-fb68-4017-8c4d-7666b85ba497/scratchpad/review-070-r3/`
+Scratch: `<session scratchpad>/review-070-r3/`
 (`kit/` = `git archive HEAD`, `setup.sh DIR` = the review-2 fixture: acme profile, G1 `grep -q ok shop/security/Auth.java || exit 1`,
 G2 `echo two`). `t1` = F1-F3, F6, F7. `t4` = doc commands. `t5` = F5. No tracked file was changed. The uncommitted
 `CHANGELOG.md` draft was left alone. Temporary `/tmp/specter-base`, `/tmp/pr.md` were made by the doc commands and removed.

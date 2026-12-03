@@ -7,7 +7,7 @@ selftest 13e C1/C2 and the merged-work WARN row). `434d965` is spec-only (v060 S
 C3/C4 as tasks 11/12); no code or doc behaviour changes there. Earlier round: `2026-11-24-slice4-confirmation-review.md`
 (C1 blocker, C2–C6). Line numbers are at HEAD.
 
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/`.
+Scratch: `<session scratchpad>/`.
 `rv4/` = `git worktree add --detach` at HEAD, removed after the review. `p4/lib.sh` and `p7/t.py` repointed to
 `rv4/kit`; every probe ran with `PYTHONDONTWRITEBYTECODE=1`, so no `__pycache__` reached `rv4/` before G3. `p6/ci1` had
 its plain `refs/remotes/origin/HEAD` re-fetched from `p6/srv.git`. New: `p8/` (real-setup checkouts against bare

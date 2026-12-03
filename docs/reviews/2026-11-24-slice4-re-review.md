@@ -5,7 +5,7 @@ Deep tier, security first. HEAD = `a6b4a3c` on `feat/0.9.0`. The fix under revie
 `guarded_globs()` + `rel`, the rounds regex, `ready.py --auto-merge`, step 5 of review-loop.md, selftest 13e).
 First review: `docs/reviews/2026-11-24-slice4-deep-review.md`. Line numbers are at HEAD.
 
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/`.
+Scratch: `<session scratchpad>/`.
 `rv2/` = `git worktree add --detach` at HEAD, removed after the review. `p4/` = the first review's probe repos,
 unchanged, with `p4/lib.sh` repointed to `rv2/kit`. `p5/` = new probes: `p5/lib5.sh` adds `ci <upstream> <dir> <sha>`,
 a CI-style checkout (`git init`, then fetch `+refs/heads/*:refs/remotes/origin/*` and `+refs/tags/*:refs/tags/*`, as

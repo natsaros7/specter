@@ -1,7 +1,7 @@
 # Deep review: specter 0.8.0, slice 3 (guardrails and evidence), `197153d..0176d0f`
 
 Deep tier, security first. HEAD = `0176d0f` on `feat/0.8.0`. Line numbers are at HEAD.
-Scratch: `/private/tmp/claude-502/-Users-nikolaos-atsaros-Developer-projects-specter/39b113e0-f733-4594-98f2-dfa5f84bbd4e/scratchpad/`
+Scratch: `<session scratchpad>/`
 (`wt/` = `git worktree add --detach` at `0176d0f`, removed after the review; `probe/lib.sh` = the fixture helpers:
 a `mktemp`-style git repo with `kit/scripts` copied into `.specs/kit/scripts`, `merged_ref: "main"`, Tiers `routine`
 `docs/*` none, `domain` `src/*` spot, `critical` `*/security/*` required, one declared guardrail, and the Evidence row
