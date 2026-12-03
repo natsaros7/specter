@@ -25,5 +25,5 @@ journal's `tools` event gains `permission_mode` plus a `warning` on a mismatch (
 - [ ] 4 Give a trust halt on guarded paths the task itself declares the `guarded-task` kind and its "deliver it by
   hand" text (never for a refused `spec-kit.json` edit); test first in G6 o7 and o20, o9 widened (#314).
   Orchestrator; the controller merges · after: 1, 2 — [REQ-V140-04] [REQ-V140-06]
-- [ ] 5 Take What and why from the task's REQ rows, name the tier's reviewer in the Review label, exempt the pass list
+- [x] 5 Take What and why from the task's REQ rows, name the tier's reviewer in the Review label, exempt the pass list
   in the reviewer prompt; test first in G6 o19 and o5 (#315). Orchestrator; the controller merges — [REQ-V140-05] [REQ-V140-06]

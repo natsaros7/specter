@@ -114,7 +114,9 @@ chose to continue: a guard catching a builder violation is not the factory malfu
 
 ## Human minutes per PR
 
-Pending. The maintainer times his review of mirror PRs #2 and #4.
+None recorded. On 2026-12-03 the maintainer waived the timed review of mirror PRs #2 and #4 ("yeah merge them"); the
+controller ported them as #309 and #310 and merged both at the bar (gates green, the factory's review clean, the port
+diffs identical to the mirror diffs). Run 2 should time at least one PR so the R3 review-minutes figure has data.
 
 ## Verdict for this run
 

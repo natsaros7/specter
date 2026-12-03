@@ -15,8 +15,8 @@ Deploy impact: installed projects get one fix on upgrade: `ready.py` reports a n
   without it (a set `SELFTEST_ONLY` prints `G3 PARTIAL`).
 
 - [x] 1 DECISION: the maintainer approved this workload on 2026-12-03 (#299 D2: #221 part A, #200, v110 task 8, #228) — [REQ-V130-04]
-- [ ] 2 Add `## Trade-offs` to the v100-memory and v110-quality design.md from their existing decision text (#221 part
+- [x] 2 Add `## Trade-offs` to the v100-memory and v110-quality design.md from their existing decision text (#221 part
   A). Docs, spot · after: 1 — [REQ-V130-01] [REQ-V130-04]
-- [ ] 3 Make `ready.py`'s verification listings use `-z`, test first in selftest section 11d with a non-ASCII file
+- [x] 3 Make `ready.py`'s verification listings use `-z`, test first in selftest section 11d with a non-ASCII file
   name (#200). Trust, required; the maintainer merges · after: 1 — [REQ-V130-02] [REQ-V130-04]
 - [ ] 4 Add `plan --sandbox <dir>` to `specter_run.py` (#228). Orchestrator, trust · after: 1 — [REQ-V130-03] [REQ-V130-04]
