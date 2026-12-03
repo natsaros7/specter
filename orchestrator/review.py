@@ -63,7 +63,8 @@ class Review:
         if j.returncode or t.returncode:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
-        want, have = (data or {}).get("reviewer"), FAMILY_TIER.get(self.cfg["runners"]["reviewer"]["model"].split("-")[1])
+        want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
+        have = FAMILY_TIER.get(self.cfg["runners"]["reviewer"]["model"].split("-")[1])
         # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
         if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):  # guard: ORCH_SELFTEST_ONLY=o5
             raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.reviewer.model", kind="decision")

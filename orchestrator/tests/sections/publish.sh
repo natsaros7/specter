@@ -293,7 +293,9 @@ fx "$S/d" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; ta
 fi
 if c19 h; then  # the REQ row the task cites is quoted, not the Why (#315)
 fx "$S/h" 'test -f edited.txt'; why19 "$S/h" "An unrelated paragraph about the whole feature." "Publish one OrderCancelled per cancel"
-printf '# F-1 Feature\n\nStatus: In progress\n\n## Why\n\nAn unrelated paragraph about the whole feature.\n\n## Requirements\n\n| ID | Requirement | Acceptance |\n|---|---|---|\n| [REQ-F-01] | A cancel SHALL publish one OrderCancelled. | o1 |\n' > "$S/h/.specs/features/f/requirements.md"
+{ printf '# F-1 Feature\n\nStatus: In progress\n\n## Why\n\nAn unrelated paragraph about the whole feature.\n\n## Requirements\n\n'
+  printf '| ID | Requirement | Acceptance |\n|---|---|---|\n| [REQ-F-01] | A cancel SHALL publish one OrderCancelled. | o1 |\n'
+  } > "$S/h/.specs/features/f/requirements.md"
 git -C "$S/h" add -A; git -C "$S/h" -c user.name=t -c user.email=t@t commit -qm req
 mkremote "$S/h"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/h"; [ -f "$HOME/gh.prs" ] || fail "o19h: no PR (rc=$rc): $out"
 body14 "$S/h.body"

@@ -51,7 +51,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.templates = {p.stem: p.read_text() for p in (Path(__file__).parent / "prompts").glob("*.md")}  # read once
         self.inv, self.adm = None, {}
         self.egress = None  # the relay, once started (container runtime)
-        self.done = self.last_report = self.feedback = self.tier_text = ""
+        self.done = self.last_report = self.feedback = self.tier_text = self.tier_reviewer = ""
         self.rows, self.complexity, self.cost, self.reported = [], None, 0.0, 0
         self.review_wt, self.runs = self.work / "review", STATE / "runs" / journal.path.stem  # runs/<id>: what a success keeps
 
