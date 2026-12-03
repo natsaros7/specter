@@ -60,14 +60,12 @@ escalation tells a human what to do from the issue alone, and the config says wh
 - A precheck that refuses a task whose Touches names a guarded path before any dispatch (design.md, task 4 Trade-offs).
 - The run report's evidence follow-up (board screenshots) and human minutes per PR: run work, not factory code.
 
-## Open decisions
+## Decisions
 
-- DECISION (maintainer, settled at this spec's PR review): task 1's `spec-kit.json` rule. (a) Recommended: the prompt
-  allows the tightenings hygiene asks for (a lowering to the new exact value; a removal on "drop its pin" or "take it
-  off"), all of which the ratchet already accepts, and bans every other edit. (b) Strict: the
-  prompt keeps the blanket ban; a count that must drop ends in a `## Proposed fix` and an escalation. design.md "Task 1"
-  holds the trade-off table; the tasks are written for (a), and (b) changes one prompt bullet. Under (b) a pin that
-  must be dropped also ends in a `## Proposed fix`.
-- DECISION (maintainer, settled at this spec's PR review): task 3's mode. Recommended: `acceptEdits` with `Bash` in
-  `--allowedTools` for the box generator and planner, the README's documented fallback, unless the probe shows it also
-  refuses the non-ASCII edit (then the issue records it and the mode stays `acceptEdits`, the best the policy allows).
+- Task 1's `spec-kit.json` rule (maintainer, 2026-12-03, #316): (a), tightenings only. The prompt allows the tightenings
+  hygiene asks for (a lowering to the new exact value; a removal on "drop its pin" or "take it off"), all of which the
+  ratchet already accepts, and bans every other edit. Rejected: (b), the blanket ban, under which a count that must drop
+  ends in a `## Proposed fix` and an escalation. design.md "Task 1" holds the trade-off table.
+- Task 3's mode (maintainer, 2026-12-03, #316): `acceptEdits` with `Bash` in `--allowedTools` for the box generator and
+  planner, the README's documented fallback. If the probe shows it also refuses the non-ASCII edit, the issue records it
+  and the mode stays `acceptEdits`, the best the policy allows.

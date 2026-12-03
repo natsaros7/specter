@@ -10,8 +10,8 @@ journal's `tools` event gains `permission_mode` plus a `warning` on a mismatch (
 - **Goal.** Fix what R3 run 1 showed (#299, report `docs/evals/2026-12-03-specter-r3-run1.md`) before run 2.
 - **How.** Every task touches `orchestrator/*`, a guarded path: delivered by hand, never by the factory. Tasks 1 and 3
   (trust-layer behaviour) are merged by the maintainer; tasks 2, 4 and 5 by the controller at the bar.
-- **Decisions.** Task 1's `spec-kit.json` rule and task 3's mode: settled at this spec's PR review (requirements.md
-  "Open decisions"). Task 3 starts with the live probe; its output goes on the task's issue.
+- **Decisions.** Task 1's `spec-kit.json` rule and task 3's mode: decided 2026-12-03 by the maintainer (requirements.md
+  "Decisions"): tightenings only, and `acceptEdits`. Task 3 starts with the live probe; its output goes on the task's issue.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
 
@@ -24,6 +24,6 @@ journal's `tools` event gains `permission_mode` plus a `warning` on a mismatch (
   merges · after: 1 — [REQ-V140-03] [REQ-V140-06]
 - [ ] 4 Give a trust halt on guarded paths the task itself declares the `guarded-task` kind and its "deliver it by
   hand" text (never for a refused `spec-kit.json` edit); test first in G6 o7 and o20, o9 widened (#314).
-  Orchestrator; the controller merges · after: 2 — [REQ-V140-04] [REQ-V140-06]
+  Orchestrator; the controller merges · after: 1, 2 — [REQ-V140-04] [REQ-V140-06]
 - [ ] 5 Take What and why from the task's REQ rows, name the tier's reviewer in the Review label, exempt the pass list
   in the reviewer prompt; test first in G6 o19 and o5 (#315). Orchestrator; the controller merges — [REQ-V140-05] [REQ-V140-06]

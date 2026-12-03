@@ -46,7 +46,7 @@ changes unless the task says so.
   renders "The task declares no Touches; the counts are `hygiene` in `.specs/spec-kit.json` at the base." Reading the
   file never halts.
 - Both writer prompts: the do-not-edit list says `.specs/spec-kit.json` "(except as Hygiene says below)", and a new
-  block, the same in both:
+  block, the same in both, placed with the rules before `Task:` (never inside the diff that o4's `part()` slices):
   ```
   Hygiene at the base (`.specs/kit/scripts/hygiene.py` checks every count exactly, both ways; in a box you may run it):
   {hygiene}
@@ -54,11 +54,11 @@ changes unless the task says so.
     back down.
   - When hygiene asks for a tighter entry, make exactly that edit in `.specs/spec-kit.json`: lower a count or pin to the
     exact value hygiene prints, or remove the entry when it says "drop its pin" or "take it off" (a file shrunk to or
-    under its budget, a deleted or renamed file, a function split under the limit). Never raise or add a count, pin or
-    `functions` entry, and change nothing else in that file: the Foreman halts the run on it.
+    under its budget, a deleted file, a function split under the limit). Never raise or add a count, pin or
+    `functions` entry, and change nothing else in that file: the Foreman halts the run on it. Do not rename a file
+    that has a count or pin: put the rename in a `## Proposed fix`.
   ```
-  Decision (b) replaces the second bullet with: "Never edit `.specs/spec-kit.json`. If a count must drop, leave it and
-  put the new value in a `## Proposed fix`."
+  Decision (a) taken (maintainer, 2026-12-03, #316); (b), the blanket ban, would have replaced the second bullet.
 - Test first, G6 o4 (`line.sh`): a fixture whose design.md has `### Task 1` with ``- **Touches:** `a.sh` `` and whose
   `spec-kit.json` has `long_lines` `{"a.sh": 3}`: `reports/generator-0.prompt.md` holds ``- `a.sh`: 3 lines over 160
   characters``, "lower a count or pin" and "drop its pin". The plain `fx` fixture (its design.md has no `### Task 1`, its
@@ -115,7 +115,7 @@ changes unless the task says so.
   outcome (file changed or not) and the result's `permission_denials` tool names. No token value is printed. The output
   goes on the task's issue before step 2. Should a box ever report bypass applying, that is a policy gap to report to
   the account admin, never a mode to adopt.
-- Step 2, the setting (decision; recommended): the box generator and planner run `--permission-mode acceptEdits` with
+- Step 2, the setting (decided: maintainer, 2026-12-03, #316): the box generator and planner run `--permission-mode acceptEdits` with
   `--allowedTools Read Edit Write Glob Grep Bash`, the README's documented fallback. Step 5 of the README says what the
   probe found: bypass is refused where the account's managed settings disable it, and `acceptEdits` is what applies. If
   the probe shows `acceptEdits` still refuses the non-ASCII edit, the README says so and the builder's Bash route stays
@@ -145,7 +145,8 @@ changes unless the task says so.
 ### Task 4: actionable text for a guarded task (finding 5)
 
 - **Touches:** `orchestrator/build.py` (`trust_check`), `orchestrator/escalation.py` (`KINDS`),
-  `orchestrator/tests/sections/gates.sh` (o7, o20), `orchestrator/tests/sections/escalate.sh` (o9).
+  `orchestrator/tests/sections/gates.sh` (o7, o20), `orchestrator/tests/sections/escalate.sh` (o9),
+  `docs/ui/SPECTER_UI_BRIEF.md` (the kinds table).
 - `trust_check` takes the declared paths from `self.touched_paths()` (task 1). It halts with `kind="guarded-task"` when
   the hits, leaving out `.specs/spec-kit.json` (`ratchet.CFG`) and the pass list, are not empty and each equals a
   declared token exactly (no globs: a broad `orchestrator/*` declares nothing), and when `ratchet.CFG` and the pass list
@@ -231,4 +232,5 @@ change `--permission-mode` by hand (task 3's README step). Revert a task's PR to
 
 - `orchestrator/README.md` "Container runtime" step 5 (task 3).
 - `tests/live/box/README.md` (new, task 3), like `tests/live/egress/README.md`.
+- `docs/ui/SPECTER_UI_BRIEF.md`: the kinds table lists `guarded-task` under `TRIP` beside `tripwire` (task 4).
 - `docs/evals/`: run 2's report checks the fitness functions above.
