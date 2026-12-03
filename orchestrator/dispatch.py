@@ -118,9 +118,10 @@ class Dispatch:
         """`hygiene` of .specs/spec-kit.json at the base, or None when the file or object is missing or unreadable; never halts."""
         try:
             cfg = json.loads(self.at_base(".specs/spec-kit.json")).get("hygiene")
-        except (Halt, ValueError, AttributeError):
+        except (Halt, ValueError, AttributeError, RecursionError):
             return None
-        return cfg if isinstance(cfg, dict) else None
+        ok = isinstance(cfg, dict) and all(isinstance(cfg.get(k) or {}, dict) for k in ("long_lines", "pins"))
+        return cfg if ok else None
 
     def hygiene_note(self):
         """The base's exact hygiene counts for the paths this task touches: what the writer prompts show before the builder edits."""
@@ -131,8 +132,8 @@ class Dispatch:
         if not paths:
             return "The task declares no Touches; the counts are `hygiene` in `.specs/spec-kit.json` at the base."
         chars = cfg.get("line_chars", 160)
-        lines = [f"- `{p}`: {n} lines over {chars} characters" for p, n in (cfg.get("long_lines") or {}).items() if any(fnmatch.fnmatch(t, p) for t in paths)]
-        lines += [f"- `{p}`: pinned at {n} lines" for p, n in (cfg.get("pins") or {}).items() if any(fnmatch.fnmatch(t, p) for t in paths)]
+        lines = [f"- `{p}`: {n} lines over {chars} characters" for p, n in (cfg.get("long_lines") or {}).items() if any(fnmatch.fnmatch(p, t) for t in paths)]
+        lines += [f"- `{p}`: pinned at {n} lines" for p, n in (cfg.get("pins") or {}).items() if any(fnmatch.fnmatch(p, t) for t in paths)]
         return "\n".join(lines + ["Any other file: its count in `.specs/spec-kit.json` (default 0), and within its budget."])
 
     def task_line(self):
