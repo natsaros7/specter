@@ -76,7 +76,7 @@ Everything else is specter's own code and tests.
 - [ ] 8 Replace the eight PR-text and six profile fixture writers with `pr_text` and `profile` in `tests/lib.sh`, and
   rename the redefined one-letter helpers. Move (tests), the controller merges. Characterise first: task 7 green; the
   diff is fixture code only. Proves it: G3 — [REQ-V110-11]
-- [x] 9 Split `orchestrator/selftest.sh` into `orchestrator/tests/lib.sh` and `orchestrator/tests/sections/*.sh` named
+- [ ] 9 Split `orchestrator/selftest.sh` into `orchestrator/tests/lib.sh` and `orchestrator/tests/sections/*.sh` named
   for the stations (#259), sections moved verbatim, runner semantics unchanged, with `sections.order` and task 7's order
   check. Move (tests), the controller merges. Characterise first: the section ids in order are identical. Proves it: G1,
   G3, G6 — [REQ-V110-11]
