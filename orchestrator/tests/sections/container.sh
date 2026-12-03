@@ -17,6 +17,8 @@ for a in Bash bypassPermissions --dangerously-skip-permissions 'Bash(git:*)' --a
   [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "config: runners.generator.cmd" || fail "o6: host runner with '$a' wanted exit 2 naming runners.generator.cmd (rc=$rc): $out"
 done
 mv "$C.good" "$C"
+# the example asks for acceptEdits: the box's account policy refuses bypass, so the config must not claim it (#307)
+! grep -q bypassPermissions "$O/config.container.example.json" || fail "o6: the container example must not ask for bypassPermissions"
 # a green run through the fake docker: every dispatch gets exactly this prefix, split mounts included
 fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
 task6 "$S/green"
