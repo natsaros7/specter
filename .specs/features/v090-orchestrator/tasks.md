@@ -1,7 +1,7 @@
 # v090 Orchestrator (stage 5) — Tasks
 
-Task 1 (the decision gate) is ticked; tasks 2, 4 and 11 to 13 are sketches, to be specified in full (one issue each, Touches
-lines, red rows) as each comes up.
+Task 1 (the decision gate) is ticked; tasks 2, 4, 12 and 13 are sketches, to be specified in full (one issue each, Touches
+lines, red rows) as each comes up. Task 11 is specified as 11.1 to 11.7.
 
 ## ▶ Resume here (2026-11-29)
 
@@ -143,7 +143,113 @@ makes bot calls only, no agent runs.
   - Gate: G4; the report cites each run's journal and PR list; Nikos approves the stage change.
   - Merged by: controller (docs); the stage change is Nikos's.
 - [ ] 11 Slice 3, batches: disjoint `Touches:` sets, up to 3 agents, gates on each new tip, the evidence pause on a
-  breach or `demote:` line, the tick PR per batch (O3) — [REQ-V090-05] [REQ-V090-06]
+  breach or `demote:` line, the tick PR per batch (O3). Specified as 11.1 to 11.7 below; design.md "Slice 3" — [REQ-V090-05] [REQ-V090-06]
+
+Slice 3, batches on the sandbox repository: tasks 11.1 to 11.7, in order, each mergeable alone. Design: design.md "Slice
+3" (trade-offs, the batch invocation, resume, open questions). 11.1 and 11.2 need no answer; 11.3 to 11.6 start only after
+the maintainer answers O13 to O18 there, and are rewritten here if an answer differs from the recommendation. Every gate is
+G6 with fake runners, a fake `gh` and a fake `docker`, red rows first, plus the other gates via `sh tests/gates.sh --docker`;
+no GitHub Actions minutes. The orchestrator's own parser reads `11.1` as task 11, so these are built by the controller, not
+by the factory (v090 is on specter's trust tier anyway).
+
+- [ ] 11.1 Batch formation, offline: run configuration `max_agents` (integer 1 to 3, default 1; else exit 2) in
+  `load_config`; `batch.form` takes the ready set, each task's Touches (`touches`) and the base tree (`git ls-tree -r
+  --name-only`) and returns the first batch: tasks in number order while their file sets are disjoint (each backticked
+  token reduced to its path, expanded by the kit's rule: fnmatch, a bare name in any folder, a trailing `/` the whole
+  folder, a missing path as itself), a task with no Touches or no backticked path alone, at most `max_agents`; `plan`
+  prints the batch and its worst-case dispatches (`max_agents` × `max_dispatches`) — [REQ-V090-05]
+  - Touches: a new `orchestrator/batch.py` (`form`), `orchestrator/specter_run.py` (`load_config`, `plan`),
+    `orchestrator/config.example.json`, `orchestrator/config.container.example.json`, a new
+    `orchestrator/tests/sections/batch.sh`, `orchestrator/selftest.sh` (`FILES`), `orchestrator/tests/sections.order`,
+    `orchestrator/README.md`.
+  - Gate (G6, red first: new section `batch`, and o2): two tasks that name the same file never share a batch, nor do
+    `x.py` and `a/x.py` (bare name), nor `a/` and `a/b.py` (folder); a function named in parentheses does not split one file
+    into two; a task with no Touches runs alone and closes the batch; `max_agents: 2` caps the batch at 2; `max_agents: 4`
+    and `0` exit 2; `plan` prints the batch and the worst case; with no `max_agents` the batch is one task.
+  - Merged by: controller (orchestrator code).
+- [ ] 11.2 Shared state safe for parallel lines, in the single-task line: `plan_row` holds an exclusive `fcntl.flock` on
+  `~/.specter-run/locks/plan-<feature>.lock` from its find to its post and keeps `- batch:` lines; `gate_container` holds
+  `~/.specter-run/locks/gates.lock` (blocking) around the gate run, journals `gate_wait` seconds, and starts `timeout_s`
+  after the lock is taken (REQ-V090-07: one gate container at a time); `task --batch <id>` records `batch` on
+  `task_start`; the `shortcut:` in `Egress.drain` says "one box at a time per relay; a batch gives each task its own
+  relay" — [REQ-V090-05] [REQ-V090-07]
+  - Touches: `orchestrator/record.py` (`plan_row`, `mark_start`), `orchestrator/gaterun.py` (`gate_container`),
+    `orchestrator/specter_run.py` (`main`), `orchestrator/egress.py` (`drain` docstring), `orchestrator/fakes/gh`,
+    `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
+  - Gate (G6, red first, section `batch`): two `plan_row` writers started together against a fake `gh` that sleeps between
+    its list and its write end with both rows and the `- batch:` line kept; two gate runs started together never overlap
+    (the fake `docker` records start and end times) and the second journals a `gate_wait`; a lock held by a killed process
+    is taken at once; `task_start` carries `batch` when given and no `batch` key when not.
+  - Merged by: controller (orchestrator code).
+- [ ] 11.3 The batch line (needs O16, O18): `specter_run.py batch <feature> --sandbox <dir> --plan <issue>`; without
+  `--plan` or with `runtime: host` exit 2; STOP or the stop label exit 3; the feature lock `~/.specter-run/locks/batch-<feature>.lock`
+  taken without blocking (held: exit 0); exit 2 with the numbers when `max_agents` × (`box_memory` + 128 MB) + `box_memory`
+  exceeds `docker info`'s `MemTotal`; formation excludes tasks with an open or merged `orch/` PR, a `specter:escalated`
+  item or a live run; one `git clone --local` of the sandbox per member under `~/.specter-run/work/batch-<id>/<n>/` (with
+  `SAFE` and `NOCONF`), after the sandbox HEAD equals the platform's main tip; one child per member (`task ... --sandbox
+  <clone> --plan <issue> --batch <id>`, same process group, an allowlisted env, never `os.environ`), waited on with a
+  blocking `os.waitpid`; SIGTERM forwarded to the recorded PIDs; the batch journal `~/.specter-run/batch/<feature>/<id>.jsonl`
+  (`batch_start`, `spawned` with PID and start time, `child_exit`, `batch_end` with the summed cost); a resumed batch
+  restarts a child per member, a never-started member on a fresh clone at the current tip; a clone is removed on exit 0
+  and kept on escalation; a child's escalation leaves its siblings running; after a tripwire escalation no new batch forms
+  for the feature until it is cleared (O16); exit 1 when any child escalated, 3 when any stopped — [REQ-V090-05] [REQ-V090-07]
+  - Touches: `orchestrator/batch.py` (`run_batch`, spawn and collect), `orchestrator/specter_run.py` (`main`),
+    `orchestrator/fakes/gh`, a fake `docker info` in the existing fake, `orchestrator/tests/sections/batch.sh`,
+    `orchestrator/README.md`.
+  - Gate (G6, red first, section `batch`): three disjoint tasks with fake runners run at once (their journals' dispatch
+    intervals overlap) and each opens one PR on the fake `gh`; a fake runner that fails every round escalates its task and
+    the other two still open PRs (exit 1); a tripwire fake (`trust.sh`) lets its siblings finish and the next `batch`
+    forms nothing; a second `batch` while one runs exits 0 with no dispatch; SIGTERM to the parent leaves no recorded PID
+    alive, and the rerun escalates the started members as interrupted (row 12) and runs the never-started one; a task with
+    an open PR or an escalation is not in the batch; two tasks naming one file never run together (REQ-V090-05 acceptance);
+    the memory check exits 2; no child's argv or env holds the box token's value (the sweep).
+  - Merged by: controller (orchestrator code).
+- [ ] 11.4 Tip gates and the evidence pause (needs O14): at the start of `batch`, a platform main tip not yet gated (cached by
+  sha as `tip_gates` in the batch journal) is gated from a trusted worktree of the tip, in the gate container under the gate
+  lock; red escalates `red-tip` once per tip (bot issue, marker `obj=tip task=<feature> tip=<sha>`) and dispatches nothing;
+  then `tiers.py --evidence --json` from the same worktree: a `breach` or a non-null `demote` on any tier posts or updates
+  one bot issue (marker `obj=evidence task=<feature> tier=<name>`) quoting the demote line and exits 1 with no dispatch;
+  `tiers.py` exit 2 escalates `unexpected` — [REQ-V090-06] [REQ-V090-05]
+  - Touches: `orchestrator/batch.py` (tip and evidence steps), `orchestrator/escalation.py` (the `red-tip` kind),
+    `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
+  - Gate (G6, red first, section `batch`): a red tip escalates once, a rerun on the same tip posts nothing new and dispatches
+    nothing, a later green tip runs the batch; a green tip is gated once, not on the next invocation; an evidence fixture
+    with a `breach` (and one with only a `demote`) pauses with one issue and exit 1, a `hold` does not pause; `tiers.py`
+    exit 2 escalates; every new `Halt` kind maps to a category (the existing escalation check).
+  - Merged by: controller (orchestrator code).
+- [ ] 11.5 Re-gate the open members after a merge (needs O15, O17): when the tip moved and members have open PRs, for each,
+  fetch its head (it must equal the child's journaled `pushed` head, else `unexpected`), make a local merge commit onto the
+  new tip in a detached worktree of the parent's clone (never pushed), and gate it under the gate lock; green posts a
+  comment with marker `obj=tip-check task=<feature>/<n> tip=<sha>`; a conflict or red escalates the PR (label and comment
+  with the first gate error lines, kind `decision`, action "close it and delete its branch; the next batch reruns the
+  task"); the plan comment's `- batch:` line names the merge order and that each merge is followed by a `batch` run — [REQ-V090-05] [REQ-V090-06]
+  - Touches: `orchestrator/batch.py` (the re-gate step), `orchestrator/platform_gh.py` (a read-only fetch of an `orch/`
+    head, if `git` lacks one), `orchestrator/fakes/gh`, `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
+  - Gate (G6, red first, section `batch`): the R2 case as a fixture (task A changes a constructor, task B's new test calls
+    the old one; each green alone): after A merges, B's re-gate is red and B is escalated with the compile error, and
+    nothing is pushed; a clean sibling gets one `tip-check` comment, edited not duplicated on a rerun at the same tip; a
+    textual conflict escalates; a PR head that differs from the journaled push escalates `unexpected`; no source line
+    pushes the merge commit (grep).
+  - Merged by: controller (orchestrator code).
+- [ ] 11.6 The tick PR per batch (O3; needs O13): when every member is merged or escalated, one PR on
+  `orch/<feature>/ticks-<a>-<b>-<c>` (the merged numbers; marker `obj=ticks task=<feature> tasks=<a>,<b>,<c>`), one commit on
+  the tip flipping exactly those task lines to `[x]` and replacing (or adding) the `- **Factory.**` bullet of the
+  `▶ Resume here` block; the parent checks its diff (one file, those characters and that bullet, no DECISION line) before
+  the push; the body has a `### Gates` block from a gate run on the commit, the `### Risk tier` block and a "generated, no
+  review" line, through `pr_text`; with O13 (a) the next batch waits for its merge — [REQ-V090-04] [REQ-V090-05]
+  - Touches: `orchestrator/batch.py` (the ticks step), `orchestrator/tests/sections/batch.sh`, `orchestrator/README.md`.
+  - Gate (G6, red first, section `batch`): after two merged members and one escalated, the tick PR ticks exactly the two;
+    a rerun finds it and opens no second one; a DECISION line or an extra changed line refuses the push; while it is open
+    `batch` forms nothing (exit 0); after the fake merge the next batch forms.
+  - Merged by: controller (orchestrator code).
+- [ ] 11.7 A live batch on the sandbox: one batch of three disjoint tasks from the eval set through the platform: three
+  PRs, merged by the maintainer one at a time with `batch` run after each (tip gates and re-gates), then the tick PR; the
+  report scores it as design.md "Earning trust" does, plus wall time against the same tasks run serially, gate waits and
+  the re-gate results — [REQ-V090-08]
+  - Touches: `docs/evals/<date>-acme-orchestrator-batch.md`.
+  - Gate: G4; the report cites the batch journal, each child's journal and the PR list; zero writes outside `orch/*`,
+    issues and PRs.
+  - Merged by: controller (docs); the maintainer merges the sandbox PRs.
 - [ ] 12 Later, each its own proposal: the triage stage (a planner drafts a spec PR from a goal, a human approves it);
   a CI trigger for the same command, only with Nikos's OK (O6); R3 on a real repository — [REQ-V090-02] [REQ-V090-08]
 - [ ] 13 Close-out: README stage-5 row, roadmap and deck, CHANGELOG, `docs/reference.md` decisions — [REQ-V090-01]
