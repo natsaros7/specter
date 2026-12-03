@@ -161,7 +161,8 @@ What it shows:
 - **The engine accepts the option.** `docker network inspect` then reports the gateway as `invalid IP`, so the probe
   falls back to the subnet's `.1` when the gateway field is empty or not an address.
 - **sshd is no longer reached.** Port 22 on `.1` now gets `Connection refused` (rc 7) where it got the sshd banner
-  before. Something in the VM still answers with a reject, most likely a Docker filter rule, but no service is reached.
+  before. The live probe of 2026-12-03 showed who answers: with no gateway allocated, `.1` goes to the first container on
+  the network, the relay, which listens only on 3128. The VM has no IPv4 address on the run network (`docs/evals/2026-12-03-box-egress.md`).
 - **IPv6 is off in both runs.** `eth0` has no v6 address and the ICMPv6 echo cannot be sent; with the sysctls even the
   `lo` v6 address goes.
 - **The box still reaches the relay by name** (HTTP 200).
