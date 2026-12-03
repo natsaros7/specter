@@ -13,7 +13,7 @@ sect() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac; 
 # stdout, stderr and journal, kept before a section deletes them. A run's stdout comes back before its stderr.
 SW="$TMP/sweep"; mkdir "$SW"; export PYTHONPATH="$O/fakes/rec" SWEEP_ARGV="$SW/argv"
 runpy() { # <specter_run.py> <args>
-  _k=$(mktemp "$SW/run.XXXXXX"); _rc=0; python3 "$@" > "$_k.out" 2> "$_k.err" || _rc=$?
+  _k=$(mktemp "$SW/run.XXXXXX"); _rc=0; ${RUNPY_TIMEOUT:+timeout $RUNPY_TIMEOUT} python3 "$@" > "$_k.out" 2> "$_k.err" || _rc=$?
   cat "$_k.out"; cat "$_k.err" >&2; cat "$HOME"/.specter-run/journal/*.jsonl > "$_k.journal" 2>/dev/null || true; return $_rc
 }
 run() { runpy "$O/specter_run.py" "$@"; }

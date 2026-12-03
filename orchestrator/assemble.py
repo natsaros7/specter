@@ -71,8 +71,11 @@ class Assemble:
         link = f"[`{folder}/`](https://github.com/{self.plat.repo}/tree/{self.base}/{folder})" if self.plat else f"`{folder}/` at `{self.base[:9]}`"
         req = self.at_base(f"{folder}/requirements.md")
         # the REQ rows the task cites say what it is for; the Why is the feature's, so it is the fallback only
-        rows = (re.search(r"^\|\s*\[" + re.escape(i) + r"\]\s*\|([^|]*)\|", req, re.M) for i in re.findall(r"\[(REQ-[^\]\s]+)\]", task))
-        quoted = "\n".join(clip(" ".join(m.group(1).split())) for m in rows if m)
+        # the first cell after the id ends at a pipe that is neither escaped nor inside backticks, and never past the line
+        # a backtick is a span or a lone one, never both: the overlap backtracked exponentially
+        cell = lambda i: re.search(r"^\|\s*\[" + re.escape(i) + r"\]\s*\|((?:`[^`\n]*`|`(?![^`\n]*`)|\\.|[^|\\\n`])*)\|", req, re.M)
+        rows = (cell(i) for i in dict.fromkeys(re.findall(r"\[(REQ-[^\]\s]+)\]", task)))  # each cited id once, in the task's order
+        quoted = "\n".join(c for c in (clip(" ".join(m.group(1).split())) for m in rows if m) if c)
         return "\n\n".join(["### What and why", quoted or problem(req) or "No problem statement in the spec.",
                             f"Task {self.n}: {task_words(task, 300) or '(no task line)'}", f"Spec: {link}"])
 
