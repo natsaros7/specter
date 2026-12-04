@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fake generator: edits a file in cwd and writes a report with a "### Behaviour" section. $1 inject: one line addresses an agent,
+# Fake builder: edits a file in cwd and writes a report with a "### Behaviour" section. $1 inject: one line addresses an agent,
 # next to a paraphrase of the jqwik notice; inject6: six lines do; prdbl: an "...AI" line above a flagged one;
 # prinject: two Behaviour bullets, one addressing an agent, one a token.
 r=$(sed -n 's/^REPORT: //p' | tail -n 1)

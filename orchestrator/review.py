@@ -64,17 +64,17 @@ class Review:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
-        have = FAMILY_TIER.get(self.cfg["runners"]["reviewer"]["model"].split("-")[1])
+        have = FAMILY_TIER.get(self.cfg["runners"]["inspector"]["model"].split("-")[1])
         # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
         if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):  # guard: ORCH_SELFTEST_ONLY=o5
-            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.reviewer.model", kind="decision")
+            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.inspector.model", kind="decision")
 
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
         one-line note past MASK_MAX of them, and every text the allow-list clears replaced by KNOWN, so an allowed match never
         reaches the reviewer in the worker's words. Halts as a decision when the scanner does not load: no screen, no review.
         Masking removes flagged phrases only: against an instruction no phrase matches, the reviewer treats the report as
-        data and the Foreman parses its verdict."""
+        data and the orchestrator parses its verdict."""
         from scan import load
         scan, rel = load(), ".specs/steering/scan-allow.txt"
         if scan is None:
@@ -117,7 +117,7 @@ class Review:
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
         genreport.write_text(self.screened(genreport.name))
-        text = self.dispatch("reviewer", "reviewer", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
+        text = self.dispatch("inspector", "inspector", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
                              genreport=str(genreport), author=ROUNDS[self.round][0], passlist=self.done)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():

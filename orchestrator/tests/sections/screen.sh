@@ -1,12 +1,12 @@
 # what R1 run 1 surfaced: the reviewer's inputs, a spec-red escalation that says so, piped Bash calls in the tools event
-if sect o11 "R1 fixes: reviewer gets the generator report, spec-red Do this, piped tools"; then
+if sect o11 "R1 fixes: reviewer gets the builder report, spec-red Do this, piped tools"; then
 S="$TMP/o11"
-# the reviewer's prompt names the generator's report, a read-only copy under inputs/, and says plainly it has no Bash tool
+# the reviewer's prompt names the builder's report, a read-only copy under inputs/, and says plainly it has no Bash tool
 fx "$S/rep" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh genreport"; task4 "$S/rep"
-[ "$rc" = 0 ] || fail "o11: the reviewer must get the generator's report (rc=$rc): $out
+[ "$rc" = 0 ] || fail "o11: the reviewer must get the builder's report (rc=$rc): $out
 $esc"
 grep -qF "You have no Bash tool" "$W"/runs/*/dispatch/review-0.prompt.md || fail "o11: the reviewer prompt must say it has no Bash tool"
-# #154: a flagged line of the generator's report is masked, the rest reaches the reviewer; the base's allow-list clears the jqwik paraphrase
+# #154: a flagged line of the builder's report is masked, the rest reaches the reviewer; the base's allow-list clears the jqwik paraphrase
 allowfx() { cp "$O/../examples/acme-shop/.specs/steering/scan-allow.txt" "$1/.specs/steering/"; git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -qm allow; }
 fx "$S/repinj" 'test -f edited.txt'; allowfx "$S/repinj"; cfg4 "/bin/sh $F/gen.sh inject" edit.sh "/bin/sh $F/rv.sh masked"; task4 "$S/repinj"
 [ "$rc" = 0 ] && printf '%s\n' "$jr" | grep '"event": "masked"' | grep -qF '"lines": 1' && ! printf '%s\n' "$jr" | grep -qF '"event": "withheld"' \
@@ -146,8 +146,8 @@ mkdir -p "$S/noscan"; NS="$(cd "$S/noscan" && pwd -P)/orchestrator"; cp -R "$O" 
 fx "$S/ns" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
 run() { runpy "$NS/specter_run.py" "$@"; }; task4 "$S/ns"; run() { runpy "$O/specter_run.py" "$@"; }
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qxF "the injection scanner did not load (kit/scripts/scan_text.py): report withheld" \
-  && [ "$(disp reviewer)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/ns.git" ] \
-  || fail "o11: a missing scanner must halt before the review (the one reviewer dispatch is the pass list), nothing pushed (rc=$rc reviewer=$(disp reviewer)): $out
+  && [ "$(disp inspector)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/ns.git" ] \
+  || fail "o11: a missing scanner must halt before the review (the one reviewer dispatch is the pass list), nothing pushed (rc=$rc reviewer=$(disp inspector)): $out
 $esc"
 briefed "decision needed" "decide what the task"
 (cd "$NS" && python3 - "$O/../kit/scripts" <<'PY'

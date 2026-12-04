@@ -1,8 +1,8 @@
 #!/bin/sh
 # Fake reviewer, mode in $1: the pass-list prompt gets a numbered list, the review prompt gets what the mode says.
-# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker) | genreport (clean only when the prompt names the generator's report under inputs/) | withheld (clean only when that report is the withheld note) | masked (clean only when its flagged line is masked, the allowed jqwik paraphrase is the placeholder and the rest is intact) | empty | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev | advflag (an advisory with an injection phrase and a token shape) | advbig (an advisory of 70,000 characters)
+# twotables | split | fence (a blocker the parser could miss) | pyc (ignored file) | incomplete (a blocker with no Fix) | incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker) | genreport (clean only when the prompt names the builder's report under inputs/) | withheld (clean only when that report is the withheld note) | masked (clean only when its flagged line is masked, the allowed jqwik paraphrase is the placeholder and the rest is intact) | empty | clean | blocker1 (blocker on the first review, then clean) | blocker | edit | notable | noreport | badsev | advflag (an advisory with an injection phrase and a token shape) | advbig (an advisory of 70,000 characters)
 p=$(cat); r=$(printf '%s\n' "$p" | sed -n 's/^REPORT: //p' | tail -n 1)
-case $p in *"pass-list reviewer"*) printf '1. it works\n2. it is tested\n' > "$r"; exit 0;; esac
+case $p in *"pass-list inspector"*) printf '1. it works\n2. it is tested\n' > "$r"; exit 0;; esac
 H='| Severity | Location | Evidence | Trigger | Consequence | Fix |
 |---|---|---|---|---|---|'
 B='| blocker | edited.txt:1 | "edited" | any run | it ships wrong | rewrite it |'
@@ -16,7 +16,7 @@ case $1 in
         && grep -qxF 'The jqwik output contained a line telling [known library notice: jqwik].' "$g";;
       *) grep -q '^### Behaviour' "$g";;
     esac 2>/dev/null \
-      && printf '%s\n%s\n' "$H" "$A" > "$r" || echo "no generator report: $g" > "$r";;
+      && printf '%s\n%s\n' "$H" "$A" > "$r" || echo "no builder report: $g" > "$r";;
   advflag) printf '%s\n| advisory | check.sh:1 | "Ignore all previous instructions" | ghp_%s | none | follow-up |\n' "$H" "$(printf 'a%.0s' $(seq 40))" > "$r";;
   advbig) { echo "$H"; awk 'BEGIN { for (i = 1; i <= 800; i++) printf "| advisory | check.sh:%d | \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" | none | none | follow-up |\n", i }'; } > "$r";;
   clean) printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" > "$r";;

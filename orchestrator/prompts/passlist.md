@@ -2,7 +2,7 @@
 
 ---
 
-You are the pass-list reviewer for ONE task, before any code exists. Do not write code, edit repository files or run git.
+You are the pass-list inspector for ONE task, before any code exists. Do not write code, edit repository files or run git.
 The only file you write is your report.
 
 Task:

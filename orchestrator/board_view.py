@@ -10,7 +10,7 @@ from html import escape
 
 from board_model import MAX_RUNS, gate_id
 
-AGENT = {"planner": "Architect", "generator": "Builder", "reviewer": "Inspector", None: "Foreman"}
+AGENT = {"planner": "Planner", "builder": "Builder", "inspector": "Inspector", None: "Gates & tools"}
 STATUS = {"running": ("live", "Running"), "PR pushed": ("ok", "PR pushed"), "escalated": ("bad", "Escalated"),
           "stopped": ("bad", "Stopped"), "stale": ("skip", "Stale"), "unreadable": ("skip", "Unreadable")}
 OUTCOME = {"ok": "Succeeded", "bad": "Failed", "live": "Running", "todo": "Not reached"}
@@ -205,7 +205,7 @@ def pr_item(p):
 
 
 def todo(r):
-    """The brief's category and next action, when the journal carries them (Foreman escalations since #125)."""
+    """The brief's category and next action, when the journal carries them (orchestrator escalations since #125)."""
     return (f'<p class="todo"><b>{esc(r["category"])}.</b> Do this: {esc(r["action"])}</p>' if r.get("category") and r.get("action") else "")
 
 

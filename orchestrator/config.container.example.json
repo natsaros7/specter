@@ -48,12 +48,12 @@
       "report": "file",
       "env_pass": []
     },
-    "generator": {
+    "builder": {
       "cmd": [
         "claude",
         "-p",
         "--model",
-        "claude-sonnet-5-5",
+        "claude-haiku-5-5",
         "--permission-mode",
         "acceptEdits",
         "--output-format",
@@ -67,11 +67,11 @@
         "Grep",
         "Bash"
       ],
-      "model": "claude-sonnet-5-5",
+      "model": "claude-haiku-5-5",
       "report": "file",
       "env_pass": []
     },
-    "reviewer": {
+    "inspector": {
       "cmd": [
         "claude",
         "-p",

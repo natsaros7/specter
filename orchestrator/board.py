@@ -52,19 +52,19 @@ def _demo_runs(now):
                 ("usage", dt + secs, {"role": role, "input_tokens": tok[0], "output_tokens": tok[1], "total_cost_usd": cost})] \
             + ([("commit", dt + secs + 1, {"round": rnd})] if rnd is not None else [])
     live = [("task_start", 0, {"feature": "pay-204-refund-idempotency", "n": 2, "work": "/demo/work/live"})] \
-        + gen(1, "reviewer", 41.2, 0.38, 0) + gen(44, "generator", 196.4, 0.71, 0, (212_000, 18_400)) \
+        + gen(1, "inspector", 41.2, 0.38, 0) + gen(44, "builder", 196.4, 0.71, 0, (212_000, 18_400)) \
         + [("trust_check", 243, {"files": 4, "guarded": []}), ("gate", 371, {"rc": 1, "round": 0, "output": "gate-0.out"}),
-           ("dispatch", 373, {"role": "generator"})]
+           ("dispatch", 373, {"role": "builder"})]
     pushed = [("task_start", 0, {"feature": "pay-201-ledger-export", "n": 1, "work": "/demo/work/done"})] \
-        + gen(1, "reviewer", 33.0, 0.29, 0) + gen(36, "generator", 241.7, 0.88, 0, (260_000, 22_000)) \
+        + gen(1, "inspector", 33.0, 0.29, 0) + gen(36, "builder", 241.7, 0.88, 0, (260_000, 22_000)) \
         + [("trust_check", 280, {"files": 6, "guarded": []}), ("gate", 402, {"rc": 0, "round": 0, "output": "gate-ok.out"}),
-           ("gates_green", 402, {"round": 0})] + gen(404, "reviewer", 88.5, 0.64, None, (140_000, 9_000)) \
+           ("gates_green", 402, {"round": 0})] + gen(404, "inspector", 88.5, 0.64, None, (140_000, 9_000)) \
         + [("review", 493, {"round": 0, "blockers": 0, "advisories": 2}), ("pr", 497, {"path": "/demo/runs/done/pr.md", "ready_rc": 0}),
            ("pushed", 498, {"branch": "orch/pay-201-ledger-export/task-1"})]
     escalated = [("task_start", 0, {"feature": "pay-198-currency-rounding", "n": 3, "work": "/demo/work/esc"})] \
-        + gen(1, "reviewer", 29.8, 0.27, 0) + [("dispatch", 33, {"role": "generator"}),
-           ("dispatched", 2733, {"role": "generator", "rc": -9, "seconds": 2700, "timed_out": True, "report_exists": False}),
-           ("escalated", 2734, {"reason": "timeout after 2700s (generator)", "round": 0})]
+        + gen(1, "inspector", 29.8, 0.27, 0) + [("dispatch", 33, {"role": "builder"}),
+           ("dispatched", 2733, {"role": "builder", "rc": -9, "seconds": 2700, "timed_out": True, "report_exists": False}),
+           ("escalated", 2734, {"reason": "timeout after 2700s (builder)", "round": 0})]
     plans = [("20261129T141200-4242", now - 380, live), ("20261129T120500-4100", now - 7200, pushed),
              ("20261129T093000-3990", now - 18000, escalated)]
     gates = lambda p: DEMO_GATES.get(p) if isinstance(p, str) else None
@@ -90,7 +90,7 @@ def _demo_queue(now):
 def demo(state_dir, now=None):
     """Write board-demo.html from synthetic runs; reads no state and writes nothing else."""
     now = now or time.time()
-    models = {"planner": "claude-opus-5-5", "generator": "claude-sonnet-5-5", "reviewer": "claude-opus-5-5"}
+    models = {"planner": "claude-opus-5-5", "builder": "claude-sonnet-5-5", "inspector": "claude-opus-5-5"}
     prs = [{"number": 117, "title": "feat(pay): export the ledger as CSV", "url": "https://example.invalid/pr/117", "author": "specter-factory"}]
     b = board_model.summarize(_demo_runs(now), now, prs, escalated=lambda r: True)
     out = Path(state_dir) / "board-demo.html"

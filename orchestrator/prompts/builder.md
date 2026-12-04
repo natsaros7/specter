@@ -20,7 +20,7 @@ itself, where you run it with `--specs .specs`; it checks every count exactly, b
 - When hygiene asks for a tighter entry, make exactly that edit in `.specs/spec-kit.json`: lower a count or pin to the
   exact value hygiene prints, or remove the entry when it says "drop its pin" or "take it off" (a file shrunk to or
   under its budget, a deleted file, a function split under the limit). Never raise or add a count, pin or
-  `functions` entry, and change nothing else in that file: the Foreman halts the run on it. Do not rename a file
+  `functions` entry, and change nothing else in that file: the orchestrator halts the run on it. Do not rename a file
   that has a count or pin: put the rename in a `## Proposed fix`.
 
 Task:

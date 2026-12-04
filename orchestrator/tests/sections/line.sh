@@ -1,4 +1,4 @@
-if sect o4 "task: worktree, pass list, generator rounds, gates"; then
+if sect o4 "task: worktree, pass list, builder rounds, gates"; then
 S="$TMP/o4"
 # green: gates green on round 0, exit 0, evidence journaled, worktrees and work dir removed, sandbox untouched but for the pushed branch
 fx "$S/green" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
@@ -9,13 +9,14 @@ task4 "$S/green"
 [ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "gates_green"' || fail "o4: green wanted exit 0 and gates_green (rc=$rc): $out
 $jr"
 ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $(ls "$HOME")"
-[ "$(disp reviewer)" = 2 ] && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
+[ "$(disp inspector)" = 2 ] && [ "$(disp builder)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
 [ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
 [ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
 # red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
 fx "$S/red" 'echo RED-OUTPUT >&2; exit 1'; cfg4 edit.sh edit.sh passlist.sh
 task4 "$S/red"
-[ "$rc" = 1 ] && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp generator) planner=$(disp planner)): $jr"
+[ "$rc" = 1 ] && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 1 ] ||
+  fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp builder) planner=$(disp planner)): $jr"
 [ "$(printf '%s\n' "$esc" | grep -c 'gate.*\.out')" -ge 2 ] && printf '%s\n' "$esc" | grep -qi "gates" || fail "o4: red escalation must list both gate outputs: $esc"
 printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must report fix round 2: $esc"
 printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
@@ -32,7 +33,7 @@ hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empt
   [ -z "$3" ] || printf '\n### Task 1\n\n- **Touches:** %s\n' "$3" >> "$1/.specs/features/f/design.md"
   git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m hygiene
   cfg4 edit.sh edit.sh passlist.sh; task4 "$1"
-  gp=$(cat "$W"/work/*/reports/generator-0.prompt.md 2>/dev/null || true)
+  gp=$(cat "$W"/work/*/reports/builder-0.prompt.md 2>/dev/null || true)
 }
 hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3, "b.sh": 9}, "pins": {"orch/x.py": 450}}}' '`a.sh` `orch/*.py`'
 for want in '- `a.sh`: 3 lines over 160 characters' '- `orch/x.py`: pinned at 450 lines' 'lower a count or pin' \
@@ -45,7 +46,7 @@ printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | 
 for f in "$W"/work/*/reports/planner-fix-2.prompt.md; do
   grep -qF "Hygiene at the base" "$f" && grep -qF "at or under 160 characters" "$f" || fail "o4: planner-fix prompt lacks the hygiene block or line_chars"
 done
-for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/generator-1.prompt.md; do
+for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder-1.prompt.md; do
   grep -qF -- "--specs .specs" "$f" || fail "o4: $f lacks '--specs .specs' (hygiene.py in specter needs it)"
 done
 hyg "$S/hy2" '{"hygiene": {"long_lines": {"a.sh": 3}}}' ''
@@ -56,6 +57,22 @@ hyg "$S/hy4" '' '`a.sh`'
 printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: no settings file wanted the no-settings line, not a halt (rc=$rc): $gp"
 hyg "$S/hy5" '{"hygiene": {"long_lines": ["a.sh"], "pins": 3}}' '`a.sh`'
 printf '%s\n' "$gp" | grep -qF "No hygiene settings at the base." || fail "o4: non-dict long_lines wanted the no-settings line, not a halt: $gp"
+# REQ-V150-11: the brief is roles/<role>.md at the base; a kit installed before v150 has only generator.md and reviewer.md
+card() { # <dir> <builder card file or ""> <inspector card file or "">: a fixture whose cards are exactly these, then one run
+  fx "$1" 'exit 1'; for c in builder generator inspector reviewer; do rm -f "$1/.specs/kit/roles/$c.md"; done
+  [ -z "$2" ] || printf 'CARD-%s\n' "$2" > "$1/.specs/kit/roles/$2.md"; [ -z "$3" ] || printf 'CARD-%s\n' "$3" > "$1/.specs/kit/roles/$3.md"
+  git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m cards; cfg4 edit.sh edit.sh passlist.sh; task4 "$1"
+  gp=$(cat "$W"/work/*/reports/builder-0.prompt.md 2>/dev/null || true); ip=$(cat "$W"/work/*/reports/passlist.prompt.md 2>/dev/null || true)
+}
+card "$S/card1" builder inspector
+printf '%s\n' "$gp" | grep -qF CARD-builder && printf '%s\n' "$ip" | grep -qF CARD-inspector ||
+  fail "o4: the briefs must come from builder.md and inspector.md: $gp"
+card "$S/card2" generator reviewer
+printf '%s\n' "$gp" | grep -qF CARD-generator && printf '%s\n' "$ip" | grep -qF CARD-reviewer ||
+  fail "o4: with only the retired cards the briefs must fall back to them (rc=$rc): $esc"
+card "$S/card3" "" ""
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "roles/inspector.md missing at base" ||
+  fail "o4: no card at all must still halt naming the new path (rc=$rc): $esc"
 # a 20 MB gate output with undecodable bytes, and a 300 kB diff of a file that is not UTF-8: no internal error; a fix prompt
 # carries only the last output's tail (its GATE FAILED line and Gates block intact) and the planner's diff cut with a marker
 cat > "$S/bigdiff.sh" <<'SH'
@@ -75,7 +92,8 @@ rep = next(Path(sys.argv[1]).glob("work/*/reports"))
 def part(name, head, tail="\n\nWhen done, write a short report"):
     text = (rep / name).read_bytes()
     return text.split(head.encode(), 1)[1].rsplit(tail.encode(), 1)[0]
-for name, head in (("generator-1.prompt.md", "fix the root cause):\n"), ("planner-fix-2.prompt.md", "The last gate output (its tail when long) and any review feedback:\n")):
+for name, head in (("builder-1.prompt.md", "fix the root cause):\n"),
+                   ("planner-fix-2.prompt.md", "The last gate output (its tail when long) and any review feedback:\n")):
     out = part(name, head)
     assert len(out) <= 64_000 and out.count(b"### Gates\n") == 1 and b"GATE FAILED: 1 check (exit 1)" in out and b"BIG-END" in out, (name, len(out), out[-300:])
 diff = part("planner-fix-2.prompt.md", "The change so far (git diff from the base):\n", "\n\nThe last gate output")
@@ -101,15 +119,17 @@ cfgpre '["sh","-c","echo pre-$DOCKER_HOST > $HOME/pre.out"]'; rm -f "$HOME/pre.o
 export DOCKER_HOST=unix:///o4.sock; task4 "$S/denv"; unset DOCKER_HOST
 grep -q "GATE-DH=unix:///o4.sock" "$W"/work/*/reports/gate-0.out || fail "o4: gates child must get DOCKER_HOST: $(cat "$W"/work/*/reports/gate-0.out)"
 [ "$(cat "$HOME/pre.out" 2>/dev/null)" = "pre-unix:///o4.sock" ] || fail "o4: preflight must run with the gates env"
-[ -f "$W"/work/*/outbox/generator-0/report.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/outbox/generator-0/report.md.env || fail "o4: agent runner must not get DOCKER_HOST"
+[ -f "$W"/work/*/outbox/builder-0/report.md.env ] && ! grep -q "^DOCKER_HOST=" "$W"/work/*/outbox/builder-0/report.md.env ||
+  fail "o4: agent runner must not get DOCKER_HOST"
 fx "$S/pre" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["false"]'; task4 "$S/pre"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ] || fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment: preflight failed" && [ "$(disp inspector)" = 0 ] && [ "$(disp builder)" = 0 ] ||
+  fail "o4: failing preflight wanted exit 1 and no dispatch (rc=$rc): $esc"
 printf '%s\n' "$esc" | grep -qF "none run" || fail "o4: no gate ran, escalation must say so: $esc"
 briefed "infra fault" "preflight output below"
 printf '%s\n' "$esc" | grep -qF "cost so far: unknown" || fail "o4: no usage reported, cost wanted unknown: $esc"
 fx "$S/envf" 'echo "ok"; echo "Cannot connect to the Docker daemon at unix:///x. Is it up?"; exit 1'; cfg4 usage.sh usage.sh passlist.sh; task4 "$S/envf"
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "environment (gate output, quoted): 'Cannot connect to the Docker daemon" && printf '%s\n' "$esc" | grep -qx -- "- round: 0" \
-  && [ "$(disp generator)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: docker fault wanted exit 1, environment reason, round 0, one generator (rc=$rc): $esc"
+  && [ "$(disp builder)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: docker fault wanted exit 1, environment reason, round 0, one builder (rc=$rc): $esc"
 printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"output_tokens": 20' && printf '%s\n' "$jr" | grep -F '"event": "usage"' | grep -q '"total_cost_usd": 0.25' || fail "o4: usage not journaled: $jr"
 printf '%s\n' "$esc" | grep -qF 'cost so far: $0.2500 (1 of 2 dispatches reported cost)' || fail "o4: escalation must carry the cost and the undercount: $esc"
 printf '%s\n' "$esc" | grep -qF "gate-0.out" || fail "o4: environment reason must name the gate output file: $esc"
@@ -141,7 +161,8 @@ jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true); esc=$(cat "$W"/work/*/escala
 $jr"
 # a Spring-style line is no environment fault: the red gate still gets its fix rounds
 fx "$S/spring" 'echo "Failed to load ApplicationContext: bean context for OrderService not found"; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/spring"
-[ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp generator)" = 2 ] && [ "$(disp planner)" = 1 ] || fail "o4: a Spring context line must get fix rounds (rc=$rc gen=$(disp generator)): $esc"
+[ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 1 ] ||
+  fail "o4: a Spring context line must get fix rounds (rc=$rc gen=$(disp builder)): $esc"
 # every real runtime fault wording matches, and ordinary test output does not; hostile or oversized usage JSON is skipped
 (cd "$O" && python3 -c '
 import sys
@@ -182,7 +203,7 @@ fx "$S/pre2" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["sh","-c","ech
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "PRE-EVIDENCE" || fail "o4: preflight output must be quoted as evidence: $esc"
 printf '%s\n' "$esc" | grep -qF "never git, a build or an IDE" && printf '%s\n' "$esc" | grep -qF "lost on rerun" || fail "o4: every brief must carry the rerun and kept-worktree rule: $esc"
 grep -q PRE-EVIDENCE "$W"/work/*/reports/preflight.out && printf '%s\n' "$esc" | grep -qF "preflight.out" || fail "o4: preflight output must be saved and cited: $esc"
-# esc <reason> <generator> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
+# esc <reason> <builder> [reviewer]: the run must exit 1 naming the reason, run no gate, and never trace back
 esc4() {
   fx "$S/$1" "${GATEBODY:-exit 0}"; cfg4 "$3" edit.sh "${4:-passlist.sh}"; task4 "$S/$1"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$2" || fail "o4: $1 wanted exit 1 naming '$2' (rc=$rc): $out
@@ -227,9 +248,10 @@ fx "$S/gfilter" 'test -f edited.txt'; cfg4 globalfilter.sh edit.sh passlist.sh; 
 rm -rf "$HOME/.config/git" "$HOME/.gitconfig"
 [ ! -e "$HOME/gpwned" ] || fail "o4: a global git filter ran in the orchestrator's own git calls (the gates' git may run it by design)"
 [ ! -e "$HOME/pwned" ] || fail "o4: sandbox clean filter ran in the orchestrator's own git add"
-# STOP appearing before the generator: exit 3, no generator dispatch, worktrees removed
+# STOP appearing before the builder: exit 3, no builder dispatch, worktrees removed
 fx "$S/stop" 'exit 0'; cfg4 edit.sh edit.sh passlist-stop.sh; mkdir -p "$W"; task4 "$S/stop"
-[ "$rc" = 3 ] && [ "$(disp generator)" = 0 ] && [ -z "$(git -C "$S/stop" worktree list | sed 1d)" ] || fail "o4: STOP wanted exit 3, no generator, no worktrees (rc=$rc): $out"
+[ "$rc" = 3 ] && [ "$(disp builder)" = 0 ] && [ -z "$(git -C "$S/stop" worktree list | sed 1d)" ] ||
+  fail "o4: STOP wanted exit 3, no builder, no worktrees (rc=$rc): $out"
 printf '%s\n' "$jr" | grep -q '"event": "stopped"' || fail "o4: STOP not journaled"
 rm -rf "$W"
 fi

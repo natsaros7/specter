@@ -1,4 +1,4 @@
-"""The kit's injection scanner, kit/scripts/scan_text.py, loaded once from beside this orchestrator. The Foreman fails closed
+"""The kit's injection scanner, kit/scripts/scan_text.py, loaded once from beside this orchestrator. The orchestrator fails closed
 when it does not load (task.py halts, PR and escalation text is withheld); the board page fails open (board_queue.flagged)."""
 import importlib.util
 import re
