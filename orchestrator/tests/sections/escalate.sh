@@ -40,3 +40,17 @@ assert "\u200b" not in escalation.clean("a\u200bb\ufeff"), "zero-width character
 sys.exit(1 if bad else 0)
 PY
 fi
+
+if sect o21 "escalation: every kind names its rung"; then
+python3 -I - "$O" <<'PY' || fail "o21: a kind lacks a valid rung, or a rung is mapped wrong"
+import sys
+sys.path.insert(0, sys.argv[1])
+import escalation
+rungs = {"build manager", "inspection manager", "operations manager", "board", "maintainer"}
+bad = [k for k in escalation.KINDS if escalation.rung(k) not in rungs]
+assert not bad, bad
+assert escalation.rung("tripwire") == escalation.rung("guarded-task") == "maintainer"
+assert escalation.rung("gates") == "build manager" and escalation.rung("decision") == "board"
+assert escalation.rung("no-such-kind") == "operations manager"  # an unmapped kind is an unexpected state
+PY
+fi
