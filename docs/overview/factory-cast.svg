@@ -127,7 +127,7 @@ svg .dot{fill:#aab2d4}svg .dot.on{fill:#ffc75e}
 <text class="s" x="648" y="640">then a fresh-context review</text>
 <text class="big" x="28" y="674">Only these three are agents.</text>
 <text class="s" x="28" y="694">skills and prompts are instructions loaded into an agent, not agents</text>
-<text class="s" x="28" y="734">light = Haiku, standard = Sonnet, deep = Opus; until the runner split the Builder runs Sonnet, the Inspector Opus</text>
+<text class="s" x="28" y="734">light = Haiku, standard = Sonnet, deep = Opus; the configs run the Builder on Haiku; until the runner split, the Inspector on Opus</text>
 <text class="s" x="28" y="714">each agent gets file tools only (Read, Edit, Write, Glob, Grep): no shell, no credential</text>
 <line class="hr" x1="16" x2="944" y1="748" y2="748"/>
 <text class="e" x="28" y="772">BOTS</text><text class="s" x="78" y="772">identities</text>

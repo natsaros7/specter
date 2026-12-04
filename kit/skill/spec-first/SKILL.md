@@ -22,4 +22,4 @@ Pick the mode from the request, then follow the playbook **exactly**. The playbo
 
 - If your tool has a question UI, use it for the interview questions; otherwise ask in chat.
 - If your tool has sub-agents or model profiles, run each step in the role from `.specs/kit/roles/`
-  (planner for setup, refresh and specs; generator for tasks; reviewer for diffs).
+  (planner for setup, refresh and specs; builder for tasks; inspector for diffs).
