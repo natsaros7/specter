@@ -50,8 +50,9 @@ once the Operations manager has cleared an infrastructure fault. See the decisio
 
 ## Rules that bind
 
-- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full and green at the head,
-  an Evidence block, a fresh-context review clean at the head, and provenance: [review-loop.md](../docs/review-loop.md).
+- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full, never weakened, and
+  green at the head, an Evidence block, a fresh-context review clean at the head, and provenance:
+  [review-loop.md](../docs/review-loop.md).
   A builder's success claim counts only with a green gate.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).

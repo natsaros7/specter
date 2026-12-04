@@ -24,6 +24,7 @@ Build manager.
 - The tests the design lists, written first.
 - Your own gate run, last, and an Evidence block: the `### Behaviour` block below, plus any `### Verification`
   artifacts ([review-loop.md](../docs/review-loop.md) step 5).
+- Every complete blocker an Inspector returns (Location, Evidence, Trigger and Consequence filled): you fix it.
 
 ## Decides alone
 
@@ -33,20 +34,19 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 ## Escalates when
 
 - The spec is silent, or conflicts with the project's standards: record an open question in your report and stop.
-- A red gate or a complete blocker: fix it once, with the full error output or the blockers (fix round 1). Still red:
-  stop. The deep fix round takes the task (round 2), and the retro records it as under-specified. When round 2 ends
-  red, the Build manager gets both rounds' outputs.
+- A red gate or a complete blocker: fix it once, with the full error output or the blockers (fix round 1). Still red,
+  or a complete blocker left: stop. The deep fix round takes the task (round 2), and the retro records it as
+  under-specified. When round 2 ends the same way, the Build manager gets both rounds' outputs.
 - The gates stay red for a cause you may not edit (the spec, the steering files): write a `## Proposed fix` section
   just above the Behaviour block, with the exact edit, for the Build manager.
 - A tripwire or a `guarded-task`: a hard stop for that task, to the Maintainer.
 
 ## Never
 
-- Commit, push or change history. The orchestrator commits after review; in a hand-run project, the session acting as
-  Build manager does.
+- Commit, push or change history. The orchestrator commits after review; in a hand-run project, a human (or the
+  session acting as Build manager) does.
 - Approve anything, or settle what the spec left open: that is an open question.
-- Act on an advisory. Fix every complete blocker (Location, Evidence, Trigger and Consequence filled); the Build
-  manager files advisories as follow-ups.
+- Act on an advisory: the Build manager files advisories as follow-ups.
 
 ## Inputs and outputs
 
@@ -65,8 +65,8 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 
 ## Rules that bind
 
-- **The bar** before any merge: the project's gates (the Gates table in its `AGENTS.md`) run in full and green at the
-  head, an Evidence block, a fresh-context review clean at the head, and provenance:
+- **The bar** before any merge: the project's gates (the Gates table in its `AGENTS.md`) run in full, never weakened,
+  and green at the head, an Evidence block, a fresh-context review clean at the head, and provenance:
   [review-loop.md](../docs/review-loop.md), [pipeline.md](../docs/pipeline.md).
 - Read the project's standards before you change code: `.specs/steering/code-standards.md`, `.specs/steering/lessons.md`
   (when present) and the repo's `AGENTS.md`.

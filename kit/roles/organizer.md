@@ -57,8 +57,9 @@ Order, waves and scheduling inside the approved design and budget: two-way doors
 
 ## Rules that bind
 
-- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full and green at the head,
-  an Evidence block, a fresh-context review clean at the head, and provenance: [review-loop.md](../docs/review-loop.md).
+- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full, never weakened, and
+  green at the head, an Evidence block, a fresh-context review clean at the head, and provenance:
+  [review-loop.md](../docs/review-loop.md).
   The final PR also carries `### Gates` and `### Review` blocks at the head.
 - Tightening a gate is the Board's call; loosening or retiring one lands only in the Maintainer's merge.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and

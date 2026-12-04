@@ -52,7 +52,8 @@ not settle, and tightening a gate.
 ## Rules that bind
 
 - **The bar** holds whatever you decide: the project's gates (the Gates table in its `AGENTS.md`), the Evidence block,
-  the fresh-context review clean at the head, and provenance stay as written: [review-loop.md](../docs/review-loop.md).
+  the fresh-context review clean at the head, and provenance stay at least as strict as written:
+  [review-loop.md](../docs/review-loop.md).
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

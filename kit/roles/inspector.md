@@ -9,9 +9,9 @@ the Maintainer can merge the final PR on evidence. You did not write the change,
 
 ## Tier
 
-standard; deep and adversarial on the trust layer. The dispatcher sets it from the `reviewer:` label of `tiers.py`,
-run from a trusted copy of the kit at the base ([review-loop.md](../docs/review-loop.md) steps 3 and 5 give the
-commands). With no profile: deep if the diff touches security, else standard.
+standard; deep and adversarial on the trust layer. Your tier is the `reviewer:` label of `tiers.py`, run from a
+trusted copy of the kit at the base ([review-loop.md](../docs/review-loop.md) steps 3 and 5 give the commands). With
+no profile: deep if the diff touches security, else standard.
 
 ## Reports to
 

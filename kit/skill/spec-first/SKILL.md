@@ -28,5 +28,6 @@ Pick the mode from the request, then follow the playbook **exactly**. The playbo
 | "lint specs" | `python3 .specs/kit/scripts/spec_lint.py` |
 
 - If your tool has a question UI, use it for the interview questions; otherwise ask in chat.
-- Run each playbook as the role its `Owner:` line names, with that role's card from `.specs/kit/roles/` as the brief.
-  With sub-agents or model profiles: planner for goals, setup, refresh and specs; builder for tasks; inspector for diffs.
+- If your tool has sub-agents or model profiles, run each step in the role from `.specs/kit/roles/` (planner for goals,
+  setup, refresh and specs; builder for tasks; inspector for diffs). A playbook's `Owner:` line names the role
+  accountable for it, not the one that does each step.
