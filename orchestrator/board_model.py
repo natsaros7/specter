@@ -5,14 +5,15 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from specter_run import ALIASES
 from stream import USAGE, num
 
 END = ("pushed", "escalated", "stopped")
 STALE_S = 4 * 3600  # shortcut: a run killed without a final event reads as stale after the longest runner timeout, upgrade to a pid check
-ROLE_OF = {"passlist": "reviewer", "build": "generator", "fix": "planner", "review": "reviewer"}
-LABEL = {"passlist": "Pass list", "build": "Build", "fix": "Architect fix", "verify": "Verify", "gates": "Gates",
+ROLE_OF = {"passlist": "inspector", "build": "builder", "fix": "planner", "review": "inspector"}
+LABEL = {"passlist": "Pass list", "build": "Build", "fix": "Planner fix", "verify": "Verify", "gates": "Gates",
          "review": "Review", "pr": "PR", "preflight": "Preflight", "escalated": "Escalated", "stopped": "Stopped"}
-# mirrors task.ROUNDS without importing it (o6 fails when they drift): fix rounds by index, and which one the Architect takes
+# mirrors task.ROUNDS without importing it (o6 fails when they drift): fix rounds by index, and which one the Planner takes
 FIX_ROLE, ROUNDS = {2: "planner"}, 3
 GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run)$")
 GATE_OUT = re.compile(r"^gate-\d+\.out$")
@@ -57,7 +58,9 @@ def load_events(path):
 
 def models_of(runners):
     """role -> model from a runners object (a config's, or a run_setup event's); {} when odd."""
-    return {str(r): c["model"] for r, c in runners.items() if isinstance(c, dict) and isinstance(c.get("model"), str)} if isinstance(runners, dict) else {}
+    if not isinstance(runners, dict):
+        return {}
+    return {ALIASES.get(str(r), str(r)): c["model"] for r, c in runners.items() if isinstance(c, dict) and isinstance(c.get("model"), str)}
 
 
 def load_models(state):
@@ -121,8 +124,13 @@ def _live(run):
     return run["steps"][-1] if run["steps"] and run["steps"][-1]["state"] == "live" else None
 
 
+def _role(role):
+    return ALIASES.get(role, role) if isinstance(role, str) else role  # journals written before the rename; odd values pass through
+
+
 def _dispatch_kind(role, committed):
-    if role == "reviewer":
+    role = _role(role)
+    if role == "inspector":
         return "review" if committed else "passlist"  # the pass list is round 0's first commit
     return "fix" if role == "planner" else "build"
 
@@ -156,7 +164,7 @@ def _fail_dispatch(run, e, since):
 
 
 def _add_usage(run, e, since):
-    s = next((x for x in reversed(run["steps"]) if x["role"] == e.get("role")), None) or (run["steps"] or [None])[-1]
+    s = next((x for x in reversed(run["steps"]) if x["role"] == _role(e.get("role"))), None) or (run["steps"] or [None])[-1]
     if s is None:
         return
     s["events"].append(e)
@@ -252,7 +260,7 @@ HANDLERS = {"dispatch": _open_dispatch, "dispatched": _close_dispatch, "dispatch
 
 
 def _report(work, s):
-    name = {"passlist": "passlist", "build": f"generator-{s['round']}", "fix": f"planner-fix-{s['round']}",
+    name = {"passlist": "passlist", "build": f"builder-{s['round']}", "fix": f"planner-fix-{s['round']}",
             "review": f"review-{s['round']}"}.get(s["kind"])
     return f"{work}/reports/{name}.md" if work and name else None
 

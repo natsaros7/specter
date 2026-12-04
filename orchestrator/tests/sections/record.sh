@@ -17,35 +17,35 @@ s, cfg = ev[kinds.index("run_setup")], json.load(open(cfgp))
 assert s["runtime"] == "container" and s["box_image"] == "specter-box:0.2" and s["gate_image"] is None and s["config"] == cfgp, s
 masked = lambda cmd: [a.split("=")[0] + "=[redacted]" if "=" in a and not a.startswith("-") else a for a in cmd]
 assert s["runners"] == {r: {"model": c["model"], "cmd": masked(c["cmd"]), "env_pass": c["env_pass"]} for r, c in cfg["runners"].items()}, s["runners"]
-assert s["runners"]["generator"]["cmd"][-1] == "API_KEY=[redacted]" and s["config_sha256"] == hashlib.sha256(open(cfgp, "rb").read()).hexdigest(), s
+assert s["runners"]["builder"]["cmd"][-1] == "API_KEY=[redacted]" and s["config_sha256"] == hashlib.sha256(open(cfgp, "rb").read()).hexdigest(), s
 in_git = subprocess.run(["git", "-C", o, "rev-parse"], capture_output=True).returncode == 0  # gates.sh --docker copies no .git
 assert re.fullmatch(r"[0-9a-f]{40}(-dirty)?", s["specter"]) if in_git else s["specter"] is None, s["specter"]
 tools = [e for e in ev if e["event"] == "tools"]
 assert len(tools) == kinds.count("dispatch") == 3, tools
-g = next(e for e in tools if e["role"] == "generator")
-assert g["dispatch"] == "generator-0" and g["source"] == "stream-json" and g["stream_ok"] is True, g
+g = next(e for e in tools if e["role"] == "builder")
+assert g["dispatch"] == "builder-0" and g["source"] == "stream-json" and g["stream_ok"] is True, g
 assert g["counts"] == {"Bash": 2, "Write": 1, "WebFetch": 1}, g["counts"]
 assert g["bash"] == [{"cmd": "sh scripts/check.sh echo red first", "ok": False, "rc": 1}, {"cmd": "sh scripts/check.sh", "ok": True}], g["bash"]
 assert g["denials"] == [{"tool": "WebFetch"}], g["denials"]
 assert all(e["source"] == "none" and e["counts"] is None and e["stream_ok"] is False for e in tools if e is not g), tools
-u = next(e for e in ev if e["event"] == "usage" and e["role"] == "generator")
+u = next(e for e in ev if e["event"] == "usage" and e["role"] == "builder")
 assert u["total_cost_usd"] == 0.5 and u["output_tokens"] == 2, u
 d = next((w / "runs").glob("*/dispatch"))
 names = {p.name for p in d.iterdir()}
-want = {"passlist.prompt.md", "passlist.md.stdout", "passlist.md.stderr", "passlist.report.md", "generator-0.prompt.md",
-        "generator-0.md.stdout", "generator-0.md.stderr", "generator-0.report.md", "review-0.report.md", "gate-0.out"}
+want = {"passlist.prompt.md", "passlist.md.stdout", "passlist.md.stderr", "passlist.report.md", "builder-0.prompt.md",
+        "builder-0.md.stdout", "builder-0.md.stderr", "builder-0.report.md", "review-0.report.md", "gate-0.out"}
 assert want <= names, sorted(names)
-assert '"tool_use"' in (d / "generator-0.md.stdout").read_text() and "### Behaviour" in (d / "generator-0.report.md").read_text()
-big = (d / "generator-0.md.stderr").read_bytes()
+assert '"tool_use"' in (d / "builder-0.md.stdout").read_text() and "### Behaviour" in (d / "builder-0.report.md").read_text()
+big = (d / "builder-0.md.stderr").read_bytes()
 assert 2_000_000 < len(big) < 2_000_100 and big.endswith(b"[specter-run: cut at 2000000 bytes]\n"), len(big)
-out = (d / "generator-0.md.stdout").read_bytes()  # stdout keeps its tail: the last tool calls and the result line
+out = (d / "builder-0.md.stdout").read_bytes()  # stdout keeps its tail: the last tool calls and the result line
 assert 2_000_000 < len(out) < 2_000_100 and out.startswith(b"[specter-run: cut, kept the last 2000000 bytes]\n") and b'"type":"result"' in out.splitlines()[-1], len(out)
 assert not any((w / "work").glob("*")), "work dir left"
 PY
 # the board names the models the run used, not the ones config.json says after an edit
-python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); c["runners"]["generator"]["model"] = "claude-haiku-5-5"; json.dump(c, open(sys.argv[2], "w"))' "$C.4" "$W/config.json"
+python3 -c 'import json, sys; c = json.load(open(sys.argv[1])); c["runners"]["builder"]["model"] = "claude-haiku-5-5"; json.dump(c, open(sys.argv[2], "w"))' "$C.4" "$W/config.json"
 run board >/dev/null || fail "o10: board"
-grep -qF claude-sonnet-5-5 "$W/board.html" && ! grep -qF claude-haiku-5-5 "$W/board.html" || fail "o10: the board must show the run's own generator model"
+grep -qF claude-sonnet-5-5 "$W/board.html" && ! grep -qF claude-haiku-5-5 "$W/board.html" || fail "o10: the board must show the run's own builder model"
 # the parser: json output (no tool calls), a denied Bash, a long command with control characters, odd lines, no file
 (cd "$O" && python3 -c '
 import json, sys, tempfile

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fake generator that puts one thing in the diff, then reports like gen.sh. $1: box (the box token's value), plat (the platform
+# Fake builder that puts one thing in the diff, then reports like gen.sh. $1: box (the box token's value), plat (the platform
 # token's value), key (a private key line), home (the home path), hide (the platform token under a committed `* -diff`),
 # undo (the platform token the first time it runs, removed the second: only the history holds it),
 # bullet (nothing in the diff; the home path in a Behaviour bullet).

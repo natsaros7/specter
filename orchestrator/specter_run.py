@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""specter_run: run a spec's tasks through planner, generator and reviewer agents. Exit: 0 done, 1 escalated, 2 bad input, 3 stopped."""
+"""specter_run: run a spec's tasks through planner, builder and inspector agents. Exit: 0 done, 1 escalated, 2 bad input, 3 stopped."""
 import sys
 sys.dont_write_bytecode = True
 import argparse
@@ -17,6 +17,8 @@ from pathlib import Path
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
 MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
+ROLES = ("planner", "builder", "inspector")
+ALIASES = {"generator": "builder", "reviewer": "inspector"}  # retired runner names: accepted for one release
 ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
 FEATURE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 # shortcut: own task-line and Status parsing (spec_lint's is not importable from an installed repo without path
@@ -69,10 +71,16 @@ def load_config(path):
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight",
                      "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow"))  # queue: read by board_queue.py
     if isinstance(raw.get("runners"), dict):
-        warn_unknown(raw["runners"], ("planner", "generator", "reviewer"), "runners.")
-    runners = {role: _runner(raw.get("runners"), role) for role in ("planner", "generator", "reviewer")}
-    if runners["reviewer"]["model"] == runners["generator"]["model"]:
-        die("runners.reviewer.model", "must differ from runners.generator.model")
+        rs = raw["runners"] = dict(raw["runners"])
+        for old, new in ALIASES.items():
+            if old in rs:
+                new in rs and die(f"runners.{old} and runners.{new} both set", f"keep runners.{new}")
+                print(f"config: warning: runners.{old} is a retired name: use runners.{new}", file=sys.stderr)
+                rs[new] = rs.pop(old)
+        warn_unknown(rs, ROLES, "runners.")
+    runners = {role: _runner(raw.get("runners"), role) for role in ROLES}
+    if runners["inspector"]["model"] == runners["builder"]["model"]:
+        die("runners.inspector.model", "must differ from runners.builder.model")
     t = raw.get("timeout_s", 2700)
     if type(t) is not int or not 60 <= t <= 14400:
         die("timeout_s", "must be an integer from 60 to 14400")
@@ -112,8 +120,7 @@ def load_config(path):
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
-    import platform_gh  # imports this module back: main() registers it as specter_run first
-    import egress  # same
+    import platform_gh, egress  # import this module back: main() registers it as specter_run first
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre, "container_allowed": allowed, "timeout_s": t,
             "max_dispatches": md, "runners": runners, "gate_image": images["gate_image"],
@@ -158,7 +165,7 @@ GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates ru
 
 def box_cmd(box, cmd, cwd, timeout_s):
     """The runner cmd wrapped in a throwaway container. box["mounts"] is [(host dir, "rw"|"ro")], each at the same path;
-    `timeout` inside bounds the box even when the Foreman is gone."""
+    `timeout` inside bounds the box even when the orchestrator is gone."""
     proxy = f"http://{box['proxy']}:3128"  # network and proxy have no default: a missing one is a KeyError, never the open default bridge
     return ["docker", "run", "--rm", "-i", "--init", "--name", box["name"], "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", box["memory"], "--cpus", str(box["cpus"]), "--pids-limit", "1024", "--network", box["network"],
@@ -361,12 +368,7 @@ def ready_tasks(tasks_md):
         if ticked:
             continue
         a = AFTER.search(item)
-        if a:
-            blocked = not all(int(i) in done for i in re.findall(r"\d+", a.group(1)))
-        elif "after:" in item:
-            blocked = True
-        else:
-            blocked = any(m < n and not t for m, t, _ in items)
+        blocked = not all(int(i) in done for i in re.findall(r"\d+", a.group(1))) if a else "after:" in item or any(m < n and not t for m, t, _ in items)
         if not blocked:
             ready.append(n)
     return ready
@@ -382,9 +384,7 @@ def touches(design_md, n):
 def plan(repo, feature):
     fails = preconditions(repo, feature)
     if fails:
-        print("preconditions: FAIL")
-        for f in fails:
-            print(f"  - {f}")
+        print("preconditions: FAIL", *[f"  - {f}" for f in fails], sep="\n")
         return 1
     base = f".specs/features/{feature}"
     ready = ready_tasks(_show(repo, f"{base}/tasks.md"))
@@ -414,12 +414,10 @@ def main(argv=None):
     _term_to_exit()
     sys.modules.setdefault("specter_run", sys.modules[__name__])  # task.py and platform_gh.py import this file: run as a script, it is not loaded twice
     if args.cmd == "board":
-        import board
-        if args.refresh_queue:
-            import board_queue
-            rc = board_queue.refresh(STATE, board.write_file)
-            if rc:
-                return rc
+        import board, board_queue
+        rc = args.refresh_queue and board_queue.refresh(STATE, board.write_file)
+        if rc:
+            return rc
         page = board.demo(STATE) if args.demo else STATE / "board.html"
         if not args.demo:
             board.write(STATE)

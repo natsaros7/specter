@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fake generator that plants what an agent with a shell could, then reports like gen.sh. $1:
+# Fake builder that plants what an agent with a shell could, then reports like gen.sh. $1:
 #   json         an ignored json.py next to the kit's spec_lint.py (via a .gitignore edit): it runs if a gate imports json
 #   link         an ignored target/build.log symlink to $HOME/victim: a gate's `> target/build.log` would write through it
 #   commit-link  a symlink the orchestrator commits

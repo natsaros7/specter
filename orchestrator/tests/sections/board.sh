@@ -2,9 +2,9 @@ if sect o8 "board: run graph, fix loop, panel, hash selection, escaping, refresh
 H6="$TMP/o8home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
 ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
 { ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'
-  ev dispatch 01 '"role":"generator"'; ev dispatched 31 '"role":"generator","rc":0,"report_exists":true'
-  ev usage 31 '"role":"generator","total_cost_usd":0.1'; ev gate 40 '"rc":1,"round":0'
-  ev usage 50 '"role":"generator","total_cost_usd":0.25'; ev gate 55 '"rc":1,"round":1'
+  ev dispatch 01 '"role":"builder"'; ev dispatched 31 '"role":"builder","rc":0,"report_exists":true'
+  ev usage 31 '"role":"builder","total_cost_usd":0.1'; ev gate 40 '"rc":1,"round":0'
+  ev usage 50 '"role":"builder","total_cost_usd":0.25'; ev gate 55 '"rc":1,"round":1'
   ev escalated 59 '"reason":"gates still red","round":1'; } > "$J6/20261129T100000-1.jsonl"
 b6() { HOME="$H6" python3 "$O/specter_run.py" board >/dev/null && cat "$H6/.specter-run/board.html"; }
 page=$(b6)
@@ -19,10 +19,25 @@ b6 | grep -qF 'http-equiv="refresh"' || fail "o8: refresh while a run is unfinis
 HB="$TMP/o8b"; JB="$HB/.specter-run"; mkdir -p "$HB"
 jw() { HOME="$HB" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import specter_run as s
 j = s.Journal("20261129T120000-9", sys.argv[2]); exec(sys.argv[3])' "$O" "$JB" "$1"; }
-jw 'j.write("task_start", feature="f", n=1, work="/nope"); j.write("dispatch", role="planner"); j.write("dispatched", role="planner", rc=0, report_exists=True); j.write("dispatch_failed", role="generator", reason="x")'
+jw 'j.write("task_start", feature="f", n=1, work="/nope"); j.write("dispatch", role="planner"); j.write("dispatched", role="planner", rc=0, report_exists=True); j.write("dispatch_failed", role="builder", reason="x")'
 pb=$(cat "$JB/board.html" 2>/dev/null || true)
-printf '%s\n' "$pb" | grep -qF 'class="node ok" data-kind="fix"' || fail "o8: Journal.write must render the board with a done Architect node: $pb"
+printf '%s\n' "$pb" | grep -qF 'class="node ok" data-kind="fix"' || fail "o8: Journal.write must render the board with a done Planner node: $pb"
 printf '%s\n' "$pb" | grep -qF 'class="node bad" data-kind="build"' || fail "o8: a dispatch_failed node must be bad"
+printf '%s\n' "$pb" | grep -qF 'Planner fix' && ! printf '%s\n' "$pb" | grep -qE 'Architect|Foreman' ||
+  fail "o8: the fix step reads Planner fix, no retired display names"
+# REQ-V150-04: a journal written before the rename (roles generator, reviewer; run_setup keyed by the old names) still renders
+mkdir -p "$TMP/o8old/.specter-run/journal"
+{ ev task_start 00 '"feature":"f","n":1,"work":"/nope"'
+  ev run_setup 00 '"runners":{"planner":{"model":"claude-opus-5-5"},"generator":{"model":"claude-sonnet-5-5"},"reviewer":{"model":"claude-opus-5-5"}}'
+  ev dispatch 01 '"role":"reviewer"'; ev dispatched 05 '"role":"reviewer","rc":0,"report_exists":true'; ev commit 06 '"round":0'
+  ev dispatch 07 '"role":"generator"'; ev dispatched 30 '"role":"generator","rc":0,"report_exists":true'
+  ev gate 40 '"rc":0,"round":0'; } > "$TMP/o8old/.specter-run/journal/20261129T150000-1.jsonl"
+HOME="$TMP/o8old" python3 "$O/specter_run.py" board >/dev/null || fail "o8: a journal with the retired role names crashed the board"
+po=$(cat "$TMP/o8old/.specter-run/board.html")
+printf '%s\n' "$po" | grep -qF 'data-kind="passlist"' && printf '%s\n' "$po" | grep -qF 'data-kind="build"' &&
+  printf '%s\n' "$po" | grep -qF 'Builder (builder)' \
+  && printf '%s\n' "$po" | grep -qF 'Gates &amp; tools' && printf '%s\n' "$po" | grep -qF 'claude-sonnet-5-5' \
+  || fail "o8: an old journal must render passlist and build steps under the new names with their models: $po"
 printf '%s\n' "$pb" | grep -q 'as of [0-9:]*' || fail "o8: the Now panel must say 'as of HH:MM:SS'"
 # garbage: a non-string work, and a board.html that cannot be replaced: the run's write must not raise
 printf '{"event":"task_start","feature":"g","n":1,"work":123}\n{"event":"escalated","reason":"r","ts":"2026-11-29T10:00:00Z"}\n' > "$JB/journal/20261129T130000-1.jsonl"
@@ -73,15 +88,15 @@ printf '>> G1 Shell syntax: sh -n x\n### Gates\n- G1 Shell syntax: pass (ok)\n- 
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 el() { printf '{"event":"%s","ts":"%s",%s}\n' "$1" "$now" "$2"; }
 { el task_start "\"feature\":\"f\",\"n\":3,\"work\":\"$WL\""
-  el dispatch '"role":"reviewer"'; el dispatched '"role":"reviewer","rc":0,"seconds":20,"report_exists":true'
-  el usage '"role":"reviewer","total_cost_usd":0.2'; el commit '"round":0'
-  el dispatch '"role":"generator"'; el dispatched '"role":"generator","rc":0,"seconds":40,"report_exists":true'
-  el usage '"role":"generator","total_cost_usd":0.5,"input_tokens":1000,"output_tokens":200'; el commit '"round":0'
+  el dispatch '"role":"inspector"'; el dispatched '"role":"inspector","rc":0,"seconds":20,"report_exists":true'
+  el usage '"role":"inspector","total_cost_usd":0.2'; el commit '"round":0'
+  el dispatch '"role":"builder"'; el dispatched '"role":"builder","rc":0,"seconds":40,"report_exists":true'
+  el usage '"role":"builder","total_cost_usd":0.5,"input_tokens":1000,"output_tokens":200'; el commit '"round":0'
   el trust_check '"files":1,"guarded":[]'; el gate "\"rc\":1,\"round\":0,\"output\":\"$WL/reports/gate-0.out\""
-  el dispatch '"role":"generator"'; } > "$JL/journal/20261129T140000-3.jsonl"
+  el dispatch '"role":"builder"'; } > "$JL/journal/20261129T140000-3.jsonl"
 printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1}\n{"event":"escalated","ts":"2026-11-29T09:01:00Z","reason":"<img src=x onerror=alert(2)>"}\n' > "$JL/journal/20261129T090000-1.jsonl"
 # a poisoned journal (a 400-digit number, a year-9999 ts, deep nesting) must not hide the other runs
-{ printf '{"event":"task_start","ts":"9999-12-31T23:59:59Z","feature":"p","n":1}\n{"event":"dispatch","role":"generator","ts":"0001-01-01T00:00:00Z"}\n'
+{ printf '{"event":"task_start","ts":"9999-12-31T23:59:59Z","feature":"p","n":1}\n{"event":"dispatch","role":"builder","ts":"0001-01-01T00:00:00Z"}\n'
   printf '{"event":"dispatched","rc":0,"report_exists":true,"seconds":1%0400d,"ts":"2026-11-29T09:00:00Z"}\n' 0
   python3 -c 'print("[" * 200000)'; } > "$JL/journal/20261129T080000-7.jsonl"
 pl=$(HOME="$HL" python3 "$O/specter_run.py" board >/dev/null && cat "$JL/board.html")
@@ -94,7 +109,8 @@ printf '%s\n' "$pl" | grep -qF 'class="run default" id="run-20261129T140000-3"' 
 printf '%s\n' "$pl" | grep -qF 'id="panel"' && printf '%s\n' "$pl" | grep -qF 'class="pc"' || fail "o8: step details for the side panel"
 printf '%s\n' "$pl" | grep -qF 'class="chip ok" title="G1 Shell syntax">G1<' && printf '%s\n' "$pl" | grep -qF 'class="chip bad"' && printf '%s\n' "$pl" | grep -qF 'class="chip todo" title="G3 Selftest">G3<' || fail "o8: gate chips from gate-0.out"
 printf '%s\n' "$pl" | grep -qF 'Lint&lt;img src=x onerror=alert(1)&gt;' && printf '%s\n' "$pl" | grep -qF '&lt;img src=x onerror=alert(2)&gt;' && ! printf '%s\n' "$pl" | grep -qF '<img' || fail "o8: a hostile gate row and reason must be escaped"
-printf '%s\n' "$pl" | grep -qF 'Builder (generator)' && printf '%s\n' "$pl" | grep -qF 'Inspector (reviewer)' && printf '%s\n' "$pl" | grep -qF 'claude-sonnet-5-5' || fail "o8: agents with role and model from config.json"
+printf '%s\n' "$pl" | grep -qF 'Builder (builder)' && printf '%s\n' "$pl" | grep -qF 'Inspector (inspector)' &&
+  printf '%s\n' "$pl" | grep -qF 'claude-sonnet-5-5' || fail "o8: agents with role and model from config.json"
 printf '%s\n' "$pl" | grep -qF 'http-equiv="refresh" content="5"' || fail "o8: a live lane refreshes"
 printf '%s\n' "$pl" | grep -qE 'class="rh-stats"><div><dt>Elapsed</dt><dd data-start="[0-9]+"' && printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' || fail "o8: a live run's Elapsed and running step carry data-start for the client-side tick"
 printf '%s\n' "$pl" | python3 -c 'import base64, hashlib, re, sys
@@ -111,7 +127,8 @@ before=$(snapd)
 HOME="$HD" python3 "$O/specter_run.py" board --demo >/dev/null || fail "o8: board --demo failed"
 [ "$before" = "$(snapd)" ] && [ -s "$HD/.specter-run/board-demo.html" ] || fail "o8: board --demo must write only board-demo.html: $(snapd)"
 pd=$(cat "$HD/.specter-run/board-demo.html")
-printf '%s\n' "$pd" | grep -qF 'aria-current="step"' && printf '%s\n' "$pd" | grep -qF 'class="chip bad"' && printf '%s\n' "$pd" | grep -qF 'Builder (generator)' || fail "o8: the demo shows a live Builder and a red gate"
+printf '%s\n' "$pd" | grep -qF 'aria-current="step"' && printf '%s\n' "$pd" | grep -qF 'class="chip bad"' &&
+  printf '%s\n' "$pd" | grep -qF 'Builder (builder)' || fail "o8: the demo shows a live Builder and a red gate"
 # queue pane: from queue.json only when config.json has a queue key; escaped, flagged, github links only
 HQ="$TMP/o8q"; JQ="$HQ/.specter-run"; mkdir -p "$JQ/bin"
 qitem() { printf '{"content":{"body":"SECRET-BODY","number":%s,"title":"%s","type":"Issue","url":"%s"},"id":"PVTI_%s","linked pull requests":[%s],"milestone":{"title":"0.13.0"},"status":"%s","title":"%s"}' "$1" "$2" "$3" "$1" "$4" "$5" "$2"; }

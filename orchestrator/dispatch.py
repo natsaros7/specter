@@ -29,7 +29,8 @@ SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own of
              "green (for acme-shop: `./mvnw -o -q test`). git is unavailable here and the orchestrator commits for you. Don't touch the "
              "guarded paths below. The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; those decide, "
              "not your runs. Always write the report, also when blocked, saying what blocked you.")
-ROUNDS = (("generator", "generator"), ("generator", "generator"), ("planner", "planner-fix"))  # by fix round
+ROUNDS = (("builder", "builder"), ("builder", "builder"), ("planner", "planner-fix"))  # by fix round
+RETIRED_CARD = {"builder": "generator", "inspector": "reviewer"}  # a kit installed before v150 has only these cards
 
 
 class Dispatch:
@@ -54,7 +55,7 @@ class Dispatch:
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
-        brief = self.at_base(f".specs/kit/roles/{role}.md")
+        brief = self.card(role)
         prompt, logs = self.reports / f"{name}.prompt.md", self.reports / f"{name}.md"
         outbox = self.outbox / name
         try:
@@ -81,8 +82,8 @@ class Dispatch:
                 self.egress.drain(self.journal, name)
         self.usage(role, logs)
         after = self.verify(role)
-        if role == "reviewer" and after["task"] != before["task"]:
-            raise Halt(1, "worker changed something outside its worktree (reviewer: task worktree)", kind="tripwire")
+        if role == "inspector" and after["task"] != before["task"]:
+            raise Halt(1, "worker changed something outside its worktree (inspector: task worktree)", kind="tripwire")
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
         if res["rc"] != 0 or not res["report_exists"]:
@@ -90,6 +91,18 @@ class Dispatch:
             h.network = res["rc"] != 0 and any(NET_ERROR.search(tail_text(f"{logs}.{e}", 4000)) for e in ("stdout", "stderr"))
             raise h
         return read_report(report)
+
+    def card(self, role):
+        """The role's brief at the base: roles/<role>.md, else the retired name's card; halts naming the new path when neither exists."""
+        try:
+            return self.at_base(f".specs/kit/roles/{role}.md")
+        except Halt as missing:
+            if role not in RETIRED_CARD:
+                raise
+            try:
+                return self.at_base(f".specs/kit/roles/{RETIRED_CARD[role]}.md")
+            except Halt:
+                raise missing
 
     def box(self, role, name, cwd):
         """Container settings for this dispatch, or None in host mode. Mounts: base read-only, the task worktree read-write for a

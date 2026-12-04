@@ -14,7 +14,7 @@ class Build:
     """Hands the line the new head and the author's report."""
 
     def build(self):
-        """One fix round's build: the round's role writes the change, the Foreman commits it and checks it touched no trust path."""
+        """One fix round's build: the round's role writes the change, the orchestrator commits it and checks it touched no trust path."""
         role, template = ROUNDS[self.round]
         diff = self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}", errors="replace") \
             if role == "planner" else ""
