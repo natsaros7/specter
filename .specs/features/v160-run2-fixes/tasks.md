@@ -12,8 +12,8 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - **How.** Story branch `story/run2-fixes/integration`. Every task is delivered by hand (guarded or trust paths) on
   `story/run2-fixes/task-<n>`; the session merges each task PR into the story branch at the bar; the maintainer merges
   the story PR to `main`.
-- **Decisions.** D1 (#398, the mirror merge path) and D2 (#395, the stale side in v100 3) are OPEN with
-  recommendations in requirements.md "Decisions". Task 7 waits for D1, task 8 for D2. Task 2 starts with the live probe;
+- **Decisions.** D1 (#398) decided (c) and D2 (#395) decided (a) by the maintainer 2026-12-04; see
+  requirements.md "Decisions". Tasks 7 and 8 are unblocked. Task 2 starts with the live probe;
   its output goes on #307.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
