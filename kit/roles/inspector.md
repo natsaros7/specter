@@ -1,7 +1,7 @@
 # Role: Inspector
 
-Seat today: filled. This card replaces the retired `reviewer.md`, which stays for one release as an alias. An
-orchestrator older than this card still briefs from the retired `reviewer.md` card until its runner rename lands. The
+Seat today: filled. This card replaces the retired `reviewer.md` (alias): an upgrade removes an unedited copy and
+keeps an edited one, which an orchestrator then reads only when the base has no `inspector.md`. The
 shipped orchestrator configs still run one deep inspector runner for every task until a second, deep runner for
 trust-tier tasks lands.
 

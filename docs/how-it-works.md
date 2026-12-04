@@ -24,7 +24,7 @@ The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wa
 | Assemble | Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents. | none | `pr.md` | in the 23 s |
 | Publish | Pushes the `orch/<feature>/task-<n>` branch and opens the PR on the platform. | none | a PR | 9 s |
 
-The Model column is what the code runs today. The approved model (#343) puts the Builder on light and the Inspector on standard, deep on the trust layer (today the code still runs the Inspector on Opus for every task, #370).
+The Model column is the E2 run's, where the timings come from. Since v150 the shipped configs run the Builder on Haiku (light). The approved model (#343) puts the Inspector on standard, deep on the trust layer (today the code still runs the Inspector on Opus for every task, #370).
 
 Gates run after every build; review runs only when they are green. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`). In the approved model it goes to the Build manager, then the Board; today the code still stops every halt for a maintainer (#369).
 

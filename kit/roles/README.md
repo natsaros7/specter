@@ -26,8 +26,7 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 1. A Builder runs on light when its task passes the "well-defined" check: Touches, acceptance criteria and a gate
    command are all present. A planned trust-layer task is built by hand on deep, never by the factory; inspected deep
    and adversarially; recorded by the Board; first under the final PR's "Where to look" (note 3 below). In a factory
-   run it halts as `guarded-task`. The seat is filled, but the shipped configs still run it on standard until they
-   move to light. A Builder also never decides what the spec left open.
+   run it halts as `guarded-task`. The seat is filled; the shipped configs run it on light. A Builder also never decides what the spec left open.
 2. Any manager or the Organizer convenes the Board with a written question; a split goes to the Maintainer. A decision
    meeting runs on deep; retro analysis runs on standard, and the Organizer synthesises it.
 
@@ -95,8 +94,7 @@ decides or convenes the Board. The Board returns one call or, only when split, t
 | Model per session or profile (Codex profiles, Gemini `--model`, Cursor's picker) | Map deep / standard / light to three profiles; pick by the card's Tier |
 | Sub-agents (e.g. Claude Code) | The installer wires planner, builder and inspector in as sub-agents (`.claude/agents/`) |
 
-A new session is a fresh context. Until the installer update lands, it installs the builder and inspector sub-agents
-under their retired names.
+A new session is a fresh context.
 
 The loop that ties Builder, Inspector and Planner together: [`../docs/review-loop.md`](../docs/review-loop.md). Which
 tier runs which step: [`../docs/model-routing.md`](../docs/model-routing.md).

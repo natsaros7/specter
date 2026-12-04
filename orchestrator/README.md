@@ -4,8 +4,8 @@ A diagram and plain-language walk-through of the whole line is in [`docs/how-it-
 
 `specter_run.py` runs a spec's tasks through planner, builder and inspector agents (Claude only, inspector on a
 different model than the builder). It is not installed: `install.sh` copies nothing from this directory.
-The approved operating model is in [`kit/roles/README.md`](../kit/roles/README.md) (#343). Today the code still runs the builder on
-Sonnet and the inspector on Opus for every task (#370), opens every task PR against `main` (#368) and stops every halt for a human (#369).
+The approved operating model is in [`kit/roles/README.md`](../kit/roles/README.md) (#343). The shipped configs run the builder on Haiku. Today the
+code still runs the inspector on Opus for every task (#370), opens every task PR against `main` (#368) and stops every halt for a human (#369).
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. `max_dispatches` (default 7, range 1 to 7) caps agent runs per
@@ -260,7 +260,7 @@ that child's environment (`ENV_ALLOW`, `GH_TOKEN`, an empty `GH_CONFIG_DIR`, `GI
 reports its exit code and line count, never its output. Every `gh` call has `--repo` and an empty working directory; every
 platform `git` call resets credential helpers before the bot's own, which answers the platform host only (`github.com`, or the host of `platform.remote`). A write is the default for `gh` and `git` calls; reads opt out. A write checks the STOP file and the plan issue's
 `specter:stop` label first (exit 3 on the label) and is journaled as a `platform` event before and after. This task wires the
-startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges (the grep stays; a script in the kit merges task PRs at the bar, #335), closes a PR, deletes a branch or
+startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges (the grep stays; a script outside `orchestrator/` merges task PRs at the bar, today a local one, #335), closes a PR, deletes a branch or
 removes `specter:escalated` (G6 greps for it).
 
 ### Push and PR (task 7)

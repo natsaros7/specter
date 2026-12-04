@@ -53,7 +53,8 @@ flowchart LR
    guardrail declared and the tier `eligible`; a shared model family in `### Review` bars it, `ready.py` says so; so does a change over the size cap, an edited or deleted test line, and a reviewer `complexity:` line that is not `trivial`):
    The Human value is evaluated on the **final story PR** into the default branch, where the Maintainer checks once, not on each
    task PR into the story's integration branch. A task PR merges there at the bar: gates green at the head, a clean review at
-   the head, an Evidence block and provenance. A script merges it, never an agent. Until that script ships in the kit, see
+   the head, an Evidence block and provenance. A script merges it, never an agent; a task that halted as a tripwire or
+   `guarded-task` waits for the Maintainer. Until that script ships in the kit, see
    note 4 of [`../roles/README.md`](../roles/README.md). Today the orchestrator still opens every PR against the default branch.
    - `required`: rerun the gate yourself (and the UI in a real browser when the change is visual) and read the
      reviewer's verdict table, as below.
@@ -143,7 +144,8 @@ flowchart LR
    The human reads in this order: `### Behaviour` (does the visible change match the REQs?), then the hot spots in
    `### Where to look`, then the logic they point at. A file listed as mechanical is approved by its proof, not read, but only in a block regenerated from the trusted base copy;
    until `ready.py` checks the block, the human reruns it.
-   At the merge of the final story PR (a merge commit), the human adds `Human-Findings: <n>` to the commit message: the number of
+   At the merge of the final story PR (a merge commit; squash only where the project's profile says so), the human
+   adds `Human-Findings: <n>` to the commit message: the number of
    problems the human found that the gates and the reviewer missed, `0` when none. Write it on every merge, so
    `tiers.py --evidence` can tell "no findings" from "no data": human-caught % counts only merges that carry the trailer,
    and a window with too few of them is a hold. A `none` merge carries no `Human-Findings:`. `ready.py --auto-merge`

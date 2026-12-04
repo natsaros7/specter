@@ -23,9 +23,9 @@ piece, an orchestrator that runs one task at a time in a sandbox, is on `main`: 
 
 <p align="center"><img src="docs/img/factory-line.svg" alt="The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness" width="100%"></p>
 
-The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Sonnet, in a container), gates from a
+The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Haiku in the shipped configs, in a container), gates from a
 trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR or escalates. One real R2 task took 299 s.
-The approved model (#343): Builder on light, Inspector on standard (deep on the trust layer), tasks merged at the bar into a story branch, one final PR the Maintainer merges, escalation up a ladder. Today the code still runs the Builder on Sonnet and the Inspector on Opus (#370), opens every PR against `main` (#368), and stops every escalation for a listed maintainer (#369). STOP halts it: [every station and its evidence](docs/how-it-works.md).
+The approved model (#343): Builder on light, Inspector on standard (deep on the trust layer), tasks merged at the bar into a story branch, one final PR the Maintainer merges, escalation up a ladder. Today the code still runs the Inspector on Opus for every task (#370), opens every PR against `main` (#368), and stops every escalation for a listed maintainer (#369). STOP halts it: [every station and its evidence](docs/how-it-works.md).
 
 ## Try it in 2 minutes, no install
 
