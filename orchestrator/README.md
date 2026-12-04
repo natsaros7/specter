@@ -27,6 +27,18 @@ stripped; "None given" without one; withheld when `kit/scripts/scan_text.py` fla
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
+Each kind also names the rung of the escalation ladder that should decide it, and the brief prints `Rung: <rung>` under the category
+(for any rung but `maintainer`, with ` (until the seat exists: the session acting in it)`). Routing by rung is a next story: today the code still
+waits for a human release on every halt (#343).
+
+| Kinds | Rung |
+|---|---|
+| `infra`, `docker`, `preflight`, `unexpected` | operations manager |
+| `gates`, `gate-limit` | build manager |
+| `review`, `review-shape` | inspection manager |
+| `decision` | board |
+| `tripwire`, `guarded-task` | maintainer |
+
 A kept worktree may
 hold files an agent planted (a nested repo with its own config, a FIFO, symlinks): read it with plain file tools, or inside a
 container, never with git, a build or an IDE that runs repo config. Every kit script

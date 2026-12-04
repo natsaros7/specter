@@ -17,6 +17,7 @@ for decl in '`orchestrator/x`' '`orchestrator/*`' ''; do
   cfg4 "/bin/sh $S/edit-$$.sh" edit.sh passlist.sh; task4 "$S/e"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: orchestrator/x" || fail "o7: declared '$decl' wanted a trust halt (rc=$rc): $esc"
   if [ "$decl" = '`orchestrator/x`' ]; then briefed "trust or security tripwire" "deliver it by hand"
+    printf '%s\n' "$esc" | grep -qx 'Rung: maintainer' || fail "o7: a guarded-task brief wants 'Rung: maintainer' with no suffix: $esc"
   else briefed "trust or security tripwire" "do not rerun until you know who put the path"; fi
 done
 # fxrow <dir> <check.sh body> <row>: fx with that one Gates row
