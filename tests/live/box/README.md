@@ -1,7 +1,7 @@
 # Live probe of the box's permission mode
 
-Shows what `--permission-mode` the box really runs, and whether `Edit` works on a non-ASCII path. Spec:
-`.specs/features/v140-run1-fixes/design.md`, Task 3 (#307, #313). Run by hand, not by a gate.
+Shows whether `Edit` of a `.sh` under `tests/sections/` is refused in the box while `.py` and `.md` edits go through (run 2).
+Spec: `.specs/features/v160-run2-fixes/design.md`, Task 2 (#307). Run by hand, not by a gate.
 
 ## Run it (Nikos)
 
@@ -16,20 +16,21 @@ generator's flags (`--allowedTools Read Edit Write Glob Grep Bash`). It never as
 `--dangerously-skip-permissions`, and never prints the token. Each case costs one short `claude -p` call; scratch files
 stay in `~/.specter-run/permprobe.*/`.
 
-## The four cases and the output
+## The nine cases and the output
 
-`--permission-mode` `default` and `acceptEdits`, each asked to `Edit` an ASCII path (`docs/abc-e.png`) and a non-ASCII one
-(`docs/αβγ-é.png`). One line per case:
+All under `--permission-mode acceptEdits`, the builder's `--allowedTools`, asked to `Edit` one file (run 2: only `.sh` files
+under `tests/sections/` were refused). Files: `tests/sections/x.sh`, `x.sh`, `tests/sections/x.py`, `x.md`, each in a git
+worktree whose `.git` does not resolve in the box and in a plain dir (8 cases), plus `tests/sections/x.sh` in a plain dir
+without `Edit` in `--allowedTools`. One line per case, then a `verdict:` line:
 
 ```
-default     non-ascii init.permissionMode='default' file_changed=False permission_denials=['Edit']
+worktree sh-sections edit_allowed=True  init.permissionMode='acceptEdits' tool_use={'Edit': 1} file_changed=True permission_denials=[]
 ```
 
-- `init.permissionMode`: what the CLI reports in its first event. A mode other than the one asked means a managed setting
-  overrode it.
-- `file_changed`: whether the `Edit` landed.
-- `permission_denials`: tool names the result event lists as refused.
+- `init.permissionMode`: the mode the CLI reports first; another one than asked means a managed setting overrode it.
+- `tool_use`: tool names with counts; a changed file without `Edit` here was not an `Edit`.
+- `file_changed`, `permission_denials`: whether the edit landed; tool names the result lists as refused.
+- `verdict`: exit (i), (ii) or (iii) of the design's Task 2, a heuristic the controller confirms on #307.
 
-Exit 0: all four cases produced a result. Exit 1: a case did not run. Exit 2: the token, docker or the image is missing.
-Post the output on the task's issue. Should a box report bypass applying, that is a policy gap for the account admin, never a
-mode to adopt.
+Exit 0: all nine cases produced a result. Exit 1: a case did not run. Exit 2: the token, docker or the image is missing.
+Post the output on #307. Should a box report bypass applying, that is a policy gap for the account admin, never a mode to adopt.
