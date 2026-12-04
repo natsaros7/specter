@@ -32,7 +32,7 @@ and reads every change. Verified on `main` 2026-11-21 (`7c7f4f1`):
   It does not show which sessions are working on what, although parallel worktrees are the documented way to run
   workers (review-loop.md lines 42-46 at aabed8b).
 - Every change ends at a human: review-loop.md lines 28 at aabed8b ("Human check: rerun the gate yourself … then commit").
-  The only routing by risk is prose: the reviewer goes deep "when the diff touches security" (`kit/roles/reviewer.md:3`),
+  The only routing by risk is prose: the reviewer goes deep "when the diff touches security" (`kit/roles/inspector.md:17`),
   and the review rule in `kit/templates/steering/spec-rules.md:62` is a free-text placeholder.
 - There is no record of how changes fared after merge (reverts, follow-up fixes, what the human still caught), so no
   tier could earn autonomy on numbers. Searched `grep -rniE 'autonom|auto-merge|codeowners|audit' kit`: the only hit
