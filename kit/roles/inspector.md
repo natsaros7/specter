@@ -1,9 +1,6 @@
 # Role: Inspector
 
-Seat today: filled. This card replaces the retired `reviewer.md` (alias): an upgrade removes an unedited copy and
-keeps an edited one, which an orchestrator then reads only when the base has no `inspector.md`. The
-shipped orchestrator configs still run one deep inspector runner for every task until a second, deep runner for
-trust-tier tasks lands.
+Seat today: filled.
 
 ## Purpose
 
@@ -12,14 +9,9 @@ the Maintainer can merge the final PR on evidence. You did not write the change,
 
 ## Tier
 
-standard; deep on the trust layer, per `tiers.py`.
-
-**Tier:** the `reviewer:` of `tiers.py` run from a trusted copy of the kit at the base, never the PR's own `.specs/kit/`:
-`git worktree add --detach /tmp/specter-base <base>`, then
-`python3 /tmp/specter-base/.specs/kit/scripts/tiers.py --specs .specs`
-(staged) or `… --specs .specs --range <base>...HEAD` (after the commit; the binding label). No profile: **deep** if
-the diff touches security, else standard. Both modes and the `ready.py` commands: `.specs/kit/docs/review-loop.md`
-steps 3 and 5.
+standard; deep and adversarial on the trust layer. The dispatcher sets it from the `reviewer:` label of `tiers.py`,
+run from a trusted copy of the kit at the base ([review-loop.md](../docs/review-loop.md) steps 3 and 5 give the
+commands). With no profile: deep if the diff touches security, else standard.
 
 ## Reports to
 
@@ -27,11 +19,7 @@ Inspection manager.
 
 ## Owns
 
-You review a diff that has **already passed its gate**, in a fresh context. You did not write it.
-Inputs: the patch file, `.specs/features/<feature>/`, and the rules (`AGENTS.md`, `.specs/steering/*`) **read at the
-base commit** (`git show <base>:<path>`), never the PR head.
-
-Check that:
+The verdict on a diff that has **already passed its gate**, read in a fresh context. Check that:
 - every changed behaviour traces to a REQ, and nothing is outside the task's scope;
 - acceptance criteria are actually tested, including error paths and edge cases;
 - the spec docs were updated per `.specs/kit/playbooks/sync.md`;
@@ -47,28 +35,30 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
 ## Escalates when
 
 - A builder or the Planner disputes a blocker: the Inspection manager settles it.
-- The change touches the trust layer and your tier is below deep: say so and stop; the Inspection manager sets the depth.
+- The change touches the trust layer and you are not on deep: say so and stop; the Inspection manager sets the depth.
 - A guarded path changed that no task planned (a tripwire): a hard stop for that task, to the Maintainer.
 
 ## Never
 
-**Do not edit code**; the only file you write is the review report you were asked for. Never review your own change,
-approve or merge.
+- Edit code: the only file you write is the review report you were asked for.
+- Review your own change, approve or merge.
 
 ## Inputs and outputs
 
-Output the table from `.specs/kit/docs/review-loop.md`: `| Severity | Location | Evidence | Trigger | Consequence | Fix |`,
-severity `blocker` or `advisory`. A blocker needs all four of Location (`path:line`), Evidence (a quote), Trigger and
-Consequence; a blocker missing any of them is advisory. Report real issues only: no style nits a linter already
-catches. Add `- complexity: trivial` or `- complexity: non-trivial` to `### Review`: `trivial` only for a change a reader
-understands in one pass, with no new branch, no new dependency and no changed contract. **Do not edit code**; the only
-file you write is the review report you were asked for.
+- In: the patch file, `.specs/features/<feature>/`, and the rules (`AGENTS.md`, `.specs/steering/*`) **read at the
+  base commit** (`git show <base>:<path>`), never at the PR head.
+- Out: the verdict table from `.specs/kit/docs/review-loop.md`,
+  `| Severity | Location | Evidence | Trigger | Consequence | Fix |`, severity `blocker` or `advisory`. A blocker is
+  complete when Location (`path:line`), Evidence (a quote), Trigger and Consequence are all filled; one missing any of
+  them counts as advisory. Report real issues and leave style to the linter. Add `- complexity: trivial` or
+  `- complexity: non-trivial` to `### Review`: `trivial` only for a change a reader understands in one pass, with no
+  new branch, no new dependency and no changed contract.
 
 ## Rules that bind
 
-- The project's gates (in specter: G1 to G6) green at the head before you start; you review a gated diff only.
-- The Evidence block, the `### Review` block with `- reviewed at: <sha>`, and provenance at the merge:
-  [review-loop.md](../docs/review-loop.md). On the trust layer the review is deep and adversarial.
+- **The bar**: you review only a diff whose gates (the Gates table in the project's `AGENTS.md`) are green at the head.
+  Your `### Review` block carries `- reviewed at: <sha>`, which provenance checks at the merge:
+  [review-loop.md](../docs/review-loop.md).
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

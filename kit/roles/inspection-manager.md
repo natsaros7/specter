@@ -20,11 +20,9 @@ Organizer.
 
 - Review depth per task: the tier `tiers.py` gives, standard by default and deep and adversarial on the trust layer.
 - Disputed verdicts: a builder or the Planner disputes a blocker, and you settle it.
-- Whether a task PR meets the bar: gates green at the head, a clean review at the head, an Evidence block, and
-  provenance. The merge-at-bar script (not in the kit yet) does the merge, never you and never an agent.
-  Until the merge-at-bar script ships in the kit, a task PR merges into the integration branch only through a local
-  copy of that script (gates and a clean review at the head, provenance PASS, merge with `--match-head-commit`) or
-  by the Maintainer. No agent checks a PR by hand and then merges.
+- Whether a task PR meets **the bar**: gates green at the head, a clean review at the head, an Evidence block, and
+  provenance. A script does the merge, never you and never an agent; until the kit ships it, see
+  [decision rights](README.md#decision-rights) note 4.
 
 ## Decides alone
 
@@ -34,8 +32,8 @@ Review depth within the tier rules, and a disputed verdict inside the approved d
 ## Escalates when
 
 - A disputed verdict you cannot settle, or one that would change the design: the Board.
-- A planned trust-layer change: the Board records it; built by hand on deep, never by the factory (README note 3); you see it inspected
-  deep and adversarially.
+- A planned trust-layer change ([decision rights](README.md#decision-rights) note 3): the Board records it; you see it
+  inspected deep and adversarially.
 - The goal or end state is in question, or it is on the reserved list: the Maintainer.
 - A tripwire or a `guarded-task`: a hard stop for that task only, to the Maintainer. The rest of the line keeps running.
 
@@ -52,8 +50,9 @@ Review depth within the tier rules, and a disputed verdict inside the approved d
 
 ## Rules that bind
 
-- The project's gates (in specter: G1 to G6) at the head, the Evidence block, the fresh-context review clean at the
-  head, and provenance (`provenance.py <PR>`) before any merge: [review-loop.md](../docs/review-loop.md).
+- **The bar** before any merge: the project's gates (the Gates table in its `AGENTS.md`) green at the head, an
+  Evidence block, a fresh-context review clean at the head, and provenance (`provenance.py <PR>`):
+  [review-loop.md](../docs/review-loop.md).
 - A blocker needs all four of Location, Evidence, Trigger and Consequence, as [inspector.md](inspector.md) says.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).

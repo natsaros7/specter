@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Light-tier worker (deep for trust-layer tasks): implements one .specs task, writes tests, runs the gate. Never commits.
+description: Builds one well-defined .specs task test-first and runs its gate; light tier. Trust-layer tasks stay with the deep session. Leaves commits to the lead.
 model: claude-haiku-5-5
 effort: medium
 ---

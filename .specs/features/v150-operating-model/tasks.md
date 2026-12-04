@@ -49,9 +49,9 @@ Deploy impact: kit and specter-run.
   v090 spec consistent; write the approved rule texts (#352) · after: 3, 4, 5 — [REQ-V150-07] [REQ-V150-11]
 - [x] 10 Update the pictures and the deck source to the roster and tiers; regenerate `factory-line.svg` (#353) · after:
   1 — [REQ-V150-08] [REQ-V150-11]
-- [ ] 11 Wire `org_check.py` into G4 with both configs and update the AGENTS.md G4 row (#354) · after: 2, 6, 7, 9, 10 —
+- [x] 11 Wire `org_check.py` into G4 with both configs and update the AGENTS.md G4 row (#354) · after: 2, 6, 7, 9, 10 —
   [REQ-V150-02] [REQ-V150-11]
-- [ ] 12 The maintainer's `/writing-for-agents` pass over the cards, the sub-agents, the prompts, `SKILL.md` and
+- [x] 12 The maintainer's `/writing-for-agents` pass over the cards, the sub-agents, the prompts, `SKILL.md` and
   AGENTS.md (#355) · after: 11 — [REQ-V150-09] [REQ-V150-11]
-- [ ] 13 Open the final story PR to `main` to `final-pr.md`, and file the next stories as sub-issues of #343 (#356) ·
+- [x] 13 Open the final story PR to `main` to `final-pr.md`, and file the next stories as sub-issues of #343 (#356) ·
   after: 12 — [REQ-V150-10] [REQ-V150-11]

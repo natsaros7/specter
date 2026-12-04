@@ -1,6 +1,6 @@
 ---
 name: inspector
-description: Standard-tier fresh-context reviewer of a gated diff. Security-sensitive diffs go to planner.
+description: Inspects a gated diff in a fresh context and writes the verdict table; standard tier. Trust-layer or security diffs go to planner.
 tools: Read, Grep, Glob, Bash, Write
 model: claude-sonnet-5-5
 effort: high

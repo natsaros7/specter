@@ -17,11 +17,12 @@ Organizer.
 
 ## Owns
 
-- Assigning each ready task to a builder, at most 3 builders per feature team.
+- Assigning each ready task to a builder, at most 3 builders per feature team (`.specs/kit/playbooks/next-task.md`,
+  and `parallel.md` for a batch).
 - Unblocking builders: answering a question the design already answers, or finding who can.
 - Build decisions against the goal: two-way doors inside the approved design.
 - A task that hit the fix-round cap: two fix rounds (the Builder's retry, then the Planner's deep round) and it comes
-  to you. You decide, or you convene the Board.
+  to you. You decide, or you convene the Board (`escalate.md`).
 - Flagging a task that needed the deep fix round as under-specified, for the retro. That flag credits the builder.
 
 ## Decides alone
@@ -49,10 +50,9 @@ once the Operations manager has cleared an infrastructure fault. See the decisio
 
 ## Rules that bind
 
-- The project's gates (in specter: G1 to G6) are never skipped or weakened. A builder never reports success without a
-  green gate.
-- Every PR carries an Evidence block, a fresh-context review clean at the head, and provenance:
-  [review-loop.md](../docs/review-loop.md).
+- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full and green at the head,
+  an Evidence block, a fresh-context review clean at the head, and provenance: [review-loop.md](../docs/review-loop.md).
+  A builder's success claim counts only with a green gate.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

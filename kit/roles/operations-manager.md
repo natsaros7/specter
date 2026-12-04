@@ -49,9 +49,9 @@ box or worktree, fixing a tracker label. See the decision rights in [README.md](
 
 ## Rules that bind
 
-- The project's gates (in specter: G1 to G6), tripwires and provenance stay exactly as strict as written:
+- The project's gates (the Gates table in its `AGENTS.md`), tripwires and provenance stay exactly as strict as written:
   [gates-and-tools.md](gates-and-tools.md), [review-loop.md](../docs/review-loop.md).
-- Tokens go from the OS secret store into an environment variable only, and never land in a file or a log.
+- Tokens go from the OS secret store into an environment variable only: never into a file or a log.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 
