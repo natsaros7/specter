@@ -1,7 +1,7 @@
 # Pipeline (optional)
 
 The kit's playbooks and roles already cover each stage of a change. This page maps the stages to them, names what each
-hands on, and lists the moments a human must step in. It adds no new tool.
+hands on, and lists the moments a human must step in. Who decides what: [`../roles/README.md`](../roles/README.md). It adds no new tool.
 
 ```mermaid
 flowchart LR
@@ -10,28 +10,32 @@ flowchart LR
   R -->|verdict, Review block, Risk tier, Readiness| M[Merge]
   M -->|trailers| E[Evidence]
   E -.->|demote: line| H[Human edits the profile]
-  I -- "fix-round cap" --> H2[Human]
+  I -- "fix-round cap" --> H2[Build manager]
   R -- "fix-round cap, dispute" --> H2
 ```
 
 | Stage | Done by | Hands on |
 |---|---|---|
-| Triage | planner, [`new-feature.md`](../playbooks/new-feature.md) (a small change skips it) | approved spec and tasks, or "small change" |
-| Implement | generator, [`next-task.md`](../playbooks/next-task.md) | the frozen patch and the `### Gates` block (`gates.py`) |
-| Review | reviewer at the label's tier, [`review-loop.md`](review-loop.md) | the verdict table and the `### Review` block with `reviewed at: <sha>` and `rounds: <n>`; the `### Risk tier` block (`tiers.py`) and the `### Readiness` block (`ready.py`) |
-| Merge | `provenance.py <PR>` first (the head is the reviewed and gated one; merge with `gh pr merge --match-head-commit <the sha it prints>`), then a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
+| Triage | Planner, [`new-feature.md`](../playbooks/new-feature.md) (a small change skips it) | approved spec and tasks, or "small change" |
+| Implement | Builder (light), [`next-task.md`](../playbooks/next-task.md) | the frozen patch and the `### Gates` block (`gates.py`) |
+| Review | Inspector at the label's tier, [`review-loop.md`](review-loop.md) | the verdict table and the `### Review` block with `reviewed at: <sha>` and `rounds: <n>`; the `### Risk tier` block (`tiers.py`) and the `### Readiness` block (`ready.py`) |
+| Merge | `provenance.py <PR>` first (the head is the reviewed and gated one; merge with `gh pr merge --match-head-commit <the sha it prints>`). A task PR into the story's integration branch merges at the bar, by a script, never an agent. The final story PR into the default branch gets a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
 | Evidence (after merge) | `tiers.py --evidence` over the trailers `Human-Findings:` and `Fixes:` ([sync.md](../playbooks/sync.md) § Trailers) | per tier: eligible, hold or breach; on breach, a `demote:` line |
 
 ## When the human enters
 
+A human is the Maintainer. The ladder (station, manager, Board, Maintainer) settles the rest ([`../roles/README.md`](../roles/README.md)).
+Today the orchestrator still stops every halt for the human.
+
 - **Spec approval.** Nothing is implemented from a spec the human has not approved.
-- **The fix-round cap is reached.** A task gets two fix rounds: the worker's retry, then the planner's. If round 2
-  ends with a red gate or a complete blocker, the task goes to the human with both rounds' outputs and no agent
-  retries it until the human acts. (It is the cap, not a second red gate: the planner round comes first.)
-- **A disputed finding.** It goes to the planner; if it stays disputed, it is the human's call.
+- **The fix-round cap is reached.** A task gets two fix rounds: the Builder's retry, then the deep round. If round 2
+  ends with a red gate or a complete blocker, the task goes to the Build manager with both rounds' outputs and no agent
+  retries it until the manager acts. (It is the cap, not a second red gate: the deep round comes first.)
+- **A disputed finding.** It goes to the Inspection manager; if it stays disputed, the Board settles it.
 - **The tier's Human value** (`### Risk tier`): `required`, `spot` or `none`, as in [review-loop.md](review-loop.md)
   step 5. `none` means no human before merge.
-- **An edit to a guarded path.** The human reviews and merges it, including the profile and the Gates table.
+- **An edit to a guarded path.** A planned one is recorded by the Board and merged at the bar, then named first under the final PR's
+  "Where to look"; an unplanned one is a hard stop to the Maintainer. The Maintainer merges the final PR.
 - **`Deploy impact` is not `none`.** The people who run CI/CD hear before the merge.
 - **A `demote:` line** in the evidence report: the human edits the profile (`tiers.py` never does).
 
@@ -56,7 +60,8 @@ name (`import a.B` to `import evil.B`) still sorts as imports only, so the hot g
 ## The queue is the host's
 
 Issues, draft PRs, CI and the platform's merge queue hold the work in flight. The kit ships no queue, scheduler,
-orchestrator or merge bot, and nothing in it merges: the merge is the platform's, on the Gates as required checks.
+orchestrator or merge bot, and nothing in it merges: the merge is the platform's, on the Gates as
+required checks. Until the merge-at-bar script ships in the kit, task PRs merge as note 4 of [`../roles/README.md`](../roles/README.md) says.
 
 An orchestrator you build or buy reads the blocks above: `### Gates`, `### Review` (`reviewed at:`, `rounds:`), `### Risk tier` and
 `### Readiness`, plus `--evidence` after the merge. A pipeline that works by hand comes before an orchestrator.

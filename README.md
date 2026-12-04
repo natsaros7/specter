@@ -25,7 +25,7 @@ piece, an orchestrator that runs one task at a time in a sandbox, is on `main`: 
 
 The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Sonnet, in a container), gates from a
 trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR or escalates. One real R2 task took 299 s.
-A human merges, only a listed maintainer releases an escalation, and STOP halts it: [every station and its evidence](docs/how-it-works.md).
+The approved model (#343): Builder on light, Inspector on standard (deep on the trust layer), tasks merged at the bar into a story branch, one final PR the Maintainer merges, escalation up a ladder. Today the code still runs the Builder on Sonnet and the Inspector on Opus (#370), opens every PR against `main` (#368), and stops every escalation for a listed maintainer (#369). STOP halts it: [every station and its evidence](docs/how-it-works.md).
 
 ## Try it in 2 minutes, no install
 
@@ -76,8 +76,8 @@ Say these to your agent. With the skill installed, `/spec-first …` (Claude Cod
 | **"Refresh the specs"** | Re-reads the latest code and logs new drift |
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a
-planner → generator → reviewer loop: one agent plans, one writes the code and its failing test first, and a
-reviewer in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two before a human decides.
+Planner → Builder → Inspector loop: one agent plans, one writes the code and its failing test first, and an
+Inspector in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two, then the Build manager decides, not a human.
 
 ### The trust layer
 
@@ -111,7 +111,7 @@ earned from evidence:
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.9 |
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | built in 0.9, hardened in 0.10 to 0.12; review scaling on `main`; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; humans approve specs and handle escalations | slice 1 on `main`; R1 shadow runs done; R2 run 1 (first bot PRs) done, verdict NOT YET |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; escalations climb manager, Board, Maintainer (today the code still stops every halt for a human, #369) | slice 1 on `main`; R1 shadow runs done; R2 run 1 (first bot PRs) done, verdict NOT YET |
 
 The orchestrator earns each step on the eval set: dry run (R0), shadow runs in a sandbox (R1), real PRs on a sandbox repository with
 its own bot identity (R2), then real repositories (R3).
@@ -121,7 +121,7 @@ its own bot identity (R2), then real repositories (R3).
 - Markdown and stdlib Python only: no service, no lock-in, nothing to pay for.
 - Citations are checked by a lint, not by trust in the agent.
 - Risk is read from paths and from the base commit, never from the change under review, so a change cannot rewrite its own rules.
-- The kit stays orchestrator-free. The orchestrator lives beside it in [`orchestrator/`](orchestrator/README.md), is optional, and never merges.
+- The kit stays orchestrator-free. The orchestrator lives beside it in [`orchestrator/`](orchestrator/README.md), is optional, and an agent never merges; a script merges task PRs at the bar into a story branch (today the orchestrator still merges nothing, #335).
 - `human: none` is earned from merged history, per tier, and a human edits the profile to grant it. It covers only small changes a
   reviewer calls trivial.
 
@@ -163,7 +163,7 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
 - **The GitLab recipe is an untested sketch**, and the GitHub one has not run live
   ([`kit/docs/review-loop.md`](kit/docs/review-loop.md)).
 - **Stage 5 is not in the kit.** The kit has no orchestrator, queue, scheduler or merge bot. The orchestrator lives beside it in
-  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and never merges ([explainer](docs/overview/factory.html)).
+  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and no agent merges ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.

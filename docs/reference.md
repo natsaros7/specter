@@ -38,24 +38,25 @@ flowchart TD
   DOM -. "not true yet" .-> SYS
 ```
 
-## The helpers: three roles
+## The helpers: the roster
 
 The person who writes the code never approves it, and the expensive model is only used where judgement matters.
-The roles are plain markdown briefs in [`kit/roles/`](../kit/roles/README.md), so they work with any agent.
+The roles are plain markdown briefs in [`kit/roles/`](../kit/roles/README.md), so they work with any agent. The roster is Planner, Organizer,
+Board, Build manager, Inspection manager, Operations manager, Builder, Inspector, Gates & tools and the Maintainer; the table lists the ones that work a task.
 
 | Role | Model tier | Does | Never does |
 |---|---|---|---|
-| **planner** | deep: your strongest model, high effort | Setup and refresh, feature specs, architecture, root-cause diagnosis, security reviews, escalations | — |
-| **generator** | standard: a mid-tier model | Implements **one** task, writes tests, runs the gate, reports the exit code | Commit; decide what the spec left open |
-| **reviewer** | standard; deep for security paths | Reads the frozen diff in a **fresh context** and reports findings with `file:line` | Edit code |
+| **Planner** | deep: your strongest model, high effort | Setup and refresh, feature specs, architecture, root-cause diagnosis, the goal brainstorm | Build what it designed |
+| **Builder** | light: a small model; deep for a trust-layer task | Implements **one** task, writes tests, runs the gate, reports the exit code | Commit; decide what the spec left open |
+| **Inspector** | standard; deep on the trust layer | Reads the frozen diff in a **fresh context** and reports findings with `file:line` | Edit code |
 
 How to use them:
 
-- **Any agent:** start a new session: *"Act as `.specs/kit/roles/reviewer.md` on `<patch>`"*.
-- **Model profiles:** map *deep* and *standard* to two profiles.
+- **Any agent:** start a new session: *"Act as `.specs/kit/roles/inspector.md` on `<patch>`"*.
+- **Model profiles:** map *deep*, *standard* and *light* to three profiles.
 - **Claude Code:** gets the roles as native sub-agents automatically.
 
-The rules are simple: a red gate gets one retry at the same tier, two reds escalate to the planner, and nothing
+The rules are simple: a red gate gets one retry at the same tier, two reds go to the deep fix round, then the Build manager, and nothing
 escalates without a failed gate. Details: [`kit/docs/model-routing.md`](../kit/docs/model-routing.md) ·
 [`kit/docs/review-loop.md`](../kit/docs/review-loop.md). The stages, their hand-offs and when the human enters:
 [`kit/docs/pipeline.md`](../kit/docs/pipeline.md).
@@ -156,12 +157,12 @@ behave as in 0.5.0; the report always gains the In flight card. Setup asks about
 - **Lessons.** `.specs/steering/lessons.md` takes one dated line per correction. A lesson seen twice becomes a check first
   (a Gates row, a lint rule or a test), and a rule in spec-rules, code-standards or decisions only when no check can
   catch it (`sync.md`). After a merge, a mistake becomes one lessons line plus the check that catches it, proposed by
-  the agent and approved by a human (`review-loop.md`). Several agents at once follow `kit/playbooks/parallel.md`.
+  the agent and approved by the Organizer or the Board, or by the Maintainer for a rule or gate (`review-loop.md`). Several agents at once follow `kit/playbooks/parallel.md`.
 - **Tiers.** A `| Tier | Paths | Reviewer | Human |` table, rows from most to least autonomous (setup suggests routine: tests,
   docs; domain: source; critical: security, interfaces, migrations, CI). Each changed file takes the lowest row a
   glob matches; the change takes its strictest file. Guarded paths (the profile, the kit, agent files, `.gitattributes` at any depth and `.gitmodules`) always take the last row.
   `tiers.py --check` validates the table; `tiers.py` prints the `### Risk tier` label for the staged change or `--range`.
-  Nothing in the kit merges: every PR needs an approval; for Human `none` a non-required job runs
+  Nothing in the kit merges: every PR into the default branch needs an approval; for Human `none` a non-required job runs
   `ready.py --range <base sha>...<head sha> --pr <pr text> --auto-merge` (exit 0 only when ready, `none` and no warning)
   from a trusted worktree of the base and, on exit 0 only, approves with a non-agent identity and enables the
   platform's auto-merge; every other PR waits for a human approval. `ready.py` reads a PR text and prints a `### Readiness` verdict (Gates at the
@@ -180,7 +181,7 @@ behave as in 0.5.0; the report always gains the In flight card. Setup asks about
   are in [`kit/docs/chores.md`](../kit/docs/chores.md).
 - **Guardrails (0.8.0).** A `| Guardrail | Enforced by | Verified |` table of what the platform enforces. The template
   lists eight rows: protected default branch, the Gates as required checks, an approval on every PR (only the
-  `--auto-merge` job's identity approves a `none` PR), agent credentials that cannot approve or merge, agent
+  `--auto-merge` job's identity approves a `none` PR), agent credentials that cannot approve or merge into the default branch, agent
   permissions from the host's configuration, history, tags and review records agents cannot edit, agent jobs triggered by untrusted text run read-only and without secrets, and chores
   from a clean clone. A row is declared when Enforced by names something (no `<placeholder>`, and not a word that
   names nothing: `-`, `—`, `–`, `?`, `tbd`, `todo`, `n/a`, `na`, `none`, `pending`, in any case, a trailing `.` ignored)

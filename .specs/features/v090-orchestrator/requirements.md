@@ -65,6 +65,8 @@ the trust layer already requires.
 
 ### [REQ-V090-03] The task loop follows the review loop, counted by code
 
+> Superseded in part by v150 (#343): escalation goes up a ladder, not to a human; see `kit/roles/README.md`. History below is unchanged.
+
 - For one task it SHALL: create a worktree at the base sha and check `git rev-parse HEAD` equals it; dispatch the
   generator; freeze the diff to a patch file; run `gates.py` itself and read the exit code (never the worker's report);
   label the frozen diff with `tiers.py` from the trusted copy; dispatch a reviewer in a fresh process, from a runner
@@ -95,6 +97,8 @@ the trust layer already requires.
 
 ### [REQ-V090-05] The dispatch rules are code, and a run resumes
 
+> Superseded in part by v150 (#343): escalation and merge flow change; see `kit/roles/README.md`. History below is unchanged.
+
 - The rules of [parallel.md](../../../kit/playbooks/parallel.md) SHALL be enforced by the orchestrator: at most 3 agents
   at once (a lower cap in the run configuration wins); no two tasks in a batch that declare the same file or function;
   a task that declares none runs alone; one worktree per worker under `$HOME`; `PYTHONDONTWRITEBYTECODE=1` and `mktemp`
@@ -110,6 +114,8 @@ the trust layer already requires.
   2026-12-01, O12); two tasks that declare the same function never run in one batch.
 
 ### [REQ-V090-06] Humans stay where the trust layer puts them
+
+> Superseded in part by v150 (#343): merge rights are split by level; see `kit/roles/README.md`. History below is unchanged.
 
 - The orchestrator SHALL never merge, approve, enable auto-merge or hold the approver identity of the Human `none`
   recipe. A merge SHALL happen only as the platform allows it: a human approval, or the separate `ready.py --auto-merge`

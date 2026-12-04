@@ -4,7 +4,7 @@ The orchestrator in [`orchestrator/`](../orchestrator/README.md) takes one task 
 
 ![The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness](img/factory-line.svg)
 
-Who is who, and the same task as the Foreman, Architect, Builder and Inspector see it:
+Who is who, and the same task as the Planner, Builder, Inspector and Gates & tools see it:
 
 ![Who is who in the factory: one human, deterministic scripts, three LLM agents and three bot identities that are not agents](overview/factory-cast.svg)
 
@@ -24,7 +24,9 @@ The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wa
 | Assemble | Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents. | none | `pr.md` | in the 23 s |
 | Publish | Pushes the `orch/<feature>/task-<n>` branch and opens the PR on the platform. | none | a PR | 9 s |
 
-Gates run after every build; review runs only when they are green. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`).
+The Model column is what the code runs today. The approved model (#343) puts the Builder on light and the Inspector on standard, deep on the trust layer (today the code still runs the Inspector on Opus for every task, #370).
+
+Gates run after every build; review runs only when they are green. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`). In the approved model it goes to the Build manager, then the Board; today the code still stops every halt for a maintainer (#369).
 
 Every station writes to the recorder: the journal (one JSON line per event, the source of every number in the evals), the board, and the plan comment, which holds the task's status on the platform. That is what lets a later session see where a task stands.
 
@@ -44,8 +46,8 @@ The harness is what the stations run inside. [`docs/guardrails.md`](guardrails.m
 
 ## How a human stays in control
 
-- **The merge.** The bot cannot merge or tag: the sandbox's O9 and O10 rulesets forbid it (live check of 2026-12-01), and another repository needs the same rulesets. A person reads the PR, with its tier and readiness verdict, and merges.
-- **Escalation release.** When a task escalates, the orchestrator labels the PR `specter:escalated` (a ready PR can be labelled too, when a follow-up fails) and comments on it, or opens a labelled issue when there is no PR yet. Nothing is posted before the task is claimed. The label holds the task, open or closed; closing the issue does not release it. A maintainer (a login in `platform.maintainers` that is not the bot) releases it by removing the label; for a PR, also by closing it and deleting its branch. A missing actor escalates again. Nothing in the code removes the label.
+- **The merge.** The bot cannot merge into `main` or tag: the sandbox's O9 and O10 rulesets forbid it (live check of 2026-12-01), and another repository needs the same rulesets. A person reads the PR, with its tier and readiness verdict, and merges. In the approved model a script (never an agent) merges task PRs into the story's integration branch at the bar, and the Maintainer merges one final story PR; today the code still opens every task PR against `main` (#368, #335).
+- **Escalation release.** When a task escalates, the orchestrator labels the PR `specter:escalated` (a ready PR can be labelled too, when a follow-up fails) and comments on it, or opens a labelled issue when there is no PR yet. Nothing is posted before the task is claimed. The label holds the task, open or closed; closing the issue does not release it. Today a maintainer (a login in `platform.maintainers` that is not the bot; the ladder of #343 is #369) releases it by removing the label; for a PR, also by closing it and deleting its branch. A missing actor escalates again. Nothing in the code removes the label.
 - **STOP.** The file `~/.specter-run/STOP` is checked before every dispatch and every platform write. The label `specter:stop` is checked at the start and before every platform write, so mid-task it acts only at the push. A stop wins over everything else and the run exits 3 without escalating. Removing the stop label is not actor-checked yet (listed in the guardrails as a gap).
 - **The rules.** The maintainer approves the spec and the autonomy profile. The orchestrator has no way to change either.
 
