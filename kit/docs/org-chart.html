@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Factory org chart</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root { --paper: #f5f5f5; --ink: #2d3142; --muted: #4f5d75; }
+    body { font-family: 'Geist', system-ui, sans-serif; background: var(--paper); color: var(--ink); padding: 3rem 16px; }
+    .frame { max-width: 1260px; margin: 0 auto; }
+    .diagram-container { width: 100%; overflow-x: auto; margin-bottom: 1rem; }
+    h1 { font-family: 'Instrument Serif', Georgia, serif; font-size: 2rem; font-weight: 400; margin-bottom: 0.75rem; }
+    p { max-width: 760px; line-height: 1.55; color: var(--muted); margin-bottom: 1rem; }
+    a { color: var(--ink); }
+    svg { width: 100%; min-width: 1260px; display: block; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+<div class="frame">
+  <h1>The factory org chart</h1>
+  <p>A small company. Labour is cheap, inspection costs more, and planning and decisions get the best model. Solid boxes
+  exist today; dashed boxes are seats still to fill, and until their code lands the session acting in the seat follows
+  its card. The roster, the cards and the decision rights are in <a href="../roles/README.md"><code>roles/README.md</code></a>, the source of every name
+  on this page.</p>
+
+  <div class="diagram-container">
+    <svg viewBox="0 0 1260 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="opmodel-org-title opmodel-org-desc">
+      <title id="opmodel-org-title">The factory org chart</title>
+      <desc id="opmodel-org-desc">The Maintainer owns the factory; the Planner and the Organizer report to the Maintainer and a Board
+        of lenses is on call; under the Organizer sit the Build, Inspection and Operations managers, who lead light-tier
+        builders, standard-tier inspectors, and the scripted gates.</desc>
+      <rect width="100%" height="100%" fill="#f5f5f5"/>
+
+      <!-- reporting lines first -->
+      <g fill="none" stroke="#4f5d75" stroke-width="1.2">
+        <line x1="630" y1="96" x2="630" y2="152"/>
+        <path d="M630 124 H338 Q330 124 330 132 V152"/>
+        <line x1="730" y1="188" x2="830" y2="188" stroke-dasharray="5,4"/>
+        <line x1="630" y1="224" x2="630" y2="280"/>
+        <path d="M630 252 H398 Q390 252 390 260 V280"/>
+        <path d="M630 252 H862 Q870 252 870 260 V280"/>
+        <line x1="390" y1="352" x2="390" y2="408"/>
+        <line x1="630" y1="352" x2="630" y2="408"/>
+        <line x1="870" y1="352" x2="870" y2="408"/>
+      </g>
+      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#4f5d75">
+        <rect x="750" y="164" width="60" height="16" fill="#f5f5f5"/>
+        <text x="780" y="175" text-anchor="middle">ON CALL</text>
+      </g>
+
+      <g font-family="Geist, sans-serif">
+        <!-- Maintainer (focal) -->
+        <rect x="530" y="24" width="200" height="72" rx="6" fill="#f5f5f5"/>
+        <rect x="530" y="24" width="200" height="72" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
+        <rect x="540" y="34" width="48" height="14" rx="2" fill="none" stroke="#bf4520" stroke-width="0.8"/>
+        <text x="564" y="44" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#bf4520">HUMAN</text>
+        <text x="540" y="70" font-size="13" font-weight="600" fill="#2d3142">Maintainer</text>
+        <text x="540" y="86" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">goal · last rung · releases</text>
+
+        <!-- Planner -->
+        <rect x="230" y="152" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="240" y="162" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="264" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">DEEP</text>
+        <text x="240" y="198" font-size="13" font-weight="600" fill="#2d3142">Planner</text>
+        <text x="240" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">goal · design · epic + tickets</text>
+
+        <!-- Organizer (missing) -->
+        <rect x="530" y="152" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="540" y="162" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="564" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
+        <text x="540" y="198" font-size="13" font-weight="600" fill="#2d3142">Organizer</text>
+        <text x="540" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">order · waves · retro · gates</text>
+
+        <!-- Board -->
+        <rect x="830" y="152" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="840" y="162" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="864" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">DEEP</text>
+        <text x="840" y="198" font-size="13" font-weight="600" fill="#2d3142">Board</text>
+        <text x="840" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">lenses weigh trade-offs</text>
+
+        <!-- Build manager (missing) -->
+        <rect x="290" y="280" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="300" y="290" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="324" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
+        <text x="300" y="326" font-size="13" font-weight="600" fill="#2d3142">Build manager</text>
+        <text x="300" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">assigns · unblocks · decides</text>
+
+        <!-- Inspection manager (missing) -->
+        <rect x="530" y="280" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="540" y="290" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="564" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
+        <text x="540" y="326" font-size="13" font-weight="600" fill="#2d3142">Inspection manager</text>
+        <text x="540" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">review depth · disputes</text>
+
+        <!-- Operations manager (missing) -->
+        <rect x="770" y="280" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="780" y="290" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="804" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
+        <text x="780" y="326" font-size="13" font-weight="600" fill="#2d3142">Operations manager</text>
+        <text x="780" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">infra · cost · tracker</text>
+
+        <!-- Builders (stack: many) -->
+        <rect x="306" y="424" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1" opacity="0.5"/>
+        <rect x="298" y="416" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1" opacity="0.75"/>
+        <rect x="290" y="408" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="300" y="418" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="324" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">LIGHT</text>
+        <text x="300" y="454" font-size="13" font-weight="600" fill="#2d3142">Builder × 3</text>
+        <text x="300" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">one task each · test first</text>
+
+        <!-- Inspector -->
+        <rect x="530" y="408" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="540" y="418" width="60" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="570" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">STANDARD</text>
+        <text x="540" y="454" font-size="13" font-weight="600" fill="#2d3142">Inspector × 1</text>
+        <text x="540" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">fresh eyes · deep on trust</text>
+
+        <!-- Gates & tools -->
+        <rect x="770" y="408" width="200" height="72" rx="6" fill="#ececec" stroke="#2d3142" stroke-width="1"/>
+        <rect x="780" y="418" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
+        <text x="804" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">SCRIPT</text>
+        <text x="780" y="454" font-size="13" font-weight="600" fill="#2d3142">Gates &amp; tools</text>
+        <text x="780" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">G1–G6 · ratchet · track</text>
+      </g>
+
+      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#4f5d75">
+        <text x="1004" y="304">Pay for judgement, not typing:</text>
+        <text x="1004" y="324">light builds, standard inspects,</text>
+        <text x="1004" y="344">deep plans and decides.</text>
+        <text x="1004" y="432">A snag climbs one rung at a time:</text>
+        <text x="1004" y="452">manager → Board → Maintainer,</text>
+        <text x="1004" y="472">with up to three options.</text>
+      </g>
+
+      <line x1="24" y1="520" x2="1236" y2="520" stroke="rgba(45,49,66,0.18)" stroke-width="1"/>
+      <g font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">
+        <rect x="24" y="540" width="28" height="16" rx="3" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+        <text x="60" y="552">owner</text>
+        <rect x="128" y="540" width="28" height="16" rx="3" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="164" y="552">seat filled today</text>
+        <rect x="312" y="540" width="28" height="16" rx="3" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <text x="348" y="552">seat to fill</text>
+        <line x1="460" y1="548" x2="492" y2="548" stroke="#4f5d75" stroke-width="1.2"/>
+        <text x="500" y="552">reports to</text>
+        <line x1="600" y1="548" x2="632" y2="548" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+        <text x="640" y="552">on call, not a report line</text>
+        <text x="860" y="552">tiers: DEEP strongest · STANDARD mid · LIGHT small · SCRIPT no AI</text>
+      </g>
+    </svg>
+  </div>
+</div>
+</body>
+</html>
