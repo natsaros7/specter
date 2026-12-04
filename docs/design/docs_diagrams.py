@@ -5,7 +5,7 @@
                                                 # go-flow, daily-loop, lint-demo, specter-logo and social-preview (.svg)
     python3 docs/design/docs_diagrams.py check  # exit 1 when a file is stale
 
-Six pictures are drawn here from data. The docs/overview/*.svg pictures are not made here.
+Nine pictures are drawn here from data. The docs/overview/*.svg pictures are not made here.
 """
 import html
 import random
@@ -185,6 +185,158 @@ def factory_line():
                W, H, b, css="\n@media (prefers-reduced-motion:reduce){.dot{display:none}}")
 
 
+# ---------------------------------------------------------------- docs/img/org-chart.svg, ladder.svg, learning-loop.svg
+
+def elbow(pts, colour=None, ang=1.5708, dash=""):
+    """A pen path through `pts` (straight legs) ending in an arrowhead that points along `ang`."""
+    colour = colour or T["pen"]
+    d = "M" + " L".join(f"{x},{y}" for x, y in pts)
+    return S.pen(d, colour, dash) + chevron(*pts[-1], ang, 0, colour)
+
+
+def note(x, y, name, lines, name_fill="ink", anchor="start", step=16):
+    """A hand-font name with short sans lines under it."""
+    out = tx(x, y, esc(name), "hand", 20, name_fill, anchor)
+    for i, line in enumerate(lines):
+        out += tx(x, y + 20 + step * i, esc(line), "sans", 12.5, "muted", anchor)
+    return out
+
+
+ROSTER = [  # role, tier, seat today, column, row, reports to (parent role)
+    ("Maintainer", "human", "filled", 1, 0, None),
+    ("Planner", "deep", "by hand; fix round in code", 0, 1, "Maintainer"),
+    ("Organizer", "deep", "empty", 1, 1, "Maintainer"),
+    ("Board", "deep", "retros only", 2, 1, "Maintainer"),
+    ("Build manager", "deep", "empty", 0, 2, "Organizer"),
+    ("Inspection manager", "deep", "empty", 1, 2, "Organizer"),
+    ("Operations manager", "deep", "empty", 2, 2, "Organizer"),
+    ("Builder", "light", "filled", 0, 3, "Build manager"),
+    ("Inspector", "standard", "filled", 1, 3, "Inspection manager"),
+    ("Gates & tools", "script", "filled", 2, 3, "Operations manager"),
+]
+
+
+def org_chart():
+    W, H = 1100, 690
+    pos = {r: (190 + 330 * c, 150 + 115 * row) for r, _, _, c, row, _ in ROSTER}
+    rev, faint = T["review"], T["faint"]
+    b = head("The factory's company", "Ten roles; each line runs to the role it reports to. The tier is the model it runs on.")
+    for parent in dict.fromkeys(p for *_, p in ROSTER if p):
+        kids = [r for r, *_, p in ROSTER if p == parent]
+        px, py = pos[parent]
+        mid = py + 58
+        b += S.pen(f"M{px},{py + 16} V{mid}", T["pen"])
+        xs = [pos[k][0] for k in kids]
+        if min(xs) != max(xs):
+            b += S.pen(f"M{min(xs)},{mid} H{max(xs)}", T["pen"])
+        for k in kids:
+            b += elbow([(pos[k][0], mid), (pos[k][0], pos[k][1] - 20)], T["pen"])
+    for i, (role, tier, seat, *_r) in enumerate(ROSTER):
+        x, y = pos[role]
+        if role == "Maintainer":
+            b += S.star("now", x, y, i)
+        elif seat == "filled":
+            b += S.star("done", x, y, i)
+        elif seat == "empty":
+            b += S.star("todo", x, y)
+        else:  # partly staffed: a dashed ring in the review colour around a small disc
+            b += (f'<circle cx="{x}" cy="{y}" r="9" fill="none" stroke="{rev}" stroke-width="1.5" stroke-dasharray="3 3"/>'
+                  f'<circle cx="{x}" cy="{y}" r="3" fill="{rev}"/>')
+        b += tx(x + 24, y - 2, esc(role), "hand", 20, "ink")
+        b += tx(x + 24, y + 16, f"{tier} · seat: {seat}", "mono", 12, "faint")
+    ly = 600
+    b += f'<rect x="32" y="{ly - 26}" width="1036" height="76" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    legend = [(f'<circle cx="0" cy="0" r="6" fill="{T["now"]}"/>', "the human who holds the last word"),
+              (f'<circle cx="0" cy="0" r="6" fill="{T["done"]}"/>', "filled: an agent, script or person holds it"),
+              (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{rev}" stroke-width="1.5" stroke-dasharray="3 3"/>'
+               f'<circle cx="0" cy="0" r="2.5" fill="{rev}"/>', "by hand, or in retros only"),
+              (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{faint}" stroke-width="1.5" stroke-dasharray="3 3"/>',
+               "empty: a session acts in it today")]
+    for i, (mark, text) in enumerate(legend):
+        lx, lyy = 56 + 520 * (i % 2), ly + 2 + 28 * (i // 2)
+        b += f'<g transform="translate({lx} {lyy})">{mark}</g>' + tx(lx + 18, lyy + 4, text, "sans", 13, "muted")
+    return svg("oc", "The factory's org chart: ten roles and who reports to whom",
+               "The Maintainer at the top. The Planner, Organizer and Board report to the Maintainer; the Build, Inspection and "
+               "Operations managers report to the Organizer; the Builder, Inspector and Gates and tools report to their managers. "
+               "Each role shows its tier and whether its seat is filled today.", W, H, b)
+
+
+def ladder():
+    W, H = 1000, 700
+    x, ys = 330, {"station": 590, "manager": 450, "board": 310, "maintainer": 170}
+    bad, rev = T["bad"], T["review"]
+    b = head("The escalation ladder", "Read it bottom to top. Each rung stops what is below it from going on alone.")
+    rungs = [("station", "Station: Builder or Inspector", ["pulls the andon cord and stops its own item", "(filled seat today)"]),
+             ("manager", "Manager", ["Build, Inspection or Operations: decides, or convenes the Board",
+                       "(planned seat. today: the session acting in the seat)"]),
+             ("board", "Board", ["returns one call, or up to 3 options when split", "(planned seat. today: the session acting in the seat)"]),
+             ("maintainer", "Maintainer", ["the last rung: settles a split, owns the goal"])]
+    order = [r for r, *_ in rungs]
+    for i, (r, name, lines) in enumerate(rungs):
+        y = ys[r]
+        if i:
+            b += link(x, ys[order[i - 1]] - 22, x, y + 24, 70 + i)
+        b += S.star("now" if r == "maintainer" else "done" if r == "station" else "todo", x, y, 80 + i)
+        b += note(x + 28, y + 2, name, [l for t in lines for l in wrap(t, 46)], "ink")
+    # the tripwire: past every rung, straight to the Maintainer
+    tx0, ty = 110, ys["station"]
+    b += S.star("bad", tx0, ty)
+    b += S.pen(f"M{tx0},{ty - 16} V{ys['maintainer']} H{x - 40}", bad, ' stroke-dasharray="6 6"') + chevron(x - 40, ys["maintainer"], 0, 0, bad)
+    b += tx(tx0, ty + 36, "Tripwire", "hand", 20, "bad", "middle")
+    for i, l in enumerate(wrap("an unplanned change to a guarded path", 26)):
+        b += tx(tx0, ty + 54 + 16 * i, l, "sans", 12.5, "muted", "middle")
+    b += tx(tx0 + 14, 330, "HARD STOP", "mono", 12, bad)
+    for i, l in enumerate(wrap("straight to the Maintainer, past every rung. No manager or Board can release it.", 24)):
+        b += tx(tx0 + 14, 350 + 16 * i, l, "sans", 12.5, "muted")
+    # the two merge levels, beside the ladder
+    px = 664
+    b += tx(px, 118, "Two merge levels", "hand", 20, "ink")
+    b += f'<rect x="{px}" y="134" width="304" height="232" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += note(px + 16, 164, "Task PR", ["into the story's integration branch"])
+    b += tx(px + 16, 220, "merged at the bar, by a script:", "sans", 12.5, "muted")
+    for i, t in enumerate(["gates green at the head", "a clean review at the head", "an Evidence block", "provenance"]):
+        b += tx(px + 22, 242 + 20 * i, esc(t), "mono", 12, "done")
+    b += tx(px + 16, 344, "never an agent", "sans", 12.5, "muted")
+    b += f'<rect x="{px}" y="386" width="304" height="100" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += note(px + 16, 416, "Story PR", ["into the default branch"]) + tx(px + 16, 472, "merged by the Maintainer", "hand", 18, "review")
+    return svg("ld", "The escalation ladder and the two merge levels",
+               "Four rungs, bottom to top: a station pulls the andon cord and stops its own item; its manager decides or convenes the "
+               "Board; the Board returns one call or up to three options when split; then the Maintainer. A tripwire, an unplanned "
+               "change to a guarded path, goes straight to the Maintainer. A task PR merges into the integration branch at the bar "
+               "by a script; the story PR goes into the default branch, merged by the Maintainer.", W, H, b)
+
+
+def learning_loop():
+    W, H = 1100, 560
+    xs, top, bot = [190, 550, 910], 160, 370
+    b = head("How the factory learns", "Every wave ends in a retro; a recurring problem becomes a scripted check, and the gates themselves get inspected.")
+    steps = [(xs[0], top, "Wave retro", "short", "End of every wave: went well, went wrong, improve. One owner role per action."),
+             (xs[1], top, "Story retro", "five lenses", "At story completion the Board's five lenses judge it in parallel."),
+             (xs[2], top, "Rule to gate", "scripted", "A problem that keeps recurring becomes a scripted check, not another rule."),
+             (xs[2], bot, "Gate inspection", "each gate", "Keep, loosen, merge or retire each gate."),
+             (xs[0], bot, "The gates the line runs", "every task", "The scripted checks every task passes.")]
+    b += link(xs[0] + 22, top, xs[1] - 22, top, 90) + link(xs[1] + 22, top, xs[2] - 22, top, 91)
+    b += elbow([(xs[2] + 24, top), (1030, top), (1030, bot), (xs[2] + 24, bot)], ang=3.1416)
+    b += link(xs[2] - 22, bot, xs[0] + 40, bot, 92)
+    b += elbow([(xs[0] - 30, bot), (70, bot), (70, top), (xs[0] - 22, top)], ang=0)
+    for i, (x, y, name, tag, text) in enumerate(steps):
+        b += S.star("now" if i == 4 else "done", x, y, 100 + i)
+        b += tx(x, y + 44, name, "hand", 20, "ink", "middle") + tx(x, y + 62, tag, "mono", 12, "faint", "middle")
+        for j, l in enumerate(wrap(text, 32)):
+            b += tx(x, y + 82 + 16 * j, esc(l), "sans", 12.5, "muted", "middle")
+    b += f'<rect x="340" y="420" width="420" height="104" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += tx(360, 448, "Who decides", "hand", 20, "ink")
+    for i, l in enumerate(["Tightening a gate is the Board's call.",
+                           "Loosening or retiring one is proposed by the Board and",
+                           "lands only in a story PR the Maintainer merges."]):
+        b += tx(360, 470 + 17 * i, l, "sans", 12.5, "muted")
+    return svg("ll", "The learning loop",
+               "A loop: a short wave retro, then the story retro with the Board's five lenses, then rule to gate, where a recurring "
+               "problem becomes a scripted check, then gate inspection, where each gate is kept, loosened, merged or retired, "
+               "then back into the gates the line runs. Tightening is the Board's call; loosening lands only in the Maintainer's merge.",
+               W, H, b)
+
+
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
 
 def go_flow():
@@ -309,7 +461,8 @@ def social():
                + tx(594, 470, "clone · paste one line · go", "mono", 26, "done"))
 
 
-FILES = {"docs/img/factory-line.svg": factory_line, "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
+FILES = {"docs/img/factory-line.svg": factory_line, "docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
+         "docs/img/learning-loop.svg": learning_loop, "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social}
 
 if __name__ == "__main__":
