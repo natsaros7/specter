@@ -217,6 +217,14 @@ ROSTER = [  # role, tier, seat today, column, row, reports to (parent role)
 ]
 
 
+def seat_glyph(role, x, y, i):
+    """The seat glyph for a roster role: the Maintainer, a filled, an empty or a partly staffed seat."""
+    state = next(st for r, _, st, *_ in ROSTER if r == role)
+    if role == "Maintainer":
+        return S.star("now", x, y, i)
+    return S.star("done", x, y, i) if state == "filled" else S.star("todo", x, y) if state == "empty" else partial_seat(x, y)
+
+
 def partial_seat(x, y):
     """A partly staffed seat: a dashed ring in the review colour around a small disc."""
     return (f'<circle cx="{x}" cy="{y}" r="9" fill="none" stroke="{T["review"]}" stroke-width="1.5" stroke-dasharray="3 3"/>'
@@ -351,7 +359,7 @@ def learning_loop():
 
 CAST_NOTE = {  # what a role does, for the cast picture; the tier and seat come from ROSTER
     "Maintainer": ["sets the goal, holds the last rung,", "merges the story PR"],
-    "Builder": ["one task: test first, then code", "in its own worktree, no shell"],
+    "Builder": ["one task: test first, then code", "own worktree; Bash in the box"],
     "Inspector": ["pass list before code, fresh-context", "review of each task PR"],
     "Planner": ["design and epic by hand;", "the deep fix round in code"],
     "Board": ["one call, or 3 options,", "on a written question"],
@@ -374,21 +382,21 @@ def factory_cast():
     seat = {r: (t, s) for r, t, s, *_ in ROSTER}
     b = head("Who is who in the factory", "The ten roles, then the scripts and bots that are not agents. The tier is the model a role runs on.")
 
-    def role(i, x, y, name, kind):
+    def role(i, x, y, name):
         tier, st = seat[name]
-        out = partial_seat(x, y) if kind == "part" else S.star(kind, x, y, i) if kind != "todo" else S.star("todo", x, y)
+        out = seat_glyph(name, x, y, i)
         out += tx(x + 24, y - 2, esc(name), "hand", 17, "ink") + tx(x + 24, y + 15, esc(f"{tier} · {st}"), "mono", 11.5, "faint")
         for j, l in enumerate(CAST_NOTE[name]):
             out += tx(x + 24, y + 33 + 16 * j, esc(l), "sans", 12.5, "muted")
         return out
 
-    b += lane(92, 96, "HUMAN", "the one who holds the last word") + role(0, 150, 140, "Maintainer", "now")
+    b += lane(92, 96, "HUMAN", "the one who holds the last word") + role(0, 150, 140, "Maintainer")
     b += lane(204, 140, "AGENTS", "filled or partly filled seats: a model, started as its own claude -p")
     for i, n in enumerate(["Builder", "Inspector", "Planner", "Board"]):
-        b += role(i + 1, 72 + 272 * i, 256, n, "part" if n == "Board" else "done")
+        b += role(i + 1, 72 + 272 * i, 256, n)
     b += lane(360, 140, "EMPTY SEATS", "no code yet: a session acts in the seat, follows its card and logs each step-in")
     for i, n in enumerate(["Organizer", "Build manager", "Inspection manager", "Operations manager"]):
-        b += role(i + 5, 72 + 262 * i, 412, n, "todo")
+        b += role(i + 5, 72 + 262 * i, 412, n)
     b += lane(516, 200, "SCRIPTS", "Gates & tools (script tier): deterministic, no AI")
     b += tx(52, 560, "GATES", "mono", 11.5, "faint")
     for i, (g, d) in enumerate(GATES):
@@ -410,7 +418,7 @@ def factory_cast():
     for i, line in enumerate(["light = Haiku, standard = Sonnet, deep = Opus. The shipped configs run the Builder on Haiku and, "
                               "until the runner split (#370), the Inspector on Opus.",
                               "Skills and prompts are instructions loaded into an agent, not agents. "
-                              "Each agent gets file tools only: no shell, no credential."]):
+                              "Host mode: file tools only. In the box the Planner and Builder also get Bash; no agent gets a credential."]):
         b += tx(32, 858 + 18 * i, line, "sans", 12, "faint")
     return svg("fc", "Who is who in the specter factory",
                "The Maintainer, the human. Four agent roles with a filled or partly filled seat: Builder, Inspector, Planner and Board. "
@@ -421,7 +429,7 @@ def factory_cast():
 def factory_flow():
     W, H = 1000, 800
     bad, rev, done = T["bad"], T["review"], T["done"]
-    b = head("One task through the line", "Ready task to published PR. A red gate gets two fix rounds, then the ladder takes over.")
+    b = head("One task through the line", "Ready task to published PR. A red gate or a review blocker gets two fix rounds, then the ladder takes over.")
     steps = [("Ready task", "script", ["spec approved,", "worktree at base"]), ("Pass list", "Inspector", ["done before code,", "decidable"]),
              ("Build", "Builder", ["test first,", "then the code"]), ("Gates", "script", ["trusted base copy,", "exit 0"]),
              ("Review", "Inspector", ["fresh context"]), ("Assemble", "script", ["PR text, screened"]),
@@ -439,7 +447,7 @@ def factory_flow():
     b += tx(xs[3] + 14, y - 28, "green", "mono", 12, done)
     # the fix rounds, below the gates
     gx, ry = xs[3], 360
-    b += S.pen(f"M{gx},{y + 24} V{ry - 56}", bad) + tx(gx + 10, 292, "red", "mono", 12, bad)
+    b += S.pen(f"M{gx},{y + 24} V{ry - 56}", bad) + tx(gx + 10, 292, "red gate, or a review blocker", "mono", 12, bad)
     r1, r2 = (gx - 125, ry), (gx + 210, ry)
     for (x, yy), name, lines in [(r1, "Round 1", ["the Builder's retry,", "then the gates again"]),
                                  (r2, "Round 2", ["the Planner's deep fix round,", "then the gates again"])]:
@@ -457,7 +465,7 @@ def factory_flow():
                                 ("Board", "one call, or up to 3 options"), ("Maintainer", "the last rung")]):
         if i:
             b += link(lx[i - 1] + 22, ly, lx[i] - 22, ly, 70 + i)
-        b += S.star("now" if n == "Maintainer" else "todo", lx[i], ly, 80 + i)
+        b += seat_glyph({"Station": "Builder", "Manager": "Build manager"}.get(n, n), lx[i], ly, 80 + i)
         b += tx(lx[i], ly + 40, n, "hand", 19, "ink", "middle")
         for j, l in enumerate(wrap(d, 24)):
             b += tx(lx[i], ly + 58 + 16 * j, esc(l), "sans", 12, "muted", "middle")
@@ -465,7 +473,8 @@ def factory_flow():
     b += tx(lx[0] + 14, ly + 120, "Tripwire or guarded-task: a hard stop, straight to the Maintainer", "sans", 12, "bad")
     b += tx(32, 770, "Today the orchestrator stops every halt for a human; the manager and Board seats in code are the next stories.", "sans", 12, "faint")
     return svg("ff", "One task through the factory",
-               "Ready task, pass list, build, gates, review, assemble, publish. A red gate goes to round 1, the Builder's retry, then round 2, "
+               "Ready task, pass list, build, gates, review, assemble, publish. A red gate or a review blocker goes to round 1, "
+               "the Builder's retry, then round 2, "
                "the Planner's deep fix round. Still red, an odd verdict or a halt climbs the ladder: the station stops its item, its manager "
                "decides or convenes the Board, the Board returns one call or up to three options, then the Maintainer. A tripwire or "
                "guarded task is a hard stop straight to the Maintainer.", W, H, b)
