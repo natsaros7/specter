@@ -3,19 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
   <title>Factory operating model</title>
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --color-paper:   #f5f5f5;
-      --color-paper-2: #ececec;
-      --color-ink:     #2d3142;
-      --color-muted:   #4f5d75;
-      --color-accent:  #bf4520;
-      --font-sans:     'Geist', system-ui, sans-serif;
-      --font-serif:    'Instrument Serif', serif;
-      --font-mono:     'Geist Mono', ui-monospace, monospace;
+      --color-paper:   #0e1430;
+      --color-paper-2: #1b2450;
+      --color-ink:     #e8ebf8;
+      --color-muted:   #aab2d4;
+      --color-accent:  #ffc75e;
+      --font-sans:     -apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
+      --font-serif:    "Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+      --font-mono:     ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
     }
     body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); padding: 3rem 16px; }
     .frame { max-width: 1260px; margin: 0 auto; }
@@ -26,8 +26,10 @@
     p.lede { max-width: 760px; line-height: 1.55; color: var(--color-muted); margin-bottom: 1.5rem; }
     p.note { max-width: 760px; line-height: 1.55; margin-bottom: 1rem; }
     svg { width: 100%; min-width: 1260px; display: block; }
-    table { border-collapse: collapse; width: 100%; font-size: 0.86rem; line-height: 1.45; background: #fff; border: 1px solid rgba(45,49,66,0.18); border-radius: 6px; overflow: hidden; }
-    th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.75rem; border-bottom: 1px solid rgba(45,49,66,0.12); }
+    .status { max-width: 760px; border-left: 3px solid var(--color-accent); background: rgba(255,199,94,0.10); padding: 0.7rem 1rem; margin-bottom: 1.5rem; line-height: 1.55; }
+    .status a, p.note a { color: var(--color-ink); }
+    table { border-collapse: collapse; width: 100%; font-size: 0.86rem; line-height: 1.45; background: #141b3c; border: 1px solid #2b3767; border-radius: 6px; overflow: hidden; }
+    th, td { text-align: left; vertical-align: top; padding: 0.6rem 0.75rem; border-bottom: 1px solid #2b3767; }
     th { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-muted); font-weight: 500; background: var(--color-paper-2); }
     td.part { font-weight: 600; white-space: nowrap; }
     td code, td .mono { font-family: var(--font-mono); font-size: 0.8rem; }
@@ -39,9 +41,11 @@
 </head>
 <body>
 <div class="frame">
-  <p class="eyebrow">specter · factory operating model · reset of 2026-12-04</p>
+  <p class="eyebrow">specter · factory operating model · reset of 2026-12-04 · approved, landed in v150</p>
   <h1>How the factory should run</h1>
   <p class="lede">From Nikos, 2026-12-04: agree on a goal with the planner, then let the factory carry it to a verified feature, one coherent story in the tracker, and keep production moving. Problems climb a ladder of managers and boards, and Nikos is called only for a real trade-off, with three options at most. Every wave ends in a retro, recurring problems become scripted gates, and an inspection now and then checks that those gates still help more than they slow.</p>
+
+  <p class="status"><strong>Status: approved 2026-12-04 (#343), landed in v150 (#359).</strong> The roster, the charter and the playbooks are in the kit: <a href="../../kit/roles/README.md"><code>kit/roles/README.md</code></a>, <a href="../../kit/CHARTER.md"><code>kit/CHARTER.md</code></a>, <a href="../../kit/docs/org-chart.html"><code>kit/docs/org-chart.html</code></a> and <a href="../../kit/playbooks/"><code>kit/playbooks/</code></a>. What the code does today, and what is next, is in <a href="../overview/factory.html#c6">the factory explainer</a>.</p>
 
   <h2>The company</h2>
   <p class="note">A small company. Labor is cheap, inspection costs more, and planning and decisions get the best model. Solid boxes exist today. Dashed boxes are seats we still have to fill.</p>
@@ -51,10 +55,10 @@
     <svg viewBox="0 0 1260 580" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="opmodel-org-title opmodel-org-desc">
       <title id="opmodel-org-title">The factory org chart</title>
       <desc id="opmodel-org-desc">Nikos owns the factory; the planner and the organizer report to him and a board of lenses is on call; under the organizer sit the build, inspection and operations managers, who lead light-tier builders, standard-tier inspectors, and the scripted gates.</desc>
-      <rect width="100%" height="100%" fill="#f5f5f5"/>
+      <rect width="100%" height="100%" fill="#0e1430"/>
 
       <!-- reporting lines first -->
-      <g fill="none" stroke="#4f5d75" stroke-width="1.2">
+      <g fill="none" stroke="#aab2d4" stroke-width="1.2">
         <line x1="630" y1="96" x2="630" y2="152"/>
         <path d="M630 124 H338 Q330 124 330 132 V152"/>
         <line x1="730" y1="188" x2="830" y2="188" stroke-dasharray="5,4"/>
@@ -65,87 +69,87 @@
         <line x1="630" y1="352" x2="630" y2="408"/>
         <line x1="870" y1="352" x2="870" y2="408"/>
       </g>
-      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#4f5d75">
-        <rect x="750" y="164" width="60" height="16" fill="#f5f5f5"/>
+      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#aab2d4">
+        <rect x="750" y="164" width="60" height="16" fill="#0e1430"/>
         <text x="780" y="175" text-anchor="middle">ON CALL</text>
       </g>
 
       <g font-family="Geist, sans-serif">
         <!-- Nikos (focal) -->
-        <rect x="530" y="24" width="200" height="72" rx="6" fill="#f5f5f5"/>
-        <rect x="530" y="24" width="200" height="72" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
-        <rect x="540" y="34" width="48" height="14" rx="2" fill="none" stroke="#bf4520" stroke-width="0.8"/>
-        <text x="564" y="44" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#bf4520">HUMAN</text>
-        <text x="540" y="70" font-size="13" font-weight="600" fill="#2d3142">Nikos · maintainer</text>
-        <text x="540" y="86" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">goal · last rung · releases</text>
+        <rect x="530" y="24" width="200" height="72" rx="6" fill="#0e1430"/>
+        <rect x="530" y="24" width="200" height="72" rx="6" fill="rgba(255,199,94,0.10)" stroke="#ffc75e" stroke-width="1.4"/>
+        <rect x="540" y="34" width="48" height="14" rx="2" fill="none" stroke="#ffc75e" stroke-width="0.8"/>
+        <text x="564" y="44" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#ffc75e">HUMAN</text>
+        <text x="540" y="70" font-size="13" font-weight="600" fill="#e8ebf8">Nikos · maintainer</text>
+        <text x="540" y="86" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">goal · last rung · releases</text>
 
         <!-- Planner -->
-        <rect x="230" y="152" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="240" y="162" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="264" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">DEEP</text>
-        <text x="240" y="198" font-size="13" font-weight="600" fill="#2d3142">Planner</text>
-        <text x="240" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">goal · design · epic + tickets</text>
+        <rect x="230" y="152" width="200" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="240" y="162" width="48" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="264" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">DEEP</text>
+        <text x="240" y="198" font-size="13" font-weight="600" fill="#e8ebf8">Planner</text>
+        <text x="240" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">goal · design · epic + tickets</text>
 
         <!-- Organizer (missing) -->
-        <rect x="530" y="152" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="540" y="162" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="564" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
-        <text x="540" y="198" font-size="13" font-weight="600" fill="#2d3142">Organizer</text>
-        <text x="540" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">order · waves · retro · gates</text>
+        <rect x="530" y="152" width="200" height="72" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="540" y="162" width="48" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="564" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">DEEP</text>
+        <text x="540" y="198" font-size="13" font-weight="600" fill="#e8ebf8">Organizer</text>
+        <text x="540" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">order · waves · retro · gates</text>
 
         <!-- Board -->
-        <rect x="830" y="152" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="840" y="162" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="864" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">DEEP</text>
-        <text x="840" y="198" font-size="13" font-weight="600" fill="#2d3142">Board</text>
-        <text x="840" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">lenses weigh trade-offs</text>
+        <rect x="830" y="152" width="200" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="840" y="162" width="48" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="864" y="172" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">DEEP</text>
+        <text x="840" y="198" font-size="13" font-weight="600" fill="#e8ebf8">Board</text>
+        <text x="840" y="214" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">lenses weigh trade-offs</text>
 
         <!-- Build manager (missing) -->
-        <rect x="290" y="280" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="300" y="290" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="324" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
-        <text x="300" y="326" font-size="13" font-weight="600" fill="#2d3142">Build manager</text>
-        <text x="300" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">assigns · unblocks · decides</text>
+        <rect x="290" y="280" width="200" height="72" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="300" y="290" width="48" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="324" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">DEEP</text>
+        <text x="300" y="326" font-size="13" font-weight="600" fill="#e8ebf8">Build manager</text>
+        <text x="300" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">assigns · unblocks · decides</text>
 
         <!-- Inspection manager (missing) -->
-        <rect x="530" y="280" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="540" y="290" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="564" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
-        <text x="540" y="326" font-size="13" font-weight="600" fill="#2d3142">Inspection manager</text>
-        <text x="540" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">review depth · verdicts</text>
+        <rect x="530" y="280" width="200" height="72" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="540" y="290" width="48" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="564" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">DEEP</text>
+        <text x="540" y="326" font-size="13" font-weight="600" fill="#e8ebf8">Inspection manager</text>
+        <text x="540" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">review depth · verdicts</text>
 
         <!-- Operations manager (missing) -->
-        <rect x="770" y="280" width="200" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="780" y="290" width="48" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="804" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">DEEP</text>
-        <text x="780" y="326" font-size="13" font-weight="600" fill="#2d3142">Operations manager</text>
-        <text x="780" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">infra · cost · tracker</text>
+        <rect x="770" y="280" width="200" height="72" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="780" y="290" width="48" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="804" y="300" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">DEEP</text>
+        <text x="780" y="326" font-size="13" font-weight="600" fill="#e8ebf8">Operations manager</text>
+        <text x="780" y="342" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">infra · cost · tracker</text>
 
         <!-- Builders (stack: many) -->
-        <rect x="306" y="424" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1" opacity="0.5"/>
-        <rect x="298" y="416" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1" opacity="0.75"/>
-        <rect x="290" y="408" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="300" y="418" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="324" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">LIGHT</text>
-        <text x="300" y="454" font-size="13" font-weight="600" fill="#2d3142">Builders × 3</text>
-        <text x="300" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">one task each · test first</text>
+        <rect x="306" y="424" width="200" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1" opacity="0.5"/>
+        <rect x="298" y="416" width="200" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1" opacity="0.75"/>
+        <rect x="290" y="408" width="200" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="300" y="418" width="48" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="324" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">LIGHT</text>
+        <text x="300" y="454" font-size="13" font-weight="600" fill="#e8ebf8">Builders × 3</text>
+        <text x="300" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">one task each · test first</text>
 
         <!-- Inspector -->
-        <rect x="530" y="408" width="200" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="540" y="418" width="60" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="570" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">STANDARD</text>
-        <text x="540" y="454" font-size="13" font-weight="600" fill="#2d3142">Inspector × 1</text>
-        <text x="540" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">fresh eyes · deep on trust</text>
+        <rect x="530" y="408" width="200" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="540" y="418" width="60" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="570" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">STANDARD</text>
+        <text x="540" y="454" font-size="13" font-weight="600" fill="#e8ebf8">Inspector × 1</text>
+        <text x="540" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">fresh eyes · deep on trust</text>
 
         <!-- Gates & tools -->
-        <rect x="770" y="408" width="200" height="72" rx="6" fill="#ececec" stroke="#2d3142" stroke-width="1"/>
-        <rect x="780" y="418" width="48" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="804" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">SCRIPT</text>
-        <text x="780" y="454" font-size="13" font-weight="600" fill="#2d3142">Gates &amp; tools</text>
-        <text x="780" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">G1–G6 · ratchet · track</text>
+        <rect x="770" y="408" width="200" height="72" rx="6" fill="#1b2450" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="780" y="418" width="48" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="804" y="428" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">SCRIPT</text>
+        <text x="780" y="454" font-size="13" font-weight="600" fill="#e8ebf8">Gates &amp; tools</text>
+        <text x="780" y="470" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">G1–G6 · ratchet · track</text>
       </g>
 
-      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#4f5d75">
+      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#aab2d4">
         <text x="1004" y="304">Pay for judgement, not typing:</text>
         <text x="1004" y="324">light builds, standard inspects,</text>
         <text x="1004" y="344">deep plans and decides.</text>
@@ -154,17 +158,17 @@
         <text x="1004" y="472">with up to three options.</text>
       </g>
 
-      <line x1="24" y1="520" x2="1236" y2="520" stroke="rgba(45,49,66,0.18)" stroke-width="1"/>
-      <g font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">
-        <rect x="24" y="540" width="28" height="16" rx="3" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+      <line x1="24" y1="520" x2="1236" y2="520" stroke="#2b3767" stroke-width="1"/>
+      <g font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">
+        <rect x="24" y="540" width="28" height="16" rx="3" fill="rgba(255,199,94,0.10)" stroke="#ffc75e" stroke-width="1.2"/>
         <text x="60" y="552">owner</text>
-        <rect x="128" y="540" width="28" height="16" rx="3" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="128" y="540" width="28" height="16" rx="3" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
         <text x="164" y="552">seat filled today</text>
-        <rect x="312" y="540" width="28" height="16" rx="3" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="312" y="540" width="28" height="16" rx="3" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
         <text x="348" y="552">seat to fill</text>
-        <line x1="460" y1="548" x2="492" y2="548" stroke="#4f5d75" stroke-width="1.2"/>
+        <line x1="460" y1="548" x2="492" y2="548" stroke="#aab2d4" stroke-width="1.2"/>
         <text x="500" y="552">reports to</text>
-        <line x1="600" y1="548" x2="632" y2="548" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+        <line x1="600" y1="548" x2="632" y2="548" stroke="#aab2d4" stroke-width="1.2" stroke-dasharray="5,4"/>
         <text x="640" y="552">on call, not a report line</text>
         <text x="860" y="552">tiers: DEEP Opus · STANDARD Sonnet · LIGHT Haiku · SCRIPT no AI</text>
       </g>
@@ -182,7 +186,7 @@
       <tr><td class="part">Build manager</td><td>deep, on a decision</td><td>Assigns tasks to builders, unblocks them, decides build problems against the goal.</td><td>Writes code.</td><td><span class="st missing">MISSING</span></td></tr>
       <tr><td class="part">Inspection manager</td><td>deep, on a decision</td><td>Sets review depth per task (deep on the trust layer), settles disputed verdicts.</td><td>Reviews its own station's output.</td><td><span class="st missing">MISSING</span></td></tr>
       <tr><td class="part">Operations manager</td><td>deep, on a decision</td><td>Infrastructure, boxes, cost caps, tracker hygiene. Decides infra faults instead of halting.</td><td>Relaxes a gate.</td><td><span class="st missing">MISSING</span></td></tr>
-      <tr><td class="part">Builders</td><td>light, more of them</td><td>One well-defined task each, test first, own gate run. A task that fails twice goes to a standard builder and is flagged as under-specified for the retro.</td><td>Commit, approve, or decide what the spec left open.</td><td><span class="st">EXISTS</span> (on standard)</td></tr>
+      <tr><td class="part">Builders</td><td>light, more of them</td><td>One well-defined task each, test first, own gate run. A task that fails twice goes to a standard builder and is flagged as under-specified for the retro.</td><td>Commit, approve, or decide what the spec left open.</td><td><span class="st">EXISTS</span> (on light, Haiku, in the shipped configs)</td></tr>
       <tr><td class="part">Inspectors</td><td>standard, deep on the trust layer</td><td>Review each finished task in a fresh context against the spec and the evidence.</td><td>Edit code.</td><td><span class="st">EXISTS</span></td></tr>
       <tr><td class="part">Gates &amp; tools</td><td>script</td><td>G1–G6, the ratchet, the tripwires, provenance, track.</td><td>Use AI.</td><td><span class="st">EXISTS</span></td></tr>
     </tbody>
@@ -196,14 +200,14 @@
       <title id="opmodel-line-title">The factory line, from goal to verified feature</title>
       <desc id="opmodel-line-desc">A goal agreed with the planner becomes a design, then an epic of linked tickets, ordered into waves by the organizer and built by stations with managers; each wave ends in a retro that feeds the next wave and a rulebook of gates, which a periodic inspection keeps lean.</desc>
       <defs>
-        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
-        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#aab2d4"/></marker>
+        <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ffc75e"/></marker>
       </defs>
-      <rect width="100%" height="100%" fill="#f5f5f5"/>
+      <rect width="100%" height="100%" fill="#0e1430"/>
 
       <!-- arrows first -->
-      <g fill="none" stroke="#4f5d75" stroke-width="1.2">
-        <line x1="184" y1="96" x2="230" y2="96" stroke="#bf4520" marker-end="url(#arrow-accent)"/>
+      <g fill="none" stroke="#aab2d4" stroke-width="1.2">
+        <line x1="184" y1="96" x2="230" y2="96" stroke="#ffc75e" marker-end="url(#arrow-accent)"/>
         <line x1="392" y1="96" x2="438" y2="96" marker-end="url(#arrow)"/>
         <line x1="600" y1="96" x2="646" y2="96" marker-end="url(#arrow)"/>
         <line x1="808" y1="96" x2="854" y2="96" marker-end="url(#arrow)"/>
@@ -221,86 +225,86 @@
       </g>
 
       <!-- arrow labels -->
-      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#4f5d75">
-        <rect x="1060" y="186" width="76" height="16" fill="#f5f5f5"/>
+      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#aab2d4">
+        <rect x="1060" y="186" width="76" height="16" fill="#0e1430"/>
         <text x="1132" y="197" text-anchor="end">EVERY WAVE</text>
-        <rect x="878" y="186" width="50" height="16" fill="#f5f5f5"/>
+        <rect x="878" y="186" width="50" height="16" fill="#0e1430"/>
         <text x="924" y="197" text-anchor="end">GUARDS</text>
-        <rect x="684" y="272" width="88" height="16" fill="#f5f5f5"/>
+        <rect x="684" y="272" width="88" height="16" fill="#0e1430"/>
         <text x="728" y="283" text-anchor="middle">RESTRUCTURE</text>
-        <rect x="944" y="14" width="80" height="16" fill="#f5f5f5"/>
+        <rect x="944" y="14" width="80" height="16" fill="#0e1430"/>
         <text x="984" y="25" text-anchor="middle">NEXT WAVE</text>
       </g>
 
       <!-- nodes -->
       <g font-family="Geist, sans-serif">
         <!-- 1 Brainstorm (focal: Nikos) -->
-        <rect x="24" y="60" width="160" height="72" rx="6" fill="#f5f5f5"/>
-        <rect x="24" y="60" width="160" height="72" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
-        <rect x="34" y="70" width="54" height="14" rx="2" fill="none" stroke="#bf4520" stroke-width="0.8"/>
-        <text x="61" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#bf4520">PARTIAL</text>
-        <text x="34" y="106" font-size="13" font-weight="600" fill="#2d3142">Brainstorm</text>
-        <text x="34" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">you + planner (Opus)</text>
+        <rect x="24" y="60" width="160" height="72" rx="6" fill="#0e1430"/>
+        <rect x="24" y="60" width="160" height="72" rx="6" fill="rgba(255,199,94,0.10)" stroke="#ffc75e" stroke-width="1.4"/>
+        <rect x="34" y="70" width="54" height="14" rx="2" fill="none" stroke="#ffc75e" stroke-width="0.8"/>
+        <text x="61" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#ffc75e">PARTIAL</text>
+        <text x="34" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Brainstorm</text>
+        <text x="34" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">you + planner (Opus)</text>
 
         <!-- 2 Design -->
-        <rect x="232" y="60" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="242" y="70" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="269" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">EXISTS</text>
-        <text x="242" y="106" font-size="13" font-weight="600" fill="#2d3142">Design</text>
-        <text x="242" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">goal · end state · tasks</text>
+        <rect x="232" y="60" width="160" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="242" y="70" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="269" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">EXISTS</text>
+        <text x="242" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Design</text>
+        <text x="242" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">goal · end state · tasks</text>
 
         <!-- 3 Epic + tickets -->
-        <rect x="440" y="60" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="450" y="70" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="477" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">PARTIAL</text>
-        <text x="450" y="106" font-size="13" font-weight="600" fill="#2d3142">Epic + tickets</text>
-        <text x="450" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">one story, breadcrumbs</text>
+        <rect x="440" y="60" width="160" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="450" y="70" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="477" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">PARTIAL</text>
+        <text x="450" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Epic + tickets</text>
+        <text x="450" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">one story, breadcrumbs</text>
 
         <!-- 4 Organizer (missing) -->
-        <rect x="648" y="60" width="160" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="658" y="70" width="54" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="685" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">MISSING</text>
-        <text x="658" y="106" font-size="13" font-weight="600" fill="#2d3142">Organizer</text>
-        <text x="658" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">order · waves · phases</text>
+        <rect x="648" y="60" width="160" height="72" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="658" y="70" width="54" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="685" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">MISSING</text>
+        <text x="658" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Organizer</text>
+        <text x="658" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">order · waves · phases</text>
 
         <!-- 5 Production line -->
-        <rect x="856" y="60" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="866" y="70" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="893" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">PARTIAL</text>
-        <text x="866" y="106" font-size="13" font-weight="600" fill="#2d3142">Production line</text>
-        <text x="866" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">stations + managers</text>
+        <rect x="856" y="60" width="160" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="866" y="70" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="893" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">PARTIAL</text>
+        <text x="866" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Production line</text>
+        <text x="866" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">stations + managers</text>
 
         <!-- 6 Done + verified -->
-        <rect x="1064" y="60" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="1074" y="70" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="1101" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">PARTIAL</text>
-        <text x="1074" y="106" font-size="13" font-weight="600" fill="#2d3142">Done + verified</text>
-        <text x="1074" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">tracked · audited</text>
+        <rect x="1064" y="60" width="160" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="1074" y="70" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="1101" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">PARTIAL</text>
+        <text x="1074" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Done + verified</text>
+        <text x="1074" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">tracked · audited</text>
 
         <!-- Inspection (missing) -->
-        <rect x="440" y="260" width="160" height="72" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="450" y="270" width="54" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="477" y="280" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">MISSING</text>
-        <text x="450" y="306" font-size="13" font-weight="600" fill="#2d3142">Gate inspection</text>
-        <text x="450" y="322" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">too rigid? restructure</text>
+        <rect x="440" y="260" width="160" height="72" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="450" y="270" width="54" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="477" y="280" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">MISSING</text>
+        <text x="450" y="306" font-size="13" font-weight="600" fill="#e8ebf8">Gate inspection</text>
+        <text x="450" y="322" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">too rigid? restructure</text>
 
         <!-- Rulebook -->
-        <rect x="856" y="260" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="866" y="270" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="893" y="280" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">PARTIAL</text>
-        <text x="866" y="306" font-size="13" font-weight="600" fill="#2d3142">Rulebook</text>
-        <text x="866" y="322" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">few, sharp, scripted</text>
+        <rect x="856" y="260" width="160" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="866" y="270" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="893" y="280" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">PARTIAL</text>
+        <text x="866" y="306" font-size="13" font-weight="600" fill="#e8ebf8">Rulebook</text>
+        <text x="866" y="322" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">few, sharp, scripted</text>
 
         <!-- Retro -->
-        <rect x="1064" y="260" width="160" height="72" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="1074" y="270" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="1101" y="280" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">PARTIAL</text>
-        <text x="1074" y="306" font-size="13" font-weight="600" fill="#2d3142">Retro</text>
-        <text x="1074" y="322" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">every wave, as a gate</text>
+        <rect x="1064" y="260" width="160" height="72" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="1074" y="270" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="1101" y="280" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">PARTIAL</text>
+        <text x="1074" y="306" font-size="13" font-weight="600" fill="#e8ebf8">Retro</text>
+        <text x="1074" y="322" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">every wave, as a gate</text>
       </g>
 
       <!-- callouts -->
-      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#4f5d75">
+      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#aab2d4">
         <text x="24" y="196">One tracker, one story: anyone who picks up</text>
         <text x="24" y="216">a ticket can follow the breadcrumbs.</text>
         <text x="24" y="292">The line never stops for one stuck item.</text>
@@ -308,17 +312,17 @@
       </g>
 
       <!-- legend strip -->
-      <line x1="24" y1="392" x2="1236" y2="392" stroke="rgba(45,49,66,0.18)" stroke-width="1"/>
-      <g font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">
-        <rect x="24" y="416" width="28" height="16" rx="3" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.2"/>
+      <line x1="24" y1="392" x2="1236" y2="392" stroke="#2b3767" stroke-width="1"/>
+      <g font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">
+        <rect x="24" y="416" width="28" height="16" rx="3" fill="rgba(255,199,94,0.10)" stroke="#ffc75e" stroke-width="1.2"/>
         <text x="60" y="428">where you work</text>
-        <rect x="184" y="416" width="28" height="16" rx="3" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="184" y="416" width="28" height="16" rx="3" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
         <text x="220" y="428">exists, fully or partly</text>
-        <rect x="392" y="416" width="28" height="16" rx="3" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="392" y="416" width="28" height="16" rx="3" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
         <text x="428" y="428">missing today</text>
-        <line x1="560" y1="424" x2="592" y2="424" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="560" y1="424" x2="592" y2="424" stroke="#aab2d4" stroke-width="1.2" marker-end="url(#arrow)"/>
         <text x="600" y="428">work flows</text>
-        <line x1="696" y1="424" x2="728" y2="424" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+        <line x1="696" y1="424" x2="728" y2="424" stroke="#aab2d4" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
         <text x="736" y="428">learning flows back</text>
       </g>
     </svg>
@@ -333,71 +337,71 @@
       <title id="opmodel-ladder-title">The escalation ladder</title>
       <desc id="opmodel-ladder-desc">A problem at any station goes first to that station's manager, then to a board of lenses for that station, and only without a clear call to Nikos with context and up to three options; every decision is written on the ticket and the line resumes.</desc>
       <defs>
-        <marker id="arrow2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
-        <marker id="arrow2-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+        <marker id="arrow2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#aab2d4"/></marker>
+        <marker id="arrow2-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#ffc75e"/></marker>
       </defs>
-      <rect width="100%" height="100%" fill="#f5f5f5"/>
+      <rect width="100%" height="100%" fill="#0e1430"/>
 
-      <g fill="none" stroke="#4f5d75" stroke-width="1.2">
+      <g fill="none" stroke="#aab2d4" stroke-width="1.2">
         <line x1="240" y1="100" x2="334" y2="100" marker-end="url(#arrow2)"/>
         <line x1="552" y1="100" x2="646" y2="100" marker-end="url(#arrow2)"/>
-        <line x1="864" y1="100" x2="958" y2="100" stroke="#bf4520" marker-end="url(#arrow2-accent)"/>
+        <line x1="864" y1="100" x2="958" y2="100" stroke="#ffc75e" marker-end="url(#arrow2-accent)"/>
         <line x1="444" y1="140" x2="444" y2="218" marker-end="url(#arrow2)"/>
         <line x1="756" y1="140" x2="756" y2="218" marker-end="url(#arrow2)"/>
         <line x1="1068" y1="140" x2="1068" y2="218" marker-end="url(#arrow2)"/>
         <path d="M336 248 H140 Q132 248 132 240 V142" stroke-dasharray="5,4" marker-end="url(#arrow2)"/>
       </g>
 
-      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#4f5d75">
-        <rect x="570" y="76" width="58" height="16" fill="#f5f5f5"/>
+      <g font-family="'Geist Mono', monospace" font-size="9" letter-spacing="0.08em" fill="#aab2d4">
+        <rect x="570" y="76" width="58" height="16" fill="#0e1430"/>
         <text x="599" y="87" text-anchor="middle">UNCLEAR</text>
-        <rect x="870" y="76" width="82" height="16" fill="#f5f5f5"/>
-        <text x="911" y="87" text-anchor="middle" fill="#bf4520">NO CONSENSUS</text>
-        <rect x="200" y="224" width="64" height="16" fill="#f5f5f5"/>
+        <rect x="870" y="76" width="82" height="16" fill="#0e1430"/>
+        <text x="911" y="87" text-anchor="middle" fill="#ffc75e">NO CONSENSUS</text>
+        <rect x="200" y="224" width="64" height="16" fill="#0e1430"/>
         <text x="232" y="235" text-anchor="middle">RESUMES</text>
       </g>
 
       <g font-family="Geist, sans-serif">
         <!-- A snag -->
-        <rect x="24" y="60" width="216" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="34" y="70" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="61" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">INPUT</text>
-        <text x="34" y="106" font-size="13" font-weight="600" fill="#2d3142">A station hits a snag</text>
-        <text x="34" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">plan · build · review · gates</text>
+        <rect x="24" y="60" width="216" height="80" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="34" y="70" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="61" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">INPUT</text>
+        <text x="34" y="106" font-size="13" font-weight="600" fill="#e8ebf8">A station hits a snag</text>
+        <text x="34" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">plan · build · review · gates</text>
 
         <!-- B manager (missing) -->
-        <rect x="336" y="60" width="216" height="80" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,4"/>
-        <rect x="346" y="70" width="54" height="14" rx="2" fill="none" stroke="#4f5d75" stroke-width="0.8" stroke-dasharray="3,2"/>
-        <text x="373" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#4f5d75">MISSING</text>
-        <text x="346" y="106" font-size="13" font-weight="600" fill="#2d3142">Station manager</text>
-        <text x="346" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">decides against the goal</text>
+        <rect x="336" y="60" width="216" height="80" rx="6" fill="#0e1430" stroke="#aab2d4" stroke-width="1" stroke-dasharray="5,4"/>
+        <rect x="346" y="70" width="54" height="14" rx="2" fill="none" stroke="#aab2d4" stroke-width="0.8" stroke-dasharray="3,2"/>
+        <text x="373" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#aab2d4">MISSING</text>
+        <text x="346" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Station manager</text>
+        <text x="346" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">decides against the goal</text>
 
         <!-- C board -->
-        <rect x="648" y="60" width="216" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <rect x="658" y="70" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="685" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">PARTIAL</text>
-        <text x="658" y="106" font-size="13" font-weight="600" fill="#2d3142">Station board</text>
-        <text x="658" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">lenses weigh trade-offs</text>
-        <text x="658" y="134" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">(today: retros only)</text>
+        <rect x="648" y="60" width="216" height="80" rx="6" fill="#141b3c" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="658" y="70" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="685" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">PARTIAL</text>
+        <text x="658" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Station board</text>
+        <text x="658" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">lenses weigh trade-offs</text>
+        <text x="658" y="134" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">(today: retros only)</text>
 
         <!-- D Nikos (focal) -->
-        <rect x="960" y="60" width="216" height="80" rx="6" fill="#f5f5f5"/>
-        <rect x="960" y="60" width="216" height="80" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.4"/>
-        <rect x="970" y="70" width="54" height="14" rx="2" fill="none" stroke="#bf4520" stroke-width="0.8"/>
-        <text x="997" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#bf4520">EXISTS</text>
-        <text x="970" y="106" font-size="13" font-weight="600" fill="#2d3142">Nikos</text>
-        <text x="970" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">context · what was weighed</text>
-        <text x="970" y="134" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">up to 3 options</text>
+        <rect x="960" y="60" width="216" height="80" rx="6" fill="#0e1430"/>
+        <rect x="960" y="60" width="216" height="80" rx="6" fill="rgba(255,199,94,0.10)" stroke="#ffc75e" stroke-width="1.4"/>
+        <rect x="970" y="70" width="54" height="14" rx="2" fill="none" stroke="#ffc75e" stroke-width="0.8"/>
+        <text x="997" y="80" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#ffc75e">EXISTS</text>
+        <text x="970" y="106" font-size="13" font-weight="600" fill="#e8ebf8">Nikos</text>
+        <text x="970" y="122" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">context · what was weighed</text>
+        <text x="970" y="134" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">up to 3 options</text>
 
         <!-- E store -->
-        <rect x="336" y="220" width="840" height="56" rx="6" fill="#ececec" stroke="#2d3142" stroke-width="1"/>
-        <rect x="346" y="230" width="54" height="14" rx="2" fill="none" stroke="#2d3142" stroke-width="0.8"/>
-        <text x="373" y="240" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#2d3142">STORE</text>
-        <text x="412" y="242" font-size="13" font-weight="600" fill="#2d3142">The decision, on the ticket</text>
-        <text x="346" y="264" font-family="'Geist Mono', monospace" font-size="9.5" fill="#4f5d75">who decided · why · what was weighed · audited</text>
+        <rect x="336" y="220" width="840" height="56" rx="6" fill="#1b2450" stroke="#e8ebf8" stroke-width="1"/>
+        <rect x="346" y="230" width="54" height="14" rx="2" fill="none" stroke="#e8ebf8" stroke-width="0.8"/>
+        <text x="373" y="240" text-anchor="middle" font-family="'Geist Mono', monospace" font-size="8" letter-spacing="0.06em" fill="#e8ebf8">STORE</text>
+        <text x="412" y="242" font-size="13" font-weight="600" fill="#e8ebf8">The decision, on the ticket</text>
+        <text x="346" y="264" font-family="'Geist Mono', monospace" font-size="9.5" fill="#aab2d4">who decided · why · what was weighed · audited</text>
       </g>
 
-      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#4f5d75">
+      <g font-family="'Instrument Serif', serif" font-style="italic" font-size="16" fill="#aab2d4">
         <text x="336" y="316">Today every snag jumps straight to the right-hand box,</text>
         <text x="336" y="336">and the whole run halts until you answer.</text>
       </g>
@@ -405,6 +409,7 @@
   </div>
 
   <h2>Where we are against this picture</h2>
+  <p class="note">The gap analysis as it stood when the design was approved on 2026-12-04, before v150 wrote the roles, the charter and the playbooks into the kit. The current state is in <a href="../overview/factory.html#c6">chapter 6 of the explainer</a>.</p>
   <div class="table-wrap">
   <table>
     <thead><tr><th>Part</th><th>Today</th><th>Gap</th><th>Issues</th></tr></thead>
