@@ -187,11 +187,11 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    the box fetches the account's managed settings from `api.anthropic.com`, and where they disable bypass the CLI runs
    `default` instead (run 1: #307), so the config would claim a mode that never runs. Each dispatch's `init` event reports its
    mode, which the journal's `tools` event keeps as `permissionMode`; a `warning` event follows when it differs from the cmd's.
-   `sh tests/live/box/permissions.sh` shows what each mode does on an ASCII and a non-ASCII `Edit`. If `acceptEdits` still
-   refuses the non-ASCII edit, the builder's `Bash` route stays the workaround.
-   Probe of 2026-12-03 (`specter-box:0.2`, #313): the CLI reported the mode asked for in every case (`default`,
-   `acceptEdits`), and both modes edited the ASCII and the non-ASCII file with no `permission_denials`. Run 1's
-   non-ASCII refusal (#307) did not reproduce.
+   `sh tests/live/box/permissions.sh` replays run 2's refusal: an `Edit` of a `.sh`, a `.py` and a `.md`, in a git worktree
+   and in a plain dir, and once with `Edit` left out of `--allowedTools`. Probe of 2026-12-04 (`specter-box:0.2`, #307):
+   exit (ii). `acceptEdits` refused every `.sh` `Edit`, in either dir and with or without `Edit` allowed; every `.py` and
+   `.md` edit went through. The cause is a managed rule or a CLI check, which the account admin owns; the workaround is the
+   Bash fallback on a refusal that v160 task 3 adds to the prompts. The 2026-12-03 probe (#313) found no refusal on non-ASCII text.
    A host-mode config with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` anywhere in a runner arg
    (`--allowedTools=Bash`, `Read,Bash` too) is refused.
 6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the orchestrator is gone. On a timeout,

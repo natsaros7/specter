@@ -21,7 +21,7 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - [ ] 1 Halt as `decision` on a writer's or the pass list's `## Decision needed` section, quote it in the brief, and
   mask flagged lines of quoted sections instead of withholding them; test first in G6 o11 (#395, #399). Trust; deep
   adversarial review; the session merges into the story branch — [REQ-V160-01] [REQ-V160-02] [REQ-V160-10]
-- [ ] 2 Revise the box permission probe to reproduce run 2's `.sh` refusals, run it, record the exit on #307 and step 5;
+- [x] 2 Revise the box permission probe to reproduce run 2's `.sh` refusals, run it, record the exit on #307 and step 5;
   no gate case (live probe), G1 (#307). Trust tier; deep review; the session merges into the story branch — [REQ-V160-03] [REQ-V160-10]
 - [ ] 3 Tell writers to fall back to Bash in place on an `Edit` refusal and to keep file modes; make an unasked mode
   change an Inspector blocker; test first in G6 o4 and o5 (#307, #395). Trust; deep adversarial review; the session
