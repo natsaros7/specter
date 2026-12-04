@@ -18,7 +18,7 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
 
-- [ ] 1 Halt as `decision` on a writer's or the pass list's `## Decision needed` section, quote it in the brief, and
+- [x] 1 Halt as `decision` on a writer's or the pass list's `## Decision needed` section, quote it in the brief, and
   mask flagged lines of quoted sections instead of withholding them; test first in G6 o11 (#395, #399). Trust; deep
   adversarial review; the session merges into the story branch — [REQ-V160-01] [REQ-V160-02] [REQ-V160-10]
 - [x] 2 Revise the box permission probe to reproduce run 2's `.sh` refusals, run it, record the exit on #307 and step 5;
