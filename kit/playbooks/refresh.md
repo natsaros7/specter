@@ -1,5 +1,7 @@
 # Playbook: refresh (re-ground the specs)
 
+Owner: Planner
+
 Run this periodically (each release, or when the specs feel stale) or after a large merge. **Run on:** the strongest model.
 
 1. Read `.specs/steering/project-profile.md`. Note the commit the specs were last grounded on.

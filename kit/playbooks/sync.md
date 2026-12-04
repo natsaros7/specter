@@ -1,5 +1,9 @@
 # Playbook: sync specs with code
 
+Owner: Organizer
+
+Until the code for that seat lands, the session acting in it follows this playbook.
+
 The spec ships **in the same commit** as the code, or the change isn't done. The `pre-commit` hook
 (`spec_sync_check.py`) reminds you, or blocks, depending on `spec_sync` in `.specs/spec-kit.json`.
 
@@ -40,3 +44,7 @@ fixed later and caught by a human. Write them as the last lines of the commit me
 A revert needs no trailer: `git revert` writes `This reverts commit <sha>.`, which counts as reverted: the sha may be the merge commit or any commit it merged.
 
 Evidence counts first-parent commits, so it assumes squash or merge commits. A rebase merge or fast-forward puts each PR commit on the chain: Min merged is reached faster, and one revert is diluted over the PR's commits.
+
+A story has one integration branch, and its final PR merges with a merge commit: the default branch's first-parent chain holds
+one commit per story. The `Human-Findings` trailer goes on that merge, at the Maintainer's check. Task merges on the integration
+branch never reach that chain, so the evidence counts per story (no tool change needed).

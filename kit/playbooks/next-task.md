@@ -1,6 +1,11 @@
 # Playbook: next task
 
-Execute a feature one task at a time. **Run on:** a mid-tier model is enough when the spec is clear.
+Owner: Build manager
+
+Until the code for that seat lands, the session acting in it follows this playbook.
+
+Execute a feature one task at a time. **Run on:** the light tier (a small model is enough when the task is well defined);
+a trust-layer task runs on deep from round 1.
 
 0. "Pick up and continue", "resume" or "continue" means this playbook: read the `▶ Resume here` block, and the pinned
    plan issue when the project has a tracker, then run the next task below.
@@ -13,8 +18,10 @@ Execute a feature one task at a time. **Run on:** a mid-tier model is enough whe
 4. Run the gate from `.specs/steering/spec-rules.md` (Definition of Done): the narrowest command that covers the change
    now, and the full gate before a push.
    - On failure, fix it and run once more with the full error output in front of you.
-   - A second failure means stop: report the spec, the diff and both error outputs (see `.specs/kit/docs/review-loop.md`
-     — it escalates to a stronger model). Two fix rounds per task, then stop and hand both outputs to the human.
+   - A second failure goes to the deep fix round (planner-fix) with the spec, the diff and both error outputs (see
+     `.specs/kit/docs/review-loop.md`). If that fails too, the task goes to the Build manager, who decides or convenes the Board.
+5a. Open the task PR from `<prefix>/<story>/task-<n>` into `<prefix>/<story>/integration`. It merges at the bar through the
+   merge-at-bar script (gates and a clean review at the head, provenance PASS, `--match-head-commit`), never an agent checking by hand.
 5. Review the diff yourself: does it do only what the task says, and does every changed behaviour trace to a REQ?
 6. Tick `- [x]` only when code and tests are in and the gate is green. Update `▶ Resume here`.
 7. If the task changed an interface, config, schema or dependency, do the matching part of `sync.md` now, in the

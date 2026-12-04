@@ -12,13 +12,13 @@ explaining much. The same day he added: "of course also add prompt injection sca
 
 Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
 
-- `kit/playbooks/next-task.md:5-6`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
+- `kit/playbooks/next-task.md:10-11`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
   project has a tracker". No kit file says how to keep that issue, what goes in it, or that decisions are logged there.
   `grep -rn "Log every decision" kit/` finds nothing. The rule exists only in #76's own body ("How to work").
 - `kit/templates/feature/tasks.md:3`: the Resume block template names "the pinned plan issue (if the project has a
   tracker)", nothing more.
-- `kit/playbooks/parallel.md:17`: workers claim their issue with a comment. That is the only tracker write the kit asks
-  for. The file is a trust-layer file (`kit/playbooks/parallel.md:50`).
+- `kit/playbooks/parallel.md:21`: workers claim their issue with a comment. That is the only tracker write the kit asks
+  for. The file is a trust-layer file (`kit/playbooks/parallel.md:56`).
 - `AGENTS.md` (lines 7-9 at `85b9b4c`): in specter, "continue" reads the pinned plan issue (#76), whose body is "the current state and
   order", and the Working rules in `docs/retro/ledger.md`. #76's body is rewritten each session, but nothing checks that it is current. On 2026-11-29 its "In flight" table still listed #98
   as merged, so a stale row is already possible.
@@ -30,10 +30,10 @@ Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
 - `.specs/features/v090-orchestrator/requirements.md:154-155`: specter's own development is out of scope for the
   orchestrator ("every such task escalates by design"). `.specs/features/v090-orchestrator/design.md:292`: R3 is "a real
   repository". #76 orders R3 as "a personal project, then work repos". The maintainer now wants specter first.
-- `kit/playbooks/sync.md:24` and `.specs/steering/lessons.md:3`: a lesson seen twice becomes a check, by hand. Review
+- `kit/playbooks/sync.md:28` and `.specs/steering/lessons.md:3`: a lesson seen twice becomes a check, by hand. Review
   findings that repeat across PRs feed nothing. That is the Learn step of #99.
 - Untrusted text. The kit has no injection scanner: `grep -rni inject kit/` finds only "env-injected settings" in
-  `kit/playbooks/setup.md:42`. The only scanner is the example's tripwire for build output,
+  `kit/playbooks/setup.md:44`. The only scanner is the example's tripwire for build output,
   `examples/acme-shop/scripts/scan-agent-text.sh:16` (phrases) and `examples/acme-shop/scripts/scan-agent-text.sh:34`
   (ESC and C1 CSI). It was written after jqwik hid agent-directed text in its build output
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML

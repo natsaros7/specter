@@ -1,6 +1,9 @@
 # Playbook: new feature spec
 
 Write the spec **before** code, for any change over the threshold in `.specs/steering/spec-rules.md` §1.
+Owner: Planner
+
+The step before this one is [`goal.md`](goal.md).
 **Run on:** the strongest model (planning). **Gate:** `spec_lint.py <feature>` exits 0, **and** the user approves.
 
 ## 1. Name and frame
@@ -56,6 +59,17 @@ Copy the template. Keep the sections in this order:
   on the *unchanged* code, in their own commit or PR. The refactor must pass them unchanged.
 - For long work, keep a `## ▶ Resume here` block at the top: goal, where the code is (branch, PR), what's done,
   open decisions, and the exact gate commands.
+
+## 4b. Epic (or feature) issue, task issues, integration branch
+
+After the spec is approved:
+
+- Create the epic (or feature) issue: goal, end state, a link to `design.md`, and a waves table (wave, tasks, depends on).
+- Create each task as an issue, a sub-issue of the epic where the tracker supports it, and always also a text link
+  in its body: `Part of #N · wave W · depends on #M`.
+- Create the story's integration branch `<prefix>/<story>/integration`. Each task is a PR from `<prefix>/<story>/task-<n>`
+  into it (a sibling of the task branches: git refuses a branch that is also a directory prefix).
+  The Maintainer reviews one final story PR, see [`final-pr.md`](final-pr.md).
 
 ## 5. Optional: AGENT_PROMPT.md
 

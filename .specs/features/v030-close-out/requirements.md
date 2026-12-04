@@ -7,7 +7,7 @@ Tracker: none. Branch `feat/0.3.0`. Size M.
 
 Verified on `main` 2026-10-28 (`96b4cd8`):
 
-- Closing a feature is a rule but not a step anyone checks. `kit/playbooks/sync.md:17` says to tick `tasks.md` and record
+- Closing a feature is a rule but not a step anyone checks. `kit/playbooks/sync.md:21` says to tick `tasks.md` and record
   the merge, and `kit/templates/steering/spec-rules.md:48` repeats it in the Definition of Done. Nothing verifies either.
 - There is no status field. `kit/templates/feature/requirements.md:3` has an optional "Blocked on" note only, so
   `kit/scripts/spec_report.py` (line 49 at `95376d9`) has to guess Done/Blocked from prose and checkboxes.
