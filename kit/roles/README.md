@@ -1,21 +1,96 @@
-# Roles: planner, generator, reviewer
+# Roles: the factory's company
 
-Three role briefs that any agent can take on. They split the work so that **the one who writes the code is never the one
-who approves it**, and so that the strongest (most expensive) model is used only where judgement matters.
+The factory runs like a small company. This file is the one source of truth for role names: the roster, the aliases
+for retired names, and who decides what. Each role has a card in this folder, and **the card is the brief**: a
+dispatcher hands an agent its card plus the task, not a paraphrase. Why we work this way: [`../CHARTER.md`](../CHARTER.md).
+The picture: [`../docs/org-chart.html`](../docs/org-chart.html).
 
-| Role | Model tier | Does | Never does |
-|---|---|---|---|
-| [planner](planner.md) | deep (your strongest model, high effort) | Setup/refresh, feature specs, architecture, root-cause diagnosis, security review, escalations | — |
-| [generator](generator.md) | standard (mid-tier model) | Implements **one** task, writes tests, runs the gate, reports the exit code | Commit; decide what the spec left open |
-| [reviewer](reviewer.md) | standard; deep for security paths | Reviews the frozen diff in a **fresh context** against the spec | Edit code |
+Two ideas hold it together. **The one who writes the code is never the one who approves it.** And **pay for judgement,
+not typing**: light builds, standard inspects, deep plans and decides, and scripts decide pass or fail.
+
+## Roster
+
+| Role | Card | Tier | Also runs on | Reports to | Owns | Never | Seat today |
+|---|---|---|---|---|---|---|---|
+| Maintainer | [maintainer.md](maintainer.md) | human | - | - | goal, last rung, final merge, reserved list | called for what others settle | filled |
+| Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | by hand |
+| Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | empty |
+| Board | [board.md](board.md) | deep | - | any manager or the Organizer | a trade-off: one call, or 3 options | meets with no written question | retros only |
+| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | empty |
+| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, verdicts, the bar | reviews its own work | empty |
+| Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | empty |
+| Builder | [builder.md](builder.md) | light | deep | Build manager | one task, test first, gate run, Evidence (1) | approves; commits off branch | filled (1) |
+| Inspector | [inspector.md](inspector.md) | standard | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
+| Gates & tools | [gates-and-tools.md](gates-and-tools.md) | script | - | Operations manager | gates, ratchet, tripwires, provenance | uses AI | filled |
+
+1. A Builder runs on light when its task passes the "well-defined" check: Touches, acceptance criteria and a gate
+   command are all present. Trust-layer tasks build on deep from round 1: containment and trust-layer fixes are where
+   a cheap first attempt costs most. The seat is filled, but the shipped configs still run it on standard until they
+   move to light. A Builder also never decides what the spec left open.
+
+Managers are deep but are called only at a decision point, never on every step. A feature team is at most 3 builders
+and 1 inspector under the station managers. "Seat today: empty" means the code for that seat has not landed; until it
+does, the session acting in that seat follows its card and logs every step-in. The full Owns and Never of each role
+are in its card.
+
+## Aliases
+
+These retired names are accepted for one release, then removed. The patterns target identifiers, so ordinary words like
+"a fresh reviewer" stay legal.
+
+| Old name | New name | Pattern |
+|---|---|---|
+| generator | Builder | `[`]generator[`]` |
+| reviewer | Inspector | `[`]reviewer[`]` |
+| Architect | Planner | `\bArchitect\b` |
+| Foreman | Gates & tools | `\bForeman\b` |
+| controller | Organizer | `\bcontroller\b` |
+
+Retired: Foreman also named the operations lens of a retro, which is now the Operations manager's view. A session that
+filled an empty seat was once called the controller (retired); now it is "the session acting in an empty seat".
+
+## Decision rights
+
+A two-way door is a reversible choice; a one-way door is not. The cards link here rather than copy this table.
+
+| Decision | Who decides | Escalates to |
+|---|---|---|
+| Inside the approved design and reversible (a two-way door) | the station manager | - |
+| Changes the design, goes over the story budget, or touches the trust layer | the Board | the Maintainer, if the Board is split |
+| Changes the goal or end state; on the reserved list; the Board is split | the Maintainer | - |
+| An unplanned trust-layer change (a tripwire) or a `guarded-task` | never a manager or the Board: a hard stop (note 2) | the Maintainer, at once |
+| A planned trust-layer change (the approved design names it) | the Board records it; built and inspected as note 3 says | the Maintainer, at the final PR |
+| A task PR into the integration branch | the merge-at-bar script, at the bar (note 4) | the Board |
+| The final story PR into the default branch | the Maintainer | - |
+| Tightening a gate | the Board, via the retro or the gate inspection | - |
+| Loosening or retiring a gate | the Board proposes; it lands only in a story PR the Maintainer merges | the Maintainer |
+
+1. **Written down.** Every decision goes on the ticket: who decided, the question, the options weighed, the call and
+   why. An escalation that reaches the Maintainer carries the context, what was considered, and up to 3 proposals with
+   a recommendation.
+2. **Tripwire.** A guarded path changed that no task planned. The hard stop is for that task only; the rest of the line
+   keeps running. No manager and no Board meeting can release it.
+3. **Planned trust-layer change.** Built by hand on deep, never by the factory. Inspected deep and adversarially.
+   Recorded by the Board, merged into the integration branch at the bar, and named first under the final PR's
+   "Where to look". No trust-layer change reaches the default branch without the Maintainer's merge.
+4. **The bar.** Gates green at the head, a clean review at the head, an Evidence block, and provenance. A script merges,
+   never an agent. The Inspection manager settles a disputed verdict.
+5. **The reserved list.** Releases, tags, settings, the agent instruction files (`AGENTS.md`), and changes to rules and
+   gates.
+
+**The ladder.** A station that hits a problem stops its own item (the andon cord) and calls its manager. The manager
+decides or convenes the Board. The Board returns one call or, only when split, takes up to 3 options to the Maintainer.
 
 ## How to use them with any agent
 
 | Your tool | How |
 |---|---|
-| Any agent, no extra features | Start a **new session** and say: *"Act as `.specs/kit/roles/reviewer.md`. The diff is in `<patch>` and the feature is `<feature>`."* A new session is a fresh context. |
-| Model per session or profile (e.g. Codex profiles, Gemini `--model`, Cursor's model picker) | Map deep / standard to two profiles; pick the profile by role |
-| Sub-agents (e.g. Claude Code) | The installer wires these roles in as native sub-agents automatically (`.claude/agents/`) |
+| Any agent, no extra features | Start a **new session**: *"Act as `.specs/kit/roles/inspector.md`. The diff is `<patch>`, the feature `<feature>`."* |
+| Model per session or profile (Codex profiles, Gemini `--model`, Cursor's picker) | Map deep / standard / light to three profiles; pick by the card's Tier |
+| Sub-agents (e.g. Claude Code) | The installer wires planner, builder and inspector in as sub-agents (`.claude/agents/`) |
 
-The loop that ties them together: [`../docs/review-loop.md`](../docs/review-loop.md). Which tier runs which step:
-[`../docs/model-routing.md`](../docs/model-routing.md).
+A new session is a fresh context. Until the installer update lands, it installs the builder and inspector sub-agents
+under their retired names.
+
+The loop that ties Builder, Inspector and Planner together: [`../docs/review-loop.md`](../docs/review-loop.md). Which
+tier runs which step: [`../docs/model-routing.md`](../docs/model-routing.md).
