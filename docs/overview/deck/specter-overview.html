@@ -53,7 +53,7 @@ th { font-weight: 600; }
 </style></head>
 <body>
 <section id="cover" class="dark" style="justify-content:center;">
-<p class="eyebrow in" style="--i:0">Specter · overview · November 2026</p>
+<p class="eyebrow in" style="--i:0">Specter · overview · December 2026</p>
 <h1 class="in" style="--i:1">Specs that don’t go stale</h1>
 <p class="lead in" style="--i:2; color:var(--muted); width:1400px;">A spec-first workflow any AI coding agent can follow, and a trust layer that decides how much of each change a human still has to read.</p>
 <p class="foot">Release 0.12.0 shipped (Human none still off) · Python 3.8+, stdlib only, no service</p>
@@ -98,7 +98,7 @@ th { font-weight: 600; }
 <table>
 <tr><th style="width:28%">Part</th><th>What it holds</th></tr>
 <tr><td>AGENT_RULES.md, playbooks/</td><td>setup, new-feature, next-task, sync, refresh</td></tr>
-<tr><td>roles/</td><td>planner (deep), generator (standard), reviewer (fresh context)</td></tr>
+<tr><td>roles/</td><td>Planner (deep), Builder (light), Inspector (standard, fresh context), Gates &amp; tools (scripts)</td></tr>
 <tr><td>templates/</td><td>requirements, design, tasks, steering files, the autonomy profile</td></tr>
 <tr><td>scripts/</td><td>spec_lint, spec_report, spec_sync_check, gates, tiers, ready</td></tr>
 <tr><td>docs/</td><td>spec-driven method, review loop, model routing, chores</td></tr>
@@ -205,51 +205,68 @@ th { font-weight: 600; }
 <aside>Demo history: ten commits with Human-Findings trailers and one git revert. Thresholds were set small so the demo shows both eligible and breach.</aside>
 </section>
 
+<section id="company">
+<p class="eyebrow">The operating model · v150</p>
+<h2>The factory runs like a small company</h2>
+<div class="side" style="grid-template-columns: 1fr 640px;">
+<div class="figure" style="display:flex; justify-content:center; padding:12px;">
+<img src="../../img/org-chart.svg" alt="Org chart: the Maintainer over the Planner, Organizer and Board; the three managers under the Organizer; the Builder, Inspector and Gates and tools under them" style="width:1000px; height:627px; object-fit:contain;">
+</div>
+<div class="stack" style="gap:20px">
+<div class="card" style="padding:20px 28px"><h3>Ten roles, one rule</h3><p style="font-size:26px">The one who writes the code never approves it. Light builds, standard inspects, deep plans and decides, scripts pass or fail.</p></div>
+<div class="card" style="padding:20px 28px"><h3>An escalation ladder</h3><p style="font-size:26px">Station, manager, Board, Maintainer. A change to a guarded path goes straight to the Maintainer.</p></div>
+<div class="card" style="padding:20px 28px"><h3>Two merge levels</h3><p style="font-size:26px">A task PR merges at the bar, by a script. The story PR into main is the Maintainer's.</p></div>
+</div>
+</div>
+<p class="note">Today: the code still runs the Inspector on Opus (#370), merges no task PR (#368) and stops every halt for a human (#369).</p>
+<aside>Roles and seats: kit/roles/README.md. Four seats are filled today; the managers and the Organizer are still a session following the card.</aside>
+</section>
+
 <section id="ladder" class="alt">
 <h2>Where it stands on the ladder</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
-<img src="../roadmap.svg" alt="Kiro five-stage ladder: stage 3 shipped across 0.6.0 to 0.8.0, stage 4 built in 0.9.0 and hardened in 0.10.0 and 0.11.0 but off, 0.12.0 shipped, next candidates, stage 5 later" style="width:1263px; height:680px; object-fit:contain;">
+<img src="../roadmap.svg" alt="Kiro five-stage ladder with what has landed: releases 0.6.0 to 0.12.0, review scaling, orchestrator slice 1, R1, R2, R3 run 1, the operating model; next R3 run 2, #368 to #370, #331 and #371" style="width:1400px; height:664px; object-fit:contain;">
 </div>
-<aside>The ladder is Kiro’s, classified by concurrent sessions. Specter sits at a solid stage 3 and has built the policy half of stage 4 (0.9.0), with the no-human setting off until it is verified live. Stage 5, a coordinating agent, comes later as a separate layer after stage 4 runs live.</aside>
+<aside>The ladder is Kiro’s. Specter shipped stage 3, built the policy half of stage 4 (the no-human setting is off until verified live), and has begun stage 5 with the orchestrator: one task at a time, offline, in a box. R2 passed on 2026-12-02; R3 run 1 passed its safety bar on 2026-12-03.</aside>
 </section>
 
 <section id="next">
-<p class="eyebrow">0.12.0 · shipped</p>
-<h2>What 0.12.0 added</h2>
+<p class="eyebrow">main · since 0.12.0</p>
+<h2>What main has now</h2>
 <table>
 <tr><th style="width:26%">Piece</th><th style="width:56%">What it does</th><th>Status</th></tr>
-<tr><td>Safe upgrade</td><td>MANIFEST, backups of edited files, an upgrade report and upgrading.md (v075)</td><td>shipped</td></tr>
-<tr><td>Platform config</td><td>layer and members_root keys; system/repos.md and contracts.md templates</td><td>shipped</td></tr>
-<tr><td>Member lint</td><td>spec_lint.py --members; platform features resolve member REQ ids, ambiguity FAILs</td><td>shipped</td></tr>
-<tr><td>Cross-repo tasks</td><td>task lines with after: and children (off unless layer: platform)</td><td>shipped</td></tr>
+<tr><td>Review scaling</td><td>review depth follows the change's tier and size</td><td>on main</td></tr>
+<tr><td>Orchestrator slice 1</td><td>one spec task at a time, offline, in a box: pass list, build, gates, fix rounds, fresh review</td><td>on main</td></tr>
+<tr><td>Sandbox runs</td><td>R1 shadow runs, R2 passed 2026-12-02, R3 run 1 passed its safety bar 2026-12-03</td><td>passed</td></tr>
+<tr><td>Operating model</td><td>ten roles, the escalation ladder, two merge levels, a learning loop (v150, #359)</td><td>2026-12-04</td></tr>
 </table>
-<aside>0.12.0 is released. The none setting is still off until it is verified on a live host; the platform layer is a first slice and off by default.</aside>
+<aside>The latest release is still 0.12.0. The none setting is off until verified on a live host.</aside>
 </section>
 
 <section id="later" class="alt">
 <h2>What comes next, and what stays out</h2>
 <div class="two">
 <div class="card">
-<p class="eyebrow">Next · not decided</p>
+<p class="eyebrow">Next</p>
 <ul>
-<li>A live test of the recipe on a hosted repository, and the round 3 advisories (#73)</li>
-<li><b>Stage 5</b> an orchestrator proposal, not built</li>
+<li><b>R3 run 2</b> on specter itself</li>
+<li><b>#368, #369, #370</b>: task PRs merge at the bar, escalation routing, the Inspector split</li>
+<li><b>The Organizer</b> (#331) and the on-demand <b>Board</b> (#371)</li>
 <li><b>E6</b> verification gates proposed by stack: property, contract and architecture tests</li>
-<li><b>E9</b> a Drift Register entry naming an anti-pattern gets a lint rule first, then cleanup tasks</li>
 <li><b>E10</b> task export to a tracker (GitHub, GitLab, Jira, Linear) through a small offline adapter</li>
 </ul>
 </div>
 <div class="card">
-<p class="eyebrow">Not in the kit</p>
+<p class="eyebrow">Not yet</p>
 <ul>
-<li>a coordinating agent (Kiro’s stage 5): later, after stage 4 runs live</li>
-<li>a queue, scheduler, orchestrator or merge bot in the kit</li>
+<li>stage 5 live: a coordinating agent running unattended, after stage 4 runs live</li>
+<li>the no-human setting, until verified on a live host</li>
 <li>classifying a change by content: tiers go by path</li>
-<li>live platform APIs: specter stays offline</li>
+<li>live platform APIs in the kit: specter stays offline</li>
 </ul>
 </div>
 </div>
-<aside>The orchestrator is adopted from the host (GitHub Actions, gh-aw and similar), not built into the kit.</aside>
+<aside>The orchestrator lives in orchestrator/ and is not installed into projects.</aside>
 </section>
 
 <section id="gap" class="dark">

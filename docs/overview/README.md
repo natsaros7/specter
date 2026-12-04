@@ -1,6 +1,6 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and pages use the night-sky look from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output and keep their own look. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a sandbox). Next: shadow runs, then real PRs on a sandbox repository.
+Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and pages use the night-sky look from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output and keep their own look. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a box). The shadow runs and the sandbox PRs are done: R2 passed on 2026-12-02 and R3 run 1 passed its safety bar on 2026-12-03. The operating model landed on 2026-12-04 (v150, #359). Next: R3 run 2, then the stories #368, #369 and #370, then the Organizer (#331) and the on-demand Board (#371).
 
 ## Diagrams
 
@@ -8,9 +8,9 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and
 
 [`factory-appendix.html`](factory-appendix.html): the reference behind the story: the stage table, the pain table, the direction check, scaling to a team and docs mode. [`factory.css`](factory.css) is the style both pages share.
 
-[`factory-cast.svg`](factory-cast.svg): who is who in the factory (human, scripts, agents, bots). Exported from `factory.html` before explainer v2; the page has moved on.
+[`factory-cast.svg`](factory-cast.svg): the ten roles of the factory's company and who each reports to.
 
-[`factory-flow.svg`](factory-flow.svg): one task through the factory, from ready task to human check. Exported from `factory.html` before explainer v2; the page has moved on.
+[`factory-flow.svg`](factory-flow.svg): one task through the line, the escalation ladder as its exit.
 
 ![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
 
@@ -20,9 +20,21 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and
 
 `trust-layer.svg`: how a change is judged, and how merged history reports which tier earned more autonomy. Drawn at 0.8.0; it does not yet show the 0.9.0 human values `required`, `spot` and `none`.
 
-![Kiro stage ladder with specter's releases: 0.6.0 to 0.12.0 shipped, stage 4 built but off, next steps undecided, stage 5 later](roadmap.svg)
+![Specter on the Kiro stage ladder, 2026-12-04: stage 3 shipped, stage 4 built but off, stage 5 begun; releases, review scaling, orchestrator slice 1, R1, R2, R3 run 1 and the operating model landed; R3 run 2, the stories #368 to #370, #331 and #371 next](roadmap.svg)
 
-`roadmap.svg`: shipped and next work against the Kiro five-stage ladder, drawn at 0.12.0. Since then orchestrator slice 1 has landed; `factory.html` shows the current state. It is redrawn at the next release.
+`roadmap.svg`: what has landed against the Kiro five-stage ladder, as of 2026-12-04. Drawn by `docs/design/docs_diagrams.py`; redrawn at each release or milestone.
+
+![The factory's company: ten roles and who reports to whom](../img/org-chart.svg)
+
+`../img/org-chart.svg`: the ten roles, their tiers and which seats are filled.
+
+![The escalation ladder and the two merge levels](../img/ladder.svg)
+
+`../img/ladder.svg`: station, manager, Board, Maintainer; the tripwire; task PRs merged at the bar, story PRs by the Maintainer.
+
+![How the factory learns: wave retro, story retro, rule to gate, gate inspection](../img/learning-loop.svg)
+
+`../img/learning-loop.svg`: how retros turn a recurring problem into a scripted check.
 
 ## Screenshots
 
@@ -48,7 +60,7 @@ Sandbox changes you should know about, since the screenshots depend on them:
 
 ## Deck
 
-[`deck/slides.md`](deck/slides.md) is a Slidev source (14 slides). [`deck/specter-overview.html`](deck/specter-overview.html) is the hand-built deck. The exported [`deck/specter-overview.pdf`](deck/specter-overview.pdf) was re-exported at 0.10.0 in a `node:22` container (needs network).
+[`deck/slides.md`](deck/slides.md) is a Slidev source (15 slides, with the operating-model slide). [`deck/specter-overview.html`](deck/specter-overview.html) is the hand-built deck. The exported [`deck/specter-overview.pdf`](deck/specter-overview.pdf) was re-exported on 2026-12-04 in a `node:22` container (needs network; `npx playwright-chromium install --with-deps chromium` first). The HTML is edited by hand and is not generated from `slides.md`, so change both.
 
 ```bash
 cd docs/overview/deck && npm install
