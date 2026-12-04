@@ -29,9 +29,8 @@ Maintainer. Any manager or the Organizer convenes you with a written question; a
 ## Decides alone
 
 The Board rows of the decision rights in [README.md](README.md#decision-rights): a design change, going over the story
-budget, a planned trust-layer change (built by hand on deep, never by the factory; inspected deep and adversarially;
-recorded by the Board; first under the final PR's "Where to look"; see README note 3), a disputed task-PR verdict the
-Inspection manager could not settle, and tightening a gate.
+budget, recording a planned trust-layer change (note 3 there), a disputed task-PR verdict the Inspection manager could
+not settle, and tightening a gate.
 
 ## Escalates when
 
@@ -52,8 +51,9 @@ Inspection manager could not settle, and tightening a gate.
 
 ## Rules that bind
 
-- No call can weaken the project's gates (in specter: G1 to G6), the Evidence block, the fresh-context review clean at
-  the head, or provenance: [review-loop.md](../docs/review-loop.md).
+- **The bar** holds whatever you decide: the project's gates (the Gates table in its `AGENTS.md`), the Evidence block,
+  the fresh-context review clean at the head, and provenance stay at least as strict as written:
+  [review-loop.md](../docs/review-loop.md).
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

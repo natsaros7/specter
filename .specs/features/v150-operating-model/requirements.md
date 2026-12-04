@@ -1,6 +1,6 @@
 # v150 Operating model in the kit — Requirements
 
-Status: In progress
+Status: Done 2026-12-04 (story PR #359 to main)
 Tracker: #343 (the north star; design approved 2026-12-04). Design:
 [`docs/superpowers/specs/2026-12-04-factory-operating-model-design.md`](../../../docs/superpowers/specs/2026-12-04-factory-operating-model-design.md),
 inventory of conflicting statements:

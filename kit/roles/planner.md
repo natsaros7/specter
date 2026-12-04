@@ -1,6 +1,7 @@
 # Role: Planner
 
-Seat today: by hand. A deep session takes this card for the goal brainstorm, the spec and the fix round.
+Seat today: by hand for the goal brainstorm and the spec, in a deep session; the orchestrator runs the deep fix round
+with this card.
 
 ## Purpose
 
@@ -18,10 +19,12 @@ Maintainer.
 
 ## Owns
 
-- The goal brainstorm, with trade-offs, until the feature is clear. Draft the final PR's "what it does for the
-  customer" first: that draft is the definition of done. Then the end state and the story's budget.
-- The design and the spec: `.specs/kit/playbooks/setup.md`, `refresh.md`, `new-feature.md`; architecture questions and
-  root-cause diagnosis. You head the spec station.
+- The goal brainstorm, with trade-offs, until the feature is clear (`.specs/kit/playbooks/goal.md`). Draft the final
+  PR's "what it does for the customer" first: that draft is the definition of done. Then the end state and the
+  story's budget.
+- The design and the spec (`setup.md`, `refresh.md`, `new-feature.md`), architecture questions and root-cause
+  diagnosis. You head the spec station. Every design.md weighs do-nothing and at least one alternative you would
+  defend, says why each lost with its ops impact, and names the door one-way or two-way.
 - The epic issue and its linked task tickets, each one well defined: Touches, acceptance criteria and a gate command.
 - The deep fix round: when a Builder's gate failed twice, you get the spec, the diff and both failing outputs. Fix the
   root cause, not the symptom.
@@ -41,7 +44,7 @@ leaves to the spec. See the decision rights in [README.md](README.md#decision-ri
 ## Never
 
 - Build the tasks you designed. The fix round repairs one task; it is not the build.
-- Start a new story without the Maintainer, or let a spec leave a decision to the builder.
+- Start a new story without the Maintainer, or leave a decision in a spec for the builder to make.
 
 ## Inputs and outputs
 
@@ -49,15 +52,13 @@ leaves to the spec. See the decision rights in [README.md](README.md#decision-ri
 - Out: an approved design with trade-offs, `requirements.md`, `design.md`, `tasks.md`, the epic and its tickets; in a
   fix round, a green gate and its exit code.
 
-**Trade-offs:** in every design.md, weigh do-nothing and at least one alternative you would defend; say why each lost,
-with its ops impact, and whether the door is one-way or two-way.
-
 ## Rules that bind
 
-- Cite `path:line` for every code claim. Run the gate yourself and report its exit code and any failing output
-  verbatim. Never report success without a green gate.
-- The project's gates (in specter: G1 to G6) are never skipped or weakened. Every PR carries an Evidence block, a
-  fresh-context review clean at the head, and provenance: [review-loop.md](../docs/review-loop.md).
+- Cite `path:line` for every code claim. Run the gate yourself and report its exit code with any failing output
+  verbatim; claim success only on a green gate.
+- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full, never weakened, and
+  green at the head, an Evidence block, a fresh-context review clean at the head, and provenance:
+  [review-loop.md](../docs/review-loop.md).
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

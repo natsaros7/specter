@@ -18,14 +18,16 @@ Maintainer.
 
 ## Owns
 
-- Order across stories, and the waves within one: what runs in parallel, within the project's limits.
+- Order across stories, and the waves within one: what runs in parallel, within the project's limits
+  (`.specs/kit/playbooks/organize.md`).
 - A fed line: the next ready task is always waiting for a free builder.
 - Follow-ups that fit the story's scope, scheduled into a later wave.
-- The wave retro (short) and the story retro (the full Board of five lenses), blameless, with one owner per action.
-- Turning a recurring problem into a scripted check (`rule-to-gate`), and the periodic gate inspection: keep, loosen,
-  merge or retire each gate against its cost and value.
-- The final story PR, written for the customer first, with every planned trust-layer change listed first under
-  "Where to look".
+- The wave retro (short) and the story retro (the full Board of five lenses), blameless, with one owner per action
+  (`retro.md`).
+- Turning a recurring problem into a scripted check (`rule-to-gate.md`), and the periodic gate inspection
+  (`gate-inspection.md`): keep, loosen, merge or retire each gate against its cost and value.
+- Spec sync after a feature lands (`sync.md`), and the final story PR (`final-pr.md`), written for the customer first,
+  with every planned trust-layer change listed first under "Where to look".
 - The scoreboard: lead time from goal to final PR, the Maintainer's touches per story, escalations by rung, rework
   rounds and cost per story.
 
@@ -55,10 +57,11 @@ Order, waves and scheduling inside the approved design and budget: two-way doors
 
 ## Rules that bind
 
-- The project's gates (in specter: G1 to G6) are never skipped or weakened; tightening is the Board's call, loosening
-  the Maintainer's merge.
-- Every PR carries an Evidence block, a fresh-context review clean at the head, and provenance:
-  [review-loop.md](../docs/review-loop.md). The final PR carries `### Gates` and `### Review` blocks at the head.
+- **The bar** on every PR: the project's gates (the Gates table in its `AGENTS.md`) run in full, never weakened, and
+  green at the head, an Evidence block, a fresh-context review clean at the head, and provenance:
+  [review-loop.md](../docs/review-loop.md).
+  The final PR also carries `### Gates` and `### Review` blocks at the head.
+- Tightening a gate is the Board's call; loosening or retiring one lands only in the Maintainer's merge.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

@@ -13,7 +13,7 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Role | Card | Tier | Also runs on | Reports to | Owns | Never | Seat today |
 |---|---|---|---|---|---|---|---|
 | Maintainer | [maintainer.md](maintainer.md) | human | - | - | goal, last rung, final merge, reserved list | called for what others settle | filled |
-| Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | by hand |
+| Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | by hand; fix round in code |
 | Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | empty |
 | Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | retros only |
 | Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | empty |
@@ -23,10 +23,9 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Inspector | [inspector.md](inspector.md) | standard | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
 | Gates & tools | [gates-and-tools.md](gates-and-tools.md) | script | - | Operations manager | gates, ratchet, tripwires, provenance | uses AI | filled |
 
-1. A Builder runs on light when its task passes the "well-defined" check: Touches, acceptance criteria and a gate
-   command are all present. A planned trust-layer task is built by hand on deep, never by the factory; inspected deep
-   and adversarially; recorded by the Board; first under the final PR's "Where to look" (note 3 below). In a factory
-   run it halts as `guarded-task`. The seat is filled; the shipped configs run it on light. A Builder also never decides what the spec left open.
+1. A Builder runs on light when its task is well defined: Touches, acceptance criteria and a gate command are all
+   present. A planned trust-layer task is built by hand on deep instead (decision-rights note 3 below); in a factory
+   run it halts as `guarded-task`.
 2. Any manager or the Organizer convenes the Board with a written question; a split goes to the Maintainer. A decision
    meeting runs on deep; retro analysis runs on standard, and the Organizer synthesises it.
 
@@ -76,12 +75,12 @@ A two-way door is a reversible choice; a one-way door is not. The cards link her
    Recorded by the Board, merged into the integration branch at the bar, and named first under the final PR's
    "Where to look". No trust-layer change reaches the default branch without the Maintainer's merge.
 4. **The bar.** Gates green at the head, a clean review at the head, an Evidence block, and provenance. A script merges,
-   never an agent. The Inspection manager settles a disputed verdict.
-   Until the merge-at-bar script ships in the kit, a task PR merges into the integration branch only through a local
-   copy of that script (gates and a clean review at the head, provenance PASS, merge with `--match-head-commit`) or
-   by the Maintainer. No agent checks a PR by hand and then merges.
+   never an agent. The Inspection manager settles a disputed verdict. Until the kit ships the merge-at-bar script, a
+   task PR merges into the integration branch only through a local copy of it that the Maintainer installed (gates and
+   a clean review at the head, provenance PASS, merge with `--match-head-commit`), or by the Maintainer's hand.
 5. **The reserved list.** Releases, tags, settings, the agent instruction files (`AGENTS.md`), and changes to rules and
-   gates.
+   gates. Tightening a gate is the Board's call (the table above); like every change, it reaches the default branch
+   only in the Maintainer's merge.
 
 **The ladder.** A station that hits a problem stops its own item (the andon cord) and calls its manager. The manager
 decides or convenes the Board. The Board returns one call or, only when split, takes up to 3 options to the Maintainer.

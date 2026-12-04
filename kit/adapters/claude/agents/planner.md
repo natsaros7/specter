@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Deep-tier planner: specs, setup/refresh, architecture, diagnosis, security review, escalations after a twice-failed gate.
+description: Deep-tier planner: goal brainstorm, specs, setup and refresh, design trade-offs, diagnosis, the fix round after a twice-failed gate, trust-layer and security review.
 model: claude-opus-5-5
 effort: high
 ---
