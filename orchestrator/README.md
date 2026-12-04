@@ -289,6 +289,8 @@ the claim: written before the first dispatch, edited in place at the PR, at an e
 escalation labels the draft PR `specter:escalated` and comments there (What happened, Do this, Evidence, each gate run's first error lines,
 never Paths), or, with no PR, opens a bot issue so labelled (`obj=escalation task=<feature>/<n> run=<run id>`). An escalation before the
 claim (a start check, `unexpected`) writes nothing. If posting fails the exit stays 1 and `escalation.md` stands; a rerun posts it (task 9).
+The label holds the next run's task: list and clear holds
+before a run as [`tests/live/dogfood/README.md`](../tests/live/dogfood/README.md) says.
 
 ### Resume (task 9)
 
