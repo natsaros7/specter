@@ -5,7 +5,20 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-Review scaling (v095, #94) and orchestrator slice 1 (v090, #96), both on `main`.
+Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
+
+### Added, operating model (v150, #343, #359)
+- The factory as a small company of ten roles: `kit/roles/README.md` holds the roster (tier, reports to, owns, never, seat today), an Aliases table for the retired names and the decision rights. Each role has a card that is its agent's brief; `kit/CHARTER.md` holds the mission, the principles and the mutual obligations; `kit/docs/org-chart.html` draws it.
+- Seven playbooks: `goal`, `organize`, `escalate`, `final-pr`, `retro`, `rule-to-gate` and `gate-inspection`. Every playbook, old and new, names an `Owner:` role.
+- `kit/scripts/org_check.py`, run by G4 with both orchestrator config examples: it fails when a role has no card, a card lacks a section, a playbook has no owner, a retired name comes back, or a runner's model is outside its role's tier (G3 section 37).
+- An escalation rung per kind (`orchestrator/escalation.py`): build, inspection or operations manager, Board or Maintainer, printed in every brief as `Rung:`. `tripwire` and `guarded-task` are the Maintainer's.
+- The Claude sub-agents `builder` and `inspector`; the runner keys `builder` and `inspector`, with `generator` and `reviewer` accepted as aliases for one release (a warning; setting both exits 2).
+
+### Changed, operating model (v150)
+- The Builder runs on light (`claude-haiku-5-5`) in both shipped configs. The Inspector stays on Opus for every task until the runner split (#370).
+- A story gets an integration branch: task PRs merge into it at the bar (gates and a clean review at the head, Evidence, provenance) through a script, never an agent, and the Maintainer merges one final story PR. Agent credentials still cannot approve or merge into the default branch. Today the orchestrator opens every PR against the default branch (#368).
+- Two fix rounds, then the Build manager, the Board and the Maintainer in turn; today the code still stops every halt for a human (#369). A planned trust-layer change is built by hand on deep and inspected deep and adversarially; an unplanned one is a tripwire.
+- Upgrade: an unedited `generator.md` or `reviewer.md` (card or sub-agent) is removed, and an edited one is kept with `install: kept <path>: edited since install; the role is now <new>` (`kit/docs/upgrading.md`).
 
 ### Added, orchestrator
 - Egress allowlist wired in (v120 task 3, #131): every container-runtime task runs its boxes on a per-run `--internal` network with no gateway address and IPv6 off, reaching out only through the relay (`HTTPS_PROXY`); the relay is checked before each dispatch, its refusals journaled as `egress` events after each, and removed at the end. A relay that does not start or dies halts `infra`. The open default bridge is gone. The relay caps its deny log at 1000 lines.

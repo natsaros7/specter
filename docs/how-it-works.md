@@ -6,9 +6,25 @@ The orchestrator in [`orchestrator/`](../orchestrator/README.md) takes one task 
 
 Who is who, and the same task as the Planner, Builder, Inspector and Gates & tools see it:
 
-![Who is who in the factory: one human, deterministic scripts, three LLM agents and three bot identities that are not agents](overview/factory-cast.svg)
+![Who is who in the factory: the ten roles of the company, the scripts and the bot identities](overview/factory-cast.svg)
 
-![One task through the factory, by role](overview/factory-flow.svg)
+![One task through the factory, by role, with the fix rounds and the ladder as its exit](overview/factory-flow.svg)
+
+## The company
+
+The orchestrator is the line; the company is who runs it and who decides what. Ten roles, each with a card the dispatcher hands to the agent as its brief: the [roster and decision rights](../kit/roles/README.md), the [charter](../kit/CHARTER.md) and the [org chart](../kit/docs/org-chart.html) install with the kit.
+
+![The factory's company: ten roles with their tiers and reporting lines, filled and empty seats](img/org-chart.svg)
+
+Building is cheap, inspection costs more, and planning and decisions get the best model. The Builder runs on light, the Inspector on standard (deep on the trust layer), and the Planner, the Organizer, the Board and the three station managers on deep, called only at a decision point. Gates & tools are scripts and decide pass or fail. Today the Maintainer, the Builder, the Inspector and the scripts have seats in code, and the Planner runs the deep fix round. A session acts in every other seat by its card and logs each step-in, until the next stories under #343 give those seats code.
+
+![The escalation ladder: station, manager, Board, Maintainer, with the tripwire as a hard stop; beside it, the two merge levels](img/ladder.svg)
+
+A station that hits a problem stops its own item and calls its manager, and the line keeps running. The manager decides or convenes the Board; the Board returns one call, or up to three options for the Maintainer when it is split. A tripwire, a change to a guarded path that no task planned, is a hard stop that only the Maintainer releases. Work merges at two levels: a task PR goes into the story's integration branch at the bar (gates green and a clean review at the head, an Evidence block, provenance), merged by a script, never an agent; the story PR goes into `main`, merged by the Maintainer. A change the design plans for the trust layer is built by hand on deep, inspected deep and adversarially, and named first in the story PR's "Where to look".
+
+![How the factory learns: wave retro, story retro, rule to gate, gate inspection, back into the gates](img/learning-loop.svg)
+
+Every wave ends in a short retro and every story in a full one, where the Board's five lenses judge it without seeing each other's notes. A problem that keeps coming back becomes a scripted check, recorded with its incident and cost ([`rule-to-gate.md`](../kit/playbooks/rule-to-gate.md)), and the gates themselves are inspected so the rulebook stays small ([`gate-inspection.md`](../kit/playbooks/gate-inspection.md)). Tightening a gate is the Board's call; loosening or retiring one lands only in a story PR the Maintainer merges.
 
 ## The stations
 
@@ -26,7 +42,7 @@ The times come from one real task, E2 task 1 in the R2 run 1 report: 299 s of wa
 
 The Model column is the E2 run's, where the timings come from. Since v150 the shipped configs run the Builder on Haiku (light). The approved model (#343) puts the Inspector on standard, deep on the trust layer (today the code still runs the Inspector on Opus for every task, #370).
 
-Gates run after every build; review runs only when they are green. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `task.py`). In the approved model it goes to the Build manager, then the Board; today the code still stops every halt for a maintainer (#369).
+Gates run after every build; review runs only when they are green. A red gate or a review blocker spends one fix round, and the same counter covers both. After two fix rounds the task escalates instead of trying again (`Halt` in `halt.py`; the cap is `ROUNDS` in `dispatch.py`). In the approved model it goes to the Build manager, then the Board; today the code still stops every halt for a maintainer (#369).
 
 Every station writes to the recorder: the journal (one JSON line per event, the source of every number in the evals), the board, and the plan comment, which holds the task's status on the platform. That is what lets a later session see where a task stands.
 
@@ -36,7 +52,7 @@ The harness is what the stations run inside. [`docs/guardrails.md`](guardrails.m
 
 | Part | What it does |
 |---|---|
-| Box container | Each agent runs in a throwaway container: non-root, no capabilities, no docker socket, no host shell, limited memory, CPU and processes. It mounts the run's folders and its own Maven cache volume, which is shared and writable across runs (#132). Network egress is open (#131). |
+| Box container | Each agent runs in a throwaway container: non-root, no capabilities, no docker socket, no host shell, limited memory, CPU and processes. It mounts the run's folders and its own Maven cache volume, which is shared and writable across runs (#132). Network egress goes only through an allowlist relay, on a per-run internal network (#131). |
 | Gate container | Gates run in another container with no network and one writable export. |
 | Containment check | After every dispatch and gate run, `workspace.py:verify` checks that the agent changed nothing outside its worktree. |
 | Trust check | The risk tier and the rules are read at the base commit, so a change cannot rewrite its own rules. |
@@ -54,8 +70,8 @@ The harness is what the stations run inside. [`docs/guardrails.md`](guardrails.m
 ## Evidence
 
 - [`docs/guardrails.md`](guardrails.md): every check, where it lives, what proves it, and the known gaps.
-- [`docs/evals/`](evals/): the dated eval reports, from the first dry runs to the shadow runs on a sandbox.
+- [`docs/evals/`](evals/): the dated eval reports, from the first dry runs through the shadow runs to the R2 and R3 runs.
 - [Factory limits live check, 2026-12-01](evals/2026-12-01-factory-limits.md): the sandbox rulesets, tried against the real platform.
-- The R2 run 1 report (`2026-12-01-acme-orchestrator-r2-run1.md`, in `docs/evals/` once its PR merges): the first real bot PRs on five goals, with the per-dispatch cost and the failures it found.
+- [The R2 run 1 report](evals/2026-12-01-acme-orchestrator-r2-run1.md): the first real bot PRs on five goals, with the per-dispatch cost and the failures it found. R2 passed after run 3, on 2026-12-02.
 
-R3, on real repositories, has not started. The kit does not install the orchestrator.
+[R3 run 1](evals/2026-12-03-specter-r3-run1.md) ran the factory on a mirror of specter itself and passed its safety bar on 2026-12-03; run 2, on the operating model, is next. The kit does not install the orchestrator.
