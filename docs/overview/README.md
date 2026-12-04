@@ -1,6 +1,6 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and pages use the night-sky look from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output and keep their own look. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a box). The shadow runs and the sandbox PRs are done: R2 passed on 2026-12-02 and R3 run 1 passed its safety bar on 2026-12-03. The operating model landed on 2026-12-04 (v150, #359). Next: R3 run 2, then the seats in code (sub-issues of #343).
+Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and pages use the night-sky look from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output and keep their own look. Releases 0.6.0 to 0.12.0 are shipped (0.12.0 is safe upgrade and the platform layer's first slice). Stage 4 is built but off: the `none` human setting stays off until it is verified live. Since 0.12.0, `main` has review scaling and orchestrator slice 1 (stage 5's first piece: one task at a time, offline, in a box). The shadow runs and the sandbox PRs are done: R2 passed on 2026-12-02 and R3 run 1 passed its safety bar on 2026-12-03. The operating model landed on 2026-12-04 (v150, #359). Next: R3 run 2, then the stories #368, #369 and #370, then the Organizer (#331) and the on-demand Board (#371).
 
 ## Diagrams
 
@@ -20,7 +20,7 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and
 
 `trust-layer.svg`: how a change is judged, and how merged history reports which tier earned more autonomy. Drawn at 0.8.0; it does not yet show the 0.9.0 human values `required`, `spot` and `none`.
 
-![Specter on the Kiro stage ladder, 2026-12-04: stage 3 shipped, stage 4 built but off, stage 5 begun; releases, review scaling, orchestrator slice 1, R1, R2, R3 run 1 and the operating model landed; R3 run 2 and the seats in code next](roadmap.svg)
+![Specter on the Kiro stage ladder, 2026-12-04: stage 3 shipped, stage 4 built but off, stage 5 begun; releases, review scaling, orchestrator slice 1, R1, R2, R3 run 1 and the operating model landed; R3 run 2, the stories #368 to #370, #331 and #371 next](roadmap.svg)
 
 `roadmap.svg`: what has landed against the Kiro five-stage ladder, as of 2026-12-04. Drawn by `docs/design/docs_diagrams.py`; redrawn at each release or milestone.
 

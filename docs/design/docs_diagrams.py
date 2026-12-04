@@ -483,25 +483,26 @@ MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger
     ("Releases", "0.6.0 to 0.12.0", "done"), ("Review scaling", "on main", "done"),
     ("Orchestrator", "slice 1", "done"), ("R1 passed", "2026-11-30", "done"), ("R2 passed", "2026-12-02", "done"),
     ("R3 run 1", "safety bar, 12-03", "done"), ("Operating model", "v150, 2026-12-04", "now"),
-    ("R3 run 2", "next", "todo"), ("Seats in code", "sub-issues of #343", "todo")]
+    ("R3 run 2", "next", "todo"), ("Next stories", "#368 to #370", "todo"),
+    ("Organizer", "#331; Board #371", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
           ("4", "Agent pipeline", ["built 0.9 to 0.12;", "human check by tier,", "the none setting is off"], "now"),
-          ("5", "Coordinating agent", ["begun: the orchestrator,", "offline, one task, in a box;", "its seats are still empty"], "review")]
+          ("5", "Coordinating agent", ["begun: the orchestrator,", "offline, one task, in a box;", "its manager seats are still empty"], "review")]
 
 
 def roadmap():
-    W, H = 1180, 560
+    W, H = 1260, 560
     b = head("Specter on the ladder, 2026-12-04", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; blue marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
-        x, y = 32 + 224 * i, 120
-        b += f'<rect x="{x}" y="{y}" width="212" height="132" rx="12" fill="{T["sky-2"]}" stroke="{T.get(col, col)}"/>'
-        b += tx(x + 14, y + 36, n, "serif", 26, col) + tx(x + 42, y + 34, esc(name), "hand", 14, "ink")
+        x, y = 32 + 244 * i, 120
+        b += f'<rect x="{x}" y="{y}" width="236" height="132" rx="12" fill="{T["sky-2"]}" stroke="{T.get(col, col)}"/>'
+        b += tx(x + 14, y + 36, n, "serif", 26, col) + tx(x + 42, y + 34, esc(name), "hand", 13, "ink")
         for j, l in enumerate(lines):
             b += tx(x + 14, y + 62 + 18 * j, esc(l), "sans", 12.5, "muted")
     b += tx(32, 300, "What has landed, in order", "hand", 20, "ink")
-    xs, y = [70 + 130 * i for i in range(len(MILES))], 372
+    xs, y = [72 + 122 * i for i in range(len(MILES))], 372
     for i, (name, tag, st) in enumerate(MILES):
         if i:
             b += link(xs[i - 1] + 20, y, xs[i] - 20, y, 60 + i, T["faint"] if st == "todo" else None)
@@ -509,15 +510,16 @@ def roadmap():
         b += tx(xs[i], y + 44, esc(name), "hand", 17, "ink" if st != "todo" else "faint", "middle")
         for j, l in enumerate(wrap(tag, 16)):
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
-    b += f'<rect x="32" y="466" width="1116" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    b += tx(110, 494, "R3 run 2 on specter itself, then the seats in code: the Organizer, the three managers and the Board.", "sans", 13, "muted")
-    b += tx(110, 514, "Until a seat lands, the session acting in it follows its card. Stage 5 live is a later, separate step.", "sans", 13, "muted")
+    for y, t in ((494, "R3 run 2 on specter itself. Then #368 (task PRs merge at the bar), #369 (escalation routing), #370 (the Inspector split)."),
+                 (514, "After them the Organizer (#331) and the on-demand Board (#371). Stage 5 live is a later, separate step.")):
+        b += tx(110, y, t, "sans", 13, "muted")
     return svg("rm", "Specter on the Kiro stage ladder, 2026-12-04",
                "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.12.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 run 1 passed its safety bar 2026-12-03, the operating model on "
-               "2026-12-04. Next are R3 run 2 and the seats in code.", W, H, b)
+               "2026-12-04. Next are R3 run 2, the stories #368, #369 and #370, then the Organizer and the on-demand Board.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg

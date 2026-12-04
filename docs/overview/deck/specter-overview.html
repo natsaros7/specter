@@ -98,7 +98,7 @@ th { font-weight: 600; }
 <table>
 <tr><th style="width:28%">Part</th><th>What it holds</th></tr>
 <tr><td>AGENT_RULES.md, playbooks/</td><td>setup, new-feature, next-task, sync, refresh</td></tr>
-<tr><td>roles/</td><td>planner (deep), generator (standard), reviewer (fresh context)</td></tr>
+<tr><td>roles/</td><td>Planner (deep), Builder (light), Inspector (standard, fresh context), Gates &amp; tools (scripts)</td></tr>
 <tr><td>templates/</td><td>requirements, design, tasks, steering files, the autonomy profile</td></tr>
 <tr><td>scripts/</td><td>spec_lint, spec_report, spec_sync_check, gates, tiers, ready</td></tr>
 <tr><td>docs/</td><td>spec-driven method, review loop, model routing, chores</td></tr>
@@ -218,13 +218,14 @@ th { font-weight: 600; }
 <div class="card" style="padding:20px 28px"><h3>Two merge levels</h3><p style="font-size:26px">A task PR merges at the bar, by a script. The story PR into main is the Maintainer's.</p></div>
 </div>
 </div>
+<p class="note">Today: the code still runs the Inspector on Opus (#370), merges no task PR (#368) and stops every halt for a human (#369).</p>
 <aside>Roles and seats: kit/roles/README.md. Four seats are filled today; the managers and the Organizer are still a session following the card.</aside>
 </section>
 
 <section id="ladder" class="alt">
 <h2>Where it stands on the ladder</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
-<img src="../roadmap.svg" alt="Kiro five-stage ladder with what has landed: releases 0.6.0 to 0.12.0, review scaling, orchestrator slice 1, R1, R2, R3 run 1, the operating model; next R3 run 2 and the seats in code" style="width:1400px; height:664px; object-fit:contain;">
+<img src="../roadmap.svg" alt="Kiro five-stage ladder with what has landed: releases 0.6.0 to 0.12.0, review scaling, orchestrator slice 1, R1, R2, R3 run 1, the operating model; next R3 run 2, #368 to #370, #331 and #371" style="width:1400px; height:664px; object-fit:contain;">
 </div>
 <aside>The ladder is Kiro’s. Specter shipped stage 3, built the policy half of stage 4 (the no-human setting is off until verified live), and has begun stage 5 with the orchestrator: one task at a time, offline, in a box. R2 passed on 2026-12-02; R3 run 1 passed its safety bar on 2026-12-03.</aside>
 </section>
@@ -249,7 +250,8 @@ th { font-weight: 600; }
 <p class="eyebrow">Next</p>
 <ul>
 <li><b>R3 run 2</b> on specter itself</li>
-<li><b>The seats in code</b>: the Organizer, the three managers and the Board (sub-issues of #343)</li>
+<li><b>#368, #369, #370</b>: task PRs merge at the bar, escalation routing, the Inspector split</li>
+<li><b>The Organizer</b> (#331) and the on-demand <b>Board</b> (#371)</li>
 <li><b>E6</b> verification gates proposed by stack: property, contract and architecture tests</li>
 <li><b>E10</b> task export to a tracker (GitHub, GitLab, Jira, Linear) through a small offline adapter</li>
 </ul>

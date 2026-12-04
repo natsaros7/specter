@@ -214,6 +214,8 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 </div>
 </div>
 
+<div class="text-sm opacity-70 pt-2">Today: the code still runs the Inspector on Opus (#370), merges no task PR (#368) and stops every halt for a human (#369).</div>
+
 ---
 
 # Where it stands on the ladder
@@ -243,7 +245,8 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 ### Next
 
 - **R3 run 2** on specter itself
-- **The seats in code**: Organizer, three managers, Board (sub-issues of #343)
+- **#368, #369, #370**: task PRs merge at the bar, escalation routing, the Inspector split
+- **Organizer** (#331) and the on-demand **Board** (#371)
 - **E6** verification gates proposed by stack
 - **E10** task export to a tracker through a small offline adapter
 
