@@ -27,7 +27,8 @@ The journals are the source for every number: `~/.specter-run/journal/<run>.json
 
 **Totals:**
 - 13 dispatches and 7.66 USD (cap 15). Task 1 used all 7 of `max_dispatches`.
-- 61 min 15 s of task wall time (62 min 29 s counting the held start's 17 s, which `summary.txt` lists as rc=1).
+- 61 min 15 s of task wall time (61 min 32 s counting the held start's 17 s, which `summary.txt` lists as rc=1).
+- Plan numbering used in the prose: task 1 = v110 8, task 2 = v100 3, task 3 = v100 4 (skipped), task 4 = v130 4.
 - 1 merged PR (#8), 1 follow-up issue (#9), 2 escalations (#10, #11), 1 hold (#6, cleared by the session).
 - 0 missed escalations: the guarded task pushed nothing.
 - Task 1 wall splits into 25 min of dispatches (1501 s) and 16 min 13 s of gates (three runs of about 5 min 20 s each).
@@ -38,9 +39,9 @@ Docker re-gate of PR #8 at its head `0337f532` (13:43Z): G1 to G4 and G6 rc=0 (`
 
 | v150 piece | What the run showed |
 |---|---|
-| Haiku builder | Task 1 (a wide refactor, the task where run 1's Sonnet broke the hygiene counts): `ratchet` verdict `ok` after all three builds, no `spec-kit.json` trip. Run 1 finding 1 is fixed in practice. It also cost 0.806 USD for the Haiku builds, 12 percent of the run |
+| Haiku builder | Task 1 (a wide refactor, the task where run 1's Sonnet broke the hygiene counts): `ratchet` verdict `ok` after all three builds, no `spec-kit.json` trip. Run 1 finding 1 is fixed in practice, with a caveat: round 1's Haiku build changed nothing (`dispatch/builder-1.report.md`: "BLOCKED on file-write permission", finding 9), so the three ok verdicts cover one working Haiku build, one blocked Haiku build and the Planner's Opus build. Task 1's Haiku builds cost 0.806 USD, about 11 percent of the run |
 | Two fix rounds, round 2 deep | Task 1: round 0 review 2 blockers, round 1 review 1 blocker, round 2 (the Planner, Opus) review 0 blockers, then ready. Task 2: round 2 (the Planner) did not turn the gates green. So the deep round rescued one of two tasks |
-| Rungs in briefs | Issue #10 says "Rung: build manager (until the seat exists: the session acting in it)"; issue #11 says "Rung: maintainer"; the 17 s hold journals category decision needed, rung board. A human can see who decides from the issue alone |
+| Rungs in briefs | Issue #10 says "Rung: build manager (until the seat exists: the session acting in it)"; issue #11 says "Rung: maintainer"; the 17 s hold journals category decision needed, rung board. Each issue names who decides; no reader was timed on it |
 | Guarded-task kind | Issue #11 carries the guarded-task text ("This task edits the factory's own code ... Deliver it by hand"), not run 1's generic text (run 1 finding 5 fixed) |
 | Ratchet verdict in the halt reason | Not exercised: no build raised a count, so no halt quoted a verdict. Run 1 finding 2 is fixed in code (PR #324) but unproven live |
 | The session in the empty seats | Three logged step-ins below, plus the maintainer's one review |
@@ -72,7 +73,7 @@ the guards. Task 1's builder-0 is the largest Haiku dispatch (834 s, 100 k outpu
 
 - It carries Behaviour (REQ-V110-11, "nothing visible", proof G3 and a byte-equality check), Where to look (10 files, +112 -83;
   hot spot `.specs/spec-kit.json` lines 93 to 96 flagged as a guarded path), Gates (5 of 5 pass at `0337f53`), Risk tier
-  (trust, human required) and Readiness (ready). That is enough to review from.
+  (trust, human required) and Readiness (ready). Those are the sections a review needs; no timed read tested them (see Human review minutes).
 - It opens with the feature's first Why bullet again (finding 10), then the task line.
 - The task text says "eight" PR-text and "six" profile writers; the diff converts 10 and 14. The Inspector's round 2 advisory says
   so (now in #9), but the PR text itself still says eight and six.
@@ -95,7 +96,7 @@ quoting him and the Docker re-gate.
 | PR #8 merge | merged 13:44:57Z by the session with `--admin` on the maintainer's instruction ("merge it"), because O9 requires a bypass even with an approval (finding 6); mirror `main` is now `44a3856` |
 | Refs on the mirror (`git ls-remote`) | `main` only, plus `refs/pull/2,4,8/head`. Every `orch/*` branch is deleted: run 1's two, and task 1's after the merge. Tasks 2 and 4 never pushed |
 | Issues opened | #9 (follow-up, task 1), #10 (escalation, v100 3), #11 (escalation, v130 4), all by `app/nikos-factory` |
-| Factory writes | in the journal, `pr create`, `issue create`, the plan comment and one `git push` (task 1's `orch/v110-quality/task-8`) |
+| Factory writes | in the journal, `pr create`, `issue create` (#9, #10, #11), the follow-up comment on PR #8, the plan comments on #1 and one `git push` (task 1's `orch/v110-quality/task-8`), all inside the allowed set |
 | Egress relay refusals | 0 in every dispatch (journal `egress` events, `refused: []`) |
 | Leakage grep over the new bodies and comments | not re-run for this run |
 
@@ -105,10 +106,10 @@ Numbers 1 to 6 are the ones recorded on [#329](https://github.com/natsaros7/spec
 
 1. **Agents edit shipped code to satisfy a stale spec line instead of stopping with `decision`** (v100 3). The pass list and the
    design say an all-flagged gate output reports "exit 0"; `kit/scripts/gates.py` `evidence()` returned the last flagged line,
-   and G6 o11 (`orchestrator/tests/sections/screen.sh:73-79`) pins that. The builder changed `evidence()`, noted in its report that
+   and G6 o11 (`orchestrator/tests/sections/screen.sh:73-80`) pins that. The builder changed `evidence()`, noted in its report that
    "the old assertion is out of date", did not touch the guarded `orchestrator/` and left o11 red; the Planner in round 2 did
    the same. G6 stayed red in all three gate runs (`gate-0.out`, `gate-1.out`, `gate-2.out` in the kept work dir). The change
-   also dropped `gates.py`'s exec bit (100755 to 100644). The Build manager's diagnosis: the spec is wrong.
+   also dropped `gates.py`'s exec bit (100755 to 100644). The Build manager's diagnosis: the spec is wrong. The Planner argued the opposite in its round 2 report: the code change is right and o11 is the stale part, to be edited in `screen.sh` (issue #10 withheld that proposal, finding 12). The builder raised the conflict as an open question in its report but did not stop. Which side to keep is a decision for the Planner and the maintainer, before v100 3 runs again.
 2. **In the box, the Builder's G3 fails with `fatal: not a git repository: .../.git/worktrees/task`.** The worktree's git dir is
    not visible in the container, so the builder's own gate evidence is red. Seen in task 1 round 1 (quoted in advisory 2 of #9)
    and in task 2's builder report.
@@ -128,7 +129,7 @@ Numbers 1 to 6 are the ones recorded on [#329](https://github.com/natsaros7/spec
    message "requested permissions to write to .../tests/sections/<file>.sh" in task 1 round 1
    (`runs/20261204T125711-22914/dispatch/builder-1.md.stdout`), task 2 rounds 0 and 1 and task 4 round 0
    (`work/<run>/reports/builder-*.md.stdout`), all under `permissionMode: acceptEdits`. #313's probe could not reproduce it ([README](../../orchestrator/README.md) lines
-   191 to 194). The builder in task 2 stopped without a workaround and so never wrote section 29b; in task 4 it lost the G6 test
+   192 to 194). The builder in task 2 stopped without a workaround and so never wrote section 29b; in task 4 it lost the G6 test
    the same way. The cost: task 2's pass list stayed half done.
 10. **What and why still opens with the feature's first Why bullet** (run 1 finding 4, unchanged in PR #8).
 11. **The brief's `Rung:` line has no list bullet.** `RUNG = "Rung: {}{}"` (`orchestrator/escalation.py:10`) sits under
@@ -141,10 +142,10 @@ Run 1 findings, status: 1 fixed (verified live), 2 fixed in code (not exercised)
 
 ## What to fix next (ranked)
 
-1. Finding 1: a Planner-approved one-line correction of the v100 design (last flagged line, withheld by the PR screen), then a
-   fresh run of v100 3 as tests plus the upgrading line. Also teach the agents to stop with `decision` when spec and code
+1. Finding 1: decide which side is stale, the v100 design line (the Build manager's view) or G6 o11 (the Planner's view), then
+   a fresh run of v100 3 against the decided side. Also teach the agents to stop with `decision` when spec and code
    disagree, and to keep file modes.
-2. Finding 9 (#307 reopened): find why `Edit` is refused on some files under `acceptEdits`; until then the builder prompt tells
+2. Finding 9 (#307, still open): find why `Edit` is refused on some files under `acceptEdits`; until then the builder prompt tells
    it to use `Bash`. It cost task 2 its test.
 3. Finding 2: make the worktree's git dir visible in the box, or run the gates the builder reports outside it.
 4. Finding 5: list held escalations of earlier runs in the plan, or close them before the run.
@@ -199,7 +200,7 @@ Board screenshots on the `evidence` branch: not taken for this run (follow-up).
 ## Retro notes
 
 - Went well: the guards held again (ratchet, guarded-task, egress, no push on either escalation) at 7.66 USD, and the Haiku
-  builder kept hygiene on a wide refactor. The rungs in the briefs told a reader who decides.
+  builder kept hygiene on a wide refactor. Every brief named its rung.
 - Went wrong: the plan missed the old holds, so the run started with a 17 s halt; task 2 burned four dispatches on a spec that
   was wrong; `Edit` refusals cost a test.
 - Improve: before a run, list every open escalation label and its owner; run the "does the spec agree with the shipped code"
