@@ -34,13 +34,13 @@ reset (#343) as story v150, then the docs story v151, then R3 run 2. The organiz
 | Number | Value | Source |
 |---|---|---|
 | PRs merged | 26 (#357 to #394): 23 task PRs into two story branches, 2 story PRs to main (#359, #382), 1 report PR (#394) | `gh pr list --state merged --search "merged:>=2026-12-03T22:56:00Z"` |
-| Open to merge | median 17.5 min over the 26; story PRs #359 167 min, #382 86 min | same query, `createdAt`/`mergedAt` |
-| v150 wall | first task PR opened 08:28Z, story PR merged 11:19Z (2 h 51 min, 16 task PRs plus the story PR) | PR timestamps |
+| Open to merge | median 17.7 min over the 26; story PRs #359 167 min, #382 86 min | same query, `createdAt`/`mergedAt` |
+| v150 wall | first task PR opened 08:28Z, story PR merged 11:19Z (2 h 51 min, 15 task PRs plus the story PR) | PR timestamps |
 | v151 wall | story PR opened 11:27Z, merged 12:53Z (1 h 26 min, 8 task PRs) | PR timestamps |
 | Gates and `reviewed at` in PR bodies | 26 of 26 | regex over `gh pr view --json body` |
 | `### Retro notes` in PR bodies | 0 of 26 | same |
 | An Evidence heading in PR bodies | 16 of 26. Missing on #363, #364, #365, #382 (has images, no heading), #386, #388, #390, #391, #392, #394. #388 says "PNGs in the Evidence block" and #391 "renders in the Evidence block", but neither body has that block or an image; the renders sit on the `evidence` branch under `381/` (`t4-*`, `t7-*`) and are embedded only in #382 | same; `git ls-tree origin/evidence 381/` |
-| Summary-first opening (#379) | 13 of 13 PRs opened after the rule (#378 on); 0 of the 13 before | regex "In one line / For you" |
+| Summary-first opening (#379) | 12 of 12 PRs from #378 on; 1 of the 14 before (#359, rewritten at 10:19Z) | regex "In one line / For you" |
 | v150 review blockers | 20 across 9 task PRs: #357 5, #366 4, #374 4 (3 + 1 in round 2), #380 2, #358 1, #364 1, #365 1, #373 1, #375 1. Clean at round 1: #360, #362, #363, #367, #377, #378 | each PR's `### Review` block |
 | v151 and #394 review blockers | at least 5: #385 (GO.md:79 bare `docs/reference.md`, the adopt path), #386 (CHANGELOG:21 cites a note `kit/docs/upgrading.md` does not have), #388 ("no shell" false for the box), #391 (retired names in the deck HTML kit row), #394 (wall-time total 62 min 29 s matching no source; fixed to 61 min 32 s). The v151 bodies hold only the last review, so round-1 counts come from each re-review's "previous findings" list | PR bodies |
 | Blockers that were docs stating planned behaviour as current | #366 4 (Build-manager ladder drawn as current), #374 3 (Sonnet builder, installer wiring, merge-at-bar "in the kit"), #386 1, #388 1; #383 advisory (ladder states the merge script as shipped) | PR bodies |

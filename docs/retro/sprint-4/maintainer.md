@@ -3,7 +3,7 @@ Judged from the maintainer's seat: interventions and corrections, approvals need
 
 ## Went well
 - The design decision loop was fast and cheap for the maintainer: brainstorm closed 07:51, design doc posted 08:10, "A, approved. go ahead with the plan" at 08:11:38, with trust-layer sign-off and the rule changes in one answer (#343 comments 07:51, 08:10, 08:11).
-- Merge-level delegation removed the maintainer from the task-PR path: 16 v150 and 8 v151 task PRs merged without a per-PR ask, and #359 needed one sentence ("ok i run then writing for agents? and then you can merge 359", #359 comment 10:34) before the session merged it at 11:19 (PR timestamps).
+- Merge-level delegation removed the maintainer from the task-PR path: 15 v150 and 8 v151 task PRs merged without a per-PR ask, and #359 needed one sentence ("ok i run then writing for agents? and then you can merge 359", #359 comment 10:34) before the session merged it at 11:19 (PR timestamps).
 - The run 2 review ask was minimal and decidable: pinged about 13:40, answered "i think is ok. merge it" at 13:42, recorded as a review by natsaros7 on dogfood#8 (`docs/evals/2026-12-04-specter-r3-run2.md:85-88`).
 - The one mid-run escalation that needed him was a single yes/no: the D7 table miss, OK to continue at 14:07, then the hold cleared at 14:09 (`r3-run2.md:55`, `:168`). The held-start escalation fired in 17 s (journal `20261204T125612-22141`, `escalated` 12:56:26).
 - The #395 ask names the conflict, the two candidate stale sides and the files (`orchestrator/tests/sections/screen.sh:73-80`, the v100 design line), so he can answer in one line (#395 body).

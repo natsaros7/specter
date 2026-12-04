@@ -360,7 +360,7 @@ Goal, in the maintainer's order (12-03): **use the factory, and give it a planne
 
 ## Retro 4: 2026-12-03 22:56Z to 2026-12-04 (after #394), "the operating model, its docs, and R3 run 2"
 
-Scope: sprint 4, from retro 3's merge (#341, 22:55:50Z) to now: the v150 operating-model story (#359 and its 16 task PRs),
+Scope: sprint 4, from retro 3's merge (#341, 22:55:50Z) to now: the v150 operating-model story (#359 and its 15 task PRs),
 the v151 docs story (#382: #383, #384, #385, #386, #388, #390, #391, #392), R3 run 2 (#329, report
 [`2026-12-04-specter-r3-run2.md`](../evals/2026-12-04-specter-r3-run2.md), #394) and its fix issues #395 to #399 and #307.
 Inputs: [`sprint-4/inputs/retro4-inputs.md`](sprint-4/inputs/retro4-inputs.md). The lens outputs are in `sprint-4/`.
@@ -380,11 +380,11 @@ if escalated tasks count (an open question to the maintainer, #329).
 
 | Numbers | Value | Source |
 |---|---|---|
-| PRs merged | 26 (#357 to #394): 23 task PRs into two story branches, 2 story PRs (#359, #382), the run report (#394); median open-to-merge 17.5 min | `gh pr list --state merged --search "merged:>=2026-12-03T22:56:00Z"` |
+| PRs merged | 26 (#357 to #394): 23 task PRs into two story branches, 2 story PRs (#359, #382), the run report (#394); median open-to-merge 17.7 min | `gh pr list --state merged --search "merged:>=2026-12-03T22:56:00Z"` |
 | Story wall time | v150 2 h 51 min (08:28Z to 11:19Z), v151 1 h 26 min (11:27Z to 12:53Z) | PR timestamps |
-| Review blockers | v150: 20 in 9 of 16 task PRs (6 clean at round 1); v151 and #394: at least 5. 9 of them were docs stating planned behaviour as current (#366 4, #374 3, #386, #388) | PR bodies' `### Review` blocks |
+| Review blockers | v150: 20 in 9 of 15 task PRs (6 clean at round 1); v151 and #394: at least 5. 9 of them were docs stating planned behaviour as current (#366 4, #374 3, #386, #388) | PR bodies' `### Review` blocks |
 | Factory runs | R3 run 2: 3 tasks plus a 17 s held start, 13 dispatches, 7.656 USD, 1 merged PR, 2 escalations, 0 writes outside the allowed set, 0 missed escalations | journals `20261204T125612-22141`, `T125711-22914`, `T134342-67082`, `T140919-92667` re-summed; the run 2 report |
-| PR body hygiene | summary-first: 13 of 13 PRs since #378; Evidence heading: 16 of 26 (#388 and #391 point to an Evidence block they do not have); retro notes: 0 of 26 | regex over the PR bodies |
+| PR body hygiene | summary-first: 12 of 12 PRs since #378; Evidence heading: 16 of 26 (#388 and #391 point to an Evidence block they do not have); retro notes: 0 of 26 | regex over the PR bodies |
 | Tracking | `track.py --audit` rc=1, 10 mismatches: every issue filed after 12:00Z (#387, #389, #393, #395 to #399) is off the board, and #381 is closed but In progress | `python3 kit/scripts/track.py --audit` |
 
 ### Draft (the facilitator's notes, committed before the board)
@@ -396,7 +396,7 @@ if escalated tasks count (an open question to the maintainer, #329).
   - **The Inspector caught real blockers in most task PRs:** #385 (the GO.md adopt path), #386 (a CHANGELOG cite to a note
     that does not exist), #388 ("no shell" is false in the box), #391 (retired names in the deck), #394 (a wall-time total
     that matched no source), and 20 in v150.
-  - **Summary-first PR bodies took hold** (#379): 13 of 13 PRs since #378.
+  - **Summary-first PR bodies took hold** (#379): 12 of 12 PRs since #378.
   - **Branch hygiene held:** the remote has only `main`, `evidence` and `spec/board-v2`.
 - **Pain, cause, action:**
   1. **Two provenance FAILs (#384, #385)** cost two gate runs. Cause: the session edited and committed in a worktree while its
@@ -424,6 +424,7 @@ if escalated tasks count (an open question to the maintainer, #329).
      deletion checks no worktree or running agent. Action: a working rule now; #340 moves it into `parallel.md`.
   7. **Rule 18 cannot be followed as written** if Colima's `default` profile also runs the maintainer's own containers (not
      verified here; Colima was not touched). Action: #327 runs our containers on a profile of their own (comment).
+     #76 (line 38) is stale on this: it calls `default` ours, hence rule 18's "stop only what we started".
   8. **Helper scripts live outside the repo:** `$TMPDIR/fill.py` (defaults its prefix to `v150`), `$TMPDIR/render.py`,
      `~/.specter-run/merge-at-bar.sh`, `questmap.py`. Repeats retro 3 pain 6, and #335 has not moved. Action: #335 also takes
      the PR-body filler and the render script (comment), and goes first in sprint 5.
@@ -432,9 +433,10 @@ if escalated tasks count (an open question to the maintainer, #329).
   10. **Maintainer quotes went unlogged** (rule 13): 3 of the 8 quotes in this retro are on no issue, and one is logged with
       its words changed. Cause: logging is a habit with no check. Repeats retro 2 and 3. No deterministic check is possible
       (chat is not on GitHub); action: rule 13 says verbatim, and each retro's Check step counts unlogged quotes.
-  11. **Retro 3's actions did not move at all** (13 actions, 0 comments). Cause: the maintainer's reset took the sprint, which
-      was right, but no slot was kept for the process gates, and #330 (the retro gate) is itself one of them. Action: sprint 5
-      starts with #335 and the PR-body check before any new story (comment on #330).
+  11. **Retro 3's actions did not move at all** (12 of 13 had 0 comments; #335 got only the maintainer's 10:39Z quote).
+      Cause: the maintainer's reset took the sprint, which was right, but no slot was kept for the process gates, and #330
+      (the retro gate) is itself one of them. Action: sprint 5 starts with #335 and the PR-body check before any new story
+      (comment on #330).
   12. **The board drifts again:** all 8 issues filed after 12:00Z are off it. Cause: filing and boarding are two steps (retro 3
       pain 4; #339 not built). Fourth retro. Action: #339 (comment), with #335's landing audit.
 

@@ -13,7 +13,7 @@ thin and is marked as such.
   `escalate.sh`, `f5853e2` adds 11 lines to `upgrade.sh`, `8e41df8` adds a line to `escalate.sh`.
 - Fix waves were tested too, not only patched: `6112009` grew `tests/sections/org.sh` by 58 lines and, per #357, replaced a
   vacuous test (review round 1 blocker) with a real alias row plus a positive case.
-- Throughput: 26 PRs, median 17.5 min from open to merge, v150 (16 task PRs) in 2 h 51 min wall
+- Throughput: 26 PRs, median 17.7 min from open to merge, v150 (15 task PRs) in 2 h 51 min wall
   (`retro4-inputs.md` section 2, from PR timestamps).
 - The Haiku Builder held the hygiene counts on a wide refactor, the task where run 1's Sonnet failed: journal
   `20261204T125711-22914` has `ratchet verdict ok` at 13:12:15, 13:21:22 and 13:32:17; report "What v150 changed" row 1.
