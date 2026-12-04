@@ -62,15 +62,20 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
     after the review. (Retro 2 board)
 12. A run brief carries a "known facts" block from the last run: where to run `plan`, the pinned base sha, the known flaky tests,
     the token export, and the acceptance lines the slice can't meet. (Retro 2 board)
-13. Anything the maintainer says (an idea, a wish, a rule) and any follow-up named in chat gets an issue on the board, or a
-    comment on the issue that covers it, in the same turn. Rules that must hold become code or a gate. (Retro 2 board; Retro 3)
+13. Anything the maintainer says (an idea, a wish, a rule, a question) and any follow-up named in chat gets an issue on the
+    board, or a comment on the issue that covers it, in the same turn, quoted verbatim, typos included. Rules that must hold
+    become code or a gate. Each retro's Check step counts the quotes it cannot find on GitHub. (Retro 2 board; Retro 3; Retro 4)
 14. Before sending a fix round, check its premise in the code. (Retro 2 draft)
 15. A UI brief carries a reading budget: one idea per screen and a word cap per section. (Retro 2 draft)
 16. At every landing, list the running agents and check each for a sign of life. A run whose journal has ended needs its
     report within 15 min, or a nudge. (Retro 2; the maintainer: "watch out for agents stalling")
 17. Write the retro draft before dispatching the board, and don't read lens outputs until it's committed. (Retro 2 review)
-18. Colima (Docker) runs only while our gates, runs, probes or agents need it, and stops right after; #327 makes it code.
-    (Retro 3)
+18. Colima (Docker) runs only while our gates, runs, probes or agents need it, and stops right after; #327 makes it code,
+    on a profile of our own. Until then, stop only what we started. (Retro 3; Retro 4)
+19. No edit or commit in a worktree while its gate run is in flight. Queue the fix and gate after. (Retro 4)
+20. Before deleting a merged branch, list the worktrees and running agents based on it. A stacked builder rebases onto the
+    integration branch once its base has merged. #340 moves this into `parallel.md`. (Retro 4)
+21. A hand fix of a review finding names the finding it closes, in the commit and in the `### Review` block. (Retro 4 board)
 
 ---
 
@@ -401,7 +406,7 @@ if escalated tasks count (an open question to the maintainer, #329).
      opened with 7 "(filling)" placeholders for 44 min (#379 12:11Z; the controller's "hours" is corrected by the edit history).
      The maintainer: "again this PR does not have the format we discussed about... is not a standing rule?" Cause: the format
      lives in a playbook and in #76, and nothing reads a PR body for it. A repeated lesson, so: a check that reads the body
-     at the merge bar (the five parts, no placeholders, an Evidence section): new `retro` issue.
+     at the merge bar (the five parts, no placeholders, an Evidence section): #400.
   3. **Renders reported but not re-read after the last edit** (task 4's cast footer, task 7's roadmap stage title; both fixed
      after a review round, #388, #391). The maintainer asked whether Playwright confirms them "as we said" (not logged, see
      pain 10). Cause: `tests/shots.py` renders but asserts nothing, so "rendered" is a claim. Repeats retro 1 pain 3 (claimed
@@ -410,7 +415,7 @@ if escalated tasks count (an open question to the maintainer, #329).
   4. **Agent reports overstated facts.** #394 round 1: a wall-time total no source holds (62 min 29 s), and two reader claims
      no timed read backed. Cause: run totals are summed by hand; `report_table.py` exists only for acme
      (`examples/acme-shop/eval/report_table.py`). Repeats retro 2 (reports needed 6, 5 and 4 Important findings). Action: a
-     kit tool builds every run report's totals from the journals: new `retro` issue.
+     kit tool builds every run report's totals from the journals: #401.
   5. **The run 2 plan missed run 1's held escalations** (a 17 s halt at the start) and its expected-outcome table had no row
      for "gates red after the cap", so D7 would have stopped the run; the maintainer chose to continue (14:07Z). Cause: the
      recipe has no step that lists open escalation labels, and the table lists hoped-for outcomes, not every terminal one.
@@ -432,3 +437,80 @@ if escalated tasks count (an open question to the maintainer, #329).
       starts with #335 and the PR-body check before any new story (comment on #330).
   12. **The board drifts again:** all 8 issues filed after 12:00Z are off it. Cause: filing and boarding are two steps (retro 3
       pain 4; #339 not built). Fourth retro. Action: #339 (comment), with #335's landing audit.
+
+### Board pass
+Five lens agents (Sonnet, one lens each: planner, build, inspection, operations, maintainer) reviewed the sprint
+independently of each other and of this draft, which was committed first (rule 17). Their outputs are in
+[`sprint-4/`](sprint-4/). Themes, with the lenses that raised each, ranked by votes times impact:
+
+| Theme | Lenses | Action |
+|---|---|---|
+| Docs state planned behaviour as current: 9 blockers in #366, #374, #386, #388, an advisory in #383, caught only by review | planner, build, inspection | #337 (comment: a planned-only list a docs line may name only with a "today:" or "planned" marker) |
+| Run preflight before any paid dispatch: held escalations, git in the box worktree (#396), `Edit` under `acceptEdits` (#307), spec against shipped code (#395) | planner, build, operations, draft | #397 widened (comment); the spec/code stop stays #395 |
+| The PR body and the Review block are not checked: format missed twice, Evidence missing on 10 of 26, renders cited but not attached (#388, #391), #359's "CLEAN" over four must-fix items, reviewers who did not run the gates | maintainer, inspection, draft | #400 (a check at the merge bar; template side #379) |
+| Tracking and #76 drift: `track.py --audit` rc=1, 10 mismatches; #76's R3 row, #343 row, audit count and worktree line are stale; the maintainer's open asks sit in four places | operations, maintainer, draft | #339 (comment) and #335's landing audit |
+| Merge-path scripts and branch hygiene outside the repo or in prose | operations, maintainer, draft | #335 (comment: filler, render script and `--delete-branch` with the worktree check; first in sprint 5) |
+| A blocked round still pays a gate run and an Opus review (task 1 round 1: 5 min 20 s, 1.154 USD), and the journal committed a head (`f7c74cb`) nobody explains | build, inspection | #395 (comment) |
+| Run totals and the session's own cost are summed by hand or not at all | operations, draft | #401 (with `run_start`/`run_end` events and the task identity on halt rows, which also names the "? · Task ?" row) |
+| The required human review leaves no record of what was read | inspection, maintainer | #338 (comment) |
+| The maintainer's questions and standing asks went unlogged (3 of 8 quotes) | maintainer, operations, draft | working rule 13 (verbatim, counted at each Check); the two late quotes are now on #389 and #343 |
+| The factory's Inspector lets known text errors through on `ready` | inspection | #399 (comment) |
+| Parallel tasks broke the combined state (#367) and shifted each other's cites | build | #340 (comment), with rule 20 |
+| Red before green is unproven for the factory's Builder | build | #135 (comment) |
+| Hand fixes of review findings record nothing about the finding | inspection, build | working rule 21 |
+| Parked: the Inspector on standard by default (Opus was 88 percent of run 2's cost) | inspection | already #370 |
+
+What the board found that the draft missed:
+- **The factory's Builder never showed test first** (build). All the sprint's code was built by the session's agents; the one
+  factory PR was a refactor. "TDD happens" is untested, not shown. Now on #135.
+- **A blocked round costs a full gate and review**, and the journal holds a commit (`f7c74cb`) for a round whose builder said
+  it changed nothing (build, inspection). The draft treated the BLOCKED round only as a caveat on the ratchet. Now on #395.
+- **The Review block itself is not auditable** (inspection): #359's final review said "CLEAN, no blockers" and listed four
+  must-fix items (they became #378); four reviewers relied on a gate run they did not name. Folded into #400.
+- **Planned-as-current is the sprint's largest defect class** (three lenses). The draft counted it in Numbers but gave it no
+  pain or action. Now on #337.
+- **#76 is stale in four places**, not only its R3 row (operations, maintainer), and #393 has no labels at all.
+- **Colima was still running at retro time**, hours after the last dispatch (operations, `pgrep`), which bears on pain 7. On #327.
+- **The board cannot answer "what was the maintainer told?"**: #329 has no comment from 12:56Z to 14:09Z while task 1 ran
+  (maintainer lens).
+- Correction to the draft: pain 3's root cause is not only that `shots.py` asserts nothing; the renders the reviewers checked
+  were never attached to the task PRs (#388, #391), so a reader could not check them either. #400 covers that half, #389 the
+  render check.
+
+Verdict on the board: **keep it.** Its missed list held a whole defect class the draft had left as a number (planned as
+current), a cost leak in the factory loop, and the unproven TDD claim. The five lenses cost five standard-tier dispatches.
+
+Maintainer quotes this sprint (logged on #379, #335, #329, #359, #219, #381, #343 and the run 2 report):
+- "same format btw for every story. even evry PR if you can scoped to the PR"
+- "be mindful of branch hygiene in git. once merged remove old branches. stay lean and manageable"
+- "again this PR does not have the format we discussed about... is not a standing rule?" (logged edited; the controller's
+  note has "havbe" and "did you already forget about it ?")
+- "we need to put it to the test to find out if it works ok."
+- "when you get to do #219 please do a better design as well to depict the stages and how it goes through the production line"
+- "ping me when all PRs are merged in the story PR and i can review"; "i hope we are getting closer to this story be done so
+  we can see our setup in action"; "actually yeah docs maybe be a little stale. in general..."; "i think is ok. merge it"
+- Not verified (on no issue or PR when this retro ran; two now logged late, on #389 and #343, and one on #219): "are you
+  using playwright to confirm as we said?"; "do you have a lot to do till you merge? we need to get going and then put our
+  production line to the test"; "can i monitor in the board? hwo does it work now?"
+- Not verified from the controller's notes: pain 6 (the branch deletion; no record), pain 7 (Colima's `default` profile
+  running the maintainer's containers; Colima was not touched), and pain 4's two named examples (corrected before the
+  report's first commit).
+
+### Working rules changed
+- Rule 13 now says verbatim, typos included, and each retro's Check counts the quotes it cannot find. It repeated, but chat
+  is not on GitHub, so no deterministic check exists; the count is the measure.
+- Rule 18: on a profile of our own (#327); until then, stop only what we started.
+- New: rule 19 (no edit while a gate run is in flight), rule 20 (check worktrees and agents before deleting a merged branch),
+  rule 21 (a hand fix names its finding).
+- Repeated lessons that move to checks or tools: the PR format (#400), the hand-summed report totals (#401), renders as
+  claims (#389), the board drift (#339), the scripts outside the repo (#335).
+
+### Carried into sprint 5
+Goal: **the process gates first, then the R3 run 2 fix wave and run 3.**
+1. #335 (merge bar, filler and render script in the kit, landing audit) and #400 (PR body check), before any new story.
+2. #339 (file and board in one step) and #330 (retro gate and retro notes), in the same wave.
+3. The run 2 fix wave in #76's order: #395, #307, #396, #397, #398, #399; then R3 run 3 with the #397 preflight and #401's
+   generated totals.
+4. Then the next stories under #343 (#368, #369, #370, #331, #371, #372), board v2 (#219) and #389.
+- Open actions to check at retro 5: #400, #401, #330, #334 to #340, #327, #389, #395 to #399, #307, the carried #135, #136,
+  #150, #160, and rules 1 to 21.
