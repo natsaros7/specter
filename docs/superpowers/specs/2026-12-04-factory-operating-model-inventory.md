@@ -43,7 +43,7 @@ I changed nothing. I read every file listed in the request. I left these out as 
 | docs/overview/factory-appendix.html:12 | "Builder, Builder again, then Architect, then escalate" | UPDATE | Same |
 | docs/design/docs_diagrams.py:113-123,166,226-250 | generates factory-line.svg: planner/generator/reviewer, "a person merges" | UPDATE | Regenerate docs/img/factory-line.svg |
 | docs/overview/deck/slides.md:67 | "`roles/` planner (deep), generator (standard), reviewer" | UPDATE | Rebuild specter-overview.html/pdf from it |
-| docs/ui/SPECTER_UI_BRIEF.md:12,34-39; docs/design/factory-v2/SPECTER_UI_BRIEF.md:36-38,283-284,365; factory-v2/*.dc.html | role enum, display names, "Controller (a Claude session …) exists by convention, not in code" | UPDATE | UI briefs and mocks |
+| docs/ui/SPECTER_UI_BRIEF.md:12,34-39; docs/design/factory-v2/SPECTER_UI_BRIEF.md:36-38,283-284,365; factory-v2/*.dc.html | role enum, display names, "Controller (a Claude session …) exists by convention, not in code" | UPDATE | UI briefs and mocks. Left on purpose: design-time mocks, not product docs (v150 review) |
 | docs/guardrails.md:69 | "The controller re-runs the gates at the PR head after any subagent returns" (policy only) | UPDATE | "Controller" is not a seat in the new roster |
 | docs/retro/board-brief.md:3 | "The facilitator (the controller session) runs the board" | UPDATE | The new model gives this to the Organizer |
 | docs/retro/board-brief.md:15-21 | lenses architect / builder / inspector / foreman / maintainer | UPDATE | Lens names should map to the new seats |

@@ -11,7 +11,7 @@ The Planner owns the brainstorm and every trade-off in it. Roles and decision ri
    - the **goal**: the change a user will see;
    - the **end state**: what is true when the story is finished, each point checkable;
    - the **non-goals**: what a reader might expect that you will not do;
-   - the **budget** (the appetite): how much the maintainer will spend, in time and cost, before the story must stop or be re-cut.
+   - the **budget** (the appetite): how much the maintainer will spend, in time and cost, before the story must stop or be re-cut. Going over it is a Board matter.
 3. **Weigh every real choice.** For each, list the approaches (do nothing counts) with pros, cons and ops impact (monitoring,
    debugging, rollback), say whether the door is one-way or two-way, and give a recommendation. Use the `architecture-deciding`
    skill where it applies. Do not leave a choice to the builder.

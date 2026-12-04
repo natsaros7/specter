@@ -9,7 +9,8 @@ and the Organizer, runs it for its own station. **Run on:** a deep model. Who de
    the task ticket, then call your manager.
 2. **Find the rung.** Use the decision-rights table (linked above), not a copy of it:
    - the station manager decides a two-way door inside the approved design;
-   - the Board decides a design change, an overrun of the budget, or a trust-layer change;
+   - the Board decides a design change, an overrun of the budget, or a planned trust-layer change (an unplanned one is a tripwire,
+     step 3: straight to the maintainer);
    - the maintainer decides a change of goal, anything on the reserved list, and a split Board.
 3. **Hard stops.** A tripwire (a guarded path changed that no task planned) or a `guarded-task` stops that task and goes to the maintainer
    at once. No manager and no Board meeting can release it. A planned trust-layer change is different: the Board records it

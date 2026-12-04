@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Writes the docs' GitHub-facing pictures in the specter style (docs/design/style.md), from the tokens.
 
-    python3 docs/design/docs_diagrams.py        # rewrites docs/img/factory-line.svg and docs/assets/*.svg
+    python3 docs/design/docs_diagrams.py        # rewrites docs/img/factory-line.svg and, in docs/assets/,
+                                                # go-flow, daily-loop, lint-demo, specter-logo and social-preview (.svg)
     python3 docs/design/docs_diagrams.py check  # exit 1 when a file is stale
 
 Six pictures are drawn here from data. The docs/overview/*.svg pictures are not made here.

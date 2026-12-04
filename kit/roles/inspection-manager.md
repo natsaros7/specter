@@ -34,7 +34,8 @@ Review depth within the tier rules, and a disputed verdict inside the approved d
 ## Escalates when
 
 - A disputed verdict you cannot settle, or one that would change the design: the Board.
-- A planned trust-layer change: the Board records it; you see it inspected deep and adversarially.
+- A planned trust-layer change: the Board records it; built by hand on deep, never by the factory (README note 3); you see it inspected
+  deep and adversarially.
 - The goal or end state is in question, or it is on the reserved list: the Maintainer.
 - A tripwire or a `guarded-task`: a hard stop for that task only, to the Maintainer. The rest of the line keeps running.
 

@@ -15,9 +15,9 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Maintainer | [maintainer.md](maintainer.md) | human | - | - | goal, last rung, final merge, reserved list | called for what others settle | filled |
 | Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | by hand |
 | Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | empty |
-| Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no question | retros only |
+| Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | retros only |
 | Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | empty |
-| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | disputed verdicts | reviews its own station's output | empty |
+| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | empty |
 | Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | empty |
 | Builder | [builder.md](builder.md) | light | deep | Build manager | one task, test first, gate run, Evidence (1) | approves; commits off branch | filled (1) |
 | Inspector | [inspector.md](inspector.md) | standard | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
