@@ -166,7 +166,7 @@ def factory_line():
     b += tx(hx - 22, ey + 16, "labelled; maintainer releases (see doc)", "sans", 12.5, "muted", "end")
     b += (f'<ellipse cx="950" cy="{ey}" rx="50" ry="18" fill="{T["glow"]}" opacity="0.08" transform="rotate(-20 950 {ey})"/>'
           + S.pen(S.ink_sparkle(950, ey, 22, 9), rev))
-    b += tx(924, ey - 2, "Human merge", "hand", 20, "review", "end") + tx(924, ey + 16, "the bot cannot", "sans", 12.5, "muted", "end")
+    b += tx(924, ey - 2, "Maintainer merge", "hand", 20, "review", "end") + tx(924, ey + 16, "the bot cannot", "sans", 12.5, "muted", "end")
     # the recorder and the harness: panels, crisp borders
     b += (f'<rect x="32" y="440" width="936" height="40" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
           + tx(500, 466, 'Recorder: <tspan class="sans muted" font-size="13">journal, board, plan comment</tspan>', "hand", 20, "ink", "middle"))
@@ -223,11 +223,11 @@ def daily_loop():
     xs = [90 + 156 * i for i in range(6)]
     ya, yb = 190, 430
     # (name, description, who, colour); the hand path follows pipeline.md and README "What it does on every change"
-    hand = [("Spec", "requirements → design", "planner", ai), ("Plan", "tasks, [REQ-…] IDs", "planner · you approve", ai),
-            ("Build", "test first, then code", "generator", ai), ("Gates", "the project's gates", "script, no AI", sc),
-            ("Review", "fresh context", "reviewer", ai), ("PR", "you, or auto-merge", "at tier none", hu)]
+    hand = [("Spec", "requirements → design", "Planner", ai), ("Plan", "tasks, [REQ-…] IDs", "Planner · you approve", ai),
+            ("Build", "test first, then code", "Builder", ai), ("Gates", "the project's gates", "script, no AI", sc),
+            ("Review", "fresh context", "Inspector", ai), ("PR", "you, or auto-merge", "at tier none", hu)]
     b = head("Every change, the same loop",
-             "Two ways to run it. Scripts decide pass or fail; a fresh reviewer reads the frozen diff.")
+             "Two ways to run it. Scripts decide pass or fail; a fresh Inspector reads the frozen diff.")
     b += tx(32, 108, "By hand: you and the agent in chat", "hand", 20, "ink")
     for i in range(5):
         b += link(xs[i] + 18, ya, xs[i + 1] - 20, ya, 100 + i)
@@ -239,7 +239,7 @@ def daily_loop():
     b += link(fx[0] + 18, yb, fx[1] - 20, yb, 120) + link(fx[1] + 18, yb, fx[2] - 20, yb, 121)
     b += S.pen(f"M{fx[1] - 14},{yb - 16} C{fx[1] - 40},{yb - 76} {fx[1] + 40},{yb - 76} {fx[1] + 14},{yb - 16}", T["bad"], ' stroke-dasharray="6 6"') \
         + chevron(fx[1] + 14, yb - 16, 1.1, 0, T["bad"])
-    b += tx(fx[1], yb - 90, "red gate or review blocker: 2 fix rounds, then escalate", "hand", 17, "bad", "middle")
+    b += tx(fx[1], yb - 90, "red gate or review blocker: 2 fix rounds, then it halts to the maintainer", "hand", 17, "bad", "middle")
     for i, (name, d, who, wc) in enumerate(hand):
         x = xs[i]
         b += f'<g class="st" style="--d:{round(2.4 * i - .4, 1)}s">' + lit_ring(x, ya, 110 + i) + node(x, ya, 130 + i, wc)
@@ -247,7 +247,7 @@ def daily_loop():
         b += tx(x, ya + 74, esc(who), "mono", 12, wc if wc != ai else T["muted"], "middle") + "</g>"
     fac = [("Approved spec", ["tasks.md"], "you approve", hu, 0),
            ("specter-run", ["Setup · Pass list · Build · Gates", "Review · Assemble · Publish"], "a script, not an agent", sc, 5.7),
-           ("PR", ["a person merges"], "you", hu, 11.6)]
+           ("Story PR", ["task PRs merge at the bar", "one story PR, you merge"], "you", hu, 11.6)]
     for i, (name, lines, who, wc, at) in enumerate(fac):
         x = fx[i]
         b += f'<g class="st" style="--d:{at}s">' + lit_ring(x, yb, 140 + i) + node(x, yb, 150 + i, wc)
@@ -261,7 +261,8 @@ def daily_loop():
     b += (tx(32, 590, "● AI role", "sans", 13, ai) + tx(124, 590, "● script", "sans", 13, sc) + tx(206, 590, "● human", "sans", 13, hu))
     return svg("daily-loop", "Every change, the same loop",
                "By hand: spec, plan, build, gates, review, PR. Or the factory: specter-run takes the spec's tasks through its stations "
-               "to a PR. Gates are scripts, review reads a frozen diff, and the merge is a person's or, at tier none, auto-merge.", 960, 612, b, css=motion(12))
+               "to a PR. Gates are scripts, review reads a frozen diff, and task PRs merge into the story branch at the bar. "
+               "The maintainer merges the story PR or, at tier none, auto-merge.", 960, 612, b, css=motion(12))
 
 
 def lint_demo():
