@@ -144,7 +144,7 @@ flowchart LR
    The human reads in this order: `### Behaviour` (does the visible change match the REQs?), then the hot spots in
    `### Where to look`, then the logic they point at. A file listed as mechanical is approved by its proof, not read, but only in a block regenerated from the trusted base copy;
    until `ready.py` checks the block, the human reruns it.
-   At the merge of the final story PR (a merge commit; squash only where the project's profile says so), the human
+   At the merge of the final story PR (a merge commit, not a squash: [`final-pr.md`](../playbooks/final-pr.md)), the human
    adds `Human-Findings: <n>` to the commit message: the number of
    problems the human found that the gates and the reviewer missed, `0` when none. Write it on every merge, so
    `tiers.py --evidence` can tell "no findings" from "no data": human-caught % counts only merges that carry the trailer,
