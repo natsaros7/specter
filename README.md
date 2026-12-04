@@ -114,7 +114,7 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 
 | Stage | Who coordinates | Status |
 |---|---|---|
-| 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.9 |
+| 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | built in 0.9, hardened in 0.10 to 0.12; review scaling on `main`; Human `none` stays off until it is verified live |
 | 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; escalations climb manager, Board, Maintainer (today the code still stops every halt for a human, #369) | slice 1 and the operating model (v150) on `main`; R1 shadow runs done; R2 passed 2026-12-02; R3 run 1 passed its safety bar 2026-12-03 |
 
