@@ -239,7 +239,7 @@ def daily_loop():
     b += link(fx[0] + 18, yb, fx[1] - 20, yb, 120) + link(fx[1] + 18, yb, fx[2] - 20, yb, 121)
     b += S.pen(f"M{fx[1] - 14},{yb - 16} C{fx[1] - 40},{yb - 76} {fx[1] + 40},{yb - 76} {fx[1] + 14},{yb - 16}", T["bad"], ' stroke-dasharray="6 6"') \
         + chevron(fx[1] + 14, yb - 16, 1.1, 0, T["bad"])
-    b += tx(fx[1], yb - 90, "red gate or review blocker: 2 fix rounds, then the Build manager decides", "hand", 17, "bad", "middle")
+    b += tx(fx[1], yb - 90, "red gate or review blocker: 2 fix rounds, then it halts to the maintainer", "hand", 17, "bad", "middle")
     for i, (name, d, who, wc) in enumerate(hand):
         x = xs[i]
         b += f'<g class="st" style="--d:{round(2.4 * i - .4, 1)}s">' + lit_ring(x, ya, 110 + i) + node(x, ya, 130 + i, wc)
