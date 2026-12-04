@@ -183,8 +183,9 @@ def safe_brief(feature, n, reason, kind, *rest, report=""):
     try:
         return brief(feature, n, reason, kind, *rest, report=report)
     except Exception as e:  # noqa: BLE001 - brief() only formats text; its failure must never lose the escalation
-        category, do = action(kind, "", reason)
-        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
+        (category, do), r = action(kind, "", reason), rung(kind)
+        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", RUNG.format(r, "" if r == MAINTAINER else SEAT),
+                          "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
                           f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])
 
 

@@ -36,6 +36,7 @@ class Boom:
 t = escalation.safe_brief("f", 1, "x\u202e\x9b[2Jy", "gates", 0, 1, "unknown", "/sb", Boom(), ["## Paths"])
 assert "the brief failed (OSError)" in t and "Do this" not in t and "\u202e" not in t and "\x9b" not in t, t
 assert "```text\nx" in t, t  # the reason sits in a fence
+assert "Rung: build manager (until the seat exists" in t, t  # the fallback keeps the rung (#343 ladder)
 assert "\u200b" not in escalation.clean("a\u200bb\ufeff"), "zero-width characters must be stripped"
 sys.exit(1 if bad else 0)
 PY
