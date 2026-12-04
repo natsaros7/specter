@@ -108,7 +108,7 @@ never approves or merges into `main`. The approved model (#343) lets a script (n
 | Guardrails rows count as declared only with a named enforcer and a past date | a placeholder row unlocking `none` | `kit/scripts/tiers.py:parse_guardrails` | G3 13c, G3 14b | tested | specter records the declaration and probes nothing |
 | Specter's own profile: `trust` tier (kit scripts, tests, AGENTS.md, steering) needs a deep reviewer and a human on the final story PR (trust-layer sign-off is decision A, #343); no tier is `none` | a trust-layer change merging on a light review | `.specs/steering/autonomy.md` | none | policy only | branch protection on main is not set, and that row stays undeclared |
 | Human `none` stays off for factory PRs until an eval justifies it | the factory merging without a human | design.md decision 13 (O5) | none | policy only | |
-| Fix-round cap: Builder, Builder, deep fix round, then escalation (the ladder of #343 is #369); one counter for gate and review failures | an agent looping on its own failure | `orchestrator/task.py:ROUNDS`, `TaskRun.to_green` | G6 o4 (red after gen, gen, planner) | tested | the kit's cap is fixed at 2 (`kit/docs/review-loop.md:49`) |
+| Fix-round cap: Builder, Builder, deep fix round, then escalation (the ladder of #343 is #369); one counter for gate and review failures | an agent looping on its own failure | `orchestrator/task.py:ROUNDS`, `TaskRun.to_green` | G6 o4 (red after gen, gen, planner) | tested | the kit's cap is fixed at 2 (`kit/docs/review-loop.md:50`) |
 
 ## 6. Secrets
 

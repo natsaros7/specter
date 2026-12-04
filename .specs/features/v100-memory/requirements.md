@@ -24,10 +24,10 @@ Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
   as merged, so a stale row is already possible.
 - `gh issue view 76 --json` offers `updatedAt` but no body-edit time, and `updatedAt` moves on every comment. Freshness
   therefore needs a reference point written in the body itself: the default-branch sha it was written at.
-- `.specs/features/v090-orchestrator/requirements.md:87-88` and `.specs/features/v090-orchestrator/design.md:152` and
+- `.specs/features/v090-orchestrator/requirements.md:89-90` and `.specs/features/v090-orchestrator/design.md:152` and
   `.specs/features/v090-orchestrator/design.md:163`: slice 2 already plans a plan-issue comment, claim comments,
   escalation labels and follow-up issues, written as the bot identity. This feature uses them as they are.
-- `.specs/features/v090-orchestrator/requirements.md:154-155`: specter's own development is out of scope for the
+- `.specs/features/v090-orchestrator/requirements.md:160-161`: specter's own development is out of scope for the
   orchestrator ("every such task escalates by design"). `.specs/features/v090-orchestrator/design.md:292`: R3 is "a real
   repository". #76 orders R3 as "a personal project, then work repos". The maintainer now wants specter first.
 - `kit/playbooks/sync.md:28` and `.specs/steering/lessons.md:3`: a lesson seen twice becomes a check, by hand. Review
@@ -179,7 +179,7 @@ mistakes turn into proposed checks that I approve.
 - The factory SHALL take a specter backlog item only once it is a task in an approved spec (v090's "It starts only from
   an approved spec", unchanged). Until the triage stage exists, a human session writes that spec.
 - Acceptance: the R3 row (`.specs/features/v090-orchestrator/design.md:292`) and the out-of-scope line
-  (`.specs/features/v090-orchestrator/requirements.md:154-155`) are amended to the decided order and cite
+  (`.specs/features/v090-orchestrator/requirements.md:160-161`) are amended to the decided order and cite
   [REQ-V100-08]. Mirror (G4) green.
 
 ### [REQ-V100-09] Learn step
