@@ -27,15 +27,26 @@ def cells(line):
     return [c.strip() for c in line.strip().strip("|").split("|")]
 
 
+def read(path, root):
+    try:
+        return path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise Bad("%s: not UTF-8" % path.relative_to(root).as_posix())
+
+
 def table(lines, head):
     """(line number, cells) of each body row of the table whose header is exactly `head`."""
+    width = len(cells(head))
     for i, ln in enumerate(lines):
         if ln.strip() == head:
             rows = []
             for j in range(i + 2, len(lines)):
                 if not lines[j].lstrip().startswith("|"):
                     break
-                rows.append((j + 1, cells(lines[j])))
+                c = cells(lines[j])
+                if len(c) < width:
+                    raise Bad("kit/roles/README.md:%d: row has %d cells, header has %d" % (j + 1, len(c), width))
+                rows.append((j + 1, c))
             return rows
     return None
 
@@ -44,15 +55,15 @@ def parse_readme(root):
     path = root / "kit/roles/README.md"
     if not path.is_file():
         raise Bad("kit/roles/README.md not found")
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = read(path, root).splitlines()
     rows = table(lines, ROSTER_HEAD)
     if not rows:
         raise Bad("kit/roles/README.md has no roster table (header: %s)" % ROSTER_HEAD)
     roster = []
     for _, c in rows:
-        m = re.search(r"\]\(([^)]+)\)", c[1])
+        m = re.search(r"\]\(([^)#]+)", c[1])
         also = [] if c[3] in ("-", "") else [t.strip() for t in c[3].split(",")]
-        roster.append({"role": c[0], "card": m.group(1) if m else c[1], "tiers": [c[2]] + also})
+        roster.append({"role": c[0], "card": (m.group(1)[2:] if m.group(1).startswith("./") else m.group(1)) if m else c[1], "tiers": [c[2]] + also})
     aliases = []
     for n, c in table(lines, ALIAS_HEAD) or []:
         pat = c[2][1:-1] if len(c[2]) > 1 and c[2][0] == c[2][-1] == "`" else c[2]
@@ -60,6 +71,8 @@ def parse_readme(root):
             rx = re.compile(pat)
         except re.error as e:
             raise Bad("kit/roles/README.md:%d: invalid pattern %r: %s" % (n, pat, e))
+        if rx.search(""):
+            raise Bad("kit/roles/README.md:%d: pattern matches the empty string" % n)
         aliases.append({"old": c[0].strip("`"), "new": c[1].strip("`"), "rx": rx, "line": n})
     return roster, aliases
 
@@ -74,9 +87,11 @@ def check_cards(root, roster, aliases, out):
         rel = p.relative_to(root).as_posix()
         if p.name == "README.md":
             continue
-        if p.name not in declared and p.stem.lower() not in old:
+        if p.stem.lower() in old:
+            continue  # a retired card is a stub: no roster row, no sections
+        if p.name not in declared:
             out.append("%s: card %s has no roster row" % (rel, rel))
-        have = {ln.rstrip() for ln in p.read_text(encoding="utf-8").splitlines()}
+        have = {ln.rstrip() for ln in read(p, root).splitlines()}
         out.extend('%s: missing section "## %s"' % (rel, h) for h in HEADINGS if "## " + h not in have)
 
 
@@ -86,8 +101,9 @@ def check_playbooks(root, roster, aliases, out):
     books = sorted((root / "kit/playbooks").glob("*.md"))
     for p in books:
         rel = p.relative_to(root).as_posix()
-        head = p.read_text(encoding="utf-8").splitlines()[:10]
-        owner = next((m.group(1).strip() for m in (re.match(r"Owner:\s*(.+)$", ln) for ln in head) if m), None)
+        head = read(p, root).splitlines()[:10]
+        owner = next((m.group(1) for m in (re.match(r"\*{0,2}Owner:\*{0,2}\s*(.+)$", ln) for ln in head) if m), None)
+        owner = None if owner is None else re.sub(r"[*`]", "", owner).strip().rstrip(".,").strip()
         if owner is None:
             out.append("%s: no Owner: line" % rel)
         elif owner.lower() in old:
@@ -99,7 +115,7 @@ def check_playbooks(root, roster, aliases, out):
 
 def check_chart(root, roster, out):
     path = root / "kit/docs/org-chart.html"
-    text = html.unescape(path.read_text(encoding="utf-8")).lower() if path.is_file() else ""
+    text = html.unescape(read(path, root)).lower() if path.is_file() else ""
     out.extend('kit/docs/org-chart.html: org chart lacks "%s"' % r["role"] for r in roster if r["role"].lower() not in text)
 
 
@@ -108,7 +124,7 @@ def check_aliases(root, aliases, out):
     for p in files:
         rel = p.relative_to(root).as_posix()
         own = {a["line"] for a in aliases} if rel == "kit/roles/README.md" else set()
-        for n, ln in enumerate(p.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        for n, ln in enumerate(read(p, root).splitlines(), 1):
             low = ln.lower()
             if n in own or "alias" in low or "retired" in low:
                 continue
@@ -123,6 +139,8 @@ def check_config(path, roster, aliases, out):
         runners = json.loads(Path(path).read_text(encoding="utf-8")).get("runners", {})
     except (OSError, ValueError, AttributeError) as e:
         raise Bad("cannot read config %s: %s" % (path, e))
+    if not isinstance(runners, dict):
+        raise Bad("%s: runners is not an object" % path)
     by_stem = {Path(r["card"]).stem: r for r in roster}
     by_role = {r["role"].lower(): r for r in roster}
     for key, cfg in runners.items():
