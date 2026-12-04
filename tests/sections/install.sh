@@ -17,9 +17,13 @@ snap() { (cd "$P" && find . -path ./.git -prune -o -type f -print | sort | xargs
 first=$(snap); "$KIT/install.sh" "$P" --agents=claude,codex,cursor >/dev/null; [ "$first" = "$(snap)" ] || fail "install not idempotent"
 grep -q "keep me" "$P/CLAUDE.md" || fail "user CLAUDE.md content lost"
 [ "$(grep -c 'specter:begin' "$P/AGENTS.md")" = 1 ] || fail "duplicate marker block"
-for f in .agents/skills/spec-first/SKILL.md .specs/kit/roles/reviewer.md .claude/agents/reviewer.md .specs/kit/playbooks/setup.md .specs/spec-kit.json .cursor/rules/spec-first.mdc .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit; do
+for f in .agents/skills/spec-first/SKILL.md .specs/kit/roles/inspector.md .claude/agents/inspector.md .specs/kit/playbooks/setup.md .specs/spec-kit.json \
+  .cursor/rules/spec-first.mdc .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit; do
   [ -e "$P/$f" ] || fail "missing $f"
 done
+for f in .specs/kit/CHARTER.md .specs/kit/roles/builder.md .specs/kit/roles/maintainer.md .claude/agents/builder.md .claude/agents/planner.md; do [ -e "$P/$f" ] || fail "missing $f"; done
+for f in roles/generator.md roles/reviewer.md; do [ ! -e "$P/.specs/kit/$f" ] || fail "retired card installed: $f"; done
+[ ! -e "$P/.claude/agents/generator.md" ] && [ ! -e "$P/.claude/agents/reviewer.md" ] || fail "retired agent installed"
 grep -qx "report.html" "$P/.specs/.gitignore" && [ "$(grep -c report.html "$P/.specs/.gitignore")" = 1 ] || fail ".specs/.gitignore line"
 [ ! -e "$P/.specs/kit/scripts/install.py" ] || fail "installer copied into project"
 [ -z "$(find "$P" -path "$P/.git" -prune -o -iname "*orchestrator*" -print -o -name specter_run.py -print)" ] || fail "install copied an orchestrator file"

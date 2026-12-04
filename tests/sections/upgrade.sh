@@ -19,25 +19,26 @@ rm -f "$B15/.specs/kit/MANIFEST"  # a 0.4.1 install has none
 kh "$NEWV"
 up15() { "$KH/install.sh" "$1" --agents=claude 2>&1; }
 baks() { find "$1/.specs" -maxdepth 1 -name 'kit.bak-*' | sort; }
-edit15() { echo "# mine" >> "$1/.specs/kit/playbooks/setup.md"; echo "x = 1" > "$1/.specs/kit/scripts/mine.py"; echo "# mine" >> "$1/.claude/agents/reviewer.md"; }
+edit15() { echo "# mine" >> "$1/.specs/kit/playbooks/setup.md"; echo "x = 1" > "$1/.specs/kit/scripts/mine.py"; echo "# mine" >> "$1/.claude/agents/inspector.md"; }
 
 A15="$TMP/t15/a"; cp -R "$B15" "$A15"; up15 "$A15" >/dev/null
 [ -z "$(baks "$A15")" ] || fail "15a: a pristine 0.4.1 install made a backup: $(baks "$A15")"
-[ -f "$A15/.specs/kit/MANIFEST" ] && grep -q " .specs/kit/playbooks/setup.md$" "$A15/.specs/kit/MANIFEST" && grep -q " .claude/agents/reviewer.md$" "$A15/.specs/kit/MANIFEST" || fail "15a: upgrade wrote no usable MANIFEST"
+[ -f "$A15/.specs/kit/MANIFEST" ] && grep -q " .specs/kit/playbooks/setup.md$" "$A15/.specs/kit/MANIFEST" && grep -q " .claude/agents/inspector.md$" "$A15/.specs/kit/MANIFEST" || fail "15a: upgrade wrote no usable MANIFEST"
 
 A15="$TMP/t15/b"; cp -R "$B15" "$A15"; edit15 "$A15"
-cp "$A15/.specs/kit/playbooks/setup.md" "$TMP/t15/x-setup"; cp "$A15/.specs/kit/scripts/mine.py" "$TMP/t15/x-mine"; cp "$A15/.claude/agents/reviewer.md" "$TMP/t15/x-rev"
+cp "$A15/.specs/kit/playbooks/setup.md" "$TMP/t15/x-setup"; cp "$A15/.specs/kit/scripts/mine.py" "$TMP/t15/x-mine"; cp "$A15/.claude/agents/inspector.md" "$TMP/t15/x-rev"
 out=$(up15 "$A15"); BK="$A15/.specs/kit.bak-0.4.1"
-cmp -s "$TMP/t15/x-setup" "$BK/playbooks/setup.md" && cmp -s "$TMP/t15/x-mine" "$BK/scripts/mine.py" && cmp -s "$TMP/t15/x-rev" "$BK/project/.claude/agents/reviewer.md" || fail "15b: backup does not hold the three edited files byte for byte: $out"
-[ "$(cd "$BK" && find . -type f | sort | tr '\n' ' ')" = "./playbooks/setup.md ./project/.claude/agents/reviewer.md ./scripts/mine.py " ] || fail "15b: backup holds more or less than the three files: $(cd "$BK" && find . -type f)"
-for n in playbooks/setup.md scripts/mine.py .claude/agents/reviewer.md; do echo "$out" | grep -qF "$n" || fail "15b: output does not name $n: $out"; done
+cmp -s "$TMP/t15/x-setup" "$BK/playbooks/setup.md" && cmp -s "$TMP/t15/x-mine" "$BK/scripts/mine.py" && cmp -s "$TMP/t15/x-rev" "$BK/project/.claude/agents/inspector.md" || fail "15b: backup does not hold the three edited files byte for byte: $out"
+[ "$(cd "$BK" && find . -type f | sort | tr '\n' ' ')" = "./playbooks/setup.md ./project/.claude/agents/inspector.md ./scripts/mine.py " ] || fail "15b: backup holds more or less than the three files: $(cd "$BK" && find . -type f)"
+for n in playbooks/setup.md scripts/mine.py .claude/agents/inspector.md; do
+  echo "$out" | grep -qF "$n" || fail "15b: output does not name $n: $out"; done
 B15B="$A15"
 
 A15="$TMP/t15/c"; cp -R "$B15" "$A15"; edit15 "$A15"
 NG="$TMP/t15/nogit"; mkdir -p "$NG"; cp -R "$KH/kit" "$KH/install.sh" "$KH/VERSION" "$NG/"  # a tarball: no .git, so no tag
 out=$("$NG/install.sh" "$A15" --agents=claude 2>&1); BK="$A15/.specs/kit.bak-0.4.1"
 echo "$out" | grep -q "could not verify" || fail "15c: output does not say could not verify: $out"
-for f in playbooks/setup.md scripts/mine.py playbooks/sync.md project/.claude/agents/reviewer.md; do [ -f "$BK/$f" ] || fail "15c: unverified backup lacks $f"; done
+for f in playbooks/setup.md scripts/mine.py playbooks/sync.md project/.claude/agents/inspector.md; do [ -f "$BK/$f" ] || fail "15c: unverified backup lacks $f"; done
 [ ! -e "$BK/AGENT_RULES.md" ] || fail "15c: backed up a file equal to the new kit"
 
 A15="$TMP/t15/d"; cp -R "$B15" "$A15"; up15 "$A15" >/dev/null
@@ -148,19 +149,36 @@ echo "$out" | grep "project-profile.md" | grep -q "missing" || fail "15c e: outp
 rm "$SE/.specs/spec-kit.json"; up15 "$SE" >/dev/null
 [ ! -e "$SE/.specs/spec-kit.json" ] || fail "15c e: the upgrade seeded spec-kit.json"
 # an edited owned agent is backed up on an adopt/fresh install too, and a symlinked kit part upgrades cleanly
-SG="$S15/g"; cp -R "$B15" "$SG"; rm -rf "$SG/.specs"; echo "# mine" >> "$SG/.claude/agents/reviewer.md"; cp "$SG/.claude/agents/reviewer.md" "$S15/g-rev"
+SG="$S15/g"; cp -R "$B15" "$SG"; rm -rf "$SG/.specs"; echo "# mine" >> "$SG/.claude/agents/inspector.md"; cp "$SG/.claude/agents/inspector.md" "$S15/g-rev"
 up15 "$SG" >/dev/null
-cmp -s "$S15/g-rev" "$SG/.specs/kit.bak-fresh/project/.claude/agents/reviewer.md" || fail "15c g: fresh install lost an edited agent: $(find "$SG/.specs" -maxdepth 1)"
+cmp -s "$S15/g-rev" "$SG/.specs/kit.bak-fresh/project/.claude/agents/inspector.md" || fail "15c g: fresh install lost an edited agent: $(find "$SG/.specs" -maxdepth 1)"
 SH="$S15/h"; cp -R "$B15" "$SH"; mkdir "$S15/h-tgt"; echo keep > "$S15/h-tgt/f"; rm -rf "$SH/.specs/kit/docs"; ln -s "$S15/h-tgt" "$SH/.specs/kit/docs"
 out=$(up15 "$SH") || fail "15c h: symlinked kit part crashed the upgrade: $out"
 [ "$(cat "$S15/h-tgt/f")" = keep ] && [ ! -L "$SH/.specs/kit/docs" ] || fail "15c h: link target touched or link kept"
 
 out=$("$KH/install.sh" "$SA" --uninstall 2>&1)
-[ ! -e "$SA/.specs/kit" ] && [ ! -e "$SA/AGENTS.md" ] && [ ! -e "$SA/.claude/agents/reviewer.md" ] && [ ! -e "$SA/.git/hooks/pre-commit" ] || fail "15c f: uninstall left kit files: $out"
+[ ! -e "$SA/.specs/kit" ] && [ ! -e "$SA/AGENTS.md" ] && [ ! -e "$SA/.claude/agents/inspector.md" ] && [ ! -e "$SA/.git/hooks/pre-commit" ] || fail "15c f: uninstall left kit files: $out"
 "$KH/install.sh" "$SD" --uninstall >/dev/null
 [ -f "$SD/.specs/kit.bak-0.4.1/scripts/mine.py" ] && [ -f "$SD/.specs/features/f-1/requirements.md" ] && [ -f "$SD/.specs/steering/extra.md" ] || fail "15c f: uninstall removed a backup or a project file"
 ! grep -q "specter" "$SD/AGENTS.md" || fail "15c f: uninstall left the block"; grep -q "^TOP of mine" "$SD/AGENTS.md" || fail "15c f: uninstall lost user text"
 
+fi; if sect 15g "upgrade retires generator and reviewer: unedited ones go, an edited one stays in place with a warning"; then
+R="$TMP/t15g"; mkdir -p "$R/.claude"; gitq -C "$R" init
+"$KIT/install.sh" "$R" --agents=claude >/dev/null
+for n in generator reviewer; do
+  echo "old $n" > "$R/.claude/agents/$n.md"; echo "old $n" > "$R/.specs/kit/roles/$n.md"
+  for f in .claude/agents/$n.md .specs/kit/roles/$n.md; do echo "$(git hash-object "$R/$f") $f" >> "$R/.specs/kit/MANIFEST"; done
+done
+E="$TMP/t15g-e"; cp -R "$R" "$E"; echo "# mine" >> "$E/.claude/agents/generator.md"; cp "$E/.claude/agents/generator.md" "$TMP/t15g-gen"
+"$KIT/install.sh" "$R" --agents=claude >/dev/null
+for f in .claude/agents/generator.md .claude/agents/reviewer.md .specs/kit/roles/generator.md .specs/kit/roles/reviewer.md; do
+  [ ! -e "$R/$f" ] || fail "15g: unedited $f not removed"; done
+for f in .claude/agents/builder.md .claude/agents/inspector.md .specs/kit/CHARTER.md; do [ -e "$R/$f" ] || fail "15g: missing $f"; done
+out=$("$KIT/install.sh" "$E" --agents=claude 2>&1)
+cmp -s "$TMP/t15g-gen" "$E/.claude/agents/generator.md" || fail "15g: edited agent not kept in place: $out"
+echo "$out" | grep -qF "install: kept .claude/agents/generator.md: edited since install; the role is now builder" || fail "15g: no warning: $out"
+[ ! -e "$E/.claude/agents/reviewer.md" ] && [ ! -e "$E/.specs/kit/roles/generator.md" ] || fail "15g: unedited retired file kept: $out"
+echo "$out" | grep -q "kept .claude/agents/reviewer.md" && fail "15g: warned about an unedited file" || true
 fi; if sect 26 "readme_check.py: broken link and missing alt fail, a clean README passes, a bad setting exits 2"; then
 R="$TMP/t26"; mkdir -p "$R/.specs" "$R/img"; touch "$R/img/a.png"
 rcheck() { python3 "$KIT/kit/scripts/readme_check.py" --specs "$R/.specs" 2>&1; }
