@@ -64,7 +64,7 @@ Release 0.12.0 shipped (Human `none` still off) · Python 3.8+, stdlib only, no 
 | Part | What it holds |
 |---|---|
 | `AGENT_RULES.md`, `playbooks/` | setup, new-feature, next-task, sync, refresh |
-| `roles/` | planner (deep), generator (standard), reviewer (fresh context) |
+| `roles/` | the roster: Planner (deep), Builder (light), Inspector (standard, fresh context), Gates & tools (scripts) |
 | `templates/` | requirements, design, tasks, steering files, autonomy profile |
 | `scripts/` | `spec_lint`, `spec_report`, `spec_sync_check`, `gates`, `tiers`, `ready` |
 | `docs/` | spec-driven method, review loop, model routing, chores |
@@ -159,8 +159,8 @@ Labels only: every change still gets the human check.
 
 ### Review contract
 
-- reviewer is a fresh context, working from the **base** commit's rules
-- a reviewer model in the implementer's family is a warning
+- the Inspector is a fresh context, working from the **base** commit's rules
+- an Inspector model in the Builder's family is a warning
 - a **blocker** needs location, evidence, trigger and consequence; anything less is advisory and becomes a follow-up
 - a Verification line must point at an artifact that exists at the head
 

@@ -9,8 +9,14 @@ Paths under `~/.specter-run/` are on the operator's machine, outside any repo.
 ## 0. The 60-second picture
 
 - specter is two things. The **kit** (`kit/`) is markdown rules plus stdlib Python scripts, copied into a project's `.specs/kit/`
-  by `install.sh`. The **orchestrator** (`orchestrator/`, "Foreman") is a Python CLI that runs one spec task through three LLM
+  by `install.sh`. The **orchestrator** (`orchestrator/`, Gates & tools) is a Python CLI that runs one spec task through three LLM
   agents. It is not installed into projects (`orchestrator/README.md`).
+- **Roster** (the approved operating model, #343, `kit/roles/README.md`): Planner deep, Builder light (deep for trust-layer tasks),
+  Inspector standard (deep on the trust layer),
+  Gates & tools script. Code keeps the role ids `planner`/`generator`/`reviewer`;
+  until the runner split the runner gives the Builder Sonnet and the Inspector Opus.
+- **Planned, not built** (v150): task PRs merge into the story's integration branch at the bar (a script) and the maintainer
+  reviews and merges one final story PR; a stuck task goes to the Build manager first (ladder: manager, board, maintainer).
 - One orchestrator run means one task of one feature, in a local sandbox clone, on one machine. Its result is a pushed branch in a
   local bare repo, never a GitHub PR (`orchestrator/task.py#TaskRun.push`).
 - Everything the orchestrator records is append-only JSONL plus files under `~/.specter-run/`. There is no database, server, API,
@@ -32,10 +38,10 @@ Paths under `~/.specter-run/` are on the operator's machine, outside any repo.
 | Run (board model) | **exists**, derived at render time, not stored | dict per journal | `id: str`, `feature: str`, `n: int`, `outcome: "running"\|"PR pushed"\|"escalated"\|"stopped"\|"stale"\|"unreadable"`, `live: bool`, `start: epoch float\|None`, `wall: float s`, `rounds: int`, `dispatches: int`, `cost: float USD`, `costs: [(epoch, usd)]`, `steps: [Step]`, `work: str path\|None`, `models: {role: model id}`, `reason: str\|None`, `category: str\|None`, `action: str\|None` | `orchestrator/board_model.py#build_run`, `#unreadable_run` |
 | Task | **exists** | a checkbox line in `.specs/features/<feature>/tasks.md` | `n: int`, `ticked: bool`, item text `str`; optional `after: <n>[, <n>]` (prerequisites); the word `DECISION` in an unticked task blocks the run; `Touches:` bullet in `design.md` `### Task N` | `orchestrator/specter_run.py#task_items`, `#ready_tasks`, `#touches`, `#preconditions` |
 | Feature | **exists** | kebab-case folder `.specs/features/<feature>/` | `requirements.md`, `design.md`, `tasks.md`, `done.md` (the pass list, written in round 0); `Status:` line, one of `Proposed`, `In progress`, `Blocked`, `Done`, `Dropped` (+ optional date) | `kit/scripts/spec_lint.py#STATES`, `#feature_status`; `orchestrator/task.py#TaskRun.__init__` |
-| Step ("stage") | **exists**, derived, not stored | one per journal event family | `kind: "preflight"\|"passlist"\|"build"\|"fix"\|"verify"\|"gates"\|"review"\|"pr"\|"escalated"\|"stopped"`, `label: str`, `role: "planner"\|"generator"\|"reviewer"\|None` (None = Foreman), `round: int\|None`, `state: "live"\|"ok"\|"bad"\|"todo"`, `note: str`, `start: epoch\|None`, `seconds: float\|None`, `cost: float\|None`, `tokens: int\|None`, `gates: [(name, "ok"\|"bad"\|"todo")]\|None`, `rc: int\|None`, `events: [journal event]`, `paths: [str]` | `orchestrator/board_model.py#_step`, `#LABEL`, `#HANDLERS` |
-| Iteration (fix round) | **exists** | `round: int` 0, 1, 2 | round 0 = Builder (generator), round 1 = Builder fix, round 2 = Architect (planner) fix; gate failures and review blockers spend the same counter | `orchestrator/task.py#ROUNDS`, `#TaskRun.to_green` |
+| Step ("stage") | **exists**, derived, not stored | one per journal event family | `kind: "preflight"\|"passlist"\|"build"\|"fix"\|"verify"\|"gates"\|"review"\|"pr"\|"escalated"\|"stopped"`, `label: str`, `role: "planner"\|"generator"\|"reviewer"\|None` (None = Gates & tools, the scripted line), `round: int\|None`, `state: "live"\|"ok"\|"bad"\|"todo"`, `note: str`, `start: epoch\|None`, `seconds: float\|None`, `cost: float\|None`, `tokens: int\|None`, `gates: [(name, "ok"\|"bad"\|"todo")]\|None`, `rc: int\|None`, `events: [journal event]`, `paths: [str]` | `orchestrator/board_model.py#_step`, `#LABEL`, `#HANDLERS` |
+| Iteration (fix round) | **exists** | `round: int` 0, 1, 2 | round 0 = Builder, round 1 = Builder fix, round 2 = Planner fix; gate failures and review blockers spend the same counter | `orchestrator/task.py#ROUNDS`, `#TaskRun.to_green` |
 | Dispatch (one agent run) | **exists** | journal `dispatch` + `dispatched` pair; files `<template>-<round>` (`passlist`, `generator-N`, `planner-fix-N`, `review-N`) | see events table | `orchestrator/specter_run.py#run_role` |
-| Agent role | **exists** | config `runners.<role>` | `planner` / `generator` / `reviewer`; display names Architect / Builder / Inspector, Foreman for the orchestrator | `orchestrator/board_view.py#AGENT` |
+| Agent role | **exists** | config `runners.<role>` | `planner` / `generator` / `reviewer`; display names Planner / Builder / Inspector, Gates & tools for the orchestrator | `orchestrator/board_view.py#AGENT` |
 | Gate | **exists** | a row of the `Gates` table in `.specs/steering/spec-rules.md` | `#` (optional), `Gate: str`, `Command: str` (one code span); result row `- <label>: pass (<last line>)\|FAIL (exit N)\|not run`, then `commit: <sha>[+dirty]`, `verdict: ready (N passed)\|not ready (F failed, R not run)` | `kit/scripts/gates.py` (docstring), `orchestrator/board_model.py#GATE_ROW` |
 | Review | **exists** | `reports/review-N.md`; journal `review` | journal: `blockers: int`, `advisories: int`, `round: int`. Report: one table `\| Severity \| Location \| Evidence \| Trigger \| Consequence \| Fix \|`, severity `blocker`\|`advisory`; `- complexity: trivial\|non-trivial` | `orchestrator/task.py#parse_review`, `#HEADER` |
 | Risk tier | **exists** | journal `tier` event, `tier` field (from `tiers.py --json`) | `tier: str` (profile-defined name), `reviewer: "standard"\|"deep"`, `human: "none"\|"spot"\|"required"`, `set_by: {file, glob}`, `counts: {tier: int}`, `guardrails: dict`, `reasons: [str]`, `profile_commit: str`, `labels_only: bool` (always false) | `kit/scripts/tiers.py#label`; real journal |
@@ -67,7 +73,7 @@ Types below are from the code and checked against 19 real journals.
 | `tools` | `role`, `dispatch: str`, `source: "stream-json"\|"json"\|"none"`, `counts: {tool: int}\|null`, `bash: [{cmd: str, ok: bool\|null, rc?: int, denied?: bool, piped?: bool}]`, `bash_dropped?: int`, `denials: [obj]`, `stream_ok: bool`, `truncated?: bool` | after each dispatch | `task.py#read_stdout`, `#TaskRun.usage` |
 | `usage` | `role`, `input_tokens: int`, `output_tokens: int`, `cache_read_input_tokens: int`, `cache_creation_input_tokens: int`, `total_cost_usd: float` | after each dispatch, when the CLI reported it | `task.py#TaskRun.usage` |
 | `masked` / `withheld` | `file: str`, `lines: int`, (`withheld`) `reason: str` | flagged text hidden from the reviewer | `task.py#TaskRun.screened` |
-| `commit` | `round: int`, `message: str`, `head: str` | Foreman commits the agent's work | `task.py#TaskRun.commit` |
+| `commit` | `round: int`, `message: str`, `head: str` | Gates & tools commits the agent's work | `task.py#TaskRun.commit` |
 | `trust_check` / `trust_check_error` | `files: int`, `guarded: [str]` / `error: str` | after each commit | `task.py#TaskRun.trust_check` |
 | `gate` | `rc: int`, `round: int`, `output: str` (path to `gate-N.out`) | after gates | `task.py#TaskRun.gates` |
 | `gates_green` | `round`, `base`, `head` | gates exit 0 | `task.py#TaskRun.to_green` |
@@ -123,11 +129,11 @@ stateDiagram-v2
     Verify --> Gates
     Gates --> Review: green
     Gates --> Build: red, round 1
-    Gates --> ArchitectFix: red, round 2
+    Gates --> PlannerFix: red, round 2
     Review --> PR: no complete blocker
     Review --> Build: blockers, round 1
-    Review --> ArchitectFix: blockers, round 2
-    ArchitectFix --> Verify
+    Review --> PlannerFix: blockers, round 2
+    PlannerFix --> Verify
     PR --> [*]: pushed
     Gates --> Escalated: red after round 2
     Review --> Escalated: blockers after round 2
@@ -135,13 +141,13 @@ stateDiagram-v2
 
 | Stage (`kind`) | Done by | Ends `ok` when | Ends `bad` when | Source |
 |---|---|---|---|---|
-| Preflight | Foreman | command rc 0 | rc ≠ 0 → escalated (`preflight`) | `task.py#TaskRun.preflight` |
-| Pass list | Inspector (reviewer) | a numbered list is written and committed | empty or not numbered → escalated (`decision`) | `task.py#TaskRun.to_green` |
-| Build / Architect fix | Builder / Architect | agent rc 0 and a report | timeout, rc ≠ 0, no report → escalated (`infra`) | `board_model.py#_close_dispatch` |
-| Verify | Foreman (`trust_check`) | no guarded path touched | guarded path touched → escalated (`tripwire`) | `board_model.py#_add_verify` |
-| Gates | Foreman (`gates.py`) | rc 0 | rc ≠ 0 → next round or escalated (`gates`) | `board_model.py#_add_gate` |
+| Preflight | Gates & tools | command rc 0 | rc ≠ 0 → escalated (`preflight`) | `task.py#TaskRun.preflight` |
+| Pass list | Inspector | a numbered list is written and committed | empty or not numbered → escalated (`decision`) | `task.py#TaskRun.to_green` |
+| Build / Planner fix | Builder / Planner | agent rc 0 and a report | timeout, rc ≠ 0, no report → escalated (`infra`) | `board_model.py#_close_dispatch` |
+| Verify | Gates & tools (`trust_check`) | no guarded path touched | guarded path touched → escalated (`tripwire`) | `board_model.py#_add_verify` |
+| Gates | Gates & tools (`gates.py`) | rc 0 | rc ≠ 0 → next round or escalated (`gates`) | `board_model.py#_add_gate` |
 | Review | Inspector (fresh context) | `blockers == 0` | blockers → next round or escalated (`review`) | `board_model.py#_add_review` |
-| PR | Foreman (`ready.py`, push) | `ready_rc == 0`, then `pushed` | not ready → escalated (`decision`) | `board_model.py#_add_pr` |
+| PR | Gates & tools (`ready.py`, push) | `ready_rc == 0`, then `pushed` | not ready → escalated (`decision`) | `board_model.py#_add_pr` |
 
 Caps on this loop: at most 3 rounds (2 fix rounds) and at most `max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews).
 
@@ -199,7 +205,7 @@ The orchestrator does not read the queue to pick work.
 | Plan a feature (list ready tasks) | `specter_run.py plan <feature>` | anyone with a shell as the operator's OS user | **exists** | `specter_run.py#plan` |
 | Start a run | `specter_run.py task <feature> <n> --sandbox <dir> [--config f]` | same | **exists** | `specter_run.py#main` |
 | Stop a run (graceful) | create `~/.specter-run/STOP`; checked before each dispatch, the current agent finishes; exit 3, worktrees cleaned. Nothing deletes the file, so later runs stop too until it is removed | same | **exists** | `specter_run.py#stop_requested`, `task.py#TaskRun.dispatch` |
-| Kill a run | Ctrl-C / SIGTERM on the Foreman: kills the agent's process group or `docker kill`s its box | same | **exists** | `specter_run.py#run_role`, `#_box_kill` |
+| Kill a run | Ctrl-C / SIGTERM on the orchestrator: kills the agent's process group or `docker kill`s its box | same | **exists** | `specter_run.py#run_role`, `#_box_kill` |
 | Retry | rerun `task`; starts from the sandbox's current base, kept worktree lost | same | **exists** (no resume) | `escalation.py#AGAIN` |
 | Act on an escalation | read `escalation.md`, fix in the sandbox, commit, rerun | the maintainer | **exists** | `escalation.py#KINDS` |
 | Render / open the board | `specter_run.py board [--open] [--demo] [--refresh-queue]` | same | **exists** | `specter_run.py#main` |
@@ -236,7 +242,7 @@ approve or merge: that is a declared Guardrail the platform enforces, not code i
 | Agent runs per task | default 7, 1 to 7 | config.json `max_dispatches` | `specter_run.py#load_config` |
 | Per-dispatch and per-gate-run timeout | default 2700 s, 60 to 14400 | config.json `timeout_s` | same |
 | Fix rounds | 2 (3 rounds) | code; `ready.py` also refuses `rounds` > 2 | `task.py#ROUNDS`, `kit/scripts/ready.py` |
-| Reviewer model ≠ generator model | enforced | config.json | `specter_run.py#load_config` |
+| Inspector model ≠ Builder model | enforced | config.json | `specter_run.py#load_config` |
 | Box memory / CPUs | `4g` / `2` (≤64) | config.json `box_memory`, `box_cpus` | same |
 | Box pids, network, kill | 1024 pids; `bridge` (open egress); in-box `timeout` at `timeout_s + 30`; SIGTERM grace 10 s | code | `specter_run.py#box_cmd`, `#run_role` |
 | git call timeout | 600 s | code | `specter_run.py#_git` |
@@ -280,10 +286,10 @@ approve or merge: that is a declared Guardrail the platform enforces, not code i
 | Reviewer / CODEOWNER | **partial**: the Inspector agent reviews every task; the maintainer approves and merges `required` and `spot` PRs. `CODEOWNERS` is only a guarded path; no code reads it | `pr.md` blocks (Behaviour, Where to look, Gates, Risk tier, Review, Readiness) | `tiers.py#GUARDED`, `#AUTONOMY` |
 | Rules owner | **partial**: the maintainer; rule files are guarded, so every edit is human-tier | `autonomy.md`, `spec-rules.md`, `tiers.py --evidence` `demote:` lines | `kit/templates/steering/autonomy.md` |
 | Team lead | **does not exist** | | |
-| Operator (the maintainer, or a controller session) | **exists**: runs `task`, watches the board, handles escalations | board: runs, pipeline graph, step panel (agent, model, duration, tokens, cost, gates, files, raw journal), "Waiting on you" (escalations + open PRs), queue pane | `orchestrator/README.md` § Factory board |
+| Operator (the maintainer, or a session acting as organizer) | **exists**: runs `task`, watches the board, handles escalations | board: runs, pipeline graph, step panel (agent, model, duration, tokens, cost, gates, files, raw journal), "Waiting on you" (escalations + open PRs), queue pane | `orchestrator/README.md` § Factory board |
 | Controller (a Claude session that dispatches agents) | **exists** by convention, not in code | issues, journals, board | `AGENTS.md` |
-| Factory agents: Architect (planner), Builder (generator), Inspector (reviewer) | **exists**; separate headless `claude -p` runs | their prompt and role brief only | `kit/roles/`, `orchestrator/prompts/` |
-| Foreman | **exists**; deterministic Python, not an agent | | `orchestrator/task.py` |
+| Factory agents: Planner, Builder, Inspector | **exists**; separate headless `claude -p` runs | their prompt and role brief only | `kit/roles/`, `orchestrator/prompts/` |
+| Gates & tools | **exists**; deterministic Python, not an agent | | `orchestrator/task.py` |
 | Factory GitHub App | **partial**: an identity that may write `orch/*` branches and open PRs, cannot approve or merge; no orchestrator code uses it yet (pushes stay local) | | `docs/overview/factory-cast.svg`; `task.py#TaskRun.push` |
 | Approver App | **partial**: separate identity for the `none`-tier auto-merge test | | `tests/live/github/README.md` |
 
@@ -337,7 +343,7 @@ stops the live pulse; inline SVG icons `ok`, `bad`, `live`, `todo`, `skip`, `loo
 | Fact | Value | Source |
 |---|---|---|
 | Purpose | where the project is against its goal: the plan's ladder of levels, the current game's tasks, parked side quests, and a summary of factory runs | `~/.specter-run/questmap.py` (module docstring) |
-| Generator | `~/.specter-run/questmap.py`, stdlib Python, **not in the repo, not tested**; the controller rebuilds it at every PR landing; the page reloads every 60 s | module docstring, `#TEMPLATE` |
+| Generator | `~/.specter-run/questmap.py`, stdlib Python, **not in the repo, not tested**; the session acting as organizer rebuilds it at every PR landing; the page reloads every 60 s | module docstring, `#TEMPLATE` |
 | Network | runs `gh` (60 s timeout per call) at rebuild time; the page itself reads nothing | `questmap.py#gh` |
 | Hardcoded | the plan issue (`PLAN = 76`), the current game (`GAME`: label `v110`, issue 110, `cut: 14`, `cut_on: 2026-11-30`, task short names), the maintainer-merged task set (`HIS`), the "why" text, the next world (a summary of #210), the "found today" date `2026-11-30` | `questmap.py#GAME`, `#HIS`, `#WHY`, `#NEXT_WORLD`, `#side` |
 | Visual direction (finished redesign) | a night-sky star atlas. The #76 ladder is a hand-inked constellation (two pen passes per stroke); a ghost marks the current star, which pulses gold; #210 sits on the horizon as "the next world" (a nebula). Indigo night palette (green done, blue in review, gold now), a pale day-chart light mode, a handwriting face (Architects Daughter, embedded as base64 woff2) and a serif display face | `questmap.py#ink_line`, `#chart`, `#page`, `#TEMPLATE` |
@@ -362,7 +368,7 @@ Views (URL hash; tabs Map, Game, Side quests, Factory board):
 |---|---|---|
 | `#map` | the end goal and why; the ladder of levels (rungs) from #76 as a constellation, with the current one; the next world (#210); panels for the current level, "The factory" and "Side quests" | `questmap.py#levels`, `#chart`, `#level_panel` |
 | `#lvl-N`, `#lvl-next` | one level's panel (the rung's name, state and description; `next` is #210) | `questmap.py#chart`, script `show()` |
-| `#game` (and `#t<N>` anchors) | the current game (#110), tasks 1 to 14: per task state, issue link, PR link and state, who merges (the maintainer for trust-layer tasks in `HIS`, the controller for the rest); counts merged / in review / building / to do; tasks 15 to 23 in a dimmed "Deferred to the backlog" block (decision D3 per the maintainer; the code holds only `cut: 14` and `cut_on`) | `questmap.py#meter`, `#task_rows`, `#level_panel` |
+| `#game` (and `#t<N>` anchors) | the current game (#110), tasks 1 to 14: per task state, issue link, PR link and state, who merges (the maintainer for trust-layer tasks in `HIS`, the session acting as organizer for the rest); counts merged / in review / building / to do; tasks 15 to 23 in a dimmed "Deferred to the backlog" block (decision D3 per the maintainer; the code holds only `cut: 14` and `cut_on`) | `questmap.py#meter`, `#task_rows`, `#level_panel` |
 | `#side` | "Found on the way" (open `bug` issues created on or after 2026-11-30) vs "The camp" (every other open issue, `bug`/`retro` tags) | `questmap.py#page` |
 | Factory panel (on `#map`) + tab link | total runs, pushed / escalated / other counts, one mark per run, the last run's task, end event and time; links to `board.html` | `questmap.py#page` |
 
