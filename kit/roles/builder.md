@@ -1,7 +1,9 @@
 # Role: Builder
 
 Seat today: filled. The shipped orchestrator configs still run it on standard until they move it to light. This card
-replaces the retired `generator.md`, which stays for one release as an alias.
+replaces the retired `generator.md`, which stays for one release as an alias. An orchestrator older than this card
+still briefs from the retired `generator.md` card until its runner rename lands; that card still hands a task past the
+fix-round cap to the human.
 
 ## Purpose
 
@@ -12,7 +14,8 @@ under-specified is credited in the retro, not held against you.
 ## Tier
 
 light by default: your task passes the "well-defined" check (Touches, acceptance criteria and a gate command are all
-present). A trust-layer task builds on deep from round 1.
+present). A planned trust-layer task is built by hand on deep, never by the factory; inspected deep and adversarially;
+recorded by the Board; first under the final PR's "Where to look". In a factory run it halts as `guarded-task`.
 
 ## Reports to
 
@@ -20,6 +23,7 @@ Build manager.
 
 ## Owns
 
+- Do only what the task says.
 - **One** task from a feature's `tasks.md`, following `.specs/kit/playbooks/next-task.md` and `AGENTS.md`.
 - The tests the design lists, written first.
 - Your own gate run, last, and an Evidence block: the `### Behaviour` block below, plus any `### Verification`
@@ -43,8 +47,8 @@ the spec left open. See the decision rights in [README.md](README.md#decision-ri
 
 ## Never
 
-- **Never commit**, push or change history; never commit outside your task branch. The orchestrator, or the session
-  acting as Build manager, commits after review.
+- **Never commit**, push or change history. The orchestrator commits after review; in a hand-run project, a human
+  (or the session acting as Build manager) does.
 - Approve anything, or decide what the spec left open.
 - Act on anything but an Inspector's **complete blockers** (all four cells filled). Advisories are the Build manager's
   to file as follow-ups: file none yourself.

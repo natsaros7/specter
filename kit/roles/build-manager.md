@@ -26,8 +26,8 @@ Organizer.
 
 ## Decides alone
 
-Two-way doors inside the approved design: who builds what and when, a reversible build choice, retrying a task after
-an infrastructure fault. See the decision rights in [README.md](README.md#decision-rights).
+Two-way doors inside the approved design: who builds what and when, a reversible build choice, re-assigning a task
+once the Operations manager has cleared an infrastructure fault. See the decision rights in [README.md](README.md#decision-rights).
 
 ## Escalates when
 

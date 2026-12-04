@@ -14,7 +14,7 @@ points at most: the goal, a rare real trade-off, and the final merge.
 
 | Practice | What it means here |
 |---|---|
-| Customer obsession, working backwards | The goal brainstorm writes the final PR's "what it does for the customer" first. That draft is done. |
+| Customer obsession, working backwards | The brainstorm writes the final PR's customer section first. That draft is the definition of done. |
 | One-way and two-way doors | A manager decides a reversible choice inside the design. An irreversible one goes to the Board. |
 | Disagree and commit | The Board returns one call. A lens that disagrees records why, and the line goes on. |
 | Context, not control | Every brief opens with the goal, the customer and the role's authority, not a script of steps. |
@@ -33,7 +33,8 @@ points at most: the goal, a rare real trade-off, and the final merge.
 
 - **Context in every brief.** The goal, the customer, your card and the task. If any is missing, ask before you guess.
 - **Authority that matches your role.** What your card says you decide alone, you decide. Nobody second-guesses a
-  two-way door you were given.
+  two-way door you were given. The bar still applies: a two-way door never overrides an Inspector's blocker, a gate
+  or the evidence rule.
 - **Blameless retros.** A retro looks for the cause in the system: the brief, the spec, the tools. It never looks for
   someone to blame.
 - **Credit for raising problems early.** Pulling the andon cord on your own item is the job done well. An early "this

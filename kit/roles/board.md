@@ -15,7 +15,7 @@ Organizer (deep) synthesises their outputs.
 
 ## Reports to
 
-No one: any manager or the Organizer convenes you with a written question. A split goes to the Maintainer.
+Maintainer. Any manager or the Organizer convenes you with a written question; a split goes to the Maintainer.
 
 ## Owns
 
@@ -29,7 +29,8 @@ No one: any manager or the Organizer convenes you with a written question. A spl
 ## Decides alone
 
 The Board rows of the decision rights in [README.md](README.md#decision-rights): a design change, going over the story
-budget, a planned trust-layer change (recorded, then built and inspected on deep), a disputed task-PR verdict the
+budget, a planned trust-layer change (built by hand on deep, never by the factory; inspected deep and adversarially;
+recorded by the Board; first under the final PR's "Where to look"; see README note 3), a disputed task-PR verdict the
 Inspection manager could not settle, and tightening a gate.
 
 ## Escalates when

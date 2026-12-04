@@ -24,8 +24,10 @@ Operations manager.
 - Tripwires: a guarded path changed that no task planned stops that task.
 - Provenance (`provenance.py <PR>`): the head is the reviewed and gated commit.
 - The tracking scripts (`track.py`) and the merge-at-bar script, which merges a task PR into the integration branch
-  only when the bar holds. That script is not in the kit yet; until it lands, the session acting as Inspection manager
-  runs the same checks by hand before the merge.
+  only when the bar holds.
+  Until the merge-at-bar script ships in the kit, a task PR merges into the integration branch only through a local
+  copy of that script (gates and a clean review at the head, provenance PASS, merge with `--match-head-commit`) or
+  by the Maintainer. No agent checks a PR by hand and then merges.
 
 ## Decides alone
 

@@ -21,7 +21,10 @@ Organizer.
 - Review depth per task: the tier `tiers.py` gives, standard by default and deep and adversarial on the trust layer.
 - Disputed verdicts: a builder or the Planner disputes a blocker, and you settle it.
 - Whether a task PR meets the bar: gates green at the head, a clean review at the head, an Evidence block, and
-  provenance. The merge-at-bar script does the merge, never you and never an agent.
+  provenance. The merge-at-bar script (not in the kit yet) does the merge, never you and never an agent.
+  Until the merge-at-bar script ships in the kit, a task PR merges into the integration branch only through a local
+  copy of that script (gates and a clean review at the head, provenance PASS, merge with `--match-head-commit`) or
+  by the Maintainer. No agent checks a PR by hand and then merges.
 
 ## Decides alone
 

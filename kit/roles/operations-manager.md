@@ -32,7 +32,8 @@ box or worktree, fixing a tracker label. See the decision rights in [README.md](
 ## Escalates when
 
 - A fix needs more budget than the story has, or changes the design: the Board.
-- A change to settings, the platform rules or the organisation's policy limits: on the reserved list, the Maintainer.
+- A change to settings or the platform rules: on the reserved list, the Maintainer.
+- A policy limit in the way: stop and tell the Maintainer. A policy limit is never worked around, by anyone.
 - A tripwire or a `guarded-task`: a hard stop for that task only, to the Maintainer. The rest of the line keeps running.
 
 ## Never

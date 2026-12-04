@@ -24,7 +24,8 @@ Maintainer.
 - The wave retro (short) and the story retro (the full Board of five lenses), blameless, with one owner per action.
 - Turning a recurring problem into a scripted check (`rule-to-gate`), and the periodic gate inspection: keep, loosen,
   merge or retire each gate against its cost and value.
-- The final story PR, written for the customer first.
+- The final story PR, written for the customer first, with every planned trust-layer change listed first under
+  "Where to look".
 - The scoreboard: lead time from goal to final PR, the Maintainer's touches per story, escalations by rung, rework
   rounds and cost per story.
 
