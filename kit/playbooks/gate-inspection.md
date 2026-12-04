@@ -24,9 +24,11 @@ against its value (true catches). A startup keeps few, sharp gates. A gate that 
 3. **The Board decides.** The Organizer brings the table with its recommendation; the Board returns one call per gate.
    A split Board goes to the maintainer with up to 3 options.
 4. **Land the result.**
-   - **Tightening** lands as a normal task PR, like any other check.
-   - **Loosening, merging away or retiring** a gate lands only in a story PR that the maintainer merges, because changes
-     to rules and gates are on the reserved list. Name it under "Where to look" in that PR.
+   - Gates and rules sit in guarded paths, so every change follows decision A: planned, built by hand on deep, never by the
+     factory, and it reaches the default branch only in a PR the maintainer merges. Name it first under "Where to look".
+   - **Tightening:** the Board decides and records it.
+   - **Loosening, restructuring, merging away or retiring:** the Board proposes, the maintainer merges.
+   - **Until the code lands:** the session acting as organizer runs this by hand; there is no schedule or data yet.
 5. **Record it.** The verdict, the numbers it rested on, and the decision go on the ticket and in the ledger.
 
 ## Guard

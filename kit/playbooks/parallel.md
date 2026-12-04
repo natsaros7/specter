@@ -33,7 +33,8 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 1. Land each worker's commit on one batch branch cut from the story's integration branch (`<prefix>/<story>/task-<n>`)
    with `git cherry-pick <sha>`, and check its exit code. A conflict is resolved by hand, not skipped. Nobody
    cherry-picks onto the integration branch (`<prefix>/<story>/integration`) itself: the batch reaches it as one task PR,
-   merged at the bar through the merge-at-bar script (or by the Maintainer).
+   merged at the bar through the merge-at-bar script (until the kit ships it: README note 4 of `kit/roles/README.md`) or by the
+   Maintainer.
 2. After each landing, count the task lines in `tasks.md`: a conflict can drop one.
 3. Run the project's Gates (in a container where scanners slow the host) once on the batch tip, the PR head the bar
    reads, not per worker. Read each gate's `rc`.

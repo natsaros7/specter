@@ -31,11 +31,14 @@ that fails the build, so the mistake cannot pass quietly (poka-yoke: make the er
 | Change | Who |
 |---|---|
 | Add a check that only reports (no block) | the Organizer |
-| A check that blocks, or tightens an existing gate | the Board, via the retro or the gate inspection; lands as a normal task PR |
+| A check that blocks, or tightens an existing gate | the Board, via the retro or the gate inspection; planned, by hand on deep (decision A) |
 | Loosening or retiring a gate | not here: see [`gate-inspection.md`](gate-inspection.md) |
 
-Changes to rules and gates are on the maintainer's reserved list. A task PR that only adds or tightens a check merges
-into the story's integration branch at the bar; the maintainer sees it in the final story PR.
+Gates and rules live in guarded paths, so a change to them follows decision A: planned, built by hand on deep, never by the
+factory, and it reaches the default branch only in a PR the maintainer merges. The Board decides and records a tightening; for
+loosening, restructuring or retiring, the Board proposes and the maintainer merges.
+
+**Until the code lands:** the session acting as organizer runs this playbook by hand; there is no schedule or data yet.
 
 ## Keep it cheap
 

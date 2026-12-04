@@ -12,7 +12,8 @@ Roles: [`../roles/README.md`](../roles/README.md).
 3. **Fill the template below.** Every claim links to its evidence: a task PR, a decision record, a gate output.
 4. **Put the trust layer first.** Any planned trust-layer change goes first under "Where to look", with why it matters. No trust-layer
    change reaches the default branch without the maintainer's merge.
-5. **Run the final review** and paste its result, with the gates, at the head ([`next-task.md`](next-task.md) and the review loop).
+5. **Run the final review** and paste its result, with the gates, at the head ([`review-loop.md`](../docs/review-loop.md)). When the
+   story holds a planned trust-layer change, the final review is deep and adversarial.
 6. **Open the PR**, then stop. The maintainer reads it, may ask for changes, and merges it. Never merge it yourself.
 7. **After the merge,** close the epic and hold the story retro ([`retro.md`](retro.md)).
 
@@ -44,7 +45,10 @@ Roles: [`../roles/README.md`](../roles/README.md).
 ### Gates
 <each gate command with its exit code, at the head>
 ### Review
-<the verdict of the fresh-context review at the head>
+- reviewed at: <full sha>
+- <the verdict of the fresh-context review at the head>
+### Evidence
+<screenshots, transcripts and repro commands the reviewer verifies>
 
 ## 8. Cost and wall time
 <cost of the story's runs, hours from goal approval to this PR>
