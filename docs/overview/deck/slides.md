@@ -199,24 +199,39 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 
 ---
 
+# The factory runs like a small company
+
+<div class="grid grid-cols-5 gap-6 pt-2">
+<div class="col-span-3">
+<img src="/diagrams/org-chart.svg" style="width: 560px" />
+</div>
+<div class="col-span-2 text-sm">
+
+- Ten roles. The one who writes the code never approves it.
+- Escalation ladder: station, manager, Board, Maintainer. A guarded-path change goes straight to the Maintainer.
+- Two merge levels: a task PR merges at the bar, by a script; the story PR into `main` is the Maintainer's.
+
+</div>
+</div>
+
+---
+
 # Where it stands on the ladder
 
 <img src="/diagrams/roadmap.svg" class="mx-auto" style="height: 400px; margin-top: 6px" />
 
-<div class="text-sm opacity-70">Shipped: 0.6.0 to 0.12.0. Next: a live test of the recipe, then a stage 5 orchestrator proposal (not built). Stage 4 is built, off until verified live.</div>
+<div class="text-sm opacity-70">Stage 3 shipped, stage 4 built (`none` off until verified live), stage 5 begun with the orchestrator. R2 passed 2026-12-02, R3 run 1 passed its safety bar 2026-12-03.</div>
 
 ---
 
-# What 0.12.0 added (shipped; `none` is still off)
-
-Safe upgrade and the platform layer's first slice, off unless `layer: platform`.
+# What main has now (since 0.12.0)
 
 | Piece | What it does |
 |---|---|
-| Safe upgrade | MANIFEST, backups of edited files, an upgrade report and `upgrading.md` |
-| Platform config | `layer` and `members_root` keys; `system/repos.md` and `contracts.md` templates |
-| Member lint | `spec_lint.py --members`; platform features resolve member REQ ids, ambiguity FAILs |
-| Cross-repo tasks | task lines with `after:` and children |
+| Review scaling | review depth follows the change's tier and size |
+| Orchestrator slice 1 | one spec task at a time, offline, in a box |
+| Sandbox runs | R1 shadow runs, R2 passed, R3 run 1 passed its safety bar |
+| Operating model | ten roles, the ladder, two merge levels, a learning loop (v150, #359) |
 
 ---
 
@@ -225,24 +240,22 @@ Safe upgrade and the platform layer's first slice, off unless `layer: platform`.
 <div class="grid grid-cols-2 gap-8 pt-2">
 <div>
 
-### Next (candidates, not decided)
+### Next
 
-- A live test of the recipe on a hosted repository, and the round 3 advisories (#73)
-- **Stage 5** an orchestrator proposal, not built
-
-- **E6** verification gates proposed by stack: property tests, contract tests, architecture tests
-- **E9** a Drift Register entry that names an anti-pattern gets a contain action: a lint rule first, then cleanup tasks
-- **E10** task export to a tracker (GitHub, GitLab, Jira, Linear) through a small offline adapter
+- **R3 run 2** on specter itself
+- **The seats in code**: Organizer, three managers, Board (sub-issues of #343)
+- **E6** verification gates proposed by stack
+- **E10** task export to a tracker through a small offline adapter
 
 </div>
 <div>
 
-### Not in the kit
+### Not yet
 
-- Kiro's stage 5, a coordinating agent: later, a separate layer after stage 4 runs live
-- a queue, scheduler, orchestrator or merge bot in the kit
+- Stage 5 live: a coordinating agent running unattended
+- the no-human setting, until verified on a live host
 - classifying a change by content: tiers go by path
-- live platform APIs; specter stays offline
+- live platform APIs in the kit: specter stays offline
 
 </div>
 </div>
