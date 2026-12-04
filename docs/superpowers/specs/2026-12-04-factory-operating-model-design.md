@@ -260,7 +260,7 @@ and how each is resolved:
 | 6 | The generator is standard tier (cards, adapter, `model-routing.md`, `next-task.md`, configs, README) | The builder is light by default. Trust-layer tasks stay on deep from round 1 (ledger rule 3). The fix rounds stay `builder, builder, planner-fix` (deep), and a standard retry step can come later. The configs move the builder to Haiku | yes |
 | 7 | The fix-round cap hands the task to the human (`generator.md`, `review-loop.md`, `pipeline.md`, `next-task.md`, REQ-V090-03) | Hand it to the build manager, who decides or calls the board. Until the seat exists in code, the controller session acts as build manager | docs: yes |
 | 8 | Merge authority per PR (`ledger.md:135`, `spec-rules.md:32` "the maintainer decides, in PR review") | Superseded by the decision-rights table: the maintainer decides goals, the reserved list and board splits, and merges the final PR | yes |
-| 9 | Trust-layer paths go to a human (`escalation.py:23-25`, `parallel.md:50`, `review-loop.md:202`) | See "Open question for the maintainer": the recommended answer splits unplanned trust-layer changes (a tripwire, a hard stop to the maintainer) from planned ones (in the approved design: built on deep by hand, never by the factory, inspected deep and adversarially, and named first in the final PR's "Where to look") | yes |
+| 9 | Trust-layer paths go to a human (`escalation.py:23-25`, `parallel.md:50`, `review-loop.md:202`) | Decided A (see "Trust-layer sign-off"): split unplanned trust-layer changes (a tripwire, a hard stop to the maintainer) from planned ones (in the approved design: built on deep by hand, never by the factory, inspected deep and adversarially, and named first in the final PR's "Where to look") | yes |
 | 10 | Three name sets (planner/generator/reviewer; Architect/Builder/Inspector/Foreman; the retro lenses); "controller" in docs | One roster. `generator` becomes `builder`, `reviewer` becomes `inspector`, Architect becomes Planner, Foreman means "Gates & tools" (the scripted line) and the operations lens. "Controller" becomes "the session acting in an empty seat". Old names stay accepted as aliases for one release (orchestrator config keys, installed `.claude/agents/`) | yes |
 | 11 | Evidence assumes one squash per PR on `merged_ref` (`tiers.py:37`, `sync.md:42`) | Final PRs merge `--no-ff` (already the profile's branching rule), so task commits survive. How evidence labels count a two-level merge is left to the builder, as a task with its own tests | yes, as a task |
 | 12 | The retro board on Sonnet (`board-brief.md:10`) vs "the board is deep" | Two uses of the same lenses. A **decision meeting** runs on deep. **Retro analysis** runs on standard, and the organizer (deep) synthesises. Both are written in the board card | yes |
@@ -303,6 +303,8 @@ and how each is resolved:
 
 ## Decided by the maintainer (2026-12-04)
 
+- **Approved: this design, its calls and its rule changes. Trust-layer sign-off: A.** "A, approved. go ahead with the plan"
+
 - The roster as drawn, "like a mini company", with an org chart.
 - Builders outnumber inspectors. Tiers: cheap labour, better inspection, the best model for planning and decisions.
 - The planner owns the trade-off analysis.
@@ -328,9 +330,11 @@ and how each is resolved:
 - **A script, not an agent, merges task PRs into the integration branch.** The orchestrator keeps its no-merge guarantee.
 - **Builder fallback:** trust-layer tasks build on deep from round 1 (ledger rule 3). The fix rounds stay `builder, builder, planner-fix`.
 
-## Open question for the maintainer
+## Trust-layer sign-off (decided 2026-12-04: A)
 
-**When does Nikos sign off a trust-layer change?** Today each trust-layer PR goes to him one by one (ledger line 135).
+**When does Nikos sign off a trust-layer change?** He picked A.
+
+**The question:** Today each trust-layer PR goes to him one by one (ledger line 135).
 The final-PR model would move his sign-off to the end of the story.
 
 | | A: split by planned vs unplanned (recommended) | B: every trust-layer task PR waits for him, as today |
@@ -350,7 +354,7 @@ These touch rules, so they are on Nikos's reserved list, and approving this doc 
    the decision-rights table.
 3. `org_check.py` becomes part of G4, and the AGENTS.md G4 row is updated to say so.
 4. `.specs/steering/autonomy.md`: `Human: required` (the kit and trust tiers) is evaluated on the final story PR, not
-   on each task PR into the integration branch (subject to the open question on the trust layer).
+   on each task PR into the integration branch (trust-layer sign-off per decision A).
 5. Working rule 5 (rebase stacked PRs onto main) applies to the integration branch. Rule 6 (Gates block and provenance
    before merge) applies at both merge levels.
 
