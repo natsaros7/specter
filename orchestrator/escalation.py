@@ -136,11 +136,14 @@ def evidence_text(src):
         return ""
 
 
-def proposal(report):
-    """The "Proposed fix" section of an agent report as capped, stripped lines ([] when it has none), or None when
-    kit/scripts/scan_text.py flags it or does not load."""
+DECISION_HEAD = re.compile(r"^#{1,6}[ \t]*Decision needed\b", re.I | re.M)  # a writer's or the pass list's stop: build.py and passlist.py halt on it
+
+
+def section(report, heading):
+    """The `heading` section of an agent report as capped, stripped lines ([] when it has none). Lines kit/scripts/scan_text.py flags
+    read review.MASK; None (withheld whole) when the scanner does not load or more than review.MASK_MAX lines are flagged."""
     lines = report.splitlines()
-    start = next((i for i, l in enumerate(lines) if re.match(r"#{1,6}[ \t]*Proposed fix\b", l, re.I)), None)
+    start = next((i for i, l in enumerate(lines) if re.match(rf"#{{1,6}}[ \t]*{heading}\b", l, re.I)), None)
     if start is None:
         return []
     body = []
@@ -150,11 +153,25 @@ def proposal(report):
         body.append(l)
     raw = "\n".join(body).strip("\n").splitlines()
     from scan import load
+    from review import MASK, MASK_MAX
     scan = load()
-    if scan is None or scan.scan("\n".join(raw), []):
+    if scan is None:
         return None
+    bad = {n for first, _, _, last in scan.scan("\n".join(raw), []) for n in range(first, last + 1)}
+    if len(bad) > MASK_MAX:
+        return None
+    raw = [MASK if i in bad else l for i, l in enumerate(raw, 1)]
     cut = lambda l: clean(l, 400) + (" [cut]" if len(l) > 400 else "")
     return [cut(l) for l in raw[:PROPOSAL_LINES]] + (["[cut: the rest is in the report]"] if len(raw) > PROPOSAL_LINES else [])
+
+
+def quoted(report, heading, title, intro, none):
+    """The brief lines of one agent section: its title, intro and fenced lines, or `none` (the section is absent) or the withheld note."""
+    sec = section(report, heading)
+    out = ["", f"## {title} (the agents' {intro}, unverified)", "",
+           "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
+    return out + ([_fence("\n".join(sec))] if sec else [none] if sec == []
+                  else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report with plain file tools."])
 
 
 def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report=""):
@@ -170,11 +187,9 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
     out += [f"Output: {ev[0]}", "", _fence("\n".join(evidence(ev[1])))] if ev else ["No command output for this reason; see the reports below."]
     if category == GATES:
-        prop = proposal(report)
-        out += ["", "## Proposed fix (the agents' proposal, unverified)", "",
-                "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
-        out += [_fence("\n".join(prop))] if prop else ["None given: the last report has no Proposed fix section."] if prop == [] \
-            else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report with plain file tools."]
+        out += quoted(report, "Proposed fix", "Proposed fix", "proposal", "None given: the last report has no Proposed fix section.")
+    elif kind == "decision" and DECISION_HEAD.search(report):
+        out += quoted(report, "Decision needed", "Decision needed", "question", "")
     return "\n".join(out + [""] + tail + [""])
 
 
