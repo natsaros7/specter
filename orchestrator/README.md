@@ -2,18 +2,20 @@
 
 A diagram and plain-language walk-through of the whole line is in [`docs/how-it-works.md`](../docs/how-it-works.md).
 
-`specter_run.py` runs a spec's tasks through planner, generator and reviewer agents (Claude only, reviewer on a
-different model than the generator). It is not installed: `install.sh` copies nothing from this directory.
+`specter_run.py` runs a spec's tasks through planner, builder and inspector agents (Claude only, inspector on a
+different model than the builder). It is not installed: `install.sh` copies nothing from this directory.
+The approved operating model is in [`kit/roles/README.md`](../kit/roles/README.md) (#343). The shipped configs run the builder on Haiku. Today the
+code still runs the inspector on Opus for every task (#370), opens every task PR against `main` (#368) and stops every halt for a human (#369).
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. `max_dispatches` (default 7, range 1 to 7) caps agent runs per
-task: the pass list, three generator or planner rounds and three reviews; a dispatch that dies on a network error (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an API 5xx or 429) is run once more after 20 s and counts as another dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
-`plan` works. `task <feature> <n> --sandbox <dir>` (code in `task.py`) runs the pass list, generator rounds and gates in
-worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the reviewer runner in a separate
+task: the pass list, three builder or planner rounds and three reviews; a dispatch that dies on a network error (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an API 5xx or 429) is run once more after 20 s and counts as another dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
+`plan` works. `task <feature> <n> --sandbox <dir>` (code in `task.py`) runs the pass list, builder rounds and gates in
+worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the inspector runner in a separate
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
 `scan_text.py` flags reads `(agent-directed text withheld)`, and so does every line of the whole text that it flags,
 with no allow-list, or that holds a token; the journal's `pr` event counts them as `withheld`). Gate failures and review blockers spend the same
-fix-round counter (generator, generator, planner); gates run again before every re-review. A fix prompt carries the
+fix-round counter (builder, builder, planner); gates run again before every re-review. A fix prompt carries the
 last gate output's last 64 000 bytes, and the planner's also the diff from the base, cut at 200 000 bytes. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
 else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
@@ -22,7 +24,7 @@ top down: `## What happened` (category, round, dispatches, cost so far or "unkno
 and what a rerun does; gates red after the cap whose last red gate is a spec-lint or citation check, by its row name in the `GATE FAILED` line only (output lines never
 pick the advice), say "edit the spec" and quote its first FAIL line as inline code), `## Evidence` (the first error lines of
 the last gate output, for gate-related reasons), for gates red after the cap `## Proposed fix (the agents' proposal,
-unverified)` (that section of the last generator or planner report, which both prompts ask for: 30 lines, fenced and
+unverified)` (that section of the last builder or planner report, which both prompts ask for: 30 lines, fenced and
 stripped; "None given" without one; withheld when `kit/scripts/scan_text.py` flags it), then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
@@ -76,7 +78,7 @@ Builder ran its test red, then green.
   32 MB skips the tool parsing (`truncated`, `counts` null) but still reads its last line. Tool calls need
   `--output-format stream-json --verbose` (the example configs use it); with `json` only the denials are there.
   `tools` is reported by the box: a process in it can write to the CLI's stdout, so it is evidence for a reader and never
-  an input to a verdict, as with all agent output. The Foreman's own gate runs decide.
+  an input to a verdict, as with all agent output. The orchestrator's own gate runs decide.
 - `usage`, one per dispatch, only from the final non-empty line of stdout (the CLI writes its result there last).
 - `runs/<run-id>/dispatch/`: on every outcome (on an escalation after `escalation.md` is written, and a failing copy never
   changes the outcome), each dispatch's prompt, `.stdout`, `.stderr`, its report as `<dispatch>.report.md`, and the
@@ -93,9 +95,9 @@ Builder ran its test red, then green.
   running run is selected (otherwise the newest run); the selection lives in the URL hash, so it survives the reload.
 - **The selected run**: feature, task, run id, status, elapsed time and total cost, then its pipeline as a graph: Pass list,
   Build, Verify, Gates, Review, then PR or Escalated. A red Gates (or a review with blockers) loops into a new row for the
-  next fix round (Build r1, Verify r1, Gates r1); the last fix round is an Architect fix. Each node shows its status, name and
+  next fix round (Build r1, Verify r1, Gates r1); the last fix round is a deep (planner) fix. Each node shows its status, name and
   duration; the running one has a pulsing ring, and the steps still to come are dashed.
-- **Side panel**: click a node for the agent (Architect = planner, Builder = generator, Inspector = reviewer, Foreman = the
+- **Side panel**: click a node for the agent (Planner, Builder, Inspector, or Gates & tools for the
   orchestrator's own checks) and model, duration, tokens, cost, outcome, the gates by name (from `gate-N.out`; only the exit
   code when it can't be parsed), the report and gate file paths, and the raw journal lines. Esc closes it. Without
   JavaScript the same details sit under the graph.
@@ -150,7 +152,7 @@ helpers), and it ends with a sweep of every recorded argv, run output and journa
 ## Container runtime (trial)
 
 Principle: freedom inside the box, strict at the exit. With `"runtime": "container"` each agent dispatch runs in a throwaway
-`docker run --rm` and may use Bash and run the tests itself. Everything that decides trust stays on the host in the Foreman:
+`docker run --rm` and may use Bash and run the tests itself. Everything that decides trust stays on the host in the orchestrator:
 the invariants (`verify`), the trust-file check, review parsing, the push guard. The gates run in a gate container (item 7).
 `config.container.example.json` is the config; it needs `container_allowed` (a date and who approved it).
 
@@ -162,11 +164,11 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/. /to/'`
    (the volume is created on first use; if it is root-owned, add `--user 0`). Re-seed it when the dependencies change.
 3. Set the token in your shell only, from Keychain, never in a file: `export CLAUDE_CODE_OAUTH_TOKEN=$(security
-   find-generic-password -s specter-factory-claude -w)`. The Foreman passes it as `-e CLAUDE_CODE_OAUTH_TOKEN` (name only,
+   find-generic-password -s specter-factory-claude -w)`. The orchestrator passes it as `-e CLAUDE_CODE_OAUTH_TOKEN` (name only,
    Docker reads the value from its own environment), so it is not on argv, in the config or in the journal. `load_config`
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
-   `box_cpus` (default `2`), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the Foreman prepends the docker prefix:
+   `box_cpus` (default `2`), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network specter-<run>-net --sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1
    --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -e PYTHONDONTWRITEBYTECODE=1
@@ -174,14 +176,14 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    -v specter-box-m2:/home/agent/.m2 <image> timeout -k 10 <timeout_s+30> <cmd>`. `env_pass` reaches only the docker client,
    never the box (the token goes in by name).
    Mounts, each at the same absolute path, nothing else from the host: `base/` read-only; the `task/` worktree read-write for
-   the generator and planner; `review/` and `inputs/` (the review patch and a copy of the
-   last generator or planner report, each line `scan_text.py` flags masked and journaled as `masked`, or past 5 such lines replaced by a one-line note and journaled as `withheld`; the base's `.specs/steering/scan-allow.txt` applies, and the text it clears reads `[known library notice: jqwik]`) read-only for the reviewer; and one fresh, empty
-   `outbox/<dispatch>/` read-write, where the report goes (the prompt's `REPORT:` path). Masking removes flagged phrases only: an instruction no phrase matches still reaches the reviewer, and the
-   defence there is that the reviewer treats reports as data and the Foreman parses its verdict. The Foreman's own files (prompts,
-   stdout and stderr, gate outputs, `escalation.md`) are in `reports/` and never mounted. The Foreman reads the report with
+   the builder and planner; `review/` and `inputs/` (the review patch and a copy of the
+   last builder or planner report, each line `scan_text.py` flags masked and journaled as `masked`, or past 5 such lines replaced by a one-line note and journaled as `withheld`; the base's `.specs/steering/scan-allow.txt` applies, and the text it clears reads `[known library notice: jqwik]`) read-only for the inspector; and one fresh, empty
+   `outbox/<dispatch>/` read-write, where the report goes (the prompt's `REPORT:` path). Masking removes flagged phrases only: an instruction no phrase matches still reaches the inspector, and the
+   defence there is that the inspector treats reports as data and the orchestrator parses its verdict. The orchestrator's own files (prompts,
+   stdout and stderr, gate outputs, `escalation.md`) are in `reports/` and never mounted. The orchestrator reads the report with
    `O_NOFOLLOW`, as a regular file of at most 1 MB, and halts when the outbox already exists. The passlist dispatch runs in its outbox.
-5. Runner flags for the box (see the example): planner, generator and reviewer use `--permission-mode acceptEdits`; planner and
-   generator add `Bash` to `--allowedTools Read Edit Write Glob Grep Bash`. The config does not ask for `bypassPermissions`:
+5. Runner flags for the box (see the example): planner, builder and inspector use `--permission-mode acceptEdits`; planner and
+   builder add `Bash` to `--allowedTools Read Edit Write Glob Grep Bash`. The config does not ask for `bypassPermissions`:
    the box fetches the account's managed settings from `api.anthropic.com`, and where they disable bypass the CLI runs
    `default` instead (run 1: #307), so the config would claim a mode that never runs. Each dispatch's `init` event reports its
    mode, which the journal's `tools` event keeps as `permissionMode`; a `warning` event follows when it differs from the cmd's.
@@ -192,11 +194,11 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    non-ASCII refusal (#307) did not reproduce.
    A host-mode config with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` anywhere in a runner arg
    (`--allowedTools=Bash`, `Read,Bash` too) is refused.
-6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the Foreman is gone. On a timeout,
-   SIGTERM or Ctrl-C the Foreman runs `docker kill <name>`, then `docker container inspect` must say the box is gone, else the
+6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the orchestrator is gone. On a timeout,
+   SIGTERM or Ctrl-C the orchestrator runs `docker kill <name>`, then `docker container inspect` must say the box is gone, else the
    task escalates (`still running`) before anything else runs. STOP is only checked between dispatches, so it waits for the
-   current one to end. A SIGKILLed Foreman cannot kill the box; the in-box `timeout` is what stops it.
-7. Gates: before each round's commit the Foreman halts on any nested `.git` in the task worktree (git would run that repo's
+   current one to end. A SIGKILLed orchestrator cannot kill the box; the in-box `timeout` is what stops it.
+7. Gates: before each round's commit the orchestrator halts on any nested `.git` in the task worktree (git would run that repo's
    own config); after it, it runs `git clean -ffdx` and halts if the committed diff adds or changes a symlink or gitlink
    (both runtimes). Its own git calls never recurse into submodules (`diff.ignoreSubmodules=all`) and time out after 10
    minutes. Then it exports exactly the head's tracked files (a fresh `gates/<n>/`, with a
@@ -206,7 +208,7 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    -v <export>:<export> -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
    socket, no network; the export is the only writable mount. The gates' Maven cache is mounted read-only and copied into the
    container per run, so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
-   Foreman reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block, so pull or
+   orchestrator reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block, so pull or
    build the gate image first: a docker hint printed after the output fails the run safe), and kills and confirms it gone like a box. Rows run directly:
    a row that needs docker (acme's `sh scripts/mvnw-docker.sh ...`) is refused before the first dispatch, so build the acme
    sandbox with `sh examples/acme-shop/eval/sandbox.sh <dir> --container`, which makes the Maven rows `./mvnw -o ...`.
@@ -232,15 +234,15 @@ After 1000 deny lines it writes one `log capped` line and logs no more denies. G
 Every container-runtime task, before any platform write (`egress.start`): `docker network create --internal -o
 com.docker.network.bridge.inhibit_ipv4=true --label specter-run=<run> specter-<run>-net` (no route out and no gateway address
 on it, so a box cannot reach the VM or the Mac), then the relay `specter-<run>-egress` on it from `box_image`, running the
-Foreman's own copy of the relay mounted read-only (`--read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m
+orchestrator's own copy of the relay mounted read-only (`--read-only --cap-drop ALL --security-opt no-new-privileges --memory 128m
 --cpus 0.5 --pids-limit 128 --sysctl net.ipv4.ip_forward=0`), then `docker network connect bridge` for the relay alone. The
 task waits up to `SPECTER_EGRESS_WAIT_S` (10 s) for the relay's `ready` line. Any failure removes what was made and halts
-`infra` (`egress proxy did not start`). Before every dispatch the Foreman checks that the relay runs (else `egress proxy down`,
+`infra` (`egress proxy did not start`). Before every dispatch the orchestrator checks that the relay runs (else `egress proxy down`,
 no dispatch spent). After every dispatch, failed ones too, it reads the relay's new log lines (`reports/egress/egress.jsonl`,
 `O_NOFOLLOW`, at most 1 MB per read) into one `egress` journal event: the allowed count and at most 20 refused host and reason
 pairs, a host or reason that fails the relay's own rule shown as `(invalid)`. At the end it kills the relay, confirms it gone
 and removes the network; a failure there is a journal `warning` with the commands to run by hand. To list leftovers after a
-SIGKILLed Foreman: `docker ps -a --filter label=specter-run` and `docker network ls --filter label=specter-run`; remove one run's
+SIGKILLed orchestrator: `docker ps -a --filter label=specter-run` and `docker network ls --filter label=specter-run`; remove one run's
 by its id, never by pattern: `docker rm -f specter-<run>-egress; docker network rm specter-<run>-net`.
 
 ## Platform mode (slice 2, task 5)
@@ -258,7 +260,7 @@ that child's environment (`ENV_ALLOW`, `GH_TOKEN`, an empty `GH_CONFIG_DIR`, `GI
 reports its exit code and line count, never its output. Every `gh` call has `--repo` and an empty working directory; every
 platform `git` call resets credential helpers before the bot's own, which answers the platform host only (`github.com`, or the host of `platform.remote`). A write is the default for `gh` and `git` calls; reads opt out. A write checks the STOP file and the plan issue's
 `specter:stop` label first (exit 3 on the label) and is journaled as a `platform` event before and after. This task wires the
-startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges, closes a PR, deletes a branch or
+startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges (the grep stays; a script outside `orchestrator/` merges task PRs at the bar, today a local one, #335), closes a PR, deletes a branch or
 removes `specter:escalated` (G6 greps for it).
 
 ### Push and PR (task 7)

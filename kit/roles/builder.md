@@ -1,9 +1,8 @@
 # Role: Builder
 
-Seat today: filled. The shipped orchestrator configs still run it on standard until they move it to light. This card
-replaces the retired `generator.md`, which stays for one release as an alias. An orchestrator older than this card
-still briefs from the retired `generator.md` card until its runner rename lands; that card still hands a task past the
-fix-round cap to the human.
+Seat today: filled. The shipped orchestrator configs run it on light (Haiku). This card replaces the retired
+`generator.md` (alias): an upgrade removes an unedited copy and keeps an edited one, which an orchestrator then reads
+only when the base has no `builder.md`.
 
 ## Purpose
 
