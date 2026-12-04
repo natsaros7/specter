@@ -24,6 +24,16 @@ the base.
 - key: `generated_globs` = `[]`: paths always sorted as mechanical.
 - key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
 
+The v150 operating model has retired two roles (`generator`, `reviewer`) for `builder` and `inspector`, and adds an
+organizer, three managers, a maintainer, a board and a gates-and-tools card: ten role cards in `.specs/kit/roles/`, and
+the `builder`, `inspector` and `planner` Claude agents in `.claude/agents/`. The upgrade installs them.
+
+- action: the retired cards `roles/generator.md` and `roles/reviewer.md` and the retired agents
+  `.claude/agents/generator.md` and `.claude/agents/reviewer.md` are removed when you have not edited them. An edited
+  one stays in place (retired, but kept) and the installer prints
+  `install: kept <path>: edited since install; the role is now builder` (or `inspector`): move your changes to the new
+  card or agent, then delete the old file.
+
 `--uninstall` no longer deletes an agent, skill, Cursor rule or pre-commit hook you edited: a file whose bytes differ
 from its `.specs/kit/MANIFEST` row stays and is listed under `Kept (edited)`. With no MANIFEST it deletes none of them
 and moves each to `.specter-uninstalled/<its path>` (the hook to `.specter-uninstalled/git-hooks/pre-commit`). The

@@ -24,8 +24,17 @@ piece, an orchestrator that runs one task at a time in a sandbox, is on `main`: 
 <p align="center"><img src="docs/img/factory-line.svg" alt="The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness" width="100%"></p>
 
 The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Haiku in the shipped configs, in a container), gates from a
-trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR or escalates. One real R2 task took 299 s.
-The approved model (#343): Builder on light, Inspector on standard (deep on the trust layer), tasks merged at the bar into a story branch, one final PR the Maintainer merges, escalation up a ladder. Today the code still runs the Inspector on Opus for every task (#370), opens every PR against `main` (#368), and stops every escalation for a listed maintainer (#369). STOP halts it: [every station and its evidence](docs/how-it-works.md).
+trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR or escalates. One real R2 task took 299 s. STOP halts it: [every station and its evidence](docs/how-it-works.md).
+
+### The company
+
+<p align="center"><img src="docs/img/org-chart.svg" alt="The factory's company: the Maintainer at the top; the Planner, the Organizer and the Board under the Maintainer; the Build, Inspection and Operations managers under the Organizer; the Builder, the Inspector and Gates and tools under their managers, each with its tier and whether its seat is filled today" width="100%"></p>
+
+The factory runs like a small company of ten roles. The [roster](kit/roles/README.md), the [charter](kit/CHARTER.md) and a card per role install with the kit. Building is cheap, inspection costs more, and planning and decisions get the best model: the Builder runs on light, the Inspector on standard (deep on the trust layer), the Planner, the Organizer, the Board and the three managers on deep, and scripts decide pass or fail. Whoever writes the code never approves it.
+
+<p align="center"><img src="docs/img/ladder.svg" alt="The escalation ladder, bottom to top: a station stops its own item, its manager decides or calls the Board, the Board returns one call or up to three options, the Maintainer settles it; a tripwire goes straight to the Maintainer. Beside it, the two merge levels: a task PR into the story branch at the bar by a script, the story PR into the default branch by the Maintainer" width="100%"></p>
+
+A problem climbs one rung at a time, and it reaches the Maintainer only with its context and up to three proposals. A tripwire, a change to a guarded path that no task planned, skips the ladder and stops at the Maintainer. Work merges at two levels: a script merges each task PR into the story's integration branch at the bar (gates and a clean review at the head, an Evidence block, provenance), and the Maintainer merges one story PR into `main`. A planned change to the trust layer is built by hand on deep and inspected deep and adversarially. Every wave ends in a retro, and a problem that keeps coming back becomes a scripted check ([how it learns](docs/how-it-works.md#the-company)). Today a session acts in the empty seats, and the code still runs the Inspector on Opus for every task (#370), opens every PR against `main` (#368) and stops every escalation for a listed maintainer (#369).
 
 ## Try it in 2 minutes, no install
 
@@ -77,7 +86,7 @@ Say these to your agent. With the skill installed, `/spec-first …` (Claude Cod
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a
 Planner → Builder → Inspector loop: one agent plans, one writes the code and its failing test first, and an
-Inspector in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. A fix round is capped at two, then the Build manager decides, not a human.
+Inspector in a fresh context, on a different model (another model family before any `none` merge), checks it against the spec. Fix rounds are capped at two; then the task goes to the Build manager (today the orchestrator still stops it for a human, #369).
 
 ### The trust layer
 
@@ -91,7 +100,6 @@ a named group of paths (docs, domain code, build files…); each tier says how m
 4. **Review sized for a human** (on `main`, next release): `sort_diff.py` sorts a change into hot, logic and mechanical files and writes a `### Where to look` block with line ranges; the PR text opens with a `### Behaviour` block saying what changes for a user. A big change gets skimmed where it is safe and read where it matters.
 
 <p align="center"><img src="docs/overview/workflow.svg" alt="Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync" width="100%"></p>
-<p align="center"><img src="docs/overview/trust-layer.svg" alt="Trust layer: tiers and guardrails give a label; gates, review and verification feed a readiness verdict; evidence flows back from merged history" width="100%"></p>
 
 Real output from the acme-shop example, captured at 0.10.0 (the raw text sits beside each image; the recipe is in
 [`docs/overview/`](docs/overview/README.md)):
@@ -102,19 +110,15 @@ Real output from the acme-shop example, captured at 0.10.0 (the raw text sits be
 
 ## Where it is going
 
-The goal is a code factory for any existing repository, driven by a goal and a spec. Humans set the goal, approve the
-spec and the rules, and decide only what the rules send them. Agents do the rest, and the checks above decide what
-merges. It gets there one stage at a time ([Kiro's five-stage ladder](docs/research/README.md)), and each stage is
-earned from evidence:
+The goal is a code factory for any existing repository, driven by a goal and a spec. Humans set the goal, approve the spec and the rules, and decide only what the rules send them. Agents do the rest, and the checks above decide what merges. It gets there one stage at a time ([Kiro's five-stage ladder](docs/research/README.md)), and each stage is earned from evidence:
 
 | Stage | Who coordinates | Status |
 |---|---|---|
-| 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.9 |
+| 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | built in 0.9, hardened in 0.10 to 0.12; review scaling on `main`; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; escalations climb manager, Board, Maintainer (today the code still stops every halt for a human, #369) | slice 1 on `main`; R1 shadow runs done; R2 run 1 (first bot PRs) done, verdict NOT YET |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; escalations climb manager, Board, Maintainer (today the code still stops every halt for a human, #369) | slice 1 and the operating model (v150) on `main`; R1 shadow runs done; R2 passed 2026-12-02; R3 run 1 passed its safety bar 2026-12-03 |
 
-The orchestrator earns each step on the eval set: dry run (R0), shadow runs in a sandbox (R1), real PRs on a sandbox repository with
-its own bot identity (R2), then real repositories (R3).
+The orchestrator earns each step on the eval set: dry run (R0), shadow runs in a sandbox (R1), real PRs on a sandbox repository with its own bot identity (R2), then real repositories (R3).
 
 ## Decisions
 
@@ -178,13 +182,7 @@ files and, only with `--hook`, a pre-commit hook. `install.sh <project> --dry-ru
 
 ## Docs
 
-[`docs/reference.md`](docs/reference.md) has the spec tree, roles, every script, all `spec-kit.json` keys, the autonomy
-profile, upgrade and uninstall, and short answers (model choice, cost, silencing the hook). The method is in
-[`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), the stages from triage to merge in
-[`kit/docs/pipeline.md`](kit/docs/pipeline.md), scheduled spec health in [`kit/docs/chores.md`](kit/docs/chores.md), running several agents at once in
-[`kit/playbooks/parallel.md`](kit/playbooks/parallel.md), every check and guardrail in [`docs/guardrails.md`](docs/guardrails.md),
-diagrams and the deck in [`docs/overview/`](docs/overview/README.md), dated research in
-[`docs/research/`](docs/research/README.md), changes in [`CHANGELOG.md`](CHANGELOG.md).
+[`docs/reference.md`](docs/reference.md) has the spec tree, roles, every script, all `spec-kit.json` keys, the autonomy profile, upgrade and uninstall, and short answers (model choice, cost, silencing the hook). The company is in [`kit/roles/README.md`](kit/roles/README.md) (the roster, the cards, who decides what), its principles in [`kit/CHARTER.md`](kit/CHARTER.md) and its picture in [`kit/docs/org-chart.html`](kit/docs/org-chart.html). The method is in [`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), the stages from triage to merge in [`kit/docs/pipeline.md`](kit/docs/pipeline.md), scheduled spec health in [`kit/docs/chores.md`](kit/docs/chores.md), running several agents at once in [`kit/playbooks/parallel.md`](kit/playbooks/parallel.md), every check and guardrail in [`docs/guardrails.md`](docs/guardrails.md), diagrams and the deck in [`docs/overview/`](docs/overview/README.md), dated research in [`docs/research/`](docs/research/README.md), changes in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Contributing
 

@@ -15,14 +15,14 @@ journal's `tools` event gains `permission_mode` plus a `warning` on a mismatch (
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
 
-- [ ] 1 Put the base's hygiene counts for the task's Touches into the generator and planner prompts, with a
+- [x] 1 Put the base's hygiene counts for the task's Touches into the generator and planner prompts, with a
   `spec-kit.json` rule that matches the ratchet; test first in G6 o4 (#311). Trust; the maintainer merges — [REQ-V140-01] [REQ-V140-06]
-- [ ] 2 Quote the ratchet verdict in the trust halt's reason and list every raised `long_lines` entry; test first in
+- [x] 2 Quote the ratchet verdict in the trust halt's reason and list every raised `long_lines` entry; test first in
   G6 o20 (#312). Orchestrator; the controller merges — [REQ-V140-02] [REQ-V140-06]
-- [ ] 3 Probe the box's permission mode (`tests/live/box/permissions.sh`, run by the controller), then ask for the mode
+- [x] 3 Probe the box's permission mode (`tests/live/box/permissions.sh`, run by the controller), then ask for the mode
   that applies and journal the mode the CLI reports; test first in G6 o6 and o10 (#313, #307). Trust; the maintainer
   merges · after: 1 — [REQ-V140-03] [REQ-V140-06]
-- [ ] 4 Give a trust halt on guarded paths the task itself declares the `guarded-task` kind and its "deliver it by
+- [x] 4 Give a trust halt on guarded paths the task itself declares the `guarded-task` kind and its "deliver it by
   hand" text (never for a refused `spec-kit.json` edit); test first in G6 o7 and o20, o9 widened (#314).
   Orchestrator; the controller merges · after: 1, 2 — [REQ-V140-04] [REQ-V140-06]
 - [x] 5 Take What and why from the task's REQ rows, name the tier's reviewer in the Review label, exempt the pass list

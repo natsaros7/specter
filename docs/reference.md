@@ -76,6 +76,11 @@ python3 .specs/kit/scripts/tiers.py --check       # validate the Tiers table in 
 python3 .specs/kit/scripts/tiers.py --evidence    # per tier from merged history: eligible, hold (why) or breach (metric, plus the demote: line); edits nothing
 python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt text, line cap; `readme` in spec-kit.json adds sections and denied words (exit 1 a FAIL, 2 a bad setting)
 python3 .specs/kit/scripts/hygiene.py            # size budgets as a ratchet, 80-line functions, `VAR=x func` in shell; `hygiene` in spec-kit.json (exit 1 a FAIL or no file, 2 a bad setting)
+python3 .specs/kit/scripts/provenance.py <pr> [--repo R] [--specs S]  # is the PR head the reviewed and gated head? (the merge bar)
+python3 .specs/kit/scripts/sort_diff.py --range BASE...HEAD [--specs S] [--json]  # sort a change into hot spot, logic and mechanical
+python3 .specs/kit/scripts/org_check.py [--root R] [--config C]  # roster, cards, playbooks, org chart, names and tiers agree (G4)
+python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-run] ISSUE STATUS  # move an issue's status label and board column together
+python3 .specs/kit/scripts/scan_text.py [--allow FILE] FILE...  # injection tripwire on agent-read text (- is stdin; exit 1 a hit, 2 a usage error)
 python3 .specs/kit/scripts/guards.py --specs .specs  # each `# guard: NAME=value` protection removed (an `if` made dead) in a scratch copy must turn its case red; changed lines only, or --all (exit 1 a FAIL, 2 a bad setting)
 ```
 
@@ -288,7 +293,7 @@ Self-test, run locally: `tests/selftest.sh`.
 
 **Which model should run setup?** Your strongest: setup reads the whole codebase and writes the Drift Register, where a
 shallow read costs most. In the maintainer's trial on one app, a fast model produced a correct but shallow map; no data
-from that trial is kept, so treat it as an impression. Day-to-day tasks are fine on a mid-tier model
+from that trial is kept, so treat it as an impression. Day-to-day tasks are fine on a light model for building and a standard one for inspecting
 ([`kit/docs/model-routing.md`](../kit/docs/model-routing.md)).
 
 **Does it need Claude?** No. Everything is markdown and stdlib Python.

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Writes the docs' GitHub-facing pictures in the specter style (docs/design/style.md), from the tokens.
 
-    python3 docs/design/docs_diagrams.py        # rewrites docs/img/factory-line.svg and, in docs/assets/,
-                                                # go-flow, daily-loop, lint-demo, specter-logo and social-preview (.svg)
+    python3 docs/design/docs_diagrams.py        # rewrites docs/img/ (factory-line, org-chart, ladder, learning-loop),
+                                                # docs/overview/ (factory-cast, factory-flow, roadmap) and docs/assets/ (go-flow,
+                                                # daily-loop, lint-demo, specter-logo, social-preview), all .svg
     python3 docs/design/docs_diagrams.py check  # exit 1 when a file is stale
 
-Six pictures are drawn here from data. The docs/overview/*.svg pictures are not made here.
+Twelve pictures are drawn here from data, including the cast, flow and roadmap in docs/overview/.
 """
 import html
 import random
@@ -185,6 +186,342 @@ def factory_line():
                W, H, b, css="\n@media (prefers-reduced-motion:reduce){.dot{display:none}}")
 
 
+# ---------------------------------------------------------------- docs/img/org-chart.svg, ladder.svg, learning-loop.svg
+
+def elbow(pts, colour=None, ang=1.5708, dash=""):
+    """A pen path through `pts` (straight legs) ending in an arrowhead that points along `ang`."""
+    colour = colour or T["pen"]
+    d = "M" + " L".join(f"{x},{y}" for x, y in pts)
+    return S.pen(d, colour, dash) + chevron(*pts[-1], ang, 0, colour)
+
+
+def note(x, y, name, lines, name_fill="ink", anchor="start", step=16):
+    """A hand-font name with short sans lines under it."""
+    out = tx(x, y, esc(name), "hand", 20, name_fill, anchor)
+    for i, line in enumerate(lines):
+        out += tx(x, y + 20 + step * i, esc(line), "sans", 12.5, "muted", anchor)
+    return out
+
+
+ROSTER = [  # role, tier, seat today, column, row, reports to (parent role)
+    ("Maintainer", "human", "filled", 1, 0, None),
+    ("Planner", "deep", "by hand; fix round in code", 0, 1, "Maintainer"),
+    ("Organizer", "deep", "empty", 1, 1, "Maintainer"),
+    ("Board", "deep", "retros only", 2, 1, "Maintainer"),
+    ("Build manager", "deep", "empty", 0, 2, "Organizer"),
+    ("Inspection manager", "deep", "empty", 1, 2, "Organizer"),
+    ("Operations manager", "deep", "empty", 2, 2, "Organizer"),
+    ("Builder", "light", "filled", 0, 3, "Build manager"),
+    ("Inspector", "standard", "filled", 1, 3, "Inspection manager"),
+    ("Gates & tools", "script", "filled", 2, 3, "Operations manager"),
+]
+
+
+def seat_glyph(role, x, y, i):
+    """The seat glyph for a roster role: the Maintainer, a filled, an empty or a partly staffed seat."""
+    state = next(st for r, _, st, *_ in ROSTER if r == role)
+    if role == "Maintainer":
+        return S.star("now", x, y, i)
+    return S.star("done", x, y, i) if state == "filled" else S.star("todo", x, y) if state == "empty" else partial_seat(x, y)
+
+
+def partial_seat(x, y):
+    """A partly staffed seat: a dashed ring in the review colour around a small disc."""
+    return (f'<circle cx="{x}" cy="{y}" r="9" fill="none" stroke="{T["review"]}" stroke-width="1.5" stroke-dasharray="3 3"/>'
+            f'<circle cx="{x}" cy="{y}" r="3" fill="{T["review"]}"/>')
+
+
+def org_chart():
+    W, H = 1100, 690
+    pos = {r: (190 + 330 * c, 150 + 115 * row) for r, _, _, c, row, _ in ROSTER}
+    rev, faint = T["review"], T["faint"]
+    b = head("The factory's company", "Ten roles; each line runs to the role it reports to. The tier is the model it runs on.")
+    for parent in dict.fromkeys(p for *_, p in ROSTER if p):
+        kids = [r for r, *_, p in ROSTER if p == parent]
+        px, py = pos[parent]
+        mid = py + 58
+        b += S.pen(f"M{px},{py + 16} V{mid}", T["pen"])
+        xs = [pos[k][0] for k in kids]
+        if min(xs) != max(xs):
+            b += S.pen(f"M{min(xs)},{mid} H{max(xs)}", T["pen"])
+        for k in kids:
+            b += elbow([(pos[k][0], mid), (pos[k][0], pos[k][1] - 20)], T["pen"])
+    for i, (role, tier, seat, *_r) in enumerate(ROSTER):
+        x, y = pos[role]
+        if role == "Maintainer":
+            b += S.star("now", x, y, i)
+        elif seat == "filled":
+            b += S.star("done", x, y, i)
+        elif seat == "empty":
+            b += S.star("todo", x, y)
+        else:
+            b += partial_seat(x, y)
+        b += tx(x + 24, y - 2, esc(role), "hand", 20, "ink")
+        b += tx(x + 24, y + 16, f"{tier} · seat: {seat}", "mono", 12, "faint")
+    ly = 600
+    b += f'<rect x="32" y="{ly - 26}" width="1036" height="76" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    legend = [(f'<circle cx="0" cy="0" r="6" fill="{T["now"]}"/>', "the human who holds the last word"),
+              (f'<circle cx="0" cy="0" r="6" fill="{T["done"]}"/>', "filled: an agent, script or person holds it"),
+              (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{rev}" stroke-width="1.5" stroke-dasharray="3 3"/>'
+               f'<circle cx="0" cy="0" r="2.5" fill="{rev}"/>', "by hand, or in retros only"),
+              (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{faint}" stroke-width="1.5" stroke-dasharray="3 3"/>',
+               "empty: a session acts in it today")]
+    for i, (mark, text) in enumerate(legend):
+        lx, lyy = 56 + 520 * (i % 2), ly + 2 + 28 * (i // 2)
+        b += f'<g transform="translate({lx} {lyy})">{mark}</g>' + tx(lx + 18, lyy + 4, text, "sans", 13, "muted")
+    return svg("oc", "The factory's org chart: ten roles and who reports to whom",
+               "The Maintainer at the top. The Planner, Organizer and Board report to the Maintainer; the Build, Inspection and "
+               "Operations managers report to the Organizer; the Builder, Inspector and Gates and tools report to their managers. "
+               "Each role shows its tier and whether its seat is filled today.", W, H, b)
+
+
+def ladder():
+    W, H = 1000, 700
+    x, ys = 330, {"station": 590, "manager": 450, "board": 310, "maintainer": 170}
+    bad, rev = T["bad"], T["review"]
+    b = head("The escalation ladder", "Read it bottom to top. Each rung stops what is below it from going on alone.")
+    rungs = [("station", "Station: Builder or Inspector", ["pulls the andon cord and stops its own item", "(filled seat today)"]),
+             ("manager", "Manager", ["Build, Inspection or Operations: decides, or convenes the Board",
+                       "(planned seat; today: the session acting in the seat)"]),
+             ("board", "Board", ["returns one call, or up to 3 options when split", "(planned seat; today: retros only, else the session acting in the seat)"]),
+             ("maintainer", "Maintainer", ["the last rung: settles a split, owns the goal"])]
+    order = [r for r, *_ in rungs]
+    for i, (r, name, lines) in enumerate(rungs):
+        y = ys[r]
+        if i:
+            b += link(x, ys[order[i - 1]] - 22, x, y + 24, 70 + i)
+        if r == "board":
+            b += partial_seat(x, y)
+        else:
+            b += S.star("now" if r == "maintainer" else "done" if r == "station" else "todo", x, y, 80 + i)
+        b += note(x + 28, y + 2, name, [l for t in lines for l in wrap(t, 46)], "ink")
+    # the tripwire: past every rung, straight to the Maintainer
+    tx0, ty = 110, ys["station"]
+    b += S.star("bad", tx0, ty)
+    b += S.pen(f"M{tx0},{ty - 16} V{ys['maintainer']} H{x - 40}", bad, ' stroke-dasharray="6 6"') + chevron(x - 40, ys["maintainer"], 0, 0, bad)
+    b += tx(tx0, ty + 36, "Tripwire", "hand", 20, "bad", "middle")
+    for i, l in enumerate(wrap("an unplanned change to a guarded path", 26)):
+        b += tx(tx0, ty + 54 + 16 * i, l, "sans", 12.5, "muted", "middle")
+    b += tx(tx0 + 14, 330, "HARD STOP", "mono", 12, bad)
+    for i, l in enumerate(wrap("straight to the Maintainer, past every rung. No manager or Board can release it.", 24)):
+        b += tx(tx0 + 14, 350 + 16 * i, l, "sans", 12.5, "muted")
+    # the two merge levels, beside the ladder
+    px = 664
+    b += tx(px, 118, "Two merge levels", "hand", 20, "ink")
+    b += f'<rect x="{px}" y="134" width="304" height="244" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += note(px + 16, 164, "Task PR", ["into the story's integration branch"])
+    b += tx(px + 16, 220, "merged at the bar, by a script:", "sans", 12.5, "muted")
+    for i, t in enumerate(["gates green at the head", "a clean review at the head", "an Evidence block", "provenance"]):
+        b += tx(px + 22, 242 + 20 * i, esc(t), "mono", 12, "done")
+    b += tx(px + 16, 328, "never an agent", "sans", 12.5, "muted")
+    b += tx(px + 16, 346, "today: a local copy of the script,", "sans", 12, "faint") + tx(px + 16, 362, "or the Maintainer", "sans", 12, "faint")
+    b += f'<rect x="{px}" y="386" width="304" height="100" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += note(px + 16, 416, "Story PR", ["into the default branch"]) + tx(px + 16, 472, "merged by the Maintainer", "hand", 18, "review")
+    return svg("ld", "The escalation ladder and the two merge levels",
+               "Four rungs, bottom to top: a station pulls the andon cord and stops its own item; its manager decides or convenes the "
+               "Board; the Board returns one call or up to three options when split; then the Maintainer. A tripwire, an unplanned "
+               "change to a guarded path, goes straight to the Maintainer. A task PR merges into the integration branch at the bar "
+               "by a script; the story PR goes into the default branch, merged by the Maintainer.", W, H, b)
+
+
+def learning_loop():
+    W, H = 1100, 560
+    xs, top, bot = [190, 550, 910], 160, 370
+    b = head("How the factory learns", "Every wave ends in a retro; a recurring problem becomes a scripted check, and the gates themselves get inspected.")
+    steps = [(xs[0], top, "Wave retro", "short", "End of every wave: went well, went wrong, improve. One owner role per action."),
+             (xs[1], top, "Story retro", "five lenses", "At story completion the Board's five lenses judge it in parallel."),
+             (xs[2], top, "Rule to gate", "scripted", "A problem that keeps recurring becomes a scripted check, not another rule."),
+             (xs[2], bot, "Gate inspection", "each gate", "Keep, tighten, loosen, merge or retire each gate."),
+             (xs[0], bot, "The gates the line runs", "every task", "The scripted checks every task passes.")]
+    b += link(xs[0] + 22, top, xs[1] - 22, top, 90) + link(xs[1] + 22, top, xs[2] - 22, top, 91)
+    b += elbow([(xs[2] + 24, top), (1030, top), (1030, bot), (xs[2] + 24, bot)], ang=3.1416)
+    b += link(xs[2] - 22, bot, xs[0] + 40, bot, 92)
+    b += elbow([(xs[0] - 30, bot), (70, bot), (70, top), (xs[0] - 22, top)], ang=0)
+    for i, (x, y, name, tag, text) in enumerate(steps):
+        b += S.star("now" if i == 4 else "done", x, y, 100 + i)
+        b += tx(x, y + 44, name, "hand", 20, "ink", "middle") + tx(x, y + 62, tag, "mono", 12, "faint", "middle")
+        for j, l in enumerate(wrap(text, 32)):
+            b += tx(x, y + 82 + 16 * j, esc(l), "sans", 12.5, "muted", "middle")
+    b += f'<rect x="340" y="420" width="420" height="104" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += tx(360, 448, "Who decides", "hand", 20, "ink")
+    for i, l in enumerate(["Tightening a gate is the Board's call.",
+                           "Loosening or retiring one is proposed by the Board and",
+                           "lands only in a story PR the Maintainer merges."]):
+        b += tx(360, 470 + 17 * i, l, "sans", 12.5, "muted")
+    return svg("ll", "The learning loop",
+               "A loop: a short wave retro, then the story retro with the Board's five lenses, then rule to gate, where a recurring "
+               "problem becomes a scripted check, then gate inspection, where each gate is kept, loosened, merged or retired, "
+               "then back into the gates the line runs. Tightening is the Board's call; loosening lands only in the Maintainer's merge.",
+               W, H, b)
+
+
+# ---------------------------------------------------------------- docs/overview/factory-cast.svg, factory-flow.svg
+
+CAST_NOTE = {  # what a role does, for the cast picture; the tier and seat come from ROSTER
+    "Maintainer": ["sets the goal, holds the last rung,", "merges the story PR"],
+    "Builder": ["one task: test first, then code", "own worktree; Bash in the box"],
+    "Inspector": ["pass list before code, fresh-context", "review of each task PR"],
+    "Planner": ["design and epic by hand;", "the deep fix round in code"],
+    "Board": ["one call, or 3 options,", "on a written question"],
+    "Organizer": ["order, waves, retros,", "gate inspection"],
+    "Build manager": ["assigns, unblocks,", "build decisions"],
+    "Inspection manager": ["review depth, disputed", "verdicts, the bar"],
+    "Operations manager": ["boxes, cost caps,", "tracker, infra"],
+}
+GATES = [("G1 Yoda", "shell syntax"), ("G2 Sherlock", "specs + citations"), ("G3 Culling Game", "selftest"),
+         ("G4 Black Mirror", "specs, README, org"), ("G5 Capsule Corp", "build in Docker"), ("G6 MAGI", "orchestrator test")]
+
+
+def lane(y, h, label, sub):
+    return (f'<rect x="32" y="{y}" width="1036" height="{h}" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+            + tx(52, y + 24, label, "mono", 12, "faint") + tx(1048, y + 24, esc(sub), "sans", 12.5, "muted", "end"))
+
+
+def factory_cast():
+    W, H = 1100, 900
+    seat = {r: (t, s) for r, t, s, *_ in ROSTER}
+    b = head("Who is who in the factory", "The ten roles, then the scripts and bots that are not agents. The tier is the model a role runs on.")
+
+    def role(i, x, y, name):
+        tier, st = seat[name]
+        out = seat_glyph(name, x, y, i)
+        out += tx(x + 24, y - 2, esc(name), "hand", 17, "ink") + tx(x + 24, y + 15, esc(f"{tier} · {st}"), "mono", 11.5, "faint")
+        for j, l in enumerate(CAST_NOTE[name]):
+            out += tx(x + 24, y + 33 + 16 * j, esc(l), "sans", 12.5, "muted")
+        return out
+
+    b += lane(92, 96, "HUMAN", "the one who holds the last word") + role(0, 150, 140, "Maintainer")
+    b += lane(204, 140, "AGENTS", "filled or partly filled seats: a model, started as its own claude -p")
+    for i, n in enumerate(["Builder", "Inspector", "Planner", "Board"]):
+        b += role(i + 1, 72 + 272 * i, 256, n)
+    b += lane(360, 140, "EMPTY SEATS", "no code yet: a session acts in the seat, follows its card and logs each step-in")
+    for i, n in enumerate(["Organizer", "Build manager", "Inspection manager", "Operations manager"]):
+        b += role(i + 5, 72 + 262 * i, 412, n)
+    b += lane(516, 200, "SCRIPTS", "Gates & tools (script tier): deterministic, no AI")
+    b += tx(52, 560, "GATES", "mono", 11.5, "faint")
+    for i, (g, d) in enumerate(GATES):
+        x = 52 + 170 * i
+        b += pill(x, 570, 158, g, T["done"]) + tx(x + 79, 616, esc(d), "sans", 12, "muted", "middle")
+    b += tx(52, 650, "TRUST LAYER", "mono", 11.5, "faint")
+    for i, (g, d) in enumerate([("tiers.py", "risk: none / spot / required"), ("ready.py", "readiness from the PR text"),
+                                ("sort_diff.py", "hot / logic / mechanical"), ("spec_lint.py", "structure + path:line cites")]):
+        x = 52 + 255 * i
+        b += tx(x, 674, esc(g), "mono", 12, "review") + tx(x, 692, esc(d), "sans", 12, "muted")
+    b += lane(732, 92, "BOTS", "identities, not agents")
+    for i, (n, d) in enumerate([("Factory GitHub App", "writes orch/* branches, opens PRs; cannot approve or merge"),
+                                ("Gitea bot user", "work repos; cannot push to protected branches"),
+                                ("Approver App", "separate identity, for the live auto-merge test")]):
+        x = 52 + 340 * i
+        b += tx(x, 778, n, "hand", 18, "ink")
+        for j, l in enumerate(wrap(d, 40)):
+            b += tx(x, 796 + 16 * j, esc(l), "sans", 12, "muted")
+    for i, line in enumerate(["light = Haiku, standard = Sonnet, deep = Opus. The shipped configs run the Builder on Haiku and, "
+                              "until the runner split (#370), the Inspector on Opus.",
+                              "Skills and prompts are instructions loaded into an agent, not agents. "
+                              "Host mode: file tools only. In the box the Planner and Builder also get Bash; no agent gets a credential."]):
+        b += tx(32, 858 + 18 * i, line, "sans", 12, "faint")
+    return svg("fc", "Who is who in the specter factory",
+               "The Maintainer, the human. Four agent roles with a filled or partly filled seat: Builder, Inspector, Planner and Board. "
+               "Four empty seats, Organizer and the Build, Inspection and Operations managers, that a session acts in today. The Gates and "
+               "tools scripts: six gates and four trust-layer scripts. Three bot identities that are not agents.", W, H, b)
+
+
+def factory_flow():
+    W, H = 1000, 800
+    bad, rev, done = T["bad"], T["review"], T["done"]
+    b = head("One task through the line", "Ready task to published PR. A red gate or a review blocker gets two fix rounds, then the ladder takes over.")
+    steps = [("Ready task", "script", ["spec approved,", "worktree at base"]), ("Pass list", "Inspector", ["done before code,", "decidable"]),
+             ("Build", "Builder", ["test first,", "then the code"]), ("Gates", "script", ["trusted base copy,", "exit 0"]),
+             ("Review", "Inspector", ["fresh context"]), ("Assemble", "script", ["PR text, screened"]),
+             ("Publish", "script + bot", ["push, open the PR"])]
+    xs = [76 + 141 * i for i in range(7)]
+    y = 170
+    for i, (name, who, lines) in enumerate(steps):
+        x = xs[i]
+        if i:
+            b += link(xs[i - 1] + 20, y, x - 20, y, 40 + i, done if i == 4 else None)
+        b += S.star("now" if name == "Gates" else "done", x, y, 50 + i)
+        b += tx(x, y + 44, name, "hand", 19, "ink", "middle") + tx(x, y + 62, who, "mono", 11.5, "faint", "middle")
+        for j, l in enumerate(lines):
+            b += tx(x, y + 82 + 16 * j, esc(l), "sans", 12, "muted", "middle")
+    b += tx(xs[3] + 14, y - 28, "green", "mono", 12, done)
+    # the fix rounds, below the gates
+    gx, ry = xs[3], 360
+    b += S.pen(f"M{gx},{y + 24} V{ry - 56}", bad) + tx(gx + 10, 292, "red gate, or a review blocker", "mono", 12, bad)
+    r1, r2 = (gx - 125, ry), (gx + 210, ry)
+    for (x, yy), name, lines in [(r1, "Round 1", ["the Builder's retry,", "then the gates again"]),
+                                 (r2, "Round 2", ["the Planner's deep fix round,", "then the gates again"])]:
+        b += f'<rect x="{x - 105}" y="{yy - 36}" width="{210 if x == r1[0] else 250}" height="74" rx="12" fill="{T["sky-2"]}" stroke="{bad}"/>'
+        b += tx(x - 93, yy - 10, name, "hand", 19, "ink")
+        for j, l in enumerate(lines):
+            b += tx(x - 93, yy + 8 + 16 * j, esc(l), "sans", 12, "muted")
+    b += S.pen(f"M{gx},{ry - 56} H{r1[0]} V{ry - 36}", bad) + chevron(r1[0], ry - 36, 1.5708, 0, bad)
+    b += link(r1[0] + 105, ry, r2[0] - 105, ry, 60, bad) + tx(r1[0] + 112, ry - 8, "red again", "mono", 11.5, bad)
+    # the ladder as the exit
+    ly, lx = 600, [110, 340, 570, 800]
+    b += elbow([(r2[0] + 20, ry + 38), (r2[0] + 20, 470), (lx[0], 470), (lx[0], ly - 28)], bad)
+    b += tx(r2[0] + 30, 462, "red again, an odd verdict, a halt", "mono", 11.5, bad)
+    for i, (n, d) in enumerate([("Station", "stops its own item"), ("Manager", "decides or convenes the Board"),
+                                ("Board", "one call, or up to 3 options"), ("Maintainer", "the last rung")]):
+        if i:
+            b += link(lx[i - 1] + 22, ly, lx[i] - 22, ly, 70 + i)
+        b += seat_glyph({"Station": "Builder", "Manager": "Build manager"}.get(n, n), lx[i], ly, 80 + i)
+        b += tx(lx[i], ly + 40, n, "hand", 19, "ink", "middle")
+        for j, l in enumerate(wrap(d, 24)):
+            b += tx(lx[i], ly + 58 + 16 * j, esc(l), "sans", 12, "muted", "middle")
+    b += S.pen(f"M{lx[0] + 14},{ly + 100} H{lx[3] - 14}", bad, ' stroke-dasharray="6 6"') + chevron(lx[3] - 14, ly + 100, 0, 0, bad)
+    b += tx(lx[0] + 14, ly + 120, "Tripwire or guarded-task: a hard stop, straight to the Maintainer", "sans", 12, "bad")
+    b += tx(32, 770, "Today the orchestrator stops every halt for a human; the manager and Board seats in code are the next stories.", "sans", 12, "faint")
+    return svg("ff", "One task through the factory",
+               "Ready task, pass list, build, gates, review, assemble, publish. A red gate or a review blocker goes to round 1, "
+               "the Builder's retry, then round 2, "
+               "the Planner's deep fix round. Still red, an odd verdict or a halt climbs the ladder: the station stops its item, its manager "
+               "decides or convenes the Board, the Board returns one call or up to three options, then the Maintainer. A tripwire or "
+               "guarded task is a hard stop straight to the Maintainer.", W, H, b)
+
+MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger.md
+    ("Releases", "0.6.0 to 0.12.0", "done"), ("Review scaling", "on main", "done"),
+    ("Orchestrator", "slice 1", "done"), ("R1 passed", "2026-11-30", "done"), ("R2 passed", "2026-12-02", "done"),
+    ("R3 run 1", "safety bar, 12-03", "done"), ("Operating model", "v150, 2026-12-04", "now"),
+    ("R3 run 2", "next", "todo"), ("Next stories", "#368 to #370", "todo"),
+    ("Organizer", "#331; Board #371", "todo")]
+STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
+          ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
+          ("4", "Agent pipeline", ["built 0.9 to 0.12;", "human check by tier,", "the none setting is off"], "now"),
+          ("5", "Coordinating agent", ["begun: the orchestrator,", "offline, one task, in a box;", "its manager seats are still empty"], "review")]
+
+
+def roadmap():
+    W, H = 1260, 560
+    b = head("Specter on the ladder, 2026-12-04", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
+                                                   "Gold marks where specter stands; blue marks the stage it has begun."])
+    for i, (n, name, lines, col) in enumerate(STAGES):
+        x, y = 32 + 244 * i, 120
+        b += f'<rect x="{x}" y="{y}" width="236" height="132" rx="12" fill="{T["sky-2"]}" stroke="{T.get(col, col)}"/>'
+        b += tx(x + 14, y + 36, n, "serif", 26, col) + tx(x + 42, y + 34, esc(name), "hand", 13, "ink")
+        for j, l in enumerate(lines):
+            b += tx(x + 14, y + 62 + 18 * j, esc(l), "sans", 12.5, "muted")
+    b += tx(32, 300, "What has landed, in order", "hand", 20, "ink")
+    xs, y = [72 + 122 * i for i in range(len(MILES))], 372
+    for i, (name, tag, st) in enumerate(MILES):
+        if i:
+            b += link(xs[i - 1] + 20, y, xs[i] - 20, y, 60 + i, T["faint"] if st == "todo" else None)
+        b += S.star(st, xs[i], y, 40 + i)
+        b += tx(xs[i], y + 44, esc(name), "hand", 17, "ink" if st != "todo" else "faint", "middle")
+        for j, l in enumerate(wrap(tag, 16)):
+            b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
+    b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+    b += tx(52, 494, "Next", "hand", 20, "ink")
+    for y, t in ((494, "R3 run 2 on specter itself. Then #368 (task PRs merge at the bar), #369 (escalation routing), #370 (the Inspector split)."),
+                 (514, "After them the Organizer (#331) and the on-demand Board (#371). Stage 5 live is a later, separate step.")):
+        b += tx(110, y, t, "sans", 13, "muted")
+    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-04",
+               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.12.0 with the no-human setting off, "
+               "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
+               "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 run 1 passed its safety bar 2026-12-03, the operating model on "
+               "2026-12-04. Next are R3 run 2, the stories #368, #369 and #370, then the Organizer and the on-demand Board.", W, H, b)
+
+
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
 
 def go_flow():
@@ -309,7 +646,11 @@ def social():
                + tx(594, 470, "clone · paste one line · go", "mono", 26, "done"))
 
 
-FILES = {"docs/img/factory-line.svg": factory_line, "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
+FILES = {"docs/img/factory-line.svg": factory_line, "docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
+         "docs/img/learning-loop.svg": learning_loop,
+         "docs/overview/factory-cast.svg": factory_cast, "docs/overview/factory-flow.svg": factory_flow,
+         "docs/overview/roadmap.svg": roadmap,
+         "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social}
 
 if __name__ == "__main__":

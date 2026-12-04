@@ -1,6 +1,6 @@
 # v140 R3 run 1 fixes — Requirements
 
-Status: In progress
+Status: Done (tasks 1-5 merged: #319, #323, #324, #326, #342, #317)
 Tracker: #299 (R3; run 1 report `docs/evals/2026-12-03-specter-r3-run1.md`, "Findings" and "What to fix next"), #307. Task issues: #311 to #315.
 Branch `spec/v140-run1-fixes`. Size M: five single-PR tasks, all in `orchestrator/*`, all delivered by hand.
 
