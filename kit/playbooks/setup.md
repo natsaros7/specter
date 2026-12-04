@@ -1,5 +1,7 @@
 # Playbook: setup
 
+Owner: Planner
+
 The agent learns the project, interviews the user only where the code can't answer, and builds `.specs/`.
 
 **Run on:** the strongest model you have (it is planning work). **Resumable:** progress is kept in

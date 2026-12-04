@@ -9,8 +9,14 @@ the operator's machine, outside any repo.
 ## 0. The 60-second picture
 
 - **Kit** (`kit/`): markdown rules plus stdlib Python scripts, copied into a project's `.specs/kit/` by `install.sh`. **Orchestrator**
-  (`orchestrator/`, the "Foreman"): a Python CLI that runs one spec task through three LLM agents. It is not installed into projects
+  (`orchestrator/`, Gates & tools): a Python CLI that runs one spec task through three LLM agents. It is not installed into projects
   (`orchestrator/README.md`).
+- **Roster** (the approved operating model, #343, `kit/roles/README.md`): Planner deep, Builder light (deep for trust-layer tasks),
+  Inspector standard (deep on the trust layer),
+  Gates & tools script. Code uses the role ids `planner`/`builder`/`inspector`
+  (old keys warn); the shipped configs run the Builder on Haiku, and until the runner split the Inspector on Opus.
+- **Planned, not built** (v150): task PRs merge into the story's integration branch at the bar (a script) and the maintainer
+  reviews and merges one final story PR; a stuck task goes to the Build manager first (ladder: manager, board, maintainer).
 - One run = one task of one feature, in a local sandbox clone, on one machine. It ends in a branch pushed to a local bare repo,
   never a GitHub PR (`orchestrator/task.py#TaskRun.push`).
 - The orchestrator records append-only JSONL plus files under `~/.specter-run/`. There is no database, server, API, auth or
@@ -31,11 +37,11 @@ Orchestrator entities (one run = one task):
   - content: `steps: [Step]`, `work: str|None`, `models: {role: model id}`; end: `reason`, `category`, `action`: `str|None`
 - **Step** ("stage") **exists**, derived at render time, not stored (`board_model.py#_step`):
   - `kind: "preflight"|"passlist"|"build"|"fix"|"verify"|"gates"|"review"|"pr"|"escalated"|"stopped"`, `label: str`
-  - `role: "planner"|"generator"|"reviewer"|None` (None = Foreman), `round: int|None`, `state: "live"|"ok"|"bad"|"todo"`, `note: str`
+  - `role: "planner"|"generator"|"reviewer"|None` (None = Gates & tools, the scripted line), `round: int|None`, `state: "live"|"ok"|"bad"|"todo"`, `note: str`
   - `start`, `seconds`, `cost`, `tokens`, `rc` (numbers or None), `gates: [(name, "ok"|"bad"|"todo")]|None`, `events`, `paths`
-- **Iteration** (fix round) **exists**: `round: int` 0 to 2 (0 Builder, 1 Builder fix, 2 Architect fix); red gates and review
+- **Iteration** (fix round) **exists**: `round: int` 0 to 2 (0 Builder, 1 Builder fix, 2 Planner fix); red gates and review
   blockers spend the same counter (`task.py#ROUNDS`).
-- **Dispatch** (one agent run) **exists**: roles `planner`/`generator`/`reviewer`, shown as Architect/Builder/Inspector, Foreman = the
+- **Dispatch** (one agent run) **exists**: roles `planner`/`generator`/`reviewer`, shown as Planner/Builder/Inspector, Gates & tools = the
   orchestrator (`board_view.py#AGENT`); files `passlist`, `generator-N`, `planner-fix-N`, `review-N` (`specter_run.py#run_role`).
 - **Review** **exists**: `reports/review-N.md`, one table `| Severity | Location | Evidence | Trigger | Consequence | Fix |`,
   severity `blocker|advisory`, `- complexity: trivial|non-trivial` (`task.py#parse_review`).
@@ -118,21 +124,21 @@ stateDiagram-v2
     [*] --> PassList
     PassList --> Build: round 0
     Build --> Verify
-    ArchitectFix --> Verify
+    PlannerFix --> Verify
     Verify --> Gates
     Gates --> Review: green
     Review --> PR: no blocker
     Gates --> Build: red, round 1
     Review --> Build: blockers, round 1
-    Gates --> ArchitectFix: red, round 2
-    Review --> ArchitectFix: blockers, round 2
+    Gates --> PlannerFix: red, round 2
+    Review --> PlannerFix: blockers, round 2
     Gates --> Escalated: red after round 2
     Review --> Escalated: blockers after round 2
     PR --> [*]: pushed
 ```
 
-Done by: Preflight, Verify (`trust_check`), Gates (`gates.py`) and PR (`ready.py`, push) by the Foreman; Pass list and Review by the
-Inspector (fresh context); Build by the Builder; Architect fix by the Architect. A failed Preflight, Pass list, Build, Verify or PR step
+Done by: Preflight, Verify (`trust_check`), Gates (`gates.py`) and PR (`ready.py`, push) by Gates & tools; Pass list and Review by the
+Inspector (fresh context); Build by the Builder; Planner fix by the Planner. A failed Preflight, Pass list, Build, Verify or PR step
 escalates at once (kinds in 2.3); red Gates and Review blockers take the next round until round 2.
 
 Step states: `todo` (projected) → `live` → `ok`|`bad` (`board_model.py#_step`, `#project`). On `escalated` or `stopped` the live step
@@ -201,7 +207,7 @@ code (`kit/templates/steering/autonomy.md` § Guardrails).
 | Agent runs per task | 7 (1 to 7) | config `max_dispatches` |
 | Timeout per dispatch and per gate run | 2700 s (60 to 14400); box ends itself at `timeout_s + 30`; SIGTERM grace 10 s | config `timeout_s`; `specter_run.py#box_cmd` |
 | Fix rounds | 2; `ready.py` refuses `rounds` > 2 | `task.py#ROUNDS` |
-| Reviewer model ≠ generator model | enforced | config |
+| Inspector model ≠ Builder model | enforced | config |
 | Box | `4g`, 2 CPUs, 1024 pids, open egress | config `box_memory`, `box_cpus`; `#box_cmd` |
 | Fix prompt | last gate output's last 64 000 bytes; planner diff cut at 200 000 bytes | `task.py#GATE_OUT_MAX`, `#DIFF_MAX` |
 | `none` tier size cap | 3 files, 50 lines, 4000 bytes | `autonomy.md` Evidence columns |
@@ -229,10 +235,10 @@ alerts; machine-readable eval results.
 | Reviewer / CODEOWNER | **partial**: the Inspector reviews every task; the maintainer approves `required` and `spot` PRs; `CODEOWNERS` is only a guarded path | `pr.md` |
 | Rules owner | **partial**: the maintainer; rule files are guarded, so every edit is human-tier | `autonomy.md`, `spec-rules.md`, `demote:` lines |
 | Team lead | **does not exist** | |
-| Operator: the maintainer, or the controller (a Claude session that dispatches agents, by convention in `AGENTS.md`) | **exists** | both pages, `escalation.md`, issues |
+| Operator: the maintainer, or the session acting as organizer (a Claude session that dispatches agents, by convention in `AGENTS.md`) | **exists** | both pages, `escalation.md`, issues |
 
-Non-human actors: Architect, Builder, Inspector (separate headless `claude -p` runs that read only their prompt and `kit/roles/` brief)
-and the Foreman (deterministic Python). Two GitHub Apps are **partial**: the factory App (may write `orch/*` branches and open PRs,
+Non-human actors: Planner, Builder, Inspector (separate headless `claude -p` runs that read only their prompt and `kit/roles/` brief)
+and Gates & tools (deterministic Python). Two GitHub Apps are **partial**: the factory App (may write `orch/*` branches and open PRs,
 cannot approve or merge; no orchestrator code uses it yet, `docs/overview/factory-cast.svg`) and the approver App for the `none`-tier
 auto-merge test (`tests/live/github/README.md`).
 
@@ -281,7 +287,7 @@ One breakpoint at 720 px (the graph becomes a list). `prefers-reduced-motion` st
 ### 7.2 Quest map
 
 Purpose: where the project stands against its goal (the plan's ladder, the current game's tasks, parked side quests, factory runs in
-short). `~/.specter-run/questmap.py` (stdlib Python) calls `gh` at rebuild time; the controller rebuilds it at every PR landing and
+short). `~/.specter-run/questmap.py` (stdlib Python) calls `gh` at rebuild time; the session acting as organizer rebuilds it at every PR landing and
 the page reloads every 60 s. Hardcoded: `PLAN = 76`, `GAME` (label `v110`, issue 110, `cut: 14`, `cut_on: 2026-11-30`, task short
 names), `HIS` (the tasks the maintainer merges), `NEXT_WORLD` (a summary of #210), the "found today" date. `localStorage`
 `specter-quest-states` marks a task whose state changed in the last hour (`questmap.py#GAME`, `#HIS`, `#TEMPLATE`).
@@ -304,7 +310,7 @@ Task state: merged (issue closed or PR merged), in review, building (in-progress
 |---|---|---|
 | `#map` | goal and why; the ladder with the current level; the next world; panels for the current level, the factory and side quests | `#levels`, `#level_panel` |
 | `#lvl-N`, `#lvl-next` | one level's panel (`next` = #210) | `#chart` |
-| `#game` (`#t<N>`) | #110 tasks 1 to 14: state, issue and PR links, who merges (maintainer for `HIS`, else controller), counts; tasks 15 to 23 dimmed as deferred, per D3 in `.specs/features/v110-quality/requirements.md` § Decisions | `#meter`, `#task_rows` |
+| `#game` (`#t<N>`) | #110 tasks 1 to 14: state, issue and PR links, who merges (maintainer for `HIS`, else the session acting as organizer), counts; tasks 15 to 23 dimmed as deferred, per D3 in `.specs/features/v110-quality/requirements.md` § Decisions | `#meter`, `#task_rows` |
 | `#side` | "Found on the way" (open `bug` issues since 2026-11-30) vs "The camp" (the rest); #210 excluded | `#page` |
 | Factory panel | run counts (total, pushed, escalated, other), one mark per run, the last run, a link to `board.html` | `#page` |
 

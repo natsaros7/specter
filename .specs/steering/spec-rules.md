@@ -29,7 +29,10 @@ Refactors are characterised first: a safety net on the unchanged code, in its ow
 
 ## 4. Decision authority
 
-The maintainer decides, in PR review; each feature's `design.md` keeps a Decisions table. A design that needs a new architectural decision
+Who decides is the decision-rights table in `kit/roles/README.md`: the station manager alone inside the approved design and reversible;
+the Board for a design change, over budget or the trust layer; the Maintainer for a split Board, a goal change or the reserved list
+(note 5 there: releases, tags, settings, `AGENTS.md`, and changes to rules and gates). Each feature's `design.md`
+keeps a Decisions table. A design that needs a new architectural decision
 raises one (an ADR, or the project's equivalent) before implementation. Settled decisions that are not ADRs go in
 `steering/decisions.md` (template `kit/templates/steering/decisions.md`): cite them by id, and change one only by a new
 dated row that supersedes it.

@@ -17,6 +17,7 @@ for decl in '`orchestrator/x`' '`orchestrator/*`' ''; do
   cfg4 "/bin/sh $S/edit-$$.sh" edit.sh passlist.sh; task4 "$S/e"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: orchestrator/x" || fail "o7: declared '$decl' wanted a trust halt (rc=$rc): $esc"
   if [ "$decl" = '`orchestrator/x`' ]; then briefed "trust or security tripwire" "deliver it by hand"
+    printf '%s\n' "$esc" | grep -qx 'Rung: maintainer' || fail "o7: a guarded-task brief wants 'Rung: maintainer' with no suffix: $esc"
   else briefed "trust or security tripwire" "do not rerun until you know who put the path"; fi
 done
 # fxrow <dir> <check.sh body> <row>: fx with that one Gates row
@@ -30,7 +31,7 @@ open(p, "w").write(s)
 PY
   git -C "$1" -c user.name=t -c user.email=t@t commit -qam "row"
 }
-nodisp() { [ "$(disp reviewer)" = 0 ] && [ "$(disp generator)" = 0 ]; }
+nodisp() { [ "$(disp inspector)" = 0 ] && [ "$(disp builder)" = 0 ]; }
 # host: a row that runs a repo-relative script nobody guards is refused before any dispatch
 for cmd in 'sh tools/check.sh' 'bash tools/check.sh' 'python3 tools/check.py' 'sh scripts/check.sh && sh tools/other.sh'; do
   rm -rf "$S/u"; fxrow "$S/u" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/u"

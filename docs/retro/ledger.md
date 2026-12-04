@@ -11,7 +11,7 @@ retro from this file. The plan issue #76 (pinned) holds the current sprint.
 | Plan | start of a sprint | Pick the sprint goal and its items from #76 "Next". Every item is an issue on the [project board](https://github.com/users/natsaros7/projects/6) | #76 body, board |
 | Build | during | One issue per item, its status kept current. Each PR carries an `### Evidence` block (#122) | issues, PRs |
 | Review | each PR, and at sprint end | A fresh reviewer checks the diff and the evidence. The sprint demo is the eval report or the screenshots | PR body, `docs/evals/` |
-| Retro | sprint end, or right after a factory run escalates | The facilitator drafts the entry. Then a retro board of five agents, one lens each, writes independently ([`board-brief.md`](board-brief.md)), and the facilitator merges the results | this file, `retro` issues |
+| Retro | end of every wave, at story completion, or right after a factory run escalates | The organizer (the session acting as organizer until the seat exists) facilitates ([`kit/playbooks/retro.md`](../../kit/playbooks/retro.md)). A wave retro is a short draft. At story completion the organizer drafts the entry, then a retro board of five agents, one lens each, writes independently ([`board-brief.md`](board-brief.md)), and the organizer merges the results | this file, `retro` issues |
 | Check | start of the next retro | `gh issue list --label retro --state all`: was each action done, and did it work? Close it, or carry it forward with a reason | this file |
 
 A sprint is one wave of work toward one goal, usually one to three days.
@@ -25,7 +25,7 @@ A sprint is one wave of work toward one goal, usually one to three days.
    - Review passes and the findings per PR: the PR or issue comments.
    - Corrections from the maintainer: quote them and log each quote on its issue. A count from memory doesn't count.
 3. Went well; then a table of pain, root cause and action. Copy Retro 1's layout.
-   Every report from an agent the controller dispatches ends with `### Retro notes` (went well, went wrong, improve, each with
+   Every report from an agent the session acting as organizer dispatches ends with `### Retro notes` (went well, went wrong, improve, each with
    evidence). The factory's own agents add them after R1 (#130). Read them.
    Then run the retro board and add its "Board pass" section.
 4. Each action gets one of three homes:
@@ -42,14 +42,17 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 
 1. Smoke-test the infrastructure path with fakes before any run that spends real tokens. (Retro 1)
 2. Evidence for a live UI includes two captures taken some time apart. (Retro 1)
-3. Containment and trust-layer fixes are implemented on the deep tier from the first round; their reviews already are. (Retro 1)
+3. Trust-layer tasks (containment included) are built on the deep tier from round 1, even though builders run on the light tier by default;
+   their reviews already are deep. (Retro 1)
 4. While waiting on a run, start the next independent item, and say in one line what is being waited on. (Retro 1)
 5. Rebase a stacked PR onto main before merging its base. Merging with `--delete-branch` closes the stacked PR. This
-   moves into `kit/playbooks/parallel.md` with #110's Markdown review. (Retro 1)
-6. Every PR body carries the `### Gates` block from `gates.py`, re-run by the controller at the head, and a
-   `- reviewed at: <sha>` item in `### Review`. Merge only when `python3 kit/scripts/provenance.py <PR> --specs .specs`
-   passes (in this repo the flag is needed), then `gh pr merge --match-head-commit <the sha it prints>`. A fix wave after a
-   review gets its own scoped review. PR bodies from before #137 carry neither block and fail by design. (Retro 1 board, #137)
+   moves into `kit/playbooks/parallel.md` with #110's Markdown review. It applies to the story's integration branch as the base. (Retro 1)
+6. Every PR body carries the `### Gates` block from `gates.py`, run at the head, and a `- reviewed at: <sha>` item in
+   `### Review`. A task PR merges into the story's integration branch only through the merge-at-bar script: it runs
+   `python3 kit/scripts/provenance.py <PR> --specs .specs` (in this repo the flag is needed), then
+   `gh pr merge --match-head-commit <the sha it prints>`. No agent checks a PR by hand and then merges it. The final story
+   PR into main carries both blocks too, and only the Maintainer merges it. A fix wave after a review gets its own scoped
+   review. PR bodies from before #137 carry neither block and fail by design. (Retro 1 board, #137)
 7. A real factory run ends with a committed eval report and a comment on its issue. A journal alone is not a durable
    record. (Retro 1 board)
 8. A UI or tracking change shows the maintainer a preview before it is built. (Retro 1 board)
@@ -132,7 +135,7 @@ files and are not archived. From sprint 2 on, step 1 of the brief copies them to
 | Tracking and resume accuracy: one `track` command, stale blockers, stale Resume blocks | foreman, maintainer, architect | #127, widened |
 | A Foreman threat model; reviews say whether a fix closes the class or only the instance | architect, inspector | #136 |
 | Provenance: the reviewed SHA and the gate SHA match the merged head | inspector | #137, working rule 6 |
-| Approval load: 8 merge instructions over the sprint (5 of them in 74 minutes), and a 9 h wait with the branch review-ready but no PR open | maintainer, foreman | **[decided 2026-11-30](https://github.com/natsaros7/specter/issues/130#issuecomment-7271677965):** the controller merges orchestrator and board PRs when the gates are green at the head, a deep-tier review is clean at the head SHA, and the Evidence block checks out. The trust layer, kit scripts, rules, releases and settings stay with the maintainer |
+| Approval load: 8 merge instructions over the sprint (5 of them in 74 minutes), and a 9 h wait with the branch review-ready but no PR open | maintainer, foreman | **[decided 2026-11-30](https://github.com/natsaros7/specter/issues/130#issuecomment-7271677965):** the controller merges orchestrator and board PRs when the gates are green at the head, a deep-tier review is clean at the head SHA, and the Evidence block checks out. The trust layer, kit scripts, rules, releases and settings stay with the maintainer. Superseded 2026-12-04 by the decision rights in `kit/roles/README.md` (#343): task PRs merge into the story's integration branch at the bar; the maintainer merges the final story PR |
 | Code health: split the selftest, report every failure, one hostile-input helper, spec stubs | builder, architect | parked into #110 |
 | A definition of done for what the maintainer sees | maintainer | working rules 7 and 8 |
 | Open the PR as soon as the branch is review-ready, not when merging | foreman | working rule 10 |

@@ -17,7 +17,7 @@
       "kit/scripts/spec_lint.py": 977,
       "kit/scripts/tiers.py": 795,
       "orchestrator/board_view.py": 423,
-      "orchestrator/specter_run.py": 450,
+      "orchestrator/specter_run.py": 448,
       "tests/live/github/sandbox.sh": 180
     },
     "long_lines": {
@@ -46,12 +46,12 @@
       "orchestrator/specter_run.py": 3,
       "orchestrator/task.py": 2,
       "orchestrator/tests/lib.sh": 4,
-      "orchestrator/tests/sections/board.sh": 20,
+      "orchestrator/tests/sections/board.sh": 18,
       "orchestrator/tests/sections/config.sh": 13,
       "orchestrator/tests/sections/container.sh": 8,
       "orchestrator/tests/sections/escalate.sh": 1,
       "orchestrator/tests/sections/gates.sh": 11,
-      "orchestrator/tests/sections/line.sh": 26,
+      "orchestrator/tests/sections/line.sh": 19,
       "orchestrator/tests/sections/platform.sh": 4,
       "orchestrator/tests/sections/publish.sh": 52,
       "orchestrator/tests/sections/reconcile.sh": 20,

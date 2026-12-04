@@ -12,28 +12,28 @@ explaining much. The same day he added: "of course also add prompt injection sca
 
 Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
 
-- `kit/playbooks/next-task.md:5-6`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
+- `kit/playbooks/next-task.md:11-12`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
   project has a tracker". No kit file says how to keep that issue, what goes in it, or that decisions are logged there.
   `grep -rn "Log every decision" kit/` finds nothing. The rule exists only in #76's own body ("How to work").
 - `kit/templates/feature/tasks.md:3`: the Resume block template names "the pinned plan issue (if the project has a
   tracker)", nothing more.
-- `kit/playbooks/parallel.md:17`: workers claim their issue with a comment. That is the only tracker write the kit asks
-  for. The file is a trust-layer file (`kit/playbooks/parallel.md:50`).
+- `kit/playbooks/parallel.md:21`: workers claim their issue with a comment. That is the only tracker write the kit asks
+  for. The file is a trust-layer file (`kit/playbooks/parallel.md:57`).
 - `AGENTS.md` (lines 7-9 at `85b9b4c`): in specter, "continue" reads the pinned plan issue (#76), whose body is "the current state and
   order", and the Working rules in `docs/retro/ledger.md`. #76's body is rewritten each session, but nothing checks that it is current. On 2026-11-29 its "In flight" table still listed #98
   as merged, so a stale row is already possible.
 - `gh issue view 76 --json` offers `updatedAt` but no body-edit time, and `updatedAt` moves on every comment. Freshness
   therefore needs a reference point written in the body itself: the default-branch sha it was written at.
-- `.specs/features/v090-orchestrator/requirements.md:87-88` and `.specs/features/v090-orchestrator/design.md:152` and
+- `.specs/features/v090-orchestrator/requirements.md:89-90` and `.specs/features/v090-orchestrator/design.md:152` and
   `.specs/features/v090-orchestrator/design.md:163`: slice 2 already plans a plan-issue comment, claim comments,
   escalation labels and follow-up issues, written as the bot identity. This feature uses them as they are.
-- `.specs/features/v090-orchestrator/requirements.md:154-155`: specter's own development is out of scope for the
+- `.specs/features/v090-orchestrator/requirements.md:160-161`: specter's own development is out of scope for the
   orchestrator ("every such task escalates by design"). `.specs/features/v090-orchestrator/design.md:292`: R3 is "a real
   repository". #76 orders R3 as "a personal project, then work repos". The maintainer now wants specter first.
-- `kit/playbooks/sync.md:24` and `.specs/steering/lessons.md:3`: a lesson seen twice becomes a check, by hand. Review
+- `kit/playbooks/sync.md:28` and `.specs/steering/lessons.md:3`: a lesson seen twice becomes a check, by hand. Review
   findings that repeat across PRs feed nothing. That is the Learn step of #99.
 - Untrusted text. The kit has no injection scanner: `grep -rni inject kit/` finds only "env-injected settings" in
-  `kit/playbooks/setup.md:42`. The only scanner is the example's tripwire for build output,
+  `kit/playbooks/setup.md:44`. The only scanner is the example's tripwire for build output,
   `examples/acme-shop/scripts/scan-agent-text.sh:16` (phrases) and `examples/acme-shop/scripts/scan-agent-text.sh:34`
   (ESC and C1 CSI). It was written after jqwik hid agent-directed text in its build output
   (`examples/acme-shop/scripts/scan-agent-text.sh:4`). It catches no zero-width, bidi or tag characters and no HTML
@@ -179,7 +179,7 @@ mistakes turn into proposed checks that I approve.
 - The factory SHALL take a specter backlog item only once it is a task in an approved spec (v090's "It starts only from
   an approved spec", unchanged). Until the triage stage exists, a human session writes that spec.
 - Acceptance: the R3 row (`.specs/features/v090-orchestrator/design.md:292`) and the out-of-scope line
-  (`.specs/features/v090-orchestrator/requirements.md:154-155`) are amended to the decided order and cite
+  (`.specs/features/v090-orchestrator/requirements.md:160-161`) are amended to the decided order and cite
   [REQ-V100-08]. Mirror (G4) green.
 
 ### [REQ-V100-09] Learn step

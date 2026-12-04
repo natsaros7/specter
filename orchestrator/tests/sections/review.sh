@@ -1,5 +1,5 @@
 if sect o5 "task: tier, review, readiness, PR text, push"; then
-cfg5() { cfg4 "$1" edit.sh "$2"; }  # <generator fake> <reviewer fake and mode>: the planner is never the point here
+cfg5() { cfg4 "$1" edit.sh "$2"; }  # <builder fake> <reviewer fake and mode>: the planner is never the point here
 task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
 rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }
 # the reviewer fake takes a mode, so its command starts with a path (cfg4 splits those on spaces)
@@ -9,7 +9,7 @@ fx "$S/clean" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 
 $esc"
 heads=$(printf '%s\n' "$pr" | grep '^### ' | tr '\n' '|')
 [ "$heads" = "### What and why|### Behaviour|### Where to look|### Gates|### Risk tier|### Review|### Readiness|" ] || fail "o5: pr.md blocks: $heads"
-printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the generator report: $pr"
+printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the builder report: $pr"
 printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
   && printf '%s\n' "$pr" | grep -q -- "- rules: $(git -C "$S/clean" rev-parse HEAD)" \
   && printf '%s\n' "$pr" | grep -qx -- "- reviewed at: $(git -C "$S/clean" rev-parse orch/f/task-1)" || fail "o5: Review block: $pr"
@@ -30,15 +30,15 @@ printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf
 # #245: a reviewer model below the label's tier halts as a decision before any reviewer call; at or above the label it proceeds
 sonnet_rv() { python3 - "$C.4" <<'PY'
 import json, sys
-c = json.load(open(sys.argv[1])); c["runners"]["generator"]["model"] = "claude-haiku-5-5"; c["runners"]["reviewer"]["model"] = "claude-sonnet-5-5"; json.dump(c, open(sys.argv[1], "w"))
+c = json.load(open(sys.argv[1])); c["runners"]["builder"]["model"] = "claude-haiku-5-5"; c["runners"]["inspector"]["model"] = "claude-sonnet-5-5"; json.dump(c, open(sys.argv[1], "w"))
 PY
 }
 fx "$S/under" 'test -f edited.txt'
 printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `.specs/*` | standard | none |\n| critical | `edited.txt` | deep | required |\n' > "$S/under/.specs/steering/autonomy.md"
 git -C "$S/under" add -A; git -C "$S/under" -c user.name=t -c user.email=t@t commit -q -m tiers
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/under"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reviewer model is standard" && printf '%s\n' "$esc" | grep -qF "label asks for deep" && [ "$(disp reviewer)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/under.git/refs/heads/orch/f/task-1" ] \
-  || fail "o5: a sonnet reviewer under a critical label must halt as a decision before the review (the one reviewer dispatch is the pass list) (rc=$rc reviewer=$(disp reviewer)): $out
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reviewer model is standard" && printf '%s\n' "$esc" | grep -qF "label asks for deep" && [ "$(disp inspector)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/under.git/refs/heads/orch/f/task-1" ] \
+  || fail "o5: a sonnet reviewer under a critical label must halt as a decision before the review (the one reviewer dispatch is the pass list) (rc=$rc reviewer=$(disp inspector)): $out
 $esc"
 fx "$S/atpar" 'test -f edited.txt'
 printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `edited.txt` `.specs/*` | standard | none |\n| critical | `secret/*` | deep | required |\n' > "$S/atpar/.specs/steering/autonomy.md"
@@ -46,13 +46,13 @@ git -C "$S/atpar" add -A; git -C "$S/atpar" -c user.name=t -c user.email=t@t com
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/atpar"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-sonnet-5-5 (standard)" || fail "o5: a sonnet reviewer under a routine label must proceed (rc=$rc): $out
 $esc"
-# one complete blocker, then a clean table: one fix round, and the generator got the blocker
+# one complete blocker, then a clean table: one fix round, and the builder got the blocker
 fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
-[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp generator)" = 2 ] && [ "$(disp reviewer)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 generator and 3 reviewer runs (rc=$rc): $out
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp builder)" = 2 ] && [ "$(disp inspector)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 builder and 3 reviewer runs (rc=$rc): $out
 $jr"
 [ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
 [ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
-# esc5 <name> <reviewer mode> <reason> [generator]: exit 1 naming the reason, nothing pushed
+# esc5 <name> <reviewer mode> <reason> [builder]: exit 1 naming the reason, nothing pushed
 esc5() {
   fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$3" || fail "o5: $1 wanted exit 1 naming '$3' (rc=$rc): $out
@@ -101,13 +101,13 @@ assert verdict(T + "\nNote: | blocker | only two |\n") == "halt", "a loose verdi
 E = "| advisory | a.py:1 | \"a \\| b\" | y | z | fix |"
 assert task.parse_review(T.replace("| advisory | a.py:1 | \"x\" | y | z | fix |", E))[1][0][0] == E, "an escaped pipe stays in its cell"
 ') || fail "o5: parse_review must fail closed on decorated or malformed verdict rows (#209)"
-for t in generator planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
-for t in generator planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done
-for t in generator planner-fix reviewer; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
-grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/reviewer.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
+for t in builder planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && grep -q "Visible change" "$O/prompts/$t.md" || fail "o5: $t.md must ask for the ### Behaviour block"; done
+for t in builder planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done
+for t in builder planner-fix inspector; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
+grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/inspector.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
 esc5 nobeh clean "behaviour" edit.sh
 [ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
-# only bullets of the generator's Behaviour section reach the PR text
+# only bullets of the builder's Behaviour section reach the PR text
 fx "$S/inj" 'test -f edited.txt'; cfg5 genx.sh "/bin/sh $F/rv.sh clean"; task5 "$S/inj"
 [ "$rc" = 0 ] && ! printf '%s\n' "$pr" | grep -q INJECTED && printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: inj wanted exit 0 and no prose line in Behaviour (rc=$rc): $pr"
 # no sort_diff.py at the base: the block says so

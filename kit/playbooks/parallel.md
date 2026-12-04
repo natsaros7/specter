@@ -1,6 +1,10 @@
 # Playbook: parallel dispatch
 
-Run several agents on one feature without them trampling each other. **Run on:** the lead (dispatcher) only; workers
+Owner: Build manager
+
+Until the code for that seat lands, the session acting in it follows this playbook.
+
+Run several agents on one feature without them trampling each other. **Run on:** the Build manager (dispatcher) only; Builders
 follow `next-task.md`. Each rule exists because skipping it cost a session; see `.specs/steering/lessons.md`.
 
 ## Before a batch
@@ -10,7 +14,7 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 2. **Worktrees.** Give each worker its own `git worktree`; never share a checkout (see "Running parallel workers
    safely" in `.specs/kit/docs/review-loop.md`). Put scratch clones under `$HOME`, not `/tmp`: a container runtime
    may share only `$HOME`.
-3. **Base check.** A worktree can start on the default branch, not on the feature tip. The worker's first step is
+3. **Base check.** A worktree can start on the default branch, not on the integration branch tip. The worker's first step is
    `git log -1 --format=%H` and, if it differs from the sha you name, `git reset --hard <sha>`.
 4. **No bytecode, unique temp files.** Set `PYTHONDONTWRITEBYTECODE=1`. Every temp file comes from `mktemp`; never
    write a fixed name in a shared `$TMPDIR`.
@@ -26,16 +30,19 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 
 ## Landing
 
-1. Land each worker's commit on the feature branch with `git cherry-pick <sha>` and check its exit code. A conflict
-   is resolved by hand, not skipped.
+1. Land each worker's commit on one batch branch cut from the story's integration branch (`<prefix>/<story>/task-<n>`)
+   with `git cherry-pick <sha>`, and check its exit code. A conflict is resolved by hand, not skipped. Nobody
+   cherry-picks onto the integration branch (`<prefix>/<story>/integration`) itself: the batch reaches it as one task PR,
+   merged at the bar through the merge-at-bar script (until the kit ships it: README note 4 of `kit/roles/README.md`) or by the
+   Maintainer.
 2. After each landing, count the task lines in `tasks.md`: a conflict can drop one.
-3. Run the project's Gates (in a container where scanners slow the host) once on the tip, not per worker. Read each
-   gate's `rc`.
+3. Run the project's Gates (in a container where scanners slow the host) once on the batch tip, the PR head the bar
+   reads, not per worker. Read each gate's `rc`.
 4. Close the issues (`Closes #n` in the commit) and update the `▶ Resume here` block with what landed and what is next.
 5. **Clean up the worktrees.** Once a worker's commit has landed or its task is dropped: `git worktree remove <dir>`,
    delete the parent folder if it is now empty, then `git worktree prune`. Use `-f -f` only after checking nothing in it
-   is worth keeping (`git status`, unpushed commits). Keep a worktree only while a human still needs it, such as an
-   escalated task's evidence, and say so on the board.
+   is worth keeping (`git status`, unpushed commits). Keep a worktree only while the Maintainer still needs it, such as a
+   hard-stopped task's evidence, and say so on the board.
 
 ## Stopping
 
@@ -47,4 +54,6 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 
 ## Changing this file
 
-This file and `lessons.md` are trust-layer files. An agent proposes the change, a human approves it.
+This file and `lessons.md` are trust-layer files. A planned change is built by hand on deep, never by the factory, inspected deep
+and adversarially, recorded by the Board, and named first in the final PR's "Where to look". An unplanned one is a tripwire:
+a hard stop for that task, to the Maintainer.

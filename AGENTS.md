@@ -44,7 +44,7 @@ pre-push hook that runs them: `git config core.hooksPath .githooks`. The hook un
 | G1 | Shell syntax of every shell file, and `hygiene.py` | `sh tests/gates.sh --only G1` |
 | G2 | Example specs lint and citations | `sh tests/gates.sh --only G2` |
 | G3 | Selftest (installer idempotency, hook, citations, drift, report, uninstall) | `sh tests/gates.sh --only G3` |
-| G4 | Specter's own specs, README, and these rows | `sh tests/gates.sh --only G4` |
+| G4 | Specter's own specs, README, these rows, and the org check (`kit/scripts/org_check.py`: roster, cards, playbook owners, retired names, runner tiers) | `sh tests/gates.sh --only G4` |
 | G5 | Example build (optional; the one exception: `gates.sh` does not run it, so it keeps its own command; Maven runs in a container, never on the host; needs Docker and, on the first run, network, then offline; must run, not skip, when the diff touches `examples/acme-shop/` outside `.specs/`) | `sh tests/acme-build.sh --docker` |
 | G6 | Orchestrator selftest | `sh tests/gates.sh --only G6` |
 

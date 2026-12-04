@@ -21,7 +21,7 @@ from halt import Halt
 from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, _box_kill, die
 
 DEFAULT = ["api.anthropic.com"]
-RELAY = Path(__file__).parent / "container" / "egress_relay.py"  # the Foreman's own copy, never one from a sandbox or worktree
+RELAY = Path(__file__).parent / "container" / "egress_relay.py"  # the orchestrator's own copy, never one from a sandbox or worktree
 LOG_MAX = 1_000_000  # read per drain
 REFUSED_MAX = 20
 

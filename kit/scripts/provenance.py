@@ -42,7 +42,7 @@ import ready  # noqa: E402
 import tiers  # noqa: E402
 
 # shortcut: the SHAs are self-reported in the PR body. Slice 2 takes the reviewed SHA from a GitHub review's commit_id
-# posted by the approver identity, and the gate SHA from a commit status the controller posts on the head.
+# posted by the approver identity, and the gate SHA from a commit status the scripted line (Gates & tools) posts on the head.
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 
 

@@ -9,17 +9,17 @@ rc=0; out=$(run --config "$TMP/none.json" plan f 2>&1) || rc=$?
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^config: " || fail "o1: missing file (rc=$rc): $out"
 printf '{nope' > "$TMP/bad.json"; rc=0; out=$(run --config "$TMP/bad.json" plan f 2>&1) || rc=$?
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^config: " || fail "o1: bad JSON (rc=$rc): $out"
-bad runners.reviewer 'del c["runners"]["reviewer"]'
-bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]=[]'
-bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]="claude -p"'
-bad runners.reviewer.cmd 'c["runners"]["reviewer"]["cmd"]=["claude", 1]'
+bad runners.inspector 'del c["runners"]["inspector"]'
+bad runners.inspector.cmd 'c["runners"]["inspector"]["cmd"]=[]'
+bad runners.inspector.cmd 'c["runners"]["inspector"]["cmd"]="claude -p"'
+bad runners.inspector.cmd 'c["runners"]["inspector"]["cmd"]=["claude", 1]'
 bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]="API_KEY"'
 bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=["lower"]'
 bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=["A B"]'
 bad runners.planner.env_pass 'c["runners"]["planner"]["env_pass"]=[1]'
 bad runners.planner.model 'c["runners"]["planner"]["model"]="opus"'
 bad runners.planner.model 'c["runners"]["planner"]["model"]="claude-opus-5"'
-bad runners.reviewer.model 'c["runners"]["reviewer"]["model"]=c["runners"]["generator"]["model"]'
+bad runners.inspector.model 'c["runners"]["inspector"]["model"]=c["runners"]["builder"]["model"]'
 bad timeout_s 'c["timeout_s"]=59'
 bad timeout_s 'c["timeout_s"]=14401'
 bad timeout_s 'c["timeout_s"]="900"'
@@ -52,6 +52,18 @@ rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF sandbox && ! printf '%s\n' "$out" | grep -qF egress_allow || fail "o1: good egress_allow (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runners"]["plannr"]={}'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
 printf '%s\n' "$out" | grep -qF "unknown key: runners.plannr" || fail "o1: unknown role must warn: $out"
+# REQ-V150-04: the new role keys load silently; the old ones load with one warning each; both spellings of one role are refused
+cp "$C" "$C.good"; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?
+! printf '%s\n' "$out" | grep -qF "retired name" || fail "o1: the new keys must load with no warning: $out"
+mk 'r=c["runners"]; r["generator"]=r.pop("builder"); r["reviewer"]=r.pop("inspector")'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
+printf '%s\n' "$out" | grep -qxF "config: warning: runners.generator is a retired name: use runners.builder" \
+  && printf '%s\n' "$out" | grep -qxF "config: warning: runners.reviewer is a retired name: use runners.inspector" && [ "$rc" = 2 ] \
+  && ! printf '%s\n' "$out" | grep -qF "unknown key" || fail "o1: old keys must load with the exact warning, then reach the sandbox check (rc=$rc): $out"
+for pair in generator:builder reviewer:inspector; do
+  cp "$C" "$C.good"; mk "r=c['runners']; r['${pair%:*}']=dict(r['${pair#*:}'])"; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
+  [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qxF "config: runners.${pair%:*} and runners.${pair#*:} both set: keep runners.${pair#*:}" \
+    || fail "o1: both ${pair%:*} and ${pair#*:} wanted exit 2 and the keep message (rc=$rc): $out"
+done
 cp "$C" "$C.good"; mk 'c["bogus"]=1; c["runners"]["planner"]["extra"]=1'; rc=0; out=$(run --config "$C" task f 1 --sandbox "$TMP/sb" 2>&1) || rc=$?; mv "$C.good" "$C"
 printf '%s\n' "$out" | grep -qF "unknown key: bogus" && printf '%s\n' "$out" | grep -qF "unknown key: runners.planner.extra" && [ "$rc" = 2 ] || fail "o1: unknown keys must warn on stderr and continue (rc=$rc): $out"
 cp "$C" "$C.good"; mk 'c["runtime"]="container"'; rc=0; out=$(run --config "$C" plan f 2>&1) || rc=$?; mv "$C.good" "$C"
@@ -166,7 +178,7 @@ import specter_run as s
 fake, t, env_pass, d = sys.argv[1], int(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
 runner = {"cmd": ["sh", fake], "model": "claude-sonnet-5-5", "report": "file"}
 if env_pass: runner["env_pass"] = [env_pass]
-print(json.dumps(s.run_role("generator", runner, d / "prompt", d / "cwd", d / "report.md", t, s.Journal("o3", d / "state"), grace_s=0.5)))
+print(json.dumps(s.run_role("builder", runner, d / "prompt", d / "cwd", d / "report.md", t, s.Journal("o3", d / "state"), grace_s=0.5)))
 ' "$F/$1" "$2" "${3:-}" "$D")
 }
 gone() { ! kill -0 "$1" 2>/dev/null; }
@@ -202,7 +214,7 @@ import specter_run as s
 signal.signal(signal.SIGINT, signal.default_int_handler)  # a backgrounded sh starts python with SIGINT ignored
 s._term_to_exit()
 d = Path(sys.argv[1])
-s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3", d / "state"), grace_s=0.5)
+s.run_role("builder", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3", d / "state"), grace_s=0.5)
 ' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1 & echo $! > "$D/driver.pid")
   i=0; while { [ ! -s "$D/report.md.child" ] || [ ! -s "$D/state/journal/o3.jsonl" ]; } && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
   [ -s "$D/report.md.child" ] || fail "o3: $sig: fork-and-hang never started"
@@ -225,7 +237,7 @@ class Racy(subprocess.Popen):
         os.kill(os.getpid(), signal.SIGTERM)  # lands once the child exists, before Popen() returns
 subprocess.Popen = Racy
 d = Path(sys.argv[1])
-s.run_role("generator", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3r", d / "state"), grace_s=0.5)
+s.run_role("builder", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3r", d / "state"), grace_s=0.5)
 ' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1) || rc=$?
 sleep 0.5; child=$(cat "$D/report.md.child" 2>/dev/null || true)
 [ "$rc" = 143 ] && { [ -z "$child" ] || gone "$child"; } || { [ -z "$child" ] || kill -9 "$child" 2>/dev/null; fail "o3: SIGTERM after Popen left the agent alive (rc=$rc, child=$child)"; }
@@ -236,7 +248,7 @@ sys.dont_write_bytecode = True
 from pathlib import Path
 import specter_run as s
 d = Path(sys.argv[1])
-s.run_role("generator", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 5, s.Journal("o3f", d / "state"))
+s.run_role("builder", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 5, s.Journal("o3f", d / "state"))
 ' "$D" >/dev/null 2>&1) || rc=$?
 [ "$rc" != 0 ] && grep -q '"event": "dispatch_failed"' "$D/state/journal/o3f.jsonl" && grep -q '"reason"' "$D/state/journal/o3f.jsonl" || fail "o3: nonexistent cmd wanted a raise and a dispatch_failed journal line (rc=$rc)"
 fi

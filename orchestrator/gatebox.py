@@ -1,5 +1,5 @@
 """Gate policy and the gate container. In runtime container the project's Gates run in a throwaway container on a clean
-export of the committed head, never on the host in the worktree an agent wrote; the Foreman reads only the container's
+export of the committed head, never on the host in the worktree an agent wrote; the orchestrator reads only the container's
 output. In runtime host they run on the host, so only an allowlist of row shapes may run there.
 
     rows(text)                         the Gates table's commands
@@ -20,7 +20,7 @@ import subprocess
 from specter_run import _box_kill, _git, _killpg
 
 GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
-OUT_MAX = 10_000_000  # the gate container's output, all the Foreman reads from it
+OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads from it
 # shortcut: checked after the run, so a gate can fill the disk before the halt, and a directory it made unreadable is neither
 # counted nor removed; upgrade to a size-capped volume
 EXPORT_MAX = 4_000_000_000
@@ -131,7 +131,7 @@ def disk_use(root):
 
 def argv(name, image, memory, cpus, base, export_dir, timeout_s):
     """docker run for one gate run: no network, no capabilities, the host's uid, the export the only writable mount, the
-    trusted gates.py and Gates table from the base read-only, and `timeout` inside so it ends even without the Foreman."""
+    trusted gates.py and Gates table from the base read-only, and `timeout` inside so it ends even without the orchestrator."""
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", "none",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",

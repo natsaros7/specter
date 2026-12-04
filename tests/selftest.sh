@@ -5,7 +5,7 @@ set -eu
 
 # Run order is load-bearing (11e needs a kit no earlier section has dirtied with __pycache__; 13c3 needs 13): keep this
 # list in run order. tests/sections.order holds the section ids in that order and the checks below fail on any drift.
-FILES="install citations uninstall lint tiers_label tiers_guardrails tiers_evidence ready upgrade platform scanners eval track quality dogfood"
+FILES="install citations uninstall lint tiers_label tiers_guardrails tiers_evidence ready upgrade platform scanners eval track quality dogfood org"
 ids=$(for f in $FILES; do grep -o 'sect [0-9a-z]* "' "$KIT/tests/sections/$f.sh" | cut -d' ' -f2; done)
 [ "$ids" = "$(cat "$KIT/tests/sections.order")" ] || fail "section ids differ from tests/sections.order (added, moved or reordered a section: change both)"
 on_disk=$(cd "$KIT/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)

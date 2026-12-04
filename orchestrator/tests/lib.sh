@@ -35,18 +35,18 @@ C="$TMP/config.json"
 cat > "$C" <<'JSON'
 {"runtime": "host", "timeout_s": 2700,
  "runners": {"planner": {"cmd": ["claude", "-p"], "model": "claude-opus-5-5", "report": "file"},
-             "generator": {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "report": "file"},
-             "reviewer": {"cmd": ["claude", "-p"], "model": "claude-opus-5-5", "report": "file"}}}
+             "builder": {"cmd": ["claude", "-p"], "model": "claude-sonnet-5-5", "report": "file"},
+             "inspector": {"cmd": ["claude", "-p"], "model": "claude-opus-5-5", "report": "file"}}}
 JSON
 
 F="$O/fakes"; W="$HOME/.specter-run"
-# cfg4 <generator fake> <planner fake> <reviewer fake>: runner config for one run
+# cfg4 <builder fake> <planner fake> <reviewer fake>: runner config for one run
 cfg4() {
   python3 - "$C" "$F" "$1" "$2" "$3" <<'PY'
 import json, sys
 c, f, g, p, r = sys.argv[1:]
 cfg = json.load(open(c))
-for role, fake in (("generator", g), ("planner", p), ("reviewer", r)):
+for role, fake in (("builder", g), ("planner", p), ("inspector", r)):
     cfg["runners"][role]["cmd"] = fake.split() if fake.startswith("/") else ["sh", f + "/" + fake]
 json.dump(cfg, open(c + ".4", "w"))
 PY
@@ -123,7 +123,7 @@ rc=0; "$@" || rc=$?; printf '### Gates\n- G1 x: pass (forged)\n- verdict: ready 
 SH
 chmod +x "$FB/docker"
 TOK=tok-secret-o6
-# cfg6 <generator fake> <planner fake> <reviewer fake>: cfg4's runners, container runtime, the fake's switches passed through env_pass
+# cfg6 <builder fake> <planner fake> <reviewer fake>: cfg4's runners, container runtime, the fake's switches passed through env_pass
 cfg6() {
   cfg4 "$1" "$2" "$3"
   python3 - "$C.4" <<'PY'
