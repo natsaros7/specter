@@ -58,9 +58,33 @@ guesses cost a lot later.
 ## 11. One task, one gate, one fresh reviewer
 
 Work goes one task at a time. Each task ends with the project's gate, and a reviewer that didn't write the code
-looks at the frozen diff. The implementer gets one retry; after that, escalate (`kit/docs/review-loop.md`).
+looks at the frozen diff. A task gets two fix rounds, the Builder's retry and then a deep one; after that it escalates
+(`kit/docs/review-loop.md`).
 
 ## 12. Decisions block code
 
 If the right behaviour is somebody's decision (product, security, a client), the first task is the decision gate
 and nothing starts before it. Writing both options into the design is fine. Implementing a guess is not.
+
+## 13. Work backwards from the people who use the result
+
+Every story starts from what it does for its users. The final PR's first section is drafted at the goal brainstorm,
+and that draft is the definition of done. The maintainer speaks for those users, and is called at the goal, at a real
+trade-off and at the final merge.
+
+## 14. Pay for judgement, not typing
+
+Building is cheap, inspection costs more, and planning and decisions get the best model. A well-defined task runs on a
+small model, the review that judges it on a bigger one, and the design and the hard calls on the biggest. Scripts
+decide pass or fail: they cost nothing and give the same answer every time.
+
+## 15. Problems climb a ladder
+
+A station that hits a problem stops its own item and calls its manager, and the rest of the line keeps running. The
+manager decides or calls the board; only a split board reaches the maintainer, with the context and up to three
+options. A change to the trust layer that nobody planned skips the ladder: it is a hard stop.
+
+## 16. A lesson that repeats becomes a gate
+
+Every wave ends in a retro. A problem that comes back becomes a scripted check, recorded with its incident and its
+cost. The gates are inspected too, and one that catches nothing or costs more than it saves is loosened or retired.
