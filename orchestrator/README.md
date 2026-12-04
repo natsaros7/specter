@@ -25,7 +25,10 @@ and what a rerun does; gates red after the cap whose last red gate is a spec-lin
 pick the advice), say "edit the spec" and quote its first FAIL line as inline code), `## Evidence` (the first error lines of
 the last gate output, for gate-related reasons), for gates red after the cap `## Proposed fix (the agents' proposal,
 unverified)` (that section of the last builder or planner report, which both prompts ask for: 30 lines, fenced and
-stripped; "None given" without one; withheld when `kit/scripts/scan_text.py` flags it), then the paths.
+stripped, each line `kit/scripts/scan_text.py` flags shown as a mask; "None given" without one; withheld whole when the scanner
+does not load or flags more than 5 lines), for a `decision` whose writer or pass-list report has a `## Decision needed` section
+(a halt of its own: after the round's commit and trust check, before any gate) `## Decision needed (the agents' question, unverified)`
+quoted the same way, then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
