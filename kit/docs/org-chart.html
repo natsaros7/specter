@@ -19,7 +19,7 @@ p{color:var(--muted);max-width:760px;margin-bottom:14px}
 a{color:var(--ink)} a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 code{font:12.5px var(--mono)}
 .panel{background:var(--sky-2);border:1px solid var(--line);border-radius:16px;padding:20px 12px;margin:20px 0}
-/* tree: connectors are two-pass pen lines (2px at .75, 1px at .35) */
+/* tree: connectors are one pen pass (2px at .75); the second, 1px pass is left out to keep it plain CSS */
 .tree ul{list-style:none;display:flex;justify-content:center;gap:0;padding-top:24px;position:relative}
 .tree>ul{padding-top:0}
 .tree li{position:relative;padding:24px 6px 0;display:flex;flex-direction:column;align-items:center}
@@ -28,6 +28,7 @@ code{font:12.5px var(--mono)}
 .tree li::before{right:50%}.tree li::after{left:50%}
 .tree li:first-child::before,.tree li:last-child::after,.tree>ul>li::before,.tree>ul>li::after{border-top:0}
 .tree li:only-child::before,.tree li:only-child::after{border:0}
+.tree li:only-child{padding-top:0}
 .tree ul::before{content:"";position:absolute;top:0;left:50%;height:24px;border-left:2px solid color-mix(in srgb,var(--pen) 75%,transparent)}
 .tree li>ul::before{height:24px}
 .tree li:not(:first-child):not(:last-child)::before{border-top:2px solid color-mix(in srgb,var(--pen) 75%,transparent)}
@@ -55,7 +56,7 @@ code{font:12.5px var(--mono)}
 .ladder span.step{border:1px solid var(--line);background:var(--sky-3);border-radius:12px;padding:3px 10px}
 .ladder span.stop{border:1.5px solid var(--bad);color:var(--bad);border-radius:12px;padding:3px 10px}
 .ladder i{color:var(--faint);font-style:normal}
-@media (max-width:1060px){
+@media (max-width:1080px){
  .tree li>.node::before{display:none!important}
  .tree ul{display:block;padding:0 0 0 20px;margin-left:10px;border-left:2px solid color-mix(in srgb,var(--pen) 75%,transparent)}
  .tree>ul{margin-left:0;padding:0;border:0}
