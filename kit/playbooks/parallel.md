@@ -30,11 +30,13 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 
 ## Landing
 
-1. Land each worker's commit on the story's integration branch (`<prefix>/<story>/integration`) with `git cherry-pick <sha>` and check
-   its exit code. A conflict is resolved by hand, not skipped. A task PR merges there only at the bar, through the merge-at-bar script.
+1. Land each worker's commit on one batch branch cut from the story's integration branch (`<prefix>/<story>/task-<n>`)
+   with `git cherry-pick <sha>`, and check its exit code. A conflict is resolved by hand, not skipped. Nobody
+   cherry-picks onto the integration branch (`<prefix>/<story>/integration`) itself: the batch reaches it as one task PR,
+   merged at the bar through the merge-at-bar script (or by the Maintainer).
 2. After each landing, count the task lines in `tasks.md`: a conflict can drop one.
-3. Run the project's Gates (in a container where scanners slow the host) once on the tip, not per worker. Read each
-   gate's `rc`.
+3. Run the project's Gates (in a container where scanners slow the host) once on the batch tip, the PR head the bar
+   reads, not per worker. Read each gate's `rc`.
 4. Close the issues (`Closes #n` in the commit) and update the `▶ Resume here` block with what landed and what is next.
 5. **Clean up the worktrees.** Once a worker's commit has landed or its task is dropped: `git worktree remove <dir>`,
    delete the parent folder if it is now empty, then `git worktree prune`. Use `-f -f` only after checking nothing in it
