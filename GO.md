@@ -76,7 +76,7 @@ The user's specs already work: change nothing in them. Differences from the norm
 - **Step 4:** on yes, run `KIT/install.sh <path> --from-go` (plus `--agents=…`, plus `--hook` only if asked).
 - **Step 5:** skip the setup interview. The profile is already `status: active`. Instead run
   `python3 <path>/.specs/kit/scripts/spec_lint.py`, show the result, and point to the section "Adding specter to a
-  project that already has specs" in `docs/reference.md` (`tracker_pattern`, `merged_ref`). Don't edit their specs to make the lint pass.
+  project that already has specs" in `KIT/docs/reference.md` (`tracker_pattern`, `merged_ref`). Don't edit their specs to make the lint pass.
 - **Step 6:** commit only what the installer listed (`.specs/kit/`, `.specs/spec-kit.json`, the profile, marker blocks), with the
   message `docs(specs): adopt specter`.
 
