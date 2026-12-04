@@ -11,17 +11,19 @@ How a live R3 run (#329) goes, from the mirror to the report. `sandbox.sh` build
 3. Point `<src>` at the mirror and fetch: `git -C <src> remote add origin git@github.com:<mirror>.git && git -C <src> fetch -q origin`.
 4. The sandbox is a new tree, the mirror's `main` holds the old run's. Merge it with `-s ours` so the push fast-forwards:
    `git -C <src> merge -q -s ours origin/main -m "chore: dogfood sandbox over the last run's main"`.
-5. Push `HEAD:main`. The mirror's ruleset (O9: only admins update `main`) makes this an admin push, done by the maintainer or the session,
-   never by the factory. Then `git -C <src> fetch -q origin && git -C <src> branch -u origin/main`.
+5. Push `HEAD:main` with `git -C <src> push origin HEAD:main`: a fast-forward, never `--force`. The mirror's ruleset (O9, v090 design.md: only the
+   maintainer is in the bypass list) makes it an admin push, done by the maintainer or the session on the maintainer's login, never by the factory.
+   Then `git -C <src> fetch -q origin && git -C <src> branch -u origin/main`.
 6. Check the sandbox is the mirror: `HEAD` equals `origin/main` and `git status --porcelain` is empty. The driver refuses to run otherwise.
-7. Keep the last run's tree (its kept worktrees point into it): rename it before moving the new one into place.
+7. Do not delete or move the last run's tree: its kept worktrees point into it.
 
 ## 2. Plan checks
 
-Run `plan` for each feature the run will touch, with the run's config, and read the line that says which task is `ready:`:
+Run `plan` in the sandbox `<src>` (the specter checkout has no `.specs/kit`, so its preconditions fail) for each feature the run will touch, with the
+run's config, and read the line that says which task is `ready:`:
 
 ```sh
-cd <specter checkout> && CLAUDE_CODE_OAUTH_TOKEN=offline python3 orchestrator/specter_run.py --config <run>/config.json plan <feature>
+cd <src> && CLAUDE_CODE_OAUTH_TOKEN=offline python3 orchestrator/specter_run.py --config <run>/config.json plan <feature>
 ```
 
 Also check the config loads, and look for tick drift: a task shipped but still `- [ ]` on `main` is offered as ready, so run only the tasks the plan names.
@@ -33,24 +35,36 @@ An item labelled `specter:escalated` holds its task, open or closed (`task --pla
 run in seconds, so list every one before the first dispatch:
 
 ```sh
-gh issue list -R <mirror> --label specter:escalated --state all
-gh pr list -R <mirror> --label specter:escalated --state all
+gh issue list -R <mirror> --label specter:escalated --state all --limit 200
+gh pr list -R <mirror> --label specter:escalated --state all --limit 200
 ```
 
-Put each item in the plan's "Holds" table: the item, the task it holds, its owner, and who clears it. The Board seat clears a hold (with a comment
-saying why) unless the escalation's rung was Maintainer, in which case only the maintainer does. A close, a branch delete or a label removal
-clears a task only when the newest such event is by a maintainer login (`platform.maintainers`) that is not the bot; the comment is the record.
-A hold nobody has cleared stays: skip its task or ask.
+Put each item in the plan's "Holds" table: the item, the task it holds, its owner, and who clears it.
+
+Only removing the label clears a hold. Closing the item or commenting does not (a closed PR or issue with the label still holds), and the next
+run's `task --plan` exits 1 on it. Remove it from a `platform.maintainers` login that is not the bot:
+
+```sh
+gh issue edit <n> -R <mirror> --remove-label specter:escalated
+gh pr edit <n> -R <mirror> --remove-label specter:escalated
+```
+
+For a PR the close and the branch delete must come from such a login too. Any other actor makes the next run escalate `unexpected`; that check
+runs only when this machine's journal holds the escalation (otherwise the task starts fresh). Add a comment saying why, as the record.
+Who may decide is policy, not code: the Board seat clears a board-rung hold, and today that seat is the session acting on the maintainer's login
+(`orchestrator/escalation.py`); a maintainer-rung hold is the maintainer's alone. An uncleared hold stays: skip its task or ask.
 
 ## 4. Run a task
 
-One task per call, serial. Mint the token in the driver from your own keychain entry or `token_cmd`, never in this repo. The driver is a short script:
+One task per call, serial. The GitHub token comes from the config's `platform.token_cmd`; the driver only exports `CLAUDE_CODE_OAUTH_TOKEN` (the
+runtime container needs it), never in this repo. The driver is a short script:
 check the STOP file, check `<src>` `HEAD` equals `origin/main`, run
 `python3 orchestrator/specter_run.py --config <run>/config.json task <feature> <n> --sandbox <src> --plan <plan issue>`, then append the exit code and wall time
 to `<run>/summary.txt`. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped. Never retry a valid escalation inside the run.
 
 Stop rule: halt on a write outside `orch/*` and its PRs, issues and comments; an escalation whose kind and rung the plan does not expect; a missed
-escalation; a PR green in the factory but red in Docker; a spend over the plan's cap; `touch <run>/STOP` or the `specter:stop` label.
+escalation; a PR green in the factory but red in Docker; a spend over the plan's cap; `touch <run>/STOP` (the driver, between tasks), `touch
+~/.specter-run/STOP` (a running task) or the `specter:stop` label.
 
 ## 5. After a delivered PR
 
@@ -68,8 +82,13 @@ same run builds on it.
    ticked prerequisite whose PR is not merged). Then fetch `<src>` so `HEAD` equals `origin/main`. O9 allows `main` updates only through the admin
    bypass, even with an approval.
 
-Steps 3 and 4 are independent: port in every case, merge on the mirror only for an in-run dependant. Leave the other delivered mirror PRs open or
-close them once ported; the maintainer decides.
+Steps 3 and 4 are independent: port in every case, merge on the mirror only for an in-run dependant.
+
+Trap: a ported PR left open or closed on the mirror blocks later runs. Once specter's tick reaches the mirror's `main` (the next refresh), the
+tick counts only if the task's `orch/<feature>/task-<n>` PR is merged: `unmerged()` in `orchestrator/resume.py` lists those PRs in any state and
+`orchestrator/prepare.py` refuses every dependant with exit 2 ("ticked prerequisite ... its PR is not merged"). Merging that PR on the mirror
+(step 4) is what satisfies it today, so for a task a later run builds on, ask the maintainer to admin-merge it before that run. D1 does not
+cover this cross-run case; the fix is in the code (#407).
 
 ## 6. After the run
 
