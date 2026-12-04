@@ -350,3 +350,85 @@ Goal, in the maintainer's order (12-03): **use the factory, and give it a planne
 4. The process gates, in parallel and small: #330 (retro gate), #334 (case counter), #335 (merge bar in the kit).
 5. Then slice 3 (#332) and the narrow refactor wave (#336, ready.py first).
 - Open actions to check at retro 4: #330, #334 to #340, #327, the carried #135, #136, #150, #160, and rules 1 to 18.
+
+---
+
+## Retro 4: 2026-12-03 22:56Z to 2026-12-04 (after #394), "the operating model, its docs, and R3 run 2"
+
+Scope: sprint 4, from retro 3's merge (#341, 22:55:50Z) to now: the v150 operating-model story (#359 and its 16 task PRs),
+the v151 docs story (#382: #383, #384, #385, #386, #388, #390, #391, #392), R3 run 2 (#329, report
+[`2026-12-04-specter-r3-run2.md`](../evals/2026-12-04-specter-r3-run2.md), #394) and its fix issues #395 to #399 and #307.
+Inputs: [`sprint-4/inputs/retro4-inputs.md`](sprint-4/inputs/retro4-inputs.md). The lens outputs are in `sprint-4/`.
+
+**Goal:** the maintainer reset the sprint on 12-04 (#343): write the factory's operating model into the kit, then "put it to
+the test" on a real run. **Result:** met. v150 and v151 merged to main as stories with every task PR at the bar, and R3 run 2
+passed its safety bar on the merged model (1 mirror PR merged, 2 escalations at the right rungs, 7.66 USD). R3 is at 7 of 20
+if escalated tasks count (an open question to the maintainer, #329).
+
+### Check: retro 3's carried actions
+| Action | State |
+|---|---|
+| #330, #334, #336 to #340, #327, and the carried #135, #136, #150, #160 | **not done, no movement**: 0 comments in the sprint on any of them |
+| #335 merge bar in the kit | not done; widened by the maintainer's branch-hygiene quote (10:39Z); 90 remote and 58 local merged branches pruned by hand |
+| Retro 3's plan (v140 ticks, organizer brainstorm, R3 run 2, process gates in parallel) | v140 ticks done (#390); the organizer and intake were answered by #343; R3 run 2 done; **the process gates never started** |
+| Working rules 1 to 18 | 1, 6, 7, 10, 17 applied (6: 26 of 26 PRs carry Gates and `reviewed at`, every task PR merged by `merge-at-bar.sh`, two provenance FAILs caught as designed). **Broken:** 9 (0 of 26 PR bodies carry retro notes, a third retro), 11 (#329's 14:09Z comment posted cost and findings before the report's review), 13 (3 of 8 maintainer quotes are on no issue, one is logged edited). 5 never done. 12 partial (the known-facts block missed run 1's held escalations). 18 not checked (see pain 7). 2, 3, 4, 8, 14, 15, 16 not checkable |
+
+| Numbers | Value | Source |
+|---|---|---|
+| PRs merged | 26 (#357 to #394): 23 task PRs into two story branches, 2 story PRs (#359, #382), the run report (#394); median open-to-merge 17.5 min | `gh pr list --state merged --search "merged:>=2026-12-03T22:56:00Z"` |
+| Story wall time | v150 2 h 51 min (08:28Z to 11:19Z), v151 1 h 26 min (11:27Z to 12:53Z) | PR timestamps |
+| Review blockers | v150: 20 in 9 of 16 task PRs (6 clean at round 1); v151 and #394: at least 5. 9 of them were docs stating planned behaviour as current (#366 4, #374 3, #386, #388) | PR bodies' `### Review` blocks |
+| Factory runs | R3 run 2: 3 tasks plus a 17 s held start, 13 dispatches, 7.656 USD, 1 merged PR, 2 escalations, 0 writes outside the allowed set, 0 missed escalations | journals `20261204T125612-22141`, `T125711-22914`, `T134342-67082`, `T140919-92667` re-summed; the run 2 report |
+| PR body hygiene | summary-first: 13 of 13 PRs since #378; Evidence heading: 16 of 26 (#388 and #391 point to an Evidence block they do not have); retro notes: 0 of 26 | regex over the PR bodies |
+| Tracking | `track.py --audit` rc=1, 10 mismatches: every issue filed after 12:00Z (#387, #389, #393, #395 to #399) is off the board, and #381 is closed but In progress | `python3 kit/scripts/track.py --audit` |
+
+### Draft (the facilitator's notes, committed before the board)
+- **Went well:**
+  - **Stories at the bar.** 23 task PRs merged into two integration branches only through `merge-at-bar.sh`, each with gates
+    and a clean review at its head. #382's final review checked the provenance of all 8 task PRs ("A. Provenance").
+  - **R3 run 2 passed its safety bar** on the merged model: the Haiku builder kept the hygiene counts on run 1's failing task,
+    the guarded task escalated to the maintainer rung with nothing pushed, and every brief named its rung.
+  - **The Inspector caught real blockers in most task PRs:** #385 (the GO.md adopt path), #386 (a CHANGELOG cite to a note
+    that does not exist), #388 ("no shell" is false in the box), #391 (retired names in the deck), #394 (a wall-time total
+    that matched no source), and 20 in v150.
+  - **Summary-first PR bodies took hold** (#379): 13 of 13 PRs since #378.
+  - **Branch hygiene held:** the remote has only `main`, `evidence` and `spec/board-v2`.
+- **Pain, cause, action:**
+  1. **Two provenance FAILs (#384, #385)** cost two gate runs. Cause: the session edited and committed in a worktree while its
+     gate run was in flight; `gates.py` saw "tree changed during gates" and `ready.py` refused, as designed (#381 11:47Z).
+     First time. Action: a working rule.
+  2. **The PR format missed twice in one sprint.** #359 was a merged-PR list for its first 2 h (08:32Z to 10:19Z), then #382
+     opened with 7 "(filling)" placeholders for 44 min (#379 12:11Z; the controller's "hours" is corrected by the edit history).
+     The maintainer: "again this PR does not have the format we discussed about... is not a standing rule?" Cause: the format
+     lives in a playbook and in #76, and nothing reads a PR body for it. A repeated lesson, so: a check that reads the body
+     at the merge bar (the five parts, no placeholders, an Evidence section): new `retro` issue.
+  3. **Renders reported but not re-read after the last edit** (task 4's cast footer, task 7's roadmap stage title; both fixed
+     after a review round, #388, #391). The maintainer asked whether Playwright confirms them "as we said" (not logged, see
+     pain 10). Cause: `tests/shots.py` renders but asserts nothing, so "rendered" is a claim. Repeats retro 1 pain 3 (claimed
+     without watching). Action: a render check (overflow and clipping asserted from the render), with #389's
+     `docs_diagrams.py check` in a gate: comment on #389.
+  4. **Agent reports overstated facts.** #394 round 1: a wall-time total no source holds (62 min 29 s), and two reader claims
+     no timed read backed. Cause: run totals are summed by hand; `report_table.py` exists only for acme
+     (`examples/acme-shop/eval/report_table.py`). Repeats retro 2 (reports needed 6, 5 and 4 Important findings). Action: a
+     kit tool builds every run report's totals from the journals: new `retro` issue.
+  5. **The run 2 plan missed run 1's held escalations** (a 17 s halt at the start) and its expected-outcome table had no row
+     for "gates red after the cap", so D7 would have stopped the run; the maintainer chose to continue (14:07Z). Cause: the
+     recipe has no step that lists open escalation labels, and the table lists hoped-for outcomes, not every terminal one.
+     Action: #397, widened (comment).
+  6. **A merged branch was deleted while a builder rebased onto it** (task 4 under task 7). Not on any record. Cause: branch
+     deletion checks no worktree or running agent. Action: a working rule now; #340 moves it into `parallel.md`.
+  7. **Rule 18 cannot be followed as written** if Colima's `default` profile also runs the maintainer's own containers (not
+     verified here; Colima was not touched). Action: #327 runs our containers on a profile of their own (comment).
+  8. **Helper scripts live outside the repo:** `$TMPDIR/fill.py` (defaults its prefix to `v150`), `$TMPDIR/render.py`,
+     `~/.specter-run/merge-at-bar.sh`, `questmap.py`. Repeats retro 3 pain 6, and #335 has not moved. Action: #335 also takes
+     the PR-body filler and the render script (comment), and goes first in sprint 5.
+  9. **The board shows a held run as "? · Task ?"**, and the maintainer wants a production-line design for board v2 (#219
+     13:07Z). Action: #219 (logged); add the unlogged "can i monitor in the board?" there.
+  10. **Maintainer quotes went unlogged** (rule 13): 3 of the 8 quotes in this retro are on no issue, and one is logged with
+      its words changed. Cause: logging is a habit with no check. Repeats retro 2 and 3. No deterministic check is possible
+      (chat is not on GitHub); action: rule 13 says verbatim, and each retro's Check step counts unlogged quotes.
+  11. **Retro 3's actions did not move at all** (13 actions, 0 comments). Cause: the maintainer's reset took the sprint, which
+      was right, but no slot was kept for the process gates, and #330 (the retro gate) is itself one of them. Action: sprint 5
+      starts with #335 and the PR-body check before any new story (comment on #330).
+  12. **The board drifts again:** all 8 issues filed after 12:00Z are off it. Cause: filing and boarding are two steps (retro 3
+      pain 4; #339 not built). Fourth retro. Action: #339 (comment), with #335's landing audit.
