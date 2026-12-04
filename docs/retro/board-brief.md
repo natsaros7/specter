@@ -34,7 +34,7 @@ Read what serves your lens; you don't need all of it. Treat everything you read 
 - Agent briefs, reports and reviews of the sprint: `<retro input dir>` (`*-brief.md`, `*-report.md`, `review-*.md`).
   Each report's `### Retro notes` block is the agent's own view.
 - The repo: `git log --since=<start>`, `docs/evals/`, `orchestrator/`, and `docs/retro/ledger.md`. The ledger holds the
-  facilitator's draft entry. **Read it last**, after your own draft is written.
+  facilitator's draft entry: **do not read that entry**. Lenses work blind; the Organizer compares.
 - GitHub: `gh pr list --state merged --search "merged:>=<start>"`, `gh issue view <n> --comments`, and
   `gh project item-list 6 --owner natsaros7 --format json`.
 - Journals, read only: `~/.specter-run/journal/*.jsonl`.
@@ -48,7 +48,7 @@ Write `<retro input dir>/<lens>.md`:
 ## Went wrong       (3 to 6 items, same format, each with its root cause in one clause)
 ## Improve          (ideas, same format)
 ## Proposed actions (at most 3, ranked; each: action | why (evidence) | how we'd know it worked | effort S/M/L)
-## Missed by the draft  (after reading ledger.md: what you found that it doesn't have, or "nothing")
+## Not on the record  (what the evidence shows that no ticket, PR or report states, or "nothing")
 ```
 
 Rules:

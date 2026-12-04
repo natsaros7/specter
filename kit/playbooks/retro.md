@@ -72,7 +72,7 @@ Write `<retro input dir>/<lens>.md`:
 ## Went wrong       (3 to 6 items, same format, each with its root cause in one clause)
 ## Improve          (ideas, same format)
 ## Proposed actions (at most 3, ranked; each: action | why (evidence) | how we'd know it worked | effort S/M/L)
-## Missed by the draft  (after reading the ledger: what you found that it doesn't have, or "nothing")
+## Not on the record  (what the evidence shows that no ticket, PR or report states, or "nothing")
 ```
 
 Rules:
@@ -88,7 +88,8 @@ Return only your top 3 proposed actions, one line each.
 
 ## 3. Facilitating (the Organizer, deep)
 
-1. Read the five "Proposed actions" and "Missed by the draft" sections.
+1. Read the five "Proposed actions" and "Not on the record" sections, then compare them with the draft: what the lenses
+   found that the draft missed.
 2. Cluster the items into themes. For each theme, count the lenses that raised it (dot-voting), then rank by votes times impact.
 3. The top themes become tracked issues, each with "done when" as the measure. Cheap process fixes become working rules.
    The rest go on a parking list, or into an existing issue as a comment.
