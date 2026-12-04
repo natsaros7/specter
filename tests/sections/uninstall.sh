@@ -4,12 +4,13 @@ printf 'mine\n' >> "$P/.specs/.gitignore"; "$KIT/install.sh" "$P" --agents=claud
 [ "$(grep -c report.html "$P/.specs/.gitignore")" = 1 ] && grep -qx mine "$P/.specs/.gitignore" || fail "re-install changed .gitignore"
 "$KIT/install.sh" "$P" --uninstall >/dev/null
 [ ! -e "$P/.agents/skills/spec-first" ] || fail "codex skill left"
-[ ! -e "$P/.specs/kit" ] && [ ! -e "$P/AGENTS.md" ] && [ ! -e "$P/.claude/agents/reviewer.md" ] && [ ! -e "$P/.git/hooks/pre-commit" ] || fail "uninstall left kit files"
+[ ! -e "$P/.specs/kit" ] && [ ! -e "$P/AGENTS.md" ] && [ ! -e "$P/.claude/agents/inspector.md" ] && [ ! -e "$P/.git/hooks/pre-commit" ] || fail "uninstall left kit files"
+for f in .specs/kit/CHARTER.md .claude/agents/builder.md .claude/agents/planner.md; do [ ! -e "$P/$f" ] || fail "uninstall left $f"; done
 grep -qx mine "$P/.specs/.gitignore" && ! grep -q report.html "$P/.specs/.gitignore" || fail ".gitignore after uninstall"
 grep -q "keep me" "$P/CLAUDE.md" && ! grep -q "specter" "$P/CLAUDE.md" || fail "CLAUDE.md not restored"
 # REQ-V110-02: an edited file specter wrote survives uninstall. Each case is a subshell, so a red run names every one.
 B6="$TMP/t6/base"; mkdir -p "$B6/.cursor"; gitq -C "$B6" init; "$KIT/install.sh" "$B6" --agents=claude,codex,cursor >/dev/null
-E6=".claude/agents/reviewer.md .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit .cursor/rules/spec-first.mdc"
+E6=".claude/agents/inspector.md .claude/skills/spec-first/SKILL.md .git/hooks/pre-commit .cursor/rules/spec-first.mdc"
 r6=0
 ( D="$TMP/t6/edited"; cp -R "$B6" "$D"
   for f in $E6; do echo "# mine" >> "$D/$f"; mkdir -p "$TMP/t6/e/${f%/*}"; cp "$D/$f" "$TMP/t6/e/$f"; done
@@ -27,14 +28,14 @@ r6=0
   cmp -s "$TMP/t6/n.hook" "$U/git-hooks/pre-commit" || fail "6 (2): hook not moved to git-hooks/pre-commit: $out"
   [ "$(find "$U" -type f | wc -l)" -eq $(($(wc -l < "$TMP/t6/n.before") + 1)) ] || fail "6 (2): more under .specter-uninstalled than the recognised files: $(find "$U" -type f)"
   [ -z "$(find "$U" -iname .git)" ] || fail "6 (2): a .git entry under .specter-uninstalled"
-  for f in .claude/agents/reviewer.md git-hooks/pre-commit; do echo "$out" | grep "^Moved" | grep -qF ".specter-uninstalled/$f" || fail "6 (2): move of $f not listed: $out"; done
+  for f in .claude/agents/inspector.md git-hooks/pre-commit; do echo "$out" | grep "^Moved" | grep -qF ".specter-uninstalled/$f" || fail "6 (2): move of $f not listed: $out"; done
 ) || r6=1
 for e in no yes; do
-( D="$TMP/t6/norow-$e"; cp -R "$B6" "$D"; grep -v -e " \.git/hooks/pre-commit$" -e " \.claude/agents/generator\.md$" "$D/.specs/kit/MANIFEST" > "$TMP/t6/m.$e"; cp "$TMP/t6/m.$e" "$D/.specs/kit/MANIFEST"
+( D="$TMP/t6/norow-$e"; cp -R "$B6" "$D"; grep -v -e " \.git/hooks/pre-commit$" -e " \.claude/agents/builder\.md$" "$D/.specs/kit/MANIFEST" > "$TMP/t6/m.$e"; cp "$TMP/t6/m.$e" "$D/.specs/kit/MANIFEST"
   [ "$e" = no ] || echo "# mine" >> "$D/.git/hooks/pre-commit"; cp "$D/.git/hooks/pre-commit" "$TMP/t6/h.$e"
   out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
   if [ "$e" = no ]; then [ ! -e "$D/.git/hooks/pre-commit" ] || fail "6 (3): unedited hook with no MANIFEST row kept: $out"
-    [ -e "$D/.claude/agents/generator.md" ] && echo "$out" | grep "^Kept (no MANIFEST row):" | grep -qF .claude/agents/generator.md || fail "6 (3): agent with no MANIFEST row not kept under its own label: $out"
+    [ -e "$D/.claude/agents/builder.md" ] && echo "$out" | grep "^Kept (no MANIFEST row):" | grep -qF .claude/agents/builder.md || fail "6 (3): agent with no MANIFEST row not kept under its own label: $out"
   else cmp -s "$TMP/t6/h.$e" "$D/.git/hooks/pre-commit" && echo "$out" | grep "^Kept (edited):" | grep -qF .git/hooks/pre-commit || fail "6 (3): edited hook with no MANIFEST row not kept and listed: $out"; fi
 ) || r6=1
 done
@@ -43,7 +44,7 @@ done
   cmp -s "$TMP/t6/rh" "$D/.specs/kit.bak-fresh/project/git-hooks/pre-commit" || fail "6 (4): re-install replaced an edited hook with no backup: $(find "$D/.specs" -path '*kit.bak*' -type f)"
   [ -z "$(find "$D/.specs" -iname .git)" ] || fail "6 (4): a .git entry under .specs"
 ) || r6=1
-( D="$TMP/t6/twice"; cp -R "$B6" "$D"; U="$D/.specter-uninstalled"; R=.claude/agents/reviewer.md
+( D="$TMP/t6/twice"; cp -R "$B6" "$D"; U="$D/.specter-uninstalled"; R=.claude/agents/inspector.md
   rm "$D/.specs/kit/MANIFEST"; "$KIT/install.sh" "$D" --uninstall >/dev/null; cp "$U/$R" "$TMP/t6/tw1"
   "$KIT/install.sh" "$D" --agents=claude,codex,cursor >/dev/null; echo "# second" >> "$D/$R"; cp "$D/$R" "$TMP/t6/tw2"; rm "$D/.specs/kit/MANIFEST"
   out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
@@ -76,7 +77,7 @@ echo "$out" | grep -q "mode: adopt" || fail "adopt not announced"
 (cd "$X" && sort "$TMP/x.before" | while read -r sum file; do printf '%s  %s\n' "$sum" "$file"; done | grep -v 'AGENTS.md' | shasum -c - >/dev/null) || fail "an existing file changed"
 head -c 19 "$X/AGENTS.md" | grep -q "no trailing newline" && grep -q "specter:begin" "$X/AGENTS.md" || fail "AGENTS.md not append-only"
 grep -q "^status: active" "$X/.specs/steering/project-profile.md" && grep -q "^adopted: " "$X/.specs/steering/project-profile.md" || fail "adopt profile"
-[ ! -e "$X/.claude/agents/planner.md" ] && [ -e "$X/.claude/agents/reviewer.md" ] || fail "user-level agent shadowed or reviewer missing"
+[ ! -e "$X/.claude/agents/planner.md" ] && [ -e "$X/.claude/agents/inspector.md" ] || fail "user-level agent shadowed or reviewer missing"
 [ "$(cd "$X" && find .specs -type f -not -path '.specs/kit/*' | sort | tr '\n' ' ')" = ".specs/.gitignore .specs/README.md .specs/features/a-1/requirements.md .specs/spec-kit.json .specs/steering/project-profile.md .specs/steering/spec-rules.md " ] || fail "unexpected files under .specs"
 rc=0; python3 "$X/.specs/kit/scripts/spec_lint.py" --specs "$X/.specs" >/dev/null || rc=$?; [ "$rc" = 1 ] || fail "incomplete live feature should FAIL"
 printf '# Mine\n\nStatus: Done 2026-01-01 (x)\n\n[REQ-A-01] x\n' > "$X/.specs/features/a-1/requirements.md"
@@ -111,15 +112,15 @@ echo b > "$Y/src/b.java"; gitq -C "$Y" add src/b.java; gitq -C "$Y" commit -m "c
 printf 'foo' > "$TMP/y.gi"
 cmp -s "$Y/.specs/spec-kit.json" "$TMP/y.json" && cmp -s "$Y/.specs/.gitignore" "$TMP/y.gi" || fail "uninstall touched the user's config or .gitignore"
 Z="$TMP/owned"; mkdir -p "$Z/.claude/skills/spec-first" "$Z/.cursor/rules" "$Z/.claude/agents"; gitq -C "$Z" init
-echo mine > "$Z/.claude/skills/spec-first/SKILL.md"; echo mine > "$Z/.cursor/rules/spec-first.mdc"; echo mine > "$Z/.claude/agents/generator.md"
+echo mine > "$Z/.claude/skills/spec-first/SKILL.md"; echo mine > "$Z/.cursor/rules/spec-first.mdc"; echo mine > "$Z/.claude/agents/builder.md"
 out=$("$KIT/install.sh" "$Z" --agents=claude,cursor)
-for f in .claude/skills/spec-first/SKILL.md .cursor/rules/spec-first.mdc .claude/agents/generator.md; do
+for f in .claude/skills/spec-first/SKILL.md .cursor/rules/spec-first.mdc .claude/agents/builder.md; do
   [ "$(cat "$Z/$f")" = mine ] && echo "$out" | grep -q "$f exists and is yours: kept it" || fail "user-owned $f not kept"
 done
-echo "$out" | grep -q "agents: reviewer (sub" || fail "summary lists agents it did not write: $out"
+echo "$out" | grep -q "agents: inspector (sub" || fail "summary lists agents it did not write: $out"
 echo "$out" | grep -q "skill spec-first -> .claude" && fail "summary claims a skill it did not write" || true
 "$KIT/install.sh" "$Z" --uninstall >/dev/null
-for f in .claude/skills/spec-first/SKILL.md .cursor/rules/spec-first.mdc .claude/agents/generator.md; do
+for f in .claude/skills/spec-first/SKILL.md .cursor/rules/spec-first.mdc .claude/agents/builder.md; do
   [ "$(cat "$Z/$f")" = mine ] || fail "uninstall removed user-owned $f"
 done
 W="$TMP/bytes"; mkdir -p "$W"; gitq -C "$W" init

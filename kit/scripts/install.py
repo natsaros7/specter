@@ -6,12 +6,15 @@ import re
 import shutil
 import subprocess
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 BEGIN, END = "<!-- specter:begin -->", "<!-- specter:end -->"
-KIT_PARTS = ("AGENT_RULES.md", "playbooks", "templates", "roles", "scripts", "hooks", "docs")
+KIT_PARTS = ("AGENT_RULES.md", "CHARTER.md", "playbooks", "templates", "roles", "scripts", "hooks", "docs")
 HOOK_TAG = "specter"
 ROLE_TAG = ".specs/kit/roles/"
+RETIRED = {d + old + ".md": new for old, new in (("generator", "builder"), ("reviewer", "inspector"))
+           for d in (".specs/kit/roles/", ".claude/agents/")}  # root-relative path: the role that replaced it
 RULES_TAG = "Spec-first workflow (specter)"
 
 
@@ -337,8 +340,7 @@ def install_skill(c, kit_home, dest_dir):
     dst = dest_dir / "spec-first" / "SKILL.md"
     if not writable(c, dst):
         return False
-    src = (kit_home / "kit/skill/spec-first/SKILL.md").read_text()
-    put_owned(c, dst, src.replace("{{KIT_HOME}}", str(kit_home)))
+    put_owned(c, dst, (kit_home / "kit/skill/spec-first/SKILL.md").read_text().replace("{{KIT_HOME}}", str(kit_home)))
     return True
 
 
@@ -370,11 +372,7 @@ def hook_ours(target):
 def mode(c):
     """upgrade (kit installed), adopt (a spec system exists, no kit) or fresh. --fresh forces fresh unless upgrading."""
     specs = c.root / ".specs"
-    if ours(specs / "kit"):
-        return "upgrade"
-    if "--fresh" in c.args:
-        return "fresh"
-    return "adopt" if any((specs / d).exists() for d in ADOPT_DIRS) else "fresh"
+    return "upgrade" if ours(specs / "kit") else "fresh" if "--fresh" in c.args or not any((specs / d).exists() for d in ADOPT_DIRS) else "adopt"
 
 
 ADOPT_DIRS = ("features", "domains", "system", "steering")
@@ -382,9 +380,7 @@ ADOPT_DIRS = ("features", "domains", "system", "steering")
 
 def install(c, kit_home):
     # shortcut: 137 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
-    target = c.root
-    specs = target / ".specs"
-    kit = specs / "kit"
+    target, specs, kit = c.root, c.root / ".specs", c.root / ".specs/kit"
     if kit.exists() and not ours(kit):
         print(".specs/kit/ exists and isn't specter's: move it, then re-run")
         return 2
@@ -407,6 +403,7 @@ def install(c, kit_home):
             say(c, "could not verify what " + old_version + " shipped (no MANIFEST, no v" + old_version + " tag): "
                 "backed up every file that differs from the new kit", True)
     report = upgrade_report(kit, src_kit, specs, old_version, (kit_home / "VERSION").read_text().strip()) if how == "upgrade" else []
+    stale = {r: (target / r).read_bytes() for r in RETIRED if how == "upgrade" and (target / r).is_file()}
     for part in KIT_PARTS:
         src, dst = src_kit / part, kit / part
         def go(src=src, dst=dst):
@@ -415,6 +412,12 @@ def install(c, kit_home):
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(src, dst, ignore=shutil.ignore_patterns("install.py", "__pycache__")) if src.is_dir() else shutil.copy(src, dst)
         write(c, dst, "replace" if dst.exists() else "create", go)
+    for r, data in stale.items():
+        if (c.up["rec"] or {}).get(r) == blob_id(data):
+            write(c, target / r, "remove", lambda r=r: (target / r).unlink(missing_ok=True))  # a card is already gone with roles/
+        else:
+            say(c, "install: kept " + r + ": edited since install; the role is now " + RETIRED[r], True)
+            if r.startswith(".specs/"): write(c, target / r, "restore", lambda r=r, d=data: (target / r).write_bytes(d))  # roles/ was replaced
     version = (kit_home / "VERSION").read_text().strip()
     put_file(c, kit / "VERSION", version + "\n")
     say(c, ".specs/kit/ " + version + ": rules, playbooks, templates, roles, scripts, docs")
@@ -507,7 +510,7 @@ def install(c, kit_home):
     elif how == "upgrade":
         say(c, "backed up: none", True)
     if not dry(c):
-        rows = sorted((shown(c, f), blob_id(f.read_bytes())) for f in kit_files(kit) + [p for p in c.owned if p.is_file()])
+        rows = sorted((shown(c, f), blob_id(f.read_bytes())) for f in kit_files(kit) + [p for p in c.owned if p.is_file()] if shown(c, f) not in RETIRED)
         put_file(c, kit / "MANIFEST", "".join(blob + " " + path + "\n" for path, blob in rows))
     if dry(c):
         print("\nDry run done (mode: " + how + "). Nothing was written.")
@@ -527,8 +530,7 @@ def install(c, kit_home):
 def untouched_seed(target):
     """Config and profile exactly as the installer wrote them (never edited): safe to remove with the kit."""
     specs, gone = target / ".specs", []
-    profile = specs / "steering/project-profile.md"
-    config = specs / "spec-kit.json"
+    profile, config = specs / "steering/project-profile.md", specs / "spec-kit.json"
     tmpl = (Path(__file__).resolve().parent.parent / "templates/steering/project-profile.md")
     if not (profile.exists() and tmpl.exists()):
         return []
@@ -621,10 +623,8 @@ def uninstall(c):
     if hook and hook.exists() and HOOK_TAG in hook.read_text():
         drop(hook, "git-hooks/pre-commit", hook_blob)  # flat: a .git entry under the backup dir reads as a nested repo
     for d in (".claude/agents", ".claude/skills", ".claude", ".specs/steering"):
-        try:
+        with suppress(OSError):
             (target / d).rmdir()  # only when empty
-        except OSError:
-            pass
     kept += [shown(c, d) + " (your backup)" for d in sorted(specs.glob("kit.bak-*"))]
     print("Removed: " + (", ".join(removed) or "nothing"))
     if moved:
