@@ -1,6 +1,6 @@
 # v151 Operating-model docs and pictures — Requirements
 
-Status: In progress (spec approved by the maintainer 2026-12-04)
+Status: Done 2026-12-04 (story PR #382 to main; spec approved by the maintainer 2026-12-04)
 Tracker: #381 (under #343). Story branch `story/docs-operating-model/integration`: task PRs merge into it at the bar,
 and the maintainer merges the final PR to `main`. Size M: 7 tasks.
 

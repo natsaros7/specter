@@ -7,6 +7,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
 
+### Changed, docs for the operating model (v151, #381, #382)
+- README, PHILOSOPHY.md (principles 13 to 16), `docs/how-it-works.md`, the factory explainer, the roadmap and the deck now show the ten-role company, the escalation ladder and the learning loop. `docs/design/docs_diagrams.py` draws the org chart, the ladder, the learning loop, the cast, the flow and the roadmap; `check` verifies them (not yet in a gate, #389). `kit/docs/org-chart.html` installs with the kit.
+- A stale-docs pass fixed GO.md, `docs/guardrails.md` cites, `docs/reference.md` and `kit/docs/upgrading.md` against `main`.
+
 ### Added, operating model (v150, #343, #359)
 - The factory as a small company of ten roles: `kit/roles/README.md` holds the roster (tier, reports to, owns, never, seat today), an Aliases table for the retired names and the decision rights. Each role has a card that is its agent's brief; `kit/CHARTER.md` holds the mission, the principles and the mutual obligations; `kit/docs/org-chart.html` draws it.
 - Seven playbooks: `goal`, `organize`, `escalate`, `final-pr`, `retro`, `rule-to-gate` and `gate-inspection`. Every playbook, old and new, names an `Owner:` role.
