@@ -48,7 +48,7 @@ Show this table, filled in:
 | Requirements | e.g. Jira keys in commits / none found | I'll ask in setup |
 | Agents | e.g. Codex + Claude Code (from project files) | `spec-first` skill for each; `AGENTS.md` (+ `CLAUDE.md` …) marker block only, your text untouched |
 
-Then list exactly what the installer creates or changes (see "What gets installed" in `KIT/README.md`) and give your
+Then list exactly what the installer creates or changes (the `KIT/install.sh <path> --dry-run` list, and "Security" in `KIT/README.md`) and give your
 recommendation in one line. If it's a poor fit, say why.
 
 Ask:
@@ -75,8 +75,8 @@ The user's specs already work: change nothing in them. Differences from the norm
   for it (`--hook`), so commits behave as before.
 - **Step 4:** on yes, run `KIT/install.sh <path> --from-go` (plus `--agents=…`, plus `--hook` only if asked).
 - **Step 5:** skip the setup interview. The profile is already `status: active`. Instead run
-  `python3 <path>/.specs/kit/scripts/spec_lint.py`, show the result, and point to the README section "Adding specter to a
-  project that already has specs" (`tracker_pattern`, `merged_ref`). Don't edit their specs to make the lint pass.
+  `python3 <path>/.specs/kit/scripts/spec_lint.py`, show the result, and point to the section "Adding specter to a
+  project that already has specs" in `docs/reference.md` (`tracker_pattern`, `merged_ref`). Don't edit their specs to make the lint pass.
 - **Step 6:** commit only what the installer listed (`.specs/kit/`, `.specs/spec-kit.json`, the profile, marker blocks), with the
   message `docs(specs): adopt specter`.
 
