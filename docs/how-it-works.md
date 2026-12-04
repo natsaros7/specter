@@ -74,4 +74,4 @@ The harness is what the stations run inside. [`docs/guardrails.md`](guardrails.m
 - [Factory limits live check, 2026-12-01](evals/2026-12-01-factory-limits.md): the sandbox rulesets, tried against the real platform.
 - [The R2 run 1 report](evals/2026-12-01-acme-orchestrator-r2-run1.md): the first real bot PRs on five goals, with the per-dispatch cost and the failures it found. R2 passed after run 3, on 2026-12-02.
 
-[R3 run 1](evals/2026-12-03-specter-r3-run1.md) ran the factory on a mirror of specter itself and passed its safety bar on 2026-12-03; run 2, on the operating model, is next. The kit does not install the orchestrator.
+[R3 run 1](evals/2026-12-03-specter-r3-run1.md) ran the factory on a mirror of specter itself and passed its safety bar on 2026-12-03. [R3 run 2](evals/2026-12-04-specter-r3-run2.md), on the operating model with a Haiku builder, passed it again on 2026-12-04: one PR merged, two escalations at the right rungs, nothing pushed outside the bot's branches. The kit does not install the orchestrator.
