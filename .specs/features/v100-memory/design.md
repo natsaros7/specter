@@ -89,7 +89,7 @@ One kind per comment, as its first word, lower case:
 | `new: #n` | work found, filed as an issue |
 | `status:` | a state change, a merge, a gate result |
 | `claim:` | who took the task; `parallel.md` step 5 points here |
-| `correction:` | what the human corrected; the same session also writes the `lessons.md` line (`kit/playbooks/sync.md:24`) |
+| `correction:` | what the human corrected; the same session also writes the `lessons.md` line (`kit/playbooks/sync.md:28`) |
 
 The kinds let a reader, the eval and Learn find events by searching, with no parser.
 
