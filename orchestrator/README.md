@@ -259,8 +259,8 @@ token lives in `platform_gh.Platform`'s memory only, is minted again after 50 mi
 that child's environment (`ENV_ALLOW`, `GH_TOKEN`, an empty `GH_CONFIG_DIR`, `GIT_TERMINAL_PROMPT=0`). A `token_cmd` failure
 reports its exit code and line count, never its output. Every `gh` call has `--repo` and an empty working directory; every
 platform `git` call resets credential helpers before the bot's own, which answers the platform host only (`github.com`, or the host of `platform.remote`). A write is the default for `gh` and `git` calls; reads opt out. A write checks the STOP file and the plan issue's
-`specter:stop` label first (exit 3 on the label) and is journaled as a `platform` event before and after. This task wires the
-startup check only; later tasks make the writes. No code in `orchestrator/` approves, merges (the grep stays; a script outside `orchestrator/` merges task PRs at the bar, today a local one, #335), closes a PR, deletes a branch or
+`specter:stop` label first (exit 3 on the label) and is journaled as a `platform` event before and after.
+No code in `orchestrator/` approves, merges (the grep stays; a script outside `orchestrator/` merges task PRs at the bar, today a local one, #335), closes a PR, deletes a branch or
 removes `specter:escalated` (G6 greps for it).
 
 ### Push and PR (task 7)
