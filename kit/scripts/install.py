@@ -417,7 +417,7 @@ def install(c, kit_home):
             write(c, target / r, "remove", lambda r=r: (target / r).unlink(missing_ok=True))  # a card is already gone with roles/
         else:
             say(c, "install: kept " + r + ": edited since install; the role is now " + RETIRED[r], True)
-            write(c, target / r, "restore", lambda r=r, data=data: (target / r).write_bytes(data))  # roles/ was replaced
+            if r.startswith(".specs/"): write(c, target / r, "restore", lambda r=r, d=data: (target / r).write_bytes(d))  # roles/ was replaced
     version = (kit_home / "VERSION").read_text().strip()
     put_file(c, kit / "VERSION", version + "\n")
     say(c, ".specs/kit/ " + version + ": rules, playbooks, templates, roles, scripts, docs")
@@ -510,7 +510,7 @@ def install(c, kit_home):
     elif how == "upgrade":
         say(c, "backed up: none", True)
     if not dry(c):
-        rows = sorted((shown(c, f), blob_id(f.read_bytes())) for f in kit_files(kit) + [p for p in c.owned if p.is_file()])
+        rows = sorted((shown(c, f), blob_id(f.read_bytes())) for f in kit_files(kit) + [p for p in c.owned if p.is_file()] if shown(c, f) not in RETIRED)
         put_file(c, kit / "MANIFEST", "".join(blob + " " + path + "\n" for path, blob in rows))
     if dry(c):
         print("\nDry run done (mode: " + how + "). Nothing was written.")

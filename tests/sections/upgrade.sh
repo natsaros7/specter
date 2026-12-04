@@ -179,6 +179,17 @@ cmp -s "$TMP/t15g-gen" "$E/.claude/agents/generator.md" || fail "15g: edited age
 echo "$out" | grep -qF "install: kept .claude/agents/generator.md: edited since install; the role is now builder" || fail "15g: no warning: $out"
 [ ! -e "$E/.claude/agents/reviewer.md" ] && [ ! -e "$E/.specs/kit/roles/generator.md" ] || fail "15g: unedited retired file kept: $out"
 echo "$out" | grep -q "kept .claude/agents/reviewer.md" && fail "15g: warned about an unedited file" || true
+# an edited card stays kept on every later run (no MANIFEST row for it), and a symlinked agent is never written through
+K="$TMP/t15g-k"; cp -R "$R" "$K"; C=.specs/kit/roles/generator.md; echo "old generator" > "$K/$C"
+echo "$(git hash-object "$K/$C") $C" >> "$K/.specs/kit/MANIFEST"
+echo "# mine" >> "$K/$C"; cp "$K/$C" "$TMP/t15g-card"
+echo "outside" > "$TMP/t15g-out"; cp "$TMP/t15g-out" "$TMP/t15g-out0"; ln -s "$TMP/t15g-out" "$K/.claude/agents/generator.md"
+for run in 1 2; do
+  out=$("$KIT/install.sh" "$K" --agents=claude 2>&1)
+  cmp -s "$TMP/t15g-card" "$K/$C" || fail "15g: edited card lost on run $run: $out"
+  echo "$out" | grep -qF "install: kept $C: edited since install; the role is now builder" || fail "15g: no card warning on run $run: $out"
+  cmp -s "$TMP/t15g-out0" "$TMP/t15g-out" || fail "15g: wrote through the agent symlink on run $run"
+done
 fi; if sect 26 "readme_check.py: broken link and missing alt fail, a clean README passes, a bad setting exits 2"; then
 R="$TMP/t26"; mkdir -p "$R/.specs" "$R/img"; touch "$R/img/a.png"
 rcheck() { python3 "$KIT/kit/scripts/readme_check.py" --specs "$R/.specs" 2>&1; }

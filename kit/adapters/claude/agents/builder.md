@@ -1,6 +1,6 @@
 ---
 name: builder
-description: Standard-tier worker: implements one .specs task, writes tests, runs the gate. Never commits.
+description: Light-tier worker (deep for trust-layer tasks): implements one .specs task, writes tests, runs the gate. Never commits.
 model: claude-sonnet-5-5
 effort: medium
 ---
