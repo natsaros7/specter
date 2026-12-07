@@ -58,7 +58,20 @@ USAGE = "usage: ready.py [--specs DIR] [--range A...B] [--pr FILE] [--json] [--a
 ROW = re.compile(r"- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run)")
 CODE = re.compile(r"(`+).+?\1")
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
-BREAKS = dict.fromkeys(map(ord, "\v\f\x1c\x1d\x1e\x85  "), " ")  # splitlines' breaks besides \n and \r
+TAGS = ("address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|"
+        "fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|"
+        "menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul")
+ATTR = r"""\s+[A-Za-z_:][\w.:-]*(?:\s*=\s*(?:[^\s"'=<>`]+|'[^']*'|"[^"]*"))?"""
+# CommonMark's HTML block starts, at 0 to 3 spaces: (start, end, hidden whole); end None is a blank line. A lone tag
+# (type 7) is taken even right after a paragraph line, where CommonMark reads it as text: that only hides more, and only
+# when a `<!--` follows in the same block (provenance then refuses)
+BLOCKS = [(re.compile(r" {0,3}<(?:script|pre|style|textarea)(?:\s|>|$)", re.I), re.compile(r"</(?:script|pre|style|textarea)>", re.I), False),
+          (re.compile(r" {0,3}<!--"), re.compile("-->"), False),
+          (re.compile(r" {0,3}<\?"), re.compile(r"\?>"), True), (re.compile(r" {0,3}<!\[CDATA\["), re.compile(r"\]\]>"), True),
+          (re.compile(r" {0,3}<![A-Za-z]"), re.compile(">"), True),
+          (re.compile(r" {0,3}</?(?:%s)(?:\s|/?>|$)" % TAGS, re.I), None, False),
+          (re.compile(r" {0,3}(?:<[A-Za-z][A-Za-z0-9-]*(?:%s)*\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>)[ \t]*$" % ATTR), None, False)]
+BREAKS = dict.fromkeys(map(ord, "\v\f\x1c\x1d\x1e\x85\u2028\u2029"), " ")  # splitlines' breaks besides \n and \r
 
 
 def human_findings(text):
@@ -67,35 +80,65 @@ def human_findings(text):
     return any(re.match(r"\s*Human-Findings\s*:", line, re.I) for line in text.splitlines())
 
 
+def raw(line, comment):
+    """(the text shown, a comment still open) of a raw HTML line: a `<!--` anywhere opens a comment up to `-->`."""
+    out, i = "", 0
+    while True:
+        if comment:
+            j = line.find("-->", i)
+            if j < 0:
+                return out, True
+            i, comment = j + 3, False
+        else:
+            j = line.find("<!--", i)
+            if j < 0:
+                return out + line[i:], False
+            out, i = out + line[i:j], j + 4
+            c = re.match("-?>", line[i:])  # <!--> and <!---> close where they open
+            comment, i = not c, i + (c.end() if c else 0)
+
+
 def walk(text, marks=None):
     """[(line number, line)] of the text a reader sees, in document order: lines split on \\n only (CR LF and CR read as
-    \\n); a fence first, and nothing inside it is a comment; outside one, a `<!--` at 0 to 3 spaces opens a comment that
-    ends on the first line holding `-->`, a comment closed on its line is cut out, and any other `<!--` is text. Fenced
-    and commented lines are dropped; a line that is a key of marks, stripped, becomes its value (a NUL in the text reads
-    as U+FFFD, as a browser shows it, so the text cannot forge a value)."""
-    # shortcut: a mid-line `<!--` that spans lines is read as text, though GitHub hides it inside a paragraph; upgrade to
-    # paragraph tracking when a real body is refused or passed because of it
-    out, fence, comment, marks = [], None, False, marks or {}
-    for n, line in enumerate(text.replace("\0", "�").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
+    \\n); a fence first, and nothing inside it is a comment or HTML. Outside one, a line that starts a CommonMark HTML
+    block (BLOCKS, a `<!--` at 0 to 3 spaces among them) opens raw HTML up to its end (the end line included) or, for
+    a tag, the next blank line: no fence opens in it, any `<!--` in it opens a comment up to the first `-->`, and a
+    comment still open where the block ends hides the rest of the text, as GitHub shows it. A `<?`, `<!X` or CDATA block
+    is hidden whole. Elsewhere a comment closed on its line is cut out and any other `<!--` is text. A line that is a
+    key of marks, stripped, becomes its value (a NUL in the text reads as U+FFFD, as a browser shows it, so the text
+    cannot forge a value)."""
+    # shortcut: a mid-line `<!--` in a paragraph that spans lines is read as text, though GitHub hides it inside the
+    # paragraph; upgrade to paragraph tracking when a real body is refused or passed because of it
+    out, fence, block, comment, marks = [], None, None, False, marks or {}
+    for n, line in enumerate(text.replace("\0", "\ufffd").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
-        if comment:
-            comment = "-->" not in line
-            rest = "" if comment else line.split("-->", 1)[1]
-            if rest.strip():
-                out.append((n, rest))
-        elif fence:  # closes on its own character, at least as long, with no info string (CommonMark)
+        if block and block[1] is None and not line.strip(" \t"):  # a blank line ends a tag's block
+            block = None
+            if comment:
+                break
+        if fence:  # closes on its own character, at least as long, with no info string (CommonMark)
             fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
-        elif line.strip() in marks:
+            continue
+        if not comment and line.strip() in marks:
             out.append((n, marks[line.strip()]))
-        elif m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # 4+ spaces, a tab or ```x``` is code
+            continue
+        if not block and m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # 4+ spaces, a tab or ```x``` is code
             fence = m.group(1)
-        else:
+            continue
+        block = block or next((b for b in BLOCKS if b[0].match(line)), None)
+        if not block:
             masked = CODE.sub(lambda c: "\1" * len(c.group()), line)  # a `<!--` in a code span is text
-            comment = bool(re.match(r" {0,3}<!--", line)) and not COMMENT.match(line.lstrip(" "))  # an HTML block reads no code span
-            for c in reversed(list(COMMENT.finditer(masked)) if not comment else []):
+            for c in reversed(list(COMMENT.finditer(masked))):
                 line = line[:c.start()] + line[c.end():]
-            if not comment:
-                out.append((n, line))
+            out.append((n, line))
+            continue
+        was, (shown, comment) = comment, ("", False) if block[2] else raw(line, comment)
+        if shown.strip() or not (was or comment or block[2]):  # a line no comment touches keeps its row, blank or not
+            out.append((n, shown))
+        if block[1] and block[1].search(line):
+            block = None
+            if comment:
+                break
     return out
 
 

@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -551,6 +552,10 @@ n = int(open(seen).read()) if os.path.exists(seen) else 0
 open(seen, "w").write(str(n + 1))
 replies = spec.get(kind) or [[99, "", "fake gh: no reply for " + kind]]
 rc, out, err = replies[min(n, len(replies) - 1)]
+if out == "SIGINT":  # Ctrl-C at the bar while it waits on this call
+    import signal, time
+    os.kill(os.getppid(), signal.SIGINT)
+    time.sleep(5)
 sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
 sys.stderr.write(err)
 sys.exit(rc)
@@ -638,6 +643,11 @@ CFG = Path(TMP.name) / "config.json"
 CFG.write_text(json.dumps({"queue": {"owner": "o", "project": 1}}))
 
 
+def sigint():
+    """The bar takes Ctrl-C as a terminal gives it, even when this run inherited SIGINT ignored (a job started with &)."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=None, args=("7", "--repo", "o/r"), heads=None,
             delete=None, kit=None, closed=False, more=None, specs=True):
     """(rc, output, [gh argv], clone): one bar run in a fresh copy of the fixture clone, against the fake gh."""
@@ -666,12 +676,12 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--config", str(CFG)]
     cmd += ["--specs", str(clone / ".specs")] if specs else []  # specs=False: the bar's own default
     if closed:  # a caller that closes the pipe at once, as `| head -n 0` would
-        p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, preexec_fn=sigint)
         p.stdout.close()
         err = p.stderr.read()
         rc, out = p.wait(timeout=300), err
     else:
-        r = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, env=env, timeout=300)
+        r = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, env=env, timeout=300, preexec_fn=sigint)
         rc, out = r.returncode, r.stdout + r.stderr
     return rc, out, [json.loads(l) for l in log.read_text().splitlines()], clone
 
@@ -1228,6 +1238,33 @@ def boom(name, **kw):
 
 boom("in the cleanup (an int overflow on a PR number)", heads=[[0, INF, ""]])
 boom("in the audit after a merge", setup=wt_branch, more={"closed": [[0, INF, ""]]})
+
+# --- v171 review (BLOCKED at 7132b10): a comment inside a CommonMark HTML block hides on GitHub ---
+# each input's GitHub render checked with `gh api markdown -f mode=gfm` (2026-12-07)
+for name, text, want in [
+        ("<div><!-- hides up to -->", "<div><!--\n" + GATES + "-->\n</div>", 0),
+        ("<details><summary>x</summary><!-- hides up to -->", "<details><summary>x</summary><!--\n" + GATES + "-->", 0),
+        ("<div>, a ``` line, <!--: no fence inside an HTML block", "<div>\n```\n<!--\n```\n" + GATES + "-->", 0),
+        ("<div><!-- still open at the block's blank line hides the rest of the body", "<div><!--\n\n" + GATES + "\nafter -->\n", 0),
+        ("<pre> runs past blank lines to </pre>: a mid-line <!-- in it hides", "<pre>\n\nfoo <!--\n\n" + GATES + "-->\n</pre>", 0),
+        ("<!-- a --> <!-- on one line: the second opener hides the rest", "<!-- a --> <!--\n" + GATES + "-->", 0),
+        ("<?x ... ?> is hidden whole", "<?x\n" + GATES + "?>", 0),
+        ("<span><!-- on one line is a paragraph: the opener is text", "<span><!--\n" + GATES + "-->", 1),
+        ("a blank line ends a <div> block: a later mid-line opener is text", "<div>\nfoo\n\nbar <!--\n" + GATES + "-->", 1),
+        ("a comment closed inside a <div> block hides only itself", "<div><!--\n-->\n\n" + GATES, 1)]:
+    case("ready.visible: " + name, gates_seen(text, want, ""))
+
+
+def html_block_forged():
+    """The review's repro: a Gates and Review block GitHub hides in a <div> comment; provenance must refuse it."""
+    t = bound(BASE + "\n<div><!--\n" + GATES + "\n### Review\n" + REVIEW + "-->\n</div>\n", H)
+    rc, out, calls, clone = run_bar(reads=reads3(pr(text=t)), view_=view(t))
+    if rc != 1 or writes(calls) or "provenance.py exited" not in out:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar refuses a Gates and Review block hidden in an HTML block's comment", html_block_forged)
+boom("from Ctrl-C in the cleanup (not 130)", heads=[[0, "SIGINT", ""]])
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()

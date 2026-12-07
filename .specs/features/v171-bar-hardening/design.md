@@ -21,9 +21,22 @@ spaces: `ready.block` and `ready.check_review` split the result with `splitlines
 `\n` and `\r`. `human_findings` keeps reading the raw text with `splitlines()` (wider is the safe side there).
 `provenance.py` reads the body through `ready.visible`, so it is fixed with no change of its own.
 
-The walk's one shortcut stays (`pr_body.lines`' comment): a mid-line `<!--` that closes on a later line of the same
-paragraph is read as text, though GitHub hides it. It cannot hide a forged Gates block from ready: a `### ` heading and a
-`- ` list item each interrupt a paragraph, so GitHub renders them, as the walk does.
+**HTML blocks (review of 7132b10, blocker 1).** A heading or a list item does not interrupt a CommonMark HTML block, so
+the walk tracks one outside a fence: a line at 0 to 3 spaces that starts one of CommonMark's HTML blocks (`ready.BLOCKS`:
+`<pre>`, `<script>`, `<style>` or `<textarea>` up to its closing tag; `<!--` up to the first line holding `-->`; a block
+tag such as `<div>` or `<details>`, or a lone complete tag, up to the next blank line). Inside one the text is raw HTML:
+no fence opens, any `<!--` opens a comment up to the first `-->`, and a comment still open where the block ends hides the
+rest of the body (GitHub's render of `<div><!--`, a blank line, then text shows nothing after it). A `<?`, `<!X` or
+CDATA block is hidden whole. A lone tag right after a paragraph line is taken as a block too, though CommonMark reads it
+as text: that hides more, and only when a `<!--` follows in it. A `<span><!--` line is a paragraph, as on GitHub. Each
+case's expectation was checked with `gh api markdown -f mode=gfm`. A line no comment touches keeps its row, so
+`pr_body.lines` differs from v170's only on input holding an HTML block start (a differential over the fixtures, the test
+file's literals and 100,000 random strings: no other diff).
+
+The walk's one shortcut stays: a mid-line `<!--` in a paragraph that closes on a later line of the same paragraph is
+read as text, though GitHub hides it. For provenance that cannot forge a Gates block: a `### ` heading and a `- ` list
+item each interrupt a paragraph, so GitHub renders them. For `pr_body.check` it can: a `VERDICT: CLEAN` or bold
+`**BLOCKER**` line is a paragraph line, so the check can read one that GitHub hides (Known gaps).
 
 **The filters ([REQ-V171-02]).** A `head=` PR counts when `head.ref` is the branch and `head.repo.full_name` is the repo
 (case-insensitive); a `base=` PR is retargeted when `base.ref` is the branch. A skipped PR is safe both ways: one that
@@ -35,14 +48,17 @@ exists), no DELETE, no local delete, exit 0. The local branch's upstream still e
 A 404 there has no sha; the retargets and the DELETE run as before.
 
 **Exit 3 ([REQ-V171-04]).** `merge()` wraps its `land()` call, and `main()` wraps the audit after a merge, each in an
-`except Exception` that prints the error and returns 3. Before `land()` nothing changes: a `Fail` is exit 2 and any other
+`except (Exception, KeyboardInterrupt)` (Ctrl-C would otherwise exit 130) that prints the error and returns 3. Before
+`land()` nothing changes: a `Fail` is exit 2 and any other
 exception is Python's own exit 1.
 
 ### Known gaps
 
-- `shortcut:` the protected read and the DELETE are two calls: a push between them still loses the branch. GitHub's REST
-  DELETE takes no expected sha; a lease delete (`git push --force-with-lease=<ref>:<head> origin :<ref>`) would close it.
-  Upgrade if a lost push is ever seen. The window is now the two calls, not the whole cleanup.
+- `shortcut:` a push after the protected read and before the DELETE still loses the branch: the window holds the read,
+  the `base=` list call, each retarget PATCH and the DELETE. GitHub's REST DELETE takes no expected sha; a lease delete
+  (`git push --force-with-lease=<ref>:<head> origin :<ref>`) would close it. Upgrade if a lost push is ever seen.
+- `pr_body.check` reads a paragraph line that a mid-line `<!--` closed later in the same paragraph hides on GitHub, such
+  as a `VERDICT: CLEAN` line (the walk's shortcut; review of 7132b10, advisory 3). Provenance is not affected. For #436.
 - #436 item 3: provenance reads the body with `gh pr view` and the check over REST; an edit to B and back to A during the
   run lets provenance judge B while A merges. The head stays pinned.
 - #436 item 5: the inspector card does not say that a list item naming required fixes fails the check, or that only the
@@ -56,7 +72,7 @@ exception is Python's own exit 1.
 |---|---|---|
 | Where the walk lives | `ready.walk`, called by `pr_body.lines` | `ready.py` importing `pr_body.py`: a circular import (`pr_body` imports `ready`); two copies: the drift #424 is |
 | A push after the merge | keep on the protected read's sha | a lease delete with `git push`: needs git credentials the REST-only bar does not use |
-| Exit 3 | one `except Exception` around `land()` and one around the audit after a merge | a flag set at the merge call: global state for the same result |
+| Exit 3 | one `except (Exception, KeyboardInterrupt)` around `land()` and one around the audit after a merge | a flag set at the merge call: global state for the same result |
 
 ## Tests
 
