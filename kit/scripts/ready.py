@@ -56,6 +56,9 @@ import tiers  # noqa: E402
 
 USAGE = "usage: ready.py [--specs DIR] [--range A...B] [--pr FILE] [--json] [--auto-merge] | --help"
 ROW = re.compile(r"- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run)")
+CODE = re.compile(r"(`+).+?\1")
+COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
+BREAKS = dict.fromkeys(map(ord, "\v\f\x1c\x1d\x1e\x85  "), " ")  # splitlines' breaks besides \n and \r
 
 
 def human_findings(text):
@@ -64,18 +67,42 @@ def human_findings(text):
     return any(re.match(r"\s*Human-Findings\s*:", line, re.I) for line in text.splitlines())
 
 
-def visible(text):
-    """The text a reader sees: HTML comments and fenced code blocks dropped, so a hidden block counts for nothing."""
-    out, fence = [], None
-    for line in re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S).splitlines():
+def walk(text, marks=None):
+    """[(line number, line)] of the text a reader sees, in document order: lines split on \\n only (CR LF and CR read as
+    \\n); a fence first, and nothing inside it is a comment; outside one, a `<!--` at 0 to 3 spaces opens a comment that
+    ends on the first line holding `-->`, a comment closed on its line is cut out, and any other `<!--` is text. Fenced
+    and commented lines are dropped; a line that is a key of marks, stripped, becomes its value (a NUL in the text reads
+    as U+FFFD, as a browser shows it, so the text cannot forge a value)."""
+    # shortcut: a mid-line `<!--` that spans lines is read as text, though GitHub hides it inside a paragraph; upgrade to
+    # paragraph tracking when a real body is refused or passed because of it
+    out, fence, comment, marks = [], None, False, marks or {}
+    for n, line in enumerate(text.replace("\0", "�").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
-        if fence:  # closes on its own character, at least as long, with no info string (CommonMark)
+        if comment:
+            comment = "-->" not in line
+            rest = "" if comment else line.split("-->", 1)[1]
+            if rest.strip():
+                out.append((n, rest))
+        elif fence:  # closes on its own character, at least as long, with no info string (CommonMark)
             fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
+        elif line.strip() in marks:
+            out.append((n, marks[line.strip()]))
         elif m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # 4+ spaces, a tab or ```x``` is code
             fence = m.group(1)
         else:
-            out.append(line)
-    return "\n".join(out)
+            masked = CODE.sub(lambda c: "\1" * len(c.group()), line)  # a `<!--` in a code span is text
+            comment = bool(re.match(r" {0,3}<!--", line)) and not COMMENT.match(line.lstrip(" "))  # an HTML block reads no code span
+            for c in reversed(list(COMMENT.finditer(masked)) if not comment else []):
+                line = line[:c.start()] + line[c.end():]
+            if not comment:
+                out.append((n, line))
+    return out
+
+
+def visible(text):
+    """The text a reader sees, as walk() reads it, so a hidden block counts for nothing. Every other break splitlines knows
+    (U+2028 among them) reads as a space: GitHub breaks lines on \\n and \\r only, and the checks split this text again."""
+    return "\n".join(line for _, line in walk(text)).translate(BREAKS)
 
 
 def block(text, heading):

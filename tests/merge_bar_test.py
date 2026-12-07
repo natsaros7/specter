@@ -1132,6 +1132,51 @@ def review_example():
 case("doc: final-pr.md's template, filled with fixed text and then by fill, passes the check; it keeps both fill markers", final_pr_template)
 case("doc: review-loop.md's Review example, bound to the head, passes the Review rules", review_example)
 
+# --- v171: ready.visible as GitHub renders (#424) and the bar's hardening (#436 items 1, 2 and 4) ---
+try:
+    import ready
+except ImportError:
+    ready = None
+
+
+def gates_seen(before, want=1, after=GATES):
+    """`before`, a blank line and `after`: ready.visible keeps one Gates block (want=1) or none (want=0)."""
+    def run():
+        n = len(ready.block(ready.visible(before + "\n" + after), "Gates"))
+        if n != want:
+            return "want %d Gates block(s) in %r, found %d" % (want, before + "\n" + after, n)
+    return run
+
+
+case("ready.visible: a comment opener inside a fence hides nothing after the fence", gates_seen("```\n<!--\n```\n"))
+case("ready.visible: a comment opener in a code span is text", gates_seen("Quote `<!--` here.\n"))
+case("ready.visible: an empty <!--> closes where it opens", gates_seen("<!-->\n"))
+case("ready.visible: an empty <!---> closes where it opens", gates_seen("<!--->\n"))
+case("ready.visible: a mid-line opener then a blank line is text", gates_seen("text <!-- note\n"))
+case("ready.visible: a U+2028 fake fence line opens no fence", gates_seen("intro\u2028```\n"))
+case("ready.visible: a real comment still hides its block", gates_seen("<!--\n" + GATES + "-->\n", 0, ""))
+case("ready.visible: a real fence still hides its block", gates_seen("```\n" + GATES + "```\n", 0, ""))
+case("ready.visible: a ### Gates after a U+2028 is no heading", gates_seen("intro\u2028" + GATES.replace("\n", "\u2028"), 0, ""))
+
+
+def inline_comment():
+    got = ready.visible("a <!-- x --> b\r\nc\rd")
+    if got != "a  b\nc\nd":
+        return "got %r" % got
+
+
+case("ready.visible: a comment closed on its line is cut out; CR LF and CR are line ends", inline_comment)
+
+
+def provenance_code_span():
+    """v170 #425: a body quoting a bare opener in a code span above its Gates block; provenance read 'found 0'."""
+    text = bound(BASE + "\nIt quotes `<!--` in a code span.\n\n" + GATES + "\n### Review\n" + REVIEW, H)  # no fill marker closes it
+    rc, out, calls, clone = run_bar(reads=reads3(pr(text=text)), view_=view(text))
+    if rc != 0 or writes(calls) != [put_of(), DELETE]:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar: provenance finds the Gates block after a code span quoting a bare comment opener (#425)", provenance_code_span)
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()
 sys.exit(1 if failed else 0)

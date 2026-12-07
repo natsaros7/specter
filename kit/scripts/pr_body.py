@@ -67,49 +67,21 @@ EVIDENCE = re.compile(r" {0,3}(?:#{2,4}\s+|(?:[-*+]\s+)?\*\*)Evidence\b", re.I)
 WORDS = re.compile(r"(?i:\(filling\)|comes with task \d+)|\bTBD\b|\bTODO\b")
 TAGS = {"details", "summary", "img", "a", "br", "sub", "sup", "kbd"}
 SEP = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?")
-CODE = re.compile(r"(`+).+?\1")
+CODE = ready.CODE
 NONE = re.compile(r"\W*(?:none|0)\W*", re.I)
 VERDICT = re.compile(r"\W*VERDICT\W*:\W*(CLEAN|BLOCKED)\b", re.I)
 ANY_VERDICT = re.compile(r"\W*VERDICT\b[\W_]*(?::|(?:CLEAN|BLOCKED)\b)", re.I)  # a colon (any value), or CLEAN or BLOCKED
 # gates.py's verdict line as it prints it, quoted or wrapped anywhere (N, F and R stand for its counts in prose)
 GATES_VERDICT = re.compile(r"\W*verdict: (?:ready \(\w+ passed\)|not ready \(\w+ failed, \w+ not run\))")
 GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
-COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
 REVIEW_HEADING = re.compile(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", re.I)  # with markup or (round N)
 SETEXT = re.compile(r" {0,3}(=+|-+)\s*")
 
 
 def lines(text):
-    """[(line number, line)] of the text a reader sees, in document order: lines split on \\n only (CR LF and CR read as
-    \\n); a fence first, and nothing inside it is a comment; outside one, a `<!--` at 0 to 3 spaces opens a comment that
-    ends on the first line holding `-->`, a comment closed on its line is blanked, and any other `<!--` is text. Fenced
-    and commented lines are dropped; a fill marker on its own line becomes "\\0open" or "\\0close" (a NUL in the body
-    reads as U+FFFD, as a browser shows it, so the body cannot forge one)."""
-    # fence rules as in ready.visible; comments differ from it on purpose (ready.py stays unchanged)
-    # shortcut: a mid-line `<!--` that spans lines is read as text, though GitHub hides it inside a paragraph; upgrade to
-    # paragraph tracking when a real body is refused or passed because of it
-    out, fence, comment = [], None, False
-    for n, line in enumerate(text.replace("\0", "\ufffd").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
-        m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
-        if comment:
-            comment = "-->" not in line
-            rest = "" if comment else line.split("-->", 1)[1]
-            if rest.strip():
-                out.append((n, rest))
-        elif fence:
-            fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
-        elif line.strip() in MARKS:
-            out.append((n, MARKS[line.strip()]))
-        elif m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):
-            fence = m.group(1)
-        else:
-            masked = CODE.sub(lambda c: "\1" * len(c.group()), line)  # a `<!--` in a code span is text
-            comment = bool(re.match(r" {0,3}<!--", line)) and not COMMENT.match(line.lstrip(" "))  # an HTML block reads no code span
-            for c in reversed(list(COMMENT.finditer(masked)) if not comment else []):
-                line = line[:c.start()] + line[c.end():]
-            if not comment:
-                out.append((n, line))
-    return out
+    """ready.walk with the fill markers: a marker on its own line becomes "\\0open" or "\\0close" (a NUL in the body
+    reads as U+FFFD, so the body cannot forge one)."""
+    return ready.walk(text, MARKS)
 
 
 def split(rows):
