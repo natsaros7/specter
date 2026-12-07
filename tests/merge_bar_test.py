@@ -93,18 +93,35 @@ def cli(*args, stdin="", env=None):
     return r.returncode, r.stdout, r.stderr
 
 
-def fake_gh(reply, rc=0):
-    """PATH entries for a gh that logs argv to GH_LOG and prints `reply` (JSON) with exit rc."""
+FAKE_GH = """#!%s
+import json, os, sys
+a = sys.argv[1:]
+data = sys.stdin.read() if "--input" in a else ""
+open(os.environ["GH_LOG"], "a").write(json.dumps([a, data]) + "\\n")
+if "PATCH" in a:  # echo the body it was sent, or (GH_PATCH=other) a different one, or fail, or answer non-JSON
+    sent = json.loads(data)["body"]
+    if os.environ.get("GH_PATCH") in ("fail", "garbage"):
+        sys.stdout.write("not json")
+        sys.exit(1 if os.environ["GH_PATCH"] == "fail" else 0)
+    sys.stdout.write(json.dumps({"body": sent if os.environ.get("GH_PATCH") != "other" else sent + "x", "number": 7}))
+    sys.exit(0)
+sys.stdout.write(open(os.environ["GH_REPLY"]).read())
+sys.exit(int(os.environ["GH_RC"]))
+"""
+
+
+def fake_gh(reply, rc=0, patch="echo"):
+    """PATH entries for a gh that logs [argv, stdin] to GH_LOG, answers a PATCH with the body sent (or another with
+    patch="other") and anything else with `reply` (JSON) and exit rc."""
     d = Path(TMP.name) / "bin"
     d.mkdir(exist_ok=True)
-    (d / "gh").write_text("#!%s\nimport json, os, sys\nopen(os.environ['GH_LOG'], 'a').write(json.dumps(sys.argv[1:]) + '\\n')\n"
-                          "sys.stdout.write(open(os.environ['GH_REPLY']).read())\nsys.exit(int(os.environ['GH_RC']))\n" % sys.executable)
+    (d / "gh").write_text(FAKE_GH % sys.executable)
     (d / "gh").chmod(0o755)
     (Path(TMP.name) / "reply.json").write_text(json.dumps(reply))
     log = Path(TMP.name) / "gh.log"
     log.write_text("")
     return {"PATH": "%s:%s" % (d, os.environ["PATH"]), "GH_LOG": str(log), "GH_REPLY": str(Path(TMP.name) / "reply.json"),
-            "GH_RC": str(rc)}, log
+            "GH_RC": str(rc), "GH_PATCH": patch}, log
 
 
 # --- parts (REQ-V170-01) ---
@@ -303,7 +320,7 @@ def cli_pr():
     env, log = fake_gh({"body": body(), "head": {"sha": HEAD}})
     rc, out, err = cli("check", "--pr", "7", "--repo", "o/r", env=env)
     calls = [json.loads(l) for l in log.read_text().splitlines()]
-    if rc != 0 or calls != [["api", "repos/o/r/pulls/7"]]:
+    if rc != 0 or calls != [[["api", "repos/o/r/pulls/7"], ""]]:
         return "rc %s, gh %s: %s %s" % (rc, calls, out, err)
     env, _ = fake_gh({"body": body(), "head": {"sha": "f" * 40}})
     rc, out, _ = cli("check", "--pr", "7", "--repo", "o/r", env=env)
@@ -319,6 +336,171 @@ case("CLI: a file, exit 0 clean and 1 with one pr_body: line per finding", cli_f
 case("CLI: stdin", cli_stdin)
 case("CLI: an absent file or a bad --repo exits 2", cli_bad_input)
 case("CLI: --pr reads body and head with one REST read; a gh failure exits 2", cli_pr)
+
+
+
+# --- task 2: the filler (REQ-V170-06, REQ-V170-07) ---
+PAIRED = BASE + "\n" + OPEN + "\n" + CLOSE + "\n\nfooter line\n"  # the templates' empty pair above the footer
+GATEFILE = ("old run\n### Gates\n- G1 Lint: pass (G1 rc=0)\n- commit: fff0000\n- verdict: ready (1 passed)\n\nnew run\n"
+            + GATES + "trailing output\n")
+REVIEWFILE = "### Review\n" + REVIEW
+
+
+def fill(base, gates=GATEFILE, review=REVIEWFILE, patch="echo", rc=0):
+    """(rc, stdout + stderr, [PATCH bodies sent]) of one fill against a fake gh holding `base` at HEAD."""
+    g, r = Path(TMP.name) / "gates.txt", Path(TMP.name) / "review.md"
+    g.write_text(gates)
+    r.write_text(review)
+    env, log = fake_gh({"body": base, "head": {"sha": HEAD}}, rc=rc, patch=patch)
+    code, out, err = cli("fill", "--pr", "7", "--repo", "o/r", "--gates", str(g), "--review", str(r), env=env)
+    calls = [json.loads(l) for l in log.read_text().splitlines()]
+    sent = [json.loads(d)["body"] for a, d in calls if "PATCH" in a]
+    if sent and calls[-1][0] != ["api", "-X", "PATCH", "repos/o/r/pulls/7", "--input", "-"]:
+        sent.append("unexpected PATCH call %s" % calls[-1][0])
+    return code, out + err, sent
+
+
+def refused(name, base=PAIRED, gates=GATEFILE, review=REVIEWFILE, why=""):
+    def run():
+        code, out, sent = fill(base, gates, review)
+        if code != 1 or sent or why not in out:
+            return "want exit 1, %r, no PATCH; got rc %s, %d PATCH: %s" % (why, code, len(sent), out.strip()[-200:])
+    case("fill refuses " + name, run)
+
+
+def gfile(old, new):
+    assert old in GATEFILE, old
+    return GATEFILE.replace(old, new)
+
+
+def rfile(old, new):
+    assert old in REVIEWFILE, old
+    return REVIEWFILE.replace(old, new)
+
+
+refused("a stale review", review=rfile("abc1234def5678", "abc1234e"), why="reviewed at")
+refused("a review with no reviewed at", review=rfile("- reviewed at: abc1234def5678\n", ""), why="reviewed at")
+refused("a review with two reviewed at", review=rfile("- reviewed at: abc1234def5678\n", "- reviewed at: abc1234def5678\n" * 2),
+        why="reviewed at")
+refused("a review with no gates line", review=rfile("- gates at abc1234de: rc 0 (run by the reviewer)\n", ""), why="gates at")
+refused("a review with two gates lines", review=REVIEWFILE + "- gates at abc1234: rc 0 (run by the lead)\n", why="gates at")
+refused("a stale gates line", review=rfile("abc1234de:", "abc1234e:"), why="gates at")
+refused("a stale gate commit", gates=gfile("- commit: abc1234", "- commit: abc1235"), why="commit")
+refused("a short gate commit", gates=gfile("- commit: abc1234", "- commit: abc12"), why="commit")
+refused("a dirty gate commit", gates=gfile("- commit: abc1234", "- commit: abc1234+dirty"), why="commit")
+refused("a gate file with no Gates block", gates="G1 rc=0\n", why="Gates")
+refused("a gate block with no verdict line", gates=GATEFILE.replace("- verdict: ready (1 passed)\n", ""), why="Gates")
+refused("a marker in the gate file", gates=GATEFILE + CLOSE + "\n", why="marker")
+refused("a marker in the review file", review=REVIEWFILE + OPEN + "\n", why="marker")
+refused("an unclosed fence in the gate file", gates=GATEFILE + "```\nlog\n", why="open")
+refused("an unclosed fence in the review file", review=REVIEWFILE + "~~~\nlog\n", why="open")
+refused("an unclosed comment in the gate file", gates=GATEFILE + "<!-- note\n", why="open")
+refused("an unclosed comment in the review file (advisory 4)", review=REVIEWFILE + "<!--\nhidden\n", why="open")
+refused("a base with a ### Gates heading", base=BASE + "\n" + GATES + "\nfooter line\n", why="Gates")
+refused("a base with a ### Review heading outside the pair", base=PAIRED + "\n### Review\nold\n", why="Review")
+refused("a base with one marker", base=PAIRED.replace(CLOSE + "\n", ""), why="marker")
+refused("a base with two pairs", base=PAIRED + OPEN + "\n" + CLOSE + "\n", why="marker")
+
+
+def appended():
+    code, out, sent = fill(BASE + "\nfooter line\n")
+    want = BASE + "\nfooter line\n\n" + OPEN + "\n" + GATES + "\n" + REVIEWFILE.rstrip("\n") + "\n" + CLOSE + "\n"
+    if code != 0 or sent != [want]:
+        return "rc %s: %s / sent %r" % (code, out.strip()[-200:], sent)
+    if pr_body.check(sent[0], HEAD):
+        return "the filled body fails the check: %s" % pr_body.check(sent[0], HEAD)
+
+
+def in_place():
+    code, out, sent = fill(PAIRED)
+    want = BASE + "\n" + OPEN + "\n" + GATES + "\n" + REVIEWFILE.rstrip("\n") + "\n" + CLOSE + "\n\nfooter line\n"
+    if code != 0 or sent != [want]:
+        return "rc %s: %s / sent %r" % (code, out.strip()[-200:], sent)
+
+
+def refill():
+    _, _, first = fill(PAIRED)
+    code, out, second = fill(first[0] if first else "", review=REVIEWFILE.replace("a long line", "a longer line"))
+    _, _, third = fill(second[0] if second else "")
+    if code != 0 or not second or second[0].count("### Gates") != 1 or second[0].count("### Review") != 1 or "a longer line" not in second[0]:
+        return "rc %s: %s / %r" % (code, out.strip()[-200:], second)
+    if third != first:
+        return "a refill with the first files is not byte-identical: %r" % third
+
+
+def quoted_marker():
+    base = BASE + "\n```\n" + CLOSE + "\n```\nquote `" + OPEN + "`\n\n" + OPEN + "\n" + CLOSE + "\n"
+    code, out, sent = fill(base)
+    if code != 0 or not sent or not sent[0].startswith(BASE + "\n```\n" + CLOSE + "\n```\nquote `" + OPEN + "`\n\n" + OPEN + "\n### Gates"):
+        return "rc %s: %s / %r" % (code, out.strip()[-200:], sent)
+
+
+def heading_added():
+    code, out, sent = fill(PAIRED, review=REVIEW)
+    if code != 0 or not sent or "\n### Review\nVERDICT: CLEAN\n" not in sent[0] or pr_body.check(sent[0], HEAD):
+        return "rc %s: %s / %r" % (code, out.strip()[-200:], sent and pr_body.check(sent[0], HEAD))
+
+
+def response_differs():
+    code, out, sent = fill(PAIRED, patch="other")
+    if code != 2 or len(sent) != 1:
+        return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
+
+
+def gh_fails():
+    code, out, sent = fill(PAIRED, rc=1)
+    if code != 2 or sent:
+        return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
+
+
+refused("a body that ends inside an open fence", base=BASE + "\n```\nlog\n", why="the body ends inside an open fence")
+refused("a body that ends inside an open line-start comment", base=BASE + "\n<!-- template note\n", why="the body ends inside an open fence")
+refused("a review file with a title above ### Review", review="# Review of task 2\n\n" + REVIEWFILE, why="before its ### Review")
+refused("a review file with a BLOCKED verdict above ### Review",
+        review="VERDICT: BLOCKED\n### BLOCKER\n- a.py:3 drops the lock\n\n" + REVIEWFILE, why="before its ### Review")
+refused("a stale second reviewed at under a ## heading", review=REVIEWFILE + "\n## Round 1\n- reviewed at: fff0000\n", why="reviewed at")
+refused("a review file holding a ### Gates block", review=REVIEWFILE + "\n### Gates\n- commit: fff0000\n- verdict: ready (1 passed)\n",
+        why="### Gates or a second Review heading")
+refused("a review file holding ### Review (round 1)", review=REVIEWFILE + "\n### Review (round 1)\nVERDICT: BLOCKED\n",
+        why="### Gates or a second Review heading")
+refused("a review file with no ### Review but a ## Review heading", review="## Review\n" + REVIEW, why="### Gates or a second Review heading")
+
+
+def written(name, review, base=PAIRED):
+    def run():
+        code, out, sent = fill(base, review=review)
+        if code != 0 or len(sent) != 1 or pr_body.check(sent[0], HEAD):
+            return "rc %s: %s / %s" % (code, out.strip()[-200:], sent and pr_body.check(sent[0], HEAD))
+    case("fill writes " + name, run)
+
+
+written("a review whose reviewed at sits under a ### Findings heading",
+        rfile("- reviewed at: abc1234def5678\n", "### Findings\n- reviewed at: abc1234def5678\n"))
+written("a review quoting `<!--` before its reviewed at", rfile("VERDICT: CLEAN\n", "- note: an unclosed `<!--` hides text\nVERDICT: CLEAN\n"))
+written("a review file with blank lines and a comment above ### Review", "\n<!-- round 2 -->\n\n" + REVIEWFILE)
+
+
+def patch_fails():
+    code, out, sent = fill(PAIRED, patch="fail")
+    if code != 2 or len(sent) != 1 or "fill failed" not in out:
+        return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
+
+
+def patch_garbage():
+    code, out, sent = fill(PAIRED, patch="garbage")
+    if code != 2 or len(sent) != 1 or "written, reply unreadable" not in out:
+        return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
+
+
+case("a failed PATCH exits 2", patch_fails)
+case("a PATCH with a non-JSON reply exits 2 as written, reply unreadable", patch_garbage)
+case("fill appends the region to a body with no pair, and the filled body passes the check", appended)
+case("fill replaces an empty pair in place: text above and below unchanged", in_place)
+case("a refill replaces the region (one Gates, one Review) and is byte-identical with the same files", refill)
+case("a marker quoted in a fence or a code span is no marker", quoted_marker)
+case("a review file without a ### Review heading gets one", heading_added)
+case("a PATCH response with another body exits 2", response_differs)
+case("a gh read failure exits 2 with no PATCH", gh_fails)
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()

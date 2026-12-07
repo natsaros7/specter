@@ -87,11 +87,15 @@ Either way the text is read as `ready.visible` returns it (HTML comments and fen
 
 - `python3 .specs/kit/scripts/pr_body.py fill --pr N --repo OWNER/NAME --gates FILE --review FILE`.
 - Reads the head and the body with one REST read (`gh api repos/<repo>/pulls/<n>`). Then, before any write:
-  - neither file holds a fill marker (a marker in a review file would break every later refill), and neither ends inside
-    an open fence (`ready.visible`'s fence state at the last line), which would hide the closing marker the filler writes;
+  - neither file holds a fill marker (a marker in a review file would break every later refill), and neither file nor the
+    body ends inside an open fence or HTML comment (`pr_body.lines` at the last line), which would hide the markers the
+    filler writes and stack a region on every refill;
   - the gate block is the last `### Gates` in the file through its `- verdict:` line; its `- commit:` is 7 to 40 hex, a
     prefix of the head, and not `+dirty`;
-  - the review's `- reviewed at:` (read with `ready.py#check_review`) is the head, full or a prefix of 7 or more;
+  - the review file, read with `pr_body.lines` as the check reads the body it lands in, holds exactly one
+    `- reviewed at:` line, the head in full or a prefix of 7 or more; no visible text above its `### Review` line (the
+    check's Review scope starts there, so text above would reach the page unread); and no `### Gates` line or second
+    Review heading;
   - the review holds exactly one `- gates at <sha>: rc <n> (run by <who>)` line, its sha a prefix of the head. The reviewer
     writes it: it names the gate run the verdict relies on and who ran it, which is what #400 asks; the filler never makes it up;
   - the base's visible text holds no `### Gates` or `### Review` heading, and the markers are absent or one ordered pair.
@@ -166,6 +170,8 @@ argument or a git or gh failure of the audit itself:
   by the session, which writes its body to the format.
 - Blockers named with other words ("Critical", "P1", a `### Must fix` heading over plain lines) pass under CLEAN: the
   limit of a word rule. The inspector card names the vocabulary (task 5), and the fitness function counts misses.
+- The filler's write can lose an author's edit made between its read and its PATCH: GitHub's REST API has no
+  conditional write for a PR body. The window is seconds.
 - The worktree checks see only the clone the bar runs in; a builder in another clone is invisible (requirements.md, Out of
   scope).
 
