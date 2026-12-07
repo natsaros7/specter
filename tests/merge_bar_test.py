@@ -927,21 +927,23 @@ def wt_new_commit(clone, d):
     git_(d / "wt", "commit", "-q", "--allow-empty", "-m", "reused")
 
 
-def pycache_kit(clone, d):
+def pycache_kit(clone, d, kit="kit"):
+    """A __pycache__ in the kit folder of a second worktree: kit/ for a bar run from kit/scripts (the kit's source)."""
     wt_branch(clone, d)
-    (d / "wt/.specs/kit/scripts/__pycache__").mkdir(parents=True)
+    (d / "wt" / kit / "scripts/__pycache__").mkdir(parents=True)
+
+
+def pycache_installed(clone, d):
+    pycache_kit(clone, d, ".specs/kit")
 
 
 def pycache_source(clone, d):
-    """A repo that is the kit's source (kit/scripts/merge_bar.py, no .specs/kit/): its kit folder is kit/."""
-    shutil.rmtree(str(clone / ".specs/kit"))
     (clone / "kit/scripts/__pycache__").mkdir(parents=True)
-    (clone / "kit/scripts/merge_bar.py").write_text("")
 
 
 def kit_copy():
-    """kit/scripts copied outside any git repo, as the selftest runs it from a tree without .git."""
-    d = Path(tempfile.mkdtemp(dir=TMP.name)) / "scripts"
+    """An installed kit (.specs/kit/scripts) copied outside any git repo: G3 runs the kit from a tree without .git."""
+    d = Path(tempfile.mkdtemp(dir=TMP.name)) / ".specs/kit/scripts"
     shutil.copytree(str(SCRIPT.parent), str(d), ignore=shutil.ignore_patterns("__pycache__"))
     return d
 
@@ -950,16 +952,39 @@ def pycache_src(clone, d):
     (clone / "src/__pycache__").mkdir(parents=True)
 
 
-def gone(clone, d, ref="old"):
-    """A local branch whose upstream is [gone] (its remote-tracking ref existed, then went), on a commit no origin/ ref has."""
-    git_(clone, "update-ref", "refs/remotes/origin/" + ref, git_(clone, "commit-tree", BSHA + "^{tree}", "-p", BSHA, "-m", ref))
+def ahead(clone, of=None, msg="ahead"):
+    """A new commit on top of `of` (the head by default) that no origin/ ref holds."""
+    return git_(clone, "commit-tree", H + "^{tree}", "-p", of or H, "-m", msg)
+
+
+def gone(clone, d, ref="old", tip=None):
+    """A local branch whose upstream is [gone] (its remote-tracking ref existed, then went), at `tip` (the head, which
+    origin/story/t-1 holds, by default)."""
+    git_(clone, "update-ref", "refs/remotes/origin/" + ref, tip or H)
     git_(clone, "branch", "-q", "--track", ref, "origin/" + ref)
     git_(clone, "update-ref", "-d", "refs/remotes/origin/" + ref)
 
 
 def gone_stacked(clone, d):
     gone(clone, d)
-    git_(clone, "branch", "-q", "story/t-2", "old")
+    git_(clone, "branch", "-q", "story/t-2", ahead(clone))
+
+
+def gone_stacked_pushed(clone, d):
+    """The stacked branch pushed: its own origin/story/t-2 (its upstream) holds it, which is no merge."""
+    gone_stacked(clone, d)
+    git_(clone, "update-ref", "refs/remotes/origin/story/t-2", "story/t-2")
+    git_(clone, "branch", "-q", "-u", "origin/story/t-2", "story/t-2")
+
+
+def gone_container_merged(clone, d):
+    """The stacked branch landed: another origin/ ref (its base) holds it, so it keeps nothing."""
+    gone_stacked(clone, d)
+    git_(clone, "update-ref", "refs/remotes/origin/other", "story/t-2")
+
+
+def gone_unpushed(clone, d):
+    gone(clone, d, tip=ahead(clone))
 
 
 def gone_in_wt(clone, d):
@@ -977,13 +1002,16 @@ audited("a worktree at a merged PR's head", 1, ["#7"], setup=wt_branch, more={"c
 audited("a worktree on a reused branch with a new commit is no finding", 0, setup=wt_new_commit, more={"closed": MERGED_AT_H})
 audited("a __pycache__ in the kit folder of a worktree", 1, ["__pycache__"], setup=pycache_kit)
 audited("a __pycache__ in a source folder is no finding", 0, absent=["__pycache__"], setup=pycache_src)
-audited("a __pycache__ in kit/ of a repo that is the kit's source", 1, ["kit/scripts/__pycache__"], setup=pycache_source)
-audited("the kit run from a copy outside any git repo audits the working directory's repo (clean)", 0, ["audit clean"],
+audited("a bar run from kit/scripts scans kit/ (the kit's source)", 1, ["kit/scripts/__pycache__"], setup=pycache_source)
+audited("an installed kit copy outside any git repo audits the working directory's repo (clean)", 0, ["audit clean"],
         kit=kit_copy())
-audited("the kit run from a copy outside any git repo finds the repo's .specs/kit __pycache__", 1, [".specs/kit/scripts/__pycache__"],
-        setup=pycache_kit, kit=kit_copy())
+audited("an installed kit copy outside any git repo scans .specs/kit/ of each worktree", 1, [".specs/kit/scripts/__pycache__"],
+        setup=pycache_installed, kit=kit_copy())
 audited("a local branch whose upstream is gone, kept by nothing: delete it", 1, ["old"], setup=gone)
-audited("a gone branch that an unmerged local branch contains is no finding", 0, setup=gone_stacked)
+audited("a gone branch that an unpushed stacked branch contains is no finding", 0, setup=gone_stacked)
+audited("a gone branch that a pushed stacked branch contains is no finding (its own push is no merge)", 0, setup=gone_stacked_pushed)
+audited("a gone branch whose stacked branch another origin/ ref holds is a finding", 1, ["old"], setup=gone_container_merged)
+audited("a gone branch with unpushed commits is never flagged for deletion", 0, absent=["delete it"], setup=gone_unpushed)
 audited("a gone branch checked out in a worktree is no finding", 0, setup=gone_in_wt)
 audited("a gh failure of the audit itself exits 2", 2, setup=wt_branch, more={"closed": [[1, "", "HTTP 502"]]})
 audited("--audit with a PR is a bad argument", 2, args=("7",) + AUDIT)
@@ -997,6 +1025,38 @@ def merge_then_finding():
 
 
 case("bar: a merge followed by an audit finding exits 3", merge_then_finding)
+
+
+def tracked(clone):
+    git_(clone, "branch", "-q", "-u", "origin/" + HEAD_REF, HEAD_REF)
+
+
+def pushed_stack(clone, d):
+    tracked(clone)
+    git_(clone, "branch", "-q", "story/t-2", ahead(clone))
+    git_(clone, "update-ref", "refs/remotes/origin/story/t-2", "story/t-2")
+
+
+def tracked_ahead(clone, d):
+    tracked(clone)
+    tip_ahead(clone, d)
+
+
+def landing(name, setup, want_writes, rc_want=0, gone_local=False, **kw):
+    def run():
+        rc, out, calls, clone = run_bar(setup=setup, **kw)
+        if rc != rc_want or writes(calls) != want_writes or (local(clone) is None) != gone_local:
+            return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-400:])
+    case("bar: " + name, run)
+
+
+landing("a tracked head with a pushed stacked branch: kept local ref, a clean audit, exit 0", pushed_stack, [put_of(), DELETE])
+landing("a tracked head with an unpushed commit: kept, never flagged for deletion, exit 0", tracked_ahead, [put_of(), DELETE])
+landing("a 404 on the protected read still retargets the stacked PR before the DELETE", None,
+        [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE], gone_local=True,
+        listed=[[0, [{"number": 8}], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
+landing("a 502 on the protected read keeps the branch and exits 3", None, [put_of()], rc_want=3,
+        more={"branch": [[1, "", "gh: Bad Gateway (HTTP 502)"]]})
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()
