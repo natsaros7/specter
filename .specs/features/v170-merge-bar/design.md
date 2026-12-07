@@ -121,13 +121,15 @@ history assume); a 405 from GitHub prints that hint.
    process. Non-zero: print its output, exit 1. On 0, the head is the 40-hex sha after `--match-head-commit` in its output,
    and it must equal the REST head; otherwise exit 1.
 3. `pr_body.check(body, head)` on the REST body: any finding prints and exits 1.
-4. `gh api -X PUT repos/<repo>/pulls/<n>/merge -f merge_method=merge -f sha=<head>`. GitHub refuses with 409 when the
+4. A REST re-read: a state, draft, base, head or body other than step 1's refuses (exit 1). Then
+   `gh api -X PUT repos/<repo>/pulls/<n>/merge -f merge_method=merge -f sha=<head>`. GitHub refuses with 409 when the
    head moved after step 2, the REST form of `--match-head-commit`. Non-zero: re-read the PR. Not merged: exit 1, no
    cleanup. Merged (the call failed after GitHub merged, a timeout or a 5xx on the response): go on, and exit 3.
 5. Re-read the base ref. If it differs from step 1's (a retarget between the read and the merge, which the `sha` does not
    pin), exit 3 naming both, before cleanup. The real control against a merge into the default branch is that branch's
    ruleset (a required human review); step 1's refusal and this re-read only make the bar honest about it.
-6. Cleanup, each condition checked and reported: a fork head is never deleted; `git worktree list --porcelain` shows no
+6. Cleanup, each condition checked and reported: a head that is the default branch (a back-merge) and a fork head are
+   never deleted, nor a branch another open PR uses as its head (`pulls?state=open&head=<owner>:<ref>`, read first); `git worktree list --porcelain` shows no
    worktree on `refs/heads/<head ref>` and none detached at the merged head. Each open PR with `base=<head ref>` is
    retargeted first, `gh api -X PATCH repos/<repo>/pulls/<m> -f base=<merged PR's base>`; a failed retarget keeps the
    branch. Then `gh api -X DELETE repos/<repo>/git/refs/heads/<head ref>`. The local branch goes (`git branch -D -- <head
@@ -174,6 +176,8 @@ argument or a git or gh failure of the audit itself:
   conditional write for a PR body. The window is seconds.
 - The worktree checks see only the clone the bar runs in; a builder in another clone is invisible (requirements.md, Out of
   scope).
+- A PR opened on the merged branch between the bar's list call and its DELETE, or one past the first 100 (the list reads
+  one page, `per_page=100`), gets GitHub's own behaviour on the delete. The window is seconds (spec review advisory 7).
 
 ## Trade-offs: the controller's calls
 

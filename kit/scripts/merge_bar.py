@@ -12,21 +12,25 @@ Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR
 3. provenance.py as a child process, its exit code read from the process: non-zero refuses, before the body is read.
    The 40-hex sha after --match-head-commit in its output must be the REST head.
 4. pr_body.check(body, head) on the REST body: any finding refuses.
-5. REST merge on that sha (PUT .../pulls/PR/merge, merge_method=merge, sha=head): GitHub refuses it if the head moved.
+5. A REST re-read right before the merge: a state, draft, base, head or body other than step 1's refuses. Then the REST
+   merge on that sha (PUT .../pulls/PR/merge, merge_method=merge, sha=head): GitHub refuses it if the head moved.
 6. A REST re-read of the PR: cleanup runs only when it reads merged, at that head, into the base step 1 read.
-7. Cleanup. Kept, with the reason printed: a head in another repo (a fork, or a deleted one); a branch that a registered
-   worktree of this clone has checked out, or any branch while a worktree sits detached at the merged head. Otherwise
+7. Cleanup. Kept, with the reason printed: a head that is the default branch (a back-merge); a head in another repo (a
+   fork, or a deleted one); a branch that a registered worktree of this clone has checked out, or any branch while a
+   worktree sits detached at the merged head; a branch another open PR uses as its head (a DELETE would close it). Otherwise
    each open PR based on the branch is retargeted to the merged PR's base first (REST PATCH; a failed retarget keeps
-   the branch), then the remote branch is deleted (REST DELETE), then the local one, only when its tip is the merged
+   the branch), then the remote branch is deleted (REST DELETE; one GitHub already deleted counts), then the local one, only when its tip is the merged
    head and no other local branch unmerged into the fetched base contains it (a stacked branch still needs it for
    git rebase --onto: delete it by hand once that branch has rebased). Branch names are URL-encoded in REST paths.
-A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar makes no GraphQL write.
+A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar makes no GraphQL write. A closed stdout
+(a caller piping into head) loses the output, never the rest of the landing.
 Exit 0 merged and cleaned; 1 refused, nothing merged; 2 a bad argument or a tool failure before the merge call;
 3 merged, or possibly merged, with a merge-call error, a re-read that does not confirm the merge at the head into the
 checked base, or a cleanup failure printed. Never retry an exit 3: read the PR and clear what it printed first.
 """
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -41,11 +45,21 @@ from provenance import Fail, git, run  # noqa: E402
 
 # shortcut: per_page=100 and one page; a branch with more than 100 open PRs based on it keeps unlisted ones on GitHub's
 # own retarget, and a PR opened between the list call and the DELETE gets it too; upgrade if either is ever seen
-LIST = "repos/%s/pulls?state=open&base=%s&per_page=100"
+LIST = "repos/%s/pulls?state=open&%s=%s&per_page=100"
+PINNED = ("state", "draft", "base", "sha", "body")  # what the check judged: a change before the PUT refuses
+
+
+def emit(text):
+    """Write to stdout; a closed pipe sends the rest to /dev/null, so lost output never stops a landing halfway."""
+    try:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+    except OSError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def say(msg):
-    print("merge_bar: " + msg, flush=True)
+    emit("merge_bar: " + msg + "\n")
 
 
 def api_json(path):
@@ -77,7 +91,7 @@ def provenance_head(repo, pr, specs):
                            stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail("provenance.py failed: %s" % e)
-    sys.stdout.write(p.stdout + p.stderr)
+    emit(p.stdout + p.stderr)
     shas = re.findall(r"--match-head-commit ([0-9a-f]{40})\b", p.stdout)
     return p.returncode, shas[0] if len(shas) == 1 else None
 
@@ -109,20 +123,25 @@ def merge(repo, pr, specs):
         return 1
     found = pr_body.check(f["body"], head)
     if found:
-        print("\n".join("pr_body: " + x for x in found))
+        emit("".join("pr_body: %s\n" % x for x in found))
         say("refused #%d: the PR body has %d finding(s), nothing merged" % (pr, len(found)))
         return 1
-    return land(repo, pr, f, base_sha)
+    g = facts(repo, pr)
+    moved = [k for k in PINNED if g[k] != f[k]]
+    if moved:
+        say("refused #%d: its %s changed since the check; nothing merged" % (pr, ", ".join(moved)))
+        return 1
+    return land(repo, pr, f, base_sha, default)
 
 
-def land(repo, pr, f, base_sha):
+def land(repo, pr, f, base_sha, default):
     """The merge call, the re-read and the cleanup: exit 0, 1 (GitHub refused and the PR reads unmerged) or 3."""
     head, base, code = f["sha"], f["base"], 0
     try:
         run(["gh", "api", "-X", "PUT", "repos/%s/pulls/%d/merge" % (repo, pr), "-f", "merge_method=merge", "-f", "sha=" + head])
     except Fail as e:
         say("the merge call failed: %s" % e)
-        if "HTTP 405" in str(e):
+        if "Merge commits are not allowed" in str(e):
             say("hint: the repo must allow merge commits (merge_method=merge)")
         code = 3
     try:
@@ -139,16 +158,19 @@ def land(repo, pr, f, base_sha):
         return 3
     say("merged #%d at %s into %s" % (pr, head, base))
     try:
-        ok = cleanup(repo, f, base_sha)
+        ok = cleanup(repo, f, base_sha, default)
     except (Fail, ValueError, KeyError, TypeError) as e:
         say("cleanup failed: %s" % e)
         ok = False
     return 3 if code or not ok else 0
 
 
-def cleanup(repo, f, base_sha):
+def cleanup(repo, f, base_sha, default):
     """False when a call failed; True when every step ran or a branch was kept on purpose (the reason printed)."""
     ref, head, base = f["ref"], f["sha"], f["base"]
+    if ref == default:
+        say("kept %s: it is the default branch" % ref)
+        return True
     if (f["repo"] or "").lower() != repo.lower():
         say("kept %s: the head is in another repo (a fork) or its repo is gone" % ref)
         return True
@@ -158,7 +180,11 @@ def cleanup(repo, f, base_sha):
             say("kept %s: the worktree %s is on it or detached at the merged head" % (ref, lines[0][len("worktree "):]))
             return True
     enc = quote(ref, safe="")
-    for p in api_json(LIST % (repo, enc)):
+    users = [int(p["number"]) for p in api_json(LIST % (repo, "head", quote(repo.split("/")[0] + ":" + ref, safe="")))]
+    if users:
+        say("kept %s: %s still use(s) it as the head" % (ref, ", ".join("#%d" % m for m in users)))
+        return True
+    for p in api_json(LIST % (repo, "base", enc)):
         m = int(p["number"])
         try:
             run(["gh", "api", "-X", "PATCH", "repos/%s/pulls/%d" % (repo, m), "-f", "base=" + base])
@@ -166,8 +192,13 @@ def cleanup(repo, f, base_sha):
             say("kept %s: retargeting #%d to %s failed: %s" % (ref, m, base, e))
             return False
         say("retargeted #%d from %s to %s" % (m, ref, base))
-    run(["gh", "api", "-X", "DELETE", "repos/%s/git/refs/heads/%s" % (repo, enc)])
-    say("deleted the remote branch %s" % ref)
+    try:
+        run(["gh", "api", "-X", "DELETE", "repos/%s/git/refs/heads/%s" % (repo, enc)])
+        say("deleted the remote branch %s" % ref)
+    except Fail as e:
+        if "Reference does not exist" not in str(e):  # GitHub's answer for a branch it auto-deleted on the merge
+            raise
+        say("the remote branch %s was already deleted" % ref)
     rc, tip = git("rev-parse", "--verify", "--quiet", "refs/heads/" + ref, ok=(0, 1))
     if rc:
         return True
