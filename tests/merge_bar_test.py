@@ -98,8 +98,11 @@ import json, os, sys
 a = sys.argv[1:]
 data = sys.stdin.read() if "--input" in a else ""
 open(os.environ["GH_LOG"], "a").write(json.dumps([a, data]) + "\\n")
-if "PATCH" in a:  # echo the body it was sent, or (GH_PATCH=other) a different one
+if "PATCH" in a:  # echo the body it was sent, or (GH_PATCH=other) a different one, or fail, or answer non-JSON
     sent = json.loads(data)["body"]
+    if os.environ.get("GH_PATCH") in ("fail", "garbage"):
+        sys.stdout.write("not json")
+        sys.exit(1 if os.environ["GH_PATCH"] == "fail" else 0)
     sys.stdout.write(json.dumps({"body": sent if os.environ.get("GH_PATCH") != "other" else sent + "x", "number": 7}))
     sys.exit(0)
 sys.stdout.write(open(os.environ["GH_REPLY"]).read())
@@ -450,6 +453,47 @@ def gh_fails():
         return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
 
 
+refused("a body that ends inside an open fence", base=BASE + "\n```\nlog\n", why="the body ends inside an open fence")
+refused("a body that ends inside an open line-start comment", base=BASE + "\n<!-- template note\n", why="the body ends inside an open fence")
+refused("a review file with a title above ### Review", review="# Review of task 2\n\n" + REVIEWFILE, why="before its ### Review")
+refused("a review file with a BLOCKED verdict above ### Review",
+        review="VERDICT: BLOCKED\n### BLOCKER\n- a.py:3 drops the lock\n\n" + REVIEWFILE, why="before its ### Review")
+refused("a stale second reviewed at under a ## heading", review=REVIEWFILE + "\n## Round 1\n- reviewed at: fff0000\n", why="reviewed at")
+refused("a review file holding a ### Gates block", review=REVIEWFILE + "\n### Gates\n- commit: fff0000\n- verdict: ready (1 passed)\n",
+        why="### Gates or a second Review heading")
+refused("a review file holding ### Review (round 1)", review=REVIEWFILE + "\n### Review (round 1)\nVERDICT: BLOCKED\n",
+        why="### Gates or a second Review heading")
+refused("a review file with no ### Review but a ## Review heading", review="## Review\n" + REVIEW, why="### Gates or a second Review heading")
+
+
+def written(name, review, base=PAIRED):
+    def run():
+        code, out, sent = fill(base, review=review)
+        if code != 0 or len(sent) != 1 or pr_body.check(sent[0], HEAD):
+            return "rc %s: %s / %s" % (code, out.strip()[-200:], sent and pr_body.check(sent[0], HEAD))
+    case("fill writes " + name, run)
+
+
+written("a review whose reviewed at sits under a ### Findings heading",
+        rfile("- reviewed at: abc1234def5678\n", "### Findings\n- reviewed at: abc1234def5678\n"))
+written("a review quoting `<!--` before its reviewed at", rfile("VERDICT: CLEAN\n", "- note: an unclosed `<!--` hides text\nVERDICT: CLEAN\n"))
+written("a review file with blank lines and a comment above ### Review", "\n<!-- round 2 -->\n\n" + REVIEWFILE)
+
+
+def patch_fails():
+    code, out, sent = fill(PAIRED, patch="fail")
+    if code != 2 or len(sent) != 1 or "fill failed" not in out:
+        return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
+
+
+def patch_garbage():
+    code, out, sent = fill(PAIRED, patch="garbage")
+    if code != 2 or len(sent) != 1 or "written, reply unreadable" not in out:
+        return "rc %s, %d PATCH: %s" % (code, len(sent), out.strip()[-200:])
+
+
+case("a failed PATCH exits 2", patch_fails)
+case("a PATCH with a non-JSON reply exits 2 as written, reply unreadable", patch_garbage)
 case("fill appends the region to a body with no pair, and the filled body passes the check", appended)
 case("fill replaces an empty pair in place: text above and below unchanged", in_place)
 case("a refill replaces the region (one Gates, one Review) and is byte-identical with the same files", refill)
