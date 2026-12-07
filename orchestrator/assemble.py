@@ -79,6 +79,15 @@ class Assemble:
         return "\n\n".join(["### What and why", quoted or problem(req) or "No problem statement in the spec.",
                             f"Task {self.n}: {task_words(task, 300) or '(no task line)'}", f"Spec: {link}"])
 
+    def implementers(self, runners):
+        """Each distinct model that wrote a round, the latest round's first: `m2 (round 2), m1 (rounds 0-1)`; one model is bare."""
+        rounds = {}
+        for i in range(self.round, -1, -1):
+            rounds.setdefault(runners[ROUNDS[i][0]]["model"], []).append(i)
+        if len(rounds) == 1:
+            return next(iter(rounds))
+        return ", ".join(f"{m} (round{'s' if len(r) > 1 else ''} {r[-1]}-{r[0]})" if len(r) > 1 else f"{m} (round {r[0]})" for m, r in rounds.items())
+
     def pr(self):
         """pr.md in the kit's block order, ready.py's verdict appended, screened whole by pr_text: the one text a later post step
         reads. Nothing is pushed unless ready.py says ready."""
@@ -95,7 +104,7 @@ class Assemble:
         runners = self.cfg["runners"]
         rt = FAMILY_TIER.get(runners["inspector"]["model"].split("-")[1], "")
         label = f" ({rt}{f'; tier asks {self.tier_reviewer}' if self.tier_reviewer and self.tier_reviewer != rt else ''})" if rt else ""
-        review = [f"### Review\n- implementer: {runners[ROUNDS[self.round][0]]['model']}\n- reviewer: {runners['inspector']['model']}{label}\n"
+        review = [f"### Review\n- implementer: {self.implementers(runners)}\n- reviewer: {runners['inspector']['model']}{label}\n"
                   f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head
         if self.complexity:
             review.append(f"- complexity: {self.complexity}")
@@ -116,7 +125,7 @@ class Assemble:
         pr.write_text(text)
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
         if not behaviour:
-            self.stop = Halt(1, "the generator's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision")
+            self.stop = Halt(1, "the Builder's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision")
         elif rd.returncode:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)
             self.stop = Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision")

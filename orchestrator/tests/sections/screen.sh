@@ -125,7 +125,9 @@ citefx() {  # <dir> [gate row name, default "G5 | Citations"]
 citefx "$S/cite"; cfg4 edit.sh "/bin/sh $F/propose.sh" passlist.sh; task4 "$S/cite"
 [ "$rc" = 1 ] || fail "o11: a red citation gate must escalate (rc=$rc): $out"
 briefed "gates red after the cap" "edit the spec"
-printf '%s\n' "$esc" | grep -qx 'Rung: build manager (until the seat exists: the session acting in it)' || fail "o11: a gates brief wants its rung: $esc"
+seat='(until the seat exists: the session acting in it)'
+printf '%s\n' "$esc" | grep -qx -- "- rung: build manager $seat" || fail "o11: a gates brief wants its rung as a list item: $esc"
+! printf '%s\n' "$esc" | grep -qi generator || fail "o11: a brief names a retired role: $esc"
 todo=$(printf '%s\n' "$esc" | sed -n '/^## Do this/,/^## Evidence/p')
 printf '%s\n' "$todo" | grep -qF "\`FAIL cite features/f/requirements.md: 'src/Gone.java:1-2' no such file\`" || fail "o11: Do this must quote the failing citation as inline code: $esc"
 printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF "edit the spec" || fail "o11: the journal's action must say edit the spec: $jr"

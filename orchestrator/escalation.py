@@ -7,7 +7,7 @@ from pathlib import Path
 INFRA, DECISION, GATES, REVIEW, TRIP, UNEXPECTED = ("infra fault", "decision needed", "gates red after the cap", "review blockers",
                                                     "trust or security tripwire", "unexpected state")
 BUILD, INSPECTION, OPERATIONS, BOARD, MAINTAINER = ("build manager", "inspection manager", "operations manager", "board", "maintainer")
-RUNG, SEAT = "Rung: {}{}", " (until the seat exists: the session acting in it)"
+RUNG, SEAT = "- rung: {}{}", " (until the seat exists: the session acting in it)"
 RUN = "python3 " + shlex.quote(str(Path(__file__).with_name("specter_run.py"))) + " task {feature} {n} --sandbox {sandbox}"
 AGAIN = ("A rerun (`{rerun}`; add `--config` if this run used one) starts a new run from the sandbox's current base. Fix things in the "
          "sandbox and commit them: the kept worktree is lost on rerun. Read the kept worktree with plain file tools only, never git, "
@@ -169,14 +169,14 @@ def quoted(report, heading, title, intro, none):
     """The brief lines of one agent section: its title, intro and fenced lines, or `none` (the section is absent) or the withheld note."""
     sec = section(report, heading)
     out = ["", f"## {title} (the agents' {intro}, unverified)", "",
-           "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
+           "From the last Builder or Planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
     return out + ([_fence("\n".join(sec))] if sec else [none or "The section is empty."] if sec == []
                   else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report with plain file tools."])
 
 
 def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report=""):
     """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines; report the last
-    generator or planner report, whose Proposed fix a red gate after the cap carries."""
+    Builder or Planner report, whose Proposed fix a red gate after the cap carries."""
     rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox)))
     ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
     category, do = action(kind, ev[1] if ev else "", reason)
