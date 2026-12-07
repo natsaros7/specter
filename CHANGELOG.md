@@ -7,6 +7,19 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
 
+### Changed, track.py speed (v172, #339)
+- `track.py --audit` reads the board and every issue in 100-issue GraphQL pages and the blocked candidates 25 per call,
+  then compares in memory: 262 issues cost about 6 GraphQL calls, not one `gh issue view` per blocked issue plus gh's own
+  paging of the whole board. A status move costs one GraphQL read and one or two mutations; labels are read and edited over
+  REST (once per run). Output lines and exit codes are unchanged; `--dry-run` now prints `gh api` commands.
+- `track.py` reads `gh api rate_limit` first and exits 2 when fewer than 100 GraphQL points are left.
+
+### Added, track.py file (v172, #339)
+- `track.py file --title T --body-file F [--label L] [STATUS]` creates the issue and boards it with its column and status
+  label in one step; `--batch FILE.json` files many in one run (20 issues cost 3 GraphQL calls). A failure after an issue
+  exists names it, so none is left silently off the board.
+- `tests/track_test.py` (G3 section 32): the track cases against a fake `gh api`, counting calls.
+
 ### Added, the merge bar in the kit (v170, #335, #400, #416)
 - `kit/scripts/pr_body.py`: `check` reads a PR body for the five summary-first parts, placeholders, evidence and a clean
   Review at the head (one `VERDICT: CLEAN` line, no named blocker, the reviewer's `- gates at <sha>: rc 0 (run by <who>)`
