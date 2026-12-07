@@ -101,8 +101,9 @@ def walk(text, marks=None):
 
 def visible(text):
     """The text a reader sees, as walk() reads it, so a hidden block counts for nothing. Every other break splitlines knows
-    (U+2028 among them) reads as a space: GitHub breaks lines on \\n and \\r only, and the checks split this text again."""
-    return "\n".join(line for _, line in walk(text)).translate(BREAKS)
+    (U+2028 among them) reads as a space: GitHub breaks lines on \\n and \\r only, and the checks split this text again.
+    A final line end ends the last line, as splitlines reads it: no empty line follows."""
+    return "\n".join(line for _, line in walk(re.sub(r"(?:\r\n|\r|\n)\Z", "", text))).translate(BREAKS)
 
 
 def block(text, heading):

@@ -1183,6 +1183,15 @@ def inline_comment():
 case("ready.visible: a comment closed on its line is cut out; CR LF and CR are line ends", inline_comment)
 
 
+def last_line_end():
+    got = [ready.visible(x) for x in ("a\n", "a\r\n", "a\r", "a\n\n", "a")]
+    if got != ["a", "a", "a", "a\n", "a"]:
+        return "got %r" % got
+
+
+case("ready.visible: a final line end makes no empty last line, as splitlines read it", last_line_end)
+
+
 def provenance_code_span():
     """v170 #425: a body quoting a bare opener in a code span above its Gates block; provenance read 'found 0'."""
     text = bound(BASE + "\nIt quotes `<!--` in a code span.\n\n" + GATES + "\n### Review\n" + REVIEW, H)  # no fill marker closes it
