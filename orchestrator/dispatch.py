@@ -28,7 +28,7 @@ SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrat
 SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own offline Maven cache. Run the tests yourself and go red then "
              "green (for acme-shop: `./mvnw -o -q test`). git does not work inside this directory (its git dir is outside the box): "
              "a gate that runs git fails with `not a git repository`. Run such a gate on a copy without `.git` "
-             "(for example `mkdir /tmp/c && tar -C . --exclude=.git -cf - . | tar -C /tmp/c -xf -`), "
+             "(for example `rm -rf /tmp/c && mkdir /tmp/c && tar -C . --exclude=.git -cf - . | tar -C /tmp/c -xf -`), "
              "or leave it to the orchestrator's run. The orchestrator commits for you. Don't touch the guarded paths below. "
              "The orchestrator still commits and re-runs the Gates from a trusted copy after you exit; "
              "those decide, not your runs. "
