@@ -7,7 +7,7 @@ Usage: python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo OWN
 
 Scopes. One `<!-- pr_body:fill -->` / `<!-- /pr_body:fill -->` pair, each a whole line outside fences, splits the body into
 the base (the author's text) and the region (the Gates block and the review). With no marker the whole body is both. Any
-other marker count, or a `### Gates` or `### Review` line in the base of a pair, is `part: fill markers unpaired` and
+other marker count, or a `### Gates` line or a Review heading in the base of a pair, is `part: fill markers unpaired` and
 nothing else is read. HTML comments and fenced code count for nothing, as in ready.visible.
 The base:
   part         "In one line", "For you" or "For users", a before and after table, "See it in action", "Not in this PR".
@@ -18,10 +18,11 @@ The base:
   evidence     an Evidence heading or bold label with text, or an image or link in "See it in action". A line saying
                "Evidence block" or "Evidence section" with no Evidence heading fails on its line.
 The Review scope, `### Review` to the closing marker or the end of the body: one `### Review` line; one `VERDICT: CLEAN`
-line; no heading, list item or bold lead starting with BLOCKER or BLOCKERS unless it says only none or 0 (a heading: its
-section, up to the next heading of the same or a higher level, is that one line); no table row whose first cell is
-blocker or blockers; no list item or table row naming a must-fix item; one `- gates at <sha>: rc 0 (run by <who>)` line
-whose sha and the Gates block's `- commit:` are a prefix of each other. Given the head (--pr, or check(body, head)), the
+line and no other verdict line; no heading (ATX or setext), list item or bold lead starting with BLOCKER or BLOCKERS,
+behind any markup, a [tag] or a checkbox, unless it says only none or 0 (a heading: its section, up to the next heading
+of the same or a higher level, is that one line); no table row whose first cell is blocker or blockers; no list item or
+table row naming a must-fix item; one `- gates at <sha>: rc 0 (run by <who>)` line, nothing after it and no other gates
+line in any bullet form, whose sha and the Gates block's `- commit:` are a prefix of each other. Given the head (--pr, or check(body, head)), the
 Gates commit, the gates line's sha and `- reviewed at:` must each be a 7 to 40 hex prefix of it.
 The body is untrusted: it is parsed, never run. One `pr_body: <rule>: <detail>` line per finding.
 Exit 0 clean, 1 a finding, 2 bad input or a gh failure.
@@ -42,7 +43,7 @@ import tiers  # noqa: E402
 MARKS = {"<!-- pr_body:fill -->": "\0open", "<!-- /pr_body:fill -->": "\0close"}
 LEAD = re.compile(r"\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # ready.check_review's list and quote lead
 HEADING = re.compile(r" {0,3}(#{1,6})(?:\s|$)")
-LABEL = re.compile(r" {0,3}(?:[-*+]\s+)?(?:\*\*|#{1,6}\s+)(in one line|for you|for users|see it in action|not in this pr)", re.I)
+LABEL = re.compile(r" {0,3}(?:[-*+]\s+)?(?:\*\*|__|#{1,6}\s+)(in one line|for you|for users|see it in action|not in this pr)", re.I)
 PARTS = (("In one line", "in one line"), ("For you", "for you", "for users"), ("See it in action", "see it in action"),
          ("Not in this PR", "not in this pr"))
 EVIDENCE = re.compile(r" {0,3}(?:#{2,4}\s+|(?:[-*+]\s+)?\*\*)Evidence\b", re.I)
@@ -52,27 +53,40 @@ SEP = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?")
 CODE = re.compile(r"(`+).+?\1")
 NONE = re.compile(r"\W*(?:none|0)\W*", re.I)
 VERDICT = re.compile(r"\W*VERDICT\W*:\W*(CLEAN|BLOCKED)\b", re.I)
-GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)")
+ANY_VERDICT = re.compile(r"\W*VERDICT\b(?:\W*:|\W*(?:CLEAN|BLOCKED|NOT)\b)", re.I)  # any value, colon or not
+GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
+COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
+SETEXT = re.compile(r" {0,3}(=+|-+)\s*")
 
 
 def lines(text):
-    """[(line number, line)] as ready.visible reads the body, numbered from the raw text: HTML comments blanked (newlines
-    kept), fenced lines dropped, and a fill marker on its own line outside a fence turned into "\\0open" or "\\0close"."""
-    def blank(m):
-        s, e = m.start(), m.end()
-        end = text.find("\n", e)
-        own = not text[text.rfind("\n", 0, s) + 1:s].strip() and not text[e:end if end >= 0 else len(text)].strip()
-        return MARKS[m.group()] if own and m.group() in MARKS else "\n" * m.group().count("\n")
-    out, fence = [], None
-    # fence rules copied from ready.visible, which keeps no line numbers: keep the two in step
-    for n, line in enumerate(re.sub(r"<!--.*?(?:-->|\Z)", blank, text, flags=re.S).splitlines(), 1):
+    """[(line number, line)] of the text a reader sees, in document order: lines split on \\n only (CR LF and CR read as
+    \\n); a fence first, and nothing inside it is a comment; outside one, a `<!--` at 0 to 3 spaces opens a comment that
+    ends on the first line holding `-->`, a comment closed on its line is blanked, and any other `<!--` is text. Fenced
+    and commented lines are dropped; a fill marker on its own line becomes "\\0open" or "\\0close" (a NUL in the body
+    reads as U+FFFD, as a browser shows it, so the body cannot forge one)."""
+    # fence rules as in ready.visible; comments differ from it on purpose (ready.py stays unchanged)
+    out, fence, comment = [], None, False
+    for n, line in enumerate(text.replace("\0", "\ufffd").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
-        if fence:
+        if comment:
+            comment = "-->" not in line
+            rest = "" if comment else line.split("-->", 1)[1]
+            if rest.strip():
+                out.append((n, rest))
+        elif fence:
             fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
+        elif line.strip() in MARKS:
+            out.append((n, MARKS[line.strip()]))
         elif m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):
             fence = m.group(1)
         else:
-            out.append((n, line))
+            masked = CODE.sub(lambda c: "\1" * len(c.group()), line)  # a `<!--` in a code span is text
+            comment = bool(re.match(r" {0,3}<!--", masked)) and not COMMENT.match(masked.lstrip(" "))
+            for c in reversed(list(COMMENT.finditer(masked)) if not comment else []):
+                line = line[:c.start()] + line[c.end():]
+            if not comment:
+                out.append((n, line))
     return out
 
 
@@ -85,9 +99,9 @@ def split(rows):
         return None, None, "%d marker line(s), not one opening then one closing" % len(at)
     a, b = at
     base = rows[:a] + rows[b:]  # the closing marker stays as a stop: a label's text never runs across the cut
-    stray = [n for n, l in base if l.strip() in ("### Gates", "### Review")]
+    stray = [n for n, l in base if l.strip() == "### Gates" or re.match(r" {0,3}#{1,6}\s+\W*Review\b", l, re.I)]
     if stray:
-        return None, None, "a ### Gates or ### Review line at %d is outside the region" % stray[0]
+        return None, None, "a ### Gates or Review heading at line %d is outside the region" % stray[0]
     return base, rows[a + 1:b], None
 
 
@@ -157,7 +171,9 @@ def base_rules(base):
 def template(inner):
     """True for the inside of a <...> that is a template placeholder: a space, no `=`, and not an HTML tag."""
     words = inner.lstrip("/").split()
-    return " " in inner and "=" not in inner and (not words or words[0].lower() not in TAGS)
+    # a space at either end is prose (x < 5 and y > 3); a trailing / closes a tag (<hr />)
+    return " " in inner.strip() and "=" not in inner and inner == inner.strip() and not inner.endswith("/") and \
+        (not words or words[0].lower() not in TAGS)
 
 
 def table_rows(scope):
@@ -173,22 +189,30 @@ def table_rows(scope):
     return rows
 
 
+def level(rows, i):
+    """The heading level of rows[i]: ATX, or setext (1 for =, 2 for -) when the next line underlines it; 0 for none."""
+    h = HEADING.match(rows[i][1])
+    u = i + 1 < len(rows) and rows[i][1].strip() and SETEXT.fullmatch(rows[i + 1][1])
+    return len(h.group(1)) if h else (1 if u.group(1)[0] == "=" else 2) if u else 0
+
+
 def blocker(scope, i):
-    """True when scope[i] is a heading, list item or bold lead starting with BLOCKER(S) that says more than none or 0."""
-    l = scope[i][1]
+    """True when scope[i] is a heading, list item or bold lead starting with BLOCKER(S), behind any markup, a [tag] or a
+    checkbox, that says more than none or 0. Only a heading at the line start owns a section; a quoted or listed one is
+    read by its line alone."""
+    l, lv = scope[i][1], level(scope, i)
     h = HEADING.match(l)
-    lead = h or LEAD.match(l) or re.match(r"\s*(?:\*\*|__)", l)
-    m = lead and re.match(r"BLOCKERS?\b(.*)", l[lead.end():].lstrip("*_` "), re.I)
+    lead = h or LEAD.match(l) or re.match(r"\s*(?:\*\*|__)", l) or (re.match(r"\s*", l) if lv else None)
+    m = lead and re.match(r"(?:[\W_]|\[[ xX]\])*BLOCKERS?\b(.*)", l[lead.end():], re.I)
     if not m:
         return False
     said = [m.group(1)] if re.search(r"\w", m.group(1)) else []
-    if not h:
+    if not lv:
         return not (said and NONE.fullmatch(said[0]))
-    for _, s in scope[i + 1:]:
-        g = HEADING.match(s)
-        if g and len(g.group(1)) <= len(h.group(1)):
+    for j in range(i + (1 if h else 2), len(scope)):
+        if 0 < level(scope, j) <= lv:
             break
-        said += [s] if s.strip() else []
+        said += [scope[j][1]] if scope[j][1].strip() else []
     return not (len(said) == 1 and NONE.fullmatch(said[0].strip()))
 
 
@@ -197,28 +221,30 @@ def review_rules(region, head):
     if len(at) != 1:
         return ["review: needs exactly one ### Review line, found %d" % len(at)]
     scope, out = region[at[0] + 1:], []
-    verdicts = [m.group(1).upper() for _, l in scope for m in [VERDICT.match(l)] if m]
+    verdicts = [l for _, l in scope if ANY_VERDICT.match(l)]
     if len(verdicts) != 1:
         out.append("review: needs exactly one VERDICT: CLEAN or BLOCKED line, found %d" % len(verdicts))
-    elif verdicts[0] != "CLEAN":
-        out.append("review: VERDICT is %s, not CLEAN" % verdicts[0])
+    else:
+        v = VERDICT.match(verdicts[0])
+        if not v or v.group(1).upper() != "CLEAN":
+            out.append("review: VERDICT is %s, not CLEAN" % (v.group(1).upper() if v else "'%s'" % verdicts[0].strip()[:40]))
     rows = table_rows(scope)
     for i, (n, l) in enumerate(scope):
-        why = ("is a blocker row" if n in rows and gates.split_row(rows[n])[0].strip("_*` ").lower() in ("blocker", "blockers")
+        why = ("is a blocker row" if n in rows and re.sub(r"[\W_]", "", gates.split_row(rows[n])[0]).lower() in ("blocker", "blockers")
                else "names a blocker" if blocker(scope, i)
                else "lists a must-fix item" if (n in rows or LEAD.match(l)) and re.search(r"must[- ]fix", l, re.I) else None)
         if why:
             out.append("review: line %d %s: %s" % (n, why, l.strip()[:80]))
     commits = [x[len("- commit: "):].strip() for b in ready.block("\n".join(l for _, l in region), "Gates") for x in b
                if x.startswith("- commit: ")]
-    loose = [(n, l) for n, l in scope if l.startswith("- gates at")]
+    loose = [(n, l) for n, l in scope if re.match(r"\W*gates at\b", l, re.I)]  # any bullet or indent
     sha = None
     if len(loose) != 1:
         out.append("review: needs exactly one `- gates at <sha>: rc <n> (run by <who>)` line, found %d" % len(loose))
-    elif not GATES_LINE.match(loose[0][1]):
+    elif not GATES_LINE.fullmatch(loose[0][1]):
         out.append("review: line %d is not `- gates at <sha>: rc <n> (run by <who>)`: %s" % (loose[0][0], loose[0][1][:80]))
     else:
-        sha, rc = GATES_LINE.match(loose[0][1]).groups()
+        sha, rc = GATES_LINE.fullmatch(loose[0][1]).groups()
         if rc != "0":
             out.append("review: gates line rc %s, not 0" % rc)
         if len(commits) != 1:
