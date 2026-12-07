@@ -38,7 +38,7 @@ sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__
 def evidence(output):
     """The line a passing gate is quoted by: the last one with a letter or digit once a leading `[INFO]`-style tag is dropped
     (so never a blank, `[INFO] ----` or `=====`), and not one scan_text.py flags (a test library's notice to agents often ends
-    the output). If every such line is flagged, the last one: the PR text screen withholds it. `exit 0` when nothing is left."""
+    the output). If every such line is flagged, or there is none, `exit 0` (v100 section 29b): no flagged text is quoted."""
     lines = [l.strip() for l in output.splitlines() if re.search(r"[A-Za-z0-9]", re.sub(r"^\s*\[\w+\]", "", l))]
     try:  # sibling script, by path: gates.py also runs with -I, which has no script directory on sys.path
         spec = importlib.util.spec_from_file_location("scan_text", Path(__file__).with_name("scan_text.py"))
@@ -47,7 +47,7 @@ def evidence(output):
         clean = [l for l in lines if not mod.scan(l, [])]
     except Exception:  # noqa: BLE001 - no scanner here: the PR text screen still runs on the line
         clean = lines
-    return (clean or lines or ["exit 0"])[-1]
+    return (clean or ["exit 0"])[-1]
 
 
 def split_row(line):
