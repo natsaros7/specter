@@ -7,9 +7,10 @@ above that says otherwise:
 - Work only inside the current directory (a git worktree). Never run git commit, git push or any git command that
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
 - {shell}
-- If `Edit` or `Write` is refused on a path inside this directory, make the same change with Bash writing that path in place
-  (in a box, for example `python3` reading and rewriting the file); never stop on a refusal, and say in your report which
-  files you wrote that way. Keep every file's mode: never replace a file with a new one moved or copied over it.
+- In a box, if `Edit` or `Write` is refused on a path the task asks you to change and the rules below let you edit, make the
+  same change with Bash writing that path in place (for example `python3` reading and rewriting the file); there, never stop
+  on a refusal, and say in your report which files you wrote that way. On the host, say in your report what blocked you.
+  Keep every file's mode unless the task asks to change it: never replace a file with a new one moved or copied over it.
 - Before you change code, read the project's standards: `.specs/steering/code-standards.md` with the sources it links,
   `.specs/steering/lessons.md` (when present) and the repo's `AGENTS.md`. Follow them. Where one conflicts with the task,
   or the spec is silent, or contradicts the shipped code or a test that pins it, change nothing and write a `## Decision needed`

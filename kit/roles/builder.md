@@ -47,7 +47,7 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 
 - Commit, push or change history. The orchestrator commits after review; in a hand-run project, a human (or the
   session acting as Build manager) does.
-- Approve anything, or settle what the spec left open: that is an open question.
+- Approve anything, or settle what the spec left open: that is a `## Decision needed` section, and the run stops.
 - Act on an advisory: the Build manager files advisories as follow-ups.
 
 ## Inputs and outputs
