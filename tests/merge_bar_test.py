@@ -1104,10 +1104,16 @@ def fenced(path, start):
 def final_pr_template():
     """final-pr.md's template, every <placeholder> replaced by fixed text: the part, placeholder and evidence rules pass
     (its Review region holds placeholders, so only review findings may remain)."""
-    text = re.sub(r"<[^<>\n]+>", "fixed text", "\n".join(fenced("kit/playbooks/final-pr.md", "## Template")))
+    text = re.sub(r"<(?!!)[^<>\n]+>", "fixed text", "\n".join(fenced("kit/playbooks/final-pr.md", "## Template")))  # not the markers
     got = [f for f in pr_body.check(text) if not f.startswith("review:")]
     if got or "## 1. " not in text:
         return "findings %s" % got
+    rows = text.split("\n")
+    if rows.count(OPEN) != 1 or rows.count(CLOSE) != 1:  # the two fill marker lines, each whole
+        return "the template needs one of each fill marker line, found %d and %d" % (rows.count(OPEN), rows.count(CLOSE))
+    filled, why = pr_body.fill_body(text, HEAD, GATES, REVIEW)
+    if why or pr_body.check(filled, HEAD):
+        return "fill refused %s or the filled template has findings %s" % (why, filled and pr_body.check(filled, HEAD))
 
 
 def review_example():
@@ -1123,7 +1129,7 @@ def review_example():
         return "findings %s" % got
 
 
-case("doc: final-pr.md's template, filled with fixed text, passes the part, placeholder and evidence rules", final_pr_template)
+case("doc: final-pr.md's template, filled with fixed text and then by fill, passes the check; it keeps both fill markers", final_pr_template)
 case("doc: review-loop.md's Review example, bound to the head, passes the Review rules", review_example)
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
