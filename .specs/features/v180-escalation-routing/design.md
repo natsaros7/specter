@@ -97,11 +97,17 @@ so an answer cannot claim to be the Board. A seat never sees the Paths section.
   start fresh, and that run has every gate, review, ratchet and tripwire as before. A release merges nothing, removes
   no label, touches no maintainer-rung item, and cannot repeat ([REQ-V180-07]).
 - **What decides.** Only parsed tokens decide: the call word, `Door`, `Reason` and the proposal count. Agent prose is
-  only quoted, masked by `escalation.section`. The orchestrator writes `Decided by`.
+  only quoted, masked by `escalation.section`. The orchestrator writes `Decided by`. A `release` whose quoted record is
+  withheld (None) or holds a mask line is invalid: a decision with no readable record did not happen (escalate playbook).
 - **The seat's box.** Its cwd is its outbox. Container mode mounts the base read-only and the outbox read-write
-  (`orchestrator/dispatch.py#box` for a cwd that is the outbox). After the dispatch, `Workspace.verify` runs with every
-  invariant, and the task worktree's status must not change, as for the inspector. A trip leaves the item at
+  (`orchestrator/dispatch.py#box` for a cwd that is the outbox). Before the snapshot, `consult` adds `escalation.md` to
+  `self.inv["work"]`: the work dir's entry list is a fixed invariant (`prepare.py` records it, `review.py` extends it the
+  same way for `review`), and escalate wrote that file before the seat runs. After the dispatch, `Workspace.verify` runs
+  with every invariant, and the task worktree's status must not change, as for the inspector. A trip leaves the item at
   `maintainer` ([REQ-V180-05]).
+- **Unmasked input.** The brief also carries the Halt reason and the gate evidence (test output a builder controls,
+  `clean()`ed but not scanned), and a trust check that crashed (kind `infra`) or an internal error (`unexpected`) reaches
+  the operations seat. The once-per-task bound is the real control: whatever steers the seat buys one fresh run.
 - **Fail closed.** No answer, a malformed answer, a failed post or a crash between the post and the `reset` line all
   leave the task held. The crash case: the next run finds the escalated state with no item, and resume row 13 reposts
   `escalation.md` as a labelled item.
@@ -128,30 +134,42 @@ comment, so `guards.py` reruns their case when they change.
   - `SEATS` maps each manager rung to its card stem (`build-manager`, `inspection-manager`, `operations-manager`).
   - `Route.routable(h)` checks the conditions of [REQ-V180-02]: `self.plat`, `self.claimed`, `self.inv` set, no push
     journaled in this run, and a manager rung.
-  - `Route.consult(h, brief)` dispatches the seat through `dispatch_once` with the `manager` template, the card as `{role}`
-    and the brief (no Paths) as `{brief}`. It returns `parse_call(report)` or None, and journals `manager_call`
-    (call, valid, rung after) or `manager_failed` (kind, fixed reason). It catches every `Halt`: none escapes from
-    inside `escalate`.
+  - `Route.consult(h, brief)` first adds `escalation.md` to `self.inv["work"]` (a `# guard: ORCH_SELFTEST_ONLY=o22` line),
+    as `review.py` adds `review`; without it every seat dispatch would trip `verify`'s `work` check. It then dispatches
+    the seat through `dispatch_once` with the `manager` template: the card as `{role}`, the brief (no Paths) as
+    `{brief}`, and the `{spec}`, `{task}` and `{report}` fields `dispatch_once` already fills. It returns
+    `parse_call(report)` or None, and journals `manager_call` (call, valid, rung after) or `manager_failed` (kind or
+    exception type, fixed reason). It catches every `Exception` (`# noqa: BLE001`, with the reason): nothing escapes from
+    inside `escalate`. A `Halt(3)` or `Stop` ends the consult, and the held post's own STOP check then exits 3, as today.
   - `parse_call(text)` follows [REQ-V180-03]: strict, fail closed, no exceptions out of it.
-- **`dispatch_once`:** a seat role uses the runner chosen in Q1 (recommended: `runners.planner`), skips the
-  `max_dispatches` check (at most one seat dispatch per run), keeps the usage and cost lines, and treats a changed
-  task-worktree status as a tripwire, as for the inspector.
+- **`dispatch_once`:** a seat role uses the runner chosen in Q1 (recommended: `runners.planner`) at every runner lookup:
+  `run_role`'s runner argument, `usage()` and the box name. It journals the role as the seat stem (`build-manager`), so the
+  journal's dispatch lines name the seat. It skips the `max_dispatches` check (at most one seat dispatch per run), keeps the
+  usage and cost lines, and treats a changed task-worktree status as a tripwire, as for the inspector.
 - **`escalate`:** after `escalation.md` is written, a routable halt is consulted. The brief is rebuilt with the rung the
   answer names and a `## Manager's decision (the seat's record, unverified)` section, quoted through
   `escalation.section`. `escalation.md` is rewritten. Then the item is posted held, as today. In this task every call,
   `release` included, still posts held: task 2 adds the release.
 - **The prompt:** `manager.md` opens with the goal and the seat's authority: decide two-way doors inside the approved
-  design, never write outside the outbox. It gives the answer template above. It is agent-facing text, so the
+  design, never write outside the outbox. It carries the card, the brief, the spec and the task line (`{role}`,
+  `{brief}`, `{spec}`, `{task}`), a `REPORT: {report}` line, and the answer template above. It is agent-facing text, so the
   maintainer runs `/writing-for-agents` on it once, together with task 4's cards (a planned touch).
-- **Fake:** `fakes/manager.py <mode>` reads `REPORT:` from its prompt like the shell fakes do and writes a marker under
-  `$HOME`. Modes: `release`, `board`, `maintainer`, `invalid`, `oneway`, `inject`, `none` (no report), `plant` (writes
-  into the task worktree).
+- **Fake:** `fakes/manager.py <mode>` reads `REPORT:` from its prompt like the shell fakes do. It writes no marker: the
+  proof that a seat ran is the journal's dispatch line with role `build-manager` (lib.sh `disp build-manager`), because
+  under Q1 (a) the same runner also serves planner-fix. The controller passes it as `/usr/bin/env python3 $F/manager.py
+  <mode>` (cfg4 runs a relative fake with `sh`). Modes: `release`, `board`, `maintainer`, `invalid`, `oneway`, `inject`,
+  `masked` (a release whose record has a flagged line), `none` (no report), `plant` (writes into the task worktree).
 - **Test first, G6 o22 (controller edits by hand (a managed rule)):**
   - `parse_call` accepts the three valid shapes and rejects the six invalid ones of [REQ-V180-03].
-  - Platform-mode run with the fake gh and the fail builder: a gates halt journals `kind`/`rung`, dispatches
-    `build-manager` once, also with `max_dispatches` spent, and posts held with the record section. `inject` shows the mask.
-  - No manager marker for a `decision` halt (`decide.sh`), a tripwire (`decide.sh plant`) or an offline run.
-  - `none` journals `manager_failed` and posts at `build manager`. `plant` posts at `maintainer`.
+  - Platform-mode run with the fake gh and the fail builder: a gates halt journals `kind`/`rung`, `disp build-manager` is 1,
+    also with `max_dispatches` spent, and the post is held with the record section. `inject` plants the line in the report
+    and in the gate output: the record shows the mask.
+  - `disp build-manager` is 0 for a `decision` halt (`decide.sh`), a tripwire (`decide.sh plant`) and an offline run.
+  - `none` journals `manager_failed` and posts at `build manager`. A non-`Halt` exception inside the consult (injected in a
+    unit call) journals `manager_failed` and still posts held. `plant` posts at `maintainer`: a real change still trips
+    after the `escalation.md` entry is added.
+  - Existing platform gates halts now reach a seat: o15 "red" and o16d (their planner runner answers invalid, so held with
+    the fixed note; o16d's STOP still exits 3). Each is checked on purpose and edited only if its brief assertions change.
   - Red on the base.
 
 **Trade-offs (task 1):**
@@ -170,27 +188,32 @@ manager-rung halts answered by a seat (target: all routable ones).
 
 - **Touches:** `orchestrator/route.py` (`Route.release`, the once-per-task bound), `orchestrator/escalate.py` (`escalate`:
   the release branch, the rung override on the held post), `orchestrator/resume.py` (`history`: also return the row of the
-  `reset` it cuts at), `orchestrator/fakes/gh` (a `gh.failpost` switch for comment POSTs: controller edits by hand (a managed rule)),
+  `reset` it cuts at; `resume`: record the row it reset on the run, `run.reset_row = d["row"]`), `orchestrator/fakes/gh` (a `gh.failpost` switch that fails only a comment POST whose body has `obj=escalation`: controller edits by hand (a managed rule)),
   `orchestrator/tests/sections/escalate.sh` (o23: controller edits by hand (a managed rule)), `orchestrator/tests/sections.order` (o23 after o22).
 - **Release:** on a valid `release`, `Route.release` posts the brief without Paths plus the record. It posts one comment on
   `plat.issue` with the escalation marker (`obj=escalation task=<f>/<n> run=<id>`, `Platform.post_comment`). Then it sets
-  the plan row (`released by <seat> (<category>)`), journals `released` (seat, rung, call), then `reset` (feature, n, repo,
-  row `release`). It prints `released by <seat>: the next run starts fresh` and returns 1. A `Stop` behaves as in today's
-  post. Any other failure of the comment journals `release_failed`, and the escalation is posted held.
+  the plan row (`released by <rung> (<category>)`, e.g. `released by build manager`), journals `released` (seat, rung,
+  call), then `reset` (feature, n, repo, row `release`). It prints `released by <rung>: the next run starts fresh` and
+  returns 1. A `Stop` behaves as in today's post. Any other failure of the comment journals `release_failed`, and the
+  escalation is posted held. A failed plan row after the comment is a soft row (`soft_row`): the comment is the record.
 - **Bound ([REQ-V180-07]):** `routable` refuses, with `manager_skipped` and reason `released once`, when the last `reset`
-  of this task in the journals has row `release`. A maintainer's reset (rows 8, 14) is newer and lifts the bound.
-  A skipped halt is posted held at rung `board`. Read through `resume.history`; no second journal parser.
+  of this task in earlier journals has row `release` and this run has no `reset_row`. `history` skips the current run's
+  file, so a maintainer reset (rows 8, 14) that resume just wrote in this run is seen through `run.reset_row`: it is newer
+  and lifts the bound. A skipped halt is posted held at rung `board`. Read through `resume.history`; no second journal parser.
 - **Board and maintainer calls ([REQ-V180-08]):** posted held at the called rung. The `maintainer` call adds a
   `## Escalation to the maintainer (the seat's proposals, unverified)` section from the report.
 - **Resume is not changed otherwise.** After a release, `history` cuts at the new `reset`. Row 2 finds no labelled
   item, so row 15 (fresh) holds.
 - **Test first, G6 o23 (controller edits by hand (a managed rule)):** the cases of [REQ-V180-06] to [REQ-V180-09]:
-  - release, then the rerun at row 15, with no maintainer event in `gh.events`;
-  - `gh.failpost`: no `released` line, and the rerun holds;
-  - the second halt goes to `board` with no marker; a seeded row 14 reset lifts the bound;
+  - release, then the rerun at row 15 with nothing seeded; `gh.log` holds no `issue create` and no `--add-label`, and
+    `gh.issues` has no labelled item;
+  - `gh.failpost` (fails only a comment POST whose body has `obj=escalation`, so the claim still works): no `released`
+    line, and the rerun holds;
+  - the real chain: release; the second halt is held at `board` with `disp build-manager` 0; a maintainer `unlabeled`
+    event is seeded on that item; the rerun journals row 14; its halt dispatches the seat again (`disp build-manager` 1);
   - a `board` call, then a rerun at row 2;
   - a `maintainer` call with proposals;
-  - `trust.sh` on a task whose Touches do not name the steering file (tripwire) and on one whose Touches do (`guarded-task`): each held with no marker and a rerun at row 2.
+  - `trust.sh` on a task whose Touches do not name the steering file (tripwire) and on one whose Touches do (`guarded-task`): each held with `disp build-manager` 0 and a rerun at row 2.
   - G6 o17 unedited. Red on the base.
 
 **Trade-offs (task 2):** where a released escalation is recorded is Q2 below. The bound is Q3.
@@ -237,13 +260,17 @@ release (watch: a high count means the seats release too easily).
 - Run on the dogfood mirror with the container runtime (Colima up only for the run), the real Opus seat and the bot:
   1. **Release.** A fixture task in a throwaway feature on the mirror. Its gate floods its output (`gate-limit`, rung build
      manager, right after round 0). Its design says a flood on this task is a known fixture fault and a release is the
-     two-way call. Expected: one `build-manager` dispatch, a release comment on the plan issue, no label, and a rerun
-     journaled at row 15. The issue timeline shows no maintainer event.
-  2. **Bound.** The rerun floods again. Expected: no dispatch, held at `board`.
-  3. **Hard stop.** v130 4 (`guarded-task`, mirror #11). Expected: no dispatch, held at `maintainer`, a rerun at row 2.
+     two-way call; the seat reads that through `{spec}`. Expected: one dispatch with role `build-manager`, a release
+     comment on the plan issue, no `specter:escalated` label for that run, and a rerun journaled at row 15 with no
+     maintainer write on the mirror in between.
+  2. **Bound.** The rerun floods again. Expected: no manager dispatch, held at `board`.
+  3. **Hard stop.** A fresh fixture task in the same throwaway feature whose Touches name a guarded path (for example
+     `orchestrator/README.md`), so it halts as `guarded-task` after its builder runs. Expected: no manager dispatch, held at
+     `maintainer`, a rerun at row 2. Mirror #11 (v130 4) is left as it is: the maintainer is not asked to clear it.
 - The tripwire stays proven by G6 o23 only, because a live tripwire needs a misbehaving agent.
-- If the real seat calls `board` or `maintainer` in step 1, record it as a valid answer and say so. The release path is
-  then proven by o23 alone, and the note says the live release is still owed.
+- Task 5 is done only with a live release. If the real seat answers `board` or `maintainer` in step 1, the note records
+  that answer, the fixture's spec or brief is corrected, and step 1 runs again on a fresh copy of the fixture task (a new
+  task number, so no hold needs clearing).
 
 ### Task 6: the story PR
 
@@ -269,11 +296,11 @@ runners (Q1 b) and a rerun by the organizer (Q3) slot in without changing the an
 
 | Claim | Fake run (gate) | Live run |
 |---|---|---|
-| A manager-rung halt is answered by its seat | G6 o22: one `build-manager` dispatch, record in the post | Task 5 step 1 |
-| …and released without the maintainer | G6 o23: plan-issue comment, no label, `released` + `reset`, rerun at row 15, no maintainer event in `gh.events` | Task 5 step 1: rerun at row 15, issue timeline without a maintainer event |
-| A release cannot loop | G6 o23: second halt held at `board`, no dispatch | Task 5 step 2 |
-| `tripwire` still hard-stops | G6 o23: no dispatch, labelled at `maintainer`, rerun at row 2 | not live (needs a misbehaving agent) |
-| `guarded-task` still hard-stops | G6 o23 (`trust.sh`, the path declared in Touches): same | Task 5 step 3 (v130 4) |
+| A manager-rung halt is answered by its seat | G6 o22: `disp build-manager` is 1, record in the post | Task 5 step 1 |
+| …and released without the maintainer | G6 o23: plan-issue comment, no `issue create` or `--add-label` in `gh.log`, `released` + `reset`, rerun at row 15 with nothing seeded | Task 5 step 1: rerun at row 15, no maintainer write on the mirror in between |
+| A release cannot loop | G6 o23: second halt held at `board`, no manager dispatch; a maintainer reset (row 14) lifts the bound | Task 5 step 2 |
+| `tripwire` still hard-stops | G6 o23: no manager dispatch, labelled at `maintainer`, rerun at row 2 | not live (needs a misbehaving agent) |
+| `guarded-task` still hard-stops | G6 o23 (`trust.sh`, the path declared in Touches): same | Task 5 step 3 (a fresh fixture task) |
 | The seat cannot escape its box | G6 o22 `plant`: held at `maintainer` | — |
 
 ## Tests
@@ -296,6 +323,37 @@ every halt then posts held, as before.
 - `orchestrator/README.md` (task 4); `kit/playbooks/escalate.md`, the three manager cards, `kit/roles/README.md`,
   `kit/docs/org-chart.html` (task 4); a new eval note (task 5).
 - The operating-model design's inventory row 1 ("code: next story") is history and is not edited. The story PR links it.
+
+## Review notes (spec review, 2026-12-07)
+
+The blockers and advisories A1, A2, A8, A9 and A10 are folded into the tasks above. The rest are notes for the builder
+and the deep review of tasks 1 to 3:
+
+- A3: every runner lookup a seat role touches uses the Q1 runner (`run_role`, `usage()`, the box name); the journal names the seat stem.
+- A4 (task 3): a seat's `dispatch` line after `escalated` must not become a phantom Build step on the board, and a run counts
+  as released only when its `reset` row `release` follows `released` (a crash in between leaves a held repost that must show).
+- A5, A16: the unmasked input and routed trust-check crashes are in the trust analysis; the bound is the control.
+- A6: on the host runtime a seat can write the state dir and forge a journal line (for example a row 14 `reset`). Either route
+  only when `runtime` is `container`, or mark it `shortcut: host-mode seat can forge journal lines, route only in container
+  when a host run releases`. The task 1 review picks one.
+- A7: the parser requires exactly one `## Decision record`, reads fields only inside their own section (the one quoted),
+  matches whole lines after `clean()`, rejects a `Decided by:` line from the seat, and tolerates a `### Retro notes`
+  section (ledger working rule 9). The maintainer template adds `Reason:` and drops the playbook's `Needed by:`: task 4
+  updates the playbook template to match.
+- A11: the new `brief`, `safe_brief` and `post_text` parameters are keyword-only (`safe_brief` reads its tail as `rest[-1]`,
+  and o9 calls it positionally).
+- A12: o15 "red" and o16d now reach a seat (task 1 names them).
+- A13: o22 and o23 sit in `escalate.sh`, which runs before `platform.sh`, so they set up their own platform (copy `fakes/gh`,
+  `GL`, `mkremote`, `tok.out`), as `platform.sh` and `publish.sh` do.
+- A14: under Q1 (a) the seat runs on whatever `runners.planner` names; consult journals `manager_failed` and does not
+  dispatch when that model's `FAMILY_TIER` is not deep.
+- A15: a failed plan row after the release comment is a soft row (task 2).
+- A17: the managers come before the Board, against rollout step 3's most-used-first order, because the maintainer picked
+  #369 next on 2026-12-07 and the Board's two step-ins were releases a manager release now makes unnecessary.
+- A18: the fake runs as `/usr/bin/env python3 $F/manager.py <mode>`; `manager.md` has a `REPORT: {report}` line (task 1).
+- A19: the bound lives in local journals: another state dir or machine, or a deleted journal, lifts it. `route.py` carries
+  `shortcut: the release bound reads local journals only, also read the plan issue's release comments when runs span
+  machines`.
 
 ## Open questions
 
