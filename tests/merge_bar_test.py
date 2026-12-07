@@ -573,6 +573,8 @@ def bar_template():
     git_(t, "clone", "-q", str(origin), str(clone))
     (clone / ".specs/steering").mkdir(parents=True)
     (clone / ".specs/steering/spec-rules.md").write_text(RULES)
+    (clone / ".specs/kit/scripts").mkdir(parents=True)  # an installed kit: the audit's kit folder is .specs/kit/
+    (clone / ".specs/kit/scripts/README").write_text("installed kit\n")
     git_(clone, "add", "-A")
     git_(clone, "commit", "-q", "-m", "base")
     git_(clone, "push", "-q", "origin", "HEAD:main", "HEAD:integ")
@@ -927,7 +929,21 @@ def wt_new_commit(clone, d):
 
 def pycache_kit(clone, d):
     wt_branch(clone, d)
-    (d / "wt/kit/scripts/__pycache__").mkdir(parents=True)  # the bar runs from kit/scripts: its kit folder is kit/
+    (d / "wt/.specs/kit/scripts/__pycache__").mkdir(parents=True)
+
+
+def pycache_source(clone, d):
+    """A repo that is the kit's source (kit/scripts/merge_bar.py, no .specs/kit/): its kit folder is kit/."""
+    shutil.rmtree(str(clone / ".specs/kit"))
+    (clone / "kit/scripts/__pycache__").mkdir(parents=True)
+    (clone / "kit/scripts/merge_bar.py").write_text("")
+
+
+def kit_copy():
+    """kit/scripts copied outside any git repo, as the selftest runs it from a tree without .git."""
+    d = Path(tempfile.mkdtemp(dir=TMP.name)) / "scripts"
+    shutil.copytree(str(SCRIPT.parent), str(d), ignore=shutil.ignore_patterns("__pycache__"))
+    return d
 
 
 def pycache_src(clone, d):
@@ -961,6 +977,11 @@ audited("a worktree at a merged PR's head", 1, ["#7"], setup=wt_branch, more={"c
 audited("a worktree on a reused branch with a new commit is no finding", 0, setup=wt_new_commit, more={"closed": MERGED_AT_H})
 audited("a __pycache__ in the kit folder of a worktree", 1, ["__pycache__"], setup=pycache_kit)
 audited("a __pycache__ in a source folder is no finding", 0, absent=["__pycache__"], setup=pycache_src)
+audited("a __pycache__ in kit/ of a repo that is the kit's source", 1, ["kit/scripts/__pycache__"], setup=pycache_source)
+audited("the kit run from a copy outside any git repo audits the working directory's repo (clean)", 0, ["audit clean"],
+        kit=kit_copy())
+audited("the kit run from a copy outside any git repo finds the repo's .specs/kit __pycache__", 1, [".specs/kit/scripts/__pycache__"],
+        setup=pycache_kit, kit=kit_copy())
 audited("a local branch whose upstream is gone, kept by nothing: delete it", 1, ["old"], setup=gone)
 audited("a gone branch that an unmerged local branch contains is no finding", 0, setup=gone_stacked)
 audited("a gone branch checked out in a worktree is no finding", 0, setup=gone_in_wt)
