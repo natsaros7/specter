@@ -158,16 +158,20 @@ Set once: `S=<owner>/specter-factory-sandbox` and `SHA=<the story head to prove>
    sh ~/v170-specter/install.sh ~/v170-sandbox      # an upgrade when .specs/kit/ is already there
    cd ~/v170-sandbox
    ```
-   Every command below runs from `~/v170-sandbox`, with its installed `.specs/kit/scripts/`.
+   Every command below runs from `~/v170-sandbox`, with its installed `.specs/kit/scripts/`. The install can rewrite
+   kit files even when it prints that the kit is current: check `git status`.
 2. **A throwaway integration branch.** Cut `proof/integration` from `main` and cut its Gates table in
    `.specs/steering/spec-rules.md` down to the spec rows (`spec_lint.py` and `spec_lint.py --cites`), so the proof needs
-   no build. That table is a fixture: say so in the commit and in each PR body. Push the branch.
+   no build. Commit the installed kit and the cut table together in one fixture commit (`git add -A`), so `gates.py`
+   runs on a clean tree; a dirty one prints `commit: <sha>+dirty` and `fill` refuses it. Say in the commit and in each
+   PR body that the table is a fixture. Push the branch.
 3. **Two stacked task branches.** On this sandbox every branch outside `orch/**` carries a ruleset deletion rule, so name
    the task branches `orch/proof-t1` (from `proof/integration`, one doc line) and `orch/proof-t2` (from `orch/proof-t1`,
    another line). Push both and open PR 1 (`orch/proof-t1` into `proof/integration`) and PR 2 (`orch/proof-t2` into
-   `orch/proof-t1`). Write PR 1's body as `kit/playbooks/final-pr.md` section 1 shows, with the two fill marker lines from
-   its section 7 above the footer, and leave a `(filling)` in it for the refusal.
-4. **A refusal.** Nothing is written and the PR stays open:
+   `orch/proof-t1`). Write PR 1's body as `.specs/kit/playbooks/final-pr.md` section 1 shows, with only the two fill
+   marker lines from its section 7 (nothing between them) above the footer, and leave a `(filling)` in it for the
+   refusal.
+4. **A refusal.** Nothing is written and the PR stays open (the line number and counts follow your body):
    ```
    $ python3 .specs/kit/scripts/pr_body.py check --repo "$S" --pr <n1>
    pr_body: placeholder: line 10: (filling)
