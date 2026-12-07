@@ -26,6 +26,10 @@ printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fai
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# v160 task 3: both writer prompts carry the Bash fallback on a refusal and the mode rule (REQ-V160-04)
+for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder-0.prompt.md; do
+  grep -qF "never stop on a refusal" "$f" && grep -qF "Keep every file's mode" "$f" || fail "o4: $f lacks the Bash fallback or the mode rule"
+done
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
   fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it

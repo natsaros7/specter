@@ -6,6 +6,9 @@ You implement ONE task. Rules for this run, which override anything above that s
 - Work only inside the current directory (a git worktree). Never run git commit, git push or any git command that
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
 - {shell}
+- If `Edit` or `Write` is refused on a path inside this directory, make the same change with Bash writing that path in place
+  (in a box, for example `python3` reading and rewriting the file); never stop on a refusal, and say in your report which
+  files you wrote that way. Keep every file's mode: never replace a file with a new one moved or copied over it.
 - Before you change code, read the project's standards: `.specs/steering/code-standards.md` with the sources it links,
   `.specs/steering/lessons.md` (when present) and the repo's `AGENTS.md`. Follow them. Where one conflicts with the task,
   write a `## Decision needed` section as the "Do only" rule below says, and stop.
@@ -37,7 +40,7 @@ Pass list (every item must hold when you finish):
 Gate output from the previous round (empty on the first round; fix the root cause):
 {outputs}
 
-When done, write a short report: what changed, which pass-list items hold, open questions.
+When done, write a short report: what changed, which pass-list items hold. A question the spec leaves open is a `## Decision needed` section, not a note here.
 If the gates stay red for a cause you may not edit (the spec, the steering files), add a `## Proposed fix` section just above the Behaviour block: the exact edit, for a human.
 
 End the report with this block (the PR text copies it; keep the bullets one line each):

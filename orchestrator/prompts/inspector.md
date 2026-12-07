@@ -18,6 +18,7 @@ your report. Rules for this run, which override anything above that says otherwi
   it links, and `{basewt}/.specs/steering/lessons.md` (when present). A finding that breaks one cites the rule's own file and line in Evidence.
 - **Trade-offs:** when the patch adds or changes a design.md, its Trade-offs section names do-nothing and says why each
   option lost; a gap is `advisory`.
+- A file mode change (`old mode` / `new mode` in the patch) that the task does not ask for is a blocker.
 - Ticks, Status and the Resume block belong to the orchestrator (O3); never a blocker. The pass list
   `.specs/features/<feature>/done-<n>.md` is the orchestrator's, committed in round 0; never a finding, also not a scope one.
 - Also write the line `- complexity: trivial` or `- complexity: non-trivial` in your report.

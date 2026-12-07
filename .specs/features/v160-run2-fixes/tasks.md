@@ -23,7 +23,7 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
   adversarial review; the session merges into the story branch — [REQ-V160-01] [REQ-V160-02] [REQ-V160-10]
 - [x] 2 Revise the box permission probe to reproduce run 2's `.sh` refusals, run it, record the exit on #307 and step 5;
   no gate case (live probe), G1 (#307). Trust tier; deep review; the session merges into the story branch — [REQ-V160-03] [REQ-V160-10]
-- [ ] 3 Tell writers to fall back to Bash in place on an `Edit` refusal and to keep file modes; make an unasked mode
+- [x] 3 Tell writers to fall back to Bash in place on an `Edit` refusal and to keep file modes; make an unasked mode
   change an Inspector blocker; test first in G6 o4 and o5 (#307, #395). Trust; deep adversarial review; the session
   merges into the story branch · after: 1 — [REQ-V160-04] [REQ-V160-10]
 - [ ] 4 Say in `SHELL_BOX` how to run a git-using gate in the box, and in the inspector prompt that the orchestrator's
