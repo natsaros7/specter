@@ -108,8 +108,9 @@ Either way the text is read as `ready.visible` returns it (HTML comments and fen
 ### The merge bar ([REQ-V170-08] [REQ-V170-09])
 
 `python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR] [--config FILE] [--skip-track]`, run from a
-clone of the base (never the PR's own checkout, as `provenance.py` requires). Precondition, in its docstring and the
-playbooks: the repo allows merge commits (`merge_method=merge` is fixed, as provenance's clean-merge walk and the story
+clone of the base (never the PR's own checkout, as `provenance.py` requires); `--specs` defaults to `.specs` under the
+working directory's repo root, never provenance's own default, the kit's source folder in specter (#421). Precondition,
+in its docstring and the playbooks: the repo allows merge commits (`merge_method=merge` is fixed, as provenance's clean-merge walk and the story
 history assume); a 405 from GitHub prints that hint.
 
 1. `git fetch --quiet origin pull/<n>/head <base>`; facts with one REST read: state, merged, draft, base ref, head ref,
@@ -167,9 +168,10 @@ argument or a git or gh failure of the audit itself:
   normal in a Python project and no finding.
 - A local branch whose upstream is `[gone]` (`for-each-ref --format=%(upstream:track)`; the bar drops the remote-tracking
   ref with its `DELETE`), checked out in no registered worktree, whose tip some `origin/` ref holds (unpushed commits are
-  never flagged), and contained in no other local branch that is unmerged: one that no `origin/` ref holds besides its
-  own upstream and its same-named `origin/` ref (its own push is no merge, so a pushed stacked branch keeps it): a
-  finding, "delete it". No REST call (spec review advisory 5).
+  never flagged), and kept by no other local branch: one that has the tip on its first-parent chain (a stacked branch
+  builds on it; a base takes it through a merge's second parent, so a local base pulled past the merge keeps nothing,
+  #421) and that no `origin/` ref holds besides its own upstream and its same-named `origin/` ref (its own push is no
+  merge, so a pushed stacked branch keeps it): a finding, "delete it". No REST call (spec review advisory 5).
 
 ### Known gaps
 
