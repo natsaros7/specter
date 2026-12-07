@@ -29,7 +29,7 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - [ ] 4 Say in `SHELL_BOX` how to run a git-using gate in the box, and in the inspector prompt that the orchestrator's
   gates decide; test first in G6 o6 (#396). Trust; deep adversarial review; the session merges into the story branch
   · after: 3 — [REQ-V160-05] [REQ-V160-10]
-- [ ] 5 Roster names and a bulleted `- rung:` line in the brief; every round's model in the PR's implementer line;
+- [x] 5 Roster names and a bulleted `- rung:` line in the brief; every round's model in the PR's implementer line;
   test first in G6 o5, o7, o9 and o11 (#399). Orchestrator; deep review; the session merges into the story branch
   · after: 1 — [REQ-V160-06] [REQ-V160-10]
 - [x] 6 Replace `Foreman` in the in-progress v090 and v110 specs; `git grep`, G2 and G4 (#399). Spec prose; standard

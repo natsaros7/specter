@@ -52,6 +52,12 @@ fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5
 $jr"
 [ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
 [ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
+# every round's model: blockers twice send the work to the planner's fix round, and the Review block names both writers
+fx "$S/r2" 'test -f edited.txt'; cfg4 gen.sh gen.sh "/bin/sh $F/rv.sh blocker2"; task5 "$S/r2"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 2" \
+  && printf '%s\n' "$pr" | grep -qx -- "- implementer: claude-opus-5-5 (round 2), claude-sonnet-5-5 (rounds 0-1)" \
+  || fail "o5: round 2 wanted both writers' models in the implementer line (rc=$rc): $out
+$pr"
 # esc5 <name> <reviewer mode> <reason> [builder]: exit 1 naming the reason, nothing pushed
 esc5() {
   fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"
