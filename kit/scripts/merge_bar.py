@@ -48,7 +48,7 @@ A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar 
 (a caller piping into head) loses the output, never the rest of the landing.
 Exit 0 merged and cleaned; 1 refused, nothing merged; 2 a bad argument or a tool failure before the merge call;
 3 merged, or possibly merged, with a merge-call error, a re-read that does not confirm the merge at the head into the
-checked base, a cleanup failure, an unexpected error at or after the merge call, or an audit finding printed. Never
+checked base, a cleanup failure, an unexpected error or Ctrl-C at or after the merge call, or an audit finding. Never
 retry an exit 3: clear what it printed and run --audit to 0 before the next merge. --audit alone: exit 0 clean, 1 a
 finding, 2 a bad argument or a git or gh failure.
 """
@@ -245,7 +245,7 @@ def merge(repo, pr, specs):
         return 1
     try:
         return land(repo, pr, f, base_sha, default)
-    except Exception as e:  # past the merge call, Python's own exit 1 would read "refused, nothing merged"
+    except (Exception, KeyboardInterrupt) as e:  # past the merge call, a traceback's 1 (or Ctrl-C's 130) misleads
         return unexpected(pr, e)
 
 
@@ -385,7 +385,7 @@ def main(argv=None):
         return rc
     try:
         return 3 if audited(a.repo, a.config, a.skip_track) else rc
-    except Exception as e:  # after a merge: exit 3, as in merge()
+    except (Exception, KeyboardInterrupt) as e:  # after a merge: exit 3, as in merge()
         return unexpected(a.pr, e)
 
 
