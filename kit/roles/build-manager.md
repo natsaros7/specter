@@ -43,7 +43,7 @@ once the Operations manager has cleared an infrastructure fault. See the decisio
 
 ## Inputs and outputs
 
-- In: the waves from the Organizer; the tickets; builder reports, including open questions and `## Proposed fix`
+- In: the waves from the Organizer; the tickets; builder reports, including `## Decision needed` and `## Proposed fix`
   sections; gate outputs.
 - Out: assignments; a written decision on the ticket for each call (who, the question, the options, the call, why);
   escalations with the context and the options weighed.

@@ -16,7 +16,7 @@ Verified on `main` 2026-12-04 (`94ac80e`), against run 2's journals, stream file
   `review.py`, `assemble.py`, `prepare.py`, `workspace.py`, `resume.py`). So in v100 3 the Builder raised the
   spec-vs-code conflict as an open question, kept going, and four dispatches (1.48 USD) ended in red gates. The change
   also dropped `kit/scripts/gates.py`'s exec bit (100755 to 100644), and no step flags a mode change.
-- **The one place the agents explained the conflict was withheld (finding 12, #399).** `escalation.py#proposal`
+- **The one place the agents explained the conflict was withheld (finding 12, #399).** `escalation.py#section` (named `proposal` on the base)
   withholds the whole `## Proposed fix` when `scan_text.py` flags any line. In #10 it flagged one line of twenty (the
   phrase "AI Agent" inside a quoted `grep` command), so the Planner's diagnosis never reached the issue.
   `review.py#screened` already masks flagged lines one by one (`MASK`, `MASK_MAX`).
