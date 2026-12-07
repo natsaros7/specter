@@ -160,28 +160,28 @@ expect("two Review blocks", body(review=REVIEW + "\n### Review\nVERDICT: CLEAN\n
 expect("no verdict", body(review=rv("VERDICT: CLEAN\n", "")), ["review: needs exactly one VERDICT"])
 expect("two verdicts", body(review=REVIEW + "**Verdict:** clean\n"), ["review: needs exactly one VERDICT"])
 expect("Verdict: blocked", body(review=rv("VERDICT: CLEAN", "Verdict: blocked")), ["review: VERDICT is BLOCKED"])
-expect("CLEAN with a ### BLOCKER section holding an item", body(review=REVIEW + "\n### BLOCKER\n1. a.py:3 drops the lock\n"), ["review: line"])
-expect("CLEAN with a - BLOCKER item", body(review=REVIEW + "\n- BLOCKER a.py:3 drops the lock\n"), ["review: line"])
-expect("- BLOCKER: None of the callers check x", body(review=REVIEW + "\n- BLOCKER: None of the callers check x\n"), ["review: line"])
-expect("- BLOCKER 0-length buffer", body(review=REVIEW + "\n- BLOCKER 0-length buffer\n"), ["review: line"])
-expect("a quoted ordered BLOCKER item", body(review=REVIEW + "\n> 2) **Blocker:** a.py:3\n"), ["review: line"])
+expect("CLEAN with a ### BLOCKER section holding an item", body(review=REVIEW + "\n### BLOCKER\n1. a.py:3 drops the lock\n"), ["names a blocker"])
+expect("CLEAN with a - BLOCKER item", body(review=REVIEW + "\n- BLOCKER a.py:3 drops the lock\n"), ["names a blocker"])
+expect("- BLOCKER: None of the callers check x", body(review=REVIEW + "\n- BLOCKER: None of the callers check x\n"), ["names a blocker"])
+expect("- BLOCKER 0-length buffer", body(review=REVIEW + "\n- BLOCKER 0-length buffer\n"), ["names a blocker"])
+expect("a quoted ordered BLOCKER item", body(review=REVIEW + "\n> 2) **Blocker:** a.py:3\n"), ["names a blocker"])
 expect("### BLOCKER, None at first; on re-read:, an item",
-       body(review=REVIEW + "\n### BLOCKER\nNone at first; on re-read:\n- a.py:3 drops the lock\n"), ["review: line"])
+       body(review=REVIEW + "\n### BLOCKER\nNone at first; on re-read:\n- a.py:3 drops the lock\n"), ["names a blocker"])
 expect("### BLOCKER, None., a #### sub-heading with detail (advisory 2)",
-       body(review=REVIEW + "\n### BLOCKER\nNone.\n#### a.py:3 drops the lock\ndetail\n"), ["review: line"])
-expect("CLEAN with a listed must-fix item", body(review=REVIEW + "\n- must-fix: a.py:3 drops the lock\n"), ["review: line"])
+       body(review=REVIEW + "\n### BLOCKER\nNone.\n#### a.py:3 drops the lock\ndetail\n"), ["names a blocker"])
+expect("CLEAN with a listed must-fix item", body(review=REVIEW + "\n- must-fix: a.py:3 drops the lock\n"), ["lists a must-fix item"])
 expect("a six-column blocker row under a ### sub-heading",
        body(review=REVIEW + "\n### Findings\n| severity | location | evidence | trigger | consequence | fix |\n|---|---|---|---|---|---|\n"
-                             "| blocker | a.py:3 | x | y | z | w |\n"), ["review: line"])
+                             "| blocker | a.py:3 | x | y | z | w |\n"), ["is a blocker row"])
 expect("a three-column blocker row", body(review=REVIEW + "\n| sev | where | what |\n|---|---|---|\n| **blocker** | a.py:3 | |\n"),
-       ["review: line"])
+       ["is a blocker row"])
 expect("a pipe-less blocker row (advisory 3)", body(review=REVIEW + "\nsev | where | what\n--- | --- | ---\nblockers | a.py:3 | x\n"),
-       ["review: line"])
-expect("a quoted blocker row (advisory 3)", body(review=REVIEW + "\n> | sev | where |\n> |---|---|\n> | blocker | a.py:3 |\n"), ["review: line"])
+       ["is a blocker row"])
+expect("a quoted blocker row (advisory 3)", body(review=REVIEW + "\n> | sev | where |\n> |---|---|\n> | blocker | a.py:3 |\n"), ["is a blocker row"])
 expect("no gates line", body(review=rv("- gates at abc1234de: rc 0 (run by the reviewer)\n", "")), ["review: needs exactly one `- gates at"])
 expect("two gates lines", body(review=REVIEW + "- gates at abc1234: rc 0 (run by the lead)\n"), ["review: needs exactly one `- gates at"])
 expect("gates rc 1", body(review=rv("rc 0", "rc 1")), ["review: gates line rc 1"])
-expect("no (run by ...)", body(review=rv(" (run by the reviewer)", "")), ["review: line"])
+expect("no (run by ...)", body(review=rv(" (run by the reviewer)", "")), ["is not `- gates at"])
 expect("gates sha not the Gates commit", body(review=rv("abc1234de:", "fff1234:")), ["review: gates line sha fff1234"])
 expect("the Gates commit is not the head", body(review=rv("abc1234de:", "abc1234:"), gates=GATES.replace("abc1234", "abc1234e")),
        ["review: Gates commit abc1234e"], head=HEAD)
@@ -191,6 +191,42 @@ expect("### BLOCKER then None. passes", body(review=REVIEW + "\n### BLOCKER\n\nN
 expect("**Blockers:** none and - BLOCKERS: 0 pass", body(review=REVIEW + "\n**Blockers:** none\n- BLOCKERS: 0\n"))
 expect("#### Round-1 blocker: closed passes", body(review=REVIEW + "\n#### Round-1 blocker: closed\n- a.py:3 fixed in round 2\n"))
 expect("a prose sentence on must-fix items passes", body(review=REVIEW + "\nIts four must-fix-before-merge items are fixed in #378.\n"))
+
+# --- review round 1 at 19541c3: hidden text (B1), BLOCKER behind markup (B2), setext headings (B3), advisories ---
+F = "`" * 3
+B = REVIEW + "\n"
+LOCK = "\n### BLOCKER\n- a.py:3 drops the lock\n"
+expect("B1: a comment opened inside a fence hides nothing", body(review=B + F + "\n<!--\n" + F + LOCK + F + "\n-->\n" + F + "\n"),
+       ["names a blocker"])
+expect("B1: <!--> is an empty comment, closed on its line", body(review=B + "<!-->" + LOCK + "x -->\n"), ["names a blocker"])
+expect("B1: a mid-line <!-- across a blank line is text", body(review=B + "note <!--\n" + LOCK + "\n-->\n"), ["names a blocker"])
+expect("B1: U+2028 is no line break", body(review=B + "note\u2028" + F + LOCK + "end\u2028" + F + "\n"), ["names a blocker"])
+expect("B1: a `<!--` code span, then a BLOCKER section", body(review=B + "- an unclosed `<!--` hides text\n" + LOCK + "\nclose it with `-->`.\n"),
+       ["names a blocker"])
+expect("B1: a `<!--` code span in the base is no unpaired marker", body(bs("the filler.", "the filler, which refuses an unclosed `<!--`.")))
+expect("B1: a `<!--` code span in the review is no unpaired marker", body(review=B + "- advisory: the filler should refuse an unclosed `<!--`.\n"))
+for name, extra in (("> ### BLOCKER", "> ### BLOCKER\n> a.py:3 drops the lock\n"), ("- ### BLOCKER x", "- ### BLOCKER a.py:3 drops the lock\n"),
+                    ("- [BLOCKER] x", "- [BLOCKER] a.py:3 drops the lock\n"), ("- [ ] BLOCKER x", "- [ ] BLOCKER a.py:3 drops the lock\n"),
+                    ("### \U0001F534 Blocker: x", "### \U0001F534 Blocker: a.py:3 drops the lock\n")):
+    expect("B2: " + name, body(review=B + extra), ["names a blocker"])
+expect("B3: a setext Blockers heading (---)", body(review=B + "Blockers\n--------\n- a.py:3 drops the lock\n"), ["names a blocker"])
+expect("B3: a setext BLOCKER heading (===)", body(review=B + "BLOCKER\n=======\na.py:3 drops the lock\n"), ["names a blocker"])
+expect("B3: a setext heading ends a ### BLOCKER section", body(review=B + "### BLOCKER\nNone.\n\nDetail\n===\n- a.py:3\n"))
+expect("a second VERDICT: NOT CLEAN line", body(review=B + "VERDICT: NOT CLEAN\n"), ["review: needs exactly one VERDICT"])
+expect("a second **Verdict** - BLOCKED line", body(review=B + "**Verdict** - BLOCKED\n"), ["review: needs exactly one VERDICT"])
+expect("VERDICT: NOT CLEAN alone", body(review=rv("VERDICT: CLEAN", "VERDICT: NOT CLEAN")), ["review: VERDICT"])
+expect("a second gates line as a * item", body(review=B + "* gates at abc1234: rc 1 (run by the lead)\n"), ["review: needs exactly one `- gates at"])
+expect("a second gates line, indented", body(review=rv("(run by the reviewer)\n", "(run by the reviewer)\n  - gates at abc1234: rc 1 (run by x)\n")),
+       ["review: needs exactly one `- gates at"])
+expect("text after (run by ...)", body(review=rv("(run by the reviewer)", "(run by the reviewer) but G3 failed")), ["is not `- gates at"])
+expect("### Review (round 1) below the closing marker", body(tail="### Review (round 1)\nVERDICT: BLOCKED\n"), ["part: fill markers unpaired"])
+expect("## **Review** below the closing marker", body(tail="## **Review**\nVERDICT: BLOCKED\n"), ["part: fill markers unpaired"])
+expect("a blocker row whose first cell is Blocker:", body(review=B + "| sev | where |\n|---|---|\n| Blocker: | a.py:3 |\n"), ["is a blocker row"])
+expect("<hr /> and x < 5 and y > 3 are no placeholders", body(BASE + "\n<hr />\n\nruns if x < 5 and y > 3\n"))
+expect("__In one line:__ is a label", body(bs("**In one line:**", "__In one line:__")))
+expect("a closing marker with trailing spaces", body().replace(CLOSE, CLOSE + "  "))
+expect("a CRLF body", body().replace("\n", "\r\n"))
+expect("NUL-forged markers are text", body(BASE + "\n\0open\nthe TODO list\n\0close\n"), ["placeholder: line 16"])
 
 # --- the four real bodies (REQ-V170-05), scrubbed ---
 real = {n: (FIX / (n + ".md")).read_text() for n in ("359-first", "359-merged", "382-first", "382-merged")}
