@@ -46,12 +46,24 @@ git -C "$S/atpar" add -A; git -C "$S/atpar" -c user.name=t -c user.email=t@t com
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/atpar"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-sonnet-5-5 (standard)" || fail "o5: a sonnet reviewer under a routine label must proceed (rc=$rc): $out
 $esc"
+# v160 task 3 (REQ-V160-04): a builder's chmod -x reaches the inspector as `new mode 100644` in the patch, next to the mode rule
+fx "$S/mode" 'test -f edited.txt'; printf 'echo hi\n' > "$S/mode/run.sh"; chmod +x "$S/mode/run.sh"
+git -C "$S/mode" add -A; git -C "$S/mode" -c user.name=t -c user.email=t@t commit -q -m exec
+cfg5 chmod.sh "/bin/sh $F/rv.sh mode"; task5 "$S/mode"
+[ "$rc" = 0 ] || fail "o5: a mode change must show in the patch, with the rule in the inspector prompt (rc=$rc): $out
+$esc"
 # one complete blocker, then a clean table: one fix round, and the builder got the blocker
 fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp builder)" = 2 ] && [ "$(disp inspector)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 builder and 3 reviewer runs (rc=$rc): $out
 $jr"
 [ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
 [ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
+# every round's model: blockers twice send the work to the planner's fix round, and the Review block names both writers
+fx "$S/r2" 'test -f edited.txt'; cfg4 gen.sh gen.sh "/bin/sh $F/rv.sh blocker2"; task5 "$S/r2"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 2" \
+  && printf '%s\n' "$pr" | grep -qx -- "- implementer: claude-opus-5-5 (round 2), claude-sonnet-5-5 (rounds 0-1)" \
+  || fail "o5: round 2 wanted both writers' models in the implementer line (rc=$rc): $out
+$pr"
 # esc5 <name> <reviewer mode> <reason> [builder]: exit 1 naming the reason, nothing pushed
 esc5() {
   fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"

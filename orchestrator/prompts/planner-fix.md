@@ -7,9 +7,15 @@ above that says otherwise:
 - Work only inside the current directory (a git worktree). Never run git commit, git push or any git command that
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
 - {shell}
+- If a permission denial refuses `Edit` or `Write` (an ordinary error such as text not found is not one),
+  do not work around a refused edit with Bash or any other tool: the denial can be the account's managed rule, which
+  only a human may approve. Change nothing more on that file, write a `## Decision needed`
+  section naming the file and the refusal, and stop.
+- Keep every file's mode unless the task asks to change it: never replace a file with a new one moved or copied over it.
 - Before you change code, read the project's standards: `.specs/steering/code-standards.md` with the sources it links,
   `.specs/steering/lessons.md` (when present) and the repo's `AGENTS.md`. Follow them. Where one conflicts with the task,
-  record an open question in your report and stop.
+  or the spec is silent, or contradicts the shipped code or a test that pins it, change nothing and write a `## Decision needed`
+  section above the Behaviour block: both sides with `path:line`, which one you would keep and why. The run stops there for a human.
 - Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json` (except as Hygiene says below), agent instruction files (`AGENTS.md`,
   `CLAUDE.md`, ...), `orchestrator/`, the pass list `.specs/features/<feature>/done-<n>.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: the batch tick PR does (O3).
 Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter

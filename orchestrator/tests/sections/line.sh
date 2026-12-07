@@ -26,6 +26,12 @@ printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fai
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
 # planner round gets the spec, diff and both outputs
 grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+# v160 tasks 3 and 10: both writer prompts honor a refused edit (it can be the account's managed rule) and keep modes (REQ-V160-04)
+for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder-0.prompt.md; do
+  grep -qF "do not work around a refused edit" "$f" && grep -qF "Keep every file's mode" "$f" \
+    || fail "o4: $f lacks the refused-edit rule or the mode rule"
+  ! grep -qF "never stop on a refusal" "$f" || fail "o4: $f still tells the writer to work around a refusal"
+done
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
   fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it

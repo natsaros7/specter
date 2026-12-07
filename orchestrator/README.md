@@ -25,11 +25,15 @@ and what a rerun does; gates red after the cap whose last red gate is a spec-lin
 pick the advice), say "edit the spec" and quote its first FAIL line as inline code), `## Evidence` (the first error lines of
 the last gate output, for gate-related reasons), for gates red after the cap `## Proposed fix (the agents' proposal,
 unverified)` (that section of the last builder or planner report, which both prompts ask for: 30 lines, fenced and
-stripped; "None given" without one; withheld when `kit/scripts/scan_text.py` flags it), then the paths.
+stripped, each line `kit/scripts/scan_text.py` flags shown as a mask; "None given" without one; withheld whole when the scanner
+does not load or flags more than 5 lines), for a `decision` whose writer or pass-list report has a `## Decision needed` section
+(a halt of its own: after the round's commit and trust check, before any gate; for the pass list, before round 0 is
+written or committed) `## Decision needed (the agents' question, unverified)`
+quoted the same way, then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
-Each kind also names the rung of the escalation ladder that should decide it, and the brief prints `Rung: <rung>` under the category
+Each kind also names the rung of the escalation ladder that should decide it, and the brief lists `- rung: <rung>` in `## What happened`
 (for any rung but `maintainer`, with ` (until the seat exists: the session acting in it)`). Routing by rung is a next story: today the code still
 waits for a human release on every halt (#343).
 
@@ -187,11 +191,12 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    the box fetches the account's managed settings from `api.anthropic.com`, and where they disable bypass the CLI runs
    `default` instead (run 1: #307), so the config would claim a mode that never runs. Each dispatch's `init` event reports its
    mode, which the journal's `tools` event keeps as `permissionMode`; a `warning` event follows when it differs from the cmd's.
-   `sh tests/live/box/permissions.sh` shows what each mode does on an ASCII and a non-ASCII `Edit`. If `acceptEdits` still
-   refuses the non-ASCII edit, the builder's `Bash` route stays the workaround.
-   Probe of 2026-12-03 (`specter-box:0.2`, #313): the CLI reported the mode asked for in every case (`default`,
-   `acceptEdits`), and both modes edited the ASCII and the non-ASCII file with no `permission_denials`. Run 1's
-   non-ASCII refusal (#307) did not reproduce.
+   `sh tests/live/box/permissions.sh` replays run 2's refusal: an `Edit` of a `.sh`, a `.py` and a `.md`, in a git worktree
+   and in a plain dir, and once with `Edit` left out of `--allowedTools`. Probe of 2026-12-04 (`specter-box:0.2`, #307):
+   exit (ii). `acceptEdits` refused every `.sh` `Edit`, in either dir and with or without `Edit` allowed; every `.py` and
+   `.md` edit went through. The cause is the account's managed `ask` rule on `.sh` edits, which a headless run turns
+   into a refusal. The writers honor it: a refused edit becomes a `## Decision needed` section and the run halts as
+   `decision`. The 2026-12-03 probe (#313) found no refusal on non-ASCII text.
    A host-mode config with `Bash`, `bypassPermissions` or `--dangerously-skip-permissions` anywhere in a runner arg
    (`--allowedTools=Bash`, `Read,Bash` too) is refused.
 6. Deadline and kill: `timeout` inside the box ends the agent at `timeout_s + 30` even if the orchestrator is gone. On a timeout,
@@ -289,6 +294,8 @@ the claim: written before the first dispatch, edited in place at the PR, at an e
 escalation labels the draft PR `specter:escalated` and comments there (What happened, Do this, Evidence, each gate run's first error lines,
 never Paths), or, with no PR, opens a bot issue so labelled (`obj=escalation task=<feature>/<n> run=<run id>`). An escalation before the
 claim (a start check, `unexpected`) writes nothing. If posting fails the exit stays 1 and `escalation.md` stands; a rerun posts it (task 9).
+The label holds the next run's task: list and clear holds
+before a run as [`tests/live/dogfood/README.md`](../tests/live/dogfood/README.md) says.
 
 ### Resume (task 9)
 

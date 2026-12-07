@@ -1,6 +1,7 @@
 """Station: build, one fix round's change by the round's role, committed and trust-checked. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import escalation
 from dispatch import ROUNDS
 from halt import Halt
 import ratchet
@@ -25,6 +26,8 @@ class Build:
         self.last_report = self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=self.done, diff=diff)
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
+        if escalation.DECISION_HEAD.search(self.last_report):  # after the trust check: a planted path still trips first
+            raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision")
 
     def trust_check(self):
         self.verify("before trust check")

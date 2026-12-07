@@ -14,7 +14,7 @@ convergence in 21, the selftest runner in 10, the `Workspace` class in 15), so e
 |---|---|---|
 | **Move** | Code moves verbatim, names may go public, imports change. No observable behaviour changes ([REQ-V110-11]). A consolidation is a move only when a differential test shows the copies agree on every input the old callers accepted. | The controller, at the bar in #110: green gates at the head, a clean Opus review at the head, `provenance.py` PASS, property tests green ([REQ-V110-17]). Trust layer included. |
 | **Tests** | Adds or reorganises tests; product code unchanged. | The controller, at the same bar. |
-| **Behaviour (trust layer)** | Changes what the trust layer does: the Foreman's containment, gate running, review parsing, screening, push (`task.py` and its station modules (#259), `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
+| **Behaviour (trust layer)** | Changes what the trust layer does: the orchestrator's containment, gate running, review parsing, screening, push (`task.py` and its station modules (#259), `gatebox.py`, `specter_run.py`'s runner and git), the kit's decision scripts (`gates`, `tiers`, `ready`, `sort_diff`, `scan_text`, `spec_lint`, `provenance`), gate definitions and `AGENTS.md`. | The maintainer (D1). |
 | **Behaviour (other)** | Changes behaviour outside the trust layer. | The maintainer (D2 for task 4). |
 
 The audit marks its PR 1 "trust: no", but every change in it lands in `orchestrator/task.py` or the journal, and
@@ -26,7 +26,7 @@ D4 overrides the "Merged by" column for the rest of the pass, except the AGENTS.
 |---|---|---|---|---|
 | 1 | 0 | #159 symbol citations; convert citations into files this feature edits | Behaviour (trust) | maintainer |
 | 2 | 1 | Findings 1, 6, 7: `num` guard, bounded prompts, board slice and throttle | Behaviour (trust) | maintainer |
-| 3 | 2 | Findings 4, 5: `orchestrator/scan.py`, Foreman fails closed; one unsafe-character class | Behaviour (trust) | maintainer |
+| 3 | 2 | Findings 4, 5: `orchestrator/scan.py`, the orchestrator fails closed; one unsafe-character class | Behaviour (trust) | maintainer |
 | 4 | 3 | Finding 2: uninstall keeps edited files, the hook in MANIFEST, a backup dir with no MANIFEST; install globals into a context (19) | Behaviour (other) | maintainer (D2) |
 | 5 | 4 | Finding 11, checks 1, 2, 4: G1 over every shell file by `find`, AGENTS.md rows, `hygiene.py` | Behaviour (trust), Human-required for AGENTS.md | maintainer |
 | 6 | 5 | `tests/prop.py`, properties 1-7 and 9 on today's code | Tests | controller |
@@ -276,10 +276,10 @@ first (red first for a fix).
   `orchestrator/board_model.py` (`num`, `MAX_RUNS`, `collect`), `orchestrator/board_view.py` (`MAX_RUNS` import),
   `orchestrator/specter_run.py` (`Journal.write`, `RENDER_ON`, `_git`, `SAFE`), `orchestrator/prompts/planner-fix.md`,
   `orchestrator/selftest.sh` (o4, o8, o10).
-- Amended in its PR: the Foreman's own git calls set `maintenance.auto=false` and `gc.auto=0` in `SAFE`, because a commit's
+- Amended in its PR: the orchestrator's own git calls set `maintenance.auto=false` and `gc.auto=0` in `SAFE`, because a commit's
   background maintenance repack wrote `info/refs` and tripped the gitdir check (o4's gc case is red without them).
 
-### Task 3: the Foreman's screen fails closed; one unsafe-character class
+### Task 3: the orchestrator's screen fails closed; one unsafe-character class
 
 - **Touches:** new `orchestrator/scan.py`, `orchestrator/task.py` (`screened`, `gates_text`),
   `orchestrator/escalation.py` (`proposal`, the `UNSAFE` equality check), `orchestrator/board_queue.py` (`scanner`),
