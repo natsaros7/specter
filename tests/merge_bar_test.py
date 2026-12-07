@@ -541,8 +541,10 @@ import json, os, sys
 a = sys.argv[1:]
 open(os.environ["GH_LOG"], "a").write(json.dumps(a) + "\\n")
 path = next((x for x in a if x.startswith("repos/")), "")
-kind = ("view" if a[:2] == ["pr", "view"] else "PUT" if "PUT" in a else "PATCH" if "PATCH" in a else "DELETE" if "DELETE" in a
-        else "heads" if "&head=" in path else "list" if "/pulls?" in path else "pr" if path.endswith("/pulls/7") else "repo" if path.count("/") == 2 else "?")
+kind = ("view" if a[:2] == ["pr", "view"] else "project-" + a[1] if a[:1] == ["project"] else "issues" if a[:2] == ["issue", "list"]
+        else "PUT" if "PUT" in a else "PATCH" if "PATCH" in a else "DELETE" if "DELETE" in a
+        else "closed" if "state=closed&head=" in path else "branch" if "/branches/" in path else "heads" if "&head=" in path
+        else "list" if "/pulls?" in path else "pr" if path.endswith("/pulls/7") else "repo" if path.count("/") == 2 else "?")
 spec = json.load(open(os.environ["GH_SPEC"]))
 seen = os.environ["GH_LOG"] + "." + kind
 n = int(open(seen).read()) if os.path.exists(seen) else 0
@@ -571,6 +573,8 @@ def bar_template():
     git_(t, "clone", "-q", str(origin), str(clone))
     (clone / ".specs/steering").mkdir(parents=True)
     (clone / ".specs/steering/spec-rules.md").write_text(RULES)
+    (clone / ".specs/kit/scripts").mkdir(parents=True)  # an installed kit: the audit's kit folder is .specs/kit/
+    (clone / ".specs/kit/scripts/README").write_text("installed kit\n")
     git_(clone, "add", "-A")
     git_(clone, "commit", "-q", "-m", "base")
     git_(clone, "push", "-q", "origin", "HEAD:main", "HEAD:integ")
@@ -581,6 +585,9 @@ def bar_template():
         git_(clone, "commit", "-q", "-m", "c%d" % n)
     git_(clone, "push", "-q", "origin", "HEAD:" + HEAD_REF, "HEAD:refs/pull/7/head")
     git_(clone, "checkout", "-q", "-b", "integ", "origin/integ")
+    for b in git_(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads/").splitlines():
+        if b not in ("integ", HEAD_REF):
+            git_(clone, "branch", "-q", "-D", b)
     return origin, clone, git_(clone, "rev-parse", "origin/integ"), git_(clone, "rev-parse", HEAD_REF + "~1"), git_(clone, "rev-parse", HEAD_REF)
 
 
@@ -610,8 +617,14 @@ def view(text=GOOD, sha=H):
     return [[0, {"body": text, "headRefOid": sha, "baseRefName": "integ", "baseRefOid": BSHA}, ""]]
 
 
+FIELDS = {"fields": [{"name": "Status", "id": "F", "options": [{"name": n, "id": n} for n in
+                                                                ("Backlog", "In progress", "In review", "Waiting", "Blocked", "Done")]}]}
+CFG = Path(TMP.name) / "config.json"
+CFG.write_text(json.dumps({"queue": {"owner": "o", "project": 1}}))
+
+
 def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=None, args=("7", "--repo", "o/r"), heads=None,
-            delete=None, kit=None, closed=False):
+            delete=None, kit=None, closed=False, more=None):
     """(rc, output, [gh argv], clone): one bar run in a fresh copy of the fixture clone, against the fake gh."""
     d = Path(tempfile.mkdtemp(dir=TMP.name))
     clone = d / "clone"
@@ -622,7 +635,10 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     spec = {"pr": reads or [[0, pr(), ""], [0, pr(), ""], [0, merged, ""]], "repo": [[0, {"default_branch": "main"}, ""]], "view": view_ or view(),
             "PUT": put or [[0, {"merged": True, "sha": "f" * 40}, ""]], "list": listed or [[0, [], ""]],
             "PATCH": patch or [[0, {"number": 8}, ""]], "DELETE": delete or [[0, "", ""]],
-            "heads": heads or [[0, [], ""]]}
+            "heads": heads or [[0, [], ""]], "closed": [[0, [], ""]], "branch": [[0, {"protected": False}, ""]],
+            "project-field-list": [[0, FIELDS, ""]], "project-view": [[0, {"id": "P"}, ""]],
+            "project-item-list": [[0, {"items": [], "totalCount": 0}, ""]], "issues": [[0, [], ""]]}
+    spec.update(more or {})
     b = d / "bin"
     b.mkdir()
     (b / "gh").write_text(FAKE_BAR_GH % sys.executable)
@@ -632,7 +648,7 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     log.write_text("")
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PATH="%s:%s" % (b, os.environ["PATH"]), GH_LOG=str(log),
                GH_SPEC=str(d / "spec.json"), **GENV)
-    cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--specs", str(clone / ".specs")]
+    cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--specs", str(clone / ".specs"), "--config", str(CFG)]
     if closed:  # a caller that closes the pipe at once, as `| head -n 0` would
         p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         p.stdout.close()
@@ -705,6 +721,8 @@ case("bar: a refused merge call (409) that left the PR unmerged exits 1 with no 
 def put_once():
     rc, out, calls, clone = run_bar()
     w = writes(calls)
+    if subprocess.run(["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + HEAD_REF], cwd=clone).returncode == 0:
+        return "the remote-tracking ref of the deleted branch is still there"
     if rc != 0 or w != [put_of(), DELETE] or local(clone) is not None:
         return "rc %s, writes %s, local %s: %s" % (rc, w, local(clone), out.strip()[-300:])
 
@@ -736,7 +754,7 @@ def reread_other_head():
 def stacked():
     rc, out, calls, clone = run_bar(listed=[[0, [{"number": 8}], ""]])
     w = writes(calls)
-    lists = [a for a in calls if any("/pulls?" in x for x in a)]
+    lists = [a for a in calls if any("/pulls?state=open" in x for x in a)]  # the audit's closed-PR reads come after
     if rc != 0 or w != [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE]:
         return "rc %s, writes %s: %s" % (rc, w, out.strip()[-300:])
     if lists != [["api", "repos/o/r/pulls?state=open&head=o%3Astory%2Ft-1&per_page=100"],
@@ -757,7 +775,7 @@ def kept(name, why, setup=None, remote=False, nolist=False, **kw):
         rc, out, calls, clone = run_bar(setup=setup, **kw)
         w = writes(calls)
         want = [put_of(), DELETE] if remote else [put_of()]
-        if nolist and any("/pulls?" in x for a in calls for x in a):
+        if nolist and any("pulls?state=open" in x for a in calls for x in a):  # the audit's closed-PR read comes after
             return "a list call before the keep: %s" % calls
         if rc != 0 or w != want or why not in out or local(clone) is None:
             return "rc %s, writes %s, local %s: %s" % (rc, w, local(clone), out.strip()[-300:])
@@ -797,6 +815,8 @@ kept("a local branch cut from the head (local only)", "story/t-2", setup=cut_fro
 # --- task 3 review (BLOCKED at fd8681c): blockers 1 and 2, advisories 2 to 5, 7 and 11 ---
 kept("a head that is the default branch (a back-merge), before any list call", "default branch", nolist=True,
      reads=reads3(pr(ref="main")), listed=[[0, [{"number": 9}], ""]])
+kept("a protected branch, before any retarget", "protected", more={"branch": [[0, {"protected": True}, ""]]},
+     listed=[[0, [{"number": 8}], ""]])
 kept("another open PR from the same head branch, named, with no retarget", "#9", heads=[[0, [{"number": 9}], ""]],
      listed=[[0, [{"number": 8}], ""]])
 
@@ -811,6 +831,8 @@ def changed_before_put(name, second, why):
 
 changed_before_put("a body edited between the check and the PUT", pr(text=GOOD + "\nedited\n"), "body")
 changed_before_put("a head that moved between the check and the PUT", pr(sha=H1), "sha")
+changed_before_put("a PR turned back into a draft between the check and the PUT", pr(draft=True), "draft")
+changed_before_put("a base retargeted between the check and the PUT", pr(base="other"), "base")
 
 
 def broken_pipe():
@@ -820,7 +842,8 @@ def broken_pipe():
 
 
 def already_deleted():
-    rc, out, calls, clone = run_bar(delete=[[1, "", "gh: Reference does not exist (HTTP 422)"]])
+    rc, out, calls, clone = run_bar(delete=[[1, "", "gh: Reference does not exist (HTTP 422)"]],
+                                    more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
     if rc != 0 or writes(calls) != [put_of(), DELETE] or "already deleted" not in out or local(clone) is not None:
         return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-300:])
 
@@ -882,6 +905,159 @@ bar_bad("a bad --repo", ("7", "--repo", "o"))
 bar_bad("a PR that is not a positive number", ("0", "--repo", "o/r"))
 bar_bad("a gh failure on the first read", ("7", "--repo", "o/r"), reads=[[1, "", "HTTP 502"]])
 bar_bad("a REST read with no head sha", ("7", "--repo", "o/r"), reads=[[0, {"state": "open"}, ""]])
+
+
+# --- task 4: the landing audit (REQ-V170-10), alone and after a merge ---
+AUDIT = ("--audit", "--repo", "o/r")
+MERGED_AT_H = [[0, [{"number": 7, "merged_at": "2026-12-07T10:00:00Z", "head": {"sha": H}}], ""]]
+
+
+def audited(name, rc_want, why=(), absent=(), setup=None, args=AUDIT, **kw):
+    """One --audit run: exit rc_want, each why in the output and no absent one, no GitHub write."""
+    def run():
+        rc, out, calls, _ = run_bar(setup=setup, args=args, **kw)
+        miss = [w for w in why if w not in out] + ["no " + a for a in absent if a in out]
+        if rc != rc_want or writes(calls) or miss:
+            return "want rc %s; got rc %s, writes %s, missing %s: %s" % (rc_want, rc, writes(calls), miss, out.strip()[-400:])
+    case("audit: " + name, run)
+
+
+def wt_new_commit(clone, d):
+    wt_branch(clone, d)
+    git_(d / "wt", "commit", "-q", "--allow-empty", "-m", "reused")
+
+
+def pycache_kit(clone, d, kit="kit"):
+    """A __pycache__ in the kit folder of a second worktree: kit/ for a bar run from kit/scripts (the kit's source)."""
+    wt_branch(clone, d)
+    (d / "wt" / kit / "scripts/__pycache__").mkdir(parents=True)
+
+
+def pycache_installed(clone, d):
+    pycache_kit(clone, d, ".specs/kit")
+
+
+def pycache_source(clone, d):
+    (clone / "kit/scripts/__pycache__").mkdir(parents=True)
+
+
+def kit_copy():
+    """An installed kit (.specs/kit/scripts) copied outside any git repo: G3 runs the kit from a tree without .git."""
+    d = Path(tempfile.mkdtemp(dir=TMP.name)) / ".specs/kit/scripts"
+    shutil.copytree(str(SCRIPT.parent), str(d), ignore=shutil.ignore_patterns("__pycache__"))
+    return d
+
+
+def pycache_src(clone, d):
+    (clone / "src/__pycache__").mkdir(parents=True)
+
+
+def ahead(clone, of=None, msg="ahead"):
+    """A new commit on top of `of` (the head by default) that no origin/ ref holds."""
+    return git_(clone, "commit-tree", H + "^{tree}", "-p", of or H, "-m", msg)
+
+
+def gone(clone, d, ref="old", tip=None):
+    """A local branch whose upstream is [gone] (its remote-tracking ref existed, then went), at `tip` (the head, which
+    origin/story/t-1 holds, by default)."""
+    git_(clone, "update-ref", "refs/remotes/origin/landed", H)  # the base it merged into holds the head (and story/t-1)
+    git_(clone, "update-ref", "refs/remotes/origin/" + ref, tip or H)
+    git_(clone, "branch", "-q", "--track", ref, "origin/" + ref)
+    git_(clone, "update-ref", "-d", "refs/remotes/origin/" + ref)
+
+
+def gone_stacked(clone, d):
+    gone(clone, d)
+    git_(clone, "branch", "-q", "story/t-2", ahead(clone))
+
+
+def gone_stacked_pushed(clone, d):
+    """The stacked branch pushed: its own origin/story/t-2 (its upstream) holds it, which is no merge."""
+    gone_stacked(clone, d)
+    git_(clone, "update-ref", "refs/remotes/origin/story/t-2", "story/t-2")
+    git_(clone, "branch", "-q", "-u", "origin/story/t-2", "story/t-2")
+
+
+def gone_container_merged(clone, d):
+    """The stacked branch landed: another origin/ ref (its base) holds it, so it keeps nothing."""
+    gone_stacked(clone, d)
+    git_(clone, "update-ref", "refs/remotes/origin/other", "story/t-2")
+
+
+def gone_unpushed(clone, d):
+    gone(clone, d, tip=ahead(clone))
+
+
+def gone_in_wt(clone, d):
+    gone(clone, d)
+    git_(clone, "worktree", "add", "-q", str(d / "wt"), "old")
+
+
+ISSUE5 = {"issues": [[0, [{"number": 5, "state": "OPEN", "labels": [], "url": "u5"}], ""]]}
+audited("a clean fixture exits 0", 0, ["track: 0 mismatch", "audit clean"])
+audited("track.py --audit exit 1 through the fake gh: its lines printed, a finding", 1, ["#5 open, but not on the board"], more=ISSUE5)
+audited("track.py exit 2 is a finding (could not run), not an audit error", 1, ["track: could not run"],
+        more={"project-field-list": [[1, "", "HTTP 401"]]})
+audited("--skip-track prints track: skipped and runs no track", 0, ["track: skipped"], ["#5"], args=AUDIT + ("--skip-track",), more=ISSUE5)
+audited("a worktree at a merged PR's head", 1, ["#7"], setup=wt_branch, more={"closed": MERGED_AT_H})
+audited("a worktree on a reused branch with a new commit is no finding", 0, setup=wt_new_commit, more={"closed": MERGED_AT_H})
+audited("a __pycache__ in the kit folder of a worktree", 1, ["__pycache__"], setup=pycache_kit)
+audited("a __pycache__ in a source folder is no finding", 0, absent=["__pycache__"], setup=pycache_src)
+audited("a bar run from kit/scripts scans kit/ (the kit's source)", 1, ["kit/scripts/__pycache__"], setup=pycache_source)
+audited("an installed kit copy outside any git repo audits the working directory's repo (clean)", 0, ["audit clean"],
+        kit=kit_copy())
+audited("an installed kit copy outside any git repo scans .specs/kit/ of each worktree", 1, [".specs/kit/scripts/__pycache__"],
+        setup=pycache_installed, kit=kit_copy())
+audited("a local branch whose upstream is gone, kept by nothing: delete it", 1, ["old"], setup=gone)
+audited("a gone branch that an unpushed stacked branch contains is no finding", 0, setup=gone_stacked)
+audited("a gone branch that a pushed stacked branch contains is no finding (its own push is no merge)", 0, setup=gone_stacked_pushed)
+audited("a gone branch whose stacked branch another origin/ ref holds is a finding", 1, ["old"], setup=gone_container_merged)
+audited("a gone branch with unpushed commits is never flagged for deletion", 0, absent=["delete it"], setup=gone_unpushed)
+audited("a gone branch checked out in a worktree is no finding", 0, setup=gone_in_wt)
+audited("a gh failure of the audit itself exits 2", 2, setup=wt_branch, more={"closed": [[1, "", "HTTP 502"]]})
+audited("--audit with a PR is a bad argument", 2, args=("7",) + AUDIT)
+audited("neither a PR nor --audit is a bad argument", 2, args=("--repo", "o/r"))
+
+
+def merge_then_finding():
+    rc, out, calls, clone = run_bar(more=ISSUE5)
+    if rc != 3 or writes(calls) != [put_of(), DELETE] or "#5 open, but not on the board" not in out:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar: a merge followed by an audit finding exits 3", merge_then_finding)
+
+
+def tracked(clone):
+    git_(clone, "branch", "-q", "-u", "origin/" + HEAD_REF, HEAD_REF)
+
+
+def pushed_stack(clone, d):
+    tracked(clone)
+    git_(clone, "branch", "-q", "story/t-2", ahead(clone))
+    git_(clone, "update-ref", "refs/remotes/origin/story/t-2", "story/t-2")
+
+
+def tracked_ahead(clone, d):
+    tracked(clone)
+    tip_ahead(clone, d)
+
+
+def landing(name, setup, want_writes, rc_want=0, gone_local=False, **kw):
+    def run():
+        rc, out, calls, clone = run_bar(setup=setup, **kw)
+        if rc != rc_want or writes(calls) != want_writes or (local(clone) is None) != gone_local:
+            return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-400:])
+    case("bar: " + name, run)
+
+
+landing("a tracked head with a pushed stacked branch: kept local ref, a clean audit, exit 0", pushed_stack, [put_of(), DELETE])
+landing("a tracked head with an unpushed commit: kept, never flagged for deletion, exit 0", tracked_ahead, [put_of(), DELETE])
+landing("a 404 on the protected read still retargets the stacked PR before the DELETE", None,
+        [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE], gone_local=True,
+        listed=[[0, [{"number": 8}], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
+landing("a 502 on the protected read keeps the branch and exits 3", None, [put_of()], rc_want=3,
+        more={"branch": [[1, "", "gh: Bad Gateway (HTTP 502)"]]})
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()
