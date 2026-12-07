@@ -13,8 +13,8 @@ The base:
   part         "In one line", "For you" or "For users", a before and after table, "See it in action", "Not in this PR".
                A label is bold or a heading at 0 to 3 spaces, optionally in a list item, any case; it needs text after it
                on its line or on a later line before the next label or heading. `...`, `…` and `n/a` are no text.
-  placeholder  `(filling)`, TBD, TODO, "comes with task N", or a `<...>` holding a space and no `=` whose first word is no
-               HTML tag; inline code is not read.
+  placeholder  `(filling)`, TBD, TODO, "comes with task N", or a `<...>` whose text starts with a letter, holds a space
+               and no `=`, does not end in `/` and whose first word is no HTML tag; inline code is not read.
   evidence     an Evidence heading or bold label with text, or an image or link in "See it in action". A line saying
                "Evidence block" or "Evidence section" with no Evidence heading fails on its line.
 The Review scope, `### Review` to the closing marker or the end of the body: one `### Review` line; one `VERDICT: CLEAN`
@@ -53,7 +53,7 @@ SEP = re.compile(r"\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?")
 CODE = re.compile(r"(`+).+?\1")
 NONE = re.compile(r"\W*(?:none|0)\W*", re.I)
 VERDICT = re.compile(r"\W*VERDICT\W*:\W*(CLEAN|BLOCKED)\b", re.I)
-ANY_VERDICT = re.compile(r"\W*VERDICT\b(?:\W*:|\W*(?:CLEAN|BLOCKED|NOT)\b)", re.I)  # any value, colon or not
+ANY_VERDICT = re.compile(r"\W*VERDICT\b[\W_]*(?::|(?:CLEAN|BLOCKED)\b)", re.I)  # a colon (any value), or CLEAN or BLOCKED
 GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
 SETEXT = re.compile(r" {0,3}(=+|-+)\s*")
@@ -66,6 +66,8 @@ def lines(text):
     and commented lines are dropped; a fill marker on its own line becomes "\\0open" or "\\0close" (a NUL in the body
     reads as U+FFFD, as a browser shows it, so the body cannot forge one)."""
     # fence rules as in ready.visible; comments differ from it on purpose (ready.py stays unchanged)
+    # shortcut: a mid-line `<!--` that spans lines is read as text, though GitHub hides it inside a paragraph; upgrade to
+    # paragraph tracking when a real body is refused or passed because of it
     out, fence, comment = [], None, False
     for n, line in enumerate(text.replace("\0", "\ufffd").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
@@ -82,7 +84,7 @@ def lines(text):
             fence = m.group(1)
         else:
             masked = CODE.sub(lambda c: "\1" * len(c.group()), line)  # a `<!--` in a code span is text
-            comment = bool(re.match(r" {0,3}<!--", masked)) and not COMMENT.match(masked.lstrip(" "))
+            comment = bool(re.match(r" {0,3}<!--", line)) and not COMMENT.match(line.lstrip(" "))  # an HTML block reads no code span
             for c in reversed(list(COMMENT.finditer(masked)) if not comment else []):
                 line = line[:c.start()] + line[c.end():]
             if not comment:
@@ -99,7 +101,7 @@ def split(rows):
         return None, None, "%d marker line(s), not one opening then one closing" % len(at)
     a, b = at
     base = rows[:a] + rows[b:]  # the closing marker stays as a stop: a label's text never runs across the cut
-    stray = [n for n, l in base if l.strip() == "### Gates" or re.match(r" {0,3}#{1,6}\s+\W*Review\b", l, re.I)]
+    stray = [n for n, l in base if l.strip() == "### Gates" or re.match(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", l, re.I)]
     if stray:
         return None, None, "a ### Gates or Review heading at line %d is outside the region" % stray[0]
     return base, rows[a + 1:b], None
@@ -172,7 +174,7 @@ def template(inner):
     """True for the inside of a <...> that is a template placeholder: a space, no `=`, and not an HTML tag."""
     words = inner.lstrip("/").split()
     # a space at either end is prose (x < 5 and y > 3); a trailing / closes a tag (<hr />)
-    return " " in inner.strip() and "=" not in inner and inner == inner.strip() and not inner.endswith("/") and \
+    return " " in inner.strip() and "=" not in inner and inner.strip()[:1].isalpha() and not inner.endswith("/") and \
         (not words or words[0].lower() not in TAGS)
 
 
@@ -221,7 +223,7 @@ def review_rules(region, head):
     if len(at) != 1:
         return ["review: needs exactly one ### Review line, found %d" % len(at)]
     scope, out = region[at[0] + 1:], []
-    verdicts = [l for _, l in scope if ANY_VERDICT.match(l)]
+    verdicts = [l for _, l in scope if ANY_VERDICT.match(l) and not re.fullmatch(r"- verdict: ready \(\d+ passed\)", l)]  # gates.py's line
     if len(verdicts) != 1:
         out.append("review: needs exactly one VERDICT: CLEAN or BLOCKED line, found %d" % len(verdicts))
     else:
@@ -237,7 +239,7 @@ def review_rules(region, head):
             out.append("review: line %d %s: %s" % (n, why, l.strip()[:80]))
     commits = [x[len("- commit: "):].strip() for b in ready.block("\n".join(l for _, l in region), "Gates") for x in b
                if x.startswith("- commit: ")]
-    loose = [(n, l) for n, l in scope if re.match(r"\W*gates at\b", l, re.I)]  # any bullet or indent
+    loose = [(n, l) for n, l in scope if LEAD.match(l) and re.match(r"[\W_]*gates at\s+[0-9a-f]{7}", l[LEAD.match(l).end():], re.I)]
     sha = None
     if len(loose) != 1:
         out.append("review: needs exactly one `- gates at <sha>: rc <n> (run by <who>)` line, found %d" % len(loose))

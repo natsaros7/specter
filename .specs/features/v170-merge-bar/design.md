@@ -57,7 +57,11 @@ Either way the text is read as `ready.visible` returns it (HTML comments and fen
   (`| | Before (main today) | After this PR |`) both match.
 - Placeholders, with inline code spans also dropped (so a PR that discusses the check can quote the words): `(filling)`,
   `\bTBD\b`, `\bTODO\b`, `comes with task \d+`, and a template placeholder: a `<...>` as `tiers.PLACEHOLDER` matches it,
-  holding a space and no `=` (an attribute, as in `<p align="center">`, has one), whose first word is not an HTML tag name (`details`, `summary`, `img`, `a`, `br`, `sub`, `sup`, `kbd`).
+  whose text starts with a letter (so `x < 5 and y > 3` and `old <- new -> next` are prose), holds a space and no `=` (an
+  attribute, as in `<p align="center">`, has one), does not end in `/` (`<hr />`), and whose first word is not an HTML tag
+  name (`details`, `summary`, `img`, `a`, `br`, `sub`, `sup`, `kbd`). A comment hides text only when it starts a line (0 to 3
+  spaces) or closes on its line: `shortcut:` a mid-line `<!--` that spans lines is read as text, though GitHub hides it
+  inside a paragraph (pr_body.lines).
 - Evidence: a heading `#{2,4} Evidence` or a bold `**Evidence` label at a line start, with a non-blank line before the next
   heading; or an image (`![`) or link (`](` or a bare `https://`) between the "See it in action" label and the next label or
   heading. A line matching `Evidence (block|section)` with no Evidence heading fails with its line number. `shortcut:` any
