@@ -1,9 +1,21 @@
 #!/usr/bin/env python3
-"""Check a PR body before the merge: the summary-first parts, no placeholder, evidence, and a clean Review at the head.
-Python 3.8+, stdlib and the gh CLI.
+"""Check a PR body before the merge: the summary-first parts, no placeholder, evidence, and a clean Review at the head;
+and fill its Gates and Review region. Python 3.8+, stdlib and the gh CLI.
 
 Usage: python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo OWNER/NAME]
-       FILE, else stdin; --pr reads the body and the head with one REST read (gh api repos/OWNER/NAME/pulls/N).
+       python3 .specs/kit/scripts/pr_body.py fill --pr N --repo OWNER/NAME --gates FILE --review FILE
+       check: FILE, else stdin; --pr reads the body and the head with one REST read (gh api repos/OWNER/NAME/pulls/N).
+
+fill reads the body and the head with that one REST read, then refuses (exit 1, nothing written) when: the review file's
+`- reviewed at:` (read with ready.check_review; a `### Review` heading is assumed when the file has none) is not exactly
+one line at the head; it does not hold exactly one `- gates at <sha>: rc <n> (run by <who>)` line with the sha at the
+head; the gate file has no `### Gates` block (the last one, through its `- verdict:` line) or its `- commit:` is not a 7
+to 40 hex prefix of the head (`+dirty` is not); either file holds a fill marker line or ends inside an open fence or HTML
+comment; or the body's markers are not absent or one ordered pair, or its base holds a `### Gates` line or a Review
+heading. Otherwise the region becomes: the opening marker, the gate block, a blank line, the review file (a `### Review`
+heading added when it has none), the closing marker. It replaces the old region in place, or is appended after a blank
+line; the base is kept as written (line ends read as \\n). The body is written with REST (gh api -X PATCH ... --input -)
+and the body GitHub returns must be the one sent. Exit 0 written, 1 refused, 2 bad input, a gh failure or a mismatch.
 
 Scopes. One `<!-- pr_body:fill -->` / `<!-- /pr_body:fill -->` pair, each a whole line outside fences, splits the body into
 the base (the author's text) and the region (the Gates block and the review). With no marker the whole body is both. Any
@@ -30,6 +42,7 @@ Exit 0 clean, 1 a finding, 2 bad input or a gh failure.
 import argparse
 import json
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -40,7 +53,9 @@ import provenance  # noqa: E402
 import ready  # noqa: E402
 import tiers  # noqa: E402
 
-MARKS = {"<!-- pr_body:fill -->": "\0open", "<!-- /pr_body:fill -->": "\0close"}
+OPEN, CLOSE = "<!-- pr_body:fill -->", "<!-- /pr_body:fill -->"
+MARKS = {OPEN: "\0open", CLOSE: "\0close"}
+PROBE = "pr_body: end of the file"  # a last line lines() keeps only when no fence or comment is left open
 LEAD = re.compile(r"\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # ready.check_review's list and quote lead
 HEADING = re.compile(r" {0,3}(#{1,6})(?:\s|$)")
 LABEL = re.compile(r" {0,3}(?:[-*+]\s+)?(?:\*\*|__|#{1,6}\s+)(in one line|for you|for users|see it in action|not in this pr)", re.I)
@@ -101,10 +116,18 @@ def split(rows):
         return None, None, "%d marker line(s), not one opening then one closing" % len(at)
     a, b = at
     base = rows[:a] + rows[b:]  # the closing marker stays as a stop: a label's text never runs across the cut
-    stray = [n for n, l in base if l.strip() == "### Gates" or re.match(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", l, re.I)]
-    if stray:
-        return None, None, "a ### Gates or Review heading at line %d is outside the region" % stray[0]
-    return base, rows[a + 1:b], None
+    return (None, None, stray(base)) if stray(base) else (base, rows[a + 1:b], None)
+
+
+def stray(rows):
+    """Why rows (a base) hold a `### Gates` line or a Review heading, or ""."""
+    at = [n for n, l in rows if l.strip() == "### Gates" or re.match(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", l, re.I)]
+    return "a ### Gates or Review heading at line %d is outside the region" % at[0] if at else ""
+
+
+def gates_lines(rows):
+    """[(line number, line)] of the gates lines: a list or quote lead, then `gates at` and a sha."""
+    return [(n, l) for n, l in rows if LEAD.match(l) and re.match(r"[\W_]*gates at\s+[0-9a-f]{7}", l[LEAD.match(l).end():], re.I)]
 
 
 def has_text(s):
@@ -239,7 +262,7 @@ def review_rules(region, head):
             out.append("review: line %d %s: %s" % (n, why, l.strip()[:80]))
     commits = [x[len("- commit: "):].strip() for b in ready.block("\n".join(l for _, l in region), "Gates") for x in b
                if x.startswith("- commit: ")]
-    loose = [(n, l) for n, l in scope if LEAD.match(l) and re.match(r"[\W_]*gates at\s+[0-9a-f]{7}", l[LEAD.match(l).end():], re.I)]
+    loose = gates_lines(scope)
     sha = None
     if len(loose) != 1:
         out.append("review: needs exactly one `- gates at <sha>: rc <n> (run by <who>)` line, found %d" % len(loose))
@@ -271,6 +294,82 @@ def check(body, head=None):
     return base_rules(base) + review_rules(region, head)
 
 
+def at_head(sha, head):
+    return bool(re.fullmatch(r"[0-9a-f]{7,40}", sha or "")) and head.startswith(sha)
+
+
+def fill_body(body, head, gate_text, review_text):
+    """(the body with its region rebuilt from the two files, []), or (None, [why]) to refuse before any write."""
+    why = []
+    for name, text in (("gate file", gate_text), ("review file", review_text)):
+        if any(l in MARKS.values() for _, l in lines(text)):
+            why.append("the %s holds a fill marker line" % name)
+        if not any(l == PROBE for _, l in lines(text + "\n" + PROBE)):
+            why.append("the %s ends inside an open fence or HTML comment" % name)
+    g = gate_text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    start = max((i for i, l in enumerate(g) if l.strip() == "### Gates"), default=None)
+    end = next((j for j in range(start + 1, len(g)) if g[j].startswith("- verdict:")), None) if start is not None else None
+    block = g[start:end + 1] if end is not None else []
+    commits = [l[len("- commit: "):].strip() for l in block if l.startswith("- commit: ")]
+    if not block:
+        why.append("the gate file has no ### Gates block through a - verdict: line")
+    elif len(commits) != 1 or not at_head(commits[0], head):
+        why.append("the gate block's - commit: %s is not the head %s" % (", ".join(commits) or "(none)", head[:12]))
+    has = any(l.strip() == "### Review" for _, l in lines(review_text))
+    r = ready.check_review(ready.visible(review_text if has else "### Review\n" + review_text), None)
+    bad = [p for p in r["problems"] if "reviewed at" in p or "Review block" in p]
+    if bad or not at_head(r["reviewed_at"], head):
+        why.append("the review's - reviewed at: %s is not the head %s%s" % (r["reviewed_at"], head[:12], "".join("; " + p for p in bad)))
+    gl = gates_lines(lines(review_text))
+    m = len(gl) == 1 and GATES_LINE.fullmatch(gl[0][1])
+    if not m or not at_head(m.group(1), head):
+        why.append("the review needs exactly one `- gates at <sha>: rc <n> (run by <who>)` line at the head %s, found %d"
+                   % (head[:12], len(gl)))
+    rows = lines(body)
+    err = split(rows)[2] if any(l in MARKS.values() for _, l in rows) else stray(rows)
+    if err:
+        why.append("the body: " + err)
+    if why:
+        return None, why
+    raw = body.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    region = [OPEN] + block + [""] + ([] if has else ["### Review"]) + review_text.replace("\r\n", "\n").rstrip("\n").split("\n") + [CLOSE]
+    at = [n for n, l in rows if l in MARKS.values()]
+    new = raw[:at[0] - 1] + region + raw[at[1]:] if at else "\n".join(raw).rstrip("\n").split("\n") + [""] + region + [""]
+    return "\n".join(new), []
+
+
+def write(repo, pr, body):
+    """PATCH the body over REST (JSON on stdin: no argv size limit); the body GitHub stored."""
+    try:
+        r = subprocess.run(["gh", "api", "-X", "PATCH", "repos/%s/pulls/%d" % (repo, pr), "--input", "-"],
+                           input=json.dumps({"body": body}), capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise provenance.Fail("gh failed: %s" % e)
+    if r.returncode:
+        raise provenance.Fail("gh api -X PATCH exited %d: %s" % (r.returncode, r.stderr.strip()[-300:]))
+    return json.loads(r.stdout)["body"]
+
+
+def fill(a):
+    """The fill command: exit 0 written, 1 refused, 2 bad input or a gh failure."""
+    try:
+        gate_text, review_text = [Path(f).read_bytes().decode("utf-8") for f in (a.gates, a.review)]
+        body, head = read(a)
+        new, why = fill_body(body, head, gate_text, review_text)
+        if why:
+            print("\n".join("pr_body: fill refused: " + w for w in why))
+            return 1
+        stored = write(a.repo, a.pr, new)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+        print("pr_body: fill failed: %s" % e, file=sys.stderr)
+        return 2
+    if stored != new:
+        print("pr_body: fill: GitHub returned a body other than the one sent; read the PR before a refill", file=sys.stderr)
+        return 2
+    print("pr_body: filled #%d at %s" % (a.pr, head[:12]))
+    return 0
+
+
 def read(a):
     """(body, head or None) from --pr, FILE or stdin; ValueError, OSError or provenance.Fail on bad input."""
     if a.pr is None:
@@ -289,7 +388,15 @@ def main(argv=None):
     c.add_argument("file", nargs="?")
     c.add_argument("--pr", type=int)
     c.add_argument("--repo")
+    f = sub.add_parser("fill", help="rebuild a PR body's Gates and Review region from a gate file and a review file")
+    for name in ("--repo", "--gates", "--review"):
+        f.add_argument(name, required=True)
+    f.add_argument("--pr", type=int, required=True)
     a = p.parse_args(argv)
+    if a.cmd == "fill":
+        if a.pr <= 0 or not provenance.REPO.fullmatch(a.repo):
+            f.error("--pr wants a positive number, --repo OWNER/NAME")
+        return fill(a)
     if a.pr is not None and (a.file or a.pr <= 0 or not provenance.REPO.fullmatch(a.repo or "")) or a.pr is None and a.repo:
         c.error("give FILE, -, or --pr N (positive) with --repo OWNER/NAME")
     try:
