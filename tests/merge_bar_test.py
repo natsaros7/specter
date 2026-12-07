@@ -719,7 +719,7 @@ case("bar: a refused merge call (409) that left the PR unmerged exits 1 with no 
 def put_once():
     rc, out, calls, clone = run_bar()
     w = writes(calls)
-    if local(clone, "../remotes/origin/" + HEAD_REF):
+    if subprocess.run(["git", "rev-parse", "--verify", "--quiet", "refs/remotes/origin/" + HEAD_REF], cwd=clone).returncode == 0:
         return "the remote-tracking ref of the deleted branch is still there"
     if rc != 0 or w != [put_of(), DELETE] or local(clone) is not None:
         return "rc %s, writes %s, local %s: %s" % (rc, w, local(clone), out.strip()[-300:])
@@ -752,7 +752,7 @@ def reread_other_head():
 def stacked():
     rc, out, calls, clone = run_bar(listed=[[0, [{"number": 8}], ""]])
     w = writes(calls)
-    lists = [a for a in calls if any("/pulls?" in x for x in a)]
+    lists = [a for a in calls if any("/pulls?state=open" in x for x in a)]  # the audit's closed-PR reads come after
     if rc != 0 or w != [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE]:
         return "rc %s, writes %s: %s" % (rc, w, out.strip()[-300:])
     if lists != [["api", "repos/o/r/pulls?state=open&head=o%3Astory%2Ft-1&per_page=100"],
@@ -773,7 +773,7 @@ def kept(name, why, setup=None, remote=False, nolist=False, **kw):
         rc, out, calls, clone = run_bar(setup=setup, **kw)
         w = writes(calls)
         want = [put_of(), DELETE] if remote else [put_of()]
-        if nolist and any("/pulls?" in x for a in calls for x in a):
+        if nolist and any("pulls?state=open" in x for a in calls for x in a):  # the audit's closed-PR read comes after
             return "a list call before the keep: %s" % calls
         if rc != 0 or w != want or why not in out or local(clone) is None:
             return "rc %s, writes %s, local %s: %s" % (rc, w, local(clone), out.strip()[-300:])
@@ -935,8 +935,8 @@ def pycache_src(clone, d):
 
 
 def gone(clone, d, ref="old"):
-    """A local branch whose upstream is [gone]: its remote-tracking ref existed, then went."""
-    git_(clone, "update-ref", "refs/remotes/origin/" + ref, H)
+    """A local branch whose upstream is [gone] (its remote-tracking ref existed, then went), on a commit no origin/ ref has."""
+    git_(clone, "update-ref", "refs/remotes/origin/" + ref, git_(clone, "commit-tree", BSHA + "^{tree}", "-p", BSHA, "-m", ref))
     git_(clone, "branch", "-q", "--track", ref, "origin/" + ref)
     git_(clone, "update-ref", "-d", "refs/remotes/origin/" + ref)
 

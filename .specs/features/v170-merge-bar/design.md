@@ -129,7 +129,9 @@ history assume); a 405 from GitHub prints that hint.
    pin), exit 3 naming both, before cleanup. The real control against a merge into the default branch is that branch's
    ruleset (a required human review); step 1's refusal and this re-read only make the bar honest about it.
 6. Cleanup, each condition checked and reported: a head that is the default branch (a back-merge) and a fork head are
-   never deleted, nor a branch another open PR uses as its head (`pulls?state=open&head=<owner>:<ref>`, read first); `git worktree list --porcelain` shows no
+   never deleted, nor a branch another open PR uses as its head (`pulls?state=open&head=<owner>:<ref>`, read first),
+   nor a protected one (`GET repos/<repo>/branches/<ref>` before any retarget; a 404 there means GitHub already deleted
+   it, so nothing is retargeted and the `DELETE` decides); `git worktree list --porcelain` shows no
    worktree on `refs/heads/<head ref>` and none detached at the merged head. Each open PR with `base=<head ref>` is
    retargeted first, `gh api -X PATCH repos/<repo>/pulls/<m> -f base=<merged PR's base>`; a failed retarget keeps the
    branch. Then `gh api -X DELETE repos/<repo>/git/refs/heads/<head ref>`. The local branch goes (`git branch -D -- <head
@@ -162,6 +164,9 @@ argument or a git or gh failure of the audit itself:
   in each registered worktree, walked without following links: a `__pycache__` folder is a finding, since a `.pyc` there
   trips the trust check (`kit/scripts/guards.py` and every kit script set `dont_write_bytecode`). Elsewhere `__pycache__` is
   normal in a Python project and no finding.
+- A local branch whose upstream is `[gone]` (`for-each-ref --format=%(upstream:track)`; the bar drops the remote-tracking
+  ref with its `DELETE`), checked out in no registered worktree, and contained in no other local branch that no `origin/`
+  ref contains (an unmerged stacked branch keeps it): a finding, "delete it". No REST call (spec review advisory 5).
 
 ### Known gaps
 
@@ -174,6 +179,8 @@ argument or a git or gh failure of the audit itself:
   limit of a word rule. The inspector card names the vocabulary (task 5), and the fitness function counts misses.
 - The filler's write can lose an author's edit made between its read and its PATCH: GitHub's REST API has no
   conditional write for a PR body. The window is seconds.
+- `shortcut:` a local branch pushed without an upstream never reads `[gone]`, so the audit misses it; upgrade if such
+  leaks show up at a retro.
 - The worktree checks see only the clone the bar runs in; a builder in another clone is invisible (requirements.md, Out of
   scope).
 - A PR opened on the merged branch between the bar's list call and its DELETE, or one past the first 100 (the list reads
@@ -332,7 +339,9 @@ base, green after. New files are named without backticks until they exist.
 - **Touches:** kit/scripts/merge_bar.py (`--audit`, the call after a merge), tests/merge_bar_test.py.
 - Cases (33b): `track.py --audit` exit 1 through a fake gh (its findings printed), track exit 2 (a finding), `--skip-track`,
   a worktree at a merged PR's head, a worktree on a reused branch with a new commit (no finding), a `__pycache__` in the kit
-  folder of a worktree, one in a source folder (no finding), a clean fixture (exit 0), a merge followed by a finding (exit 3).
+  folder of a worktree, one in a source folder (no finding), a gone local branch (a finding) and one kept by an unmerged
+  branch or a worktree (no finding), a clean fixture (exit 0), a merge followed by a finding (exit 3). From the #420
+  comment: cleanup keeps a protected branch, and a draft flip or a base retarget before the `PUT` refuses.
 - From this task on, task PRs merge through the kit's bar from the story worktree.
 
 ### Task 5: the docs and the body format (#379, #335)
