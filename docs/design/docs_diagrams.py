@@ -314,7 +314,7 @@ def ladder():
     for i, t in enumerate(["gates green at the head", "a clean review at the head", "an Evidence block", "provenance"]):
         b += tx(px + 22, 242 + 20 * i, esc(t), "mono", 12, "done")
     b += tx(px + 16, 328, "never an agent", "sans", 12.5, "muted")
-    b += tx(px + 16, 346, "today: a local copy of the script,", "sans", 12, "faint") + tx(px + 16, 362, "or the Maintainer", "sans", 12, "faint")
+    b += tx(px + 16, 346, "the kit's merge bar, merge_bar.py,", "sans", 12, "faint") + tx(px + 16, 362, "or the Maintainer", "sans", 12, "faint")
     b += f'<rect x="{px}" y="386" width="304" height="100" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += note(px + 16, 416, "Story PR", ["into the default branch"]) + tx(px + 16, 472, "merged by the Maintainer", "hand", 18, "review")
     return svg("ld", "The escalation ladder and the two merge levels",

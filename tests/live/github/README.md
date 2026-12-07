@@ -141,3 +141,76 @@ by hand:
 `.specs/kit` with `install.sh`, drops `--docker` from the clone's Gates rows (inside the gate container the gates run
 natively) and pins the installed copy's long lines so G1 passes. It refuses a non-empty `<dir>`. Then
 `cd <dir> && python3 orchestrator/specter_run.py plan <feature>`. Local only; selftest section 36.
+
+## Merge bar from a fresh clone (v170 task 6, #422)
+
+Proves `pr_body.py` and `merge_bar.py` against real GitHub: one refusal, a fill, a clean check, a merge into an
+integration branch, the retarget of a stacked PR and the branch cleanup. It runs on the factory sandbox (merge commits
+allowed), never on specter or a project repo. Every write below (pushes, PRs, body edits, the merge, the cleanup) needs
+the maintainer's OK in that session; the agent may run the reads (`check`, `gh pr view`, `gh api` GET) on its own.
+
+Set once: `S=<owner>/specter-factory-sandbox` and `SHA=<the story head to prove>`.
+
+1. **Fresh clones, kit installed.** Both folders new and under `$HOME`:
+   ```
+   git clone https://github.com/<owner>/specter.git ~/v170-specter && git -C ~/v170-specter checkout --detach "$SHA"
+   git clone "https://github.com/$S.git" ~/v170-sandbox
+   sh ~/v170-specter/install.sh ~/v170-sandbox      # an upgrade when .specs/kit/ is already there
+   cd ~/v170-sandbox
+   ```
+   Every command below runs from `~/v170-sandbox`, with its installed `.specs/kit/scripts/`. The install can rewrite
+   kit files even when it prints that the kit is current: check `git status`.
+2. **A throwaway integration branch.** Cut `proof/integration` from `main` and cut its Gates table in
+   `.specs/steering/spec-rules.md` down to the spec rows (`spec_lint.py` and `spec_lint.py --cites`), so the proof needs
+   no build. Commit the installed kit and the cut table together in one fixture commit (`git add -A`), so `gates.py`
+   runs on a clean tree; a dirty one prints `commit: <sha>+dirty` and `fill` refuses it. Say in the commit and in each
+   PR body that the table is a fixture. Push the branch.
+3. **Two stacked task branches.** On this sandbox every branch outside `orch/**` carries a ruleset deletion rule, so name
+   the task branches `orch/proof-t1` (from `proof/integration`, one doc line) and `orch/proof-t2` (from `orch/proof-t1`,
+   another line). Push both and open PR 1 (`orch/proof-t1` into `proof/integration`) and PR 2 (`orch/proof-t2` into
+   `orch/proof-t1`). Write PR 1's body as `.specs/kit/playbooks/final-pr.md` section 1 shows, with only the two fill
+   marker lines from its section 7 (nothing between them) above the footer, and leave a `(filling)` in it for the
+   refusal.
+4. **A refusal.** Nothing is written and the PR stays open (the line number and counts follow your body):
+   ```
+   $ python3 .specs/kit/scripts/pr_body.py check --repo "$S" --pr <n1>
+   pr_body: placeholder: line 10: (filling)
+   pr_body: evidence: no Evidence section with text and no image or link in See it in action
+   pr_body: review: needs exactly one ### Review line, found 0
+   (rc=1)
+   $ python3 .specs/kit/scripts/merge_bar.py <n1> --repo "$S" --skip-track
+   provenance: FAIL #<n1>: the ### Gates block does not hold at the head ...: needs exactly one ### Gates block, found 0; ...
+   merge_bar: refused #<n1>: provenance.py exited 1, nothing merged
+   (rc=1)
+   ```
+   `--skip-track` because the sandbox has no board for these PRs; without it every landing exits 3 on the board check.
+5. **Fill and check.** Fix the placeholder and add a link under "See it in action". At PR 1's head, write the gate block
+   (`python3 .specs/kit/scripts/gates.py > ../gates1.out`) and a review file holding `VERDICT: CLEAN`,
+   `- reviewed at: <head sha>` and `- gates at <sha>: rc 0 (run by <who>)`; a fixture review says it is one. Then:
+   ```
+   $ python3 .specs/kit/scripts/pr_body.py fill --repo "$S" --pr <n1> --gates ../gates1.out --review ../review1.md
+   pr_body: filled #<n1> at <head12>
+   $ python3 .specs/kit/scripts/pr_body.py check --repo "$S" --pr <n1>
+   pr_body: clean
+   ```
+6. **The bar,** from the clone on `proof/integration` (never PR 1's own checkout):
+   ```
+   $ python3 .specs/kit/scripts/merge_bar.py <n1> --repo "$S" --skip-track
+   provenance: PASS #<n1>: reviewed and gated at the head <sha>; merge it with: gh pr merge <n1> --match-head-commit <sha>
+   merge_bar: merged #<n1> at <sha> into proof/integration
+   merge_bar: retargeted #<n2> from orch/proof-t1 to proof/integration
+   merge_bar: deleted the remote branch orch/proof-t1
+   merge_bar: kept the local orch/proof-t1: orch/proof-t2 contain(s) it, unmerged into proof/integration; delete it once rebased
+   merge_bar: track: skipped
+   merge_bar: audit clean
+   (rc=0)
+   ```
+   Then `gh pr view <n1>` reads MERGED, PR 2's base is `proof/integration`, and `orch/proof-t1` is gone on GitHub.
+7. **Cleanup** (the maintainer's OK covers it): close PR 2 and delete `orch/proof-t2`
+   (`gh pr close <n2> --repo "$S" --delete-branch`), delete `proof/integration` on GitHub (its ruleset deletion rule
+   needs the maintainer's bypass), and remove both clones. Nothing reaches the sandbox's `main`.
+
+**Found live (2026-12-07).** A branch outside `orch/**` under only the sandbox's ruleset deletion rule reads
+`protected: true` from `GET repos/<repo>/branches/<ref>`, as the ruleset-guarded default branch does, so the bar keeps
+it: run with `proof/` task branches, step 6 prints `merge_bar: kept proof/task-1: it is a protected branch` instead of
+the retarget and the delete. Rulesets do show as protected (design.md, Known gaps). The full transcript is on #422.

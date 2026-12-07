@@ -38,7 +38,7 @@ the retro.
 ## Never
 
 - Get called for something a manager or the Board could settle. When that happens, the retro finds out why.
-- Approve a task PR into the integration branch one by one: the bar and the merge-at-bar script do that.
+- Approve a task PR into the integration branch one by one: the bar and the merge bar (`merge_bar.py`) do that.
 
 ## Inputs and outputs
 
