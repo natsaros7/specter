@@ -79,8 +79,8 @@ python3 .specs/kit/scripts/hygiene.py            # size budgets as a ratchet, 80
 python3 .specs/kit/scripts/provenance.py <pr> [--repo R] [--specs S]  # is the PR head the reviewed and gated head? (the merge bar)
 python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo R]  # summary-first parts, no placeholder, evidence, a clean Review at the head
 python3 .specs/kit/scripts/pr_body.py fill --pr N --repo R --gates G --review V  # write the Gates block and review between the fill markers
-python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S]  # merge a task PR into its integration branch at the bar (exit 3: merged, clear and audit)
-python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--skip-track]  # landing audit: board, merged worktrees, kit __pycache__, gone branches
+python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S] [--config FILE] [--skip-track]  # merge a task PR at the bar (exit 3: merged, clear, audit)
+python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--config FILE] [--skip-track]  # landing audit; --skip-track: no board
 python3 .specs/kit/scripts/sort_diff.py --range BASE...HEAD [--specs S] [--json]  # sort a change into hot spot, logic and mechanical
 python3 .specs/kit/scripts/org_check.py [--root R] [--config C]  # roster, cards, playbooks, org chart, names and tiers agree (G4)
 python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-run] ISSUE STATUS  # move an issue's status label and board column together

@@ -34,6 +34,8 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
    PASS at the head, `pr_body.py check` clean, then a merge on that head sha. Never an agent checking by hand. The repo
    must allow merge commits. Exit 1 means refused, nothing merged; exit 3 means merged with something left to clear:
    never retry it, clear what it printed, and run `merge_bar.py --audit --repo <owner/name>` to 0 before the next merge.
+   A project without a board adds `--skip-track` to both commands, or every landing exits 3 on the board check; one
+   with a board config outside the default passes `--config <file>`.
 9. If this was the last task, run the close-out in `.specs/kit/playbooks/sync.md` before you say the feature is finished.
 
 Never tick a task because the code "looks right". Never commit on behalf of the user unless they asked you to.

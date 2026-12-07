@@ -184,8 +184,11 @@ argument or a git or gh failure of the audit itself:
   limit of a word rule. The inspector card names the vocabulary (task 5), and the fitness function counts misses.
 - The filler's write can lose an author's edit made between its read and its PATCH: GitHub's REST API has no
   conditional write for a PR body. The window is seconds.
-- The `protected` flag of `GET branches/<ref>` reports classic branch protection and may not reflect rulesets; task 6's
-  live proof checks a ruleset-only branch, and if it reads false, cleanup adds `GET repos/<repo>/rules/branches/<ref>`.
+- The `protected` flag of `GET branches/<ref>` does reflect rulesets: checked live on the factory sandbox (task 6, #422),
+  where a branch under only a ruleset deletion rule, and the ruleset-guarded default branch, read `protected: true`, and
+  the bar kept the branch. No `rules/branches` read is needed.
+- `shortcut:` a local base fast-forwarded by hand to a landed branch's tip (no merge commit) has that tip on its
+  first-parent chain, so it keeps the landed gone ref and the audit misses it; upgrade if such leaks show up at a retro.
 - `shortcut:` a local branch pushed without an upstream never reads `[gone]`, so the audit misses it; upgrade if such
   leaks show up at a retro.
 - The worktree checks see only the clone the bar runs in; a builder in another clone is invisible (requirements.md, Out of
