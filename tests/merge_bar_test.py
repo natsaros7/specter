@@ -613,6 +613,21 @@ def pr(state="open", merged=False, draft=False, base="integ", sha=H, repo="o/r",
             "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo} if repo else None}}
 
 
+def stacked_on(n, ref=HEAD_REF):
+    """An open PR as the base= list returns it: number and base ref."""
+    return {"number": n, "base": {"ref": ref}}
+
+
+def headed_by(n, ref=HEAD_REF, repo="o/r"):
+    """An open PR as the head= list returns it: number, head ref and head repo."""
+    return {"number": n, "head": {"ref": ref, "repo": {"full_name": repo} if repo else None}}
+
+
+def branch_at(sha=H, protected=False):
+    """The protected read of the head branch: GitHub's branch object, its tip at sha."""
+    return [[0, {"protected": protected, "commit": {"sha": sha}}, ""]]
+
+
 def view(text=GOOD, sha=H):
     return [[0, {"body": text, "headRefOid": sha, "baseRefName": "integ", "baseRefOid": BSHA}, ""]]
 
@@ -635,7 +650,7 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     spec = {"pr": reads or [[0, pr(), ""], [0, pr(), ""], [0, merged, ""]], "repo": [[0, {"default_branch": "main"}, ""]], "view": view_ or view(),
             "PUT": put or [[0, {"merged": True, "sha": "f" * 40}, ""]], "list": listed or [[0, [], ""]],
             "PATCH": patch or [[0, {"number": 8}, ""]], "DELETE": delete or [[0, "", ""]],
-            "heads": heads or [[0, [], ""]], "closed": [[0, [], ""]], "branch": [[0, {"protected": False}, ""]],
+            "heads": heads or [[0, [], ""]], "closed": [[0, [], ""]], "branch": branch_at(),
             "project-field-list": [[0, FIELDS, ""]], "project-view": [[0, {"id": "P"}, ""]],
             "project-item-list": [[0, {"items": [], "totalCount": 0}, ""]], "issues": [[0, [], ""]]}
     spec.update(more or {})
@@ -753,7 +768,7 @@ def reread_other_head():
 
 
 def stacked():
-    rc, out, calls, clone = run_bar(listed=[[0, [{"number": 8}], ""]])
+    rc, out, calls, clone = run_bar(listed=[[0, [stacked_on(8)], ""]])
     w = writes(calls)
     lists = [a for a in calls if any("/pulls?state=open" in x for x in a)]  # the audit's closed-PR reads come after
     if rc != 0 or w != [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE]:
@@ -764,7 +779,7 @@ def stacked():
 
 
 def stacked_fails():
-    rc, out, calls, clone = run_bar(listed=[[0, [{"number": 8}], ""]], patch=[[1, "", "gh: Validation Failed (HTTP 422)"]])
+    rc, out, calls, clone = run_bar(listed=[[0, [stacked_on(8)], ""]], patch=[[1, "", "gh: Validation Failed (HTTP 422)"]])
     if rc != 3 or DELETE in writes(calls) or local(clone) != H or "#8" not in out:
         return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
 
@@ -815,11 +830,11 @@ kept("a local branch cut from the head (local only)", "story/t-2", setup=cut_fro
 
 # --- task 3 review (BLOCKED at fd8681c): blockers 1 and 2, advisories 2 to 5, 7 and 11 ---
 kept("a head that is the default branch (a back-merge), before any list call", "default branch", nolist=True,
-     reads=reads3(pr(ref="main")), listed=[[0, [{"number": 9}], ""]])
-kept("a protected branch, before any retarget", "protected", more={"branch": [[0, {"protected": True}, ""]]},
-     listed=[[0, [{"number": 8}], ""]])
-kept("another open PR from the same head branch, named, with no retarget", "#9", heads=[[0, [{"number": 9}], ""]],
-     listed=[[0, [{"number": 8}], ""]])
+     reads=reads3(pr(ref="main")), listed=[[0, [stacked_on(9)], ""]])
+kept("a protected branch, before any retarget", "protected", more={"branch": branch_at(protected=True)},
+     listed=[[0, [stacked_on(8)], ""]])
+kept("another open PR from the same head branch, named, with no retarget", "#9", heads=[[0, [headed_by(9)], ""]],
+     listed=[[0, [stacked_on(8)], ""]])
 
 
 def changed_before_put(name, second, why):
@@ -1056,7 +1071,7 @@ landing("a tracked head with a pushed stacked branch: kept local ref, a clean au
 landing("a tracked head with an unpushed commit: kept, never flagged for deletion, exit 0", tracked_ahead, [put_of(), DELETE])
 landing("a 404 on the protected read still retargets the stacked PR before the DELETE", None,
         [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE], gone_local=True,
-        listed=[[0, [{"number": 8}], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
+        listed=[[0, [stacked_on(8)], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
 landing("a 502 on the protected read keeps the branch and exits 3", None, [put_of()], rc_want=3,
         more={"branch": [[1, "", "gh: Bad Gateway (HTTP 502)"]]})
 
@@ -1177,6 +1192,34 @@ def provenance_code_span():
 
 
 case("bar: provenance finds the Gates block after a code span quoting a bare comment opener (#425)", provenance_code_span)
+landing("a head= reply whose PRs have another head or repo is skipped: the branch is deleted", None, [put_of(), DELETE],
+        gone_local=True, heads=[[0, [headed_by(9, ref="other"), headed_by(10, repo="fork/r"), headed_by(11, repo=None)], ""]])
+landing("a base= reply whose PR has another base gets no PATCH", None, [put_of(), DELETE], gone_local=True,
+        listed=[[0, [stacked_on(8, ref="other")], ""]])
+
+
+def pushed_after():
+    rc, out, calls, clone = run_bar(listed=[[0, [stacked_on(8)], ""]], more={"branch": branch_at(H1)})
+    if rc != 0 or writes(calls) != [put_of()] or local(clone) != H or "pushed after the merge" not in out or "audit clean" not in out:
+        return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-400:])
+
+
+case("bar keeps the branch, remote and local, with no retarget, when its remote tip is not the merged head", pushed_after)
+INF = '[{"number": Infinity, "merged_at": "2026-12-07T10:00:00Z", "head": {"ref": "%s", "sha": "%s", "repo": {"full_name": "o/r"}}}]' % (
+    HEAD_REF, H)
+
+
+def boom(name, **kw):
+    def run():
+        rc, out, calls, clone = run_bar(**kw)
+        if rc != 3 or writes(calls)[:1] != [put_of()] or "never retry" not in out:
+            return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-400:])
+    case("bar: an unexpected exception " + name + " exits 3", run)
+
+
+boom("in the cleanup (an int overflow on a PR number)", heads=[[0, INF, ""]])
+boom("in the audit after a merge", setup=wt_branch, more={"closed": [[0, INF, ""]]})
+
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()
 sys.exit(1 if failed else 0)
