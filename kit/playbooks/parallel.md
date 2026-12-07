@@ -33,8 +33,9 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 1. Land each worker's commit on one batch branch cut from the story's integration branch (`<prefix>/<story>/task-<n>`)
    with `git cherry-pick <sha>`, and check its exit code. A conflict is resolved by hand, not skipped. Nobody
    cherry-picks onto the integration branch (`<prefix>/<story>/integration`) itself: the batch reaches it as one task PR,
-   merged at the bar through the merge-at-bar script (until the kit ships it: README note 4 of `kit/roles/README.md`) or by the
-   Maintainer.
+   merged at the bar by the merge bar, `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>` from a clone
+   of the base (the repo must allow merge commits), or by the Maintainer. Exit 3 means merged: never retry it, clear what
+   it printed, and run `merge_bar.py --audit --repo <owner/name>` to 0 before the next merge.
 2. After each landing, count the task lines in `tasks.md`: a conflict can drop one.
 3. Run the project's Gates (in a container where scanners slow the host) once on the batch tip, the PR head the bar
    reads, not per worker. Read each gate's `rc`.
@@ -42,7 +43,10 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
 5. **Clean up the worktrees.** Once a worker's commit has landed or its task is dropped: `git worktree remove <dir>`,
    delete the parent folder if it is now empty, then `git worktree prune`. Use `-f -f` only after checking nothing in it
    is worth keeping (`git status`, unpushed commits). Keep a worktree only while the Maintainer still needs it, such as a
-   hard-stopped task's evidence, and say so on the board.
+   hard-stopped task's evidence, and say so on the board. The bar deletes the merged branch after its worktree checks
+   (and retargets any PR stacked on it first); it keeps a local branch that a stacked branch still needs for
+   `git rebase --onto`, and the audit lists it once nothing keeps it. Delete a branch by hand only after the same checks:
+   no worktree on it, no open PR on it, and no unpushed commits.
 
 ## Stopping
 

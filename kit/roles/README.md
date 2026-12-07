@@ -61,7 +61,7 @@ A two-way door is a reversible choice; a one-way door is not. The cards link her
 | Changes the goal or end state; on the reserved list; the Board is split | the Maintainer | - |
 | An unplanned trust-layer change (a tripwire) or a `guarded-task` | never a manager or the Board: a hard stop (note 2) | the Maintainer, at once |
 | A planned trust-layer change (the approved design names it) | the Board records it; built and inspected as note 3 says | the Maintainer, at the final PR |
-| A task PR into the integration branch | the merge-at-bar script, at the bar (note 4) | the Board |
+| A task PR into the integration branch | the merge bar (`merge_bar.py`), at the bar (note 4) | the Board |
 | The final story PR into the default branch | the Maintainer | - |
 | Tightening a gate | the Board, via the retro or the gate inspection | - |
 | Loosening or retiring a gate | the Board proposes; it lands only in a story PR the Maintainer merges | the Maintainer |
@@ -75,9 +75,9 @@ A two-way door is a reversible choice; a one-way door is not. The cards link her
    Recorded by the Board, merged into the integration branch at the bar, and named first under the final PR's
    "Where to look". No trust-layer change reaches the default branch without the Maintainer's merge.
 4. **The bar.** Gates green at the head, a clean review at the head, an Evidence block, and provenance. A script merges,
-   never an agent. The Inspection manager settles a disputed verdict. Until the kit ships the merge-at-bar script, a
-   task PR merges into the integration branch only through a local copy of it that the Maintainer installed (gates and
-   a clean review at the head, provenance PASS, merge with `--match-head-commit`), or by the Maintainer's hand.
+   never an agent: `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`, run from a clone of the base,
+   merges a task PR into the integration branch only when `provenance.py` passes at the head and `pr_body.py check`
+   finds nothing, and refuses a PR into the default branch. The Inspection manager settles a disputed verdict.
 5. **The reserved list.** Releases, tags, settings, the agent instruction files (`AGENTS.md`), and changes to rules and
    gates. Tightening a gate is the Board's call (the table above); like every change, it reaches the default branch
    only in the Maintainer's merge.

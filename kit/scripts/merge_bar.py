@@ -5,9 +5,10 @@ git and the gh CLI.
 
 Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR] [--config FILE] [--skip-track]
        python3 .specs/kit/scripts/merge_bar.py --audit --repo OWNER/NAME [--config FILE] [--skip-track]
-       run it in a clone of the base, never the PR's own checkout; DIR = the .specs/ that provenance.py reads (its own
-       default when left out); FILE = track.py's --config. Precondition: the repo allows merge commits
-       (merge_method=merge is fixed; a 405 says so).
+       run it in a clone of the base, never the PR's own checkout; DIR = the .specs/ that provenance.py reads (default:
+       .specs under the working directory's repo root); FILE = track.py's --config. Precondition: the repo allows merge
+       commits (merge_method=merge is fixed; a 405 says so). A trusted kit copy kept outside the project scans
+       .specs/kit/ of each worktree only from a folder named .specs/kit/scripts; from any other it scans kit/.
 
 1. One REST read of the PR (state, draft, base, head ref, sha and repo, body) and one of the repo (its default branch).
    Refused: a PR that is not open (its state printed), a draft, a base that is the default branch.
@@ -38,8 +39,9 @@ The landing audit (--audit alone, and after every merge), read-only. Findings:
   own path (.specs/kit/ when installed, else kit/), in any registered worktree of the working directory's repo: a .pyc
   there trips the trust check. Elsewhere __pycache__ is no finding.
 - A local branch whose upstream is [gone], checked out in no worktree, whose tip some origin/ ref holds (unpushed
-  commits are never flagged), and contained in no other local branch that is unmerged: one that no origin/ ref holds
-  besides its own upstream and its same-named origin/ ref (its own push is no merge). Delete it. No REST call.
+  commits are never flagged), and kept by no other local branch: one that has the tip on its first-parent chain (a
+  stacked branch builds on it; a base takes it through a merge's second parent) and that no origin/ ref holds besides
+  its own upstream and its same-named origin/ ref (its own push is no merge). Delete it. No REST call.
 A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar makes no GraphQL write. A closed stdout
 (a caller piping into head) loses the output, never the rest of the landing.
 Exit 0 merged and cleaned; 1 refused, nothing merged; 2 a bad argument or a tool failure before the merge call;
@@ -109,10 +111,9 @@ def facts(repo, pr):
 
 def provenance_head(repo, pr, specs):
     """(exit code, the head sha its PASS names or None); its output is printed as it is."""
-    cmd = [sys.executable, "-I", str(HERE / "provenance.py"), str(pr), "--repo", repo]
+    cmd = [sys.executable, "-I", str(HERE / "provenance.py"), str(pr), "--repo", repo, "--specs", str(specs)]
     try:
-        p = subprocess.run(cmd + (["--specs", str(specs)] if specs else []), capture_output=True, text=True, timeout=600,
-                           stdin=subprocess.DEVNULL)
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail("provenance.py failed: %s" % e)
     emit(p.stdout + p.stderr)
@@ -165,10 +166,16 @@ def origin_holders(ref):
     return set(git("for-each-ref", "--contains", ref, "--format=%(refname)", "refs/remotes/origin/")[1].splitlines())
 
 
+def first_parent(tip, ref):
+    """True when tip is on ref's first-parent chain; the walk stops at what tip's parents reach, so it stays short."""
+    return tip in git("rev-list", "--first-parent", ref, "--not", tip + "^@")[1].split()
+
+
 def gone_branches(used):
     """A local branch whose upstream is [gone], in no worktree, whose tip an origin/ ref holds (unpushed commits are never
-    flagged), and that no other local branch keeps: one that no origin/ ref holds besides its own push (its upstream and
-    its same-named origin/ ref), i.e. a stacked branch not yet merged into its base."""
+    flagged), and that no other local branch keeps: one with the tip on its first-parent chain (a base that merged it,
+    even pulled past the merge, holds it only through a second parent) that no origin/ ref holds besides its own push
+    (its upstream and its same-named origin/ ref), i.e. a stacked branch not yet merged into its base."""
     rows = [(l.split("\t") + ["", ""])[:3] for l in
             git("for-each-ref", "--format=%(refname)%09%(upstream:track)%09%(upstream)", "refs/heads/")[1].splitlines()]
     up = {ref: upstream for ref, _, upstream in rows}
@@ -176,8 +183,10 @@ def gone_branches(used):
     for ref, track, _ in rows:
         if track != "[gone]" or ref in used or not origin_holders(ref):
             continue
+        tip = git("rev-parse", ref)[1]
         keep = [y for y in git("for-each-ref", "--contains", ref, "--format=%(refname)", "refs/heads/")[1].splitlines()
-                if y != ref and not origin_holders(y) - {up.get(y), "refs/remotes/origin/" + y[len("refs/heads/"):]}]
+                if y != ref and not origin_holders(y) - {up.get(y), "refs/remotes/origin/" + y[len("refs/heads/"):]}
+                and first_parent(tip, y)]
         if not keep:
             found.append("the local branch %s: its upstream is gone and nothing keeps it: delete it" % ref[len("refs/heads/"):])
     return found
@@ -196,6 +205,7 @@ def audited(repo, config, skip_track):
 
 
 def merge(repo, pr, specs):
+    specs = specs or Path(git("rev-parse", "--show-toplevel")[1]) / ".specs"  # never the kit's own folder (#421)
     f = facts(repo, pr)
     if f["state"] != "open":
         say("refused #%d: %s" % (pr, "already merged" if f["merged"] else "it is %s, nothing merged" % f["state"]))

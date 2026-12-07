@@ -22,8 +22,8 @@ Operations manager.
 - The ratchet (`hygiene.py`): size and line budgets that can only tighten.
 - Tripwires: a guarded path changed that no task planned stops that task.
 - Provenance (`provenance.py <PR>`): the head is the reviewed and gated commit.
-- The tracking scripts (`track.py`) and the merge-at-bar script, which merges a task PR into the integration branch
-  only when **the bar** holds. Until the kit ships it: [decision rights](README.md#decision-rights) note 4.
+- The tracking scripts (`track.py`) and the merge bar (`merge_bar.py`), which merges a task PR into the integration
+  branch only when **the bar** holds ([decision rights](README.md#decision-rights) note 4), and audits each landing.
 
 ## Decides alone
 

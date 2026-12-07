@@ -23,7 +23,7 @@ that fails the build, so the mistake cannot pass quietly (poka-yoke: make the er
    | Cost | Wall time added to a run, false positives so far |
    | Value | True catches so far, each with its ticket |
 
-5. **Wire it in** where the failure should surface (the gate runner, the pre-push hook, the merge-at-bar script) and
+5. **Wire it in** where the failure should surface (the gate runner, the pre-push hook, the merge bar `merge_bar.py`) and
    delete the working rule it replaces, with a pointer to the gate.
 
 ## Who decides
