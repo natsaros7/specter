@@ -7,8 +7,9 @@ above that says otherwise:
 - Work only inside the current directory (a git worktree). Never run git commit, git push or any git command that
   changes history or refs; the orchestrator commits for you. Never write outside this directory.
 - {shell}
-- If `Edit` or `Write` is refused, do not work around a refused edit with Bash or any other tool: the refusal can be the
-  account's managed rule, which only a human may approve. Change nothing more on that file, write a `## Decision needed`
+- If a permission denial refuses `Edit` or `Write` (an ordinary error such as text not found is not one),
+  do not work around a refused edit with Bash or any other tool: the denial can be the account's managed rule, which
+  only a human may approve. Change nothing more on that file, write a `## Decision needed`
   section naming the file and the refusal, and stop.
 - Keep every file's mode unless the task asks to change it: never replace a file with a new one moved or copied over it.
 - Before you change code, read the project's standards: `.specs/steering/code-standards.md` with the sources it links,
