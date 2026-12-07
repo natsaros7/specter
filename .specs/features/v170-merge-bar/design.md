@@ -36,8 +36,11 @@ The filler wraps what it generates in `<!-- pr_body:fill -->` and `<!-- /pr_body
 fenced code; a marker quoted in a fence or in inline code is no marker. One ordered pair splits a body into the **base**
 (the author's text: the body with the region cut out) and the **region** (the Gates block and the review file). The part,
 placeholder and evidence rules read the base, so review text can neither supply a missing part nor fail a correct body with
-a quoted `TODO`. The Review rules read the **Review scope**: from the `### Review` line to the closing marker. A body
-without a pair (hand-written, or from before v170) is read whole for both, and its Review scope runs to the end of the body.
+a quoted `TODO`. The Review rules read the **Review scope**: from the `### Review` line to the closing marker, bounded by
+the check itself whatever headings it holds. A body with no marker (hand-written, or from before v170) is read whole for
+both, and its Review scope runs to the end of the body. Any other marker count (one marker, two pairs, a closing marker
+first), or a `### Gates` or `### Review` line outside the region of a pair, is a finding (`part: fill markers unpaired`),
+never a fallback: a deleted closing marker or one hidden by an unclosed fence would otherwise let review text supply parts.
 Either way the text is read as `ready.visible` returns it (HTML comments and fences dropped).
 
 ### The PR-body check ([REQ-V170-01] [REQ-V170-02] [REQ-V170-03] [REQ-V170-04] [REQ-V170-05])
@@ -48,13 +51,13 @@ Either way the text is read as `ready.visible` returns it (HTML comments and fen
   provenance printed.
 - Parts: a label is `^ {0,3}([-*+]\s+)?(\*\*|#{1,6}\s+)<label>` case-insensitive (4 or more spaces render as code), for "In
   one line", "For you" or "For users", "See it in action", "Not in this PR". A label is empty when nothing but markup and
-  a colon follows it on its line and no non-blank line that is not a label or heading follows before the next one. The
+  a colon (or only `...`, `…` or `n/a`) follows it on its line and no non-blank line that is not a label or heading follows before the next one. The
   table: a pipe row whose cells include one matching `before|today` and one matching `after`, then a separator row, then
   at least one body row. #382's header (`| Area | main today | After this PR |`) and #359's
   (`| | Before (main today) | After this PR |`) both match.
 - Placeholders, with inline code spans also dropped (so a PR that discusses the check can quote the words): `(filling)`,
   `\bTBD\b`, `\bTODO\b`, `comes with task \d+`, and a template placeholder: a `<...>` as `tiers.PLACEHOLDER` matches it,
-  holding a space, whose first word is not an HTML tag name (`details`, `summary`, `img`, `a`, `br`, `sub`, `sup`, `kbd`).
+  holding a space and no `=` (an attribute, as in `<p align="center">`, has one), whose first word is not an HTML tag name (`details`, `summary`, `img`, `a`, `br`, `sub`, `sup`, `kbd`).
 - Evidence: a heading `#{2,4} Evidence` or a bold `**Evidence` label at a line start, with a non-blank line before the next
   heading; or an image (`![`) or link (`](` or a bare `https://`) between the "See it in action" label and the next label or
   heading. A line matching `Evidence (block|section)` with no Evidence heading fails with its line number. `shortcut:` any
@@ -62,12 +65,15 @@ Either way the text is read as `ready.visible` returns it (HTML comments and fen
 - Review, in the Review scope:
   - exactly one `### Review` line;
   - exactly one verdict line, `^\W*VERDICT\W*:\W*(CLEAN|BLOCKED)\b` case-insensitive, and it says CLEAN;
-  - blockers: a heading, a list item or a bold lead whose text starts with `BLOCKER` or `BLOCKERS` (case-insensitive) fails
-    unless the rest of its line, or for a heading the next non-blank line, starts with "None" or "0". #382's `### BLOCKER` /
-    `None.` passes; #414's `#### Round-1 blocker: closed` does not start with the word and passes;
-  - must-fix: a list item or table row matching `must[- ]fix`, case-insensitive. Prose does not count, so #359's "Its four
+  - blockers: a heading, a list item (`-`, `*`, `+`, `1.`, `1)`, and the same behind `>`, as `ready.py`'s lead pattern) or
+    a bold lead whose text starts with `BLOCKER` or `BLOCKERS` (case-insensitive) fails unless the rest of its line matches
+    `^\W*(none|0)\W*$`; for a heading, the section up to the next heading must be exactly one such line. So
+    `- BLOCKER: None of the callers check x` and `### BLOCKER` / `None at first; on re-read:` / an item both fail. #382's
+    `### BLOCKER` / `None.` passes; #414's `#### Round-1 blocker: closed` does not start with the word and passes;
+  - blocker rows: a table row whose first cell, markup stripped, is `blocker` or `blockers` fails, whatever its column count
+    or empty cells (a blocker row in a CLEAN review is a contradiction); #382's `## A. Provenance` table has none;
+  - must-fix: a list item (as above) or table row matching `must[- ]fix`, case-insensitive. Prose does not count, so #359's "Its four
     must-fix-before-merge items are fixed in #378" passes while the four items listed as bullets would not;
-  - `ready.py#check_review` on the scope (one `### Review` block) finds no open blocker in a six-column verdict table;
   - exactly one `^- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)` line, rc 0, and one of its sha and the Gates
     block's `- commit:` a prefix of the other;
   - given a head: the Gates `- commit:`, the gates line's sha and `- reviewed at:` are each a 7 to 40 hex prefix of it.
@@ -77,7 +83,8 @@ Either way the text is read as `ready.visible` returns it (HTML comments and fen
 
 - `python3 .specs/kit/scripts/pr_body.py fill --pr N --repo OWNER/NAME --gates FILE --review FILE`.
 - Reads the head and the body with one REST read (`gh api repos/<repo>/pulls/<n>`). Then, before any write:
-  - neither file holds a fill marker (a marker in a review file would break every later refill);
+  - neither file holds a fill marker (a marker in a review file would break every later refill), and neither ends inside
+    an open fence (`ready.visible`'s fence state at the last line), which would hide the closing marker the filler writes;
   - the gate block is the last `### Gates` in the file through its `- verdict:` line; its `- commit:` is 7 to 40 hex, a
     prefix of the head, and not `+dirty`;
   - the review's `- reviewed at:` (read with `ready.py#check_review`) is the head, full or a prefix of 7 or more;
@@ -113,10 +120,14 @@ history assume); a 405 from GitHub prints that hint.
    pin), exit 3 naming both, before cleanup. The real control against a merge into the default branch is that branch's
    ruleset (a required human review); step 1's refusal and this re-read only make the bar honest about it.
 6. Cleanup, each condition checked and reported: a fork head is never deleted; `git worktree list --porcelain` shows no
-   worktree on `refs/heads/<head ref>` and none detached at the merged head. Then
-   `gh api -X DELETE repos/<repo>/git/refs/heads/<head ref>` and `git branch -D -- <head ref>` only when
-   `refs/heads/<head ref>` is the merged head (any other tip holds unpushed work and stays). Branch names are URL-encoded in
-   every REST path and query.
+   worktree on `refs/heads/<head ref>` and none detached at the merged head. Each open PR with `base=<head ref>` is
+   retargeted first, `gh api -X PATCH repos/<repo>/pulls/<m> -f base=<merged PR's base>`; a failed retarget keeps the
+   branch. Then `gh api -X DELETE repos/<repo>/git/refs/heads/<head ref>`. The local branch goes (`git branch -D -- <head
+   ref>`) only when `refs/heads/<head ref>` is the merged head (any other tip holds unpushed work) and
+   `git for-each-ref --contains <merged head> refs/heads/` lists no other branch that is not merged into the fetched base:
+   a stacked builder's branch cut from this one still needs the ref for `git rebase --onto` (retro 4 pain 6), so the ref
+   stays, named in the output, and is deleted by hand once that branch has rebased (parallel.md Landing step 5). Branch names are URL-encoded in every REST path
+   and query.
 7. The landing audit; a finding makes the exit code 3.
 
 Exit 0: merged, cleaned, audit clean. 1: refused, nothing merged. 2: bad argument or tool failure before the merge call. 3:
@@ -149,6 +160,8 @@ argument or a git or gh failure of the audit itself:
   branch, which must adapt assemble.py's body to the check.` No factory body reaches the bar today: the orchestrator opens
   its PRs against the default branch, and a ported mirror PR (`tests/live/dogfood/README.md` step 3) is opened at specter
   by the session, which writes its body to the format.
+- Blockers named with other words ("Critical", "P1", a `### Must fix` heading over plain lines) pass under CLEAN: the
+  limit of a word rule. The inspector card names the vocabulary (task 5), and the fitness function counts misses.
 - The worktree checks see only the clone the bar runs in; a builder in another clone is invisible (requirements.md, Out of
   scope).
 
@@ -173,9 +186,11 @@ argument or a git or gh failure of the audit itself:
    | A base body file argument | No markers | The base lives in a session's scratch folder, which is what lost the filler before | Lost base = hand rebuild | Not durable (durable handoff) |
    | Cut from the first `### Gates` to the end | No markers | A review with `##` sections or text after the blocks is cut or stacked | Silent text loss | Data loss on a re-fill |
 
-   The filler is stricter than provenance: provenance accepts a review at an ancestor plus clean merges of the base
-   (`kit/docs/review-loop.md`, the provenance paragraph), the filler only a review at the head, as #405 asks. Cost: a merge
-   of the base into a task branch forces a re-review before the next fill.
+   The filler and the bar are stricter than provenance: provenance accepts a review at an ancestor plus clean merges of the
+   base, but the filler takes only a review at the head (#405), and the bar's `check(body, head)` requires `- reviewed at:`
+   to prefix the head, so that allowance never reaches a merge. Cost: a merge of the base into a task branch forces a
+   re-review. Task 5 rewrites `kit/docs/review-loop.md`'s provenance paragraph so it promises nothing the bar refuses;
+   `provenance.py` itself is unchanged.
 3. **PR-body check: the rules as specified, the Retro notes rule waits, the merged fixtures narrowed** (item 3).
    - Evidence: an Evidence heading, or an image or link in "See it in action". #382's merged body carries its renders there
      and has no Evidence heading; the maintainer accepted it, so the rule takes it. A command alone in "See it in action"
@@ -220,11 +235,16 @@ argument or a git or gh failure of the audit itself:
 8. **Docs fold in #379** (REQ-V170-11). A check whose format is written nowhere an author looks fails PRs for reasons the
    kit does not state. #379's done-when (final-pr.md template, next-task.md, goal.md) is the smallest place, so task 5 does
    it and closes #379.
-9. **No stacked-PR keep rule.** GitHub retargets an open PR to the merged PR's base when its base branch is deleted after
-   the merge, so keeping the branch would only leak it (nothing deletes it later, and the audit does not list it). Rule
-   20's real risk, a builder rebasing onto the branch, is a local worktree, which the worktree check covers. Working rule 5
-   recorded a stacked PR closing under `--delete-branch`; task 6 shows the retarget in the sandbox, and a close there
-   brings the keep rule back as a follow-up.
+9. **Stacked PRs: the bar retargets them itself.**
+
+   | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
+   |---|---|---|---|---|
+   | **REST `PATCH` of each stacked PR's base, then delete; keep the local ref while a stacked branch contains it** | No reliance on GitHub's behaviour; no leaked branch; rule 5 and rule 20 in code | One list call and one `PATCH` per stacked PR; a local ref can linger until its stacked branch rebases | Each retarget and kept ref is printed | — |
+   | Rely on GitHub's retarget on delete | No code | Retro 1 pain 8 recorded a stacked PR (#112) closed instead; tasks 4 and 5 merge through the bar before task 6 could prove it | A closed PR cannot reopen until the branch is restored | Working rule 5 stands as recorded |
+   | Keep the branch while a PR is stacked on it | Safe | Nothing deletes it later, and the audit does not list it | Branches leak | Leaks |
+
+   The worktree check alone misses rule 20: a stacked builder works on its own branch cut from the merged one, so the
+   `for-each-ref --contains` check keeps the local ref its rebase names.
 
 **Fit:** retro 4's first sprint-5 item; every later story merges through it · verdict: must (tasks 1 to 4), prio (5, 6).
 
@@ -249,7 +269,8 @@ base, green after. New files are named without backticks until they exist.
   `gh api graphql` (`repository.pullRequest.userContentEdits(last: 100) { nodes { createdAt diff } }`; nodes come newest
   first, so the last node is the body as opened), and their merged bodies (`gh pr view <n> --json body`). Every personal
   name becomes "the maintainer" and every login in a URL becomes `owner`; the structure the rules read stays.
-- Cases (33b): each missing and each empty part; labels only in the region; each placeholder, and the same words in a
+- Cases (33b): each missing and each empty part; labels only in the region; one marker, two pairs, a `### Review` below
+  the closing marker; each placeholder, and the same words in a
   comment, a fence, a code span and the region; HTML tags; each evidence case; each Review case of REQ-V170-04; the four
   real bodies with their exact findings; the structural scrub case (URL owners are `owner`, no `@login`).
 - Review step (manual, not committed): grep the fixtures for the maintainer's name and login.
@@ -266,7 +287,7 @@ base, green after. New files are named without backticks until they exist.
 
 - **Touches:** kit/scripts/pr_body.py (`fill`), tests/merge_bar_test.py.
 - Cases (33b): stale review sha; gates line missing, repeated or stale; stale, short or dirty gate commit; no gate block; no
-  `- reviewed at:`; a marker in either file: exit 1 and no `PATCH` in the fake gh log. First fill appends the region; a
+  `- reviewed at:`; a marker or an unclosed fence in either file: exit 1 and no `PATCH` in the fake gh log. First fill appends the region; a
   second fill is byte-identical; text above and below a pair is kept; a marker in a fence or code span is no marker; a base
   with `### Gates`, an unpaired marker and two pairs are refused; the filled body passes `check`; a response body that
   differs from the sent one exits 2.
@@ -279,14 +300,16 @@ base, green after. New files are named without backticks until they exist.
   default-branch base, provenance FAIL, provenance exit 2, a check finding, a provenance head that differs from the REST
   head: each logs no merge and exits 1. A refused `PUT` with the PR unmerged: exit 1, no cleanup; with the PR merged: exit
   3. A base that changed during the merge: exit 3. A 405 prints the merge-commit hint. A passing PR: one `PUT` carrying
-  the full 40-hex head, then the `DELETE` with the branch URL-encoded. Cleanup: fork head, worktree on the branch, detached
-  worktree at the head, local tip ahead of the head: each keeps the branch and prints why.
+  the full 40-hex head, then the `DELETE` with the branch URL-encoded. A stacked open PR: its `PATCH` precedes the `DELETE`
+  in the gh log; a failed `PATCH` keeps the branch. Cleanup: fork head, worktree on the branch, detached worktree at the
+  head, local tip ahead of the head, a local branch cut from the head: each keeps the branch (or its local ref) and prints
+  why.
 
 **Trade-offs (task 3):**
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
 |---|---|---|---|---|
-| **Delete after the worktree checks; GitHub retargets stacked PRs** | Rule 20 in code; the remote stays lean | One git call per merge | A kept branch says why; the audit flags a merged worktree | — |
+| **Retarget stacked PRs, then delete after the worktree and contains checks** | Rules 5 and 20 in code; the remote stays lean | A few calls per merge | A kept branch says why; the audit flags a merged worktree | — |
 | `gh pr merge --delete-branch` | One flag | Deletes under a local builder (retro 4 pain 6); GraphQL | — | The failure it caused is the reason for rule 20 |
 | Never delete; prune by hand | No risk at merge | 148 branches pruned by hand on 12-04 | — | The maintainer asked for branch hygiene |
 
@@ -304,7 +327,9 @@ base, green after. New files are named without backticks until they exist.
   `kit/playbooks/final-pr.md` (template sections 1 and 7, steps 2 and 3), `kit/playbooks/goal.md` (step 1),
   `kit/playbooks/rule-to-gate.md` (step 5), `kit/roles/README.md` (the decision-rights row and note 4),
   `kit/roles/gates-and-tools.md`, `kit/roles/inspection-manager.md`, `kit/roles/maintainer.md`, `kit/docs/pipeline.md`,
-  `kit/docs/review-loop.md` (step 5 and the Review block: the `VERDICT:` line and the gates line),
+  `kit/docs/review-loop.md` (step 5, the provenance paragraph, and the Review block: the `VERDICT:` line and the gates
+  line), `kit/roles/inspector.md` and `kit/adapters/claude/agents/inspector.md` (the review file holds the `VERDICT:` line,
+  the gates line, and names blockers with the word BLOCKER),
   `kit/templates/steering/autonomy.md`, `docs/reference.md`, `CHANGELOG.md`, tests/merge_bar_test.py (the two doc cases).
 - Every "until the kit ships it" and "the merge-at-bar script" becomes the script's command or "the merge bar". next-task.md
   step 8 and parallel.md Landing say: exit 3 means merged, never retry, clear the findings and run `merge_bar.py --audit` to
@@ -322,7 +347,7 @@ base, green after. New files are named without backticks until they exist.
 - By hand, with the maintainer's OK for the sandbox writes: clone specter at the story head into a fresh folder under
   `$HOME`, install the kit into a clone of the factory sandbox repo (merge commits allowed, checked 2026-12-07), open a task
   PR into an integration branch there and a second PR stacked on it, show one refusal (a body with a placeholder), fill,
-  merge the first through the bar, show the stacked PR retargeted to the integration branch, and paste the transcript as
+  merge the first through the bar, show the bar retargeting the stacked PR to the integration branch before the delete, and paste the transcript as
   the story PR's Evidence.
 - After the story merges (task 7): retire the out-of-repo merge script and filler, point #76 step 5 at the kit command, and
   comment on #389 (the render extras), #330 (the Retro notes rule) and #339 (the plan's merged list). The three-landing

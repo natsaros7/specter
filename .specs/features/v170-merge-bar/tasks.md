@@ -25,8 +25,8 @@ scripts (task 5). No existing script changes behaviour.
   cases in 33b, red first (#335, #405). Trust; deep adversarial review; the session merges into the story branch · after:
   1 — [REQ-V170-06] [REQ-V170-07] [REQ-V170-13]
 - [ ] 3 The merge bar: open non-draft PRs only, default branch refused, provenance and the check bound to one head, REST
-  merge on that sha, exit 3 after any merge that is not clean, branch cleanup after the worktree checks; cases in 33b, red
-  first (#335). Trust; deep adversarial review; the session merges into the story branch · after: 2 — [REQ-V170-08]
+  merge on that sha, exit 3 after any merge that is not clean, stacked PRs retargeted, branch cleanup after the worktree
+  and contains checks; cases in 33b, red first (#335). Trust; deep adversarial review; the session merges into the story branch · after: 2 — [REQ-V170-08]
   [REQ-V170-09] [REQ-V170-13]
 - [ ] 4 The landing audit, alone and after each merge (exit 3); cases in 33b, red first; merged through the kit's bar
   (#335). Trust; deep adversarial review; the kit's bar merges it into the story branch · after: 3 — [REQ-V170-10]
