@@ -174,4 +174,6 @@ _q=$PATH; PATH="$G/gitshim:$PATH"; pv 3; PATH=$_q; [ "$rc" = 2 ] || fail "33: em
 for bad in 0 x "1 2"; do pv "$bad"; [ "$rc" = 2 ] || fail "33: PR '$bad' wants exit 2 (rc=$rc): $out"; done
 PATH=$_p; unset GH_DIR GH_LOG
 
+fi; if sect 33b "pr_body.py: the PR-body check, filler and merge bar (tests/merge_bar_test.py, one line per case)"; then
+python3 "$KIT/tests/merge_bar_test.py" || fail "33b: a merge bar case failed (FAIL lines above)"
 fi
