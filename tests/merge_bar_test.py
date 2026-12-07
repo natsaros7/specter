@@ -119,7 +119,8 @@ expect("missing Not in this PR", body(bs("**Not in this PR:** the filler.\n", ""
 expect("For users counts as For you", body(bs("- **For you:**", "### For users:")))
 expect("empty In one line (label, then the next label)", body(bs(" the check reads a PR body before the merge.", ""))
        , ["part: In one line is empty"])
-expect("empty For you (n/a)", body(bs(" one command tells you what the body still lacks.", " n/a")), ["part: For you is empty"])
+expect("empty For you (n/a, then a heading; a table right after a label is its text)",
+       body(bs(" one command tells you what the body still lacks.", " n/a\n\n### The change")), ["part: For you is empty"])
 expect("empty table (header only)", body(bs("| PR body | read by eye | checked by a script |\n", "")), ["part: before and after table is empty"])
 expect("empty See it in action (…), Evidence elsewhere",
        body(bs("**See it in action:**\n\n![the check run](https://example.com/run.png)\n", "**See it in action:** …\n\n## Evidence\n- the log\n")),
