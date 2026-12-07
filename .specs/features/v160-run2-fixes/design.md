@@ -17,7 +17,7 @@ deep for tasks 2, 5 and 7 (trust tier, no new trust behaviour); standard for tas
 |---|---|
 | `orchestrator/build.py#build`, `orchestrator/passlist.py`, `orchestrator/escalation.py`, the three writer prompts | A `## Decision needed` section halts as `decision`; agent sections are masked line by line ([REQ-V160-01] [REQ-V160-02]) |
 | `tests/live/box/permissions.sh`, `tests/live/box/README.md`, `orchestrator/README.md` step 5 | The probe that reproduces run 2's `.sh` refusals, recorded on #307 ([REQ-V160-03]) |
-| `orchestrator/prompts/builder.md`, `planner-fix.md`, `inspector.md` | The Bash fallback on a refusal; file modes kept and checked ([REQ-V160-04]) |
+| `orchestrator/prompts/builder.md`, `planner-fix.md`, `inspector.md` | A refused edit halts as `decision` (task 10 replaced task 3's Bash fallback); file modes kept and checked ([REQ-V160-04]) |
 | `orchestrator/dispatch.py` `SHELL_BOX`, `orchestrator/prompts/inspector.md` | How to run a git-using gate in the box; whose gates decide ([REQ-V160-05]) |
 | `orchestrator/escalation.py`, `orchestrator/assemble.py#pr` | Roster names and a bulleted rung in the brief; every round's model in the Review block ([REQ-V160-06]) |
 | `.specs/features/v090-orchestrator/`, `v110-quality/` | `Foreman` replaced ([REQ-V160-07]) |
@@ -114,6 +114,21 @@ spec conflict (target 0).
 | Wait for task 2 | No prompt change | Task 2's exits (ii) and (iii) leave the refusal in place | — | Run 3 would lose tests the same way |
 
 **Fit:** run 2 lost task 2's and task 4's tests to refusals · verdict: must.
+
+### Task 10: a refused edit halts as `decision`, never worked around (#402)
+
+- **Why.** The final story review and a check of the account's managed settings showed run 2's `.sh` refusals come
+  from a managed `ask` rule on `Edit(**/*.sh)` (also other script and lock files); a headless run turns an ask into a
+  refusal. Task 3's Bash fallback would work around that control. The maintainer decided 2026-12-07 to honor it.
+- **Touches:** `orchestrator/prompts/builder.md`, `orchestrator/prompts/planner-fix.md`, `orchestrator/tests/sections/line.sh`
+  (o4), `orchestrator/README.md` (step 5), `CHANGELOG.md`.
+- Both writer prompts: "If `Edit` or `Write` is refused, do not work around a refused edit with Bash or any other tool:
+  the refusal can be the account's managed rule, which only a human may approve. Change nothing more on that file,
+  write a `## Decision needed` section naming the file and the refusal, and stop." Task 1's halt then stops the run as
+  `decision`. The mode rule stays as its own bullet.
+- Test first: o4 holds "do not work around a refused edit" and "Keep every file's mode" in both prompts, and fails if
+  "never stop on a refusal" is still there.
+- Only one sensible way: the control is the account's; a task that edits a shell script now needs a human, as intended.
 
 ### Task 4: running git-using gates in the box (#396)
 
