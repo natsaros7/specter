@@ -6,16 +6,17 @@ Usage: python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo OWN
        python3 .specs/kit/scripts/pr_body.py fill --pr N --repo OWNER/NAME --gates FILE --review FILE
        check: FILE, else stdin; --pr reads the body and the head with one REST read (gh api repos/OWNER/NAME/pulls/N).
 
-fill reads the body and the head with that one REST read, then refuses (exit 1, nothing written) when: the review file's
-`- reviewed at:` (read with ready.check_review; a `### Review` heading is assumed when the file has none) is not exactly
-one line at the head; it does not hold exactly one `- gates at <sha>: rc <n> (run by <who>)` line with the sha at the
-head; the gate file has no `### Gates` block (the last one, through its `- verdict:` line) or its `- commit:` is not a 7
-to 40 hex prefix of the head (`+dirty` is not); either file holds a fill marker line or ends inside an open fence or HTML
-comment; or the body's markers are not absent or one ordered pair, or its base holds a `### Gates` line or a Review
-heading. Otherwise the region becomes: the opening marker, the gate block, a blank line, the review file (a `### Review`
-heading added when it has none), the closing marker. It replaces the old region in place, or is appended after a blank
-line; the base is kept as written (line ends read as \\n). The body is written with REST (gh api -X PATCH ... --input -)
-and the body GitHub returns must be the one sent. Exit 0 written, 1 refused, 2 bad input, a gh failure or a mismatch.
+fill reads the body and the head with that one REST read, then refuses (exit 1, nothing written) when the review file
+(read as the check reads a body) has no single `- reviewed at:` line at the head, no single `- gates at <sha>: rc <n>
+(run by <who>)` line with the sha at the head, visible text above its `### Review` line, or a `### Gates` line or a second
+Review heading; when the gate file has no `### Gates` block (the last one, through its `- verdict:` line) or its
+`- commit:` is not a 7 to 40 hex prefix of the head (`+dirty` is not); when either file or the body ends inside an open
+fence or HTML comment, or either file holds a fill marker line; or when the body's markers are not absent or one ordered
+pair, or its base holds a `### Gates` line or a Review heading. Otherwise the region becomes: the opening marker, the gate
+block, a blank line, the review file (a `### Review` heading added when it has none), the closing marker. It replaces the
+old region in place, or is appended after a blank line; the base is kept as written, with line ends read as LF. The body
+is written with REST (gh api -X PATCH ... --input -) and the body GitHub returns must be the one sent.
+Exit 0 written, 1 refused, 2 bad input, a gh failure, a mismatch, or a reply that cannot be read (written, not verified).
 
 Scopes. One `<!-- pr_body:fill -->` / `<!-- /pr_body:fill -->` pair, each a whole line outside fences, splits the body into
 the base (the author's text) and the region (the Gates block and the review). With no marker the whole body is both. Any
@@ -71,6 +72,7 @@ VERDICT = re.compile(r"\W*VERDICT\W*:\W*(CLEAN|BLOCKED)\b", re.I)
 ANY_VERDICT = re.compile(r"\W*VERDICT\b[\W_]*(?::|(?:CLEAN|BLOCKED)\b)", re.I)  # a colon (any value), or CLEAN or BLOCKED
 GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
+REVIEW_HEADING = re.compile(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", re.I)  # with markup or (round N)
 SETEXT = re.compile(r" {0,3}(=+|-+)\s*")
 
 
@@ -121,7 +123,7 @@ def split(rows):
 
 def stray(rows):
     """Why rows (a base) hold a `### Gates` line or a Review heading, or ""."""
-    at = [n for n, l in rows if l.strip() == "### Gates" or re.match(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", l, re.I)]
+    at = [n for n, l in rows if l.strip() == "### Gates" or REVIEW_HEADING.match(l)]
     return "a ### Gates or Review heading at line %d is outside the region" % at[0] if at else ""
 
 
@@ -315,16 +317,23 @@ def fill_body(body, head, gate_text, review_text):
         why.append("the gate file has no ### Gates block through a - verdict: line")
     elif len(commits) != 1 or not at_head(commits[0], head):
         why.append("the gate block's - commit: %s is not the head %s" % (", ".join(commits) or "(none)", head[:12]))
-    has = any(l.strip() == "### Review" for _, l in lines(review_text))
-    r = ready.check_review(ready.visible(review_text if has else "### Review\n" + review_text), None)
-    bad = [p for p in r["problems"] if "reviewed at" in p or "Review block" in p]
-    if bad or not at_head(r["reviewed_at"], head):
-        why.append("the review's - reviewed at: %s is not the head %s%s" % (r["reviewed_at"], head[:12], "".join("; " + p for p in bad)))
-    gl = gates_lines(lines(review_text))
+    rl = lines(review_text)  # read as the check reads the body it lands in
+    at = [i for i, (_, l) in enumerate(rl) if l.strip() == "### Review"]
+    has = bool(at)
+    if at and any(l.strip() for _, l in rl[:at[0]]):  # the check's Review scope starts at ### Review: nothing above it is read
+        why.append("the review file has text before its ### Review line")
+    if len([l for _, l in rl if l.strip() == "### Gates" or REVIEW_HEADING.match(l)]) + (0 if has else 1) > 1:
+        why.append("the review file holds a ### Gates or a second Review heading")
+    rev = [m.group(1) for _, l in rl for m in [re.match(r"- reviewed at: *(\S*)", l)] if m]
+    if len(rev) != 1 or not at_head(rev[0], head):
+        why.append("the review needs exactly one - reviewed at: line at the head %s, found %s" % (head[:12], ", ".join(rev) or "none"))
+    gl = gates_lines(rl)
     m = len(gl) == 1 and GATES_LINE.fullmatch(gl[0][1])
     if not m or not at_head(m.group(1), head):
         why.append("the review needs exactly one `- gates at <sha>: rc <n> (run by <who>)` line at the head %s, found %d"
                    % (head[:12], len(gl)))
+    if not any(l == PROBE for _, l in lines(body + "\n" + PROBE)):  # it would hide the region and stack one per refill
+        why.append("the body ends inside an open fence or HTML comment")
     rows = lines(body)
     err = split(rows)[2] if any(l in MARKS.values() for _, l in rows) else stray(rows)
     if err:
@@ -338,6 +347,10 @@ def fill_body(body, head, gate_text, review_text):
     return "\n".join(new), []
 
 
+class Unverified(Exception):
+    """The PATCH succeeded but its reply cannot be read: the body is written, not verified."""
+
+
 def write(repo, pr, body):
     """PATCH the body over REST (JSON on stdin: no argv size limit); the body GitHub stored."""
     try:
@@ -347,7 +360,10 @@ def write(repo, pr, body):
         raise provenance.Fail("gh failed: %s" % e)
     if r.returncode:
         raise provenance.Fail("gh api -X PATCH exited %d: %s" % (r.returncode, r.stderr.strip()[-300:]))
-    return json.loads(r.stdout)["body"]
+    try:
+        return json.loads(r.stdout)["body"]
+    except (ValueError, KeyError, TypeError) as e:
+        raise Unverified("written, reply unreadable (%s)" % e)
 
 
 def fill(a):
@@ -360,6 +376,9 @@ def fill(a):
             print("\n".join("pr_body: fill refused: " + w for w in why))
             return 1
         stored = write(a.repo, a.pr, new)
+    except Unverified as e:
+        print("pr_body: fill: %s; read the PR before a refill" % e, file=sys.stderr)
+        return 2
     except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
         print("pr_body: fill failed: %s" % e, file=sys.stderr)
         return 2
