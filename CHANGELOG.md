@@ -7,6 +7,19 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
 
+### Added, the merge bar in the kit (v170, #335, #400, #416)
+- `kit/scripts/pr_body.py`: `check` reads a PR body for the five summary-first parts, placeholders, evidence and a clean
+  Review at the head (one `VERDICT: CLEAN` line, no named blocker, the reviewer's `- gates at <sha>: rc 0 (run by <who>)`
+  line); `fill` writes the Gates block and the review file between two fill marker lines, refusing a review not at the head.
+- `kit/scripts/merge_bar.py`: merges a task PR into its integration branch only when `provenance.py` passes and the body
+  check is clean, on the head sha with REST; refuses drafts and PRs into the default branch; retargets stacked PRs and
+  deletes the merged branch where that is safe; then audits the landing (`--audit` alone: board, worktrees at merged
+  heads, `__pycache__` in the kit folder, gone local branches). Exit 3 means merged with something to clear: never retry.
+  `--specs` defaults to `.specs` under the working directory's repo root (#421).
+- The playbooks, cards and review loop name both scripts where they said "until the kit ships it"; the final-pr template
+  holds the five parts, an Evidence section and the fill markers; the Review example carries the `VERDICT:` and gates
+  lines (#379, #421).
+
 ### Changed, R3 run 2 fixes (v160, #329, #402)
 - A writer that finds the spec and the shipped code disagreeing writes a `## Decision needed` section and changes nothing;
   the run halts as `decision` with fixed reason text and the brief quotes the section (#395). Flagged lines in a quoted

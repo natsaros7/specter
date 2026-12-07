@@ -21,8 +21,8 @@ Organizer.
 - Review depth per task: the tier `tiers.py` gives, standard by default and deep and adversarial on the trust layer.
 - Disputed verdicts: a builder or the Planner disputes a blocker, and you settle it.
 - Whether a task PR meets **the bar**: gates green at the head, a clean review at the head, an Evidence block, and
-  provenance. A script does the merge, never you and never an agent; until the kit ships it, see
-  [decision rights](README.md#decision-rights) note 4.
+  provenance. A script does the merge, never you and never an agent: the merge bar, `merge_bar.py`
+  ([decision rights](README.md#decision-rights) note 4).
 
 ## Decides alone
 
