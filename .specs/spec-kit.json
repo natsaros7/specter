@@ -29,7 +29,6 @@
       "kit/scripts/spec_lint.py": 7,
       "kit/scripts/spec_report.py": 4,
       "kit/scripts/tiers.py": 13,
-      "kit/scripts/track.py": 1,
       "orchestrator/assemble.py": 2,
       "orchestrator/board_model.py": 2,
       "orchestrator/board_queue.py": 4,
