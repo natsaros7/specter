@@ -284,7 +284,12 @@ expect("#382 merged with a gates line passes (its A. Provenance table and ### BL
 # --- task 3: a line whose value after `verdict:` is ready or not ready is gates.py's, never a verdict (#419) ---
 expect("a wrapped list line quoting `- verdict: ready (N passed)` is no verdict line",
        body(review=B + "- two cases pass: the quote and\n  `- verdict: ready (3 passed)` below the Review.\n"))
-expect("a `- verdict: not ready (2 passed)` line is no verdict line", body(review=B + "- verdict: not ready (2 passed)\n"))
+expect("gates.py's `- verdict: not ready (1 failed, 0 not run)` is no verdict line",
+       body(review=B + "- verdict: not ready (1 failed, 0 not run)\n"))
+expect("'VERDICT: not ready, BLOCKED' beside CLEAN is a second verdict line (not gates.py's form)",
+       body(review=B + "VERDICT: not ready, BLOCKED\n"), ["review: needs exactly one VERDICT"])
+expect("'verdict: ready-BLOCKED' beside CLEAN is a second verdict line", body(review=B + "- verdict: ready-BLOCKED\n"),
+       ["review: needs exactly one VERDICT"])
 expect("'Verdict: readying' is still a second verdict line", body(review=B + "Verdict: readying the fix\n"),
        ["review: needs exactly one VERDICT"])
 T1 = "95015dfc4bee810b2d5ef26f544afb11a6ef42f3"
@@ -537,7 +542,7 @@ a = sys.argv[1:]
 open(os.environ["GH_LOG"], "a").write(json.dumps(a) + "\\n")
 path = next((x for x in a if x.startswith("repos/")), "")
 kind = ("view" if a[:2] == ["pr", "view"] else "PUT" if "PUT" in a else "PATCH" if "PATCH" in a else "DELETE" if "DELETE" in a
-        else "list" if "/pulls?" in path else "pr" if path.endswith("/pulls/7") else "repo" if path.count("/") == 2 else "?")
+        else "heads" if "&head=" in path else "list" if "/pulls?" in path else "pr" if path.endswith("/pulls/7") else "repo" if path.count("/") == 2 else "?")
 spec = json.load(open(os.environ["GH_SPEC"]))
 seen = os.environ["GH_LOG"] + "." + kind
 n = int(open(seen).read()) if os.path.exists(seen) else 0
@@ -596,16 +601,17 @@ def bound(text, sha):
 GOOD = bound(body(), H)
 
 
-def pr(state="open", merged=False, draft=False, base="integ", sha=H, repo="o/r", text=GOOD):
+def pr(state="open", merged=False, draft=False, base="integ", sha=H, repo="o/r", text=GOOD, ref=HEAD_REF):
     return {"state": state, "merged": merged, "draft": draft, "body": text, "base": {"ref": base},
-            "head": {"ref": HEAD_REF, "sha": sha, "repo": {"full_name": repo} if repo else None}}
+            "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo} if repo else None}}
 
 
 def view(text=GOOD, sha=H):
     return [[0, {"body": text, "headRefOid": sha, "baseRefName": "integ", "baseRefOid": BSHA}, ""]]
 
 
-def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=None, args=("7", "--repo", "o/r")):
+def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=None, args=("7", "--repo", "o/r"), heads=None,
+            delete=None, kit=None, closed=False):
     """(rc, output, [gh argv], clone): one bar run in a fresh copy of the fixture clone, against the fake gh."""
     d = Path(tempfile.mkdtemp(dir=TMP.name))
     clone = d / "clone"
@@ -613,9 +619,10 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     if setup:
         setup(clone, d)
     merged = pr(state="closed", merged=True)
-    spec = {"pr": reads or [[0, pr(), ""], [0, merged, ""]], "repo": [[0, {"default_branch": "main"}, ""]], "view": view_ or view(),
+    spec = {"pr": reads or [[0, pr(), ""], [0, pr(), ""], [0, merged, ""]], "repo": [[0, {"default_branch": "main"}, ""]], "view": view_ or view(),
             "PUT": put or [[0, {"merged": True, "sha": "f" * 40}, ""]], "list": listed or [[0, [], ""]],
-            "PATCH": patch or [[0, {"number": 8}, ""]], "DELETE": [[0, "", ""]]}
+            "PATCH": patch or [[0, {"number": 8}, ""]], "DELETE": delete or [[0, "", ""]],
+            "heads": heads or [[0, [], ""]]}
     b = d / "bin"
     b.mkdir()
     (b / "gh").write_text(FAKE_BAR_GH % sys.executable)
@@ -625,9 +632,22 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     log.write_text("")
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PATH="%s:%s" % (b, os.environ["PATH"]), GH_LOG=str(log),
                GH_SPEC=str(d / "spec.json"), **GENV)
-    r = subprocess.run([sys.executable, "-I", str(BAR), *args, "--specs", str(clone / ".specs")], cwd=clone, capture_output=True,
-                       text=True, env=env, timeout=300)
-    return r.returncode, r.stdout + r.stderr, [json.loads(l) for l in log.read_text().splitlines()], clone
+    cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--specs", str(clone / ".specs")]
+    if closed:  # a caller that closes the pipe at once, as `| head -n 0` would
+        p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        p.stdout.close()
+        err = p.stderr.read()
+        rc, out = p.wait(timeout=300), err
+    else:
+        r = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, env=env, timeout=300)
+        rc, out = r.returncode, r.stdout + r.stderr
+    return rc, out, [json.loads(l) for l in log.read_text().splitlines()], clone
+
+
+def reads3(first=None, last=None):
+    """The three REST reads of a landing: the check's, the one before the PUT (the same PR) and the one after it."""
+    first = first or pr()
+    return [[0, first, ""], [0, first, ""], [0, last or dict(first, state="closed", merged=True), ""]]
 
 
 def writes(calls):
@@ -658,8 +678,8 @@ bar_refused("a merged PR, with its state", "merged", reads=[[0, pr(state="closed
 bar_refused("a closed PR, with its state", "closed", reads=[[0, pr(state="closed"), ""]])
 bar_refused("a draft", "draft", reads=[[0, pr(draft=True), ""]])
 bar_refused("a PR into the default branch", "default branch", reads=[[0, pr(base="main"), ""]])
-bar_refused("a provenance FAIL", "provenance", view_=view(bound(body(gates=GATES.replace("pass (G1", "fail (G1")), H)))
-bar_refused("a provenance exit 2 (gh failure)", "provenance", view_=[[1, "", "HTTP 502"]])
+bar_refused("a provenance FAIL", "provenance.py exited 1", view_=view(bound(body(gates=GATES.replace("pass (G1", "fail (G1")), H)))
+bar_refused("a provenance exit 2 (gh failure)", "provenance.py exited 2", view_=[[1, "", "HTTP 502"]])
 bar_refused("a check finding (no Not in this PR)", "Not in this PR", reads=[[0, pr(text=bound(body(bs("**Not in this PR:** the filler.\n",
             "")), H)), ""]], view_=view(bound(body(bs("**Not in this PR:** the filler.\n", "")), H)))
 bar_refused("a provenance head that differs from the REST head", "head", view_=view(bound(body(), H1), H1))
@@ -668,7 +688,7 @@ bar_refused("a provenance head that differs from the REST head", "head", view_=v
 def provenance_first():
     bad = bound(body(bs("**Not in this PR:** the filler.\n", "")), H)
     rc, out, calls, _ = run_bar(reads=[[0, pr(text=bad), ""]], view_=view(bound(body(gates=GATES.replace("pass (G1", "fail (G1")), H)))
-    if rc != 1 or writes(calls) or "provenance: FAIL" not in out or "pr_body:" in out:
+    if rc != 1 or writes(calls) or "provenance: FAIL" not in out or "provenance.py exited 1" not in out or "pr_body:" in out:
         return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
 
 
@@ -702,13 +722,13 @@ def put_failed_merged():
 
 
 def base_moved():
-    rc, out, calls, clone = run_bar(reads=[[0, pr(), ""], [0, pr(state="closed", merged=True, base="other"), ""]])
+    rc, out, calls, clone = run_bar(reads=reads3(last=pr(state="closed", merged=True, base="other")))
     if rc != 3 or writes(calls) != [put_of()] or "integ" not in out or "other" not in out or local(clone) != H:
         return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
 
 
 def reread_other_head():
-    rc, out, calls, clone = run_bar(reads=[[0, pr(), ""], [0, pr(state="closed", merged=True, sha=H1), ""]])
+    rc, out, calls, clone = run_bar(reads=reads3(last=pr(state="closed", merged=True, sha=H1)))
     if rc != 3 or writes(calls) != [put_of()] or local(clone) != H:
         return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
 
@@ -719,7 +739,8 @@ def stacked():
     lists = [a for a in calls if any("/pulls?" in x for x in a)]
     if rc != 0 or w != [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE]:
         return "rc %s, writes %s: %s" % (rc, w, out.strip()[-300:])
-    if lists != [["api", "repos/o/r/pulls?state=open&base=story%2Ft-1&per_page=100"]]:
+    if lists != [["api", "repos/o/r/pulls?state=open&head=o%3Astory%2Ft-1&per_page=100"],
+                 ["api", "repos/o/r/pulls?state=open&base=story%2Ft-1&per_page=100"]]:
         return "list call %s" % lists
 
 
@@ -729,13 +750,15 @@ def stacked_fails():
         return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
 
 
-def kept(name, why, setup=None, remote=False, **kw):
+def kept(name, why, setup=None, remote=False, nolist=False, **kw):
     """A cleanup case: the merge goes through (exit 0), the reason prints, the local branch stays; the remote branch is
     deleted only when remote=True."""
     def run():
         rc, out, calls, clone = run_bar(setup=setup, **kw)
         w = writes(calls)
         want = [put_of(), DELETE] if remote else [put_of()]
+        if nolist and any("/pulls?" in x for a in calls for x in a):
+            return "a list call before the keep: %s" % calls
         if rc != 0 or w != want or why not in out or local(clone) is None:
             return "rc %s, writes %s, local %s: %s" % (rc, w, local(clone), out.strip()[-300:])
     case("bar keeps the branch: " + name, run)
@@ -764,12 +787,87 @@ case("bar: a base retargeted during the merge exits 3 naming both, before cleanu
 case("bar: a re-read at another head exits 3 with no cleanup", reread_other_head)
 case("bar: a stacked open PR is retargeted (PATCH) before the DELETE", stacked)
 case("bar: a failed retarget keeps the branch and exits 3", stacked_fails)
-kept("a fork head", "fork", reads=[[0, pr(repo="fork/r"), ""], [0, pr(state="closed", merged=True, repo="fork/r"), ""]])
-kept("a head repo that is gone", "fork", reads=[[0, pr(repo=None), ""], [0, pr(state="closed", merged=True, repo=None), ""]])
+kept("a fork head", "fork", reads=reads3(pr(repo="fork/r")))
+kept("a head repo that is gone", "fork", reads=reads3(pr(repo=None)))
 kept("a worktree on the branch", "worktree", setup=wt_branch)
 kept("a detached worktree at the head", "worktree", setup=wt_detached)
 kept("a local tip ahead of the head (local only)", "not the merged head", setup=tip_ahead, remote=True)
 kept("a local branch cut from the head (local only)", "story/t-2", setup=cut_from, remote=True)
+
+# --- task 3 review (BLOCKED at fd8681c): blockers 1 and 2, advisories 2 to 5, 7 and 11 ---
+kept("a head that is the default branch (a back-merge), before any list call", "default branch", nolist=True,
+     reads=reads3(pr(ref="main")), listed=[[0, [{"number": 9}], ""]])
+kept("another open PR from the same head branch, named, with no retarget", "#9", heads=[[0, [{"number": 9}], ""]],
+     listed=[[0, [{"number": 8}], ""]])
+
+
+def changed_before_put(name, second, why):
+    def run():
+        rc, out, calls, clone = run_bar(reads=[[0, pr(), ""], [0, second, ""]])
+        if rc != 1 or writes(calls) or why not in out or local(clone) != H:
+            return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+    case("bar refuses, with no write, " + name, run)
+
+
+changed_before_put("a body edited between the check and the PUT", pr(text=GOOD + "\nedited\n"), "body")
+changed_before_put("a head that moved between the check and the PUT", pr(sha=H1), "sha")
+
+
+def broken_pipe():
+    rc, out, calls, clone = run_bar(closed=True)
+    if rc != 0 or writes(calls) != [put_of(), DELETE] or local(clone) is not None:
+        return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-300:])
+
+
+def already_deleted():
+    rc, out, calls, clone = run_bar(delete=[[1, "", "gh: Reference does not exist (HTTP 422)"]])
+    if rc != 0 or writes(calls) != [put_of(), DELETE] or "already deleted" not in out or local(clone) is not None:
+        return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-300:])
+
+
+def delete_fails():
+    rc, out, calls, clone = run_bar(delete=[[1, "", "gh: Not Found (HTTP 404)"]])
+    if rc != 3 or writes(calls) != [put_of(), DELETE] or local(clone) != H:
+        return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-300:])
+
+
+def other_405():
+    rc, out, calls, _ = run_bar(put=[[1, "", "gh: Pull Request is not mergeable (HTTP 405)"]], reads=[[0, pr(), ""]])
+    if rc != 1 or writes(calls) != [put_of()] or "allow merge commits" in out:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar: a closed stdout pipe does not stop the landing halfway (PUT, DELETE, local branch gone, exit 0)", broken_pipe)
+case("bar: a DELETE of a branch GitHub already deleted (Reference does not exist) counts as cleaned up", already_deleted)
+case("bar: any other DELETE failure keeps the local branch and exits 3", delete_fails)
+case("bar: a 405 for another reason (not mergeable) prints no merge-commit hint", other_405)
+
+PROV_MAIN = 'if __name__ == "__main__":\n    sys.exit(main())\n'
+
+
+def fake_kit(main_src):
+    """A copy of kit/scripts whose provenance.py, run as a script, runs main_src instead (its module code is the real one)."""
+    d = Path(tempfile.mkdtemp(dir=TMP.name)) / "scripts"
+    shutil.copytree(str(SCRIPT.parent), str(d), ignore=shutil.ignore_patterns("__pycache__"))
+    src = (d / "provenance.py").read_text()
+    assert src.count(PROV_MAIN) == 1
+    (d / "provenance.py").write_text(src.replace(PROV_MAIN, 'if __name__ == "__main__":\n' + main_src))
+    return d
+
+
+def fake_provenance(name, main_src, why):
+    def run():
+        rc, out, calls, clone = run_bar(kit=fake_kit(main_src))
+        if rc != 1 or writes(calls) or why not in out or local(clone) != H:
+            return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+    case("bar refuses " + name, run)
+
+
+PASS = 'print("provenance: PASS #7: merge it with: gh pr merge 7 --match-head-commit %s")\n' % H
+fake_provenance("a provenance that prints its PASS sha but exits 1 (the exit code decides)", "    " + PASS + "    sys.exit(1)\n",
+                "provenance.py exited 1")
+fake_provenance("a provenance output naming the head sha twice (one sha only)", "    " + PASS + "    " + PASS + "    sys.exit(0)\n",
+                "is not the REST head")
 
 
 def bar_bad(name, args, reads=None):
