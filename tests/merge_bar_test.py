@@ -624,7 +624,7 @@ CFG.write_text(json.dumps({"queue": {"owner": "o", "project": 1}}))
 
 
 def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=None, args=("7", "--repo", "o/r"), heads=None,
-            delete=None, kit=None, closed=False, more=None):
+            delete=None, kit=None, closed=False, more=None, specs=True):
     """(rc, output, [gh argv], clone): one bar run in a fresh copy of the fixture clone, against the fake gh."""
     d = Path(tempfile.mkdtemp(dir=TMP.name))
     clone = d / "clone"
@@ -648,7 +648,8 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     log.write_text("")
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PATH="%s:%s" % (b, os.environ["PATH"]), GH_LOG=str(log),
                GH_SPEC=str(d / "spec.json"), **GENV)
-    cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--specs", str(clone / ".specs"), "--config", str(CFG)]
+    cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--config", str(CFG)]
+    cmd += ["--specs", str(clone / ".specs")] if specs else []  # specs=False: the bar's own default
     if closed:  # a caller that closes the pipe at once, as `| head -n 0` would
         p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
         p.stdout.close()
@@ -1058,6 +1059,72 @@ landing("a 404 on the protected read still retargets the stacked PR before the D
         listed=[[0, [{"number": 8}], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
 landing("a 502 on the protected read keeps the branch and exits 3", None, [put_of()], rc_want=3,
         more={"branch": [[1, "", "gh: Bad Gateway (HTTP 502)"]]})
+
+# --- task 5: the #421 fixes and the two doc cases (REQ-V170-11) ---
+def no_specs():
+    """The bar run from kit/scripts (the kit's source layout) with no --specs reads .specs under the cwd's repo root."""
+    rc, out, calls, clone = run_bar(specs=False)
+    if rc != 0 or writes(calls) != [put_of(), DELETE]:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar: no --specs, run from the kit's source layout, defaults to .specs under the working directory's repo root", no_specs)
+
+
+def gone_base_pulled(clone, d):
+    """The landed branch merged into integ by a merge commit; the local integ pulled past it, so integ contains it and
+    its only origin/ holder is its own upstream. A base takes it via a merge's second parent: it keeps nothing."""
+    gone(clone, d)
+    git_(clone, "update-ref", "-d", "refs/remotes/origin/landed")
+    m = git_(clone, "commit-tree", H + "^{tree}", "-p", BSHA, "-p", H, "-m", "Merge story/t-1")
+    git_(clone, "update-ref", "refs/remotes/origin/integ", m)
+    git_(clone, "reset", "-q", "--hard", m)
+
+
+def gone_stacked_renamed(clone, d):
+    """The stacked branch pushed under another name: its upstream origin/t2-remote holds it, which is still its own push."""
+    gone_stacked(clone, d)
+    git_(clone, "update-ref", "refs/remotes/origin/t2-remote", "story/t-2")
+    git_(clone, "branch", "-q", "-u", "origin/t2-remote", "story/t-2")
+
+
+audited("a gone branch that a pulled base holds through a merge's second parent is a finding", 1, ["old"], setup=gone_base_pulled)
+audited("a gone branch whose stacked branch pushed under another upstream name is no finding", 0, setup=gone_stacked_renamed)
+
+
+def fenced(path, start):
+    """The lines of the first fenced block in a kit doc after the line that starts with `start`."""
+    rows = (ROOT / path).read_text().split("\n")
+    i = next(n for n, l in enumerate(rows) if l.startswith(start))
+    a = next(n for n in range(i, len(rows)) if rows[n].startswith("```"))
+    b = next(n for n in range(a + 1, len(rows)) if rows[n].startswith("```"))
+    return rows[a + 1:b]
+
+
+def final_pr_template():
+    """final-pr.md's template, every <placeholder> replaced by fixed text: the part, placeholder and evidence rules pass
+    (its Review region holds placeholders, so only review findings may remain)."""
+    text = re.sub(r"<[^<>\n]+>", "fixed text", "\n".join(fenced("kit/playbooks/final-pr.md", "## Template")))
+    got = [f for f in pr_body.check(text) if not f.startswith("review:")]
+    if got or "## 1. " not in text:
+        return "findings %s" % got
+
+
+def review_example():
+    """review-loop.md's Review example, shas bound to the head and other placeholders fixed, under a Gates block at the
+    head: the Review rules pass."""
+    ex = "\n".join(fenced("kit/docs/review-loop.md", "Verdict table"))
+    ex = re.sub(r"<n>", "0", re.sub(r"<[^<>\n]*sha>", HEAD[:14], ex))
+    ex = re.sub(r"<[^<>\n]+>", "fixed text", ex)
+    if not ex.startswith("### Review"):
+        return "the example does not start with ### Review: %r" % ex[:40]
+    got = pr_body.check(BASE + "\n" + OPEN + "\n" + GATES + "\n" + ex + "\n" + CLOSE + "\n", HEAD)
+    if got:
+        return "findings %s" % got
+
+
+case("doc: final-pr.md's template, filled with fixed text, passes the part, placeholder and evidence rules", final_pr_template)
+case("doc: review-loop.md's Review example, bound to the head, passes the Review rules", review_example)
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()
