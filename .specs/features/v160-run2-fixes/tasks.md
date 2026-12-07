@@ -1,8 +1,8 @@
 # v160 R3 run 2 fixes — Tasks
 
 Deploy impact: specter-run mostly. Writers can stop with `## Decision needed`, which halts as `decision`, and briefs
-mask flagged lines instead of withholding a whole section (task 1); the writer prompts gain a Bash fallback, a mode rule
-and box git advice, the inspector prompt a mode blocker (tasks 3, 4); the brief's rung line becomes a list item and the
+mask flagged lines instead of withholding a whole section (task 1); the writer prompts gain a mode rule and box git advice, and
+honor a refused edit as a decision (tasks 3, 10), the inspector prompt a mode blocker (tasks 3, 4); the brief's rung line becomes a list item and the
 PR's implementer line names every round's model (task 5). Installed into projects on upgrade: `kit/roles/builder.md`
 and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-flagged summary (task 8).
 
@@ -39,4 +39,7 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - [x] 8 Make v100 3's spec, `gates.py#evidence` and G6 o11 agree on the side D2 keeps; waits for D2; test first in
   G6 o11 and G3 under (a), G2 and G4 under (b) (#395). Trust; deep adversarial review; the session merges into the
   story branch — [REQ-V160-09] [REQ-V160-10]
-- [x] 9 The final story PR to `main`, summary first; the maintainer merges it (#329) · after: 1, 2, 3, 4, 5, 6, 7, 8 — [REQ-V160-10]
+- [x] 10 Replace task 3's Bash fallback: a refused `Edit`/`Write` becomes a `## Decision needed` section and the run
+  halts as `decision` (the account's managed `ask` rule on `.sh` edits; maintainer 2026-12-07, #402); test first in G6
+  o4. Trust; deep adversarial review; the session merges into the story branch · after: 3 — [REQ-V160-04] [REQ-V160-10]
+- [x] 9 The final story PR to `main`, summary first; the maintainer merges it (#329) · after: 1, 2, 3, 4, 5, 6, 7, 8, 10 — [REQ-V160-10]

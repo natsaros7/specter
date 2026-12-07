@@ -11,10 +11,10 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
 - A writer that finds the spec and the shipped code disagreeing writes a `## Decision needed` section and changes nothing;
   the run halts as `decision` with fixed reason text and the brief quotes the section (#395). Flagged lines in a quoted
   section are masked one by one, scanned after cleaning, instead of withholding the whole section (#399).
-- When the CLI refuses an `Edit`, the Builder and Planner make the same change with Bash in place (in a box, on paths the
-  task asks for and the rules allow) and keep file modes; the Inspector blocks an unasked mode change. The writer report
-  no longer asks for open questions. `tests/live/box/permissions.sh` replays run 2's refusal: under `acceptEdits` the CLI
-  refuses every `.sh` edit (exit ii, #307).
+- A refused `Edit` or `Write` is never worked around: the writer names the file in a `## Decision needed` section and
+  the run halts as `decision`, because the refusal can be the account's managed `ask` rule (run 2's `.sh` refusals were;
+  `tests/live/box/permissions.sh` replays them, #307). Writers keep file modes; the Inspector blocks an unasked mode
+  change. The writer report no longer asks for open questions.
 - The box shell text says how to run a git-using gate on a copy without `.git`, and the Inspector is told the
   orchestrator's gates at the head decide (#396).
 - Briefs use the roster's names and list `- rung: <rung>` (was `Rung:`); a PR's implementer line names every round's

@@ -1,13 +1,13 @@
 # v160 R3 run 2 fixes — Design
 
-Trust-layer work. Tasks 1 to 5 change `orchestrator/*` (prompts included), task 7 adds a file under `tests/*` and task 8
+Trust-layer work. Tasks 1 to 5 and 10 change `orchestrator/*` (prompts included), task 7 adds a file under `tests/*` and task 8
 touches `kit/scripts/*` or a v100 spec: all guarded (`orchestrator/workspace.py` `GUARD_EXTRA`, `tiers.py` `GUARDED`) or
 trust tier (`.specs/steering/autonomy.md`). **The factory cannot deliver any of them.** The session's own builder
 delivers each one by hand on `story/run2-fixes/task-<n>`, as a PR into `story/run2-fixes/integration`.
 
 Merge split (#343, decision A): the session merges each task PR into the story branch at the bar (gates at head, a
 clean deep review at head, `merge-at-bar.sh`); the maintainer merges the story PR to `main`, where `Human: required`
-is evaluated. Review depth: deep and adversarial for tasks 1, 3 and 4 (what crosses the trust boundary: the stop
+is evaluated. Review depth: deep and adversarial for tasks 1, 3, 4 and 10 (what crosses the trust boundary: the stop
 channel, what reaches the brief, the writer's tool use, the box's instructions) and task 8 (a kit script or a REQ);
 deep for tasks 2, 5 and 7 (trust tier, no new trust behaviour); standard for task 6 (spec prose only).
 
@@ -17,7 +17,7 @@ deep for tasks 2, 5 and 7 (trust tier, no new trust behaviour); standard for tas
 |---|---|
 | `orchestrator/build.py#build`, `orchestrator/passlist.py`, `orchestrator/escalation.py`, the three writer prompts | A `## Decision needed` section halts as `decision`; agent sections are masked line by line ([REQ-V160-01] [REQ-V160-02]) |
 | `tests/live/box/permissions.sh`, `tests/live/box/README.md`, `orchestrator/README.md` step 5 | The probe that reproduces run 2's `.sh` refusals, recorded on #307 ([REQ-V160-03]) |
-| `orchestrator/prompts/builder.md`, `planner-fix.md`, `inspector.md` | The Bash fallback on a refusal; file modes kept and checked ([REQ-V160-04]) |
+| `orchestrator/prompts/builder.md`, `planner-fix.md`, `inspector.md` | A refused edit halts as `decision` (task 10); file modes kept and checked ([REQ-V160-04]) |
 | `orchestrator/dispatch.py` `SHELL_BOX`, `orchestrator/prompts/inspector.md` | How to run a git-using gate in the box; whose gates decide ([REQ-V160-05]) |
 | `orchestrator/escalation.py`, `orchestrator/assemble.py#pr` | Roster names and a bulleted rung in the brief; every round's model in the Review block ([REQ-V160-06]) |
 | `.specs/features/v090-orchestrator/`, `v110-quality/` | `Foreman` replaced ([REQ-V160-07]) |
@@ -86,8 +86,9 @@ spec conflict (target 0).
   - (i) A case reproduces and a flag removes it (an `--allowedTools` path rule, a different cwd): that flag goes into
     `config.container.example.json` and step 5, and o6 checks the example holds it. #307 closes.
   - (ii) It reproduces in every variant, `Edit` allowed or not: a managed `ask` rule or a CLI check. Step 5 says so,
-    task 3's fallback is the workaround, and #307 closes with the account admin as the owner of any change.
-  - (iii) It does not reproduce: step 5 says so, task 3's fallback stays, #307 stays open with the output.
+    task 3's fallback is the workaround (superseded by task 10: a refused edit halts as `decision`), and #307 closes
+    with the account admin as the owner of any change.
+  - (iii) It does not reproduce: step 5 says so, task 3's fallback stays (superseded by task 10), #307 stays open.
 - No gate case: a live probe, run by hand like `tests/live/egress/probe.sh`. G1 checks its syntax.
 - Only one sensible way: the cause is outside the repo; a probe is the only way to see it.
 
@@ -114,6 +115,21 @@ spec conflict (target 0).
 | Wait for task 2 | No prompt change | Task 2's exits (ii) and (iii) leave the refusal in place | — | Run 3 would lose tests the same way |
 
 **Fit:** run 2 lost task 2's and task 4's tests to refusals · verdict: must.
+
+### Task 10: a refused edit halts as `decision`, never worked around (#402)
+
+- **Why.** The final story review and a check of the account's managed settings showed run 2's `.sh` refusals come
+  from a managed `ask` rule on `Edit(**/*.sh)` (also other script and lock files); a headless run turns an ask into a
+  refusal. Task 3's Bash fallback would work around that control. The maintainer decided 2026-12-07 to honor it.
+- **Touches:** `orchestrator/prompts/builder.md`, `orchestrator/prompts/planner-fix.md`, `orchestrator/tests/sections/line.sh`
+  (o4), `orchestrator/README.md` (step 5), `CHANGELOG.md`.
+- Both writer prompts: "If `Edit` or `Write` is refused, do not work around a refused edit with Bash or any other tool:
+  the refusal can be the account's managed rule, which only a human may approve. Change nothing more on that file,
+  write a `## Decision needed` section naming the file and the refusal, and stop." Task 1's halt then stops the run as
+  `decision`. The mode rule stays as its own bullet.
+- Test first: o4 holds "do not work around a refused edit" and "Keep every file's mode" in both prompts, and fails if
+  "never stop on a refusal" is still there.
+- Only one sensible way: the control is the account's; a task that edits a shell script now needs a human, as intended.
 
 ### Task 4: running git-using gates in the box (#396)
 
@@ -186,15 +202,16 @@ Per task above. For the feature:
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
 |---|---|---|---|---|
-| **One story, eight task PRs, delivered by hand** | Each PR small and reverted alone; one maintainer merge to `main` | Eight PRs into the story branch | One revert per task | — |
+| **One story, a PR per task, delivered by hand** | Each PR small and reverted alone; one maintainer merge to `main` | Nine PRs into the story branch | One revert per task | — |
 | Do nothing before run 3 | No work | v100 3 burns dispatches again; refusals cost tests again | — | Run 3 would repeat run 2 |
 | One PR for all | One review | Mixes prompt behaviour, a probe and prose; one revert undoes all | — | Not reviewable as one change |
 | Run them through the factory | Dogfood | Every code task touches a guarded path: each escalates by design | — | Impossible by the guard |
 
-**Fit:** R3 run 3 readiness · verdict: must (1, 3, 8), prio (2, 4, 7), nice (5, 6).
+**Fit:** R3 run 3 readiness · verdict: must (1, 3, 8, 10), prio (2, 4, 7), nice (5, 6).
 
 **Reversibility and future look:** two-way doors. Fitness functions for run 3's report: v100 3 delivered or stopped as
-`decision` within one dispatch; 0 refused `Edit` calls without a Bash follow-up; 0 builder gate runs red with
+`decision` within one dispatch; every refused `Edit`/`Write` ends as a `decision` halt, 0 Bash writes to a refused
+path; 0 builder gate runs red with
 `not a git repository`; every brief readable alone.
 
 ## Tests
@@ -205,6 +222,7 @@ Per task above. For the feature:
 - Task 4: G6 o6, container vs host prompt, the inspector line.
 - Task 5: G6 o5 (implementer line), o7, o9, o11 (rung bullet, no retired name).
 - Task 6: the `git grep`; G2, G4. Task 7: G4. Task 8: G6 o11 and G3, or G2 and G4.
+- Task 10: G6 o4 (the refused-edit rule and the mode rule in both writer prompts; no fallback phrase).
 - Every task: G1 to G4 and G6 (`sh tests/gates.sh --docker`, each rc captured).
 
 ## Rollout / rollback
@@ -215,7 +233,7 @@ Orchestrator changes stay in specter. `kit/roles/builder.md` and `build-manager.
 ## Spec and doc impact
 
 - `orchestrator/README.md`: the `escalation.md` paragraph (task 1), step 5 (task 2), the rung sentence (task 5), the
-  recipe pointer (task 7).
+  recipe pointer (task 7), step 5's cause and the `decision` halt (task 10).
 - `tests/live/box/README.md` (task 2); `tests/live/dogfood/README.md` (new, task 7).
 - `kit/roles/builder.md`, `kit/roles/build-manager.md` (task 1).
 - v100 spec under D2 (b) (task 8). `docs/evals/`: run 3's report checks the fitness functions above.
