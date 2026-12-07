@@ -228,6 +228,27 @@ expect("a closing marker with trailing spaces", body().replace(CLOSE, CLOSE + " 
 expect("a CRLF body", body().replace("\n", "\r\n"))
 expect("NUL-forged markers are text", body(BASE + "\n\0open\nthe TODO list\n\0close\n"), ["placeholder: line 16"])
 
+# --- review round 2 at a8d7d11 ---
+expect("B1: a line-start comment ends at a `-->` inside a code span", body(review=B + "<!-- `-->`" + LOCK + "-->\n"), ["names a blocker"])
+expect("B1: a `<!--` code span opens no comment on its line", body(bs("the filler.", "the filler refuses `<!--` TODO -->")),
+       ["placeholder: line 13"])
+expect("B2: a padded placeholder < one line about the change >", body(bs("the filler.", "< one line about the change >")),
+       ["placeholder: line 13"])
+expect("B2: old <- new -> next is prose", body(bs("the filler.", "the filler (old <- new -> next).")))
+# shortcut pinned: a mid-line comment that spans lines is read as text (pr_body.lines)
+expect("B3: a mid-line comment over two lines is read as text", body(bs("the filler.", "the filler. <!-- note\nTODO later -->")),
+       ["placeholder: line 14"])
+expect("prose 'Verdict not affected by ...' is no verdict line", body(review=B + "Verdict not affected by the advisory below.\n"))
+expect("'Verdict: not affected' is a second verdict line", body(review=B + "Verdict: not affected by the advisory below.\n"),
+       ["review: needs exactly one VERDICT"])
+expect("the Gates block's - verdict: ready below the Review (no markers) is no verdict line",
+       BASE + "\n### Review\n" + REVIEW + "\n" + GATES)
+expect("prose 'Gates at the head ran green' is no gates line", body(review=B + "Gates at the head ran green, see above.\n- Gates at the head: green\n"))
+expect("a quoted second gates line", body(review=B + "> - gates at abc1234: rc 1 (run by x)\n"), ["review: needs exactly one `- gates at"])
+expect("a base heading '## Review notes' is the author's", body(BASE + "\n## Review notes\nread a.py first\n"))
+expect("a base heading '### Review (round 2)' is a stray Review", body(BASE + "\n### Review (round 2)\nVERDICT: BLOCKED\n"),
+       ["part: fill markers unpaired"])
+
 # --- the four real bodies (REQ-V170-05), scrubbed ---
 real = {n: (FIX / (n + ".md")).read_text() for n in ("359-first", "359-merged", "382-first", "382-merged")}
 expect("#382 merged fails on the gates line alone", real["382-merged"], ["review: needs exactly one `- gates at"])
