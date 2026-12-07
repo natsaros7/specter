@@ -8,5 +8,5 @@ status: active
 | Stack | Markdown, POSIX sh, Python 3.8+ stdlib only. No dependencies, no network. |
 | Gate | `tests/selftest.sh`, then both `spec_lint.py --specs .specs` runs (see the [router](../README.md)). |
 | REQ prefix | Per feature, e.g. `REQ-V020-NN`. |
-| Branching | Trunk + tags: short `feat/`/`fix/` branches merged `--no-ff` into `main`. A story has an integration branch `story/<story>/integration` (the bot's will be `orch/<story>/integration`) and task branches `story/<story>/task-<n>`; task PRs merge into it at the bar via the merge-at-bar script, and the Maintainer merges the final story PR to `main` with a merge commit. A release closes a `CHANGELOG.md` section, bumps `VERSION`, and gets an annotated `vX.Y.Z` tag and a GitHub Release. |
+| Branching | Trunk + tags: short `feat/`/`fix/` branches merged `--no-ff` into `main`. A story has an integration branch `story/<story>/integration` (the bot's will be `orch/<story>/integration`) and task branches `story/<story>/task-<n>`; task PRs merge into it at the bar through the kit's merge bar, `kit/scripts/merge_bar.py`, and the Maintainer merges the final story PR to `main` with a merge commit. A release closes a `CHANGELOG.md` section, bumps `VERSION`, and gets an annotated `vX.Y.Z` tag and a GitHub Release. |
 | Cost | Free: no GitHub Actions, no paid APIs. |

@@ -45,9 +45,10 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
    delete the parent folder if it is now empty, then `git worktree prune`. Use `-f -f` only after checking nothing in it
    is worth keeping (`git status`, unpushed commits). Keep a worktree only while the Maintainer still needs it, such as a
    hard-stopped task's evidence, and say so on the board. The bar deletes the merged branch after its worktree checks
-   (and retargets any PR stacked on it first); it keeps a local branch that a stacked branch still needs for
-   `git rebase --onto`, and the audit lists it once nothing keeps it. Delete a branch by hand only after the same checks:
-   no worktree on it, no open PR on it, and no unpushed commits.
+   (and retargets any PR stacked on it first). It keeps the branch, remote and local, when someone pushed to it after
+   the merge, and it keeps a local branch that a stacked branch still needs for `git rebase --onto`; the audit lists
+   that one once nothing keeps it. Delete a branch by hand only after the same checks: no worktree on it, no open PR on
+   it, and no unpushed commits.
 
 ## Stopping
 
