@@ -1,6 +1,6 @@
 # v170 The merge bar in the kit — Requirements
 
-Status: Proposed 2026-12-07 (spec review round 3; no decision here is the maintainer's by rule)
+Status: In progress 2026-12-07 (spec review clean at cd2e7bc, round 3; no decision here is the maintainer's by rule)
 Tracker: #335 (merge bar, landing audit and resume check into the kit, widened by retro 4 pain 8 and the #405 lesson),
 #400 (PR-body check at the merge bar, retro 4 pain 2 and the board's inspection lens). Closes the template side, #379.
 Sprint 5 step 1 in retro 4's order (`docs/retro/ledger.md`, "Carried into sprint 5"). Story branch
