@@ -46,6 +46,12 @@ git -C "$S/atpar" add -A; git -C "$S/atpar" -c user.name=t -c user.email=t@t com
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/atpar"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-sonnet-5-5 (standard)" || fail "o5: a sonnet reviewer under a routine label must proceed (rc=$rc): $out
 $esc"
+# v160 task 3 (REQ-V160-04): a builder's chmod -x reaches the inspector as `new mode 100644` in the patch, next to the mode rule
+fx "$S/mode" 'test -f edited.txt'; printf 'echo hi\n' > "$S/mode/run.sh"; chmod +x "$S/mode/run.sh"
+git -C "$S/mode" add -A; git -C "$S/mode" -c user.name=t -c user.email=t@t commit -q -m exec
+cfg5 chmod.sh "/bin/sh $F/rv.sh mode"; task5 "$S/mode"
+[ "$rc" = 0 ] || fail "o5: a mode change must show in the patch, with the rule in the inspector prompt (rc=$rc): $out
+$esc"
 # one complete blocker, then a clean table: one fix round, and the builder got the blocker
 fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5 "$S/fix"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp builder)" = 2 ] && [ "$(disp inspector)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 builder and 3 reviewer runs (rc=$rc): $out

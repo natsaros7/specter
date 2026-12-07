@@ -38,7 +38,7 @@
       "orchestrator/escalate.py": 1,
       "orchestrator/escalation.py": 1,
       "orchestrator/fakes/propose.sh": 1,
-      "orchestrator/fakes/rv.sh": 2,
+      "orchestrator/fakes/rv.sh": 1,
       "orchestrator/fakes/stream.sh": 1,
       "orchestrator/gaterun.py": 1,
       "orchestrator/prepare.py": 1,

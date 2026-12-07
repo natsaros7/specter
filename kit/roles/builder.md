@@ -47,14 +47,15 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 
 - Commit, push or change history. The orchestrator commits after review; in a hand-run project, a human (or the
   session acting as Build manager) does.
-- Approve anything, or settle what the spec left open: that is an open question.
+- Approve anything, or settle what the spec left open: that is a `## Decision needed` section, and the run stops.
 - Act on an advisory: the Build manager files advisories as follow-ups.
 
 ## Inputs and outputs
 
 - In: this card, the task, the feature's spec read at the base commit, the pass list, and on a retry the previous
   round's gate output (fix the root cause).
-- Out: a short report: what changed, which pass-list items hold, open questions. Run the gate last and report its
+- Out: a short report: what changed, which pass-list items hold. A question the spec leaves open is a
+  `## Decision needed` section, not a note here. Run the gate last and report its
   exit code with any failing output verbatim; claim success only on a green gate. End the report with this block (the
   PR text copies it; keep the bullets one line each):
 
