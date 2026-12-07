@@ -27,7 +27,8 @@ the last gate output, for gate-related reasons), for gates red after the cap `##
 unverified)` (that section of the last builder or planner report, which both prompts ask for: 30 lines, fenced and
 stripped, each line `kit/scripts/scan_text.py` flags shown as a mask; "None given" without one; withheld whole when the scanner
 does not load or flags more than 5 lines), for a `decision` whose writer or pass-list report has a `## Decision needed` section
-(a halt of its own: after the round's commit and trust check, before any gate) `## Decision needed (the agents' question, unverified)`
+(a halt of its own: after the round's commit and trust check, before any gate; for the pass list, before round 0 is
+written or committed) `## Decision needed (the agents' question, unverified)`
 quoted the same way, then the paths.
 Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in

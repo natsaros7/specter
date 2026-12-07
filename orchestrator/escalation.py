@@ -151,7 +151,7 @@ def section(report, heading):
         if re.match(r"#{1,6}[ \t]", l):
             break
         body.append(l)
-    raw = "\n".join(body).strip("\n").splitlines()
+    raw = [clean(l) for l in "\n".join(body).strip("\n").splitlines()]  # scanned as delivered: clean() can rejoin a phrase
     from scan import load
     from review import MASK, MASK_MAX
     scan = load()
@@ -161,7 +161,7 @@ def section(report, heading):
     if len(bad) > MASK_MAX:
         return None
     raw = [MASK if i in bad else l for i, l in enumerate(raw, 1)]
-    cut = lambda l: clean(l, 400) + (" [cut]" if len(l) > 400 else "")
+    cut = lambda l: l[:400] + (" [cut]" if len(l) > 400 else "")
     return [cut(l) for l in raw[:PROPOSAL_LINES]] + (["[cut: the rest is in the report]"] if len(raw) > PROPOSAL_LINES else [])
 
 
@@ -170,7 +170,7 @@ def quoted(report, heading, title, intro, none):
     sec = section(report, heading)
     out = ["", f"## {title} (the agents' {intro}, unverified)", "",
            "From the last generator or planner report (outbox/ in the work dir); the agents wrote it, check it before you act on it.", ""]
-    return out + ([_fence("\n".join(sec))] if sec else [none] if sec == []
+    return out + ([_fence("\n".join(sec))] if sec else [none or "The section is empty."] if sec == []
                   else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report with plain file tools."])
 
 
