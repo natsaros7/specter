@@ -130,8 +130,8 @@ history assume); a 405 from GitHub prints that hint.
    ruleset (a required human review); step 1's refusal and this re-read only make the bar honest about it.
 6. Cleanup, each condition checked and reported: a head that is the default branch (a back-merge) and a fork head are
    never deleted, nor a branch another open PR uses as its head (`pulls?state=open&head=<owner>:<ref>`, read first),
-   nor a protected one (`GET repos/<repo>/branches/<ref>` before any retarget; a 404 there means GitHub already deleted
-   it, so nothing is retargeted and the `DELETE` decides); `git worktree list --porcelain` shows no
+   nor a protected one (`GET repos/<repo>/branches/<ref>` before any retarget; a 404 there is no keep: the
+   retargets still run, then the `DELETE` decides); `git worktree list --porcelain` shows no
    worktree on `refs/heads/<head ref>` and none detached at the merged head. Each open PR with `base=<head ref>` is
    retargeted first, `gh api -X PATCH repos/<repo>/pulls/<m> -f base=<merged PR's base>`; a failed retarget keeps the
    branch. Then `gh api -X DELETE repos/<repo>/git/refs/heads/<head ref>`. The local branch goes (`git branch -D -- <head
@@ -160,13 +160,16 @@ argument or a git or gh failure of the audit itself:
   without a board.
 - Each registered worktree on a branch: `gh api "repos/<repo>/pulls?state=closed&head=<owner>:<branch>"`; a merged PR whose
   head sha is the worktree's `HEAD` is a finding (a reused branch with new commits is not).
-- The kit folder the bar runs from, as a path from the repo root (`.specs/kit/` when installed, `kit/` in specter itself),
-  in each registered worktree, walked without following links: a `__pycache__` folder is a finding, since a `.pyc` there
+- The kit folder the bar runs from, as a path from a repo root read from the script's own path with no git call (G3
+  runs a copy without `.git`): `.specs/kit/` when the folder above `kit/` is `.specs`, else the kit folder's own name
+  (`kit/` in specter itself). In each registered worktree of the working directory's repo, walked without following links: a `__pycache__` folder is a finding, since a `.pyc` there
   trips the trust check (`kit/scripts/guards.py` and every kit script set `dont_write_bytecode`). Elsewhere `__pycache__` is
   normal in a Python project and no finding.
 - A local branch whose upstream is `[gone]` (`for-each-ref --format=%(upstream:track)`; the bar drops the remote-tracking
-  ref with its `DELETE`), checked out in no registered worktree, and contained in no other local branch that no `origin/`
-  ref contains (an unmerged stacked branch keeps it): a finding, "delete it". No REST call (spec review advisory 5).
+  ref with its `DELETE`), checked out in no registered worktree, whose tip some `origin/` ref holds (unpushed commits are
+  never flagged), and contained in no other local branch that is unmerged: one that no `origin/` ref holds besides its
+  own upstream and its same-named `origin/` ref (its own push is no merge, so a pushed stacked branch keeps it): a
+  finding, "delete it". No REST call (spec review advisory 5).
 
 ### Known gaps
 
@@ -179,6 +182,8 @@ argument or a git or gh failure of the audit itself:
   limit of a word rule. The inspector card names the vocabulary (task 5), and the fitness function counts misses.
 - The filler's write can lose an author's edit made between its read and its PATCH: GitHub's REST API has no
   conditional write for a PR body. The window is seconds.
+- The `protected` flag of `GET branches/<ref>` reports classic branch protection and may not reflect rulesets; task 6's
+  live proof checks a ruleset-only branch, and if it reads false, cleanup adds `GET repos/<repo>/rules/branches/<ref>`.
 - `shortcut:` a local branch pushed without an upstream never reads `[gone]`, so the audit misses it; upgrade if such
   leaks show up at a retro.
 - The worktree checks see only the clone the bar runs in; a builder in another clone is invisible (requirements.md, Out of

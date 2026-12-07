@@ -960,6 +960,7 @@ def ahead(clone, of=None, msg="ahead"):
 def gone(clone, d, ref="old", tip=None):
     """A local branch whose upstream is [gone] (its remote-tracking ref existed, then went), at `tip` (the head, which
     origin/story/t-1 holds, by default)."""
+    git_(clone, "update-ref", "refs/remotes/origin/landed", H)  # the base it merged into holds the head (and story/t-1)
     git_(clone, "update-ref", "refs/remotes/origin/" + ref, tip or H)
     git_(clone, "branch", "-q", "--track", ref, "origin/" + ref)
     git_(clone, "update-ref", "-d", "refs/remotes/origin/" + ref)

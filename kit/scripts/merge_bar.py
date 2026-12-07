@@ -21,7 +21,7 @@ Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR
 7. Cleanup. Kept, with the reason printed: a head that is the default branch (a back-merge); a head in another repo (a
    fork, or a deleted one); a branch that a registered worktree of this clone has checked out, or any branch while a
    worktree sits detached at the merged head; a branch another open PR uses as its head (a DELETE would close it); a
-   protected branch (one REST read; a 404 there means GitHub already deleted it, so nothing is retargeted). Otherwise
+   protected branch (one REST read; a 404 there is no keep, so the retargets still run). Otherwise
    each open PR based on the branch is retargeted to the merged PR's base first (REST PATCH; a failed retarget keeps
    the branch), then the remote branch is deleted (REST DELETE; one GitHub already deleted counts) with its
    remote-tracking ref, then the local one, only when its tip is the merged head and no other local branch unmerged
@@ -34,10 +34,12 @@ The landing audit (--audit alone, and after every merge), read-only. Findings:
   --skip-track prints "track: skipped" for a project without a board.
 - A registered worktree on a branch whose HEAD is the head sha of a merged PR from that branch (one REST read each;
   a reused branch with new commits is no finding).
-- A __pycache__ folder under the kit folder this script runs from (its path from its repo root: .specs/kit/ when
-  installed), in any registered worktree: a .pyc there trips the trust check. Elsewhere __pycache__ is no finding.
-- A local branch whose upstream is [gone], checked out in no worktree and contained in no other local branch that is
-  unmerged into origin/ (no origin/ ref contains that branch's tip): delete it. No REST call.
+- A __pycache__ folder under the kit folder this script runs from, as a path from a repo root read from the script's
+  own path (.specs/kit/ when installed, else kit/), in any registered worktree of the working directory's repo: a .pyc
+  there trips the trust check. Elsewhere __pycache__ is no finding.
+- A local branch whose upstream is [gone], checked out in no worktree, whose tip some origin/ ref holds (unpushed
+  commits are never flagged), and contained in no other local branch that is unmerged: one that no origin/ ref holds
+  besides its own upstream and its same-named origin/ ref (its own push is no merge). Delete it. No REST call.
 A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar makes no GraphQL write. A closed stdout
 (a caller piping into head) loses the output, never the rest of the landing.
 Exit 0 merged and cleaned; 1 refused, nothing merged; 2 a bad argument or a tool failure before the merge call;
@@ -56,6 +58,9 @@ from urllib.parse import quote
 
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 HERE = Path(__file__).resolve().parent
+# the kit folder as a path from a repo root, read from this script's own path with no git call (G3 runs a copy without
+# .git): .specs/kit when installed, else the folder's own name (kit/ in the kit's source); the cwd only picks the repo
+KIT = Path(".specs/kit") if HERE.parent.parent.name == ".specs" else Path(HERE.parent.name)
 sys.path.insert(0, str(HERE))
 import pr_body  # noqa: E402
 import provenance  # noqa: E402
@@ -144,7 +149,6 @@ def audit(repo, config, skip_track):
     found = [] if skip_track else track_findings(repo, config)
     if skip_track:
         say("track: skipped")
-    kit = HERE.parent.relative_to(Path(git("-C", str(HERE), "rev-parse", "--show-toplevel")[1]).resolve())
     wts = worktrees()
     for w in wts:
         if w["branch"]:
@@ -153,14 +157,27 @@ def audit(repo, config, skip_track):
                       for p in api_json("repos/%s/pulls?state=closed&head=%s&per_page=100" % (repo, who))
                       if p["merged_at"] and p["head"]["sha"] == w["head"]]
         found += ["%s: a __pycache__ in the kit folder (the trust check trips on a .pyc there)" % os.path.join(d, "__pycache__")
-                  for d, dirs, _ in os.walk(str(Path(w["path"]) / kit)) if "__pycache__" in dirs]
-    used = {w["branch"] for w in wts}
-    rows = git("for-each-ref", "--format=%(refname)%09%(upstream:track)", "refs/heads/")[1].splitlines()
-    for ref, track in ((l.split("\t") + [""])[:2] for l in rows):  # the output's last tab may be stripped
-        if track != "[gone]" or ref in used:
+                  for d, dirs, _ in os.walk(str(Path(w["path"]) / KIT)) if "__pycache__" in dirs]
+    return found + gone_branches({w["branch"] for w in wts})
+
+
+def origin_holders(ref):
+    return set(git("for-each-ref", "--contains", ref, "--format=%(refname)", "refs/remotes/origin/")[1].splitlines())
+
+
+def gone_branches(used):
+    """A local branch whose upstream is [gone], in no worktree, whose tip an origin/ ref holds (unpushed commits are never
+    flagged), and that no other local branch keeps: one that no origin/ ref holds besides its own push (its upstream and
+    its same-named origin/ ref), i.e. a stacked branch not yet merged into its base."""
+    rows = [(l.split("\t") + ["", ""])[:3] for l in
+            git("for-each-ref", "--format=%(refname)%09%(upstream:track)%09%(upstream)", "refs/heads/")[1].splitlines()]
+    up = {ref: upstream for ref, _, upstream in rows}
+    found = []
+    for ref, track, _ in rows:
+        if track != "[gone]" or ref in used or not origin_holders(ref):
             continue
         keep = [y for y in git("for-each-ref", "--contains", ref, "--format=%(refname)", "refs/heads/")[1].splitlines()
-                if y != ref and not git("for-each-ref", "--contains", y, "--count=1", "refs/remotes/origin/")[1]]
+                if y != ref and not origin_holders(y) - {up.get(y), "refs/remotes/origin/" + y[len("refs/heads/"):]}]
         if not keep:
             found.append("the local branch %s: its upstream is gone and nothing keeps it: delete it" % ref[len("refs/heads/"):])
     return found
@@ -247,7 +264,6 @@ def land(repo, pr, f, base_sha, default):
     return 3 if code or not ok else 0
 
 
-
 def cleanup(repo, f, base_sha, default):
     """False when a call failed; True when every step ran or a branch was kept on purpose (the reason printed)."""
     ref, head, base = f["ref"], f["sha"], f["base"]
@@ -267,16 +283,16 @@ def cleanup(repo, f, base_sha, default):
         say("kept %s: %s still use(s) it as the head" % (ref, ", ".join("#%d" % m for m in users)))
         return True
     try:
-        protected, there = api_json("repos/%s/branches/%s" % (repo, enc))["protected"] is True, True
+        protected = api_json("repos/%s/branches/%s" % (repo, enc))["protected"] is True
     except Fail as e:
         if "HTTP 404" not in str(e):
             raise
-        protected, there = False, False
-        say("%s is already gone on GitHub: nothing to retarget" % ref)
+        protected = False  # gone already, or a path the branches API reads otherwise: the retargets still run
+        say("the protected read of %s found no branch; retargeting anyway" % ref)
     if protected:
         say("kept %s: it is a protected branch" % ref)
         return True
-    for p in api_json(LIST % (repo, "base", enc)) if there else []:
+    for p in api_json(LIST % (repo, "base", enc)):
         m = int(p["number"])
         try:
             run(["gh", "api", "-X", "PATCH", "repos/%s/pulls/%d" % (repo, m), "-f", "base=" + base])
