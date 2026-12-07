@@ -26,7 +26,7 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - [x] 3 Tell writers to fall back to Bash in place on an `Edit` refusal and to keep file modes; make an unasked mode
   change an Inspector blocker; test first in G6 o4 and o5 (#307, #395). Trust; deep adversarial review; the session
   merges into the story branch · after: 1 — [REQ-V160-04] [REQ-V160-10]
-- [ ] 4 Say in `SHELL_BOX` how to run a git-using gate in the box, and in the inspector prompt that the orchestrator's
+- [x] 4 Say in `SHELL_BOX` how to run a git-using gate in the box, and in the inspector prompt that the orchestrator's
   gates decide; test first in G6 o6 (#396). Trust; deep adversarial review; the session merges into the story branch
   · after: 3 — [REQ-V160-05] [REQ-V160-10]
 - [x] 5 Roster names and a bulleted `- rung:` line in the brief; every round's model in the PR's implementer line;
