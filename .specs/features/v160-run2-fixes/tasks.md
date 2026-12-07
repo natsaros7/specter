@@ -39,4 +39,4 @@ and `build-manager.md` (task 1) and, under D2 (a), `kit/scripts/gates.py`'s all-
 - [x] 8 Make v100 3's spec, `gates.py#evidence` and G6 o11 agree on the side D2 keeps; waits for D2; test first in
   G6 o11 and G3 under (a), G2 and G4 under (b) (#395). Trust; deep adversarial review; the session merges into the
   story branch — [REQ-V160-09] [REQ-V160-10]
-- [ ] 9 The final story PR to `main`, summary first; the maintainer merges it (#329) · after: 1, 2, 3, 4, 5, 6, 7, 8 — [REQ-V160-10]
+- [x] 9 The final story PR to `main`, summary first; the maintainer merges it (#329) · after: 1, 2, 3, 4, 5, 6, 7, 8 — [REQ-V160-10]

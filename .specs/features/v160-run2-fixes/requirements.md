@@ -1,6 +1,6 @@
 # v160 R3 run 2 fixes — Requirements
 
-Status: In progress (spec approved by the maintainer 2026-12-04; D1 (c), D2 (a))
+Status: Done 2026-12-07 (story PR #402 to main; 8 task PRs merged at the bar; D1 (c), D2 (a))
 Tracker: #329 (R3; run 2 report `docs/evals/2026-12-04-specter-r3-run2.md`, "Findings" and "What to fix next"), #395,
 #307, #396, #397, #398, #399. Story branch `story/run2-fixes/integration`: task PRs merge into it at the bar, and the
 maintainer merges the final PR to `main`. Size M: 8 tasks and the story PR, most in `orchestrator/*`, all delivered by hand.
