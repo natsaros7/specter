@@ -423,7 +423,8 @@ def factory_cast():
         b += tx(32, 858 + 18 * i, line, "sans", 12, "faint")
     return svg("fc", "Who is who in the specter factory",
                "The Maintainer, the human. Four agent roles with a filled or partly filled seat: Builder, Inspector, Planner and Board. "
-               "Four seats with little or no code: the Organizer, empty, and the Build, Inspection and Operations managers, which have code only for routed halts; a session acts in the rest today. The Gates and "
+               "Four seats with little or no code: the Organizer, empty, and the Build, Inspection and Operations managers, "
+               "which have code only for routed halts; a session acts in the rest today. The Gates and "
                "tools scripts: six gates and four trust-layer scripts. Three bot identities that are not agents.", W, H, b)
 
 
