@@ -44,8 +44,9 @@ if a[1] == "graphql":
         return {"id": "I_%d" % i["number"], "number": i["number"], "state": i["state"], "url": "https://github.com/o/r/issues/%d" % i["number"],
                 "labels": {"nodes": [{"name": n} for n in i["labels"]]}, "projectItems": {"nodes": its}}
     if "$num" in q:
-        i = next((i for i in S["issues"] if i["number"] == int(v["num"])), None)
-        out({"data": {"repositoryOwner": owner, "repository": {"issue": node(i) if i else None}}})
+        assert "issueOrPullRequest(number:$num)" in q, "the move read must resolve a pull request number too"
+        i = next((i for i in S["issues"] + S.get("prs", []) if i["number"] == int(v["num"])), None)
+        out({"data": {"repositoryOwner": owner, "repository": {"issueOrPullRequest": node(i) if i else None}}})
     if "issues(first" in q:
         n = int(v.get("c", 0)); page = S["issues"][n:n + 100]
         out({"data": {"repository": {"issues": {"nodes": [node(i) for i in page],
@@ -164,6 +165,24 @@ def move_each_status():
     w = rest_writes(calls)
     assert ["api", "-X", "POST", "repos/o/r/issues/1/labels", "-f", "labels[]=status: in review"] in w, w
     assert ["api", "-X", "DELETE", "repos/o/r/issues/1/labels/status%3A%20in%20progress"] in w, w
+
+
+def move_resolves_a_pull_request_number():
+    pr = iss(441, "OPEN", ["status: in progress"], "In progress")
+    rc, out, calls = run(BOARD + ["441", "review"], prs=[pr])
+    assert rc == 0, out
+    assert 'itemId:"PVTI_441"' in query(gql(calls)[1]) and 'singleSelectOptionId:"o_rev"' in query(gql(calls)[1]), calls
+    w = [c[3:] for c in rest_writes(calls)]
+    assert ["repos/o/r/issues/441/labels", "-f", "labels[]=status: in review"] in w, w
+    assert ["repos/o/r/issues/441/labels/status%3A%20in%20progress"] in w, w
+    assert "state" not in query(gql(calls)[0]).split("issueOrPullRequest")[1], "state differs by type: not in the shared read"
+
+
+def audit_ignores_a_pull_request_on_the_board():
+    """The old audit listed `gh issue list`, which has no PRs: a PR item on the board was never compared. Same now."""
+    pr = iss(441, "OPEN", [], "In review")  # would be a column/label mismatch if it were audited
+    rc, out, _ = run(BOARD + ["--audit"], issues=[i for i in SMALL if i["number"] in (1, 6, 7, 8, 11)], prs=[pr])
+    assert rc == 0 and "among 5 issues" in out, (rc, out)
 
 
 def move_cost_is_flat():

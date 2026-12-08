@@ -29,6 +29,9 @@ Every gh call is `gh api`: REST counts against the REST budget, not the GraphQL 
   but a leading keyword keeps both parsers small. Board flags follow it.
 - **`--batch FILE`** exists only because the done criterion (20 issues, under 20 GraphQL calls) cannot hold one run per
   issue: adding an item needs the item's id back before its column can be set, so a lone `file` costs 3 calls.
+- **Pull requests**: a move reads `issueOrPullRequest` (the shared fields only: a PR's `state` is another enum). The audit
+  lists issues only, which is what `gh issue list` did: a PR item on the board is not compared. Blocker reads name issues from
+  that list, so they stay `issue(number:)`. `file` resolves no number.
 - **Blocker comments**: first 100 comments only (`shortcut:` in the code).
 - **The rate-limit floor** is a constant of 100 GraphQL points left; an audit of 262 issues costs about 10.
 - **`tests/merge_bar_test.py` changes** (its fake gh answered the old `gh project` and `gh issue list` calls for the

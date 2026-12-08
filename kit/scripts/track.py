@@ -11,11 +11,11 @@ Usage: python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-ru
        {"queue": {"owner": "<login>", "project": <number>}}
        STATUS = backlog, progress, review, waiting, blocked or done; --repo defaults to gh's current repo
 
-A move sets the board's Status column to the one option whose name contains STATUS (case-insensitive), adding the issue
-to the board first when it is missing, and sets the label in LABELS (done and backlog have none), removing the other
-LABELS (a project's own `status: ` labels stay). The four LABELS must exist in the repo: a move checks the repo's labels
-before any write, and when one is missing it changes nothing and prints the `gh label create` lines to run. A move costs
-one GraphQL read and one or two mutations.
+A move takes an issue or a pull request number (both are boarded and labelled alike) and sets the board's Status column to
+the one option whose name contains STATUS (case-insensitive), adding the item to the board first when it is missing, and sets
+the label in LABELS (done and backlog have none), removing the other LABELS (a project's own `status: ` labels stay). The
+four LABELS must exist in the repo: a move checks the repo's labels before any write, and when one is missing it changes
+nothing and prints the `gh label create` lines to run. A move costs one GraphQL read and one or two mutations.
 
 `file` creates the issue (REST), boards it, sets its column and its status label, and prints `#N: filed, column C, label
 L`; STATUS defaults to backlog. --batch takes a JSON list of {"title", "body", "labels", "status"} and files them all in
@@ -54,8 +54,10 @@ GQL_MIN = 100  # GraphQL points a run needs left; an audit of 262 issues costs a
 PAGE, BLOCKER_CHUNK, BOARD_CHUNK = 100, 25, 50  # issues per page, blocked issues per read, board writes per mutation
 PROJECT = 'projectV2(number:$n){id field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}'
 OWNER_Q = "repositoryOwner(login:$o){... on User{%s} ... on Organization{%s}}" % (PROJECT, PROJECT)
-ISSUE = ('id number state url labels(first:50){nodes{name}} projectItems(first:20){nodes{id project{id} '
-         'fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}')
+# shortcut: 50 labels and 20 project items per issue are read, any past them are missed; page them if an issue ever carries more
+ITEM = ('id number url labels(first:50){nodes{name}} projectItems(first:20){nodes{id project{id} '
+        'fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}')
+ISSUE = ITEM + " state"  # a pull request's state is another enum, so a read that takes both types leaves it out
 
 
 class Fail(Exception):
@@ -192,12 +194,13 @@ def move(a, owner, project, repo):
     check_labels(repo)
     preflight()
     ro, rn = repo.split("/")
-    d = gql("query($o:String!,$n:Int!,$ro:String!,$rn:String!,$num:Int!){%s repository(owner:$ro,name:$rn){issue(number:$num){%s}}}" % (OWNER_Q, ISSUE),
+    d = gql("query($o:String!,$n:Int!,$ro:String!,$rn:String!,$num:Int!){%s repository(owner:$ro,name:$rn)"
+            "{issueOrPullRequest(number:$num){... on Issue{%s} ... on PullRequest{%s}}}}" % (OWNER_Q, ITEM, ITEM),
             o=owner, n=project, ro=ro, rn=rn, num=a.issue)
     pid, fid, options = board_of(d, project)
-    issue = d["repository"]["issue"]
+    issue = d["repository"]["issueOrPullRequest"]  # a pull request is boarded and labelled like an issue
     if issue is None:
-        raise Fail("#%d is not an issue of %s" % (a.issue, repo))
+        raise Fail("#%d is not an issue or pull request of %s" % (a.issue, repo))
     col = column(options, a.status)
     item = item_of(issue, pid)
     item = item[0] if item else add_items(pid, [issue["id"]], a.dry_run)[0]

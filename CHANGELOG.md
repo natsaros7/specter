@@ -12,6 +12,8 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
   then compares in memory: 262 issues cost about 6 GraphQL calls, not one `gh issue view` per blocked issue plus gh's own
   paging of the whole board. A status move costs one GraphQL read and one or two mutations; labels are read and edited over
   REST (once per run). Output lines and exit codes are unchanged; `--dry-run` now prints `gh api` commands.
+- A move resolves pull request numbers as well as issues (`issueOrPullRequest`); the audit still covers issues only, as before:
+  `gh issue list` never listed pull requests, so a PR on the board was never compared.
 - `track.py` reads `gh api rate_limit` first and exits 2 when fewer than 100 GraphQL points are left.
 
 ### Added, track.py file (v172, #339)
