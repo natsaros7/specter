@@ -63,6 +63,9 @@ exception is Python's own exit 1.
 
 ### Known gaps
 
+- Deferred to #443 (review of c8d95d1), all present at `dd61260` and `7132b10`: an indented `<!--` inside a list item, a
+  fence closed on a closer GitHub reads as content, and `CODE` masking spans that are not code. The root cause: the bar
+  trusts the body's Gates block as written; the lasting fix is a gates result recorded outside the body.
 - `shortcut:` a push after the protected read and before the DELETE still loses the branch: the window holds the read,
   the `base=` list call, each retarget PATCH and the DELETE. GitHub's REST DELETE takes no expected sha; a lease delete
   (`git push --force-with-lease=<ref>:<head> origin :<ref>`) would close it. Upgrade if a lost push is ever seen.
