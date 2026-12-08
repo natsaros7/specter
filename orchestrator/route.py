@@ -1,6 +1,9 @@
 """Station: route, a manager-rung halt answered by its seat (v180): when a seat is consulted, its one dispatch, the strict parse
 of its answer, the release by rung. Only the parsed tokens decide; the record is quoted masked (escalation.section). Mixed into
-TaskRun; escalate calls it."""
+TaskRun; escalate calls it.
+Bounds on the seat: a run consults at most one (escalate runs once per run, and dispatch_once keeps a seat outside max_dispatches
+for that reason), and a task gets at most one release until a maintainer reset (Route.released_once): a rerun after a release
+dispatches no seat, so release-then-rerun cannot loop."""
 import sys
 sys.dont_write_bytecode = True
 import json
@@ -104,25 +107,29 @@ class Route:
         stays at h's rung; a containment trip goes to the maintainer ([REQ-V180-05]). Nothing escapes: escalate posts held either way."""
         own = escalation.rung(h.kind)
         seat = SEATS[own]
-        try:
+        try:  # the journal writes too: an unwritable journal must not skip the held post (a failed manager_call write fails closed)
             self.inv["work"] = sorted({*self.inv["work"], "escalation.md"})  # guard: ORCH_SELFTEST_ONLY=o22
             from dispatch import FAMILY_TIER
             model = self.cfg["runners"]["planner"]["model"]
             if FAMILY_TIER.get(model.split("-")[1]) != "deep":  # A14: the seat runs on runners.planner (Q1 a)
-                self.journal.write("manager_failed", seat=seat, kind="tier", reason=f"runners.planner is not deep: {model}")
-                return None, own, NOTE_FAILED
-            report = self.dispatch_once(seat, "manager", seat, None, brief=brief)
+                return self.seat_failed(seat, own, NOTE_FAILED, "tier", f"runners.planner is not deep: {model}")
+            ans = parse_call(self.dispatch_once(seat, "manager", seat, None, brief=brief))
+            at = {"board": escalation.BOARD, "maintainer": escalation.MAINTAINER}.get(ans["call"], own) if ans else own
+            self.journal.write("manager_call", seat=seat, call=ans and ans["call"], valid=bool(ans), rung=at)
+            return ans, at, None if ans else NOTE_INVALID
         except Halt as e:  # a STOP (code 3) ends the consult too: the held post's own check then exits 3
             trip = e.kind == "tripwire"
-            self.journal.write("manager_failed", seat=seat, kind=e.kind or "stop", reason=e.reason[:200])
-            return None, escalation.MAINTAINER if trip else own, NOTE_TRIP if trip else NOTE_FAILED
+            return self.seat_failed(seat, escalation.MAINTAINER if trip else own, NOTE_TRIP if trip else NOTE_FAILED, e.kind or f"code {e.code}", e.reason)
         except Exception as e:  # noqa: BLE001 - a Stop or a bug here must not lose the escalation: it is posted held
-            self.journal.write("manager_failed", seat=seat, kind=type(e).__name__, reason=str(e)[:200])
-            return None, own, NOTE_FAILED
-        ans = parse_call(report)
-        at = {"board": escalation.BOARD, "maintainer": escalation.MAINTAINER}.get(ans["call"], own) if ans else own
-        self.journal.write("manager_call", seat=seat, call=ans and ans["call"], valid=bool(ans), rung=at)
-        return ans, at, None if ans else NOTE_INVALID
+            return self.seat_failed(seat, own, NOTE_FAILED, type(e).__name__, str(e))
+
+    def seat_failed(self, seat, at, note, kind, reason):
+        """consult's (None, rung, note) for a seat that gave no usable answer, journaled as manager_failed when the journal takes it."""
+        try:
+            self.journal.write("manager_failed", seat=seat, kind=kind, reason=reason[:200])
+        except OSError:
+            pass  # the escalated line and escalation.md are already on disk; the held post below still goes out
+        return None, at, note
 
     def released_once(self):
         """[REQ-V180-07]: the last reset of this task in earlier journals is a seat's release, and this run's resume wrote no reset (a
@@ -164,6 +171,9 @@ class Route:
             raise
         except Exception as e:  # noqa: BLE001 - the release is posted: a failed row must not skip the released and reset lines
             self.journal.write("plan_row_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
-        self.journal.write("released", seat=SEATS[own], rung=own, call="release")
-        self.journal.write("reset", feature=self.feature, n=self.n, repo=self.plat.repo, row="release")  # guard: ORCH_SELFTEST_ONLY=o23
+        try:
+            self.journal.write("released", seat=SEATS[own], rung=own, call="release")
+            self.journal.write("reset", feature=self.feature, n=self.n, repo=self.plat.repo, row="release")  # guard: ORCH_SELFTEST_ONLY=o23
+        except OSError:
+            return False  # fail closed: with no reset line the caller posts it held as well, and the hold wins
         return True
