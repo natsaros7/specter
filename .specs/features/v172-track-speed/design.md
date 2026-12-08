@@ -16,6 +16,10 @@ by G3 section 32 (the one shell edit, made by the session: a headless builder ma
 | Board add and column | one call per issue | aliased `addProjectV2ItemById` then `updateProjectV2ItemFieldValue`, 50 per call |
 | Repo slug | `gh -R` | `--repo`, else `gh api repos/{owner}/{repo}` (REST) |
 
+Traceability: the audit rows are [REQ-V172-01]; the move rows [REQ-V172-02]; the create and board rows with `file`
+[REQ-V172-03]; `rate_limit` [REQ-V172-04]; the unchanged CLI, output and exit codes, with `merge_bar.py`'s landing audit
+reading them [REQ-V172-05]; the files touched [REQ-V172-06] (see Decisions for the two pins and `merge_bar_test.py`).
+
 GraphQL calls for a run: audit = 1 + pages + candidate chunks; move = 1 read + 1 or 2 mutations; file of N = 1 + 2 per 50.
 Every gh call is `gh api`: REST counts against the REST budget, not the GraphQL one.
 
@@ -27,6 +31,9 @@ Every gh call is `gh api`: REST counts against the REST budget, not the GraphQL 
   issue: adding an item needs the item's id back before its column can be set, so a lone `file` costs 3 calls.
 - **Blocker comments**: first 100 comments only (`shortcut:` in the code).
 - **The rate-limit floor** is a constant of 100 GraphQL points left; an audit of 262 issues costs about 10.
+- **`tests/merge_bar_test.py` changes** (its fake gh answered the old `gh project` and `gh issue list` calls for the
+  landing audit): the fake now tells track.py's GraphQL reads apart by query text, and `writes()` counts only mutations.
+  `merge_bar.py` is untouched. `.specs/spec-kit.json` lowers two long-line pins (`track.py` 1 to none, `track.sh` 18 to 11).
 - **G3 section 32** keeps its fake `gh` and fixtures (section 33 reuses them) and drops the track cases for one line
   running `tests/track_test.py`, which has its own fake.
 
