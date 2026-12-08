@@ -17,17 +17,26 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
     run.work.mkdir(parents=True, exist_ok=True)
     src = escalation.evidence_file(h.kind, run.outputs, run.reports)
     category, do = escalation.action(h.kind, escalation.evidence_text(src), h.reason)
-    journal.write("escalated", reason=h.reason, round=run.round, category=category, action=do)  # first: the board reads these, not escalation.md
+    journal.write("escalated", reason=h.reason, round=run.round, category=category, action=do, kind=h.kind,
+                  rung=escalation.rung(h.kind))  # first: the board reads these, not escalation.md
     tail = ["## Paths", "", f"- run: {journal.path.stem}", f"worktree: {run.task_wt}", f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
     if (run.runs / "pr.md").exists():
         tail.append(f"pr text: {run.runs / 'pr.md'}")
     tail += ["", "## Gate outputs", ""] + ([f"- {p}" for p in run.outputs] or ["none run"])
-    cost = (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) if run.reported else "unknown"
-    text = escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost, sandbox, src, tail, report=run.last_report)
-    (run.work / "escalation.md").write_text(text)
+    def cost():
+        return (f"${run.cost:.4f}" + (f" ({run.reported} of {run.dispatches} dispatches reported cost)" if run.reported < run.dispatches else "")) \
+            if run.reported else "unknown"
+
+    def brief(tail, **routed):
+        return escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost(), sandbox, src, tail, report=run.last_report, **routed)
+    (run.work / "escalation.md").write_text(brief(tail))
+    routed = {}
+    if run.routable(h):  # after escalation.md and the escalated line: the original escalation is on disk before the seat runs
+        routed = run.route(h, brief([]))  # the seat never sees the Paths section
+        (run.work / "escalation.md").write_text(brief(tail, **routed))
     if plat and run.claimed:  # before the claim nothing was written, so nothing is posted (task 9 owns those starts)
         try:
-            run.post_escalation(h, cost, src, category)
+            run.post_escalation(h, cost(), src, category, **routed)
         except Stop as s:
             return _stopped(run, journal, sandbox, str(s), clean=False)  # the escalated line and escalation.md stand
     _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
@@ -43,12 +52,14 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
 class Escalate:
     """Posts the escalation on the draft PR or as a bot issue; reposts a kept one on resume."""
 
-    def post_escalation(self, h, cost, src, category):
+    def post_escalation(self, h, cost, src, category, **routed):
         """The escalation on the draft PR (label and comment), or as a bot issue when there is no PR; one per run. A failure here
-        leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing."""
+        leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing. routed: the seat's
+        rung, note and record (route.Route.route)."""
         try:
             self.publish(self.journal.path.stem, self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost,
-                                                                                self.sandbox, src, self.outputs, report=self.last_report)), category)
+                                                                                self.sandbox, src, self.outputs, report=self.last_report,
+                                                                                **routed)), category)
         except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
             raise
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands

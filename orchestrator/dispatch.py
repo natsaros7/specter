@@ -11,6 +11,7 @@ from pathlib import Path
 
 from halt import Halt
 from platform_gh import Stop
+from route import SEATS
 from specter_run import run_role, stop_requested, task_items, touches
 from stream import read_stdout
 from workspace import read_report, tail_text
@@ -35,6 +36,8 @@ SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own of
              "Always write the report, also when blocked, saying what blocked you.")
 ROUNDS = (("builder", "builder"), ("builder", "builder"), ("planner", "planner-fix"))  # by fix round
 RETIRED_CARD = {"builder": "generator", "inspector": "reviewer"}  # a kit installed before v150 has only these cards
+# shortcut: seats share runners.planner (Q1 a), add per-seat runners when a seat needs its own model or tools
+SEAT_RUNNER = "planner"
 
 
 class Dispatch:
@@ -55,7 +58,8 @@ class Dispatch:
     def dispatch_once(self, role, template, name, cwd, **fields):
         if stop_requested():
             raise Halt(3, "STOP file present")
-        if self.dispatches >= self.cfg["max_dispatches"]:
+        seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
+        if not seat and self.dispatches >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o22
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
@@ -76,7 +80,7 @@ class Dispatch:
         before = self.snapshot()
         self.dispatches += 1
         try:
-            res = run_role(role, self.cfg["runners"][role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
+            res = run_role(role, self.cfg["runners"][SEAT_RUNNER if seat else role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except (Halt, Stop):
             raise
         except Exception as e:  # dispatch_failed is already journaled by run_role
@@ -86,8 +90,8 @@ class Dispatch:
                 self.egress.drain(self.journal, name)
         self.usage(role, logs)
         after = self.verify(role)
-        if role == "inspector" and after["task"] != before["task"]:
-            raise Halt(1, "worker changed something outside its worktree (inspector: task worktree)", kind="tripwire")
+        if (role == "inspector" or seat) and after["task"] != before["task"]:  # guard: ORCH_SELFTEST_ONLY=o22
+            raise Halt(1, f"worker changed something outside its worktree ({role}: task worktree)", kind="tripwire")
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
         if res["rc"] != 0 or not res["report_exists"]:
@@ -160,7 +164,7 @@ class Dispatch:
     def usage(self, role, report):
         f, tools = read_stdout(report)
         self.journal.write("tools", role=role, dispatch=Path(report).stem, **tools)
-        cmd, asked = self.cfg["runners"][role]["cmd"], "default"
+        cmd, asked = self.cfg["runners"][SEAT_RUNNER if role in SEATS.values() else role]["cmd"], "default"
         for i, a in enumerate(cmd):
             if a == "--permission-mode" and i + 1 < len(cmd):
                 asked = cmd[i + 1]
