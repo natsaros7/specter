@@ -208,9 +208,9 @@ ROSTER = [  # role, tier, seat today, column, row, reports to (parent role)
     ("Planner", "deep", "by hand; fix round in code", 0, 1, "Maintainer"),
     ("Organizer", "deep", "empty", 1, 1, "Maintainer"),
     ("Board", "deep", "retros only", 2, 1, "Maintainer"),
-    ("Build manager", "deep", "routed halts in code; else by hand", 0, 2, "Organizer"),
-    ("Inspection manager", "deep", "routed halts in code; else by hand", 1, 2, "Organizer"),
-    ("Operations manager", "deep", "routed halts in code; else by hand", 2, 2, "Organizer"),
+    ("Build manager", "deep", "routed halts only", 0, 2, "Organizer"),
+    ("Inspection manager", "deep", "routed halts only", 1, 2, "Organizer"),
+    ("Operations manager", "deep", "routed halts only", 2, 2, "Organizer"),
     ("Builder", "light", "filled", 0, 3, "Build manager"),
     ("Inspector", "standard", "filled", 1, 3, "Inspection manager"),
     ("Gates & tools", "script", "filled", 2, 3, "Operations manager"),
@@ -394,7 +394,7 @@ def factory_cast():
     b += lane(204, 140, "AGENTS", "filled or partly filled seats: a model, started as its own claude -p")
     for i, n in enumerate(["Builder", "Inspector", "Planner", "Board"]):
         b += role(i + 1, 72 + 272 * i, 256, n)
-    b += lane(360, 140, "EMPTY SEATS", "no code yet: a session acts in the seat, follows its card and logs each step-in")
+    b += lane(360, 140, "EMPTY AND PARTLY FILLED SEATS", "Organizer: no code. Managers: code for routed halts only. A session acts in the rest by its card")
     for i, n in enumerate(["Organizer", "Build manager", "Inspection manager", "Operations manager"]):
         b += role(i + 5, 72 + 262 * i, 412, n)
     b += lane(516, 200, "SCRIPTS", "Gates & tools (script tier): deterministic, no AI")
@@ -422,7 +422,7 @@ def factory_cast():
         b += tx(32, 858 + 18 * i, line, "sans", 12, "faint")
     return svg("fc", "Who is who in the specter factory",
                "The Maintainer, the human. Four agent roles with a filled or partly filled seat: Builder, Inspector, Planner and Board. "
-               "Four empty seats, Organizer and the Build, Inspection and Operations managers, that a session acts in today. The Gates and "
+               "Four seats with little or no code: the Organizer, empty, and the Build, Inspection and Operations managers, which have code only for routed halts; a session acts in the rest today. The Gates and "
                "tools scripts: six gates and four trust-layer scripts. Three bot identities that are not agents.", W, H, b)
 
 
