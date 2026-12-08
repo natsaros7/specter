@@ -8,13 +8,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
 
 ### Changed, merge bar hardening (v171, #424, #436)
-- `ready.visible`, and so provenance, reads a PR body as GitHub renders it, by the document-order walk `pr_body.py` uses
-  (now `ready.walk`, one copy): a comment opener in a fence or a code span, an empty `<!-->`, a mid-line opener before a
-  blank line and a U+2028 fake fence no longer hide the lines after them, so a body quoting a bare opener keeps its
-  Gates block (#425's provenance refusal); a U+2028 forges no heading. A comment inside a CommonMark HTML block
-  (`<div><!--`, `<details>`, `<pre>`; no fence inside one) now hides what GitHub hides, and `<?` blocks are hidden whole,
-  so provenance refuses a Gates block hidden there. Still read as text: a mid-line opener that closes later in the
-  same paragraph.
+- `ready.visible`, and so provenance, reads a PR body by the document-order walk `pr_body.py` uses (now `ready.walk`,
+  one copy): a comment opener in a fence or a code span, an empty `<!-->` and a U+2028 fake fence no longer hide the
+  lines after them, so a body quoting a bare opener keeps its Gates block (#425's provenance refusal); a U+2028 forges
+  no heading. Any other opener GitHub may hide behind (an unclosed `<!--`
+  mid-line, behind `>`, a list marker or a tag; `<?`, `<!X`, CDATA; a fence in a run of tag lines) is ambiguous and fails
+  closed: provenance counts nothing after it, and `pr_body.py check` reports it as one `html:` finding. Reword such a
+  body: close the comment on its line or quote the opener in a code span.
 - `merge_bar.py` checks that each PR GitHub's `head=` or `base=` list returns really is on the branch before it counts or
   retargets it; keeps the branch, remote and local, when its remote tip is not the merged head (a push after the merge);
   and exits 3, never 1 or 130, on an unexpected error or Ctrl-C at or after the merge call. #436 items 3, 5, 6 and 7 stay open.

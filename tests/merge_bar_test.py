@@ -219,7 +219,8 @@ LOCK = "\n### BLOCKER\n- a.py:3 drops the lock\n"
 expect("B1: a comment opened inside a fence hides nothing", body(review=B + F + "\n<!--\n" + F + LOCK + F + "\n-->\n" + F + "\n"),
        ["names a blocker"])
 expect("B1: <!--> is an empty comment, closed on its line", body(review=B + "<!-->" + LOCK + "x -->\n"), ["names a blocker"])
-expect("B1: a mid-line <!-- across a blank line is text", body(review=B + "note <!--\n" + LOCK + "\n-->\n"), ["names a blocker"])
+expect("B1: a mid-line <!-- across a blank line is ambiguous: one html finding (v171, fail closed)",
+       body(review=B + "note <!--\n" + LOCK + "\n-->\n"), ["html: line 30: a comment opener GitHub may hide"])
 expect("B1: U+2028 is no line break", body(review=B + "note\u2028" + F + LOCK + "end\u2028" + F + "\n"), ["names a blocker"])
 expect("B1: a `<!--` code span, then a BLOCKER section", body(review=B + "- an unclosed `<!--` hides text\n" + LOCK + "\nclose it with `-->`.\n"),
        ["names a blocker"])
@@ -255,9 +256,9 @@ expect("B1: a `<!--` code span opens no comment on its line", body(bs("the fille
 expect("B2: a padded placeholder < one line about the change >", body(bs("the filler.", "< one line about the change >")),
        ["placeholder: line 13"])
 expect("B2: old <- new -> next is prose", body(bs("the filler.", "the filler (old <- new -> next).")))
-# shortcut pinned: a mid-line comment that spans lines is read as text (pr_body.lines)
-expect("B3: a mid-line comment over two lines is read as text", body(bs("the filler.", "the filler. <!-- note\nTODO later -->")),
-       ["placeholder: line 14"])
+# v171: a mid-line comment that spans lines is ambiguous (it was read as text): one html finding, nothing read past it
+expect("B3: a mid-line comment over two lines is ambiguous: one html finding", body(bs("the filler.", "the filler. <!-- note\nTODO later -->")),
+       ["html: line 13: a comment opener GitHub may hide"])
 expect("prose 'Verdict not affected by ...' is no verdict line", body(review=B + "Verdict not affected by the advisory below.\n"))
 expect("'Verdict: not affected' is a second verdict line", body(review=B + "Verdict: not affected by the advisory below.\n"),
        ["review: needs exactly one VERDICT"])
@@ -1177,7 +1178,7 @@ case("ready.visible: a comment opener inside a fence hides nothing after the fen
 case("ready.visible: a comment opener in a code span is text", gates_seen("Quote `<!--` here.\n"))
 case("ready.visible: an empty <!--> closes where it opens", gates_seen("<!-->\n"))
 case("ready.visible: an empty <!---> closes where it opens", gates_seen("<!--->\n"))
-case("ready.visible: a mid-line opener then a blank line is text", gates_seen("text <!-- note\n"))
+case("ready.visible: a mid-line unclosed opener is ambiguous: hidden to the end (fail closed)", gates_seen("text <!-- note\n", 0))
 case("ready.visible: a U+2028 fake fence line opens no fence", gates_seen("intro\u2028```\n"))
 case("ready.visible: a real comment still hides its block", gates_seen("<!--\n" + GATES + "-->\n", 0, ""))
 case("ready.visible: a real fence still hides its block", gates_seen("```\n" + GATES + "```\n", 0, ""))
@@ -1249,9 +1250,11 @@ for name, text, want in [
         ("<pre> runs past blank lines to </pre>: a mid-line <!-- in it hides", "<pre>\n\nfoo <!--\n\n" + GATES + "-->\n</pre>", 0),
         ("<!-- a --> <!-- on one line: the second opener hides the rest", "<!-- a --> <!--\n" + GATES + "-->", 0),
         ("<?x ... ?> is hidden whole", "<?x\n" + GATES + "?>", 0),
-        ("<span><!-- on one line is a paragraph: the opener is text", "<span><!--\n" + GATES + "-->", 1),
-        ("a blank line ends a <div> block: a later mid-line opener is text", "<div>\nfoo\n\nbar <!--\n" + GATES + "-->", 1),
-        ("a comment closed inside a <div> block hides only itself", "<div><!--\n-->\n\n" + GATES, 1)]:
+        ("<span><!-- is ambiguous: hidden to the end (fail closed)", "<span><!--\n" + GATES + "-->", 0),
+        ("a mid-line opener after a <div> block is ambiguous", "<div>\nfoo\n\nbar <!--\n" + GATES + "-->", 0),
+        ("<div><!-- closed on a later line is still ambiguous", "<div><!--\n-->\n\n" + GATES, 0),
+        ("a comment closed on its own line inside a <div> hides only itself", "<div>\n<!-- x -->\n</div>\n\n" + GATES, 1),
+        ("a <!-- in a code span on a <div> line is ambiguous (raw HTML reads no code span)", "<div> `<!--`\n" + GATES + "-->", 0)]:
     case("ready.visible: " + name, gates_seen(text, want, ""))
 
 
@@ -1265,6 +1268,41 @@ def html_block_forged():
 
 case("bar refuses a Gates and Review block hidden in an HTML block's comment", html_block_forged)
 boom("from Ctrl-C in the cleanup (not 130)", heads=[[0, "SIGINT", ""]])
+
+# --- v171 review round 2 (BLOCKED at 05aeac4): no emulation; an ambiguous opener fails closed ---
+def forged(prefix):
+    """A Gates and Review block after an opener GitHub hides behind (checked with gh api markdown): the bar refuses it."""
+    def run():
+        t = bound(BASE + "\n" + prefix + "\n" + GATES + "\n### Review\n" + REVIEW, H)
+        if ready.block(ready.visible(t), "Gates"):
+            return "visible keeps the Gates block after %r" % prefix
+        rc, out, calls, clone = run_bar(reads=reads3(pr(text=t)), view_=view(t))
+        if rc != 1 or writes(calls) or "provenance.py exited" not in out:
+            return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+    return run
+
+
+for prefix in ("> <!--", "- <!--", "> <div><!--", "<source><!--"):
+    case("bar refuses a Gates block after %s (provenance finds none)" % prefix, forged(prefix))
+OPENER = "comment opener GitHub may hide"
+expect("check: <search><!-- before a BLOCKER item is one finding", body(review=REVIEW + "\n<search><!--\n- BLOCKER: x\n-->\n"), [OPENER])
+expect("check: a lone <span> after a paragraph, then foo <!-- before a BLOCKER item, is one finding",
+       body(review=REVIEW + "\nsome text\n<span>\nfoo <!--\n- BLOCKER: x\n-->\n"), [OPENER])
+expect("check: a tag line whose code span quotes <!-- (raw HTML and markdown disagree) is one finding",
+       body(review=REVIEW + "\n- <b>`<!--`</b> BLOCKER: x -->\n"), [OPENER])
+expect("check: a <? x > block holding a BLOCKER item is one finding", body(review=REVIEW + "\n<? x >\n- BLOCKER: y\n?>\n"), [OPENER])
+
+
+def clean_template():
+    """A clean template body with no HTML but the fill markers: check finds nothing and the bar merges it."""
+    if pr_body.check(GOOD, H):
+        return "check: %s" % pr_body.check(GOOD, H)
+    rc, out, calls, clone = run_bar()
+    if rc != 0 or writes(calls) != [put_of(), DELETE]:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("a clean template body with no HTML passes check and provenance, and the bar merges it", clean_template)
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()

@@ -4,8 +4,8 @@ Deploy impact: installed into projects on the next release. `ready.visible` (and
 renders it; the merge bar checks GitHub's list filters, keeps a branch pushed after the merge, and exits 3 on any
 exception after the merge call.
 
-- [ ] 1 `ready.visible` through the document-order walk shared with `pr_body.lines`; #424's inputs and the provenance
-  case in 33b, red first (#424) — [REQ-V171-01] [REQ-V171-06]
+- [ ] 1 `ready.visible` through the document-order walk shared with `pr_body.lines`, failing closed on an ambiguous
+  comment opener; #424's inputs, the reviews' shapes and the provenance case in 33b, red first (#424) — [REQ-V171-01] [REQ-V171-06]
 - [ ] 2 The bar: listed PRs checked against the branch, the branch kept when its remote tip is not the merged head, exit 3
   on any exception after the merge call; cases in 33b, red first (#436 items 1, 2 and 4) — [REQ-V171-02] [REQ-V171-03]
   [REQ-V171-04] [REQ-V171-06]
