@@ -543,7 +543,8 @@ import json, os, sys
 a = sys.argv[1:]
 open(os.environ["GH_LOG"], "a").write(json.dumps(a) + "\\n")
 path = next((x for x in a if x.startswith("repos/")), "")
-kind = ("view" if a[:2] == ["pr", "view"] else "project-" + a[1] if a[:1] == ["project"] else "issues" if a[:2] == ["issue", "list"]
+q = next((x for x in a if x.startswith("query=")), "")  # track.py's GraphQL reads, told apart by their text
+kind = ("view" if a[:2] == ["pr", "view"] else "issues" if "issues(first" in q else "project-ctx" if "repositoryOwner" in q
         else "PUT" if "PUT" in a else "PATCH" if "PATCH" in a else "DELETE" if "DELETE" in a
         else "closed" if "state=closed&head=" in path else "branch" if "/branches/" in path else "heads" if "&head=" in path
         else "list" if "/pulls?" in path else "pr" if path.endswith("/pulls/7") else "repo" if path.count("/") == 2 else "?")
@@ -638,8 +639,13 @@ def view(text=GOOD, sha=H):
     return [[0, {"body": text, "headRefOid": sha, "baseRefName": "integ", "baseRefOid": BSHA}, ""]]
 
 
-FIELDS = {"fields": [{"name": "Status", "id": "F", "options": [{"name": n, "id": n} for n in
-                                                                ("Backlog", "In progress", "In review", "Waiting", "Blocked", "Done")]}]}
+CTX = {"data": {"repositoryOwner": {"projectV2": {"id": "P", "field": {"id": "F", "options": [
+    {"name": n, "id": n} for n in ("Backlog", "In progress", "In review", "Waiting", "Blocked", "Done")]}}}}}
+
+
+def issues_page(*nodes):
+    """track.py's one page of repo issues, as the fake gh answers it."""
+    return {"data": {"repository": {"issues": {"nodes": list(nodes), "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}
 CFG = Path(TMP.name) / "config.json"
 CFG.write_text(json.dumps({"queue": {"owner": "o", "project": 1}}))
 
@@ -662,8 +668,7 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
             "PUT": put or [[0, {"merged": True, "sha": "f" * 40}, ""]], "list": listed or [[0, [], ""]],
             "PATCH": patch or [[0, {"number": 8}, ""]], "DELETE": delete or [[0, "", ""]],
             "heads": heads or [[0, [], ""]], "closed": [[0, [], ""]], "branch": branch_at(),
-            "project-field-list": [[0, FIELDS, ""]], "project-view": [[0, {"id": "P"}, ""]],
-            "project-item-list": [[0, {"items": [], "totalCount": 0}, ""]], "issues": [[0, [], ""]]}
+            "project-ctx": [[0, CTX, ""]], "issues": [[0, issues_page(), ""]]}
     spec.update(more or {})
     b = d / "bin"
     b.mkdir()
@@ -694,9 +699,11 @@ def reads3(first=None, last=None):
 
 
 def writes(calls):
-    """The gh calls that write: any -X other than GET, a POST by -f/-F without -X, gh pr ready/merge/edit, GraphQL."""
+    """The gh calls that write: any -X other than GET, a POST by -f/-F without -X, gh pr ready/merge/edit, a GraphQL mutation
+    (track.py's audit reads over GraphQL queries)."""
     return [a for a in calls if any(m in a for m in ("PUT", "PATCH", "DELETE", "POST")) or a[:2] in (["pr", "ready"], ["pr", "merge"],
-            ["pr", "edit"]) or "graphql" in a or (a[:1] == ["api"] and "-X" not in a and ("-f" in a or "-F" in a))]
+            ["pr", "edit"]) or any(x.startswith("query=mutation") for x in a)
+            or (a[:1] == ["api"] and "-X" not in a and ("-f" in a or "-F" in a) and "graphql" not in a)]
 
 
 def local(clone, ref=HEAD_REF):
@@ -1020,11 +1027,12 @@ def gone_in_wt(clone, d):
     git_(clone, "worktree", "add", "-q", str(d / "wt"), "old")
 
 
-ISSUE5 = {"issues": [[0, [{"number": 5, "state": "OPEN", "labels": [], "url": "u5"}], ""]]}
+NODE5 = {"id": "I5", "number": 5, "state": "OPEN", "url": "u5", "labels": {"nodes": []}, "projectItems": {"nodes": []}}
+ISSUE5 = {"issues": [[0, issues_page(NODE5), ""]]}
 audited("a clean fixture exits 0", 0, ["track: 0 mismatch", "audit clean"])
 audited("track.py --audit exit 1 through the fake gh: its lines printed, a finding", 1, ["#5 open, but not on the board"], more=ISSUE5)
 audited("track.py exit 2 is a finding (could not run), not an audit error", 1, ["track: could not run"],
-        more={"project-field-list": [[1, "", "HTTP 401"]]})
+        more={"project-ctx": [[1, "", "HTTP 401"]]})
 audited("--skip-track prints track: skipped and runs no track", 0, ["track: skipped"], ["#5"], args=AUDIT + ("--skip-track",), more=ISSUE5)
 audited("a worktree at a merged PR's head", 1, ["#7"], setup=wt_branch, more={"closed": MERGED_AT_H})
 audited("a worktree on a reused branch with a new commit is no finding", 0, setup=wt_new_commit, more={"closed": MERGED_AT_H})

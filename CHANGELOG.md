@@ -11,13 +11,28 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
 - `ready.visible`, and so provenance, reads a PR body by the document-order walk `pr_body.py` uses (now `ready.walk`,
   one copy): a comment opener in a fence or a code span, an empty `<!-->` and a U+2028 fake fence no longer hide the
   lines after them, so a body quoting a bare opener keeps its Gates block (#425's provenance refusal); a U+2028 forges
-  no heading. Any other opener GitHub may hide behind (an unclosed `<!--`
-  mid-line, behind `>`, a list marker or a tag; `<?`, `<!X`, CDATA; a fence in a run of tag lines) is ambiguous and fails
-  closed: provenance counts nothing after it, and `pr_body.py check` reports it as one `html:` finding. Reword such a
-  body: close the comment on its line or quote the opener in a code span.
+  no heading. Any other opener GitHub may hide behind (an unclosed `<!--` mid-line, behind `>`, a list marker or a tag;
+  `<?`, `<!X`, CDATA; a fence in a run of tag lines) is ambiguous and fails closed: provenance counts nothing after it,
+  and `pr_body.py check` reports it as one `html:` finding. Reword such a body: close the comment on its line or quote
+  the opener in a code span.
 - `merge_bar.py` checks that each PR GitHub's `head=` or `base=` list returns really is on the branch before it counts or
   retargets it; keeps the branch, remote and local, when its remote tip is not the merged head (a push after the merge);
   and exits 3, never 1 or 130, on an unexpected error or Ctrl-C at or after the merge call. #436 items 3, 5, 6 and 7 stay open.
+
+### Changed, track.py speed (v172, #339)
+- `track.py --audit` reads the board and every issue in 100-issue GraphQL pages and the blocked candidates 25 per call,
+  then compares in memory: 262 issues cost about 6 GraphQL calls, not one `gh issue view` per blocked issue plus gh's own
+  paging of the whole board. A status move costs one GraphQL read and one or two mutations; labels are read and edited over
+  REST (once per run). Output lines and exit codes are unchanged; `--dry-run` now prints `gh api` commands.
+- A move resolves pull request numbers as well as issues (`issueOrPullRequest`); the audit still covers issues only, as before:
+  `gh issue list` never listed pull requests, so a PR on the board was never compared.
+- `track.py` reads `gh api rate_limit` first and exits 2 when fewer than 100 GraphQL points are left.
+
+### Added, track.py file (v172, #339)
+- `track.py file --title T --body-file F [--label L] [STATUS]` creates the issue and boards it with its column and status
+  label in one step; `--batch FILE.json` files many in one run (20 issues cost 3 GraphQL calls). A failure after an issue
+  exists names it, so none is left silently off the board.
+- `tests/track_test.py` (G3 section 32): the track cases against a fake `gh api`, counting calls.
 
 ### Added, the merge bar in the kit (v170, #335, #400, #416)
 - `kit/scripts/pr_body.py`: `check` reads a PR body for the five summary-first parts, placeholders, evidence and a clean

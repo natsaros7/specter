@@ -1,27 +1,38 @@
 #!/usr/bin/env python3
-"""Move an issue's status label and its GitHub Project board column in one call, or audit the two. Python 3.8+, stdlib
-and the gh CLI.
+"""Move an issue's status label and its GitHub Project board column in one call, file an issue onto the board, or audit the
+two. Python 3.8+, stdlib and the gh CLI. Every gh call is `gh api`: REST where REST can do it, a few batched GraphQL calls
+for the board (the GraphQL budget is shared with every agent).
 
 Usage: python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-run] ISSUE STATUS
        python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] --audit
+       python3 .specs/kit/scripts/track.py file [BOARD] [--repo OWNER/NAME] [--dry-run]
+              (--title T --body-file F [--label L ...] | --batch FILE.json) [STATUS]
        BOARD = --owner LOGIN --project N, else the "queue" key of --config FILE (default ~/.specter-run/config.json):
        {"queue": {"owner": "<login>", "project": <number>}}
        STATUS = backlog, progress, review, waiting, blocked or done; --repo defaults to gh's current repo
 
-A move sets the board's Status column to the one option whose name contains STATUS (case-insensitive), adding the issue
-to the board first when it is missing, and sets the label in LABELS (done and backlog have none), removing the other
-LABELS (a project's own `status: ` labels stay). The four LABELS must exist in the repo: a move checks `gh label list`
-before any write, and when one is missing it changes nothing and prints the `gh label create` lines to run. Field and
-option ids come from `gh project field-list` on every run. --dry-run runs the reads and prints the writes instead of
-running them.
+A move takes an issue or a pull request number (both are boarded and labelled alike) and sets the board's Status column to
+the one option whose name contains STATUS (case-insensitive), adding the item to the board first when it is missing, and sets
+the label in LABELS (done and backlog have none), removing the other LABELS (a project's own `status: ` labels stay). The
+four LABELS must exist in the repo: a move checks the repo's labels before any write, and when one is missing it changes
+nothing and prints the `gh label create` lines to run. A move costs one GraphQL read and one or two mutations.
+
+`file` creates the issue (REST), boards it, sets its column and its status label, and prints `#N: filed, column C, label
+L`; STATUS defaults to backlog. --batch takes a JSON list of {"title", "body", "labels", "status"} and files them all in
+one run with three GraphQL calls plus two per 50 issues. If boarding fails after issues were created, the message names
+them: run `track.py N STATUS` for each.
 
 --audit is read-only. It prints one line per mismatch among the repo's issues: open and not on the board; a column that
 disagrees with the status label (no label means Backlog); closed but not in Done, or still carrying a LABELS label;
 Blocked while every blocker is closed. Blockers are GitHub's own blocked-by links when the issue has any; else the #n on
-a line that says "blocked by" (not "not blocked by"), in the body or a comment (best effort): another repo's owner/name#n
-is skipped, and a number that is not an issue here counts as closed, marked "(unknown)". Other repos' items are ignored,
-and so is a closed issue that is not on the board.
-Exit 0: moved, or no mismatch. Exit 1: mismatches. Exit 2: bad argument or config, or a gh failure, message on stderr.
+a line that says "blocked by" (not "not blocked by"), in the body or a comment (best effort, the first 100 comments):
+another repo's owner/name#n is skipped, and a number that is not an issue here counts as closed, marked "(unknown)". Other
+repos' items are ignored, and so is a closed issue that is not on the board. It reads the board and issues in 100-issue
+GraphQL pages and the blocked candidates 25 per call, then compares in memory.
+
+A run first reads `gh api rate_limit`; with fewer than 100 GraphQL points left it exits 2 and says so (a failed read of
+the limit does not stop the run). --dry-run runs the reads and prints the writes as `gh api` commands.
+Exit 0: moved or filed, or no mismatch. Exit 1: mismatches. Exit 2: bad argument or config, or a gh failure, message on stderr.
 """
 import argparse
 import json
@@ -30,6 +41,7 @@ import re
 import shlex
 import subprocess
 import sys
+from urllib.parse import quote
 
 STATUSES = ("backlog", "progress", "review", "waiting", "blocked", "done")
 LABELS = {"progress": "status: in progress", "review": "status: in review", "waiting": "status: waiting on maintainer",
@@ -38,7 +50,14 @@ OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also nev
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 BLOCKED = re.compile(r"^(?!.*\bnot blocked by\b).*\bblocked by\b.*$", re.I | re.M)
 REF = re.compile(r"(?<![\w/.-])#(\d+)")  # owner/name#5 is another repo's issue
-LIMIT = 1000  # shortcut: one page of issues and items; past it the script refuses rather than miss some, paginate then
+GQL_MIN = 100  # GraphQL points a run needs left; an audit of 262 issues costs about 10
+PAGE, BLOCKER_CHUNK, BOARD_CHUNK = 100, 25, 50  # issues per page, blocked issues per read, board writes per mutation
+PROJECT = 'projectV2(number:$n){id field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}'
+OWNER_Q = "repositoryOwner(login:$o){... on User{%s} ... on Organization{%s}}" % (PROJECT, PROJECT)
+# shortcut: 50 labels and 20 project items per issue are read, any past them are missed; page them if an issue ever carries more
+ITEM = ('id number url labels(first:50){nodes{name}} projectItems(first:20){nodes{id project{id} '
+        'fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}')
+ISSUE = ITEM + " state"  # a pull request's state is another enum, so a read that takes both types leaves it out
 
 
 class Fail(Exception):
@@ -46,7 +65,7 @@ class Fail(Exception):
 
 
 def gh(*args, dry=False):
-    """Run gh; its JSON output parsed when the call asks for JSON, else None. dry: print the command instead (writes only)."""
+    """Run `gh api ...`; its JSON output parsed (None when empty). dry: print the command instead (writes only)."""
     cmd = ["gh", *map(str, args)]
     if dry:
         print(shlex.join(cmd))
@@ -56,13 +75,27 @@ def gh(*args, dry=False):
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Fail("gh failed: %s" % e)
     if r.returncode:
-        raise Fail("%s exited %d: %s" % (shlex.join(cmd), r.returncode, r.stderr.strip()[-300:]))
-    if "--json" not in cmd and "--format" not in cmd:  # gh issue edit prints the issue URL
-        return None
+        raise Fail("%s exited %d: %s" % (shlex.join(cmd[:4]), r.returncode, r.stderr.strip()[-300:]))
     try:
         return json.loads(r.stdout) if r.stdout.strip() else None
     except ValueError:
-        raise Fail("%s printed no JSON" % shlex.join(cmd))
+        raise Fail("%s printed no JSON" % shlex.join(cmd[:4]))
+
+
+def gql(query, dry=False, **v):
+    """The `data` of one GraphQL call (None when dry); str variables go as strings, ints as ints."""
+    vars_ = [x for k, val in v.items() for x in ("-F" if isinstance(val, int) else "-f", "%s=%s" % (k, val))]
+    d = gh("api", "graphql", "-f", "query=" + query, *vars_, dry=dry)
+    return None if dry else d["data"]
+
+
+def preflight():
+    try:
+        left = gh("api", "rate_limit")["resources"]["graphql"]["remaining"]
+    except (Fail, KeyError, TypeError):
+        return  # shortcut: a failed read of the limit does not stop the run, the GraphQL call fails loudly itself
+    if left < GQL_MIN:
+        raise Fail("only %d GraphQL points left (want %d): wait for the reset (gh api rate_limit)" % (left, GQL_MIN))
 
 
 def target(a):
@@ -82,18 +115,27 @@ def target(a):
     return owner, project
 
 
-def board(owner, project):
-    """(project id, Status field id, {option name: id}, {issue url: (item id, column)})."""
-    fields = gh("project", "field-list", project, "--owner", owner, "--format", "json")["fields"]
-    status = next((f for f in fields if f.get("name") == "Status" and f.get("options")), None)
-    if status is None:
+def slug(a):
+    return a.repo or gh("api", "repos/{owner}/{repo}")["full_name"]  # REST; gh fills the placeholders from the clone
+
+
+def board_of(d, project):
+    """(project id, Status field id, {option name: id}) from an OWNER_Q answer."""
+    pj = (d.get("repositoryOwner") or {}).get("projectV2")
+    if not pj:
+        raise Fail("project %d not found for that owner" % project)
+    status = pj.get("field") or {}
+    if not status.get("options"):
         raise Fail("project %d has no Status field with options" % project)
-    pid = gh("project", "view", project, "--owner", owner, "--format", "json")["id"]
-    raw = gh("project", "item-list", project, "--owner", owner, "--format", "json", "--limit", LIMIT)
-    if raw.get("totalCount", 0) > len(raw["items"]):
-        raise Fail("the board has %d items, gh returned %d" % (raw["totalCount"], len(raw["items"])))
-    items = {i["content"]["url"]: (i["id"], i.get("status") or "No status") for i in raw["items"] if (i.get("content") or {}).get("url")}
-    return pid, status["id"], {o["name"]: o["id"] for o in status["options"]}, items
+    return pj["id"], status["id"], {o["name"]: o["id"] for o in status["options"]}
+
+
+def item_of(node, pid):
+    """(item id, column) of an issue node on project pid, else None; other projects' items are ignored."""
+    for it in node["projectItems"]["nodes"]:
+        if it["project"]["id"] == pid:
+            return it["id"], (it.get("fieldValueByName") or {}).get("name") or "No status"
+    return None
 
 
 def column(options, status):
@@ -103,53 +145,119 @@ def column(options, status):
     return hits[0]
 
 
-def move(a, owner, project, repo):
-    names = {l["name"] for l in gh("label", "list", "--json", "name", "--limit", LIMIT, *repo)}
+def check_labels(repo):
+    """Once per run: the repo has the LABELS, else nothing is written and the create lines are printed."""
+    names, page = set(), 1
+    while True:
+        got = gh("api", "repos/%s/labels?per_page=100&page=%d" % (repo, page)) or []
+        names |= {l["name"] for l in got}
+        if len(got) < 100:
+            break
+        page += 1
     missing = [l for l in LABELS.values() if l not in names]
     if missing:  # the column write would land and the label write fail: check first, change nothing
-        raise Fail("the repo lacks status labels; nothing changed. Create them:\n" + "\n".join(shlex.join(["gh", "label", "create", l, *repo]) for l in missing))
-    issue = gh("issue", "view", a.issue, "--json", "number,url,labels", *repo)
-    pid, fid, options, items = board(owner, project)
+        creates = (shlex.join(["gh", "label", "create", l, "-R", repo]) for l in missing)
+        raise Fail("the repo lacks status labels; nothing changed. Create them:\n" + "\n".join(creates))
+
+
+def edit_labels(repo, n, add, remove, dry):
+    base = "repos/%s/issues/%d/labels" % (repo, n)
+    if add:
+        gh("api", "-X", "POST", base, *[x for l in add for x in ("-f", "labels[]=" + l)], dry=dry)
+    for l in remove:
+        gh("api", "-X", "DELETE", base + "/" + quote(l, safe=""), dry=dry)
+
+
+def chunks(xs, n):
+    return [xs[i:i + n] for i in range(0, len(xs), n)]
+
+
+def add_items(pid, nodes, dry):
+    """Item ids for issue node ids, added to the board in aliased mutations of BOARD_CHUNK."""
+    ids = []
+    for part in chunks(nodes, BOARD_CHUNK):
+        m = " ".join("a%d: addProjectV2ItemById(input:{projectId:%s,contentId:%s}){item{id}}" % (i, json.dumps(pid), json.dumps(c)) for i, c in enumerate(part))
+        d = gql("mutation{%s}" % m, dry=dry)
+        ids += [d["a%d" % i]["item"]["id"] for i in range(len(part))] if d else ["<new item id>"] * len(part)
+    return ids
+
+
+def set_columns(pid, fid, pairs, dry):
+    """Set the Status column of [(item id, option id)] in aliased mutations of BOARD_CHUNK."""
+    for part in chunks(pairs, BOARD_CHUNK):
+        gql("mutation{%s}" % " ".join(
+            "s%d: updateProjectV2ItemFieldValue(input:{projectId:%s,itemId:%s,fieldId:%s,value:{singleSelectOptionId:%s}}){projectV2Item{id}}"
+            % ((i, json.dumps(pid)) + tuple(map(json.dumps, (item, fid, opt)))) for i, (item, opt) in enumerate(part)), dry=dry)
+
+
+def move(a, owner, project, repo):
+    check_labels(repo)
+    preflight()
+    ro, rn = repo.split("/")
+    d = gql("query($o:String!,$n:Int!,$ro:String!,$rn:String!,$num:Int!){%s repository(owner:$ro,name:$rn)"
+            "{issueOrPullRequest(number:$num){... on Issue{%s} ... on PullRequest{%s}}}}" % (OWNER_Q, ITEM, ITEM),
+            o=owner, n=project, ro=ro, rn=rn, num=a.issue)
+    pid, fid, options = board_of(d, project)
+    issue = d["repository"]["issueOrPullRequest"]  # a pull request is boarded and labelled like an issue
+    if issue is None:
+        raise Fail("#%d is not an issue or pull request of %s" % (a.issue, repo))
     col = column(options, a.status)
-    item = items.get(issue["url"], (None,))[0]
-    if item is None:
-        added = gh("project", "item-add", project, "--owner", owner, "--url", issue["url"], "--format", "json", dry=a.dry_run)
-        item = added["id"] if added else "<new item id>"
-    gh("project", "item-edit", "--id", item, "--project-id", pid, "--field-id", fid, "--single-select-option-id", options[col], dry=a.dry_run)
-    have = [l["name"] for l in issue["labels"]]
+    item = item_of(issue, pid)
+    item = item[0] if item else add_items(pid, [issue["id"]], a.dry_run)[0]
+    set_columns(pid, fid, [(item, options[col])], a.dry_run)
+    have = [l["name"] for l in issue["labels"]["nodes"]]
     want = LABELS.get(a.status)
-    edit = [x for l in ([want] if want and want not in have else []) for x in ("--add-label", l)]
-    edit += [x for l in have if l in LABELS.values() and l != want for x in ("--remove-label", l)]
-    if edit:
-        gh("issue", "edit", a.issue, *edit, *repo, dry=a.dry_run)
+    edit_labels(repo, a.issue, [want] if want and want not in have else [], [l for l in have if l in LABELS.values() and l != want], a.dry_run)
     print("#%d: column %s, label %s%s" % (a.issue, col, want or "none", " (dry run)" if a.dry_run else ""))
     return 0
 
 
-def blockers(n, repo, state):
-    """{"#n": open?} for issue n: GitHub's blocked-by links, else the text scan (an unknown number counts as closed)."""
-    v = gh("issue", "view", n, "--json", "body,comments,blockedBy", *repo)
+def blocker_data(repo, nums):
+    """{n: issue node with body, comments and blockedBy} for the blocked candidates, BLOCKER_CHUNK per call."""
+    ro, rn = repo.split("/")
+    out = {}
+    for part in chunks(nums, BLOCKER_CHUNK):
+        body = " ".join("i%d: issue(number:%d){number body comments(first:100){nodes{body}} blockedBy(first:100){nodes{number state}}}" % (n, n)
+                        for n in part)
+        d = gql("query($ro:String!,$rn:String!){repository(owner:$ro,name:$rn){%s}}" % body, ro=ro, rn=rn)["repository"]
+        out.update({int(k[1:]): v for k, v in d.items()})
+    return out
+
+
+def blockers(v, state):
+    """{"#n": open?} for an issue node: GitHub's blocked-by links, else the text scan (an unknown number counts as closed)."""
     nodes = (v.get("blockedBy") or {}).get("nodes") or []
     if nodes:
         return {"#%d" % b["number"]: b["state"] == "OPEN" for b in nodes}
-    texts = [v.get("body") or ""] + [c.get("body") or "" for c in v.get("comments") or []]
+    # shortcut: the first 100 comments are scanned, a "blocked by" line after them is missed; page the comments then
+    texts = [v.get("body") or ""] + [c.get("body") or "" for c in (v.get("comments") or {}).get("nodes") or []]
     refs = {int(m) for t in texts for line in BLOCKED.findall(t) for m in REF.findall(line)}
     return {"#%d" % x + ("" if x in state else " (unknown)"): state.get(x) == "OPEN" for x in sorted(refs)}
 
 
 def audit(owner, project, repo):
-    _, _, options, items = board(owner, project)
-    issues = gh("issue", "list", "--state", "all", "--limit", LIMIT, "--json", "number,state,labels,url", *repo)
-    if len(issues) >= LIMIT:
-        raise Fail("the repo has %d or more issues" % LIMIT)
-    state = {i["number"]: i["state"] for i in issues}
+    preflight()
+    ro, rn = repo.split("/")
+    pid, _, options = board_of(gql("query($o:String!,$n:Int!){%s}" % OWNER_Q, o=owner, n=project), project)
+    nodes, after = [], None
+    while True:
+        r = gql("query($ro:String!,$rn:String!,$c:String){repository(owner:$ro,name:$rn)"
+                "{issues(first:%d,after:$c){pageInfo{hasNextPage endCursor} nodes{%s}}}}" % (PAGE, ISSUE),
+                ro=ro, rn=rn, **({"c": after} if after else {}))["repository"]["issues"]
+        nodes += r["nodes"]
+        if not r["pageInfo"]["hasNextPage"]:
+            break
+        after = r["pageInfo"]["endCursor"]
+    issues = [(n["number"], n["state"], [l["name"] for l in n["labels"]["nodes"]], (item_of(n, pid) or (None, None))[1]) for n in nodes]
+    state = {n: s for n, s, _, _ in issues}
     by_label = {LABELS[s]: column(options, s) for s in LABELS}
     backlog, blocked, done = column(options, "backlog"), column(options, "blocked"), column(options, "done")
+    cands = [n for n, s, ls, col in issues if s == "OPEN" and col is not None and (col == blocked or LABELS["blocked"] in ls)]
+    data = blocker_data(repo, cands) if cands else {}
     bad = []
-    for i in sorted(issues, key=lambda i: i["number"]):
-        n, col = i["number"], items.get(i["url"], (None, None))[1]
-        labels = [l["name"] for l in i["labels"] if l["name"] in by_label]
-        if i["state"] != "OPEN":
+    for n, st, ls, col in sorted(issues):
+        labels = [l for l in ls if l in by_label]
+        if st != "OPEN":
             if col is not None and col != done:
                 bad.append("#%d closed, but in column %s" % (n, col))
             if labels:
@@ -162,32 +270,106 @@ def audit(owner, project, repo):
             bad.append("#%d status labels %s: want one of %s" % (n, ", ".join(labels), ", ".join(by_label)))
         elif col != (by_label[labels[0]] if labels else backlog):
             bad.append("#%d in column %s, but %s" % (n, col, "labelled " + labels[0] if labels else "has no status label"))
-        if col == blocked or LABELS["blocked"] in labels:
-            b = blockers(n, repo, state)
+        if n in data:
+            b = blockers(data[n], state)
             if b and not any(b.values()):
                 bad.append("#%d blocked, but every blocker is closed: %s" % (n, ", ".join(b)))
     print("\n".join(bad + ["track: %d mismatch(es) among %d issues" % (len(bad), len(issues))]))
     return 1 if bad else 0
 
 
-def main(argv=None):
-    p = argparse.ArgumentParser(prog="track.py", description="Set an issue's status label and board column, or audit them.")
-    p.add_argument("issue", nargs="?", type=int)
-    p.add_argument("status", nargs="?", choices=STATUSES)
-    p.add_argument("--audit", action="store_true")
+def specs_of(a):
+    """[{title, body, labels, status}] from --title/--body-file or --batch; Fail on anything malformed."""
+    if a.batch:
+        if a.title or a.body_file or a.label:
+            raise Fail("--batch replaces --title, --body-file and --label")
+        try:
+            with open(a.batch) as f:
+                raw = json.load(f)
+        except (OSError, ValueError) as e:
+            raise Fail("--batch: %s" % e)
+    elif a.title is not None and a.body_file:
+        try:
+            with open(a.body_file) as f:
+                raw = [{"title": a.title, "body": f.read(), "labels": a.label}]
+        except OSError as e:
+            raise Fail("--body-file: %s" % e)
+    else:
+        raise Fail("file wants --title and --body-file, or --batch")
+    out = []
+    for r in raw if isinstance(raw, list) else [None]:
+        if not (isinstance(r, dict) and isinstance(r.get("title"), str) and r["title"].strip() and isinstance(r.get("body", ""), str)
+                and isinstance(r.get("labels") or [], list) and all(isinstance(l, str) for l in r.get("labels") or [])
+                and r.get("status", a.status) in STATUSES):
+            raise Fail("each issue wants a title, a string body, a list of labels and a status of %s: %r" % (", ".join(STATUSES), r))
+        out.append({"title": r["title"], "body": r.get("body", ""), "labels": r.get("labels") or [], "status": r.get("status", a.status)})
+    if not out:
+        raise Fail("nothing to file")
+    return out
+
+
+def file_issues(specs, owner, project, repo, dry):
+    check_labels(repo)
+    preflight()
+    pid, fid, options = board_of(gql("query($o:String!,$n:Int!){%s}" % OWNER_Q, o=owner, n=project), project)
+    cols = [column(options, s["status"]) for s in specs]  # a bad status fails before the first issue exists
+    made = []
+    try:
+        for s in specs:
+            want = LABELS.get(s["status"])
+            r = gh("api", "-X", "POST", "repos/%s/issues" % repo, "-f", "title=" + s["title"], "-f", "body=" + s["body"],
+                   *[x for l in s["labels"] + ([want] if want else []) for x in ("-f", "labels[]=" + l)], dry=dry)
+            if not dry:
+                made.append((r["number"], r["node_id"], want))
+        if dry:
+            return 0
+        items = add_items(pid, [m[1] for m in made], False)
+        set_columns(pid, fid, [(it, options[c]) for it, c in zip(items, cols)], False)
+    except Fail as e:
+        if made:
+            raise Fail("%s\nfiled but not on the board with its column: %s; run track.py N STATUS for each" % (e, ", ".join("#%d" % m[0] for m in made)))
+        raise
+    for (n, _, want), c in zip(made, cols):
+        print("#%d: filed, column %s, label %s" % (n, c, want or "none"))
+    return 0
+
+
+def flags(p):
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--owner")
     p.add_argument("--project", type=int)
     p.add_argument("--config", default="~/.specter-run/config.json")
     p.add_argument("--repo")
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    filing = bool(argv) and argv[0] == "file"
+    p = argparse.ArgumentParser(prog="track.py file" if filing else "track.py",
+                                description="Set an issue's status label and board column, file an issue onto the board, or audit them.")
+    flags(p)
+    if filing:
+        argv = argv[1:]
+        p.add_argument("status", nargs="?", choices=STATUSES, default="backlog")
+        p.add_argument("--title")
+        p.add_argument("--body-file")
+        p.add_argument("--label", action="append", default=[])
+        p.add_argument("--batch")
+    else:
+        p.add_argument("issue", nargs="?", type=int)
+        p.add_argument("status", nargs="?", choices=STATUSES)
+        p.add_argument("--audit", action="store_true")
     a = p.parse_args(argv)
-    if a.audit == (a.issue is not None) or (a.issue is not None and (a.status is None or a.issue <= 0)):
+    if not filing and (a.audit == (a.issue is not None) or (a.issue is not None and (a.status is None or a.issue <= 0))):
         p.error("give ISSUE STATUS, or --audit alone")
     if a.repo is not None and not REPO.fullmatch(a.repo):
         p.error("--repo wants OWNER/NAME")
     try:
         owner, project = target(a)
-        repo = ["-R", a.repo] if a.repo else []
+        if filing:
+            specs = specs_of(a)
+            return file_issues(specs, owner, project, slug(a), a.dry_run)
+        repo = slug(a)
         return audit(owner, project, repo) if a.audit else move(a, owner, project, repo)
     except Fail as e:
         print("track: %s" % e, file=sys.stderr)

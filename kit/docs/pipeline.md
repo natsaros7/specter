@@ -67,4 +67,5 @@ checks. One script merges a task PR into a story's integration branch, at the ba
 An orchestrator you build or buy reads the blocks above: `### Gates`, `### Review` (`reviewed at:`, `rounds:`), `### Risk tier` and
 `### Readiness`, plus `--evidence` after the merge. A pipeline that works by hand comes before an orchestrator.
 On a GitHub Project board, `track.py <issue> <status>` moves the column and the `status:` label together at every
-status change, and `track.py --audit` lists where they disagree.
+status change, `track.py file --title T --body-file F` files an issue onto the board in one step (no drift), and
+`track.py --audit` lists where they disagree.
