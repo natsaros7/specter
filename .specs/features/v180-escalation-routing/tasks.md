@@ -23,13 +23,13 @@ roster, the escalate playbook and the org chart (task 4).
   strict parse of its call, its record masked in the brief; every call still posts held;
   test first in G6 o22 (controller edits by hand (a managed rule)). **Trust layer**: built on deep; deep adversarial review;
   the session merges into the story branch — [REQ-V180-01] [REQ-V180-02] [REQ-V180-03] [REQ-V180-04] [REQ-V180-05] [REQ-V180-13]
-- [ ] 2 Release by rung: a valid `release` posts the record on the plan issue with no label and journals `released` and a
+- [x] 2 Release by rung: a valid `release` posts the record on the plan issue with no label and journals `released` and a
   `reset` (row `release`); one release per task, then the Board, lifted by a maintainer reset that resume records on the
   run; `board` and `maintainer` calls post held at that rung;
   tripwire and `guarded-task` unchanged; test first in G6 o23, plus a `gh.failpost` switch in the fake `gh` (controller
   edits by hand (a managed rule)). **Trust layer**: built on deep; deep adversarial review; the session merges into the
   story branch · after: 1 — [REQ-V180-06] [REQ-V180-07] [REQ-V180-08] [REQ-V180-09] [REQ-V180-13]
-- [ ] 3 The factory board leaves a released run out of "Waiting on you"; test first in G6's board section (controller edits
+- [x] 3 The factory board leaves a released run out of "Waiting on you"; test first in G6's board section (controller edits
   by hand (a managed rule)). Orchestrator (guarded, no trust behaviour); standard build, deep review; the session merges
   into the story branch · after: 2 — [REQ-V180-10] [REQ-V180-13]
 - [ ] 4 Say what the code does: the orchestrator README, the escalate playbook, the three manager cards, the roster's
