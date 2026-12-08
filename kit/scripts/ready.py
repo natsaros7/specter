@@ -56,6 +56,15 @@ import tiers  # noqa: E402
 
 USAGE = "usage: ready.py [--specs DIR] [--range A...B] [--pr FILE] [--json] [--auto-merge] | --help"
 ROW = re.compile(r"- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run)")
+CODE = re.compile(r"(`+).+?\1")
+COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
+# what may open an HTML comment or block that GitHub hides, outside a closed `<!--...-->` pair: never emulated, refused
+OPENER = re.compile(r"<!--|<\?|<![A-Za-z]|<!\[CDATA\[")
+AMBIGUOUS = "\0ambiguous"  # walk's last row at an ambiguous opener (a NUL in the text reads as U+FFFD: never forged)
+TAG = re.compile(r"(?:\s*(?:[>*+-]|\d+[.)]))*\s*</?[A-Za-z]")  # a line that starts with a tag, behind any quote or list lead
+RAW = re.compile(r"(?:\s*(?:[>*+-]|\d+[.)]))*\s*<(?:script|pre|style|textarea)\b", re.I)
+RAW_END = re.compile(r"</(?:script|pre|style|textarea)>", re.I)
+BREAKS = dict.fromkeys(map(ord, "\v\f\x1c\x1d\x1e\x85\u2028\u2029"), " ")  # splitlines' breaks besides \n and \r
 
 
 def human_findings(text):
@@ -64,18 +73,72 @@ def human_findings(text):
     return any(re.match(r"\s*Human-Findings\s*:", line, re.I) for line in text.splitlines())
 
 
-def visible(text):
-    """The text a reader sees: HTML comments and fenced code blocks dropped, so a hidden block counts for nothing."""
-    out, fence = [], None
-    for line in re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S).splitlines():
+def cut(line, raw):
+    """(line without its closed `<!--...-->` pairs, True when an OPENER is left). raw "yes": raw HTML, which reads no
+    code span; "maybe": raw HTML or markdown, so pairs that differ with and without code spans are ambiguous too."""
+    masked = CODE.sub(lambda c: "\1" * len(c.group()), line)  # a `<!--` in a code span is text in markdown
+    pairs = [c.span() for c in COMMENT.finditer(line if raw == "yes" else masked)]
+    if raw == "maybe" and pairs != [c.span() for c in COMMENT.finditer(line)]:
+        return line, True
+    for s, e in reversed(pairs):
+        line, masked = line[:s] + line[e:], masked[:s] + masked[e:]
+    return line, bool(OPENER.search(line if raw else masked))
+
+
+def walk(text, marks=None):
+    """[(line number, line)] of the text a reader sees, in document order: lines split on \\n only (CR LF and CR read as
+    \\n); a fence first, and nothing inside it is a comment. Outside one, a `<!--` at 0 to 3 spaces that does not close
+    on its line hides up to the first line holding `-->`, and a comment closed on its line is cut out. GitHub's HTML
+    blocks are not emulated: any other `<!--`, a `<?`, `<!X` or `<![CDATA[` (outside a code span, and on a line that
+    starts with a tag even inside one), or a fence opened before a blank line ends a run of lines that started with a
+    tag (or before `</pre>` and the like), is ambiguous: the walk ends there with the row (line number, AMBIGUOUS). A
+    line that is a key of marks, stripped, becomes its value (a NUL in the text reads as U+FFFD, as a browser shows it,
+    so the text cannot forge a value or AMBIGUOUS)."""
+    out, fence, comment, html, marks = [], None, False, None, marks or {}
+    for n, line in enumerate(text.replace("\0", "\ufffd").replace("\r\n", "\n").replace("\r", "\n").split("\n"), 1):
         m = re.match(r"\s*(`{3,}|~{3,})(.*)", line)
+        if html == "blank" and not line.strip(" \t"):  # a blank line ends a run that started with a tag
+            html = None
+        if comment:
+            if "-->" not in line:
+                continue
+            comment, (line, odd) = False, cut(line.split("-->", 1)[1], "yes")  # the rest of a comment's last line is raw
+            if odd:
+                return out + [(n, AMBIGUOUS)]
+            if line.strip():
+                out.append((n, line))
+            continue
         if fence:  # closes on its own character, at least as long, with no info string (CommonMark)
             fence = None if m and m.group(1)[0] == fence[0] and len(m.group(1)) >= len(fence) and not m.group(2).strip() else fence
-        elif m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # 4+ spaces, a tab or ```x``` is code
+            continue
+        if line.strip() in marks:
+            out.append((n, marks[line.strip()]))
+            continue
+        if m and re.match(" {0,3}[`~]", line) and not (m.group(1)[0] == "`" and "`" in m.group(2)):  # 4+ spaces, a tab or ```x``` is code
+            if html:  # GitHub may read this fence as raw HTML, where a `<!--` hides
+                return out + [(n, AMBIGUOUS)]
             fence = m.group(1)
-        else:
-            out.append(line)
-    return "\n".join(out)
+            continue
+        if re.match(r" {0,3}<!--", line) and not COMMENT.match(line.lstrip(" ")):
+            comment = True
+            continue
+        html = html or (RAW_END if RAW.match(line) else "blank" if TAG.match(line) else None)
+        line, odd = cut(line, "yes" if re.match(r" {0,3}<!--", line) else "maybe" if html or re.match(r" {0,3}<", line) else None)
+        if odd:
+            return out + [(n, AMBIGUOUS)]
+        out.append((n, line))
+        if html is RAW_END and RAW_END.search(line):
+            html = None
+    return out
+
+
+def visible(text):
+    """The text a reader sees, as walk() reads it, so a hidden block counts for nothing: nothing after an ambiguous opener
+    counts (provenance then finds no Gates block and refuses). Every other break splitlines knows
+    (U+2028 among them) reads as a space: GitHub breaks lines on \\n and \\r only, and the checks split this text again.
+    A final line end ends the last line, as splitlines reads it: no empty line follows."""
+    rows = walk(re.sub(r"(?:\r\n|\r|\n)\Z", "", text))
+    return "\n".join(line for _, line in rows if line != AMBIGUOUS).translate(BREAKS)
 
 
 def block(text, heading):

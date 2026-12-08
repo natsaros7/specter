@@ -6,6 +6,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -218,7 +219,8 @@ LOCK = "\n### BLOCKER\n- a.py:3 drops the lock\n"
 expect("B1: a comment opened inside a fence hides nothing", body(review=B + F + "\n<!--\n" + F + LOCK + F + "\n-->\n" + F + "\n"),
        ["names a blocker"])
 expect("B1: <!--> is an empty comment, closed on its line", body(review=B + "<!-->" + LOCK + "x -->\n"), ["names a blocker"])
-expect("B1: a mid-line <!-- across a blank line is text", body(review=B + "note <!--\n" + LOCK + "\n-->\n"), ["names a blocker"])
+expect("B1: a mid-line <!-- across a blank line is ambiguous: one html finding (v171, fail closed)",
+       body(review=B + "note <!--\n" + LOCK + "\n-->\n"), ["html: line 30: a comment opener GitHub may hide"])
 expect("B1: U+2028 is no line break", body(review=B + "note\u2028" + F + LOCK + "end\u2028" + F + "\n"), ["names a blocker"])
 expect("B1: a `<!--` code span, then a BLOCKER section", body(review=B + "- an unclosed `<!--` hides text\n" + LOCK + "\nclose it with `-->`.\n"),
        ["names a blocker"])
@@ -254,9 +256,9 @@ expect("B1: a `<!--` code span opens no comment on its line", body(bs("the fille
 expect("B2: a padded placeholder < one line about the change >", body(bs("the filler.", "< one line about the change >")),
        ["placeholder: line 13"])
 expect("B2: old <- new -> next is prose", body(bs("the filler.", "the filler (old <- new -> next).")))
-# shortcut pinned: a mid-line comment that spans lines is read as text (pr_body.lines)
-expect("B3: a mid-line comment over two lines is read as text", body(bs("the filler.", "the filler. <!-- note\nTODO later -->")),
-       ["placeholder: line 14"])
+# v171: a mid-line comment that spans lines is ambiguous (it was read as text): one html finding, nothing read past it
+expect("B3: a mid-line comment over two lines is ambiguous: one html finding", body(bs("the filler.", "the filler. <!-- note\nTODO later -->")),
+       ["html: line 13: a comment opener GitHub may hide"])
 expect("prose 'Verdict not affected by ...' is no verdict line", body(review=B + "Verdict not affected by the advisory below.\n"))
 expect("'Verdict: not affected' is a second verdict line", body(review=B + "Verdict: not affected by the advisory below.\n"),
        ["review: needs exactly one VERDICT"])
@@ -552,6 +554,10 @@ n = int(open(seen).read()) if os.path.exists(seen) else 0
 open(seen, "w").write(str(n + 1))
 replies = spec.get(kind) or [[99, "", "fake gh: no reply for " + kind]]
 rc, out, err = replies[min(n, len(replies) - 1)]
+if out == "SIGINT":  # Ctrl-C at the bar while it waits on this call
+    import signal, time
+    os.kill(os.getppid(), signal.SIGINT)
+    time.sleep(5)
 sys.stdout.write(out if isinstance(out, str) else json.dumps(out))
 sys.stderr.write(err)
 sys.exit(rc)
@@ -614,6 +620,21 @@ def pr(state="open", merged=False, draft=False, base="integ", sha=H, repo="o/r",
             "head": {"ref": ref, "sha": sha, "repo": {"full_name": repo} if repo else None}}
 
 
+def stacked_on(n, ref=HEAD_REF):
+    """An open PR as the base= list returns it: number and base ref."""
+    return {"number": n, "base": {"ref": ref}}
+
+
+def headed_by(n, ref=HEAD_REF, repo="o/r"):
+    """An open PR as the head= list returns it: number, head ref and head repo."""
+    return {"number": n, "head": {"ref": ref, "repo": {"full_name": repo} if repo else None}}
+
+
+def branch_at(sha=H, protected=False):
+    """The protected read of the head branch: GitHub's branch object, its tip at sha."""
+    return [[0, {"protected": protected, "commit": {"sha": sha}}, ""]]
+
+
 def view(text=GOOD, sha=H):
     return [[0, {"body": text, "headRefOid": sha, "baseRefName": "integ", "baseRefOid": BSHA}, ""]]
 
@@ -629,6 +650,11 @@ CFG = Path(TMP.name) / "config.json"
 CFG.write_text(json.dumps({"queue": {"owner": "o", "project": 1}}))
 
 
+def sigint():
+    """The bar takes Ctrl-C as a terminal gives it, even when this run inherited SIGINT ignored (a job started with &)."""
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+
+
 def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=None, args=("7", "--repo", "o/r"), heads=None,
             delete=None, kit=None, closed=False, more=None, specs=True):
     """(rc, output, [gh argv], clone): one bar run in a fresh copy of the fixture clone, against the fake gh."""
@@ -641,7 +667,7 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     spec = {"pr": reads or [[0, pr(), ""], [0, pr(), ""], [0, merged, ""]], "repo": [[0, {"default_branch": "main"}, ""]], "view": view_ or view(),
             "PUT": put or [[0, {"merged": True, "sha": "f" * 40}, ""]], "list": listed or [[0, [], ""]],
             "PATCH": patch or [[0, {"number": 8}, ""]], "DELETE": delete or [[0, "", ""]],
-            "heads": heads or [[0, [], ""]], "closed": [[0, [], ""]], "branch": [[0, {"protected": False}, ""]],
+            "heads": heads or [[0, [], ""]], "closed": [[0, [], ""]], "branch": branch_at(),
             "project-ctx": [[0, CTX, ""]], "issues": [[0, issues_page(), ""]]}
     spec.update(more or {})
     b = d / "bin"
@@ -656,12 +682,12 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--config", str(CFG)]
     cmd += ["--specs", str(clone / ".specs")] if specs else []  # specs=False: the bar's own default
     if closed:  # a caller that closes the pipe at once, as `| head -n 0` would
-        p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        p = subprocess.Popen(cmd, cwd=clone, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env, preexec_fn=sigint)
         p.stdout.close()
         err = p.stderr.read()
         rc, out = p.wait(timeout=300), err
     else:
-        r = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, env=env, timeout=300)
+        r = subprocess.run(cmd, cwd=clone, capture_output=True, text=True, env=env, timeout=300, preexec_fn=sigint)
         rc, out = r.returncode, r.stdout + r.stderr
     return rc, out, [json.loads(l) for l in log.read_text().splitlines()], clone
 
@@ -760,7 +786,7 @@ def reread_other_head():
 
 
 def stacked():
-    rc, out, calls, clone = run_bar(listed=[[0, [{"number": 8}], ""]])
+    rc, out, calls, clone = run_bar(listed=[[0, [stacked_on(8)], ""]])
     w = writes(calls)
     lists = [a for a in calls if any("/pulls?state=open" in x for x in a)]  # the audit's closed-PR reads come after
     if rc != 0 or w != [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE]:
@@ -771,7 +797,7 @@ def stacked():
 
 
 def stacked_fails():
-    rc, out, calls, clone = run_bar(listed=[[0, [{"number": 8}], ""]], patch=[[1, "", "gh: Validation Failed (HTTP 422)"]])
+    rc, out, calls, clone = run_bar(listed=[[0, [stacked_on(8)], ""]], patch=[[1, "", "gh: Validation Failed (HTTP 422)"]])
     if rc != 3 or DELETE in writes(calls) or local(clone) != H or "#8" not in out:
         return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
 
@@ -822,11 +848,11 @@ kept("a local branch cut from the head (local only)", "story/t-2", setup=cut_fro
 
 # --- task 3 review (BLOCKED at fd8681c): blockers 1 and 2, advisories 2 to 5, 7 and 11 ---
 kept("a head that is the default branch (a back-merge), before any list call", "default branch", nolist=True,
-     reads=reads3(pr(ref="main")), listed=[[0, [{"number": 9}], ""]])
-kept("a protected branch, before any retarget", "protected", more={"branch": [[0, {"protected": True}, ""]]},
-     listed=[[0, [{"number": 8}], ""]])
-kept("another open PR from the same head branch, named, with no retarget", "#9", heads=[[0, [{"number": 9}], ""]],
-     listed=[[0, [{"number": 8}], ""]])
+     reads=reads3(pr(ref="main")), listed=[[0, [stacked_on(9)], ""]])
+kept("a protected branch, before any retarget", "protected", more={"branch": branch_at(protected=True)},
+     listed=[[0, [stacked_on(8)], ""]])
+kept("another open PR from the same head branch, named, with no retarget", "#9", heads=[[0, [headed_by(9)], ""]],
+     listed=[[0, [stacked_on(8)], ""]])
 
 
 def changed_before_put(name, second, why):
@@ -1064,7 +1090,7 @@ landing("a tracked head with a pushed stacked branch: kept local ref, a clean au
 landing("a tracked head with an unpushed commit: kept, never flagged for deletion, exit 0", tracked_ahead, [put_of(), DELETE])
 landing("a 404 on the protected read still retargets the stacked PR before the DELETE", None,
         [put_of(), ["api", "-X", "PATCH", "repos/o/r/pulls/8", "-f", "base=integ"], DELETE], gone_local=True,
-        listed=[[0, [{"number": 8}], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
+        listed=[[0, [stacked_on(8)], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
 landing("a 502 on the protected read keeps the branch and exits 3", None, [put_of()], rc_want=3,
         more={"branch": [[1, "", "gh: Bad Gateway (HTTP 502)"]]})
 
@@ -1139,6 +1165,152 @@ def review_example():
 
 case("doc: final-pr.md's template, filled with fixed text and then by fill, passes the check; it keeps both fill markers", final_pr_template)
 case("doc: review-loop.md's Review example, bound to the head, passes the Review rules", review_example)
+
+# --- v171: ready.visible as GitHub renders (#424) and the bar's hardening (#436 items 1, 2 and 4) ---
+try:
+    import ready
+except ImportError:
+    ready = None
+
+
+def gates_seen(before, want=1, after=GATES):
+    """`before`, a blank line and `after`: ready.visible keeps one Gates block (want=1) or none (want=0)."""
+    def run():
+        n = len(ready.block(ready.visible(before + "\n" + after), "Gates"))
+        if n != want:
+            return "want %d Gates block(s) in %r, found %d" % (want, before + "\n" + after, n)
+    return run
+
+
+case("ready.visible: a comment opener inside a fence hides nothing after the fence", gates_seen("```\n<!--\n```\n"))
+case("ready.visible: a comment opener in a code span is text", gates_seen("Quote `<!--` here.\n"))
+case("ready.visible: an empty <!--> closes where it opens", gates_seen("<!-->\n"))
+case("ready.visible: an empty <!---> closes where it opens", gates_seen("<!--->\n"))
+case("ready.visible: a mid-line unclosed opener is ambiguous: hidden to the end (fail closed)", gates_seen("text <!-- note\n", 0))
+case("ready.visible: a U+2028 fake fence line opens no fence", gates_seen("intro\u2028```\n"))
+case("ready.visible: a real comment still hides its block", gates_seen("<!--\n" + GATES + "-->\n", 0, ""))
+case("ready.visible: a real fence still hides its block", gates_seen("```\n" + GATES + "```\n", 0, ""))
+case("ready.visible: a ### Gates after a U+2028 is no heading", gates_seen("intro\u2028" + GATES.replace("\n", "\u2028"), 0, ""))
+
+
+def inline_comment():
+    got = ready.visible("a <!-- x --> b\r\nc\rd")
+    if got != "a  b\nc\nd":
+        return "got %r" % got
+
+
+case("ready.visible: a comment closed on its line is cut out; CR LF and CR are line ends", inline_comment)
+
+
+def last_line_end():
+    got = [ready.visible(x) for x in ("a\n", "a\r\n", "a\r", "a\n\n", "a")]
+    if got != ["a", "a", "a", "a\n", "a"]:
+        return "got %r" % got
+
+
+case("ready.visible: a final line end makes no empty last line, as splitlines read it", last_line_end)
+
+
+def provenance_code_span():
+    """v170 #425: a body quoting a bare opener in a code span above its Gates block; provenance read 'found 0'."""
+    text = bound(BASE + "\nIt quotes `<!--` in a code span.\n\n" + GATES + "\n### Review\n" + REVIEW, H)  # no fill marker closes it
+    rc, out, calls, clone = run_bar(reads=reads3(pr(text=text)), view_=view(text))
+    if rc != 0 or writes(calls) != [put_of(), DELETE]:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar: provenance finds the Gates block after a code span quoting a bare comment opener (#425)", provenance_code_span)
+landing("a head= reply whose PRs have another head or repo is skipped: the branch is deleted", None, [put_of(), DELETE],
+        gone_local=True, heads=[[0, [headed_by(9, ref="other"), headed_by(10, repo="fork/r"), headed_by(11, repo=None)], ""]])
+landing("a base= reply whose PR has another base gets no PATCH", None, [put_of(), DELETE], gone_local=True,
+        listed=[[0, [stacked_on(8, ref="other")], ""]])
+
+
+def pushed_after():
+    rc, out, calls, clone = run_bar(listed=[[0, [stacked_on(8)], ""]], more={"branch": branch_at(H1)})
+    if rc != 0 or writes(calls) != [put_of()] or local(clone) != H or "pushed after the merge" not in out or "audit clean" not in out:
+        return "rc %s, writes %s, local %s: %s" % (rc, writes(calls), local(clone), out.strip()[-400:])
+
+
+case("bar keeps the branch, remote and local, with no retarget, when its remote tip is not the merged head", pushed_after)
+INF = '[{"number": Infinity, "merged_at": "2026-12-07T10:00:00Z", "head": {"ref": "%s", "sha": "%s", "repo": {"full_name": "o/r"}}}]' % (
+    HEAD_REF, H)
+
+
+def boom(name, **kw):
+    def run():
+        rc, out, calls, clone = run_bar(**kw)
+        if rc != 3 or writes(calls)[:1] != [put_of()] or "never retry" not in out:
+            return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-400:])
+    case("bar: an unexpected exception " + name + " exits 3", run)
+
+
+boom("in the cleanup (an int overflow on a PR number)", heads=[[0, INF, ""]])
+boom("in the audit after a merge", setup=wt_branch, more={"closed": [[0, INF, ""]]})
+
+# --- v171 review (BLOCKED at 7132b10): a comment inside a CommonMark HTML block hides on GitHub ---
+# each input's GitHub render checked with `gh api markdown -f mode=gfm` (2026-12-07)
+for name, text, want in [
+        ("<div><!-- hides up to -->", "<div><!--\n" + GATES + "-->\n</div>", 0),
+        ("<details><summary>x</summary><!-- hides up to -->", "<details><summary>x</summary><!--\n" + GATES + "-->", 0),
+        ("<div>, a ``` line, <!--: no fence inside an HTML block", "<div>\n```\n<!--\n```\n" + GATES + "-->", 0),
+        ("<div><!-- still open at the block's blank line hides the rest of the body", "<div><!--\n\n" + GATES + "\nafter -->\n", 0),
+        ("<pre> runs past blank lines to </pre>: a mid-line <!-- in it hides", "<pre>\n\nfoo <!--\n\n" + GATES + "-->\n</pre>", 0),
+        ("<!-- a --> <!-- on one line: the second opener hides the rest", "<!-- a --> <!--\n" + GATES + "-->", 0),
+        ("<?x ... ?> is hidden whole", "<?x\n" + GATES + "?>", 0),
+        ("<span><!-- is ambiguous: hidden to the end (fail closed)", "<span><!--\n" + GATES + "-->", 0),
+        ("a mid-line opener after a <div> block is ambiguous", "<div>\nfoo\n\nbar <!--\n" + GATES + "-->", 0),
+        ("<div><!-- closed on a later line is still ambiguous", "<div><!--\n-->\n\n" + GATES, 0),
+        ("a comment closed on its own line inside a <div> hides only itself", "<div>\n<!-- x -->\n</div>\n\n" + GATES, 1),
+        ("a <!-- in a code span on a <div> line is ambiguous (raw HTML reads no code span)", "<div> `<!--`\n" + GATES + "-->", 0)]:
+    case("ready.visible: " + name, gates_seen(text, want, ""))
+
+
+def html_block_forged():
+    """The review's repro: a Gates and Review block GitHub hides in a <div> comment; provenance must refuse it."""
+    t = bound(BASE + "\n<div><!--\n" + GATES + "\n### Review\n" + REVIEW + "-->\n</div>\n", H)
+    rc, out, calls, clone = run_bar(reads=reads3(pr(text=t)), view_=view(t))
+    if rc != 1 or writes(calls) or "provenance.py exited" not in out:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("bar refuses a Gates and Review block hidden in an HTML block's comment", html_block_forged)
+boom("from Ctrl-C in the cleanup (not 130)", heads=[[0, "SIGINT", ""]])
+
+# --- v171 review round 2 (BLOCKED at 05aeac4): no emulation; an ambiguous opener fails closed ---
+def forged(prefix):
+    """A Gates and Review block after an opener GitHub hides behind (checked with gh api markdown): the bar refuses it."""
+    def run():
+        t = bound(BASE + "\n" + prefix + "\n" + GATES + "\n### Review\n" + REVIEW, H)
+        if ready.block(ready.visible(t), "Gates"):
+            return "visible keeps the Gates block after %r" % prefix
+        rc, out, calls, clone = run_bar(reads=reads3(pr(text=t)), view_=view(t))
+        if rc != 1 or writes(calls) or "provenance.py exited" not in out:
+            return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+    return run
+
+
+for prefix in ("> <!--", "- <!--", "> <div><!--", "<source><!--"):
+    case("bar refuses a Gates block after %s (provenance finds none)" % prefix, forged(prefix))
+OPENER = "comment opener GitHub may hide"
+expect("check: <search><!-- before a BLOCKER item is one finding", body(review=REVIEW + "\n<search><!--\n- BLOCKER: x\n-->\n"), [OPENER])
+expect("check: a lone <span> after a paragraph, then foo <!-- before a BLOCKER item, is one finding",
+       body(review=REVIEW + "\nsome text\n<span>\nfoo <!--\n- BLOCKER: x\n-->\n"), [OPENER])
+expect("check: a tag line whose code span quotes <!-- (raw HTML and markdown disagree) is one finding",
+       body(review=REVIEW + "\n- <b>`<!--`</b> BLOCKER: x -->\n"), [OPENER])
+expect("check: a <? x > block holding a BLOCKER item is one finding", body(review=REVIEW + "\n<? x >\n- BLOCKER: y\n?>\n"), [OPENER])
+
+
+def clean_template():
+    """A clean template body with no HTML but the fill markers: check finds nothing and the bar merges it."""
+    if pr_body.check(GOOD, H):
+        return "check: %s" % pr_body.check(GOOD, H)
+    rc, out, calls, clone = run_bar()
+    if rc != 0 or writes(calls) != [put_of(), DELETE]:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("a clean template body with no HTML passes check and provenance, and the bar merges it", clean_template)
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()

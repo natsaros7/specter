@@ -22,7 +22,9 @@ Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR
 7. Cleanup. Kept, with the reason printed: a head that is the default branch (a back-merge); a head in another repo (a
    fork, or a deleted one); a branch that a registered worktree of this clone has checked out, or any branch while a
    worktree sits detached at the merged head; a branch another open PR uses as its head (a DELETE would close it); a
-   protected branch (one REST read; a 404 there is no keep, so the retargets still run). Otherwise
+   protected branch, or one whose remote tip is not the merged head (a push after the merge), both from one REST read
+   of the branch (a 404 there is no keep, so the retargets still run). A PR the head or base list returns is counted or
+   retargeted only when its head (ref and repo) or base really is the branch; any other is printed and skipped. Otherwise
    each open PR based on the branch is retargeted to the merged PR's base first (REST PATCH; a failed retarget keeps
    the branch), then the remote branch is deleted (REST DELETE; one GitHub already deleted counts) with its
    remote-tracking ref, then the local one, only when its tip is the merged head and no other local branch unmerged
@@ -46,8 +48,9 @@ A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar 
 (a caller piping into head) loses the output, never the rest of the landing.
 Exit 0 merged and cleaned; 1 refused, nothing merged; 2 a bad argument or a tool failure before the merge call;
 3 merged, or possibly merged, with a merge-call error, a re-read that does not confirm the merge at the head into the
-checked base, a cleanup failure or an audit finding printed. Never retry an exit 3: clear what it printed and run
---audit to 0 before the next merge. --audit alone: exit 0 clean, 1 a finding, 2 a bad argument or a git or gh failure.
+checked base, a cleanup failure, an unexpected error or Ctrl-C at or after the merge call, or an audit finding. Never
+retry an exit 3: clear what it printed and run --audit to 0 before the next merge. --audit alone: exit 0 clean, 1 a
+finding, 2 a bad argument or a git or gh failure.
 """
 import argparse
 import json
@@ -240,7 +243,15 @@ def merge(repo, pr, specs):
     if moved:
         say("refused #%d: its %s changed since the check; nothing merged" % (pr, ", ".join(moved)))
         return 1
-    return land(repo, pr, f, base_sha, default)
+    try:
+        return land(repo, pr, f, base_sha, default)
+    except (Exception, KeyboardInterrupt) as e:  # past the merge call, a traceback's 1 (or Ctrl-C's 130) misleads
+        return unexpected(pr, e)
+
+
+def unexpected(pr, e):
+    say("#%d may be merged: unexpected %s: %s; read it, clear it, never retry" % (pr, type(e).__name__, e))
+    return 3
 
 
 def land(repo, pr, f, base_sha, default):
@@ -274,6 +285,18 @@ def land(repo, pr, f, base_sha, default):
     return 3 if code or not ok else 0
 
 
+def listed(repo, by, value, mine):
+    """The numbers of the open PRs GitHub lists for by=value that mine(PR) confirms; any other is printed and skipped,
+    so a filter GitHub ignored never retargets or keeps for a PR off the branch."""
+    out = []
+    for p in api_json(LIST % (repo, by, value)):
+        if mine(p):
+            out.append(int(p["number"]))
+        else:
+            say("skipped #%s from the %s= list: it is not on the branch" % (p.get("number"), by))
+    return out
+
+
 def cleanup(repo, f, base_sha, default):
     """False when a call failed; True when every step ran or a branch was kept on purpose (the reason printed)."""
     ref, head, base = f["ref"], f["sha"], f["base"]
@@ -288,22 +311,28 @@ def cleanup(repo, f, base_sha, default):
             say("kept %s: the worktree %s is on it or detached at the merged head" % (ref, w["path"]))
             return True
     enc = quote(ref, safe="")
-    users = [int(p["number"]) for p in api_json(LIST % (repo, "head", quote(repo.split("/")[0] + ":" + ref, safe="")))]
+    users = listed(repo, "head", quote(repo.split("/")[0] + ":" + ref, safe=""),
+                   lambda p: p["head"]["ref"] == ref and ((p["head"]["repo"] or {}).get("full_name") or "").lower() == repo.lower())
     if users:
         say("kept %s: %s still use(s) it as the head" % (ref, ", ".join("#%d" % m for m in users)))
         return True
     try:
-        protected = api_json("repos/%s/branches/%s" % (repo, enc))["protected"] is True
+        b = api_json("repos/%s/branches/%s" % (repo, enc))
+        protected, tip = b["protected"] is True, b["commit"]["sha"]
     except Fail as e:
         if "HTTP 404" not in str(e):
             raise
-        protected = False  # gone already, or a path the branches API reads otherwise: the retargets still run
+        protected, tip = False, head  # gone already, or a path the branches API reads otherwise: the retargets still run
         say("the protected read of %s found no branch; retargeting anyway" % ref)
     if protected:
         say("kept %s: it is a protected branch" % ref)
         return True
-    for p in api_json(LIST % (repo, "base", enc)):
-        m = int(p["number"])
+    # shortcut: a push between this read and the DELETE is still lost (REST takes no expected sha); upgrade to a lease
+    # delete (git push --force-with-lease=<ref>:<head>) if a lost push is ever seen
+    if tip != head:
+        say("kept %s: its remote tip %s is not the merged head %s; someone pushed after the merge" % (ref, str(tip)[:12], head[:12]))
+        return True
+    for m in listed(repo, "base", enc, lambda p: p["base"]["ref"] == ref):
         try:
             run(["gh", "api", "-X", "PATCH", "repos/%s/pulls/%d" % (repo, m), "-f", "base=" + base])
         except Fail as e:
@@ -352,7 +381,12 @@ def main(argv=None):
     except Fail as e:  # every Fail after the merge call is caught in land(): this one is before it
         say("%s; nothing merged" % e)
         return 2
-    return 3 if rc in (0, 3) and audited(a.repo, a.config, a.skip_track) else rc
+    if rc not in (0, 3):
+        return rc
+    try:
+        return 3 if audited(a.repo, a.config, a.skip_track) else rc
+    except (Exception, KeyboardInterrupt) as e:  # after a merge: exit 3, as in merge()
+        return unexpected(a.pr, e)
 
 
 if __name__ == "__main__":
