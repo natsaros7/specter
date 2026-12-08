@@ -59,7 +59,7 @@ class Dispatch:
         if stop_requested():
             raise Halt(3, "STOP file present")
         seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
-        if not seat and self.dispatches >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o22
+        if not seat and self.dispatches >= self.cfg["max_dispatches"]:
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
