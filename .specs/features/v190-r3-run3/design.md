@@ -38,8 +38,9 @@ not the model (run 1 finding 6).
 ## Tasks
 
 Touches per task, in the orchestrator's `- **Touches:**` form. In the box git does not work inside the worktree: run a
-gate that needs git on a copy without `.git`, as the prompt says. Never edit `.specs/spec-kit.json`, a `requirements.md`
-or a `tasks.md` under `.specs/features/`: they are guarded and halt the task.
+gate that needs git on a copy without `.git`, as the prompt says. Never edit `.specs/spec-kit.json`, or a `requirements.md`
+or `tasks.md` under the repo-root `.specs/features/`: they are guarded and halt the task (the example's own `.specs/` is
+not).
 
 ### Task 1: the maintainer's decision
 
@@ -133,7 +134,7 @@ This section is for the controller; the expected outcome per task is in the run'
 
 **Order:** 2, 3, 4, 5, 6, 7, 8, serial, one task per call. Task 2 first: it is run 1's docs shape (15 min 40 s, 1.30
 USD), so it smoke-tests the new base with the seats live. Task 3 second, while the budget is fresh: it is the widest
-diff and the most likely gates or review halt. The rest follow in any order.
+diff. The rest follow in any order.
 
 **Expected cost and wall** (run 2's config: Haiku builder; Opus pass list, inspector, planner and, under v180 Q1 (a),
 the seat; about 5 min 20 s per gate run):
@@ -146,8 +147,8 @@ the seat; about 5 min 20 s per gate run):
 | 3 | run 1 v130 3 (trust, 1.38) to run 2 v110 8 (round 2 reached, 5.99) | 1.5 to 6.0 | 25 to 45 min |
 | a seat dispatch | v180 design, one deep dispatch per routed halt | about 1.0 each | a few minutes |
 
-Total: about 8 to 13 USD and 2 to 3 hours of task wall time with no halt; about 16 to 20 USD in the worst case (task 3
-at `max_dispatches`, two seat dispatches). Proposed cap: 20 USD (runs 1 and 2 had 15; the maintainer decides).
+Total: about 8 to 13 USD and 2 to 3 hours of task wall time with no halt; about 16 to 20 USD in the worst case (one task at
+`max_dispatches`, two seat dispatches). Proposed cap: 20 USD (runs 1 and 2 had 15; the maintainer decides).
 
 **Plan check before START** (recipe section 2): with task 1 ticked, `plan v190-r3-run3` in the sandbox prints
 `preconditions: ok`, `ready: 2, 3, 4, 5, 6, 7, 8`, and each task's Touches as above. Anything else: stop.
@@ -216,4 +217,5 @@ to undo it. No config key.
 
 - #195 and #387 stay open for their hand halves (v100's requirements.md; `install.py`'s message).
 - #393 stays open for items 2 to 6 and 8.
+- #95 and #221 stay open: each holds more than this run covers, so their PRs cite them without a closing keyword.
 - External: none.

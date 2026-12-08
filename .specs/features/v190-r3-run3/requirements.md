@@ -9,7 +9,8 @@ single-PR tasks, run by specter-run on the `specter-dogfood` mirror, one task pe
 Verified on `main` 2026-12-07 (`dd61260`):
 
 - R3's exit needs 20 factory tasks; runs 1 and 2 ran 7 (`docs/evals/2026-12-04-specter-r3-run2.md`, "R3 count"). Run 3
-  is the first run with the v180 manager seats live, so a gates, review or infra halt reaches a seat, not a person.
+  starts once v180 (#437) lands, with its manager seats live: a gates, review or infra halt then reaches a seat, not a
+  person.
 - A factory task here may not touch a guarded path (`orchestrator/workspace.py` `GUARD_EXTRA`, `kit/scripts/tiers.py`
   `GUARDED`): that halts as `guarded-task`. It may not edit a `.sh` file: the account's managed rule refuses it, and a
   refused edit halts as `decision` (v160 task 10). So every task below writes `.md`, `.py` or `.svg` only, and none touches
