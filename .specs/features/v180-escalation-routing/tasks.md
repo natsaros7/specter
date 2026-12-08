@@ -18,7 +18,7 @@ roster, the escalate playbook and the org chart (task 4).
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
 
-- [ ] 1 The manager seat answers a manager-rung halt: `kind` and `rung` on the `escalated` line, one deep seat dispatch
+- [x] 1 The manager seat answers a manager-rung halt: `kind` and `rung` on the `escalated` line, one deep seat dispatch
   outside `max_dispatches` (journaled as `build-manager` etc.), `escalation.md` added to the work invariant first, a
   strict parse of its call, its record masked in the brief; every call still posts held;
   test first in G6 o22 (controller edits by hand (a managed rule)). **Trust layer**: built on deep; deep adversarial review;
