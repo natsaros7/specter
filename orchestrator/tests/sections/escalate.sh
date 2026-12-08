@@ -211,7 +211,7 @@ fx "$S/pre" 'echo "ERROR boom"; exit 1'; mkremote "$S/pre"; git -C "$S/pre" -c u
 git -C "$S/pre" push -q "$RMT" HEAD:refs/heads/orch/f/task-1; git -C "$S/pre" reset -q --hard HEAD~1
 cfg6 edit.sh "$MG release" passlist.sh; plat13; task14 "$S/pre"
 [ "$rc" = 1 ] && nodisp14 && ev22 escalated '"rung": "operations manager"' || fail "o22g: a manager-rung halt before the claim wanted no dispatch (rc=$rc): $jr"
-fx "$S/off" 'echo "ERROR boom"; exit 1'; cfg6 edit.sh "$MG release" passlist.sh; task6 "$S/off"
+fx "$S/off" 'echo "ERROR boom"; exit 1'; cfg6 gen.sh "$MG release" passlist.sh; task6 "$S/off"
 [ "$rc" = 1 ] && [ "$(seats22)" = 0 ] && ev22 escalated '"kind": "gates"' '"rung": "build manager"' \
   || fail "o22g: a run without a platform config wanted no seat (rc=$rc): $jr"
 for f in prs issues comments nolabels failcreate remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$GL"
