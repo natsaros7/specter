@@ -51,46 +51,7 @@ items = [{"id": "PVTI_%d" % n, "status": c, "content": {"number": n, "type": "Is
 items.append({"id": "PVTI_x", "status": "In progress", "content": {"number": 3, "type": "Issue", "url": u(3, "o/other")}})
 w("items.json", {"items": items, "totalCount": len(items)})
 PY
-tk() { rc=0; : > "$GH_LOG"; out=$(python3 -I "$TK" --owner o --project 6 "$@" 2>&1) || rc=$?; }
-writes() { grep -E '^(issue edit|project item-(edit|add))' "$GH_LOG" || :; }
-# status | column option | label edit on issue 1 (labels "status: in progress" and "bug"), empty for none
-while IFS='|' read -r st opt edit; do
-  tk 1 "$st"; [ "$rc" = 0 ] || fail "32: track 1 $st (rc=$rc): $out"
-  grep -qxF "project item-edit --id PVTI_1 --project-id PVT_p --field-id F_s --single-select-option-id $opt" "$GH_LOG" || fail "32: $st sets column $opt: $(cat "$GH_LOG")"
-  if [ -n "$edit" ]; then [ "$(grep '^issue edit' "$GH_LOG")" = "issue edit 1 $edit" ] || fail "32: $st label edit, want '$edit': $(cat "$GH_LOG")"
-  else ! grep -q '^issue edit' "$GH_LOG" || fail "32: $st needs no label edit: $(cat "$GH_LOG")"; fi
-done <<'EOF'
-backlog|o_back|--remove-label status: in progress
-progress|o_prog|
-review|o_rev|--add-label status: in review --remove-label status: in progress
-waiting|o_wait|--add-label status: waiting on maintainer --remove-label status: in progress
-blocked|o_block|--add-label status: blocked --remove-label status: in progress
-done|o_done|--remove-label status: in progress
-EOF
-tk 3 progress; [ "$rc" = 0 ] && grep -qxF 'project item-add 6 --owner o --url https://github.com/o/r/issues/3 --format json' "$GH_LOG" \
-  && grep -qxF 'project item-edit --id PVTI_new --project-id PVT_p --field-id F_s --single-select-option-id o_prog' "$GH_LOG" \
-  || fail "32: an issue off the board is added, then moved (not the other repo's #3) (rc=$rc): $(cat "$GH_LOG")"
-tk --dry-run 2 review; [ "$rc" = 0 ] && [ -z "$(writes)" ] && printf '%s\n' "$out" | grep -qF 'gh project item-edit --id PVTI_2 --project-id PVT_p --field-id F_s --single-select-option-id o_rev' \
-  && printf '%s\n' "$out" | grep -qF "gh issue edit 2 --add-label 'status: in review'" || fail "32: --dry-run prints the writes and runs none (rc=$rc): $out / $(writes)"
-printf '{"queue": {"owner": "o", "project": 6}}' > "$G/cfg.json"; : > "$GH_LOG"
-python3 -I "$TK" --config "$G/cfg.json" 2 waiting >/dev/null 2>&1 && grep -qF 'item-edit --id PVTI_2 --project-id PVT_p --field-id F_s --single-select-option-id o_wait' "$GH_LOG" \
-  || fail "32: owner and project from the config's queue key: $(cat "$GH_LOG")"
-tk 8 progress; [ "$rc" = 0 ] && [ "$(grep '^issue edit' "$GH_LOG")" = "issue edit 8 --add-label status: in progress --remove-label status: in review" ] \
-  || fail "32: a move keeps a project's own status: label (rc=$rc): $(cat "$GH_LOG")"
-cp "$G/d/labels.json" "$G/labels.keep"; python3 -c 'import json; print(json.dumps([{"name": "bug"}, {"name": "status: in review"}]))' > "$G/d/labels.json"
-tk 1 review; [ "$rc" = 2 ] && [ -z "$(writes)" ] && printf '%s\n' "$out" | grep -qF "gh label create 'status: blocked'" \
-  || fail "32: a repo without the status labels wants exit 2, no write and the gh label create lines (rc=$rc): $out / $(writes)"
-mv "$G/labels.keep" "$G/d/labels.json"
-for bad in "1 shipped" "0 done" "x done" "1"; do tk $bad; [ "$rc" = 2 ] && [ -z "$(writes)" ] || fail "32: '$bad' wants exit 2 and no write (rc=$rc): $out"; done
-: > "$GH_LOG"; rc=0; python3 -I "$TK" --config "$G/none.json" 1 done >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] && [ ! -s "$GH_LOG" ] || fail "32: no owner or project wants exit 2 before any gh call (rc=$rc)"
-rc=0; python3 -I "$TK" --owner -x --project 6 1 done >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "32: an owner that is an option wants exit 2 (rc=$rc)"
-tk --audit; [ "$rc" = 1 ] && [ -z "$(writes)" ] || fail "32: an audit with mismatches wants exit 1 and no write (rc=$rc): $out"
-[ "$(printf '%s\n' "$out" | grep -c '^#')" = 7 ] && printf '%s\n' "$out" | grep -q '^#2 .*In progress' && printf '%s\n' "$out" | grep -q '^#3 .*not on the board' \
-  && printf '%s\n' "$out" | grep -q '^#4 .*closed' && printf '%s\n' "$out" | grep -q '^#5 .*#6' && printf '%s\n' "$out" | grep -q '^#9 .*closed: #6$' \
-  && printf '%s\n' "$out" | grep -q '^#10 .*closed: #99999 (unknown)$' && printf '%s\n' "$out" | grep -q '^#12 closed, but labelled status: in review' \
-  || fail "32: audit names #2, #3, #4, #5, #9, #10 and #12 only: $out"
-python3 -c 'import json, sys; p = sys.argv[1]; json.dump([i for i in json.load(open(p)) if i["number"] in (1, 6, 7, 8, 11)], open(p, "w"))' "$G/d/issues.json"
-tk --audit; [ "$rc" = 0 ] || fail "32: a clean audit wants exit 0 (rc=$rc): $out"
+python3 "$KIT/tests/track_test.py" || fail "32: a track.py case failed (FAIL lines above)"
 PATH=$_p; unset GH_DIR GH_LOG
 fi; if sect 33 "provenance.py: the PR body's Gates and Review blocks agree with git at the head, or only clean merges of the base follow (fake gh)"; then
 PV="$KIT/kit/scripts/provenance.py"; S="$TMP/prov"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
@@ -174,4 +135,6 @@ _q=$PATH; PATH="$G/gitshim:$PATH"; pv 3; PATH=$_q; [ "$rc" = 2 ] || fail "33: em
 for bad in 0 x "1 2"; do pv "$bad"; [ "$rc" = 2 ] || fail "33: PR '$bad' wants exit 2 (rc=$rc): $out"; done
 PATH=$_p; unset GH_DIR GH_LOG
 
+fi; if sect 33b "pr_body.py: the PR-body check, filler and merge bar (tests/merge_bar_test.py, one line per case)"; then
+python3 "$KIT/tests/merge_bar_test.py" || fail "33b: a merge bar case failed (FAIL lines above)"
 fi

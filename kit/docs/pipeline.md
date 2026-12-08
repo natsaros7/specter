@@ -59,11 +59,13 @@ name (`import a.B` to `import evil.B`) still sorts as imports only, so the hot g
 
 ## The queue is the host's
 
-Issues, draft PRs, CI and the platform's merge queue hold the work in flight. The kit ships no queue, scheduler,
-orchestrator or merge bot, and nothing in it merges: the merge is the platform's, on the Gates as
-required checks. Until the merge-at-bar script ships in the kit, task PRs merge as note 4 of [`../roles/README.md`](../roles/README.md) says.
+Issues, draft PRs, CI and the platform's merge queue hold the work in flight. The kit ships no queue, scheduler or
+orchestrator, and nothing in it merges into the default branch: that merge is the platform's, on the Gates as required
+checks. One script merges a task PR into a story's integration branch, at the bar: `merge_bar.py` (note 4 of
+[`../roles/README.md`](../roles/README.md)).
 
 An orchestrator you build or buy reads the blocks above: `### Gates`, `### Review` (`reviewed at:`, `rounds:`), `### Risk tier` and
 `### Readiness`, plus `--evidence` after the merge. A pipeline that works by hand comes before an orchestrator.
 On a GitHub Project board, `track.py <issue> <status>` moves the column and the `status:` label together at every
-status change, and `track.py --audit` lists where they disagree.
+status change, `track.py file --title T --body-file F` files an issue onto the board in one step (no drift), and
+`track.py --audit` lists where they disagree.

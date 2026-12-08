@@ -53,12 +53,22 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
   them counts as advisory. Report real issues and leave style to the linter. Add `- complexity: trivial` or
   `- complexity: non-trivial` to `### Review`: `trivial` only for a change a reader understands in one pass, with no
   new branch, no new dependency and no changed contract.
+- The review file is what `pr_body.py check` reads at the merge bar:
+  - exactly one `VERDICT: CLEAN` or `VERDICT: BLOCKED` line;
+  - one `- gates at <sha>: rc <n> (run by <who>)` line naming the gate run your verdict relies on and who ran it;
+  - every blocker named with the word BLOCKER (a heading, a list item or a bold lead) or with the severity `blocker`
+    in the table. Other words ("Critical", "P1") are not read as blockers and pass under CLEAN;
+  - a no-blocker heading (`### BLOCKER`, then `None.`) holds that one line: no thematic break (`---`) and no deeper
+    heading below it. Put Advisories at the same heading level as the blockers' heading;
+  - closed blockers go under a heading that does not start with the word, such as `#### Round 1 blocker: closed`;
+  - never start a line with a quoted verdict or blocker form (a list item quoting a BLOCKER heading or a VERDICT
+    line): the check reads it as the real thing. Quote one mid-sentence.
 
 ## Rules that bind
 
 - **The bar**: you review only a diff whose gates (the Gates table in the project's `AGENTS.md`) are green at the head.
-  Your `### Review` block carries `- reviewed at: <sha>`, which provenance checks at the merge:
-  [review-loop.md](../docs/review-loop.md).
+  Your `### Review` block carries `- reviewed at: <sha>`, which provenance checks at the merge; the merge bar
+  (`merge_bar.py`) takes only a review at the head: [review-loop.md](../docs/review-loop.md).
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

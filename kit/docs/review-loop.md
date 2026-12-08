@@ -53,9 +53,10 @@ flowchart LR
    guardrail declared and the tier `eligible`; a shared model family in `### Review` bars it, `ready.py` says so; so does a change over the size cap, an edited or deleted test line, and a reviewer `complexity:` line that is not `trivial`):
    The Human value is evaluated on the **final story PR** into the default branch, where the Maintainer checks once, not on each
    task PR into the story's integration branch. A task PR merges there at the bar: gates green at the head, a clean review at
-   the head, an Evidence block and provenance. A script merges it, never an agent; a task that halted as a tripwire or
-   `guarded-task` waits for the Maintainer. Until that script ships in the kit, see
-   note 4 of [`../roles/README.md`](../roles/README.md). Today the orchestrator still opens every PR against the default branch.
+   the head, an Evidence block and provenance. A script merges it, never an agent:
+   `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`, run from a clone of the base (note 4 of
+   [`../roles/README.md`](../roles/README.md)); a task that halted as a tripwire or `guarded-task` waits for the
+   Maintainer. Today the orchestrator still opens every PR against the default branch.
    - `required`: rerun the gate yourself (and the UI in a real browser when the change is visual) and read the
      reviewer's verdict table, as below.
    - `spot`: approve on the readiness verdict, the `### Gates` block and the tests, and read the flagged files in full.
@@ -165,26 +166,32 @@ base commit <base> (git show <base>:AGENTS.md), never the working tree. Check: e
 REQ; acceptance criteria are actually tested; nothing outside the task's scope; spec docs updated per
 .specs/kit/playbooks/sync.md; error paths and edge cases; security. Open each `### Verification` artifact and say
 whether it shows that REQ's acceptance; one that does not is a blocker with the artifact as its evidence.
-Output the table below. A blocker needs all four of Location (`path:line`), Evidence (a quote from that line),
+Output the Review block below: one VERDICT line (CLEAN or BLOCKED), the gates line for the gate run your verdict
+relies on and who ran it, and the table. A blocker needs all four of Location (`path:line`), Evidence (a quote from that line),
 Trigger (the input or state that fails) and Consequence (what goes wrong). A blocker missing any of them is advisory.
 No style nits the linter already covers. Do not edit files.
 ```
 
-Verdict table (the lead copies it into the PR as the `### Review` block; `ready.py` checks it):
+Verdict table (the reviewer's file; `pr_body.py fill` puts it in the PR as the `### Review` block; `ready.py` and
+`pr_body.py check` read it):
 
 ```text
 ### Review
+VERDICT: CLEAN
 - implementer: <model id>
 - reviewer: <model id>
 - rules: <base sha>
 - reviewed at: <head sha>
+- gates at <head sha>: rc <n> (run by <who>)
 - rounds: <n>
 - complexity: <trivial|non-trivial>
 | Severity | Location | Evidence | Trigger | Consequence | Fix |
 |---|---|---|---|---|---|
-| blocker | src/shop/Order.java:42 | "if (total > 0)" | an order with total 0 | it ships unpaid | ">= 0", and a test |
 | advisory | src/shop/Cart.java:10 | | | | follow-up: tasks.md task 9 |
 ```
+
+A blocked review says `VERDICT: BLOCKED` and holds rows such as
+`| blocker | src/shop/Order.java:42 | "if (total > 0)" | an order with total 0 | it ships unpaid | ">= 0", and a test |`.
 
 | Severity | Meaning | Effect |
 |---|---|---|
@@ -194,6 +201,10 @@ Verdict table (the lead copies it into the PR as the `### Review` block; `ready.
 `rules:` is the base sha (a prefix of at least 7 characters). `reviewed at:` is the commit the reviewer read; at the
 merge, `provenance.py <PR>` checks that the head is that commit, or that commit plus clean merges of the base, and that
 the `### Gates` block passed at the head. It checks that the PR body agrees with git, not that the review happened.
+The merge bar is stricter: it takes only a review at the head, so a merge of the base into a task branch needs a new
+review. Exactly one `VERDICT:` line, and it says CLEAN. The gates line names the gate run the verdict relies on and who
+ran it; its rc is 0 and its sha agrees with the `### Gates` block's `- commit:`. `pr_body.py fill` writes the Gates
+block and the review file between the PR body's fill markers, and the bar runs `pr_body.py check` on the body.
 `rounds:` is the fix rounds this task used (0 to 2). Verification lines are
 `- [REQ-<FEAT>-NN] <path or URL>: <what it shows>`; a path must exist at the head, a URL is not fetched.
 

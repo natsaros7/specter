@@ -33,7 +33,7 @@ Runs: <schedule>, by <cron | launchd | CI schedule>, as `python3 .specs/kit/scri
 | No direct or force push to the default branch | <branch protection or ruleset> | <YYYY-MM-DD> |
 | The Gates run as required checks before a merge | <required status checks> | <YYYY-MM-DD> |
 | Every PR into the default branch needs an approval, dropped on a new commit; a human gives it, and only the `ready.py --auto-merge` job's identity (never an agent's) approves a PR labelled `none` | <the App or bot that approves, and where its key lives: a default-branch-only environment (GitHub) or a trusted project's protected variable (GitLab)> | <YYYY-MM-DD> |
-| Agent credentials cannot approve or merge into the default branch; a script (never an agent) may merge a task PR into a story's integration branch at the bar | <bot account or token scope, and the merge-at-bar script> | <YYYY-MM-DD> |
+| Agent credentials cannot approve or merge into the default branch; a script (never an agent) may merge a task PR into a story's integration branch at the bar | <bot account or token scope, and the merge bar `merge_bar.py`> | <YYYY-MM-DD> |
 | Agent permissions come from the host's configuration, not from a prompt | <agent settings file or CI permissions> | <YYYY-MM-DD> |
 | Agents cannot edit merged history or review records, or create tags or `refs/replace/` refs | <history protection, tag rules and the platform's review log> | <YYYY-MM-DD> |
 | An agent job triggered by untrusted text (an issue, a PR, a comment, an outside contribution) runs read-only, without secrets; its writes go through a separate step that validates them | <CI permissions and the platform's safe-output step, or "no such job, checked <how>"> | <YYYY-MM-DD> |

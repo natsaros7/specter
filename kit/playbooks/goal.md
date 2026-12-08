@@ -6,7 +6,9 @@ Turn what the maintainer wants into an approved goal, end state and budget, befo
 The Planner owns the brainstorm and every trade-off in it. Roles and decision rights: [`../roles/README.md`](../roles/README.md).
 
 1. **Work backwards.** Before anything else, draft section 1 of the final PR, "What it does and for whom"
-   ([`final-pr.md`](final-pr.md)): two or three plain sentences a user of the result would read. That draft is the definition of done.
+   ([`final-pr.md`](final-pr.md)): its five parts, in plain words a user of the result would read. That draft is the definition
+   of done. Open it as the draft story PR and run `python3 .specs/kit/scripts/pr_body.py check --pr <n> --repo <owner/name>`
+   on it: only `review:` and `evidence:` findings may remain.
 2. **Brainstorm with the maintainer** until four things are clear, and write each down:
    - the **goal**: the change a user will see;
    - the **end state**: what is true when the story is finished, each point checkable;

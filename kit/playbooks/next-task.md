@@ -25,9 +25,17 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
 6. Tick `- [x]` only when code and tests are in and the gate is green. Update `▶ Resume here`.
 7. If the task changed an interface, config, schema or dependency, do the matching part of `sync.md` now, in the
    same commit.
-8. Open the task PR from `<prefix>/<story>/task-<n>` into `<prefix>/<story>/integration`. It merges at the bar through the
-   merge-at-bar script (until the kit ships it: README note 4 of `kit/roles/README.md`): gates and a clean review at the head,
-   provenance PASS, `--match-head-commit`. Never an agent checking by hand.
+8. Open the task PR from `<prefix>/<story>/task-<n>` into `<prefix>/<story>/integration`, its body written summary
+   first as the template in `final-pr.md` section 1 shows: "In one line", "For you", a before and after table, "See it
+   in action" (an image or a link, or an Evidence section) and "Not in this PR" ("None", never `n/a`), then the two fill
+   marker lines from section 7, above any footer. After the review, write the Gates block and the reviewer's file
+   (its `VERDICT:` line and `- gates at <sha>: rc <n> (run by <who>)`) in with `pr_body.py fill`. It merges at the bar
+   through `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`, run from a clone of the base: provenance
+   PASS at the head, `pr_body.py check` clean, then a merge on that head sha. Never an agent checking by hand. The repo
+   must allow merge commits. Exit 1 means refused, nothing merged; exit 3 means merged with something left to clear:
+   never retry it, clear what it printed, and run `merge_bar.py --audit --repo <owner/name>` to 0 before the next merge.
+   A project without a board adds `--skip-track` to both commands, or every landing exits 3 on the board check; one
+   with a board config outside the default passes `--config <file>`.
 9. If this was the last task, run the close-out in `.specs/kit/playbooks/sync.md` before you say the feature is finished.
 
 Never tick a task because the code "looks right". Never commit on behalf of the user unless they asked you to.
