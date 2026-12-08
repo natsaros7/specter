@@ -137,7 +137,18 @@ def evidence_text(src):
         return ""
 
 
-DECISION_HEAD = re.compile(r"^#{1,6}[ \t]*Decision needed\b", re.I | re.M)  # a writer's or the pass list's stop: build.py and passlist.py halt on it
+DECISION_HEAD = re.compile(r"^#{1,6}[ \t]*Decision needed\b", re.I | re.M)  # a writer's or the pass list's stop, read by asks_decision
+NONE_ANSWER = re.compile(r"[\s*_-]*(?:none|n/a|no decision(?: needed)?)\b[*_]*[ \t]*(?:[.:\n]|$)", re.I)
+
+
+def asks_decision(report):
+    """True when a Decision needed section asks something: build.py and passlist.py halt on it. An empty section still halts."""
+    for m in DECISION_HEAD.finditer(report):
+        body = re.split(r"^#{1,6}[ \t]", report[m.end():].partition("\n")[2], maxsplit=1, flags=re.M)[0]
+        if NONE_ANSWER.match(body) and "?" not in body:  # guard: ORCH_SELFTEST_ONLY=o11
+            continue  # "None." and its reasons: agents add the section even when told to write it only on a conflict
+        return True
+    return False
 
 
 def section(report, heading):
