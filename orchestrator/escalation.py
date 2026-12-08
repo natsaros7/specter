@@ -33,6 +33,7 @@ KINDS = {
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
 PROPOSAL_LINES = 30
+LINE_CUT, SECTION_CUT = " [cut]", "[cut: the rest is in the report]"  # section()'s marks; route rejects a release quote that carries one
 REASON_CAP = 700
 # A copy of kit/scripts/scan_text.py's UNSAFE, pinned equal by o11: a Halt reason is built here when the scanner does not load
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
@@ -161,8 +162,8 @@ def section(report, heading):
     if len(bad) > MASK_MAX:
         return None
     raw = [MASK if i in bad else l for i, l in enumerate(raw, 1)]
-    cut = lambda l: l[:400] + (" [cut]" if len(l) > 400 else "")
-    return [cut(l) for l in raw[:PROPOSAL_LINES]] + (["[cut: the rest is in the report]"] if len(raw) > PROPOSAL_LINES else [])
+    cut = lambda l: l[:400] + (LINE_CUT if len(l) > 400 else "")
+    return [cut(l) for l in raw[:PROPOSAL_LINES]] + ([SECTION_CUT] if len(raw) > PROPOSAL_LINES else [])
 
 
 def quoted(report, heading, title, intro, none):

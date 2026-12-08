@@ -47,7 +47,7 @@ def _fields(body, names):
 def parse_call(text):
     """[REQ-V180-03]: {call, door, reason, proposals, record} of a valid manager answer, else None. Strict and fail closed: one
     `## Call` holding one word, one `## Decision record` with every field once and no `Decided by`; a release needs a two-way door
-    and a record neither withheld nor masked; a maintainer call one `## Escalation to the maintainer` with a listed reason, every
+    and a record neither withheld, masked nor cut; a maintainer call one `## Escalation to the maintainer` with a listed reason, every
     field and 1 to 3 numbered proposals. record is the quoted section (escalation.section), the only agent text that is shown."""
     try:
         lines = text.splitlines()
@@ -56,12 +56,14 @@ def parse_call(text):
             return None
         word = [l for l in calls[0] if l]
         rec = _fields(recs[0], RECORD)
-        if word not in ([c] for c in CALLS) or rec is None or rec["Door"] not in DOORS or any(re.match(r"decided by\b", l, re.I) for l in recs[0]):
+        if word not in ([c] for c in CALLS) or rec is None or rec["Door"] not in DOORS or any(re.match(r"\W*decided by\b", l, re.I) for l in recs[0]):
             return None
         from review import MASK  # here: review imports dispatch, which imports this module
         call, quoted = word[0], escalation.section(text, "Decision record")
         if call == "release" and (rec["Door"] != "two-way" or quoted is None or MASK in quoted):  # guard: ORCH_SELFTEST_ONLY=o22
             return None  # a decision with no readable record did not happen (escalate playbook)
+        if call == "release" and any(escalation.SECTION_CUT in l or l.endswith(escalation.LINE_CUT) for l in quoted):  # guard: ORCH_SELFTEST_ONLY=o22
+            return None  # nor did one cut short: the fields past the cut are not shown, and could hide a flagged line
         reason, proposals = None, 0
         if call == "maintainer":
             ups = _sections(lines, "Escalation to the maintainer")
