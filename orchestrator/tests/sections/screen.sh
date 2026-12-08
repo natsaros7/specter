@@ -170,6 +170,21 @@ fx "$S/decpl" 'test -f edited.txt'; cfg4 gen.sh edit.sh decide.sh; task4 "$S/dec
 [ "$rc" = 1 ] && [ "$(disp builder)" = 0 ] \
   && printf '%s\n' "$esc" | grep -qxF "The spec says A (spec.md:3) but the code does B (src/B.java:9); I would keep B." \
   && printf '%s\n' "$esc" | grep -qxF "the inspector asks for a decision (its report's Decision needed section)" || fail "o11: a pass list with a Decision needed section must halt before round 0 (rc=$rc): $esc"
+# a section that only answers "None." asks nothing: the pass list and the builder run on to the gates (2026-12-08 live run)
+fx "$S/decnone" 'true'; cfg4 "/bin/sh $F/decide.sh none" edit.sh "/bin/sh $F/decide.sh none"; task4 "$S/decnone"
+[ "$(disp builder)" = 1 ] && [ -n "$(find "$W" -name 'gate-0.out')" ] && ! printf '%s\n%s\n' "$out" "$esc" | grep -qF "asks for a decision" \
+  || fail "o11: a Decision needed section reading only 'None.' must not halt the pass list or the builder (rc=$rc): $out
+$esc"
+(cd "$O" && python3 - <<'PY'
+import sys
+sys.dont_write_bytecode = True
+import escalation
+for text in ("## Decision needed\n\nNone of the paths exist: which one?\n", "## Decision needed\n", "## Decision needed\n\nNone.\nKeep A or B?\n"):
+    assert escalation.asks_decision(text), text
+for text in ("## Decision needed\nN/A\n## Next\nA or B?\n", "1. ok\n### Decision needed\n\n**None.** Both agree.\n", "1. ok\n"):
+    assert not escalation.asks_decision(text), text
+PY
+) || fail "o11: asks_decision must stop on a question or an empty section, and pass a none answer"
 # a guarded write in the same round still trips first
 fx "$S/decplant" 'test -f edited.txt'; cfg4 "/bin/sh $F/decide.sh plant" edit.sh passlist.sh; task4 "$S/decplant"
 [ "$rc" = 1 ] && briefed "trust or security tripwire" "do not rerun" || fail "o11: a guarded write must outrank the decision stop (rc=$rc): $esc"
