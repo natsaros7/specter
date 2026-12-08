@@ -188,14 +188,15 @@ def screened(lines):
 
 
 DECIDED = "## Manager's decision (the seat's record, unverified)"
+UP = "## Escalation to the maintainer (the seat's proposals, unverified)"
 
 
-def decision(record, decided):
-    """The brief lines of a seat's valid answer: its record as escalation.section quoted it (None: withheld), then decided, the
-    line the orchestrator writes so that no answer can claim another seat."""
+def decision(record, decided=None, title=DECIDED):
+    """The brief lines of one section of a seat's valid answer: its lines as escalation.section quoted them (None: withheld), then
+    decided, the line the orchestrator writes so that no answer can claim another seat."""
     body = [_fence("\n".join(record))] if record else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report."]
-    return ["", DECIDED, "", "From the manager seat's report (outbox/ in the work dir); the seat wrote it, check it before you act on it.", ""] \
-        + body + ["", decided]
+    return ["", title, "", "From the manager seat's report (outbox/ in the work dir); the seat wrote it, check it before you act on it.", ""] \
+        + body + (["", decided] if decided else [])
 
 
 def _what(kind, category, at, note):

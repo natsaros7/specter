@@ -40,6 +40,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.ident = self.commit_ident()
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
+        self.reset_row = None  # the row of the reset resume wrote in this run (a maintainer's), which lifts the release bound (route.py)
         self.started = False  # task_start is journaled: from here on the reconciler sees this run
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.work = STATE / "work" / journal.path.stem

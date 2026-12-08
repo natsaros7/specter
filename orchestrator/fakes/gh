@@ -34,6 +34,7 @@ case "$1 $2" in "pr list"|"pr create"|"issue create"|"issue edit"|"api -X") pyth
 # $HOME/gh.prs: the PRs created so far (JSON); $HOME/gh.remote: the bare remote the head shas come from; $HOME/gh.failcreate: pr create fails
 # $HOME/gh.issues, gh.comments: issues (numbers from 100) and issue or PR comments; $HOME/gh.nolabels: the repo's only labels, one per line
 # $HOME/gh.events: {"<number>": [page, page, ...]}, the item's events one list per page (served as pages under --slurp)
+# $HOME/gh.failpost: a comment POST whose body holds obj=escalation fails (the release comment, v180 o23); the plan comment still works
 import json, os, re, subprocess, sys
 a, home = sys.argv[1:], os.environ["HOME"]
 db = home + "/gh.prs"
@@ -60,6 +61,8 @@ if a[0] == "api":
         print(json.dumps(pages if "--slurp" in a else [x for p in pages for x in p]))
     elif m and method == "GET":
         page([c for c in comments if c["issue"] == int(m[1])])
+    elif m and method == "POST" and os.path.exists(home + "/gh.failpost") and "obj=escalation" in body():
+        sys.exit("gh: HTTP 500 server error")
     elif m and method == "POST":
         comments.append({"id": len(comments) + 1, "issue": int(m[1]), "body": body(), "user": BOT})
         save("comments", comments)
