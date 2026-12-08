@@ -34,8 +34,34 @@ Categories: infra fault, decision needed, gates red after the cap, review blocke
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 Each kind also names the rung of the escalation ladder that should decide it, and the brief lists `- rung: <rung>` in `## What happened`
-(for any rung but `maintainer`, with ` (until the seat exists: the session acting in it)`). Routing by rung is a next story: today the code still
-waits for a human release on every halt (#343).
+(for any rung but `maintainer`, with ` (until the seat exists: the session acting in it)`). The journal's `escalated` line also carries `kind` and `rung`.
+`escalation.screened()` masks gate evidence in every `escalation.md`, routed or not: a line that `kit/scripts/scan_text.py` flags reads as the
+mask, and the whole block is withheld when that scanner does not load.
+
+### Routing by rung (v180, `route.py`)
+
+A seat answers a halt of the three manager rungs (build, inspection, operations), and only when all of these hold: a specter-run with the
+platform on and the container runtime, the task is claimed, the worktrees are set up, and nothing was pushed in this run. Every other halt
+keeps today's behaviour: held, labelled, released only by a listed maintainer. That covers `decision` (board), `tripwire` and `guarded-task`
+(maintainer, no seat ever reads them), a halt before the claim, a halt after a push, a run with no platform and every offline run.
+Everywhere else the session still acts in the seat by its card.
+
+- **One dispatch.** The seat (`build-manager`, `inspection-manager` or `operations-manager`, its card is the brief) runs once on
+  `runners.planner`, which must be a deep model, outside `max_dispatches`, with its cost and journal lines. It gets the escalation brief
+  without the Paths section and the box mounts only the base (read-only) and its outbox. Any failure (tier, timeout, exit, no report, network,
+  STOP, an exception in the consult) holds the item at its own rung and journals `manager_failed`. A change in the base, the task worktree or the
+  sandbox holds it at `maintainer`. `escalation.md` and the `escalated` line exist before the dispatch.
+- **The answer.** The report needs exactly one `## Call` (`release`, `board` or `maintainer`) and a `## Decision record` with every field of the
+  escalate playbook's template except `Decided by`, which the orchestrator writes. Only the parsed tokens decide; the record is quoted
+  masked, capped and marked unverified. An invalid report holds the item with a fixed note and no agent words.
+- **`release`** needs `Door: two-way` and a record that is not masked, withheld or cut. It posts the escalation (no Paths) and the record as one
+  plan-issue comment with no `specter:escalated` label and no new issue, sets the plan row to `released by <rung> (<category>)`, journals
+  `released` and a `reset` row `release`. The next run starts fresh. If the post fails, the item is posted held.
+- **Once per task.** A task is released at most once since its last reset whose row is not `release`. A later manager-rung halt goes to the Board
+  with no dispatch (journal `manager_skipped`, `released once`). A maintainer clearing the label lifts the bound.
+- **`board` and `maintainer`** post held at that rung. A `maintainer` call also quotes the seat's proposals (one to three, with a recommendation) and
+  the reason, `goal change` or `reserved item`.
+- The board leaves a run with `escalated` then `released` out of "Waiting on you".
 
 | Kinds | Rung |
 |---|---|
