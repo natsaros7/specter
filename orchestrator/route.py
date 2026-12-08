@@ -1,5 +1,6 @@
 """Station: route, a manager-rung halt answered by its seat (v180): when a seat is consulted, its one dispatch, the strict parse
-of its answer. Only the parsed tokens decide; the record is quoted masked (escalation.section). Mixed into TaskRun; escalate calls it."""
+of its answer, the release by rung. Only the parsed tokens decide; the record is quoted masked (escalation.section). Mixed into
+TaskRun; escalate calls it."""
 import sys
 sys.dont_write_bytecode = True
 import json
@@ -7,6 +8,8 @@ import re
 
 import escalation
 from halt import Halt
+from platform_gh import Stop
+from resume import history
 
 SEATS = {escalation.BUILD: "build-manager", escalation.INSPECTION: "inspection-manager", escalation.OPERATIONS: "operations-manager"}
 CALLS, DOORS, REASONS = ("release", "board", "maintainer"), ("two-way", "one-way"), ("goal change", "reserved item")
@@ -16,6 +19,8 @@ TO_MAINTAINER = ("Reason", "Context", "What was considered", "Recommendation")
 NOTE_INVALID = "- manager: the seat's answer is not valid, so it stays at this rung for a human"
 NOTE_FAILED = "- manager: the seat gave no answer, so it stays at this rung for a human"
 NOTE_TRIP = "- manager: the seat changed something outside its outbox, so it goes to the maintainer"
+NOTE_ONCE = "- manager: a seat released this task once since its last maintainer reset, so it goes to the Board"
+NOTE_RELEASED = "- manager: the seat released this task: nothing holds it, the next run starts fresh"
 HEAD = re.compile(r"#{1,6}[ \t]")
 
 
@@ -72,7 +77,8 @@ def parse_call(text):
             if esc is None or esc["Reason"] not in REASONS or not 1 <= proposals <= 3:
                 return None
             reason = esc["Reason"]
-        return {"call": call, "door": rec["Door"], "reason": reason, "proposals": proposals, "record": quoted}
+        up = escalation.section(text, "Escalation to the maintainer") if call == "maintainer" else None  # quoted like the record
+        return {"call": call, "door": rec["Door"], "reason": reason, "proposals": proposals, "record": quoted, "up": up}
     except Exception:  # noqa: BLE001 - an answer the parser cannot read is an invalid answer: the item stays held
         return None
 
@@ -118,9 +124,46 @@ class Route:
         self.journal.write("manager_call", seat=seat, call=ans and ans["call"], valid=bool(ans), rung=at)
         return ans, at, None if ans else NOTE_INVALID
 
+    def released_once(self):
+        """[REQ-V180-07]: the last reset of this task in earlier journals is a seat's release, and this run's resume wrote no reset (a
+        maintainer's, rows 8 and 14, is newer and lifts the bound). shortcut: the release bound reads local journals only, also read
+        the plan issue's release comments when runs span machines"""
+        return history(self.journal, self.feature, self.n, self.plat.repo)[3] == "release" and self.reset_row is None
+
     def route(self, h, brief):
-        """The brief's keyword arguments for a routed halt. shortcut: every call posts held in this task, release included;
-        v180 task 2 adds the release."""
+        """(the seat's valid call or None, the brief's keyword arguments) for a routed halt. A task a seat released once goes to the
+        Board with no dispatch ([REQ-V180-07]); a maintainer call also quotes its proposals ([REQ-V180-08])."""
+        own = escalation.rung(h.kind)
+        if self.released_once():  # guard: ORCH_SELFTEST_ONLY=o23
+            self.journal.write("manager_skipped", seat=SEATS[own], reason="released once")
+            return None, {"at": escalation.BOARD, "note": NOTE_ONCE}
         ans, at, note = self.consult(h, brief)
-        decided = f"Decided by: {SEATS[escalation.rung(h.kind)]} (rung {escalation.rung(h.kind)}), run {self.journal.path.stem}"
-        return {"at": at, "note": note, "decision": escalation.decision(ans["record"], decided) if ans else []}
+        if not ans:
+            return None, {"at": at, "note": note, "decision": []}
+        dec = escalation.decision(ans["record"], f"Decided by: {SEATS[own]} (rung {own}), run {self.journal.path.stem}")
+        if ans["call"] == "maintainer":
+            dec += escalation.decision(ans["up"], title=escalation.UP)
+        return ans["call"], {"at": at, "note": note, "decision": dec}
+
+    def release(self, h, cost, src, category, **routed):
+        """[REQ-V180-06]: a valid release: the escalation without Paths and the seat's record as one bot comment on the plan issue (no
+        label, no issue), the plan row, then `released` and a `reset` row `release`, so the next run starts fresh. True once released;
+        False when the comment fails (journaled release_failed): the caller posts it held. A Stop passes through, as in the held post."""
+        own, key = escalation.rung(h.kind), f"task={self.feature}/{self.n} run={self.journal.path.stem}"
+        try:
+            text = self.post_body(h, cost, src, **{**routed, "note": NOTE_RELEASED})
+            self.plat.post_comment(self.plat.issue, "escalation", key, text)  # guard: ORCH_SELFTEST_ONLY=o23
+        except Stop:
+            raise
+        except Exception as e:  # noqa: BLE001 - fail closed: a release that is not on the platform did not happen, the caller holds it
+            self.journal.write("release_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+            return False
+        try:  # the comment is the record: a failed row is a journal line (soft_row), and a hung gh must not skip the reset
+            self.soft_row(f"released by {own} ({category})")
+        except Stop:
+            raise
+        except Exception as e:  # noqa: BLE001 - the release is posted: a failed row must not skip the released and reset lines
+            self.journal.write("plan_row_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+        self.journal.write("released", seat=SEATS[own], rung=own, call="release")
+        self.journal.write("reset", feature=self.feature, n=self.n, repo=self.plat.repo, row="release")  # guard: ORCH_SELFTEST_ONLY=o23
+        return True

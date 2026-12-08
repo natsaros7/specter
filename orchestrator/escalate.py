@@ -13,7 +13,8 @@ from specter_run import STATE
 
 
 def escalate(run, h, journal, sandbox, feature, n, plat):
-    """A Halt(1): the escalated journal line, escalation.md, the platform post once claimed, the kept evidence, the board; exit 1."""
+    """A Halt(1): the escalated journal line, escalation.md, the seat's answer when routed, the platform post once claimed (held, or a
+    seat's release), the kept evidence, the board; exit 1."""
     run.work.mkdir(parents=True, exist_ok=True)
     src = escalation.evidence_file(h.kind, run.outputs, run.reports)
     category, do = escalation.action(h.kind, escalation.evidence_text(src), h.reason)
@@ -30,13 +31,15 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
     def brief(tail, **routed):
         return escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost(), sandbox, src, tail, report=run.last_report, **routed)
     (run.work / "escalation.md").write_text(brief(tail))
-    routed = {}
+    call, routed, released = None, {}, False
     if run.routable(h):  # after escalation.md and the escalated line: the original escalation is on disk before the seat runs
-        routed = run.route(h, brief([]))  # the seat never sees the Paths section
+        call, routed = run.route(h, brief([]))  # the seat never sees the Paths section
         (run.work / "escalation.md").write_text(brief(tail, **routed))
     if plat and run.claimed:  # before the claim nothing was written, so nothing is posted (task 9 owns those starts)
         try:
-            run.post_escalation(h, cost(), src, category, **routed)
+            released = call == "release" and run.release(h, cost(), src, category, **routed)  # guard: ORCH_SELFTEST_ONLY=o23
+            if not released:  # a failed release is posted held, as today
+                run.post_escalation(h, cost(), src, category, **routed)
         except Stop as s:
             return _stopped(run, journal, sandbox, str(s), clean=False)  # the escalated line and escalation.md stand
     _keep(run)  # after the record and the brief: a full disk must never cost those (the work dir is kept here anyway)
@@ -45,7 +48,8 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
         board.write(journal.root)
     except Exception:  # noqa: BLE001 - the board must never change the exit
         pass
-    print(f"escalated: {h.reason}\nevidence kept in {run.work} (escalation.md)")
+    print((f"released by {escalation.rung(h.kind)}: the next run starts fresh" if released else f"escalated: {h.reason}")
+          + f"\nevidence kept in {run.work} (escalation.md)")
     return 1
 
 
@@ -57,9 +61,7 @@ class Escalate:
         leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing. routed: the seat's
         rung, note and record (route.Route.route)."""
         try:
-            self.publish(self.journal.path.stem, self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost,
-                                                                                self.sandbox, src, self.outputs, report=self.last_report,
-                                                                                **routed)), category)
+            self.publish(self.journal.path.stem, self.post_body(h, cost, src, **routed), category)
         except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
             raise
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
@@ -71,6 +73,11 @@ class Escalate:
                 raise
             except Exception as e2:  # noqa: BLE001 - a hung gh (TimeoutExpired) must not skip the kept work dir, the board and the escalated line
                 self.journal.write("plan_row_failed", error=f"{type(e2).__name__}: {str(e2)[:200]}")
+
+    def post_body(self, h, cost, src, **routed):
+        """The escalation as the platform gets it (no Paths), screened: the held post's body and the release comment's."""
+        return self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost, self.sandbox, src,
+                                              self.outputs, report=self.last_report, **routed))
 
     def publish(self, run_id, body, category):
         """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""

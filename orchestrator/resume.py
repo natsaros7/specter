@@ -27,9 +27,10 @@ def proc_start(pid):
 
 
 def history(journal, feature, n, repo):
-    """(events, since, seen): [(run id, event)] of this task's earlier runs since the last `reset`; since: that reset's ts ("" when none);
-    seen: some earlier journal names the task. A journal counts when a line names this feature, task and platform repo (task_start, reset,
-    pr_opened, pr_adopted); the current run's own file is not read, and a torn line is skipped."""
+    """(events, since, seen, row): [(run id, event)] of this task's earlier runs since the last `reset`; since: that reset's ts ("" when
+    none); seen: some earlier journal names the task; row: that reset's row (None when none; "release" for a seat's release, v180).
+    A journal counts when a line names this feature, task and platform repo (task_start, reset, pr_opened, pr_adopted); the current
+    run's own file is not read, and a torn line is skipped."""
     out, seen = [], False
     for p in sorted((journal.root / "journal").glob("*.jsonl")):
         if p == journal.path:
@@ -49,7 +50,7 @@ def history(journal, feature, n, repo):
         if any(e.get("feature") == feature and e.get("n") == n and e.get("repo") == repo for e in evs):
             seen, out = True, out + [(p.stem, e) for e in evs]
     cut = max((i for i, (_, e) in enumerate(out) if e["event"] == "reset"), default=-1)
-    return out[cut + 1:], out[cut][1].get("ts") or "" if cut >= 0 else "", seen
+    return out[cut + 1:], out[cut][1].get("ts") or "" if cut >= 0 else "", seen, out[cut][1].get("row") if cut >= 0 else None
 
 
 def last_run(evs):
@@ -72,7 +73,7 @@ class Resume:
         self.plat, self.feature, self.n, self.branch = plat, feature, n, branch
         self.task = f"task={feature}/{n}"
         plat.check()  # row 1: the STOP file or the specter:stop label raises Stop (exit 3): never caught in here
-        self.evs, self.since, self.seen = history(plat.journal, feature, n, plat.repo)
+        self.evs, self.since, self.seen, _ = history(plat.journal, feature, n, plat.repo)
         self.pushes = {e.get("head"): (r, e) for r, e in self.evs if e["event"] == "pushed"}
         self.state, self.run, self.mine = last_run(self.evs)
         self.sha = plat.remote_sha(f"refs/heads/{branch}")
@@ -225,6 +226,8 @@ def resume(run):
     if d["act"] in ("reset", "fresh"):
         if d["act"] == "reset":
             run.journal.write("reset", feature=run.feature, n=run.n, repo=run.plat.repo, row=d["row"])
+            # history skips this run's own file, so a maintainer reset here (rows 8, 14) reaches the release bound this way
+            run.reset_row = d["row"]  # guard: ORCH_SELFTEST_ONLY=o23
         return None
     try:
         return run.repost(d) if d["act"] == "post" else run.recover(d)
