@@ -39,7 +39,7 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   refusal (or an audit still failing after its exit 3) labels and comments the task PR and stops; it starts
   `organize` with the run's env names (box token, docker, `env_pass`) and never a gh token; `line.py` joins
   `GUARD_EXTRA`; a released run reruns once,
-  a held task is skipped while the line goes on, then one holds comment; exit 2 holds the story; an unticked DECISION task waits for the maintainer's tick; STOP, the stop label
+  a held task is skipped while the line goes on, then one holds comment; the story-PR task is never started; exit 2 holds the story; an unticked DECISION task waits for the maintainer's tick; STOP, the stop label
   and the story budget (`organize.story_usd`, default 15) before each step; o13 unedited; test first in G6 o32
   (controller edits by hand (a managed rule)). Needs v180 and v200 on `main`.
   **Trust layer**: built on deep; deep adversarial review; the session merges into the story branch · after: 1, 2

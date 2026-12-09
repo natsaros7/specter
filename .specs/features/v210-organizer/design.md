@@ -79,6 +79,10 @@ maintainer adds specter:pick ──► organize (one invocation; STOP, stop labe
 
 ### Stages
 
+`stage()` checks the rows in this order, first match wins: `held`, `stopped`, `done`, `review`, `close`, `decision`,
+`bar-merge`, `spec-review`, `spec`, `tasks`. So `close` and `review` come before the loop, and the loop never sees a
+story whose only open task is the story-PR task.
+
 | Stage | Read from | Next step |
 |---|---|---|
 | `spec` | no feature in the marker, no valid `Spec:` line in a maintainer's issue | spec station (task 2) |
@@ -251,7 +255,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   shared branch) before this task starts.
 - **Loop ([REQ-V210-07]):** fetch; move the sandbox to the tip v200's start check requires (a detached checkout of
   `origin/orch/<f>/integration` unless v200 says otherwise); `ready_tasks` on the tip's `tasks.md`, minus this
-  invocation's held set; take the lowest. Run `[sys.executable, specter_run.py, --config, F, task, <f>, <n>, --sandbox,
+  invocation's held set and minus the story-PR task, which the loop never starts (an agent would be sent to "write
+  the final PR"); take the lowest. No candidate and no holds means `close` (task 4). Run `[sys.executable, specter_run.py, --config, F, task, <f>, <n>, --sandbox,
   S, --plan, <issue>]` as a child, inheriting the environment the hand driver passes. Journal `organize_task` (n, rc,
   wall time, child journal stem). The child's journal is the file whose stem ends in `-<child pid>`.
 - **Exit codes ([REQ-V210-08]):** 0 → exit 4 and print `bar-merge: #<pr>`, the PR whose head is `orch/<f>/task-<n>`
@@ -290,7 +295,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   `CLAUDE_CODE_OAUTH_TOKEN` and the test's `DOCKER_*` names, no `GH_TOKEN` or `GITHUB_TOKEN`, and an empty
   `GH_CONFIG_DIR`), and a held task 2 whose labelled draft PR is open
   while task 3 (`after: 1`) runs, and an unticked DECISION task that ends with `waiting: decision task <n>`, one comment
-  and no child. o13 passes unedited. Red on the base.
+  and no child, and a feature whose only open task is its story-PR task that starts no child and reaches `close`. o13
+  passes unedited. Red on the base.
 
 **Trade-offs (task 3):**
 
