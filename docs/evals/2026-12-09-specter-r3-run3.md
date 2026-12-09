@@ -30,8 +30,8 @@ Every number comes from the journals (`~/.specter-run/journal/<run>.jsonl`). Cos
 | 4, rerun after #477 | ready PR; the pass list failed the citation check once and was re-asked | #27 | ready PR | yes | 4 | 0 | 0.80 |
 
 **Seven of seven tasks delivered, for 7.36 USD of the 20 USD cap.** Two first attempts hit factory defects. Both were fixed
-test first and merged before the reruns: #460 on the v180 story (a builder that exits 0 without a report now counts as a
-failed round) and #482 on main (the pass list's citations are checked before round 0). A rerun after a fix is not a retry
+test first and merged before the reruns: #460 on the v180 story (when a builder exits 0 without a report, the run takes
+the runner's final result as the report and goes on) and #482 on main (the pass list's citations are checked before round 0). A rerun after a fix is not a retry
 of a valid escalation: the maintainer cleared task 4's escalation label himself, as resume row 14 requires.
 
 ## What this run exercised for the first time
@@ -40,10 +40,9 @@ of a valid escalation: the maintainer cleared task 4's escalation label himself,
   `released`). The release was right for the symptom, but it hid the defect behind it. #458 and #460 fixed the cause.
 - **The pass-list citation check (#477, #482).** It ran in every run from task 5 on. It was clean on the first try in
   tasks 5 to 8 and in the task 2 rerun. In the task 4 rerun it caught the same defect that stopped the first attempt, asked
-  the Inspector once more with the FAIL lines quoted, and the clean list went on to the build. Task 7 cites a doc that the
-  task creates. The check left that citation to the gates, as #482's refinement intends.
-- **Zero fix rounds in six of the seven deliveries.** Only task 3, the one code change, needed a fix round (G3's install
-  sections), as the plan expected.
+  the Inspector once more with the FAIL lines quoted, and the clean list went on to the build.
+- **Zero fix rounds in six of the seven deliveries.** Only task 3 needed one. Its gates were green in round 0, but the
+  Inspector blocked on a duplicate `### Fixed` heading in `CHANGELOG.md`, and the round 1 commit fixed only that file.
 
 ## Platform writes
 
@@ -51,7 +50,8 @@ All writes went to the mirror, through `orch/v190-r3-run3/*` branches and their 
 outside them, so the stop rule's write check held.
 
 - PRs: #16, #19, #21, #22, #24, #25, #27 (ready, not drafts).
-- Follow-up issues for the reviews' advisories: #17, #20, #23, #26, #28 (tasks 3, 5, 7, 2 and 4).
+- Follow-up issues for the reviews' advisories: #17, #20, #23, #26, #28 (tasks 3, 5, 7, 2 and 4). They exist only on the
+  mirror; the port PR's review triages them for specter.
 - One escalation issue, #18. The maintainer cleared it, the rerun reset at row 14, and the controller closed it.
 
 ## Findings
@@ -69,14 +69,16 @@ outside them, so the stop rule's write check held.
 
 ## R3 count
 
-Runs 1 and 2 left R3 at 7 of 20. Run 3 adds 7, one per task (delivered, or escalated correctly by a defect that has since
-been fixed): **14 of 20.** The maintainer reviews R3 at 20. Per finding 1, the last 6 come from a code story on a real repo
-the maintainer knows.
+The counting rule the maintainer set on 2026-12-08: a task counts once when the factory delivers it or escalates it at the
+right rung. Runs 1 and 2 left R3 at 7 of 20. Run 3 adds 7, all deliveries, so **14 of 20** (10 of 20 if only deliveries
+counted). The maintainer reviews R3 at 20. Per finding 1, the last 6 come from a code story on a real repo he knows.
 
 ## Ported to specter
 
 The seven deliveries are ported in one PR, with one commit range per task (`cherry-pick -x` from the mirror branches), plus
-this report and the v190 ticks. Task 6's port fixes #393, which the 0.13.0 VERSION bump needs.
+this report and the v190 ticks. Task 6's port fixes #393's items 1 and 7, which the 0.13.0 VERSION bump needs. No gate
+runs the diagram generator's `check` (#389), so the release step must regenerate the roadmap after the bump. Per v190's
+design (Spec and doc impact), only #206 closes; #195, #221, #387, #393 and #95 stay open for their remaining parts.
 
 ## Evidence
 
@@ -88,6 +90,6 @@ this report and the v190 ticks. Task 6's port fixes #393, which the 0.13.0 VERSI
 
 ## Retro notes
 
-- Stop at a defect, fix it test first, rerun once: this worked twice in one day, and it cost less than one fix round.
+- Stop at a defect, fix it test first, rerun once: this worked twice in one day.
 - The factory reviewing itself is the next trust gap. Close it with a real-repo run graded by the maintainer, not with a
   higher task count.
