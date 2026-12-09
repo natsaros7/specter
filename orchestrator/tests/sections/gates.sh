@@ -214,7 +214,7 @@ trip25() {
 }
 # a ready run: the pushed branch's tasks.md is the base's with task 1's checkbox flipped, byte for byte, and the journal says tick ok
 fx25 ok ':'; base=$(git -C "$S/ok" rev-parse HEAD)
-git -C "$S/ok" show "$base:$T" | sed 's/^- \[ \] 1 /- [x] 1 /' > "$S/want"; git --git-dir="$RMT" show "refs/heads/orch/f/task-1:$T" > "$S/got"
+git -C "$S/ok" show "$base:$T" | sed 's/^- \[ \] 1 /- [x] 1 /' > "$S/want"; git --git-dir="$RMT" show "refs/heads/orch/f/task-1:$T" > "$S/got" 2>/dev/null || :
 [ "$rc" = 0 ] && cmp -s "$S/want" "$S/got" && ! cmp -s "$S/want" "$S/ok/$T" \
   && printf '%s\n' "$jr" | grep '"event": "tick"' | grep -qF '"verdict": "ok"' \
   || fail "o25: a ready run wanted task 1 ticked in the pushed tasks.md and tick ok (rc=$rc): $(cat "$S/got") $out $jr"

@@ -52,7 +52,7 @@
       "orchestrator/tests/sections/gates.sh": 11,
       "orchestrator/tests/sections/line.sh": 19,
       "orchestrator/tests/sections/platform.sh": 4,
-      "orchestrator/tests/sections/publish.sh": 52,
+      "orchestrator/tests/sections/publish.sh": 51,
       "orchestrator/tests/sections/reconcile.sh": 20,
       "orchestrator/tests/sections/record.sh": 6,
       "orchestrator/tests/sections/review.sh": 28,
