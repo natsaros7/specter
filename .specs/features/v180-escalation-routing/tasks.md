@@ -35,8 +35,9 @@ roster, the escalate playbook and the org chart (task 4).
 - [ ] 4 Say what the code does: the orchestrator README, the escalate playbook, the three manager cards, the roster's
   "Seat today" column and the org chart; the maintainer runs `/writing-for-agents` on the cards and task 1's prompt; G4.
   Kit and docs; standard review; the session merges into the story branch · after: 2 — [REQ-V180-11] [REQ-V180-13]
-- [ ] 5 Live proof on the dogfood mirror: one manager-rung halt released by the real seat with no maintainer event
+- [x] 5 Live proof on the dogfood mirror: one manager-rung halt released by the real seat with no maintainer event
   (required: a non-release answer reruns on a fresh fixture task), the bound on its rerun, and a fresh `guarded-task`
   fixture held with no manager dispatch; eval note and a comment on #369. Docs; standard review; the
   session merges into the story branch · after: 2, 3 — [REQ-V180-12]
+  Done: `docs/evals/2026-12-09-v180-routing-live.md`.
 - [ ] 6 The final story PR to `main`, summary first; the maintainer merges it (#369) · after: 1, 2, 3, 4, 5 — [REQ-V180-13]
