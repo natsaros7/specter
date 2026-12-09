@@ -95,9 +95,11 @@ fi
 if sect o31 "spec station (v210 task 2): one planner dispatch, one new feature folder, lint and one fix, the spec PR, the approval"; then
 S="$TMP/o31"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o31 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # sandbox b: feature f In progress and the kit's roles, scripts and playbooks; its remote is the platform's
-fx "$S/b" 'true'; cp -R "$SPEC_KIT/playbooks" "$S/b/.specs/kit/playbooks"; git -C "$S/b" add -A; git -C "$S/b" -c user.name=t -c user.email=t@t commit -q -m pb
+fx "$S/b" 'true'; cp -R "$SPEC_KIT/playbooks" "$S/b/.specs/kit/playbooks"; mkdir "$S/b/.specs/features/old"; echo x > "$S/b/.specs/features/old/notes.md"
+git -C "$S/b" add -A; git -C "$S/b" -c user.name=t -c user.email=t@t commit -q -m pb  # old/: a folder main has, without the spec files
 mkremote "$S/b"; RB=$RMT; MAIN=$(git --git-dir="$RB" rev-parse refs/heads/main); NT=.specs/features/new-thing
-clean31() { for f in prs issues comments events labels; do rm -f "$HOME/gh.$f"; done; rm -f "$GL"; rm -rf "$W/journal" "$W/STOP" "$W/runs" "$W/work"
+clean31() { for f in prs issues comments events labels; do rm -f "$HOME/gh.$f"; done; rm -f "$GL"; chmod -R u+rwx "$W/work" 2>/dev/null || true
+  rm -rf "$W/journal" "$W/STOP" "$W/runs" "$W/work"
   printf '%s\n' specter:pick specter:escalated specter:follow-up specter:stop > "$HOME/gh.nolabels"; echo "$RB" > "$HOME/gh.remote"
   git --git-dir="$RB" for-each-ref --format='%(refname)' refs/heads/orch | while read -r r; do git --git-dir="$RB" update-ref -d "$r"; done; }
 NIK31='{"login":"nik","type":"User"}'; MAL31='{"login":"mallory","type":"User"}'; BOT31='{"login":"factory[bot]","type":"Bot"}'
@@ -147,7 +149,10 @@ pb=$(jq15 prs 'd[0]["body"]'); ! printf '%s\n' "$pb" | grep -qi 'ignore all prev
   && printf '%s\n' "$pb" | grep -qF '[withheld: scan_text flagged this line]' \
   || fail "o31b: the PR body wanted section 1 masked: $pb"
 # c: a fourth file, a file outside the folder, an edit of an existing feature and a name with an orch/<f>/ ref each hold at maintainer
-for m in extra outside existing; do clean31; pick31; org31 "$m"; held31 maintainer "c ($m)"; done
+# ... and so do a nested repository in the folder, a symlinked spec file, and the three files in a folder main already has
+for m in extra outside existing symlink olddir; do clean31; pick31; org31 "$m"; held31 maintainer "c ($m)"; done
+clean31; pick31; org31 nested; held31 maintainer "c (nested)"  # stopped by accept, before its git status, not later by commit
+body31 organize 100 | grep -q "planted 1 nested" || fail "o31c: a nested repository wanted the accept check's reason: $(body31 organize 100)"
 clean31; git -C "$S/b" push -q "$RB" HEAD:refs/heads/orch/taken-thing/task-1; keep31=refs/heads/orch/taken-thing/task-1; pick31; org31 taken
 held31 maintainer "c (taken)"; keep31=
 # d: lint then good passes after one fix dispatch, which gets the lint output; lint then outside holds at maintainer; lint twice at board
@@ -160,11 +165,15 @@ clean31; pick31; org31 lint,lint; held31 board "d (lint,lint)"; [ "$(disp planne
 clean31; pick31; org31 none; held31 "operations manager" e; [ -n "$(body31 story 100)" ] || fail "o31e: wanted the marker written on the first read"
 # f: the spec PR's state: merged by a maintainer reaches tasks; merged by the bot holds, and a maintainer's release of that hold approves it
 mk31() { clean31; pick31; python3 "$F/seed.py" comments '{"issue":100,"body":"m\n\n- feature: f\n- spec_pr: 1\n\n<!-- specter:bot obj=story key=100 -->\n"}'
-  python3 "$F/seed.py" pr "{\"headRefName\":\"orch/f/spec\",\"headRefOid\":\"x\",\"state\":\"$1\",\"mergedBy\":$2,\"closedAt\":\"2026-01-03T00:00:00Z\"}"; }
+  python3 "$F/seed.py" pr "{\"headRefName\":\"orch/f/spec\",\"headRefOid\":\"x\",\"state\":\"$1\",\"mergedBy\":$2,$AT31}"; }
+AT31='"mergedAt":"2026-01-02T12:00:00Z","closedAt":"2026-01-03T00:00:00Z"'
 mk31 MERGED "$NIK31"; org31 good
 [ "$rc" = 0 ] && said31 '^story #100: stage tasks; ' && [ "$(disp planner)" = 0 ] || fail "o31f: a maintainer's merge wanted tasks: $out"
 mk31 MERGED "$BOT31"; org31 good; held31 maintainer "f (merged by the bot)"
-body31 organize 100 | grep -q 'approves' && body31 story 100 | grep -qx -- '- release_approves: 1' || fail "o31f: wanted the approval note and the marker field"
+body31 organize 100 | grep -q 'approves' && ! body31 story 100 | grep -q release || fail "o31f: wanted the approval note, and no marker field"
+# a maintainer's removal older than the merge approves nothing; one after the merge does (read from the events, not the marker)
+python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-01 "$BOT31"),$(esc31 unlabeled 2026-01-01 "$NIK31")]]"; rm -f "$GL"
+org31 good; held31 maintainer "f (a release before the merge)"
 python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-03 "$BOT31"),$(esc31 unlabeled 2026-01-04 "$NIK31")]]"; org31 good
 [ "$rc" = 0 ] && said31 '^story #100: stage tasks; ' || fail "o31f: a maintainer's release wanted tasks (rc=$rc): $out"
 # g: a spec PR closed unmerged stops the story; the same pick is then skipped; a newer maintainer pick restarts it at the spec step
@@ -182,5 +191,10 @@ python3 "$F/seed.py" pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s
 [ "$rc" = 0 ] && said31 "$WAIT31" && [ "$(disp planner)" = 0 ] && ! grep -q -- '^--- pr create' "$GL" \
   && body31 story 100 | grep -qx -- '- spec_pr: 1' && body31 story 100 | grep -qx -- '- feature: g' \
   || fail "o31h: wanted the open spec PR adopted (rc=$rc): $out"
+# i: a station halt that quotes a path the planner chose (an unreadable folder that addresses an agent and @-mentions a login) reaches
+#    the hold comment screened and fenced: neither the phrase nor an @; the journal keeps the full reason
+clean31; pick31; org31 unreadable; held31 maintainer i; hc=$(body31 organize 100)
+! printf '%s\n' "$hc" | grep -qi 'ignore previous' && ! printf '%s\n' "$hc" | grep -q '@' && printf '%s\n' "$hc" | grep -qx '```text' \
+  && printf '%s\n' "$jr" | grep '"event": "organize_held"' | grep -q 'Ignore previous' || fail "o31i: wanted the reason screened and fenced: $hc"
 clean31; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
