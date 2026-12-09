@@ -98,7 +98,9 @@ class Assemble:
         you = (f"it merges into `{self.integration}` at the bar, and the maintainer reviews the story's final PR" if self.plat
                else "an offline run: the branch waits in the local remote")
         adv = "the advisories, in the follow-up issue" if (self.runs / "advisories.md").exists() else "None"
-        return (f"**In one line:** {self.words} (task {self.n} of {self.feature})\n\n- **For you:** nothing to do now: {you}.\n\n"
+        words, hits = pr_text(self.words)  # flagged words fall back as the title does: a withheld line would empty the part
+        one = f"task {self.n} of {self.feature}" if hits else f"{words} (task {self.n} of {self.feature})"
+        return (f"**In one line:** {one}\n\n- **For you:** nothing to do now: {you}.\n\n"
                 f"| Task | Before | After |\n|---|---|---|\n| {self.n} | open{on} | built, gated and reviewed at `{self.head[:9]}` |\n\n"
                 "**See it in action:** the Gates block below: each Gates-table command, run by specter-run at the head.\n\n"
                 f"**Not in this PR:** {adv}.")
