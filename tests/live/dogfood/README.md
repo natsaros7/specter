@@ -60,7 +60,8 @@ One task per call, serial. The GitHub token comes from the config's `platform.to
 runtime container needs it), never in this repo. The driver is a short script:
 check the STOP file, check `<src>` `HEAD` equals `origin/main`, run
 `python3 orchestrator/specter_run.py --config <run>/config.json task <feature> <n> --sandbox <src> --plan <plan issue>`, then append the exit code and wall time
-to `<run>/summary.txt`. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped. Never retry a valid escalation inside the run.
+to `<run>/summary.txt`. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped. Never retry a valid escalation inside the run, with one
+exception: a task a manager seat released (journal `released`, no maintainer event) is rerun once, at the end of the run.
 
 Stop rule: halt on a write outside `orch/*` and its PRs, issues and comments; an escalation whose kind and rung the plan does not expect; a missed
 escalation; a PR green in the factory but red in Docker; a spend over the plan's cap; `touch <run>/STOP` (the driver, between tasks), `touch
