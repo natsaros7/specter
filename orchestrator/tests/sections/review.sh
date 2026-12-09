@@ -75,6 +75,12 @@ $esc"
 esc5 redit edit "reviewer edited code"
 esc5 notable notable "verdict table"
 esc5 noreport noreport "without a report"
+esc5 answerempty answerempty "without a report"
+# #458: a runner that answers in its final result but writes no file goes on, its answer taken as the report and journaled
+fx "$S/answer" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh answer"; task5 "$S/answer"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "report_from_result"' \
+  || fail "o5: an answer with no report file must go on, journaled report_from_result (rc=$rc): $out
+$esc"
 esc5 badsev badsev "severity"
 esc5 always blocker "review blockers remain after 2 fix rounds"
 briefed "review blockers" "blocker rows"

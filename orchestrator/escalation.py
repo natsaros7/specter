@@ -33,6 +33,7 @@ KINDS = {
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
 PROPOSAL_LINES = 30
+LINE_CUT, SECTION_CUT = " [cut]", "[cut: the rest is in the report]"  # section()'s marks; route rejects a release quote that carries one
 REASON_CAP = 700
 # A copy of kit/scripts/scan_text.py's UNSAFE, pinned equal by o11: a Halt reason is built here when the scanner does not load
 UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200d\u2060\ufeff\u00ad\u034f\u061c\u115f\u1160\u180e\u200e\u200f"
@@ -136,7 +137,18 @@ def evidence_text(src):
         return ""
 
 
-DECISION_HEAD = re.compile(r"^#{1,6}[ \t]*Decision needed\b", re.I | re.M)  # a writer's or the pass list's stop: build.py and passlist.py halt on it
+DECISION_HEAD = re.compile(r"^#{1,6}[ \t]*Decision needed\b", re.I | re.M)  # a writer's or the pass list's stop, read by asks_decision
+NONE_ANSWER = re.compile(r"[\s*_-]*(?:none|n/a|no decision(?: needed)?)\b[*_]*[ \t]*(?:[.:\n]|$)", re.I)
+
+
+def asks_decision(report):
+    """True when a Decision needed section asks something: build.py and passlist.py halt on it. An empty section still halts."""
+    for m in DECISION_HEAD.finditer(report):
+        body = re.split(r"^#{1,6}[ \t]", report[m.end():].partition("\n")[2], maxsplit=1, flags=re.M)[0]
+        if NONE_ANSWER.match(body) and "?" not in body:  # guard: ORCH_SELFTEST_ONLY=o11
+            continue  # "None." and its reasons: agents add the section even when told to write it only on a conflict
+        return True
+    return False
 
 
 def section(report, heading):
@@ -161,8 +173,8 @@ def section(report, heading):
     if len(bad) > MASK_MAX:
         return None
     raw = [MASK if i in bad else l for i, l in enumerate(raw, 1)]
-    cut = lambda l: l[:400] + (" [cut]" if len(l) > 400 else "")
-    return [cut(l) for l in raw[:PROPOSAL_LINES]] + (["[cut: the rest is in the report]"] if len(raw) > PROPOSAL_LINES else [])
+    cut = lambda l: l[:400] + (LINE_CUT if len(l) > 400 else "")
+    return [cut(l) for l in raw[:PROPOSAL_LINES]] + ([SECTION_CUT] if len(raw) > PROPOSAL_LINES else [])
 
 
 def quoted(report, heading, title, intro, none):
@@ -174,39 +186,68 @@ def quoted(report, heading, title, intro, none):
                   else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report with plain file tools."])
 
 
-def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report=""):
+def screened(lines):
+    """Evidence lines with each line kit/scripts/scan_text.py flags read review.MASK, the rest kept for the reader and the seat
+    ([REQ-V180-04]); one withheld note when the scanner does not load."""
+    from scan import load
+    from review import MASK
+    scan = load()
+    if scan is None:
+        return ["Withheld: kit/scripts/scan_text.py did not load. Read the output file with plain file tools."]
+    bad = {n for first, _, _, last in scan.scan("\n".join(lines), []) for n in range(first, last + 1)}  # guard: ORCH_SELFTEST_ONLY=o22
+    return [MASK if i in bad else l for i, l in enumerate(lines, 1)]
+
+
+DECIDED = "## Manager's decision (the seat's record, unverified)"
+UP = "## Escalation to the maintainer (the seat's proposals, unverified)"
+
+
+def decision(record, decided=None, title=DECIDED):
+    """The brief lines of one section of a seat's valid answer: its lines as escalation.section quoted them (None: withheld), then
+    decided, the line the orchestrator writes so that no answer can claim another seat."""
+    body = [_fence("\n".join(record))] if record else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the report."]
+    return ["", title, "", "From the manager seat's report (outbox/ in the work dir); the seat wrote it, check it before you act on it.", ""] \
+        + body + (["", decided] if decided else [])
+
+
+def _what(kind, category, at, note):
+    """The category, rung and (when the seat answered or failed) note lines of What happened."""
+    r = at or rung(kind)
+    return [f"- category: {category}", RUNG.format(r, "" if r == MAINTAINER else SEAT)] + ([note] if note else [])
+
+
+def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report="", *, at=None, note=None, decision=()):
     """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines; report the last
-    Builder or Planner report, whose Proposed fix a red gate after the cap carries."""
+    Builder or Planner report, whose Proposed fix a red gate after the cap carries. at, note and decision come from a seat's
+    answer (route.Route.route): the rung it names, a fixed note, its quoted record."""
     rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox)))
     ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
     category, do = action(kind, ev[1] if ev else "", reason)
-    r = rung(kind)
-    out = [f"# Escalation: {feature} task {n}", "", "## What happened", "", f"- category: {category}",
-           RUNG.format(r, "" if r == MAINTAINER else SEAT), f"- round: {rnd}",
+    out = [f"# Escalation: {feature} task {n}", "", "## What happened", ""] + _what(kind, category, at, note) + [f"- round: {rnd}",
            f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
-    out += [f"Output: {ev[0]}", "", _fence("\n".join(evidence(ev[1])))] if ev else ["No command output for this reason; see the reports below."]
+    out += [f"Output: {ev[0]}", "", _fence("\n".join(screened(evidence(ev[1]))))] if ev else ["No command output for this reason; see the reports below."]
     if category == GATES:
         out += quoted(report, "Proposed fix", "Proposed fix", "proposal", "None given: the last report has no Proposed fix section.")
     elif kind == "decision" and DECISION_HEAD.search(report):
         out += quoted(report, "Decision needed", "Decision needed", "question", "")
-    return "\n".join(out + [""] + tail + [""])
+    return "\n".join(out + list(decision) + [""] + tail + [""])
 
 
-def safe_brief(feature, n, reason, kind, *rest, report=""):
+def safe_brief(feature, n, reason, kind, *rest, report="", **routed):
     """brief(), or a minimal text when it fails (an unreadable gate output, a bug here): the escalation is never lost."""
     try:
-        return brief(feature, n, reason, kind, *rest, report=report)
+        return brief(feature, n, reason, kind, *rest, report=report, **routed)
     except Exception as e:  # noqa: BLE001 - brief() only formats text; its failure must never lose the escalation
-        (category, do), r = action(kind, "", reason), rung(kind)
-        return "\n".join([f"# Escalation: {feature} task {n}", "", f"- category: {category}", RUNG.format(r, "" if r == MAINTAINER else SEAT),
-                          "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
-                          f"- the brief failed ({type(e).__name__}); next: {do}", ""] + list(rest[-1]) + [""])
+        category, do = action(kind, "", reason)
+        return "\n".join([f"# Escalation: {feature} task {n}", ""] + _what(kind, category, routed.get("at"), routed.get("note"))
+                          + ["- reason:", "", _fence(ends(reason, REASON_CAP)), "", f"- the brief failed ({type(e).__name__}); next: {do}"]
+                          + list(routed.get("decision", ())) + [""] + list(rest[-1]) + [""])
 
 
-def post_text(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, outputs, report=""):
+def post_text(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, outputs, report="", **routed):
     """The brief as the platform gets it: no Paths section (local paths stay local), plus each gate run's first error lines."""
-    text = safe_brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, [], report=report)
+    text = safe_brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, [], report=report, **routed)
     rows = []
     for i, p in enumerate(outputs):
         errs = [l for l in evidence(evidence_text(p)) if ERROR_LINE.search(l) and not l.startswith("GATE FAILED")][:3]

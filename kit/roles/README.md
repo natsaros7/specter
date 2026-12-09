@@ -16,9 +16,9 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | by hand; fix round in code |
 | Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | empty |
 | Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | retros only |
-| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | empty |
-| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | empty |
-| Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | empty |
+| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | routed halts only |
+| Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | routed halts only |
+| Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | routed halts only |
 | Builder | [builder.md](builder.md) | light | deep | Build manager | one task, test first, gate run, Evidence (1) | approves; commits off branch | filled (1) |
 | Inspector | [inspector.md](inspector.md) | standard | deep | Inspection manager | fresh-context review of each task PR; deep on trust | edits code | filled |
 | Gates & tools | [gates-and-tools.md](gates-and-tools.md) | script | - | Operations manager | gates, ratchet, tripwires, provenance | uses AI | filled |
@@ -30,8 +30,9 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
    meeting runs on deep; retro analysis runs on standard, and the Organizer synthesises it.
 
 Managers are deep but are called only at a decision point, never on every step. A feature team is at most 3 builders
-and 1 inspector under the station managers. "Seat today: empty" means the code for that seat has not landed; until it
-does, the session acting in that seat follows its card and logs every step-in. The full Owns and Never of each role
+and 1 inspector under the station managers. "Seat today: empty" means the code for that seat has not landed. The three station managers have code only for routed halts: in a
+specter-run with the platform on and the container runtime, their seat answers one manager-rung halt (see the escalate playbook). Everywhere
+else, and in every empty seat, the session acting in that seat follows its card and logs every step-in. The full Owns and Never of each role
 are in its card.
 
 ## Aliases

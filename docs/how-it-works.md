@@ -16,7 +16,7 @@ The orchestrator is the line; the company is who runs it and who decides what. T
 
 ![The factory's company: ten roles with their tiers and reporting lines, filled and empty seats](img/org-chart.svg)
 
-Building is cheap, inspection costs more, and planning and decisions get the best model. The Builder runs on light, the Inspector on standard (deep on the trust layer), and the Planner, the Organizer, the Board and the three station managers on deep, called only at a decision point. Gates & tools are scripts and decide pass or fail. Today the Maintainer, the Builder, the Inspector and the scripts have seats in code, and the Planner runs the deep fix round; the Board sits only for retros. A session acts in every other seat by its card and logs each step-in, until the next stories under #343 give those seats code.
+Building is cheap, inspection costs more, and planning and decisions get the best model. The Builder runs on light, the Inspector on standard (deep on the trust layer), and the Planner, the Organizer, the Board and the three station managers on deep, called only at a decision point. Gates & tools are scripts and decide pass or fail. Today the Maintainer, the Builder, the Inspector and the scripts have seats in code, and the Planner runs the deep fix round; the Board sits only for retros. The three station managers have code only for routed halts in a specter-run (one dispatch, then release, Board or maintainer). A session acts in every other seat by its card and logs each step-in, until the next stories under #343 give those seats code.
 
 ![The escalation ladder: station, manager, Board, Maintainer, with the tripwire as a hard stop; beside it, the two merge levels](img/ladder.svg)
 
