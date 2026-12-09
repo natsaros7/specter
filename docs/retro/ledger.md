@@ -76,6 +76,11 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 20. Before deleting a merged branch, list the worktrees and running agents based on it. A stacked builder rebases onto the
     integration branch once its base has merged. #340 moves this into `parallel.md`. (Retro 4)
 21. A hand fix of a review finding names the finding it closes, in the commit and in the `### Review` block. (Retro 4 board)
+22. A handover is durable the moment it exists. A worker posts each handover (shell text, report, review verdict,
+    advisories) as a comment on its issue or PR when it writes it, and pushes every commit at once. `$TMPDIR` holds
+    scratch only. A local commit or a `$TMPDIR` file is not a handover. Every brief says this. #445 makes it a kit rule
+    and a gate. (The maintainer, 2026-12-08: "at any poiunt the handover should be duracble. thats why we have github
+    issues")
 
 ---
 
