@@ -3,7 +3,7 @@ S="$TMP/o17"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secr
   rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 c17() { [ -z "${O17_CASE:-}" ] || [ "$O17_CASE" = "$1" ]; }  # O17_CASE=<letter> runs one case
 # a git that logs its argv and, with $HOME/git.killpush, kills the orchestrator once the push is made
-printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\ncase " $* " in *" branch orch/f/task-1 "*) [ ! -f "$HOME/git.mkrem" ] || %s --git-dir="$(cat "$HOME/gh.remote")" update-ref refs/heads/orch/f/task-1 "$(cat "$HOME/git.mkrem")";; esac\n%s "$@"; rc=$?\ncase " $* " in *" push "*) [ ! -f "$HOME/git.killpush" ] || kill -9 $PPID;; esac\nexit $rc\n' "$(command -v git)" "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\ncase " $* " in *" branch orch/f/task-1 "*) [ ! -f "$HOME/git.mkrem" ] || %s --git-dir="$(cat "$HOME/gh.remote")" update-ref refs/heads/orch/f/task-1 "$(cat "$HOME/git.mkrem")";; esac\n%s "$@"; rc=$?\ncase " $* " in *" push "*/task-1:*) [ ! -f "$HOME/git.killpush" ] || kill -9 $PPID;; esac\nexit $rc\n' "$(command -v git)" "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
 clean17() {
   for f in prs issues comments nolabels failcreate failpatch failedit failissue events killafter killbefore; do rm -f "$HOME/gh.$f"; done
   rm -f "$HOME/git.killpush" "$HOME/git.mkrem" "$GL" "$HOME/git.log"; rm -rf "$W/journal" "$W/work" "$W/runs" "$W/STOP"
@@ -240,7 +240,7 @@ printf '#!/bin/sh\necho "remote: START-MARK $(printf "x%%.0s" $(seq 900))" >&2\n
 esc=$(cat "$W"/work/*/escalation.md); bd=$(jq15 issues 'd[0]["body"]')
 for t in "$esc" "$bd"; do
   printf '%s\n' "$t" | grep -q 'START-MARK' && printf '%s\n' "$t" | grep -q 'failed to push some refs' && printf '%s\n' "$t" | grep -qF '…' \
-    && printf '%s\n' "$t" | grep -iq 'ruleset.*orch/f/task-1' || fail "o17r: the reason wanted both ends around a marker and a ruleset action naming the branch (rc=$rc): $t"
+    && printf '%s\n' "$t" | grep -iq 'ruleset.*orch/f/integration' || fail "o17r: the reason wanted both ends around a marker and a ruleset action naming the branch (rc=$rc): $t"
 done
 (cd "$O" && python3 -c '
 import escalation
