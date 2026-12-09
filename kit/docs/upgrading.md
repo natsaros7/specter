@@ -29,10 +29,11 @@ organizer, three managers, a maintainer, a board and a gates-and-tools card: ten
 the `builder`, `inspector` and `planner` Claude agents in `.claude/agents/`. The upgrade installs them.
 
 - action: the retired cards `roles/generator.md` and `roles/reviewer.md` and the retired agents
-  `.claude/agents/generator.md` and `.claude/agents/reviewer.md` are removed when you have not edited them. An edited
-  one stays in place (retired, but kept) and the installer prints
-  `install: kept <path>: edited since install; the role is now builder` (or `inspector`): move your changes to the new
-  card or agent, then delete the old file.
+  `.claude/agents/generator.md` and `.claude/agents/reviewer.md` are removed only when the old kit's record holds that
+  file unchanged: its `.specs/kit/MANIFEST`, or else its `v<old>` tag. The tag records only the cards, so the agents
+  need the MANIFEST. An edited file stays in place (retired, but kept), and so does any file when neither record exists.
+  The installer prints `install: kept <path>: edited since install; the role is now builder` (or `inspector`): move your
+  changes to the new card or agent, then delete the old file.
 
 `--uninstall` no longer deletes an agent, skill, Cursor rule or pre-commit hook you edited: a file whose bytes differ
 from its `.specs/kit/MANIFEST` row stays and is listed under `Kept (edited)`. With no MANIFEST it deletes none of them
