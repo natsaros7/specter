@@ -27,7 +27,7 @@ Merge split (#343, decision A): the session merges each task PR into the story b
 | From | What this story calls | Used by |
 |---|---|---|
 | v180 (#369) | A manager-rung halt is answered by its seat; a valid `release` journals `released` and the next run starts fresh; one release per task (v180's release and bound requirements) | task 3 |
-| v200 (#368, spec PR #457) | Task PRs into `orch/<feature>/integration`, and the bot creates that branch only when it is missing (its task 1); `precheck` wants the sandbox `HEAD` at the integration tip when the branch exists, else at `main`'s tip, with a clean tree (v200's first requirement); the tick rides in the task PR, so it lands with the bar merge (its task 2, **only if the maintainer picks v200's Q1 (a)**) | tasks 2 to 4 |
+| v200 (#368, spec PR #457) | Task PRs into `orch/<feature>/integration`, and the bot creates that branch only when it is missing (its task 1); `precheck` wants the sandbox `HEAD` at the integration tip when the branch exists, else at `main`'s tip, with a clean tree (v200's first requirement); the tick rides in the task PR, so it lands with the bar merge (its task 2, **only if the maintainer picks v200's Q1 (a)**); the bot writes the review and gates blocks `merge_bar.py` checks (**v200's Q2 (a)**; under (b) each task PR needs a session review first) | tasks 2 to 4 |
 | `kit/scripts/merge_bar.py` (unchanged) | The bar: exit 0 merged, 1 refused, 2 bad input, 3 merged or possibly merged (never retry; `--audit` until 0); run from a clone of the base with the caller's login | the driver (task 3) |
 
 v200 answered the interface on #368 (2026-12-09). Two answers shape this design: `orchestrator/` keeps no code that
@@ -81,19 +81,21 @@ maintainer adds specter:pick ──► organize (one invocation; STOP, stop labe
 
 | Stage | Read from | Next step |
 |---|---|---|
-| `spec` | no marker feature, no `Spec:` line | spec station (task 2) |
+| `spec` | no feature in the marker, no valid `Spec:` line in a maintainer's issue | spec station (task 2) |
 | `spec-review` | marker names the spec PR, PR open | exit 0, `waiting: spec approval` |
-| `tasks` | spec PR merged by a maintainer, or a valid `Spec:` line | open the draft story PR if none (task 4), then the task loop (task 3) |
-| `bar-merge` | a task PR from `orch/<f>/task-<n>` is open | exit 4, `bar-merge: #<pr>` |
+| `tasks` | spec PR merged by a maintainer (or his release of the merged-by-other hold), or the frozen `Spec:` feature | open the draft story PR once the integration branch is ahead of the default branch (task 4), then the task loop (task 3) |
+| `bar-merge` | a task PR from `orch/<f>/task-<n>` is open, not a draft and not labelled `specter:escalated` | exit 4, `bar-merge: #<pr>` (a draft or labelled task PR is a held task instead) |
 | `close` | every task of the feature ticked at the integration tip | fill the story PR, retro input (task 4) |
 | `review` | the story PR's scripted sections are filled | exit 0, `waiting: final review` |
-| `held` | `specter:escalated` on the picked issue | skip; the next pick is tried |
+| `held` | `specter:escalated` on the picked issue, not removed by a maintainer since (the actor test on `unlabeled`) | skip; the next pick is tried |
+| `stopped` | the marker says `stopped` (a spec PR closed unmerged) and no maintainer pick is newer | skip; a newer pick restarts at `spec` |
 | `done` | the story PR is merged or the issue is closed | none (a closed issue is never listed) |
 
 The story marker is one bot comment on the picked issue, found and edited in place through
-`Platform.find_comment` and `Platform.post_comment` with `obj=story key=<issue>`. It names the feature, the spec PR and
-the story PR once known. A lost marker is rebuilt from the branches (`orch/<f>/spec`) and PRs, so it is a cache, not the
-truth ([REQ-V210-02]).
+`Platform.find_comment` and `Platform.post_comment` with `obj=story key=<issue>`; `_find` accepts only the bot's own
+comments, so it cannot be forged. It names the feature (frozen once written), the spec PR, the story PR and `stopped`
+once known. The spec PR and story PR markers carry `issue=<n>`. There is no rebuild: a missing marker while such a PR
+names the issue holds the story at `maintainer` ([REQ-V210-02]).
 
 ### Trust analysis
 
@@ -103,12 +105,14 @@ truth ([REQ-V210-02]).
   pick for itself, and the follow-ups it files stay out until the maintainer picks them (#331, 2026-12-04).
 - **Untrusted input.** The issue's title and body are text anyone with issue rights can write. They reach the planner
   only masked through `scan_text`, fenced and marked unverified, the same way `orchestrator/escalation.py#section`
-  quotes agent text. Nothing the organizer decides is read from that text, except a `Spec:` line, which must name a
-  feature that already exists on `main` with `Status: In progress` and passing `preconditions`: a spec the maintainer
-  already merged.
+  quotes agent text. Nothing the organizer decides is read from that text, except a `Spec:` line, honoured only in an
+  issue whose author is a listed maintainer who is not the bot, and only on first read: the feature is then frozen in
+  the bot's marker, so a later body edit cannot switch the story ([REQ-V210-03]). It must name a feature that already
+  exists on `main` with `Status: In progress` and passing `preconditions`: a spec the maintainer already merged.
 - **The spec seat's reach.** The planner writes into a fresh worktree of `main`'s tip in its box (the base read-only,
-  the spec worktree and its outbox read-write; `Dispatch.box` mounts no more). After it exits, `Workspace.verify` runs
-  every invariant, and the change must be exactly three new files in one new feature folder ([REQ-V210-04]). A spec
+  the spec worktree and its outbox read-write; `Dispatch.box` mounts no more). After **every** dispatch, the lint fix
+  included, `Workspace.verify` runs every invariant and the change must be exactly three new files in one new feature
+  folder whose name has no `orch/<f>/` ref on the remote; `spec_lint` runs last ([REQ-V210-04]). A spec
   cannot widen the factory's authority: a task that names a guarded path still halts as `guarded-task` in `run_task`,
   and `preconditions` still blocks an unticked DECISION task.
 - **The approval.** Tasks start only after the maintainer merges the spec PR ([REQ-V210-06]): the merge is the approval,
@@ -117,7 +121,12 @@ truth ([REQ-V210-02]).
 - **Merges.** The organizer merges nothing: `orchestrator/` keeps its no-merge source grep (G6 o13) unedited. The
   driver runs the unchanged `merge_bar.py` (provenance and the PR body check at the head; it refuses otherwise) only on
   a PR whose head is `orch/<f>/task-<n>` and whose base is `orch/<f>/integration`, read back by the driver before the
-  call, never on the story PR. The driver runs no agent and passes no credential to `organize`. Nothing pushes to or
+  call, never on the story PR, and only on a PR of the story's own feature. It runs `merge_bar.py` (and so
+  `provenance.py` and `pr_body.py`) only from `--clone`, a clone at the default branch's tip with a clean tree: on the
+  mirror `kit/scripts/*` is not guarded, so a copy in the sandbox or on the integration branch may hold agent-written
+  code, and the maintainer's login never runs it. The driver runs no agent and starts `organize` with only `ENV_ALLOW`
+  and an empty `GH_CONFIG_DIR`, so the organize process cannot read the caller's gh login. `line.py` itself is added to
+  `GUARD_EXTRA`, so no factory task can change the one file that merges. Nothing pushes to or
   merges into the default branch ([REQ-V210-10]); the maintainer merges the story PR. The organizer's pushes are
   `orch/<f>/spec` and the creation of `orch/<f>/integration` at `main`'s tip, through `Platform.push` (no force, the
   bot's `orch/**` ruleset).
@@ -139,7 +148,7 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 - **Touches:** `orchestrator/organize.py` (new: `main`, `picked`, `stage`, `Story`, the hold read),
   `orchestrator/tests/sections/organize.sh` (new, o30: controller edits by hand (a managed rule)),
   `orchestrator/tests/sections.order` (o30 after o23: controller edits by hand (a managed rule)), `orchestrator/fakes/gh`
-  (only if a list or `mergedBy` field is missing: controller edits by hand (a managed rule)).
+  (only if a list, an issue's `user.login` or `mergedBy` is missing: controller edits by hand (a managed rule)).
 - **Command.** `organize.py` loads the config with `specter_run.load_config`, requires `platform` and
   `"runtime": "container"` (as `task --plan` does; else exit 2), opens its own journal and a `Platform` for each picked
   issue it reads. The labels `specter:pick`, `specter:escalated`, `specter:follow-up` and `specter:stop` must exist (else
@@ -148,7 +157,9 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 - **`picked()`.** One REST list of open issues labelled `specter:pick`; per issue, `Platform.events` and the newest
   `labeled` event for that label through the same actor test as `Resume.human`. Ignored picks journal `pick_ignored`
   (issue, actor or none). Valid picks are ordered by that event's time.
-- **`stage()`.** The table above, from the marker, the `Spec:` line ([REQ-V210-03]), `Platform.prs` for
+- **`stage()`.** The table above, from the marker, the `Spec:` line ([REQ-V210-03]: the issue's `user.login` must pass
+  the maintainer test; the first valid read writes the feature into the marker and later reads use the marker only),
+  `Platform.prs` for
   `orch/<f>/spec` and the story PR, and `ready_tasks`/`task_items` on the integration tip's `tasks.md`.
 - **Holds ([REQ-V210-11]).** `hold(story, reason, rung, action)` adds `specter:escalated` to the picked issue and posts
   one comment with marker `obj=organize key=<issue>`: reason, `- rung: <rung>` (with ` (until the seat exists: the
@@ -188,21 +199,25 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   `Status: In progress`, open choices written as unticked DECISION tasks, and a `## Final PR section 1` in the report
   with the five parts `goal.md` step 1 asks for (working backwards: the definition of done). It is agent-facing text, so the maintainer
   runs `/writing-for-agents` on it once, with task 5's cards (a planned touch).
-- **`accept`** ([REQ-V210-04]): `Workspace.verify` with every invariant; the change from the base is exactly three
-  added files `.specs/features/<f>/{requirements,design,tasks}.md`, `<f>` matching `FEATURE` and absent at the base;
-  else a hold at `maintainer` and no push. Then `spec_lint` through `Workspace.kit` on the worktree: a FAIL gets one fix
-  dispatch with the lint output (`tail_text`), a second FAIL holds at `board`.
+- **`accept`** ([REQ-V210-04]), run after **every** dispatch (the write and the lint fix): `Workspace.verify` with every
+  invariant; the change from the base is exactly three added files `.specs/features/<f>/{requirements,design,tasks}.md`,
+  `<f>` matching `FEATURE`, absent at the base, and with no `refs/heads/orch/<f>/` on the remote (`Platform.git
+  ls-remote`, a read); else a hold at `maintainer` and no push. Only then `spec_lint` through `Workspace.kit` on the
+  worktree: a FAIL gets one fix dispatch with the lint output (`tail_text`), whose result goes through `accept` again
+  from the top; a second FAIL holds at `board`.
 - **`open_spec_pr`** ([REQ-V210-05]): commit as the bot (the identity `TaskRun.commit_ident` gives), create `orch/<f>/integration` at `main`'s tip
   when `Platform.remote_sha` finds none, push `orch/<f>/spec`, `gh pr create --base orch/<f>/integration` with a body
   through `pr_text` (the issue link, the three files, the report's `## Final PR section 1` quoted through
   `escalation.section` between `<!-- story:section1 -->` markers, `waiting for the maintainer's merge`) and marker
-  `obj=spec key=<f> head=<sha>`. A rerun finds the PR by its head branch and opens none. The marker comment gains the
+  `obj=spec key=<f> issue=<n> head=<sha>`. A rerun finds the PR by its head branch and opens none. The marker comment gains the
   feature and the PR.
 - **`approval`** ([REQ-V210-06]): `Platform.prs` on `--head orch/<f>/spec` with `state,mergedBy`: open → `waiting:
   spec approval`; merged by a maintainer who is not the bot → stage `tasks`; merged by anyone else → hold at
-  `maintainer`; closed unmerged → a comment `spec PR closed: story stopped`, the pick left for the maintainer to remove.
+  `maintainer`, and the hold comment says a maintainer's removal of the label approves the merged spec; closed unmerged
+  → the marker records `stopped` with a comment `spec PR closed: story stopped; pick again to restart`.
 - **Fake.** `fakes/specwrite.py <mode>` reads `REPORT:` from its prompt and writes into its cwd. Modes: `good`, `inject` (a
-  planted injection line in section 1), `extra`, `outside`, `existing`, `lint` (a requirements.md with no REQ), `none` (no report). The controller passes it as
+  planted injection line in section 1), `extra`, `outside`, `existing`, `taken`, `lint`, `lint-outside` (a lint
+  failure, then a fix dispatch that writes outside the folder) (a requirements.md with no REQ), `none` (no report). The controller passes it as
   `/usr/bin/env python3 $F/specwrite.py <mode>`.
 - **Test first, G6 o31 (controller edits by hand (a managed rule)):** the cases of [REQ-V210-04] to [REQ-V210-06]. Red
   on the base.
@@ -222,8 +237,9 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 ### Task 3: the task loop (trust layer)
 
 - **Touches:** `orchestrator/organize.py` (`run_tasks`, `child`, `held_after`, `budget`), `tests/live/dogfood/line.py`
-  (new: `drive`, `main`), `orchestrator/specter_run.py`
-  (`load_config`: `"organize"` in the known top-level keys, one word), `orchestrator/config.example.json` and
+  (new: `drive`, `main`, `check_clone`), `orchestrator/workspace.py` (`GUARD_EXTRA` gains `tests/live/dogfood/line.py`),
+  `orchestrator/fakes/gh` (only if PR `isDraft` or labels are missing from its lists: controller edits by hand (a
+  managed rule)), `orchestrator/specter_run.py` (`load_config`: `"organize"` in the known top-level keys, one word), `orchestrator/config.example.json` and
   `orchestrator/config.container.example.json` (`"organize": {"story_usd": 15}`), `orchestrator/tests/sections/organize.sh`
   (o32: controller edits by hand (a managed rule)), `orchestrator/tests/sections.order` (o32 after o31: controller edits
   by hand (a managed rule)).
@@ -235,10 +251,12 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   S, --plan, <issue>]` as a child, inheriting the environment the hand driver passes. Journal `organize_task` (n, rc,
   wall time, child journal stem). The child's journal is the file whose stem ends in `-<child pid>`.
 - **Exit codes ([REQ-V210-08]):** 0 → exit 4 and print `bar-merge: #<pr>`, the PR whose head is `orch/<f>/task-<n>`
-  (from the child's `pr_opened` line, else `Platform.prs --head`). An open task PR found before choosing a task exits 4
-  the same way, so a rerun never starts a second task past an unmerged one. 1 → `released` in the
+  (from the child's `pr_opened` line, else `Platform.prs --head`), printed as the last stdout line. A task PR found
+  open, not a draft and not labelled `specter:escalated` before choosing a task exits 4 the same way, so a rerun never
+  starts a second task past an unmerged one. A draft or labelled task PR (v200's draft path for a held task, or a
+  refusal the driver labelled) puts its task in the held set instead, so the line goes on. 1 → `released` in the
   child journal: rerun once now; else add n to the held set and loop. 2 → hold the story with the child's last stderr
-  line through `escalation.clean`. 3 → exit 3. Nothing ready and the held set not empty → one comment
+  line through `escalation.clean`, rung `board`. 3 → exit 3. Nothing ready and the held set not empty → one comment
   (`obj=organize key=<issue>-holds`, edited in place) listing each held task, its item link and rung (read from that
   task's escalated item), then exit 1 `waiting: holds`.
 - **Budget ([REQ-V210-09]):** before every child and every dispatch, sum `total_cost_usd` of the `usage` lines over the
@@ -247,18 +265,25 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   → hold at `board`, `over budget: <sum> of <cap> USD`. `shortcut: the story budget reads local journals only, read the
   plan comment's cost lines when runs span machines`.
 - **STOP:** `Platform.check` (the STOP file and the stop label) before every step.
-- **The driver (`line.py`, decision Q3).** `drive(organize, merge)` loops: run `organize.py` with the same `--config` and
-  `--sandbox`; on exit 4 read the PR number from its `bar-merge:` line, check with `gh pr view` (the caller's login) that
-  its head is `orch/<f>/task-<n>` and its base `orch/<f>/integration`, run `merge_bar.py <pr> --repo <platform.repo>`
-  in `--clone` (add `--skip-track` when the config has no `queue`); exit 0 → loop; exit 1 or 2 → stop with the refusal
-  (rung `inspection manager`: the decision rights give it a disputed task PR; until the seat exists, the session); exit
-  3 → `merge_bar.py --audit` up to five times, 30 s apart, then stop. Any other `organize` exit ends the driver with
-  that code. It is Python, under `tests/live/` beside the recipe it replaces, so agents may edit it and o13's grep (which
-  covers `orchestrator/`) needs no exception. `shortcut: the driver lives under tests/live/ while the factory runs on
-  the mirror; move it beside the tick when the schedule story lands`.
+- **The driver (`line.py`, decision Q3).** At start it refuses (exit 2, before anything runs) unless `--clone` is a git
+  clone of `platform.repo` whose `HEAD` equals `origin/<default branch>` after a fetch, with an empty `git status
+  --porcelain`, and is neither the sandbox nor a worktree of it. `drive(organize, merge)` loops: run `organize.py` with
+  the same `--config` and `--sandbox`, env `ENV_ALLOW` plus `GH_CONFIG_DIR` set to a fresh empty dir, stdout to its own
+  file; on exit 4 read the PR number from its last line, check with `gh pr view` (the caller's login) that the PR is
+  open, its head is `orch/<f>/task-<n>` for the story's feature and its base `orch/<f>/integration`, re-check the
+  clone's `HEAD` and tree, then run `<clone>/kit/scripts/merge_bar.py <pr> --repo <platform.repo>` from the clone (add
+  `--skip-track` when the config has no `queue`). Merge exit 0 → loop. Exit 1 or 2, or exit 3 whose `--audit` (up to
+  five times, 30 s apart) still fails → comment the refusal on the task PR, add `specter:escalated` to it, add one line
+  on the picked issue (rung `inspection manager`: the decision rights give it a disputed task PR; until the seat exists,
+  the session), and stop with exit 1. Any other `organize` exit ends the driver with that code. It is Python under
+  `tests/live/`, beside the recipe it replaces, so o13's grep (which covers `orchestrator/`) needs no exception; it is
+  trust-layer code and goes into `GUARD_EXTRA` (`orchestrator/workspace.py`). `shortcut: the driver lives under
+  tests/live/ while the factory runs on the mirror; move it beside the tick when the schedule story lands`.
 - **Test first, G6 o32 (controller edits by hand (a managed rule)):** the cases of [REQ-V210-07] to [REQ-V210-09] with
   the fake runners and the fake gh, and `drive` called with stub commands from a Python heredoc in the section (exit 4
-  then 0; a merge exit 1; a merge exit 3 then audits). o13 passes unedited. Red on the base.
+  then 0; a merge exit 1 labels and comments; a merge exit 3 then audits; a `--clone` off the default tip, a dirty
+  clone and a PR of another feature each refuse before any merge), and a held task 2 whose labelled draft PR is open
+  while task 3 (`after: 1`) runs. o13 passes unedited. Red on the base.
 
 **Trade-offs (task 3):**
 
@@ -277,10 +302,12 @@ story in the live run (target: `line.py` only).
 - **Touches:** `orchestrator/organize.py` (`story_pr`, `close`, `retro_input`), `orchestrator/tests/sections/organize.sh` (o33:
   controller edits by hand (a managed rule)), `orchestrator/tests/sections.order` (o33 after o32: controller edits by
   hand (a managed rule)).
-- **`story_pr` ([REQ-V210-10]):** on entering `tasks`, find an open PR with head `orch/<f>/integration` and base the
-  default branch; else `gh pr create --draft` with the `final-pr.md` template, section 1 copied from the spec PR body's
+- **`story_pr` ([REQ-V210-10]):** at each invocation from stage `tasks` on, find an open PR with head
+  `orch/<f>/integration` and base the default branch; if none and the integration branch is ahead of the default
+  branch (`git rev-list --count` on the fetched refs is above 0: after the spec merge, or after the first task merge for
+  a `Spec:` story), `gh pr create --draft`; otherwise do nothing with the `final-pr.md` template, section 1 copied from the spec PR body's
   markers (already masked; a `Spec:` story with no spec PR gets the spec's User story, masked) and the two fill marker
-  lines kept. The marker gains the story PR.
+  lines kept, and marker `obj=story-pr key=<f> issue=<n>`. The marker gains the story PR.
 - **`close`:** every task of the feature ticked at the integration tip → `Platform` edits the story PR body (`gh pr edit
   --body-file`, through `pr_text`): section 3 lists the merged task PRs in task order, section 4 links the release and
   hold records on the picked issue, section 6 lists the `shortcut:` lines the integration branch adds over `main`
@@ -292,7 +319,8 @@ story in the live run (target: `line.py` only).
   maintainer label removal on this story's items) and the total cost. It is the input the session acting as organizer
   takes into `retro.md`; it decides nothing.
 - **Test first, G6 o33 (controller edits by hand (a managed rule)):** a merged spec PR opens one draft story PR with its
-  section 1, a rerun opens none; a seeded finished story fills sections 3, 4 and 6 and the cost line; the retro comment
+  section 1, a rerun opens none; a `Spec:` story opens none while its integration branch is missing or at the default
+  tip (the fake gh refuses a create whose head and base are one commit), and opens one after its first task merge; a seeded finished story fills sections 3, 4 and 6 and the cost line; the retro comment
   has its rows and totals; `gh.log` holds no merge, no `pr ready` and no push to `main`. Red on the base.
 
 **Fit:** v200 leaves the final PR code to the Organizer (#368); the retro numbers the organizer card owns · verdict: must
