@@ -90,8 +90,12 @@ story's (v180 holds o22 and o23; the organizer spec starts at o26).
   the sandbox and check it out`. Still no write.
 - **Creation:** `push_platform`, after the tripwire scan and before the task branch, when `remote_sha` of the integration
   ref is None: `git branch <integration> <base>` in the sandbox, then `plat.push(sandbox, integration)` (the same no-force
-  one-refspec push), journaled `integration_created` (branch, head). A push GitHub refuses because the branch appeared
-  meanwhile is the usual `infra` halt; the next run's base check sorts it out.
+  one-refspec push), journaled `integration_created` (branch, head). A local `orch/<feature>/integration` left in the
+  sandbox by an earlier run is reset with `git branch -f` only because the remote has none, as the task branch already
+  is. A push GitHub refuses because the branch appeared meanwhile is the usual `infra` halt; the next run's base check
+  sorts it out. The creation code carries Q3's line, so `sdlc-audit --debt` lists it: `shortcut: integration branches are
+  as open as orch/**; add a ruleset that allows updates only through a merged PR before the first repo beyond the dogfood
+  mirror, or when a direct push to one is found`.
 - **PR base:** `open_pr` passes `--base <integration>`; the `shortcut:` about `main` goes. A row-3 recovery opens its PR
   against the integration branch too; one pushed before this story, with no integration branch, fails `gh pr create`
   as any PR create does (exit 1, `pushed` journaled).
@@ -141,7 +145,8 @@ story's (v180 holds o22 and o23; the organizer spec starts at o26).
 
 ### Task 3: a body the bar accepts (trust layer, Q2)
 
-- **Touches:** `orchestrator/assemble.py` (`pr`, and a helper for the summary block), `orchestrator/tests/sections/publish.sh`
+- **Touches:** `orchestrator/assemble.py` (`pr`, and a helper for the summary block), `orchestrator/publish.py`
+  (`push_platform`, `open_pr`: the posted text built once, checked, then posted), `orchestrator/tests/sections/publish.sh`
   (o19 cases: controller edits by hand (a managed rule)), `orchestrator/tests/sections/review.sh` (o5, checked; controller
   edits by hand (a managed rule) if a case reads the old order).
 - **The summary block,** first in the body, from facts the orchestrator holds (no agent prose beyond today's screened
@@ -153,12 +158,26 @@ story's (v180 holds o22 and o23; the organizer spec starts at o26).
   - `**See it in action:**` the Gates block below, each Gates-table command run in the gate container at the head;
   - `**Not in this PR:**` the advisories, in the follow-up issue, when `advisories.md` exists; else `None`.
 - **Evidence:** an `### Evidence` block: the gate verdict line and the head, the review rounds and the count of findings.
+- **Block order** (so a ready body holds one verdict): the summary block, What and why, Behaviour, Where to look,
+  Evidence, Risk tier; then the line `<!-- pr_body:fill -->`, the Gates block, the Review block, the line
+  `<!-- /pr_body:fill -->`; then ready.py's Readiness block. `pr_body.check` reads the Review scope only up to the closing
+  marker, so Readiness's `- verdict: ready` is no second verdict, and `pr_body.py fill` can still rewrite the region if Q2
+  (b) is picked later. `pr_text` withholds HTML comments, so code adds the two marker lines after the screen, as the
+  adapter adds the bot marker; `ready.py` reads through them (comments count for nothing there).
 - **Review region** (Q2 (a)): the `### Review` block gains `VERDICT: CLEAN` as its first line and ends with
   `- gates at <head>: rc 0 (run by specter-run)`. Both are written only on the ready path; a draft's Review carries neither,
-  so the bar refuses it twice (a draft, no verdict).
-- **Self-check:** after `ready.py` and before the push, `self.kit("pr_body.py", "check", <pr.md>)` from the base, as
-  `ready.py` runs. Exit 1: `self.stop` is a `decision` Halt `not ready: pr_body: <first finding>`, so the PR opens as a
-  draft and escalates, as `not ready` does. Exit 2 or a missing script: the same, with the exit code.
+  so the bar refuses it twice (a draft, no verdict). The line that writes the verdict carries Q2's limit:
+  `shortcut: the factory inspector's CLEAN clears the bar for task PRs into an integration branch (bounded by o5's tier
+  halt and the final PR's review); move to a driver review (Q2 (b)) when a final review finds a defect a task's inspector
+  passed, or before the first repo beyond the dogfood mirror`.
+- **Self-check, on the exact posted text with the head:** `push_platform`, before the push, builds the text `open_pr`
+  will post (`self.body(...)` of pr.md, so cut at `BODY_MAX`, plus the marker line) and calls the base's
+  `pr_body.check(body, head)` in an isolated child, as `Workspace.guarded` runs the base's `tiers.py` (`-I -B`, cwd the
+  base's `.specs/kit/scripts`, `ENV_ALLOW` only). `open_pr` posts that same text. A finding: `self.stop` is a `decision`
+  Halt `not ready: pr_body: <first finding>`, so the PR opens as a draft and escalates, as `not ready` does. A child that
+  fails or a missing `pr_body.py`: the same, with the reason. This fails closed on purpose: an inspector row whose first
+  cell is `blocker` and that `ready.py` downgraded (fields missing) makes a ready verdict a draft, as does a body cut at
+  `BODY_MAX` through its region.
 - **Test first (G6 o19, controller edits by hand (a managed rule)):** a ready run's body passes `pr_body.check(body, head)`
   (the kit module, imported with the head); a spec whose cited REQ cell holds `<the limit here>` opens a draft whose body
   starts `**Not ready:** pr_body:`. o5 and o19 cases that read the old block order are checked and edited on purpose.
@@ -223,11 +242,20 @@ feature a draft; quote REQ cells in code spans when a run hits it.`
   orchestrator still opens every PR" sentence), `kit/playbooks/final-pr.md` (a factory story's head is
   `orch/<feature>/integration`; step 7: delete it after the merge), `tests/live/dogfood/README.md` (sections 4 and 5),
   `CHANGELOG.md`.
+- Recipe section 1: before the push of `HEAD:main`, delete every `orch/*/integration` branch on the mirror from the
+  maintainer's login (`git ls-remote origin 'refs/heads/orch/*/integration'`, then one `git push origin --delete <ref>`
+  each), so no run builds on an earlier run's integration tree that lacks specter's later changes and ticks.
 - Recipe section 4: the driver checks out `origin/orch/<feature>/integration` when it exists, else `origin/main`, and
   after each exit 0 runs `merge_bar.py <pr> --repo <mirror> --skip-track` from a clone of the base, then fetches.
-  Section 5: D1's step 4 (admin-merge for an in-run dependant) goes, since the bar merges task PRs into the integration
-  branch; the port becomes per story (the integration branch's diff, as one PR to specter at the bar); the #407 trap
-  paragraph goes.
+- Recipe section 5: D1's step 4 (admin-merge for an in-run dependant) goes, since the bar merges task PRs into the
+  integration branch. The port is per story and has a named base: the mirror's integration diff lands as one task PR
+  into a specter story branch `story/<slug>/integration` (cut from specter's `main`), merged there at the bar; the
+  maintainer then merges that story's final PR to specter's `main` (`merge_bar.py` refuses a PR into `main`). The mirror's
+  final PR is closed unmerged. Of the #407 trap paragraph one line stays: close a ported mirror task PR, since an open one
+  blocks its dependants (#157).
+- `orchestrator/README.md` names who ticks a DECISION task on an integration branch: it has no PR, so the maintainer
+  ticks it by a commit or PR into `orch/<feature>/integration` (that branch has no ruleset, Q3), and dependants wait
+  until then.
 - **Test:** G4 and the `git grep` of [REQ-V200-08].
 
 ### Task 8: live proof (no code)
@@ -272,7 +300,10 @@ final PR; slice 3 (#332) builds on the amended base, queue and lock.
 - **What decides a merge.** The bar, unchanged: provenance (the gates block and `reviewed at` agree with git at the head)
   and `pr_body.check`. The bot's body now carries `VERDICT: CLEAN` and the gates line, written by orchestrator code from
   the inspector's verdict and the gate run, never from agent prose. As `provenance.py` says, "whoever writes the body
-  writes the SHAs": the bar trusts the factory's inspector and gate container, which is Q2.
+  writes the SHAs": the bar trusts the factory's inspector and gate container, which is Q2. Its bounds: the bar refuses a
+  PR into the default branch, so this CLEAN never reaches `main`; o5's halt (`review.py`) stops a run whose inspector tier
+  is below the reviewer the risk label asks for; trust-layer tasks halt `guarded-task` and never come through the factory;
+  and the final PR gets a fresh deep review at its head before the maintainer merges. Task 3 logs it as a `shortcut:`.
 - **The guarded-path exception.** The tick passes the trust check only as one exact text, computed from the base by the
   orchestrator; a worker's edit to `tasks.md`, even of another checkbox, still trips. It is the D7 ratchet's pattern.
 - **#407.** A ticked prerequisite with a closed PR now counts. A tick on an integration branch comes only from a merged
@@ -320,5 +351,5 @@ again and ticks come by hand.
 | # | Question | Options | Recommendation | Why |
 |---|---|---|---|---|
 | Q1 | How does a merged task get ticked on the integration branch? | (a) the task PR ticks its own line: the orchestrator writes the flip, the trust check accepts exactly that text (task 2); (b) the ready set counts a task whose `orch/` PR merged into the integration branch as done, and the final PR ticks every line in one commit; (c) slice 3's tick PR, one per task or batch, merged at the bar | (a) | (a) ships the tick with the code it records, so `tasks.md` on every branch tells the truth and `ready_tasks` does not change; it replaces O3's tick PR (a decision of 2026-12-03, so yours). (b) adds a platform read to the ready set (and `plan` offline cannot see it) and leaves the branch's `tasks.md` stale until the end. (c) needs a review per tick PR for the bar (`VERDICT: CLEAN`) and one more merge per task |
-| Q2 | Whose review clears the bar on a factory task PR? | (a) the factory's own inspector: the bot writes `VERDICT: CLEAN` and the gates line from its ready verdict and gate run (task 3); (b) a fresh-context review by the driver at the head, written in with `pr_body.py fill`, the bot writing the summary block only; (c) (a), plus the driver's re-gate in Docker before each bar run (the R3 recipe's step 5.1) | (a) | The approved model makes the inspector the inspection station and the final PR's deep review the second look; (a) is what lets a story run without a session per task. (b) costs a review per task PR (about the inspector's cost again) and a session step the organizer would have to drive. (c) keeps a host re-gate that measures the gate container, not the change: keep it in R3 as a measurement, not as a merge input |
+| Q2 | Whose review clears the bar on a factory task PR? | (a) the factory's own inspector: the bot writes `VERDICT: CLEAN` and the gates line from its ready verdict and gate run (task 3); (b) a fresh-context review by the driver at the head, written in with `pr_body.py fill`, the bot writing the summary block only; (c) (a), plus the driver's re-gate in Docker before each bar run (the R3 recipe's step 5.1) | (a), as `shortcut:` with a trigger (task 3: move to (b) when a final review finds a defect a task's inspector passed, or before the first repo beyond the dogfood mirror) | The approved model makes the inspector the inspection station and the final PR's deep review the second look; (a) is what lets a story run without a session per task. (b) costs a review per task PR (about the inspector's cost again) and a session step the organizer would have to drive. (c) keeps a host re-gate that measures the gate container, not the change: keep it in R3 as a measurement, not as a merge input |
 | Q3 | Who creates the integration branch, and is it protected? | (a) the bot creates it at the run's base (task 1); `orch/**` stays as open as today, and the final review reads every commit; (b) as (a), plus a ruleset on `refs/heads/orch/*/integration` that allows updates only through a merged PR (one repo setting, yours; a live probe that the bot can still create the branch); (c) the driver creates it per story, with (b)'s ruleset, and the bot never creates it | (a) now, `shortcut: integration branches are as open as orch/**; add (b)'s ruleset before the first repo beyond the dogfood mirror, or when a direct push to one is found` | (a) needs no setting and matches today's hand-run `story/*/integration` branches, which are unprotected too. (b) makes "only the bar moves it" a platform rule instead of a code habit, for one setting and one probe. (c) adds a manual step per story for the same protection |
