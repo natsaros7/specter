@@ -17,6 +17,11 @@ from specter_run import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_ta
 from workspace import _manifest
 
 
+def integration(feature):
+    """The story's integration branch: every factory PR targets it, and the bar merges into it (v200)."""
+    return f"orch/{feature}/integration"
+
+
 def precheck(sandbox, feature, n, plat):
     """Exit 2 on bad input, 1 on failed preconditions, before anything is created; None when the task may start."""
     def bad(msg):
@@ -33,12 +38,15 @@ def precheck(sandbox, feature, n, plat):
     if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
         return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
     if plat:
+        branch = integration(feature)
         try:
-            tip = plat.remote_sha("refs/heads/main")
+            tip = plat.remote_sha(f"refs/heads/{branch}")
+            if tip is None:  # the story's first task: publish creates the branch at this base
+                branch, tip = "main", plat.remote_sha("refs/heads/main")
         except PlatformError as e:
             return bad(str(e))
-        if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():
-            return bad(f"the sandbox's HEAD is not the platform's main ({tip}): fetch the sandbox")
+        if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():  # guard: ORCH_SELFTEST_ONLY=o24
+            return bad(f"the sandbox's HEAD is not {branch} ({tip}): fetch the sandbox and check it out")
         try:
             miss = plat.missing_labels((ESCALATED, FOLLOW_UP, "specter:stop"))
         except PlatformError as e:

@@ -3,13 +3,13 @@ S="$TMP/o14"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secr
 # a git that logs its argv, so the token can be searched for there
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/git.log"\nexec %s "$@"\n' "$(command -v git)" > "$FB/git"; chmod +x "$FB/git"
 body14() { python3 -c 'import json,os; print(json.load(open(os.environ["HOME"]+"/gh.prs"))[0]["body"])' > "$1"; }
-pushed14() { git --git-dir="$RMT" for-each-ref --format='%(refname)' refs/heads/orch; }
+pushed14() { git --git-dir="$RMT" for-each-ref --format='%(refname)' 'refs/heads/orch/*/task-*'; }  # orch/f/integration: o24
 # ready: a non-draft PR, the six blocks and the marker; ready.py accepts the posted body; $HOME reads ~; one refspec, no token on argv
 fx "$S/ready" 'test -f edited.txt'; mkremote "$S/ready"; cfg6 "/bin/sh $F/leak.sh bullet" edit.sh "/bin/sh $F/rv.sh clean"; plat13
 base=$(git -C "$S/ready" rev-parse HEAD); task14 "$S/ready"
 [ "$rc" = 0 ] && [ "$(prs14)" = 1 ] && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] || fail "o14: ready wanted exit 0, one PR, the one branch pushed (rc=$rc prs=$(prs14) pushed=$(pushed14)): $out"
 body14 "$S/body.md"; head=$(git -C "$S/ready" rev-parse orch/f/task-1)
-python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert not p["isDraft"] and p["base"]=="main" and p["headRefName"]=="orch/f/task-1", p' || fail "o14: the PR must be open (not a draft) against main"
+python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert not p["isDraft"] and p["base"]=="orch/f/integration" and p["headRefName"]=="orch/f/task-1", p' || fail "o14: the PR must be open (not a draft) into orch/f/integration"
 [ "$(grep -c '^### ' "$S/body.md")" = 7 ] && grep -qxF "<!-- specter:bot obj=pr task=f/1 head=$head -->" "$S/body.md" || fail "o14: body wants the seven blocks and the marker: $(cat "$S/body.md")"
 grep -qF "~/x" "$S/body.md" && ! grep -qF "$HOME" "$S/body.md" || fail "o14: the home path must read ~ in the posted body: $(cat "$S/body.md")"
 (cd "$S/ready" && python3 .specs/kit/scripts/ready.py --range "$base...$head" --pr "$S/body.md" > "$S/rd.out" 2>&1) || fail "o14: ready.py rejects the posted body: $(cat "$S/rd.out")"
@@ -339,4 +339,32 @@ body14 "$S/h.body"
   || fail "o19h: What and why wants the cited REQ row, not the Why (rc=$rc): $(cat "$S/h.body")"
 fi
 for f in prs issues comments nolabels failcreate failpatch remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$FB/git" "$GL"
+fi
+if sect o24 "integration branch (v200 task 1): the base check, created at the run's base when absent, every PR's base"; then
+S="$TMP/o24"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o24 > "$HOME/tok.out"
+rm -f "$HOME/tok.rc" "$HOME/gh.labels"
+base24() { python3 -c 'import json,os; print(json.load(open(os.environ["HOME"]+"/gh.prs"))[0]["base"])'; }
+made24() { printf '%s\n' "$jr" | grep -c '"event": "integration_created"' || true; }
+at24() { git ls-remote "$RMT" refs/heads/orch/f/integration | cut -f1; }
+ok24() { cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; }
+# a remote with no integration branch: created at the run's base before the task branch, one journal line, the PR's base
+fx "$S/new" 'test -f edited.txt'; mkremote "$S/new"; ok24; base=$(git -C "$S/new" rev-parse HEAD); task14 "$S/new"
+[ "$rc" = 0 ] && [ "$(at24)" = "$base" ] && [ "$(made24)" = 1 ] && [ "$(base24)" = orch/f/integration ] \
+  || fail "o24: a fresh remote wanted orch/f/integration at the base, one integration_created, the PR into it (rc=$rc made=$(made24)): $out"
+# not ready: the draft's base is the integration branch too
+fx "$S/draft" 'test -f edited.txt'
+printf 'import sys\nprint("### Readiness")\nprint("- verdict: not ready (1 failed)")\nsys.exit(1)\n' > "$S/draft/.specs/kit/scripts/ready.py"
+git -C "$S/draft" -c user.name=t -c user.email=t@t commit -qam rd; mkremote "$S/draft"; ok24; task14 "$S/draft"
+[ "$rc" = 1 ] && [ "$(jq15 prs 'd[0]["isDraft"]')" = True ] && [ "$(base24)" = orch/f/integration ] \
+  || fail "o24: a draft wanted orch/f/integration as its base (rc=$rc): $out"
+# an integration branch one commit ahead of main: the sandbox at its tip runs and creates nothing; at main it exits 2 naming it
+fx "$S/ahead" 'test -f edited.txt'; mkremote "$S/ahead"; git -C "$S/ahead" -c user.name=t -c user.email=t@t commit -q --allow-empty -m ahead
+git -C "$S/ahead" push -q "$RMT" HEAD:refs/heads/orch/f/integration; tip=$(git -C "$S/ahead" rev-parse HEAD); ok24; task14 "$S/ahead"
+[ "$rc" = 0 ] && [ "$(made24)" = 0 ] && [ "$(base24)" = orch/f/integration ] && [ "$(at24)" = "$tip" ] \
+  || fail "o24: the sandbox at the integration tip wanted exit 0, nothing created, the PR into it (rc=$rc): $out"
+git -C "$S/ahead" reset -q --hard HEAD~1; refs=$(git --git-dir="$RMT" for-each-ref); task14 "$S/ahead"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "orch/f/integration" && nodisp14 && [ "$(git --git-dir="$RMT" for-each-ref)" = "$refs" ] \
+  && [ "$(prs14)" = 0 ] && ! cat "$GL" 2>/dev/null | grep -qE -- '-X (POST|PATCH)|issue create|issue edit|pr create' \
+  || fail "o24: the sandbox at main wanted exit 2 naming orch/f/integration, no write (rc=$rc): $out"
+for f in prs issues comments remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$GL"
 fi
