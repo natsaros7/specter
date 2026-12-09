@@ -218,6 +218,13 @@ class Platform:
             raise PlatformError(f"git ls-remote failed: exit {r.returncode}")
         return next((sha for sha, _, name in (l.partition("\t") for l in r.stdout.splitlines()) if name == ref), None)
 
+    def heads(self, prefix):
+        """The platform remote's ref names that start with prefix (a full name, like refs/heads/orch/<f>/): a read."""
+        r = self.git(self.owned(), "ls-remote", "--refs", self.url, write=False)
+        if r.returncode:
+            raise PlatformError(f"git ls-remote failed: exit {r.returncode}")
+        return [name for _, _, name in (l.partition("\t") for l in r.stdout.splitlines()) if name.startswith(prefix)]
+
     def fetch(self, ref):
         """ref (a full name, or HEAD: the default branch) from the platform remote into the owned clone as refs/specter/<ref>: the
         fetched sha, or None when the remote has no such ref. A read: no STOP check, no journal line."""

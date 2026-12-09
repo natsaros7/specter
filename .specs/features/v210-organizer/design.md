@@ -79,9 +79,10 @@ maintainer adds specter:pick ──► organize (one invocation; STOP, stop labe
 
 ### Stages
 
-`stage()` checks the rows in this order, first match wins: `held`, `stopped`, `done`, `review`, `close`, `decision`,
-`bar-merge`, `spec-review`, `spec`, `tasks`. So `close` and `review` come before the loop, and the loop never sees a
-story whose only open task is the story-PR task.
+`stage()` checks the rows in this order, first match wins: `held`, `stopped`, `done`, `spec-review` (and the spec PR's
+other states, [REQ-V210-06]), `spec`, `review`, `close`, `decision`, `bar-merge`, `tasks`. An unapproved spec PR answers
+before the rows that read the integration tip, so a spec merged by anyone else never counts as a feature. `close` and
+`review` come before the loop, and the loop never sees a story whose only open task is the story-PR task.
 
 | Stage | Read from | Next step |
 |---|---|---|
@@ -217,15 +218,17 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   when `Platform.remote_sha` finds none, push `orch/<f>/spec`, `gh pr create --base orch/<f>/integration` with a body
   through `pr_text` (the issue link, the three files, the report's `## Final PR section 1` quoted through
   `escalation.section` between `<!-- story:section1 -->` markers, `waiting for the maintainer's merge`) and marker
-  `obj=spec key=<f> issue=<n> head=<sha>`. A rerun finds the PR by its head branch and opens none. The marker comment gains the
+  `obj=spec key=<f> issue=<n> head=<sha>`. A rerun finds the bot's open spec PR whose marker names the issue and opens none. The marker comment gains the
   feature and the PR.
-- **`approval`** ([REQ-V210-06]): `Platform.prs` on `--head orch/<f>/spec` with `state,mergedBy`: open → `waiting:
+- **`approval`** ([REQ-V210-06], in `organize.py`, beside the stage it answers): `Platform.prs` on `--head orch/<f>/spec`
+  with `state,mergedBy,closedAt`; the merged-by-other hold records `release_approves: <pr>` in the marker after the label is
+  on, so the story passes once a maintainer releases it: open → `waiting:
   spec approval`; merged by a maintainer who is not the bot → stage `tasks`; merged by anyone else → hold at
   `maintainer`, and the hold comment says a maintainer's removal of the label approves the merged spec; closed unmerged
   → the marker records `stopped` with a comment `spec PR closed: story stopped; pick again to restart`.
 - **Fake.** `fakes/specwrite.py <mode>` reads `REPORT:` from its prompt and writes into its cwd. Modes: `good`, `inject` (a
-  planted injection line in section 1), `extra`, `outside`, `existing`, `taken`, `lint` (a requirements.md with no REQ), `lint-outside`
-  (a lint failure, then a fix dispatch that writes outside the folder), `none` (no report). The controller passes it as
+  planted injection line in section 1), `extra`, `outside`, `existing`, `taken`, `lint` (a requirements.md with no REQ), `none` (no
+  report); two modes joined by a comma answer the write and the fix dispatch (`lint,outside`). The controller passes it as
   `/usr/bin/env python3 $F/specwrite.py <mode>`.
 - **Test first, G6 o31 (controller edits by hand (a managed rule)):** the cases of [REQ-V210-04] to [REQ-V210-06]. Red
   on the base.
