@@ -473,7 +473,8 @@ def factory_flow():
             b += tx(lx[i], ly + 58 + 16 * j, esc(l), "sans", 12, "muted", "middle")
     b += S.pen(f"M{lx[0] + 14},{ly + 100} H{lx[3] - 14}", bad, ' stroke-dasharray="6 6"') + chevron(lx[3] - 14, ly + 100, 0, 0, bad)
     b += tx(lx[0] + 14, ly + 120, "Tripwire or guarded-task: a hard stop, straight to the Maintainer", "sans", 12, "bad")
-    b += tx(32, 770, "Today the orchestrator stops every halt for a human; the manager and Board seats in code are the next stories.", "sans", 12, "faint")
+    b += tx(32, 770, "Today, on platform runs in the container runtime, the three manager seats answer their rung's halts; "
+            "the Board seat comes in 0.15.0 (#371).", "sans", 12, "faint")
     return svg("ff", "One task through the factory",
                "Ready task, pass list, build, gates, review, assemble, publish. A red gate or a review blocker goes to round 1, "
                "the Builder's retry, then round 2, "
@@ -482,21 +483,21 @@ def factory_flow():
                "guarded task is a hard stop straight to the Maintainer.", W, H, b)
 
 MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger.md
-    ("Releases", "0.6.0 to 0.12.0", "done"), ("Review scaling", "on main", "done"),
+    ("Releases", "0.6.0 to 0.13.0", "done"), ("Review scaling", "on main", "done"),
     ("Orchestrator", "slice 1", "done"), ("R1 passed", "2026-11-30", "done"), ("R2 passed", "2026-12-02", "done"),
-    ("R3 run 1", "safety bar, 12-03", "done"), ("Operating model", "v150, 2026-12-04", "now"),
-    ("R3 run 2", "next", "todo"), ("Next stories", "#368 to #370", "todo"),
-    ("Organizer", "#331; Board #371", "todo")]
+    ("R3 runs 1 to 3", "12-03 to 12-09", "done"), ("Operating model", "v150, 12-04", "done"),
+    ("Manager seats", "v180, 2026-12-09", "now"), ("Story branches", "#368, v200", "todo"),
+    ("Organizer", "#331, v210", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
-          ("4", "Agent pipeline", ["built 0.9 to 0.12;", "human check by tier,", "the none setting is off"], "now"),
-          ("5", "Coordinating agent", ["begun: the orchestrator,", "offline, one task, in a box;", "its manager seats are still empty"], "review")]
+          ("4", "Agent pipeline", ["built 0.9 to 0.13;", "human check by tier,", "the none setting is off"], "now"),
+          ("5", "Coordinating agent", ["begun: the orchestrator,", "one task, in a box; seats", "answer halts on platform runs"], "review")]
 
 
 def roadmap():
     W, H = 1260, 560
     version = (ROOT / "VERSION").read_text().strip()
-    b = head("Specter on the ladder, 2026-12-04", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
+    b = head("Specter on the ladder, 2026-12-09", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; blue marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
         x, y = 32 + 244 * i, 120
@@ -517,14 +518,15 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "R3 run 2 on specter itself. Then #368 (task PRs merge at the bar), #369 (escalation routing), #370 (the Inspector split)."),
-                 (514, "After them the Organizer (#331) and the on-demand Board (#371). Stage 5 live is a later, separate step.")):
+    for y, t in ((494, "0.14.0: #368 (task PRs into the story branch) and the Organizer (#331), then #330 and #333. 0.15.0: #370, #371."),
+                 (514, "R3 run 3 delivered 7 of 7 tasks with the manager seats. Stage 5 live is a later, separate step.")):
         b += tx(110, y, t, "sans", 13, "muted")
-    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-04",
-               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.12.0 with the no-human setting off, "
+    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-09",
+               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.13.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
-               "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 run 1 passed its safety bar 2026-12-03, the operating model on "
-               "2026-12-04. Next are R3 run 2, the stories #368, #369 and #370, then the Organizer and the on-demand Board.", W, H, b)
+               "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
+               "and the manager seats (v180) on 2026-12-09. Next, in 0.14.0, are #368 (task PRs into the story branch) "
+               "and the Organizer #331, then #330 and #333; 0.15.0 follows with #370 and #371.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg

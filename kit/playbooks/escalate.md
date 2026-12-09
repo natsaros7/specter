@@ -56,5 +56,5 @@ runtime, after the claim and with nothing pushed, the build, inspection or opera
 dispatch on `runners.planner`, which ends in `release`, `board` or `maintainer` and a decision record. A `release` (two-way door only) posts
 the record on the plan issue and lets the next run start fresh, once per task; a second halt goes to the Board. `board` and `maintainer`
 calls post held. A tripwire and a `guarded-task` never reach a seat, and any other failure holds the item at its own rung. A seat that changes something outside its outbox sends it to the maintainer. Everywhere else, and
-for the Board, the session acting in a seat follows this playbook, convenes the lenses by hand, and logs every step-in. The next story,
+for the Board, the session acting in a seat follows this playbook, convenes the lenses by hand, and logs every step-in. A later story (#371),
 "the on-demand board", convenes the Board in code.

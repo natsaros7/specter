@@ -1,6 +1,6 @@
 # v180 Escalation routing and release by rung — Requirements
 
-Status: In progress 2026-12-09 (tasks 1 to 5 done on the story branch; story PR #437 goes to the maintainer; Q1 to Q3 built as recommended)
+Status: Done 2026-12-09 (story PR #437 merged to main)
 Tracker: #369 (next story 3 of the operating model, design §8), part of #343. Story branch
 `story/escalation-routing/integration`: task PRs merge into it at the bar, and the maintainer merges the final PR to `main`.
 Size M: 5 tasks and the story PR. The code tasks touch `orchestrator/*` (guarded), so they are delivered by hand.
