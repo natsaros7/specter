@@ -85,11 +85,11 @@ maintainer adds specter:pick ──► organize (one invocation; STOP, stop labe
 | `spec-review` | marker names the spec PR, PR open | exit 0, `waiting: spec approval` |
 | `tasks` | spec PR merged by a maintainer (or his release of the merged-by-other hold), or the frozen `Spec:` feature | open the draft story PR once the integration branch is ahead of the default branch (task 4), then the task loop (task 3) |
 | `bar-merge` | a task PR from `orch/<f>/task-<n>` is open, not a draft and not labelled `specter:escalated` | exit 4, `bar-merge: #<pr>` (a draft or labelled task PR is a held task instead) |
-| `decision` | `preconditions` at the integration tip name an unticked DECISION task | exit 0, `waiting: decision task <n>`, one comment (`obj=organize key=<issue>-decision`, edited in place): the maintainer ticks it by a commit or PR into `orch/<f>/integration` (v200's rule), or in the spec PR before he merges it |
+| `decision` | `preconditions` at the integration tip name an unticked DECISION task | exit 0, `waiting: decision task <n>`, one comment (`obj=organize key=<issue>-decision`, edited in place) at rung `board`: the session acting as Board answers it or sends it up to the maintainer; a maintainer login ticks it by a commit or PR into `orch/<f>/integration` (v200's rule), or in the spec PR before he merges it |
 | `close` | every task ticked at the integration tip except the story-PR task | fill the story PR, retro input (task 4) |
 | `review` | the story PR's scripted sections are filled | exit 0, `waiting: final review` |
 | `held` | `specter:escalated` on the picked issue, not removed by a maintainer since (the actor test on `unlabeled`) | skip; the next pick is tried |
-| `stopped` | the marker says `stopped` (a spec PR closed unmerged) and no maintainer pick is newer | skip; a newer pick restarts at `spec` |
+| `stopped` | the marker says `stopped` (a spec PR closed unmerged) and no maintainer pick is newer | skip; a newer pick clears the frozen feature and restarts at `spec` |
 | `done` | the story PR is merged or the issue is closed | none (a closed issue is never listed) |
 
 The story marker is one bot comment on the picked issue, found and edited in place through
@@ -125,9 +125,11 @@ names the issue holds the story at `maintainer` ([REQ-V210-02]).
   call, never on the story PR, and only on a PR of the story's own feature. It runs `merge_bar.py` (and so
   `provenance.py` and `pr_body.py`) only from `--clone`, a clone at the default branch's tip with a clean tree: on the
   mirror `kit/scripts/*` is not guarded, so a copy in the sandbox or on the integration branch may hold agent-written
-  code, and the maintainer's login never runs it. The driver runs no agent and starts `organize` with only `ENV_ALLOW`
-  and an empty `GH_CONFIG_DIR`, so the organize process cannot read the caller's gh login. `line.py` itself is added to
-  `GUARD_EXTRA`, so no factory task can change the one file that merges. Nothing pushes to or
+  code, and the maintainer's login never runs it. The driver runs no agent and starts `organize` with `ENV_ALLOW`, `BOX_TOKEN`, `GATES_ENV_EXTRA` and every runner's `env_pass` (the names `run_role` passes), never a `TOKEN_VARS` name, with `GH_CONFIG_DIR` set to a fresh empty dir, so the organize process gets what `load_config` and
+  the runs need (the box token, the docker endpoint) and cannot read the caller's gh login. `line.py` itself is added to
+  `GUARD_EXTRA`, so no factory task can change the one file that merges. `shortcut: anyone with write access can edit
+  the bot's marker comment, as they can push to orch/** (v200's ruleset shortcut); pin the marker's content in the
+  journal when the ruleset narrows`. Nothing pushes to or
   merges into the default branch ([REQ-V210-10]); the maintainer merges the story PR. The organizer's pushes are
   `orch/<f>/spec` and the creation of `orch/<f>/integration` at `main`'s tip, through `Platform.push` (no force, the
   bot's `orch/**` ruleset).
@@ -218,8 +220,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   `maintainer`, and the hold comment says a maintainer's removal of the label approves the merged spec; closed unmerged
   → the marker records `stopped` with a comment `spec PR closed: story stopped; pick again to restart`.
 - **Fake.** `fakes/specwrite.py <mode>` reads `REPORT:` from its prompt and writes into its cwd. Modes: `good`, `inject` (a
-  planted injection line in section 1), `extra`, `outside`, `existing`, `taken`, `lint`, `lint-outside` (a lint
-  failure, then a fix dispatch that writes outside the folder) (a requirements.md with no REQ), `none` (no report). The controller passes it as
+  planted injection line in section 1), `extra`, `outside`, `existing`, `taken`, `lint` (a requirements.md with no REQ), `lint-outside`
+  (a lint failure, then a fix dispatch that writes outside the folder), `none` (no report). The controller passes it as
   `/usr/bin/env python3 $F/specwrite.py <mode>`.
 - **Test first, G6 o31 (controller edits by hand (a managed rule)):** the cases of [REQ-V210-04] to [REQ-V210-06]. Red
   on the base.
@@ -253,7 +255,7 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   S, --plan, <issue>]` as a child, inheriting the environment the hand driver passes. Journal `organize_task` (n, rc,
   wall time, child journal stem). The child's journal is the file whose stem ends in `-<child pid>`.
 - **Exit codes ([REQ-V210-08]):** 0 → exit 4 and print `bar-merge: #<pr>`, the PR whose head is `orch/<f>/task-<n>`
-  (from the child's `pr_opened` line, else `Platform.prs --head`), printed as the last stdout line. A task PR found
+  (from the child's `pr_opened` line, else `Platform.prs --head`), printed as the last stdout line with the feature (`bar-merge: #<pr> feature=<f>`). A task PR found
   open, not a draft and not labelled `specter:escalated` before choosing a task exits 4 the same way, so a rerun never
   starts a second task past an unmerged one. A draft or labelled task PR (v200's draft path for a held task, or a
   refusal the driver labelled) puts its task in the held set instead, so the line goes on. 1 → `released` in the
@@ -270,8 +272,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 - **The driver (`line.py`, decision Q3).** At start it refuses (exit 2, before anything runs) unless `--clone` is a git
   clone of `platform.repo` whose `HEAD` equals `origin/<default branch>` after a fetch, with an empty `git status
   --porcelain`, and is neither the sandbox nor a worktree of it. `drive(organize, merge)` loops: run `organize.py` with
-  the same `--config` and `--sandbox`, env `ENV_ALLOW` plus `GH_CONFIG_DIR` set to a fresh empty dir, stdout to its own
-  file; on exit 4 read the PR number from its last line, check with `gh pr view` (the caller's login) that the PR is
+  the same `--config` and `--sandbox`, env `ENV_ALLOW`, `BOX_TOKEN`, `GATES_ENV_EXTRA` and every runner's `env_pass` (the names `run_role` passes), never a `TOKEN_VARS` name, with `GH_CONFIG_DIR` set to a fresh empty dir (names read from the config's runners), stdout to its own
+  file; on exit 4 read the PR number and the feature from its last line (`bar-merge: #<pr> feature=<f>`), check with `gh pr view` (the caller's login) that the PR is
   open, its head is `orch/<f>/task-<n>` for the story's feature and its base `orch/<f>/integration`, re-check the
   clone's `HEAD` and tree, then run `<clone>/kit/scripts/merge_bar.py <pr> --repo <platform.repo>` from the clone (add
   `--skip-track` when the config has no `queue`). Merge exit 0 → loop. Exit 1 or 2, or exit 3 whose `--audit` (up to
@@ -284,7 +286,9 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 - **Test first, G6 o32 (controller edits by hand (a managed rule)):** the cases of [REQ-V210-07] to [REQ-V210-09] with
   the fake runners and the fake gh, and `drive` called with stub commands from a Python heredoc in the section (exit 4
   then 0; a merge exit 1 labels and comments; a merge exit 3 then audits; a `--clone` off the default tip, a dirty
-  clone and a PR of another feature each refuse before any merge), and a held task 2 whose labelled draft PR is open
+  clone and a PR of another feature each refuse before any merge; the env handed to the organize command holds
+  `CLAUDE_CODE_OAUTH_TOKEN` and the test's `DOCKER_*` names, no `GH_TOKEN` or `GITHUB_TOKEN`, and an empty
+  `GH_CONFIG_DIR`), and a held task 2 whose labelled draft PR is open
   while task 3 (`after: 1`) runs, and an unticked DECISION task that ends with `waiting: decision task <n>`, one comment
   and no child. o13 passes unedited. Red on the base.
 
@@ -308,9 +312,9 @@ story in the live run (target: `line.py` only).
 - **`story_pr` ([REQ-V210-10]):** at each invocation from stage `tasks` on, find an open PR with head
   `orch/<f>/integration` and base the default branch; if none and the integration branch is ahead of the default
   branch (`git rev-list --count` on the fetched refs is above 0: after the spec merge, or after the first task merge for
-  a `Spec:` story), `gh pr create --draft`; otherwise do nothing with the `final-pr.md` template, section 1 copied from the spec PR body's
-  markers (already masked; a `Spec:` story with no spec PR gets the spec's User story, masked) and the two fill marker
-  lines kept, and marker `obj=story-pr key=<f> issue=<n>`. The marker gains the story PR.
+  a `Spec:` story), `gh pr create --draft` with the `final-pr.md` template, section 1 copied from the spec PR body's
+  markers (already masked; a `Spec:` story with no spec PR gets the spec's User story, masked), the two fill marker
+  lines kept, and marker `obj=story-pr key=<f> issue=<n>`; otherwise do nothing. The marker gains the story PR.
 - **`close`:** every task ticked at the integration tip except the story-PR task → `Platform` edits the story PR body (`gh pr edit
   --body-file`, through `pr_text`): section 3 lists the merged task PRs in task order, section 4 links the release and
   hold records on the picked issue, section 6 lists the `shortcut:` lines the integration branch adds over `main`

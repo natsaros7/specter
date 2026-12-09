@@ -36,7 +36,8 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   open, non-draft, unlabelled task PR) ends `organize` with exit 4 and the PR, while a draft or labelled task PR counts
   as held; `tests/live/dogfood/line.py` runs the unchanged `merge_bar.py`
   on it with the caller's login, only from a `--clone` at the default branch's tip with a clean tree, and loops; a
-  refusal (or an audit still failing after its exit 3) labels and comments the task PR and stops; `line.py` joins
+  refusal (or an audit still failing after its exit 3) labels and comments the task PR and stops; it starts
+  `organize` with the run's env names (box token, docker, `env_pass`) and never a gh token; `line.py` joins
   `GUARD_EXTRA`; a released run reruns once,
   a held task is skipped while the line goes on, then one holds comment; exit 2 holds the story; an unticked DECISION task waits for the maintainer's tick; STOP, the stop label
   and the story budget (`organize.story_usd`, default 15) before each step; o13 unedited; test first in G6 o32
