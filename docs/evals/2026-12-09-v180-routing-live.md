@@ -120,7 +120,7 @@ clause did not apply. Journals and GitHub links are above.
 2. **Procedure: a "None." Decision needed section halted a run** ([#453](https://github.com/natsaros7/specter/issues/453), fixed by
    [#454](https://github.com/natsaros7/specter/pull/454)). The Inspector wrote the heading with a none-answer.
 3. **The board still marks a released run red "Escalated"** in the run list (screenshot); only the "Waiting on you" count (REQ-V180-10)
-   leaves it out. Cosmetic, not filed.
+   leaves it out. Cosmetic, filed on [#450](https://github.com/natsaros7/specter/issues/450#issuecomment-7544464397).
 4. **The rung line still says "(until the seat exists: the session acting in it)"** on a manager rung, also in a released run's
    `escalation.md`. Part of [#450](https://github.com/natsaros7/specter/issues/450) (v180 advisories), open.
 5. Found in prep and handled: the flood path is dead under Go clients ([#451](https://github.com/natsaros7/specter/issues/451), PR
@@ -131,7 +131,7 @@ clause did not apply. Journals and GitHub links are above.
 
 - `~/.specter-run/v180-live/` (plan.md, `summary.txt`, the six `v180-live-*.log`, `config.json`, `config-420.json`)
 - journals `~/.specter-run/journal/<run>.jsonl` for the six runs above; kept work dirs `~/.specter-run/work/<run>/`
-- sandbox `~/specter-v180live.F022Hv` (kept); left on the mirror: dogfood#14 and #15 (labelled), #13 (stray), #12 (plan)
+- the sandbox checkout (kept on the controller's machine); left on the mirror: dogfood#14 and #15 (labelled), #13 (stray), #12 (plan)
 - screenshots on the `evidence` branch under `v180-live/`
 - spec: [v180-escalation-routing](../../.specs/features/v180-escalation-routing/); tracker [#435](https://github.com/natsaros7/specter/issues/435)
 
