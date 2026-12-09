@@ -175,7 +175,7 @@ fx "$S/decpl" 'test -f edited.txt'; cfg4 gen.sh edit.sh decide.sh; task4 "$S/dec
 PC="/usr/bin/env python3 $F/passcite.py"
 fx "$S/pc1" 'true'; cfg4 edit.sh edit.sh "$PC once"; task4 "$S/pc1"
 pp=$(cat $(find "$W" -name passlist-cites.prompt.md) /dev/null); bp=$(cat $(find "$W" -name builder-0.prompt.md) /dev/null)
-[ "$(disp builder)" = 1 ] && printf '%s\n' "$pp" | grep -qF 'FAIL cite features/f/done-1.md: `design.md:152`' \
+[ "$(disp builder)" = 1 ] && printf '%s\n' "$pp" | grep -qF 'FAIL cite features/f/done-1.md: `nosuch:design.md:152` unknown repo prefix' \
   && printf '%s\n' "$bp" | grep -qF "no stale line cite remains" && ! printf '%s\n' "$bp" | grep -qF "design.md:152" \
   && printf '%s\n' "$jr" | grep '"event": "warning"' | grep -qF "citation check" \
   || fail "o11: a pass list with a failing cite must be re-asked once, the FAIL quoted, and the clean list reach the builder (rc=$rc): $out
@@ -186,6 +186,12 @@ fx "$S/pc2" 'true'; cfg4 edit.sh edit.sh "$PC twice"; task4 "$S/pc2"
   || fail "o11: a pass list failing its cites twice must halt before the builder (rc=$rc): $out
 $esc"
 briefed "unexpected state" "passlist"
+# a FAIL the build may still cure (here a file it creates) is left to the gates: no second dispatch, the list reaches the builder
+fx "$S/pcn" 'true'; cfg4 edit.sh edit.sh "$PC newfile"; task4 "$S/pcn"
+[ "$(disp builder)" = 1 ] && [ "$(disp inspector)" = 2 ] && [ -z "$(find "$W" -name 'passlist-cites*')" ] \
+  && cat $(find "$W" -name builder-0.prompt.md) /dev/null | grep -qF 'docs/new.md:3' \
+  || fail "o11: a pass list citing a file the build creates must cost one dispatch and reach the builder (rc=$rc): $out
+$jr"
 fx "$S/pc0" 'true'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/pc0"
 [ "$(disp builder)" = 1 ] && [ -z "$(find "$W" -name 'passlist-cites*')" ] \
   && printf '%s\n' "$jr" | grep '"event": "kit"' | grep -qF '"script": "spec_lint.py"' \
