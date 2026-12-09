@@ -170,7 +170,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   `Platform.prs` for
   `orch/<f>/spec` and the story PR, and `ready_tasks`/`task_items` on the integration tip's `tasks.md`.
 - **Holds ([REQ-V210-11]).** `hold(story, reason, rung, action)` adds `specter:escalated` to the picked issue and posts
-  one comment with marker `obj=organize key=<issue>`: reason, `- rung: <rung>` (with ` (until the seat exists: the
+  one comment with marker `obj=organize key=<issue>`: reason (screened through `scan_text` and fenced, as a task run's posted
+  brief is; the full reason stays in the journal), `- rung: <rung>` (with ` (until the seat exists: the
   session acting in it)` for `board`), and one next action. A held issue is skipped. Its release is the label removal by
   a maintainer, read with the actor test on `unlabeled` events.
 - **`--dry-run`** prints `story #<n>: stage <s>; next: <step>` and writes nothing to the platform or the remote.
@@ -221,8 +222,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   `obj=spec key=<f> issue=<n> head=<sha>`. A rerun finds the bot's open spec PR whose marker names the issue and opens none. The marker comment gains the
   feature and the PR.
 - **`approval`** ([REQ-V210-06], in `organize.py`, beside the stage it answers): `Platform.prs` on `--head orch/<f>/spec`
-  with `state,mergedBy,closedAt`; the merged-by-other hold records `release_approves: <pr>` in the marker after the label is
-  on, so the story passes once a maintainer releases it: open → `waiting:
+  with `state,mergedBy,mergedAt,closedAt`; after the merged-by-other hold, a maintainer's `unlabeled` event newer than
+  `mergedAt` (read from the issue's events, never the marker) is the approval: open → `waiting:
   spec approval`; merged by a maintainer who is not the bot → stage `tasks`; merged by anyone else → hold at
   `maintainer`, and the hold comment says a maintainer's removal of the label approves the merged spec; closed unmerged
   → the marker records `stopped` with a comment `spec PR closed: story stopped; pick again to restart`.

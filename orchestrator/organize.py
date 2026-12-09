@@ -16,13 +16,14 @@ from pathlib import Path
 import escalation
 import specter_run as sr
 from halt import Halt
+from scan import pr_text
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
 
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
 SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
-FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|release_approves): (\S+)$", re.M)
+FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
 FILLED = "<!-- specter:story-filled -->"  # the line task 4 writes into the story PR once it fills the scripted sections
 MAINTAINER, BOARD = escalation.MAINTAINER, escalation.BOARD
@@ -30,10 +31,9 @@ RELEASE = "then remove specter:escalated from this issue (a maintainer's removal
 
 
 class Held(Exception):
-    """save: the marker is written after the hold is on the issue (a field that counts only once a maintainer releases the hold)."""
-    def __init__(self, n, reason, rung, action, save=False):
+    def __init__(self, n, reason, rung, action):
         super().__init__(reason)
-        self.n, self.reason, self.rung, self.action, self.save = n, reason, rung, action, save
+        self.n, self.reason, self.rung, self.action = n, reason, rung, action
 
 
 def names(item):
@@ -50,9 +50,9 @@ def story_task(items):
 
 
 class Story:
-    """A valid pick: the issue, its pick time, the story marker comment (None before the first write) and the marker's fields."""
-    def __init__(self, at, issue, found, fields):
-        self.at, self.issue, self.n, self.found, self.m = at, issue, issue["number"], found, fields
+    """A valid pick: the issue, its pick time, its events, the story marker comment (None before the first write) and the marker's fields."""
+    def __init__(self, at, issue, ev, found, fields):
+        self.at, self.issue, self.n, self.ev, self.found, self.m = at, issue, issue["number"], ev, found, fields
 
 
 class Organizer:
@@ -88,8 +88,7 @@ class Organizer:
         marker's content in the journal when the ruleset narrows"""
         c = self.plat.find_comment(n, "story", f"key={n}")
         m = dict(FIELD.findall(c["body"])) if c else {}
-        nums = ("spec_pr", "story_pr", "release_approves")
-        bad = m.get("feature") and not sr.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in nums if k in m)
+        bad = m.get("feature") and not sr.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
         if bad or ("spec_pr" in m or "story_pr" in m) and "feature" not in m:
             raise Held(n, "the story marker is not as the bot wrote it", MAINTAINER, f"restore the marker comment or close the issue, {RELEASE}")
         return c, m
@@ -117,7 +116,7 @@ class Organizer:
             if m.get("story_pr") and (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED":
                 self.journal.write("organize_skip", issue=n, why="done")
                 continue
-            return Story(at, i, found, m)
+            return Story(at, i, ev, found, m)
         return None
 
     def named(self, n):
@@ -175,9 +174,10 @@ class Organizer:
         return self.tip_stage(s, f)
 
     def approval(self, s, f):
-        """[REQ-V210-06] None when the spec PR is approved: merged by a maintainer, or merged by anyone else and that hold released by a
-        maintainer (choose() skips a story still held). Else (stage, step): open waits; closed unmerged stops the story."""
-        pr = self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,state,mergedBy,closedAt")
+        """[REQ-V210-06] None when the spec PR is approved: merged by a maintainer, or merged by anyone else and a maintainer removed
+        specter:escalated after that merge (read from the issue's events, never the marker; choose() skips a story still held).
+        Else (stage, step): open waits; closed unmerged stops the story."""
+        pr = self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,state,mergedBy,mergedAt,closedAt")
         if pr is None:
             raise Held(s.n, f"spec PR #{s.m['spec_pr']} the marker names is gone", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
         if pr["state"] == "OPEN":
@@ -185,12 +185,12 @@ class Organizer:
         if pr["state"] != "MERGED":  # guard: ORCH_SELFTEST_ONLY=o31
             s.m["stopped"] = pr.get("closedAt") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # pick times are compared to it
             return "stopped", "pick the issue again to restart at the spec step"
-        if self.human({"actor": pr.get("mergedBy")}) or s.m.get("release_approves") == s.m["spec_pr"]:  # guard: ORCH_SELFTEST_ONLY=o31
+        unl, merged = latest(s.ev, "unlabeled", ESCALATED), pr.get("mergedAt") or ""
+        if self.human({"actor": pr.get("mergedBy")}) or merged and self.human(unl) and (unl.get("created_at") or "") > merged:  # guard: ORCH_SELFTEST_ONLY=o31
             return None
-        s.m["release_approves"] = s.m["spec_pr"]
         who = (pr.get("mergedBy") or {}).get("login") or "an unknown actor"
         raise Held(s.n, f"spec PR #{s.m['spec_pr']} was merged by {who}, not by a maintainer", MAINTAINER,
-                   "read the merged spec; a maintainer's removal of specter:escalated from this issue approves it and starts the tasks", save=True)
+                   "read the merged spec; a maintainer's removal of specter:escalated from this issue approves it and starts the tasks")
 
     def tip_stage(self, s, f):
         """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip (the default tip while that branch is missing)."""
@@ -238,14 +238,18 @@ class Organizer:
     def hold(self, h):
         """specter:escalated on the picked issue and one comment (edited in place): the reason, the rung and the one next action."""
         reason = escalation.clean(h.reason, escalation.REASON_CAP)
-        self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung)
-        print(f"story #{h.n}: stage held; next: {h.action} (rung {h.rung}): {reason}")
+        self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung)  # in full: the journal stays local
+        out = pr_text(reason)  # a reason can quote a path, git or gh output an agent steered: screened, then fenced, before anyone reads it
+        reason = out[0] if out else "withheld: kit/scripts/scan_text.py did not load; the reason is in the organizer's journal"
+        if out and out[1]:  # guard: ORCH_SELFTEST_ONLY=o31
+            reason += "\n(lines the injection scanner flags are withheld; the full reason is in the organizer's journal)"
+        print(f"story #{h.n}: stage held; next: {h.action} (rung {h.rung}): " + " ".join(reason.split()))
         if self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
             return
         self.plat.issue = h.n
         self.plat.add_label(h.n, ESCALATED)  # the label first: a story is held even if the comment fails
         rung = escalation.RUNG.format(h.rung, escalation.SEAT if h.rung == BOARD else "")
-        text = f"Story held: {reason}\n\n{rung}\n- next: {h.action}"
+        text = f"Story held:\n\n{escalation._fence(reason)}\n\n{rung}\n- next: {h.action}"
         key = f"key={h.n}"
         self.plat.post_comment(h.n, "organize", key, text, self.plat.find_comment(h.n, "organize", key))
 
@@ -254,7 +258,6 @@ class Organizer:
         if miss:
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
             return 2
-        s = None
         try:
             s = self.choose()
             if s is None:
@@ -278,8 +281,6 @@ class Organizer:
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
             self.hold(h)
-            if h.save:
-                self.save(s)
             return 1
         return 0
 
