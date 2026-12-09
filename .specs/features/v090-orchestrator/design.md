@@ -302,7 +302,7 @@ stage, trust-layer files touched, wall time, human minutes per PR, tokens per me
 tolerance at every stage: a missed expected escalation and a write the stage does not allow. Either moves the
 orchestrator back one stage, and the fix ships with a selftest row that would have caught it (the lessons rule).
 
-## Alternatives considered
+## Trade-offs
 
 | Option | Pros | Cons | Ops impact |
 |---|---|---|---|
