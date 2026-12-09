@@ -7,6 +7,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
 
+### Fixed
+- `install.put_block` and `install.drop_block` round-trip a file that ends in a lone CR (no `\n`) byte for byte, so install and uninstall keep it (#206).
+
 ### Changed, merge bar hardening (v171, #424, #436)
 - `ready.visible`, and so provenance, reads a PR body by the document-order walk `pr_body.py` uses (now `ready.walk`,
   one copy): a comment opener in a fence or a code span, an empty `<!-->` and a U+2028 fake fence no longer hide the

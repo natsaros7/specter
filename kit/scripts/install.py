@@ -226,8 +226,8 @@ def put_block(c, path, body, create=True):
     elif not text:
         new = block + ("" if path.exists() else nl)  # an existing empty file gets no final newline: drop_block tells them apart
     else:
-        # a file with no trailing newline gets the block with no blank line and no final newline: drop_block restores exact bytes
-        new = text + nl + block + (nl if text.endswith(("\n", "\r")) else "")
+        # no trailing newline: no blank line, no final newline; a lone final CR gets CRLF, else drop_block eats it (#206)
+        new = text + ("\r\n" if text.endswith("\r") else nl) + block + (nl if text.endswith(("\n", "\r")) else "")
     if new != text:
         def go():
             path.parent.mkdir(parents=True, exist_ok=True)
