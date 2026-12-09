@@ -41,7 +41,8 @@ class Gates:
         if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
             line = escalation.clean(fault, 200)
             raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
-        if rc == -signal.SIGXFSZ:
+        if rc == -signal.SIGXFSZ or (rc and out.stat().st_size >= gatebox.OUT_MAX):  # guard: ORCH_SELFTEST_ONLY=o6
+            # real docker and gh are Go: they ignore SIGXFSZ, so a capped write is EFBIG and a plain rc 1 with the file at the cap
             raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
         if rc not in (0, 1):
             raise Halt(1, f"gates exited {rc} (neither green nor red)", kind="unexpected")

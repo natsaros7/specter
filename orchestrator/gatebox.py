@@ -143,8 +143,8 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s):
 
 def run(cmd, name, out, cwd, timeout_s, env):
     """The gate container's exit code, or None on timeout. Its output goes to out (created here), capped at OUT_MAX bytes:
-    past that the docker client dies of SIGXFSZ. The container is killed by name and confirmed gone on every way out
-    (RuntimeError when it is not)."""
+    past that a client that honours SIGXFSZ dies of it; a Go one (real docker) exits 1
+    with the file at the cap. The container is killed by name and confirmed gone on every way out (RuntimeError when it is not)."""
     cap = lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (OUT_MAX, resource.RLIM_INFINITY))  # hard stays open for PREP's copy
     with open(out, "x") as f:
         p = subprocess.Popen.__new__(subprocess.Popen)  # bound before __init__ spawns, so the finally finds the pid
