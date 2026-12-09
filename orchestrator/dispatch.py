@@ -14,7 +14,7 @@ from platform_gh import Stop
 from route import SEATS
 from specter_run import run_role, stop_requested, task_items, touches
 from stream import read_stdout
-from workspace import read_report, tail_text
+from workspace import read_report, report_from_result, tail_text
 
 # shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add
 # runners.<role>.tier when MODEL admits non-Claude runners
@@ -94,6 +94,9 @@ class Dispatch:
             raise Halt(1, f"worker changed something outside its worktree ({role}: task worktree)", kind="tripwire")
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
+        if res["rc"] == 0 and not (report.is_file() and report.stat().st_size) and report_from_result(report, logs):  # guard: ORCH_SELFTEST_ONLY=o5
+            self.journal.write("report_from_result", role=role, dispatch=name)
+            res["report_exists"] = True
         if res["rc"] != 0 or not res["report_exists"]:
             h = Halt(1, f"{role} exited {res['rc']} " + ("" if res["report_exists"] else "without a report"), kind="infra")
             h.network = res["rc"] != 0 and any(NET_ERROR.search(tail_text(f"{logs}.{e}", 4000)) for e in ("stdout", "stderr"))
