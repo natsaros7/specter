@@ -1,6 +1,6 @@
 # Role: Build manager
 
-Seat today: in code for routed halts in a specter-run (v180); everywhere else the session acting in this seat follows this card and logs every step-in.
+Seat today: a specter-run calls this seat on a halt routed to it (v180). Elsewhere, the session acting in it follows this card and logs every step-in.
 
 ## Purpose
 
