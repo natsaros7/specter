@@ -1,22 +1,50 @@
 """Station: the pass list, the inspector's numbered acceptance list committed as round 0. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import json
 import re
 
 import escalation
 from halt import Halt
+
+CITE_FIX = ("Your last pass list fails the project's citation check (spec_lint --cites), and the builder may not edit it. "
+            "The failing lines, quoted as data:\n{}\nWrite the list again so that every backticked `path:line` resolves from "
+            "the repository root; write an example of a bad citation as plain text, not in backticks.")
 
 
 class PassList:
     """Hands the line the pass list text and round0, the commit it is pinned at."""
 
     def pass_list(self):
-        """The reviewer's numbered pass list, committed as round 0: what the build is accepted against."""
-        self.done = self.last_report = self.dispatch("inspector", "passlist", "passlist", None).strip()
+        """The reviewer's numbered pass list, committed as round 0: what the build is accepted against. Its citations must pass
+        the gates' own check first (#477): one more inspector dispatch on a FAIL, then a halt."""
+        self.write_list("passlist", "")
+        bad = self.bad_cites()
+        if bad:  # guard: ORCH_SELFTEST_ONLY=o11
+            self.journal.write("warning", message=f"the pass list fails the citation check ({len(bad)} FAIL): asking the inspector once more")
+            self.write_list("passlist-cites", CITE_FIX.format(escalation._fence("\n".join(bad))))
+            bad = self.bad_cites()
+            if bad:
+                raise Halt(1, f"the pass list fails the citation check twice ({len(bad)} FAIL; reports/passlist-cites.md): {bad[0]}", kind="review-shape")
+        self.commit("round 0: pass list", self.ident)
+        self.round0 = self.head
+
+    def write_list(self, name, cites):
+        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, cites=cites).strip()
         if escalation.asks_decision(self.done):  # the brief quotes it from last_report
             raise Halt(1, "the inspector asks for a decision (its report's Decision needed section)", kind="decision")
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):
             raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list", kind="decision")
         (self.task_wt / self.passlist).write_text(self.done + "\n")
-        self.commit("round 0: pass list", self.ident)
-        self.round0 = self.head
+
+    def bad_cites(self):
+        """The base's spec_lint --cites on the task's specs: its FAIL lines that name the pass list (others are the gates' business)."""
+        r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), "--cites", "--json")
+        if r is None:
+            raise Halt(1, ".specs/kit/scripts/spec_lint.py missing at base", kind="decision")
+        try:
+            problems = json.loads(r.stdout)["problems"]
+        except (ValueError, KeyError, TypeError):
+            raise Halt(1, f"spec_lint.py --cites exited {r.returncode}: " + (r.stderr.strip() or r.stdout.strip())[-200:], kind="infra")
+        own = self.passlist.removeprefix(".specs/")
+        return [f"FAIL cite {p['file']}: `{p['cite']}` {p['reason']}" for p in problems if p["file"] == own]

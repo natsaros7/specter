@@ -21,7 +21,8 @@ KINDS = {
     "gates": (GATES, "read the failing output below; fix the spec or the code in the sandbox", "gate", BUILD),
     "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate", BUILD),
     "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None, INSPECTION),
-    "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md in reports/", None, INSPECTION),
+    "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md, or for the pass "
+                                 "list passlist-cites.md, in reports/", None, INSPECTION),
     "tripwire": (TRIP, "do not rerun until you know who put the path named in the reason there (worktree paths are in the kept task worktree; report and outbox paths are under outbox/ and reports/ in the work dir)", None, MAINTAINER),
     "guarded-task": (TRIP, "this task edits the factory's own code: its Touches name the guarded paths in the reason, and the factory "
                            "never delivers its own trust layer. Deliver it by hand on a branch and PR of your own, or move those "
