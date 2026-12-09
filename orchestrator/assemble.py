@@ -5,7 +5,7 @@ import re
 
 from dispatch import FAMILY_TIER, ROUNDS
 from halt import Halt
-from record import pr_text
+from record import FILL, pr_text
 from review import HEADER
 from specter_run import task_items
 
@@ -20,6 +20,7 @@ def gates_text(block):
     quoted = lambda m: m.group(1) + hide(m.group(2)) + ")"
     return re.sub(r"^(- .*?: pass \()(.*)\)$", quoted, block, flags=re.M)
 
+VERDICT_LINE = "VERDICT: CLEAN"  # pr_body.check's verdict: on the ready path only
 WHY = re.compile(r"^## (?:Why|Problem|Context|Background)[ \t]*\n(.*?)(?=^#{1,2} |\Z)", re.M | re.S)
 STATUS = re.compile(r"^\s*(?:>|Status:|Tracker:|\|)")  # the spec's own status and tracker lines, and tables, are not the problem statement
 
@@ -88,6 +89,25 @@ class Assemble:
             return next(iter(rounds))
         return ", ".join(f"{m} (round{'s' if len(r) > 1 else ''} {r[-1]}-{r[0]})" if len(r) > 1 else f"{m} (round {r[0]})" for m, r in rounds.items())
 
+    def gates_line(self):
+        return f"- gates at {self.head}: rc 0 (run by specter-run)"  # pr_body.check's gates line: to_green ran them green at this head
+
+    def summary(self):
+        """pr_body.check's summary-first parts from facts the run holds (the task's words are screened with the body)."""
+        on = f" on `{self.integration}`" if self.plat else ""
+        you = (f"it merges into `{self.integration}` at the bar, and the maintainer reviews the story's final PR" if self.plat
+               else "an offline run: the branch waits in the local remote")
+        adv = "the advisories, in the follow-up issue" if (self.runs / "advisories.md").exists() else "None"
+        return (f"**In one line:** {self.words} (task {self.n} of {self.feature})\n\n- **For you:** nothing to do now: {you}.\n\n"
+                f"| Task | Before | After |\n|---|---|---|\n| {self.n} | open{on} | built, gated and reviewed at `{self.head[:9]}` |\n\n"
+                "**See it in action:** the Gates block below: each Gates-table command, run by specter-run at the head.\n\n"
+                f"**Not in this PR:** {adv}.")
+
+    def evidence(self, gate_block):
+        v, n = re.search(r"^- verdict: (.*)$", gate_block, re.M), len(self.rows)
+        return (f"### Evidence\n- gates: {v.group(1) if v else 'no verdict line'} at `{self.head}`\n"
+                f"- review: {self.round} fix round{'s' * (self.round != 1)}, {n} finding{'s' * (n != 1)} in the Review table")
+
     def pr(self):
         """pr.md in the kit's block order, ready.py's verdict appended, screened whole by pr_text: the one text a later post step
         reads. Nothing is pushed unless ready.py says ready."""
@@ -110,19 +130,27 @@ class Assemble:
             review.append(f"- complexity: {self.complexity}")
         review += [HEADER, "|---|---|---|---|---|---|", *self.rows]
         why = self.what_and_why()
-        blocks = [why, "### Behaviour\n" + (behaviour or "- Visible change: unknown"),
-                  sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base",
-                  gate_block, self.tier_text, "\n".join(review)]
+        head = [self.summary(), why, "### Behaviour\n" + (behaviour or "- Visible change: unknown"),
+                sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base", self.evidence(gate_block), self.tier_text]
+
+        def text(clean):  # Gates and Review inside the fill markers: the bar reads one verdict there, Readiness's comes after
+            # shortcut: the factory inspector's CLEAN clears the bar for task PRs into an integration branch (bounded by o5's tier
+            # halt and the final PR's review); move to a driver review (Q2 (b)) when a final review finds a defect a task's
+            # inspector passed, or before the first repo beyond the dogfood mirror
+            rv = review[0].replace("### Review\n", f"### Review\n{VERDICT_LINE}\n", 1) if clean else review[0]
+            return "\n\n".join(head + [FILL[0], gate_block, "\n".join([rv, *review[1:]] + ["", self.gates_line()] * clean), FILL[1]]) + "\n"
         self.runs.mkdir(parents=True, exist_ok=True)
-        body, withheld = pr_text("\n\n".join(blocks) + "\n")
-        pr.write_text(body)  # ready.py judges the screened text, the one that is posted
+        body, withheld = pr_text(text(True), marks=True)
+        pr.write_text(body)  # ready.py judges the screened text, the one that is posted on the ready path
         title, hits = pr_text(f"{self.words} [{self.feature}/{self.n}]")  # the task's own words, screened: a hit keeps the old plain title
         (self.runs / "pr-title.txt").write_text(f"orch: {self.feature} task {self.n}" if hits else title)
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision")
-        text, more = pr_text(body + "\n" + rd.stdout.strip() + "\n")  # ready.py's block quotes file names too
-        pr.write_text(text)
+        if rd.returncode or not behaviour:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts
+            body, withheld = pr_text(text(False), marks=True)
+        out, more = pr_text(body + "\n" + rd.stdout.strip() + "\n", marks=True)  # ready.py's block quotes file names too
+        pr.write_text(out)
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
         if not behaviour:
             self.stop = Halt(1, "the Builder's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision")

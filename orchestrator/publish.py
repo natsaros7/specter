@@ -2,14 +2,26 @@
 Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import json
 import os
 import re
+import subprocess
 
+from assemble import VERDICT_LINE
 from halt import Halt
 from platform_gh import PlatformError
 from record import FOLLOW_UP
-from specter_run import BOX_TOKEN, _git
+from specter_run import BOX_TOKEN, ENV_ALLOW, NOCONF, _git
 from workspace import REMOTE_MARK
+
+# Run in an isolated child: the base's pr_body.check (the merge bar's own rules) on the text to post, JSON on stdin.
+PR_BODY_CHILD = """
+import json, sys
+sys.path.insert(0, sys.argv[1])
+import pr_body
+d = json.load(sys.stdin)
+print(json.dumps(pr_body.check(d["body"], d["head"])))
+"""
 
 
 class Publish:
@@ -53,6 +65,8 @@ class Publish:
         """The branch to the platform remote, then the PR from the screened pr.md plus the marker (a draft when not ready)."""
         self.verify("before push")
         self.tripwire()
+        if not self.stop:  # before the push: the pushed journal line carries a draft's reason for a rerun
+            self.bar_check()
         r = _git(self.sandbox, "branch", self.branch, self.head)
         try:
             # a refused push earlier left this branch local: it is reset to this head, but one the remote holds is never forced
@@ -81,11 +95,37 @@ class Publish:
         self.plat.push(self.sandbox, self.integration)
         self.journal.write("integration_created", branch=self.integration, repo=self.plat.repo, head=self.base)
 
+    def post_text(self):
+        """The exact text open_pr posts: the kept pr.md through body() (fill markers kept, cut at BODY_MAX), then the marker. A draft
+        opens with its reason and loses the verdict and gates lines, so the bar refuses it twice."""
+        text = (self.runs / "pr.md").read_text()
+        if self.stop:
+            drop = {VERDICT_LINE, self.gates_line()}
+            text = f"**Not ready:** {self.stop.reason}\n\n" + "\n".join(line for line in text.split("\n") if line not in drop)
+        return self.body(text, marks=True) + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n"
+
+    def bar_check(self):
+        """The base's pr_body.check(text, head) on the text a ready PR would post, as guarded() runs tiers.py. A finding, or a check
+        that cannot run, makes the PR a draft quoting it: a ready PR the bar refuses would sit with no escalation."""
+        scripts, r = self.base_wt / ".specs/kit/scripts", None
+        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
+        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
+        try:
+            r = subprocess.run([sys.executable, "-I", "-B", "-c", PR_BODY_CHILD, str(scripts)], capture_output=True, text=True, cwd=scripts,
+                               input=json.dumps({"body": self.post_text(), "head": self.head}), env=env, timeout=60)
+            found = json.loads(r.stdout) if r.returncode == 0 else None
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+            found = [f"the check did not run: {e}"]
+        if not (isinstance(found, list) and all(isinstance(f, str) for f in found)):
+            found = [f"the check did not run: exit {r.returncode}: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-200:]]
+        self.journal.write("pr_body", findings=found[:5])
+        if found:  # guard: ORCH_SELFTEST_ONLY=o19 O19_CASE=n
+            self.stop = Halt(1, "pr_body: " + found[0][:200], kind="decision")
+
     def open_pr(self):
-        """The PR from the kept pr.md plus the marker (a draft when self.stop is set); a rerun after a failed create calls this too."""
-        body = self.body((f"**Not ready:** {self.stop.reason}\n\n" if self.stop else "") + (self.runs / "pr.md").read_text())
+        """The PR from post_text (a draft when self.stop is set); a rerun after a failed create calls this too."""
         file = self.runs / "pr-body.md"
-        file.write_text(body + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n")
+        file.write_text(self.post_text())
         title = self.runs / "pr-title.txt"  # assemble's, kept beside pr.md so a rerun after a failed create reads the same one
         r = self.plat.gh("pr", "create", "--head", self.branch, "--base", self.integration, "--title",
                          title.read_text().strip() if title.exists() else f"orch: {self.feature} task {self.n}", "--body-file", str(file),
