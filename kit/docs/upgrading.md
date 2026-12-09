@@ -23,6 +23,9 @@ the base.
 - key: `hot_globs` = `["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*", "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]`: replaces the built-in hot-spot list.
 - key: `generated_globs` = `[]`: paths always sorted as mechanical.
 - key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
+- key: `hygiene` = `{}`: optional object read by `hygiene.py` (`budgets`, `pins`, `function_lines` 80, `functions`, `line_chars` 160, `long_lines`); it does nothing until you run `hygiene.py`, and an unknown key is an error.
+- key: `gates_parallel` = `[]`: optional list of gate ids (such as `["G3", "G6"]`) that `gates.py` runs side by side.
+- action: optional, if you adopt `merge_bar.py`: in your steering `autonomy.md`, change the row "Agent credentials cannot approve or merge" to "Agent credentials cannot approve or merge into the default branch; a script (never an agent) may merge a task PR into a story's integration branch at the bar". The installer never rewrites steering.
 
 The v150 operating model has retired two roles (`generator`, `reviewer`) for `builder` and `inspector`, and adds an
 organizer, three managers, a maintainer, a board and a gates-and-tools card: ten role cards in `.specs/kit/roles/`, and

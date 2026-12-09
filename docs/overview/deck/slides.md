@@ -214,7 +214,7 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 </div>
 </div>
 
-<div class="text-sm opacity-70 pt-2">Today: the code still runs the Inspector on Opus (#370). The manager seats answer their rung's halts (v180); the Board seat is next (#371).</div>
+<div class="text-sm opacity-70 pt-2">Today: the code still runs the Inspector on Opus (#370) and merges no task PR into an integration branch yet (#368). On platform runs in the container runtime the manager seats answer their rung's halts (v180); the Board seat comes in 0.15.0 (#371).</div>
 
 ---
 
@@ -222,7 +222,7 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 
 <img src="/diagrams/roadmap.svg" class="mx-auto" style="height: 400px; margin-top: 6px" />
 
-<div class="text-sm opacity-70">Stage 3 shipped, stage 4 built (`none` off until verified live), stage 5 begun with the orchestrator. R2 passed 2026-12-02; R3 run 3 delivered 7 of 7 tasks on 2026-12-09.</div>
+<div class="text-sm opacity-70">Stage 3 shipped, stage 4 built (`none` off until verified live), stage 5 begun with the orchestrator. R2 passed 2026-12-02; R3 run 3 delivered 7 of 7 tasks on 2026-12-09; R3 stands at 14 of 20.</div>
 
 ---
 
@@ -231,10 +231,10 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 | Piece | What it does |
 |---|---|
 | Review scaling | review depth follows the change's tier and size |
-| Orchestrator slice 1 | one spec task at a time, offline, in a box |
-| Sandbox runs | R1 shadow runs, R2 passed, R3 run 3 delivered 7 of 7 tasks |
+| Orchestrator slice 1 | one spec task at a time, offline or on a platform sandbox, in a box |
+| Sandbox runs | R1 shadow runs, R2 passed, R3 at 14 of 20 (run 3 delivered 7 of 7 tasks) |
 | Operating model | ten roles, the ladder, two merge levels, a learning loop (v150 to v172) |
-| Manager seats | a manager answers and releases its rung's halts; tripwire and guarded-task still stop (v180, #437) |
+| Manager seats | on platform runs in the container runtime a manager answers and releases its rung's halts; tripwire and guarded-task still stop (v180, #437) |
 | Pass-list check | the pass list's citations are checked before round 0 (#482) |
 
 ---
@@ -246,8 +246,8 @@ Demo history: ten commits with `Human-Findings:` trailers and one `git revert`. 
 
 ### Next
 
-- **#370**: the Inspector split
-- **Organizer** (#331) and the on-demand **Board** (#371)
+- **0.14.0**: **#368** (task PRs into the story branch) and the **Organizer** (#331), then #330 and #333
+- **0.15.0**: **#370** (the Inspector split) and the on-demand **Board** (#371)
 - **E6** verification gates proposed by stack
 - **E10** task export to a tracker through a small offline adapter
 

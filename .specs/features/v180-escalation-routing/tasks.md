@@ -40,4 +40,4 @@ roster, the escalate playbook and the org chart (task 4).
   fixture held with no manager dispatch; eval note and a comment on #369. Docs; standard review; the
   session merges into the story branch · after: 2, 3 — [REQ-V180-12]
   Done: `docs/evals/2026-12-09-v180-routing-live.md`.
-- [ ] 6 The final story PR to `main`, summary first; the maintainer merges it (#369) · after: 1, 2, 3, 4, 5 — [REQ-V180-13]
+- [x] 6 The final story PR to `main`, summary first; the maintainer merges it (#369) · after: 1, 2, 3, 4, 5 — [REQ-V180-13]
