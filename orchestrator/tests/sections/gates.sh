@@ -196,3 +196,41 @@ print(ratchet.check(c(3, 7), c(6, 8), set(), set()))')
 [ "$two" = "long_lines added or raised: a 3 -> 6, b 7 -> 8" ] || fail "o20 verdict must name both raised entries: $two"
 rm -rf "$W"
 fi
+
+if sect o25 "the task PR ticks its own line (v200 task 2): written before each round's commit, accepted only as that exact text"; then
+S="$TMP/o25"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o25 > "$HOME/tok.out"
+rm -f "$HOME/tok.rc" "$HOME/gh.labels"; T=.specs/features/f/tasks.md
+# fx25 <dir> <shell run before gen.sh in the builder's worktree>: tasks 1 and 2 open, a platform run; sets rc, out, jr
+fx25() {
+  fx "$S/$1" 'test -f edited.txt'; printf '%s\n' '- [ ] 2 then this — [REQ-F-01]' >> "$S/$1/$T"
+  git -C "$S/$1" -c user.name=t -c user.email=t@t commit -qam two; mkremote "$S/$1"
+  printf '#!/bin/sh\n%s\nexec sh %s/gen.sh\n' "$2" "$F" > "$S/$1.sh"; cfg6 "/bin/sh $S/$1.sh" edit.sh "/bin/sh $F/rv.sh clean"; plat13
+  task14 "$S/$1"
+}
+trip25() {
+  [ "$rc" = 1 ] && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -F tripwire | grep -qF "trust path touched: $T" \
+    && [ -z "$(git --git-dir="$RMT" for-each-ref refs/heads/orch/f/task-1)" ] && ! printf '%s\n' "$jr" | grep -qF '"verdict": "ok"' \
+    || fail "o25 $1: wanted a tripwire on $T, nothing pushed, no tick ok (rc=$rc): $out $jr"
+}
+# a ready run: the pushed branch's tasks.md is the base's with task 1's checkbox flipped, byte for byte, and the journal says tick ok
+fx25 ok ':'; base=$(git -C "$S/ok" rev-parse HEAD)
+git -C "$S/ok" show "$base:$T" | sed 's/^- \[ \] 1 /- [x] 1 /' > "$S/want"; git --git-dir="$RMT" show "refs/heads/orch/f/task-1:$T" > "$S/got"
+[ "$rc" = 0 ] && cmp -s "$S/want" "$S/got" && ! cmp -s "$S/want" "$S/ok/$T" \
+  && printf '%s\n' "$jr" | grep '"event": "tick"' | grep -qF '"verdict": "ok"' \
+  || fail "o25: a ready run wanted task 1 ticked in the pushed tasks.md and tick ok (rc=$rc): $(cat "$S/got") $out $jr"
+# any other tasks.md content still trips: another task's tick, a changed word, CRLF endings around the right tick, a mode change
+fx25 two "sed -i.bak 's/^- \\[ \\] 2 /- [x] 2 /' $T; rm -f $T.bak"; trip25 two
+fx25 word "sed -i.bak 's/do it/do that/' $T; rm -f $T.bak"; trip25 word
+cat > "$S/crlf.py" <<'PY'
+import sys
+p = sys.argv[1]; t = open(p, "rb").read()
+open(p, "wb").write(t.replace(b"- [ ] 1 ", b"- [x] 1 ").replace(b"\n", b"\r\n"))
+PY
+fx25 crlf "python3 $S/crlf.py $T"; trip25 crlf
+fx25 mode "chmod +x $T"; trip25 mode
+# offline runs do not tick: the branch's diff names no tasks.md
+fx "$S/off" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/off"
+[ "$rc" = 0 ] && ! git -C "$S/off" diff --name-only HEAD orch/f/task-1 | grep -qF tasks.md \
+  || fail "o25: an offline run wanted exit 0 and no tasks.md in its diff (rc=$rc): $out"
+for f in prs issues comments remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$GL"
+fi
