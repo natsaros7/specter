@@ -85,7 +85,8 @@ maintainer adds specter:pick ──► organize (one invocation; STOP, stop labe
 | `spec-review` | marker names the spec PR, PR open | exit 0, `waiting: spec approval` |
 | `tasks` | spec PR merged by a maintainer (or his release of the merged-by-other hold), or the frozen `Spec:` feature | open the draft story PR once the integration branch is ahead of the default branch (task 4), then the task loop (task 3) |
 | `bar-merge` | a task PR from `orch/<f>/task-<n>` is open, not a draft and not labelled `specter:escalated` | exit 4, `bar-merge: #<pr>` (a draft or labelled task PR is a held task instead) |
-| `close` | every task of the feature ticked at the integration tip | fill the story PR, retro input (task 4) |
+| `decision` | `preconditions` at the integration tip name an unticked DECISION task | exit 0, `waiting: decision task <n>`, one comment (`obj=organize key=<issue>-decision`, edited in place): the maintainer ticks it by a commit or PR into `orch/<f>/integration` (v200's rule), or in the spec PR before he merges it |
+| `close` | every task ticked at the integration tip except the story-PR task | fill the story PR, retro input (task 4) |
 | `review` | the story PR's scripted sections are filled | exit 0, `waiting: final review` |
 | `held` | `specter:escalated` on the picked issue, not removed by a maintainer since (the actor test on `unlabeled`) | skip; the next pick is tried |
 | `stopped` | the marker says `stopped` (a spec PR closed unmerged) and no maintainer pick is newer | skip; a newer pick restarts at `spec` |
@@ -196,7 +197,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 - **The prompt.** `spec.md` opens with the goal and the seat's authority (write one new feature folder; never write
   elsewhere), carries the planner card (`{role}`), `goal.md` and `new-feature.md` at the base, the issue's title and body
   masked and fenced as unverified, a `REPORT: {report}` line and the output contract: one new folder, three files,
-  `Status: In progress`, open choices written as unticked DECISION tasks, and a `## Final PR section 1` in the report
+  `Status: In progress`, open choices written as unticked DECISION tasks, a last task that is only the story PR (its
+  line names the story PR and its `after:` names every other task), and a `## Final PR section 1` in the report
   with the five parts `goal.md` step 1 asks for (working backwards: the definition of done). It is agent-facing text, so the maintainer
   runs `/writing-for-agents` on it once, with task 5's cards (a planned touch).
 - **`accept`** ([REQ-V210-04]), run after **every** dispatch (the write and the lint fix): `Workspace.verify` with every
@@ -283,7 +285,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   the fake runners and the fake gh, and `drive` called with stub commands from a Python heredoc in the section (exit 4
   then 0; a merge exit 1 labels and comments; a merge exit 3 then audits; a `--clone` off the default tip, a dirty
   clone and a PR of another feature each refuse before any merge), and a held task 2 whose labelled draft PR is open
-  while task 3 (`after: 1`) runs. o13 passes unedited. Red on the base.
+  while task 3 (`after: 1`) runs, and an unticked DECISION task that ends with `waiting: decision task <n>`, one comment
+  and no child. o13 passes unedited. Red on the base.
 
 **Trade-offs (task 3):**
 
@@ -308,11 +311,15 @@ story in the live run (target: `line.py` only).
   a `Spec:` story), `gh pr create --draft`; otherwise do nothing with the `final-pr.md` template, section 1 copied from the spec PR body's
   markers (already masked; a `Spec:` story with no spec PR gets the spec's User story, masked) and the two fill marker
   lines kept, and marker `obj=story-pr key=<f> issue=<n>`. The marker gains the story PR.
-- **`close`:** every task of the feature ticked at the integration tip → `Platform` edits the story PR body (`gh pr edit
+- **`close`:** every task ticked at the integration tip except the story-PR task → `Platform` edits the story PR body (`gh pr edit
   --body-file`, through `pr_text`): section 3 lists the merged task PRs in task order, section 4 links the release and
   hold records on the picked issue, section 6 lists the `shortcut:` lines the integration branch adds over `main`
   (`git diff` of the fetched refs), and a cost and wall-time line. Sections 2 and 5, the gates, the review and `pr
   ready` stay with the session's final review (`final-pr.md` steps 5 and 6).
+- **The story-PR task.** The highest-numbered task whose line contains `story PR` and whose `after:` names every other
+  task (v180 task 6 and this spec's task 7 have that shape). It cannot be ticked before the final merge, so `close`
+  skips it; with no such task every task must be ticked. The ticks of tasks merged in the story come with their task
+  PRs (v200); a DECISION task is ticked by the maintainer (stage `decision`).
 - **`retro_input`:** one comment (`obj=organize key=<issue>-retro`, edited in place) built from the journals and the
   platform, no agent: a table with a row per task (runs, exit codes, fix rounds, cost, escalations by rung, releases),
   then the lead time from the pick event to the story PR, the maintainer's touches (the pick, the spec merge, each
@@ -320,7 +327,8 @@ story in the live run (target: `line.py` only).
   takes into `retro.md`; it decides nothing.
 - **Test first, G6 o33 (controller edits by hand (a managed rule)):** a merged spec PR opens one draft story PR with its
   section 1, a rerun opens none; a `Spec:` story opens none while its integration branch is missing or at the default
-  tip (the fake gh refuses a create whose head and base are one commit), and opens one after its first task merge; a seeded finished story fills sections 3, 4 and 6 and the cost line; the retro comment
+  tip (the fake gh refuses a create whose head and base are one commit), and opens one after its first task merge; a seeded story whose only unticked task is its story-PR task fills sections 3, 4 and 6 and the cost line, and one
+  with another unticked task stays in the loop; the retro comment
   has its rows and totals; `gh.log` holds no merge, no `pr ready` and no push to `main`. Red on the base.
 
 **Fit:** v200 leaves the final PR code to the Organizer (#368); the retro numbers the organizer card owns · verdict: must

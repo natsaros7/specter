@@ -38,14 +38,15 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   on it with the caller's login, only from a `--clone` at the default branch's tip with a clean tree, and loops; a
   refusal (or an audit still failing after its exit 3) labels and comments the task PR and stops; `line.py` joins
   `GUARD_EXTRA`; a released run reruns once,
-  a held task is skipped while the line goes on, then one holds comment; exit 2 holds the story; STOP, the stop label
+  a held task is skipped while the line goes on, then one holds comment; exit 2 holds the story; an unticked DECISION task waits for the maintainer's tick; STOP, the stop label
   and the story budget (`organize.story_usd`, default 15) before each step; o13 unedited; test first in G6 o32
   (controller edits by hand (a managed rule)). Needs v180 and v200 on `main`.
   **Trust layer**: built on deep; deep adversarial review; the session merges into the story branch · after: 1, 2
   — [REQ-V210-07] [REQ-V210-08] [REQ-V210-09] [REQ-V210-11] [REQ-V210-14]
 - [ ] 4 Story PR and retro input: a merged spec (or a `Spec:` story's first task merge) opens one draft story PR (integration to `main`) with section 1 from
   the spec PR; all tasks ticked at the tip fills its scripted sections (3, 4, 6, cost) and posts the retro numbers;
-  opened only once the integration branch is ahead of `main`; never marks it ready, merges or pushes to `main`; test first in G6 o33 (controller edits by hand (a managed
+  opened only once the integration branch is ahead of `main`; filled when every task but the story-PR task is ticked;
+  never marks it ready, merges or pushes to `main`; test first in G6 o33 (controller edits by hand (a managed
   rule)). Orchestrator (guarded, no trust behaviour); standard build, deep review; the session merges into the story
   branch · after: 3 — [REQ-V210-10] [REQ-V210-14]
 - [ ] 5 Say what the code does: the orchestrator README, the organize, goal and final-pr playbooks, the organizer and
