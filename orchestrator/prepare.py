@@ -58,7 +58,7 @@ def precheck(sandbox, feature, n, plat):
         except PlatformError as e:
             return bad(str(e))
         if wait:
-            return bad(f"ticked prerequisite {', '.join(f'task {m}' for m in wait)}: its PR is not merged; merge it, then rerun (#157)")
+            return bad(f"ticked prerequisite {', '.join(f'task {m} (open PR #{p})' for m, p in wait)}: merge it at the bar, then rerun (#157)")
     return None
 
 

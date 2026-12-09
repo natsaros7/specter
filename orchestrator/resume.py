@@ -197,16 +197,19 @@ class Resume:
 
 
 def unmerged(plat, feature, n, tasks_md):
-    """The ticked prerequisites of task n whose orch/ PR exists and is not merged: a tick counts only once its PR is merged (#157). One with no
-    orch/ PR at all counts: a DECISION task never gets one, and a tick on main can only come from a maintainer (O9)."""
+    """[(m, open PR number)] for the ticked prerequisites of task n with an open orch/ PR and no merged one: that change may still land
+    later, so the tick does not count yet (#157). A tick with no open PR counts (#407): on an integration branch a tick reaches the
+    base only with its task PR's merge or through another reviewed merge (a port, whose mirror PR is closed unmerged); with no orch/
+    PR at all it is a DECISION task's or a maintainer's (O9)."""
     items = sr.task_items(tasks_md)
     after = sr.AFTER.search(next((i for m, _, i in items if m == n), ""))
     pre = {int(i) for i in re.findall(r"\d+", after.group(1))} if after else {m for m, _, _ in items if m < n}
     bad = []
     for m in sorted(m for m, ticked, _ in items if ticked and m in pre):
-        states = {r["state"] for r in plat.prs("state", "--head", f"orch/{feature}/task-{m}")}
-        if states and "MERGED" not in states:
-            bad.append(m)
+        rows = plat.prs("state,number", "--head", f"orch/{feature}/task-{m}")
+        live = [r["number"] for r in rows if r["state"] == "OPEN"]
+        if live and not any(r["state"] == "MERGED" for r in rows):  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=j
+            bad.append((m, live[0]))
     return bad
 
 
