@@ -32,7 +32,7 @@ roster, the escalate playbook and the org chart (task 4).
 - [x] 3 The factory board leaves a released run out of "Waiting on you"; test first in G6's board section (controller edits
   by hand (a managed rule)). Orchestrator (guarded, no trust behaviour); standard build, deep review; the session merges
   into the story branch · after: 2 — [REQ-V180-10] [REQ-V180-13]
-- [ ] 4 Say what the code does: the orchestrator README, the escalate playbook, the three manager cards, the roster's
+- [x] 4 Say what the code does: the orchestrator README, the escalate playbook, the three manager cards, the roster's
   "Seat today" column and the org chart; the maintainer runs `/writing-for-agents` on the cards and task 1's prompt; G4.
   Kit and docs; standard review; the session merges into the story branch · after: 2 — [REQ-V180-11] [REQ-V180-13]
 - [x] 5 Live proof on the dogfood mirror: one manager-rung halt released by the real seat with no maintainer event
