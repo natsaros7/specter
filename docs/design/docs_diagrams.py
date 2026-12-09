@@ -495,6 +495,7 @@ STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many
 
 def roadmap():
     W, H = 1260, 560
+    version = (ROOT / "VERSION").read_text().strip()
     b = head("Specter on the ladder, 2026-12-04", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; blue marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
@@ -503,6 +504,8 @@ def roadmap():
         b += tx(x + 14, y + 36, n, "serif", 26, col) + tx(x + 42, y + 34, esc(name), "hand", 13, "ink")
         for j, l in enumerate(lines):
             b += tx(x + 14, y + 62 + 18 * j, esc(l), "sans", 12.5, "muted")
+        if col == "now":
+            b += tx(x + 236, y - 8, esc(f"today ({version})"), "mono", 12, "now", "end")
     b += tx(32, 300, "What has landed, in order", "hand", 20, "ink")
     xs, y = [72 + 122 * i for i in range(len(MILES))], 372
     for i, (name, tag, st) in enumerate(MILES):
@@ -652,6 +655,8 @@ FILES = {"docs/img/factory-line.svg": factory_line, "docs/img/org-chart.svg": or
          "docs/img/learning-loop.svg": learning_loop,
          "docs/overview/factory-cast.svg": factory_cast, "docs/overview/factory-flow.svg": factory_flow,
          "docs/overview/roadmap.svg": roadmap,
+         "docs/overview/deck/public/diagrams/roadmap.svg": roadmap,
+         "docs/overview/deck/public/diagrams/org-chart.svg": org_chart,
          "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social}
 

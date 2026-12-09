@@ -191,6 +191,7 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
   and the `task.py` size pin is gone.
 
 ### Fixed
+- `install.put_block` and `install.drop_block` round-trip a file that ends in a lone CR (no `\n`) byte for byte, so install and uninstall keep it (#206).
 - `gates.py` quoted a passing gate whose every line the scanner flags as that flagged line; it now says `exit 0`, as v100 section 29b specifies (v160 task 8, #395)
 - `ready.py` reported a real file with a non-ASCII name in a `### Verification` line as "symlink or not a file" or "missing at the head", because git quoted the path; both listings now use `-z` (#200).
 - `gates.py` and `guards.py` set `sys.dont_write_bytecode` before loading a sibling script, so running them never leaves a `__pycache__` in the kit folder (a trust path: the orchestrator escalated on a `scan_text` `.pyc`, #240). Selftest section 11 runs both with `PYTHONDONTWRITEBYTECODE` unset and asserts no bytecode appears.

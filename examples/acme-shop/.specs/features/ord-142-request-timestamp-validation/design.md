@@ -21,6 +21,18 @@ Correct the `SecurityHeader.TIMESTAMP` javadoc and flag, and update `SecurityHea
 
 [REQ-TSV-01] is task 1, and nothing starts before it. Existing filter tests change only by having the test clock injected.
 
+## Trade-offs
+
+**Considered:**
+
+| Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
+|---|---|---|---|---|
+| Option A: validate (`timestamp` within `now ± W`) | Rejects requests outside the window; limits replay to the window; `W` and enforcement are config | Filter check, config, tests; replay inside the window stays possible (no nonce) | Ship with `enforce=false`; watch the security events for one release; rollback `enforce=false`, or revert | decided at task 1 |
+| Option B: amend contract (`timestamp` informational) | No filter change; `SecurityHeader.TIMESTAMP` stops claiming replay prevention | Javadoc and flag corrected; ICD updated by its owner | ICD Annex B: attribute made informational (owner: client product owner) | decided at task 1 |
+| Do nothing | No code or contract change | The contract promises a replay control that the code doesn't have; a captured request can be replayed unchanged | No rollout step (the Rollout section covers A only) | The contract promises a replay control that the code doesn't have |
+
+**Reversibility:** Option A's rollback is `enforce=false`, or revert (Rollout / rollback).
+
 ## Tests
 
 Fixed clock: inside, ±(W−1 ms), ±(W+1 ms), unset, both modes, internal call, type without getter.

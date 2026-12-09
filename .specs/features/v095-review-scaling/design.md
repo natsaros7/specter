@@ -22,6 +22,19 @@ imports execute code are logic, so a label never hides logic. The sort runs from
 `shortcut: per-file, not per-hunk; a file with one logic hunk is all logic. Per-hunk when mechanical files with a stray
 logic line start hiding real changes in the eval reports.`
 
+## Trade-offs
+
+**Considered:**
+
+| Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
+|---|---|---|---|---|
+| **Per-file classes (chosen)** | Shrinks and sorts what reaches the maintainer | A file with one logic hunk is all logic | Revert the PR to undo | — |
+| "The maintainer reviews harder" | not recorded | not recorded | not recorded | Doesn't scale |
+| "AI review replaces human review for all tiers" | not recorded | not recorded | not recorded | Breaks G-d |
+| Per-hunk classes (the upgrade) | not recorded | not recorded | not recorded | Later: stray logic lines start hiding real eval-report changes |
+
+**Reversibility:** "Revert the PR to undo; nothing is enforced by `ready.py`."
+
 ## Tests
 
 - Section 28: hot-spot line ranges printed (`+added -removed` counts); rename with edits is logic; import-only change to a security class is a hot spot; deleted source file
