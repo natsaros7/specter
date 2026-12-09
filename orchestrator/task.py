@@ -14,7 +14,7 @@ from gaterun import Gates
 from halt import Halt
 from passlist import PassList
 from platform_gh import Stop
-from prepare import Prepare, precheck
+from prepare import Prepare, integration, precheck
 from publish import Publish
 from record import Record, _keep, _stopped
 from resume import Reconcile, resume
@@ -41,6 +41,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.claimed = False  # the plan comment is written, so an escalation may be posted
         self.started = False  # task_start is journaled: from here on the reconciler sees this run
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
+        self.integration = integration(feature)  # every PR's base (v200)
         self.work = STATE / "work" / journal.path.stem
         self.base_wt, self.task_wt, self.reports = self.work / "base", self.work / "task", self.work / "reports"  # reports: the orchestrator's own files, never mounted
         self.outbox, self.inputs = self.work / "outbox", self.work / "inputs"  # outbox/<dispatch>: the agent's one writable report dir; inputs: read-only for the reviewer

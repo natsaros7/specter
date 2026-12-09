@@ -62,20 +62,32 @@ class Publish:
                 r = _git(self.sandbox, "branch", "-f", self.branch, self.head)
             if r.returncode:
                 raise Halt(1, f"git branch {self.branch} failed: {r.stderr.strip()}", kind="infra")
+            self.create_integration()
             self.plat.push(self.sandbox, self.branch)
         except PlatformError as e:
             raise Halt(1, str(e), kind="infra")
         self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head, draft=bool(self.stop), reason=self.stop and self.stop.reason)
         self.open_pr()
 
+    def create_integration(self):
+        """The story's integration branch at this run's base (precheck found the sandbox at main's tip), when the remote has none."""
+        if self.plat.remote_sha(f"refs/heads/{self.integration}") is not None:  # guard: ORCH_SELFTEST_ONLY=o24
+            return
+        # shortcut: integration branches are as open as orch/**; add a ruleset that allows updates only through a merged PR before the
+        # first repo beyond the dogfood mirror, or when a direct push to one is found
+        r = _git(self.sandbox, "branch", "-f", self.integration, self.base)  # -f: one an earlier run left local; the remote has none
+        if r.returncode:
+            raise Halt(1, f"git branch {self.integration} failed: {r.stderr.strip()}", kind="infra")
+        self.plat.push(self.sandbox, self.integration)
+        self.journal.write("integration_created", branch=self.integration, repo=self.plat.repo, head=self.base)
+
     def open_pr(self):
         """The PR from the kept pr.md plus the marker (a draft when self.stop is set); a rerun after a failed create calls this too."""
         body = self.body((f"**Not ready:** {self.stop.reason}\n\n" if self.stop else "") + (self.runs / "pr.md").read_text())
         file = self.runs / "pr-body.md"
         file.write_text(body + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n")
-        # shortcut: the PR base and the remote tip checked at start are both `main`; upgrade when a sandbox's default branch differs
         title = self.runs / "pr-title.txt"  # assemble's, kept beside pr.md so a rerun after a failed create reads the same one
-        r = self.plat.gh("pr", "create", "--head", self.branch, "--base", "main", "--title",
+        r = self.plat.gh("pr", "create", "--head", self.branch, "--base", self.integration, "--title",
                          title.read_text().strip() if title.exists() else f"orch: {self.feature} task {self.n}", "--body-file", str(file),
                          *(["--draft"] if self.stop else []))
         if r.returncode:
