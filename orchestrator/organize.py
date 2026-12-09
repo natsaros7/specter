@@ -86,7 +86,7 @@ class Organizer:
         c = self.plat.find_comment(n, "story", f"key={n}")
         m = dict(FIELD.findall(c["body"])) if c else {}
         bad = m.get("feature") and not sr.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
-        if bad or "spec_pr" in m and "feature" not in m:
+        if bad or ("spec_pr" in m or "story_pr" in m) and "feature" not in m:
             raise Held(n, "the story marker is not as the bot wrote it", MAINTAINER, f"restore the marker comment or close the issue, {RELEASE}")
         return c, m
 
