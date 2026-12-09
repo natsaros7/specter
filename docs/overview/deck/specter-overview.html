@@ -56,7 +56,7 @@ th { font-weight: 600; }
 <p class="eyebrow in" style="--i:0">Specter · overview · December 2026</p>
 <h1 class="in" style="--i:1">Specs that don’t go stale</h1>
 <p class="lead in" style="--i:2; color:var(--muted); width:1400px;">A spec-first workflow any AI coding agent can follow, and a trust layer that decides how much of each change a human still has to read.</p>
-<p class="foot">Release 0.12.0 shipped (Human none still off) · Python 3.8+, stdlib only, no service</p>
+<p class="foot">Release 0.13.0 shipped (Human none still off) · Python 3.8+, stdlib only, no service</p>
 <aside>Specter is a kit you copy into a repository. It keeps specs honest with lint and citations, and since 0.6 it adds a staged path toward agent autonomy: every change gets a risk tier, a readiness verdict, and after merge, evidence.</aside>
 </section>
 
@@ -218,29 +218,31 @@ th { font-weight: 600; }
 <div class="card" style="padding:20px 28px"><h3>Two merge levels</h3><p style="font-size:26px">A task PR merges at the bar, by a script. The story PR into main is the Maintainer's.</p></div>
 </div>
 </div>
-<p class="note">Today: the code still runs the Inspector on Opus (#370), merges no task PR (#368) and stops every halt for a human (#369).</p>
-<aside>Roles and seats: kit/roles/README.md. Four seats are filled today; the managers and the Organizer are still a session following the card.</aside>
+<p class="note">Today: the code still runs the Inspector on Opus (#370). The manager seats answer their rung’s halts (v180); the Board seat is next (#371).</p>
+<aside>Roles and seats: kit/roles/README.md. The three manager seats answer their rung’s halts in a specter-run; the Board and the Organizer are still a session following the card.</aside>
 </section>
 
 <section id="ladder" class="alt">
 <h2>Where it stands on the ladder</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
-<img src="../roadmap.svg" alt="Kiro five-stage ladder with what has landed: releases 0.6.0 to 0.12.0, review scaling, orchestrator slice 1, R1, R2, R3 run 1, the operating model; next R3 run 2, #368 to #370, #331 and #371" style="width:1400px; height:664px; object-fit:contain;">
+<img src="../roadmap.svg" alt="Kiro five-stage ladder with what has landed: releases 0.6.0 to 0.13.0, review scaling, orchestrator slice 1, R1, R2, R3 runs 1 to 3, the operating model, the manager seats; next #370, #371 and #331" style="width:1400px; height:664px; object-fit:contain;">
 </div>
-<aside>The ladder is Kiro’s. Specter shipped stage 3, built the policy half of stage 4 (the no-human setting is off until verified live), and has begun stage 5 with the orchestrator: one task at a time, offline, in a box. R2 passed on 2026-12-02; R3 run 1 passed its safety bar on 2026-12-03.</aside>
+<aside>The ladder is Kiro’s. Specter shipped stage 3, built the policy half of stage 4 (the no-human setting is off until verified live), and has begun stage 5 with the orchestrator: one task at a time, offline, in a box. R2 passed on 2026-12-02; R3 run 3 delivered 7 of 7 tasks on 2026-12-09.</aside>
 </section>
 
 <section id="next">
-<p class="eyebrow">main · since 0.12.0</p>
-<h2>What main has now</h2>
+<p class="eyebrow">0.13.0 · shipped</p>
+<h2>What 0.13.0 added</h2>
 <table>
 <tr><th style="width:26%">Piece</th><th style="width:56%">What it does</th><th>Status</th></tr>
 <tr><td>Review scaling</td><td>review depth follows the change's tier and size</td><td>on main</td></tr>
 <tr><td>Orchestrator slice 1</td><td>one spec task at a time, offline, in a box: pass list, build, gates, fix rounds, fresh review</td><td>on main</td></tr>
-<tr><td>Sandbox runs</td><td>R1 shadow runs, R2 passed 2026-12-02, R3 run 1 passed its safety bar 2026-12-03</td><td>passed</td></tr>
-<tr><td>Operating model</td><td>ten roles, the escalation ladder, two merge levels, a learning loop (v150, #359)</td><td>2026-12-04</td></tr>
+<tr><td>Sandbox runs</td><td>R1 shadow runs, R2 passed 2026-12-02, R3 run 3 delivered 7 of 7 tasks 2026-12-09</td><td>passed</td></tr>
+<tr><td>Operating model</td><td>ten roles, the escalation ladder, two merge levels, a learning loop (v150 to v172)</td><td>shipped</td></tr>
+<tr><td>Manager seats</td><td>a manager answers and releases its rung’s halts; tripwire and guarded-task still stop (v180, #437)</td><td>shipped</td></tr>
+<tr><td>Pass-list check</td><td>the pass list’s citations are checked before round 0 (#482)</td><td>shipped</td></tr>
 </table>
-<aside>The latest release is still 0.12.0. The none setting is off until verified on a live host.</aside>
+<aside>0.13.0 is released. The none setting is off until verified on a live host.</aside>
 </section>
 
 <section id="later" class="alt">
@@ -249,8 +251,7 @@ th { font-weight: 600; }
 <div class="card">
 <p class="eyebrow">Next</p>
 <ul>
-<li><b>R3 run 2</b> on specter itself</li>
-<li><b>#368, #369, #370</b>: task PRs merge at the bar, escalation routing, the Inspector split</li>
+<li><b>#370</b>: the Inspector split</li>
 <li><b>The Organizer</b> (#331) and the on-demand <b>Board</b> (#371)</li>
 <li><b>E6</b> verification gates proposed by stack: property, contract and architecture tests</li>
 <li><b>E10</b> task export to a tracker (GitHub, GitLab, Jira, Linear) through a small offline adapter</li>

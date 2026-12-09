@@ -5,7 +5,35 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
+## [0.13.0] - 2026-12-09
+
+The operating model in the kit (v150 to v172): ten role cards, seven playbooks, a merge bar a script applies, and faster
+board tooling. The manager seats (v180) now answer and release a halt their rung owns, instead of every halt waiting for
+a person. The orchestrator checks the pass list's citations before round 0, and R3 run 3 delivered 7 of 7 tasks on
+specter itself. The orchestrator is not installed into projects; see `kit/docs/upgrading.md` for what an upgrade changes.
+
+### Added, manager seats and release by rung (v180, #369, #437)
+- A halt whose rung is the build, inspection or operations manager dispatches that manager's seat once. The seat's report
+  needs one `## Call` (`release`, `board` or `maintainer`) and a `## Decision record`; anything else fails closed to the
+  Maintainer. The record is quoted (masked, capped, fenced, marked unverified) and only the parsed tokens decide the next step.
+- A `release` posts the escalation and the record as one comment on the plan issue, with no `specter:escalated` label, and
+  the run goes on. A task is released this way once since its last reset; its next manager-rung halt goes to the Board rung.
+- `tripwire` and `guarded-task` still hard-stop for the Maintainer, with no seat dispatched.
+- The journal's `escalated` line carries `kind` and `rung`; the factory board leaves a released run out of "Waiting on you".
+- A runner that exits 0 without writing a report file now has its final result taken as the report (journaled
+  `report_from_result`, #458, #460). The gate output cap applies only in the container (#455). Live evidence:
+  `docs/evals/2026-12-09-v180-routing-live.md` (#459).
+
+### Fixed, orchestrator (#477, #482)
+- The pass list's citations are checked before round 0. A list with a citation that fails and that no build cures goes
+  back to the Inspector once with the FAIL lines quoted, instead of failing the run later.
+
+### Added, R3 run 3 (v190, #329, #486)
+- `docs/evals/2026-12-09-specter-r3-run3.md`: seven single tasks on specter with the v180 seats, 7 of 7 delivered for 7.36 USD
+  of the 20 USD cap. Two first attempts hit factory defects (#458, #477); both were fixed and the reruns passed.
+
+### Changed, retro
+- Retro rule 22, durable handover, in `docs/retro/ledger.md` (#446).
 
 ### Changed, merge bar hardening (v171, #424, #436)
 - `ready.visible`, and so provenance, reads a PR body by the document-order walk `pr_body.py` uses (now `ready.walk`,
