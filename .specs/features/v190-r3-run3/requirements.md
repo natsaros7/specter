@@ -1,6 +1,6 @@
 # v190 R3 run 3 workload — Requirements
 
-Status: In progress (draft: nothing runs until the maintainer approves the workload, task 1)
+Status: Done 2026-12-09 (run 3 complete, 7 of 7 delivered; report `docs/evals/2026-12-09-specter-r3-run3.md`)
 Tracker: #329 (R3); the tasks' own issues are #221, #206, #195, #393, #387 and #95. Branch `spec/r3-run3`. Size S: seven
 single-PR tasks, run by specter-run on the `specter-dogfood` mirror, one task per invocation, after v180 (#369) lands.
 
