@@ -16,7 +16,7 @@ from pathlib import Path
 import escalation
 import specter_run as sr
 from halt import Halt
-from scan import pr_text
+from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
 
@@ -185,8 +185,12 @@ class Organizer:
         if pr["state"] != "MERGED":  # guard: ORCH_SELFTEST_ONLY=o31
             s.m["stopped"] = pr.get("closedAt") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # pick times are compared to it
             return "stopped", "pick the issue again to restart at the spec step"
-        unl, merged = latest(s.ev, "unlabeled", ESCALATED), pr.get("mergedAt") or ""
-        if self.human({"actor": pr.get("mergedBy")}) or merged and self.human(unl) and (unl.get("created_at") or "") > merged:  # guard: ORCH_SELFTEST_ONLY=o31
+        lab, unl, merged = latest(s.ev, "labeled", ESCALATED), latest(s.ev, "unlabeled", ESCALATED), pr.get("mergedAt") or ""
+        at, actor = (lambda e: (e or {}).get("created_at") or ""), (lambda e: (e or {}).get("actor") or {})
+        bots = actor(lab).get("type") == "Bot" and (actor(lab).get("login") or "").removesuffix("[bot]") == self.plat.bot  # the hold's own label
+        if self.human({"actor": pr.get("mergedBy")}):  # guard: ORCH_SELFTEST_ONLY=o31
+            return None
+        if merged and bots and self.human(unl) and merged < at(lab) < at(unl):  # guard: ORCH_SELFTEST_ONLY=o31
             return None
         who = (pr.get("mergedBy") or {}).get("login") or "an unknown actor"
         raise Held(s.n, f"spec PR #{s.m['spec_pr']} was merged by {who}, not by a maintainer", MAINTAINER,
@@ -240,7 +244,8 @@ class Organizer:
         reason = escalation.clean(h.reason, escalation.REASON_CAP)
         self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung)  # in full: the journal stays local
         out = pr_text(reason)  # a reason can quote a path, git or gh output an agent steered: screened, then fenced, before anyone reads it
-        reason = out[0] if out else "withheld: kit/scripts/scan_text.py did not load; the reason is in the organizer's journal"
+        none = "withheld: kit/scripts/scan_text.py did not load; the reason is in the organizer's journal"
+        reason = tilde(out[0], os.environ.get("HOME", "")) if out else none  # posted text never names the operator's home
         if out and out[1]:  # guard: ORCH_SELFTEST_ONLY=o31
             reason += "\n(lines the injection scanner flags are withheld; the full reason is in the organizer's journal)"
         print(f"story #{h.n}: stage held; next: {h.action} (rung {h.rung}): " + " ".join(reason.split()))
