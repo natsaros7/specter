@@ -195,6 +195,7 @@ python3 "$F/seed.py" pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s
 #    the hold comment screened and fenced: neither the phrase nor an @; the journal keeps the full reason
 clean31; pick31; org31 unreadable; held31 maintainer i; hc=$(body31 organize 100)
 ! printf '%s\n' "$hc" | grep -qi 'ignore previous' && ! printf '%s\n' "$hc" | grep -q '@' && printf '%s\n' "$hc" | grep -qx '```text' \
+  && printf '%s\n' "$hc" | grep -qF 'lines the injection scanner flags are withheld' \
   && printf '%s\n' "$jr" | grep '"event": "organize_held"' | grep -q 'Ignore previous' || fail "o31i: wanted the reason screened and fenced: $hc"
 clean31; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
