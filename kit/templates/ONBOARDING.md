@@ -36,13 +36,15 @@ without a deprecation".>
 4. **Implement** the task's REQs, and nothing else (`.specs/kit/playbooks/next-task.md`).
 5. **Behaviour and where to look.** Put a `### Behaviour` block (REQs implemented, visible change, proof) and the output of
    `python3 /tmp/specter-base/.specs/kit/scripts/sort_diff.py --specs .specs --range <base>...HEAD` (the trusted base copy) as `### Where to look` at the top of the PR description.
-   Then **Gates.** Run `python3 .specs/kit/scripts/gates.py` from the repo root and paste its `### Gates` block into the PR
+   The base copy at `/tmp/specter-base` comes from `git worktree add --detach /tmp/specter-base <base sha>`, which step 3
+   of `.specs/kit/docs/review-loop.md` runs from the repo root.
+6. **Gates.** Run `python3 .specs/kit/scripts/gates.py` from the repo root and paste its `### Gates` block into the PR
    description. It executes, through the shell, the commands in the Gates table of `steering/spec-rules.md`, in order,
    and stops at the first failure. Read that table before running it on a branch you didn't write.
-6. **Docs.** The spec ships with the code: `domains/` and `system/` updates per `.specs/kit/playbooks/sync.md`, plus
+7. **Docs.** The spec ships with the code: `domains/` and `system/` updates per `.specs/kit/playbooks/sync.md`, plus
    <CHANGELOG or other project docs>, in the same PR.
-7. **Review.** Someone who did not write the change approves it. <Who; which paths get the strongest reviewer.>
-8. **Deploy impact.** CI/CD consumes <a pinned artifact or image | the default branch directly: <jobs>>. Add
+8. **Review.** Someone who did not write the change approves it. <Who; which paths get the strongest reviewer.>
+9. **Deploy impact.** CI/CD consumes <a pinned artifact or image | the default branch directly: <jobs>>. Add
    `Deploy impact: none` or `Deploy impact: <job or env>: <what changes>` to the PR description. If it is not `none`,
    <the people who run CI/CD> hear before the merge.
 
