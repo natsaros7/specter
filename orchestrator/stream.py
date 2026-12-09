@@ -54,6 +54,14 @@ def _stream(path):
         return [], None, False
 
 
+def read_result(report):
+    """The final `result` text of the runner's stdout next to the report: only the final non-empty line counts, as for usage
+    (a line forged earlier never does). "" when there is none. Never raises."""
+    _, last, _ = _stream(f"{report}.stdout")
+    ok = last is not None and last.get("type", "result") == "result" and isinstance(last.get("result"), str)
+    return last["result"] if ok else ""
+
+
 def _text(content):
     """A tool_result's content, a string or a list of text blocks, as one string."""
     if isinstance(content, list):
