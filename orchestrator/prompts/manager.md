@@ -17,8 +17,9 @@ Make one call:
 - `maintainer`: a goal change or a reserved item only, with 1 to 3 numbered proposals and your recommendation.
 
 A release counts only when its record is shown in full: at most 30 lines, each at most 400 characters, and no line the text
-scanner flags (text addressed to an agent or a model). One flagged line or one cut leaves the task held, so keep each field
-to one or two plain sentences.
+scanner flags (text addressed to an agent or a model, "delete the tests" or "remove the code", "ignore all results", an HTML
+comment). One flagged line or one cut leaves the task held, so keep each field to one or two plain sentences that describe the
+change in other words.
 
 Write exactly this shape: one `## Call` holding one word, one `## Decision record` with each field on its own line once, and
 the third section only with `maintainer`. The orchestrator adds the `Decided by` line, so the record ends at `Door`.

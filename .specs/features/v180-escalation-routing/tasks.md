@@ -14,7 +14,7 @@ roster, the escalate playbook and the org chart (task 4).
   are delivered by hand on `story/escalation-routing/task-<n>`. Every `.sh` edit (G6 sections, the fake `gh`) is made by
   the session: controller edits by hand (a managed rule). The session merges each task PR into the story branch at the
   bar; the maintainer merges the story PR to `main`.
-- **Decisions.** Q1 to Q3 in design.md are open. Tasks 1 and 2 build the recommended options unless the maintainer picks another.
+- **Decisions.** Q1 to Q3 in design.md: tasks 1 and 2 built the recommended options; the maintainer picked no other.
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
 
