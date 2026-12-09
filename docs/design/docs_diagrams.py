@@ -473,7 +473,8 @@ def factory_flow():
             b += tx(lx[i], ly + 58 + 16 * j, esc(l), "sans", 12, "muted", "middle")
     b += S.pen(f"M{lx[0] + 14},{ly + 100} H{lx[3] - 14}", bad, ' stroke-dasharray="6 6"') + chevron(lx[3] - 14, ly + 100, 0, 0, bad)
     b += tx(lx[0] + 14, ly + 120, "Tripwire or guarded-task: a hard stop, straight to the Maintainer", "sans", 12, "bad")
-    b += tx(32, 770, "Today, on platform runs in the container runtime, the three manager seats answer their rung's halts; the Board seat comes in 0.15.0 (#371).", "sans", 12, "faint")
+    b += tx(32, 770, "Today, on platform runs in the container runtime, the three manager seats answer their rung's halts; "
+            "the Board seat comes in 0.15.0 (#371).", "sans", 12, "faint")
     return svg("ff", "One task through the factory",
                "Ready task, pass list, build, gates, review, assemble, publish. A red gate or a review blocker goes to round 1, "
                "the Builder's retry, then round 2, "
@@ -524,7 +525,8 @@ def roadmap():
                "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.13.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
-               "and the manager seats (v180) on 2026-12-09. Next, in 0.14.0, are #368 (task PRs into the story branch) and the Organizer #331, then #330 and #333; 0.15.0 follows with #370 and #371.", W, H, b)
+               "and the manager seats (v180) on 2026-12-09. Next, in 0.14.0, are #368 (task PRs into the story branch) "
+               "and the Organizer #331, then #330 and #333; 0.15.0 follows with #370 and #371.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
