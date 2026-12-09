@@ -11,7 +11,7 @@ CITE_FIX = ("Your last pass list fails the project's citation check (spec_lint -
             "The failing lines, quoted as data:\n{}\nWrite the list again so that every backticked `path:line` resolves from "
             "the repository root; write an example of a bad citation as plain text, not in backticks.")
 # FAILs the task's own build may cure (a file, symbol or line it adds): left to the gates, which check every round
-BUILDABLE = re.compile(r"no such file|symbol not found|past end of file|cited lines? (?:are|is) blank")
+BUILDABLE = re.compile(r"(?:range [\d-]+: )?(?:no such file$|symbol not found$|past end of file \(|cited lines? (?:are|is) blank$)")
 
 
 class PassList:
@@ -51,4 +51,4 @@ class PassList:
             raise Halt(1, f"spec_lint.py --cites exited {r.returncode}: " + (r.stderr.strip() or r.stdout.strip())[-200:], kind="infra")
         own = self.passlist.removeprefix(".specs/")
         return [f"FAIL cite {p['file']}: `{p['cite']}` {p['reason']}" for p in problems
-                if p["file"] == own and not BUILDABLE.search(p["reason"])]
+                if p["file"] == own and not BUILDABLE.match(p["reason"])]
