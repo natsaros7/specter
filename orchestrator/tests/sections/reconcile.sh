@@ -193,19 +193,24 @@ touch "$HOME/gh.failpatch"; task14 "$S/n" keep; rm -f "$HOME/gh.failpatch"
 rerun17 "$S/n"; printf '%s\n' "$jr" | grep -q '"row": 15' && printf '%s\n' "$jr" | grep -q '"event": "task_start"' \
   || fail "o17n: the rerun wanted row 15, a fresh start (rc=$rc): $out $jr"
 fi
-if c17 j; then clean17  # #157: a ticked prerequisite counts only once its PR is merged
+if c17 j; then clean17  # #157, #407: a ticked prerequisite blocks only while an orch/ PR of it is open and none is merged
 fx "$S/j" 'test -f edited.txt';
   printf '# F-1 — Tasks\n\n- [x] 1 first — [REQ-F-01]\n- [ ] 2 second · after: 1 — [REQ-F-01]\n' > "$S/j/.specs/features/f/tasks.md"
 git -C "$S/j" -c user.name=t -c user.email=t@t commit -qam tick; mkremote "$S/j"; cfg6 gen.sh edit.sh "/bin/sh $F/fail.sh"; plat13; tn=2
-for st in OPEN CLOSED; do
-  clean17; sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"'$st'"}'; task14 "$S/j" keep
-  [ "$rc" = 2 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -qF 'task 1' \
-  || fail "o17j: a $st prerequisite PR wanted exit 2 naming task 1 (rc=$rc): $out"
+pr17() { sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"'$1'"}'; }
+# open: exit 2 naming the task and its open PR; an open one beside a closed one too
+for sts in OPEN "CLOSED OPEN"; do
+  clean17; for st in $sts; do pr17 "$st"; done; task14 "$S/j" keep; o=$(jq15 prs '[p["number"] for p in d if p["state"] == "OPEN"][0]')
+  [ "$rc" = 2 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -qF "task 1 (open PR #$o)" \
+  || fail "o17j: prerequisite PRs '$sts' wanted exit 2 naming task 1 and open PR #$o (rc=$rc): $out"
 done
+# #407: closed unmerged (a ported mirror PR) no longer blocks: the tick at the base is the record
+clean17; pr17 CLOSED; task14 "$S/j" keep
+printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a CLOSED prerequisite PR wanted the run to go on (rc=$rc): $out"
 clean17; sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"MERGED"}'; task14 "$S/j" keep
 printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a merged prerequisite wanted the run to go on (rc=$rc): $out"
 # a prerequisite's PR is looked up by its own head, one call each, never as a page of everything
-grep -qF -- 'pr list --state all --json state --head orch/f/task-1' "$GL" && ! grep -qF -- '--limit' "$GL" \
+grep -qF -- 'pr list --state all --json state,number --head orch/f/task-1' "$GL" && ! grep -qF -- '--limit' "$GL" \
   || fail "o17j: wanted one lookup by head per prerequisite: $(grep -- '^--- pr list' "$GL")"
 # a ticked prerequisite with no PR at all is a maintainer's tick (a DECISION task has no orch/ PR): it counts
 fx "$S/j2" 'test -f edited.txt';
