@@ -513,6 +513,121 @@ def node_restore_resets_changed_entries_and_drops_bad_shapes():
     assert r["shape"] == rec and r["shape2"] == rec and r["broken"] == rec and r["nul"] == rec
 
 
+# --- REQ-V230-08: the task graph -------------------------------------------------------------------------------------
+sg = type("Lazy", (), {"__getattr__": lambda self, name: getattr(__import__("spec_graph"), name)})()  # imported when first used
+
+
+def tasks_md(spec):
+    """spec: {n: (ticked, after text or None)} -> tasks.md text"""
+    return "".join("- [%s] %d Task %d text%s [REQ-T-01]\n" % ("x" if t else " ", n, n, " · after: " + a + " —" if a else "")
+                   for n, (t, a) in spec.items())
+
+
+def model(spec, extra=""):
+    return sg.build(tasks_md(spec) + extra, PAT)
+
+
+def pairs(m):
+    return sorted((e["src"], e["dst"]) for e in m["edges"])
+
+
+V200 = {1: (True, None), 2: (True, "1"), 3: (True, "1"), 4: (False, "2, 3"), 5: (False, "3"), 6: (False, "4, 5"), 7: (False, "5"),
+        8: (False, "6, 7"), 9: (False, "1, 2, 3, 4, 5, 6, 7, 8")}
+CHAIN = {n: (n < 3, None) for n in range(1, 6)}
+LONG = {1: (True, None), 2: (True, "1"), 3: (True, "2"), 4: (False, "3"), 5: (False, "4, 6"), 6: (True, "1")}  # 6 to 5 spans 3 layers
+FAN = {1: (True, None), 2: (True, "1"), 3: (False, "1"), 4: (False, "1"), 5: (False, "1"), 6: (False, "2, 3, 4, 5"), 7: (False, "1, 6")}
+
+
+def crosses(seg, box):
+    (x1, y1), (x2, y2) = seg
+    bx, by, bw, bh = box
+    if y1 == y2:
+        return by < y1 < by + bh and max(x1, x2) > bx and min(x1, x2) < bx + bw
+    if x1 == x2:
+        return bx < x1 < bx + bw and max(y1, y2) > by and min(y1, y2) < by + bh
+    raise AssertionError("diagonal segment %s" % (seg,))
+
+
+@case
+def should_reduce_v200_shape_to_the_expected_edges_and_layers():
+    m = model(V200)
+    assert pairs(m) == [(1, 2), (1, 3), (2, 4), (3, 4), (3, 5), (4, 6), (5, 6), (5, 7), (6, 8), (7, 8), (8, 9)], pairs(m)
+    assert {n["n"]: n["layer"] for n in m["nodes"]} == {1: 0, 2: 1, 3: 1, 4: 2, 5: 2, 6: 3, 7: 3, 8: 4, 9: 5}
+    assert m["notes"] == [] and not any(e["implicit"] for e in m["edges"])
+
+
+@case
+def should_chain_tasks_without_after_with_dashed_implicit_edges():
+    m = model(CHAIN)
+    assert pairs(m) == [(1, 2), (2, 3), (3, 4), (4, 5)] and all(e["implicit"] for e in m["edges"])
+
+
+@case
+def should_state_done_ready_or_waiting_from_the_ticks():
+    st = {n["n"]: n["state"] for n in model(V200)["nodes"]}
+    assert st[1] == st[2] == st[3] == "done" and st[4] == st[5] == "ready" and st[6] == st[9] == "waiting", st
+    assert {n["n"]: n["state"] for n in model(CHAIN)["nodes"]} == {1: "done", 2: "done", 3: "ready", 4: "waiting", 5: "waiting"}
+
+
+@case
+def should_list_and_skip_bad_input_never_raise():
+    m = model({1: (False, None), 2: (False, "9"), 3: (False, "3"), 4: (False, "soon"), 5: (False, "1")},
+              "- [ ] 11.1 sub task\n- [ ] 1 repeated number\n")
+    notes = " | ".join(m["notes"])
+    for want in ("task 2: after: 9 names no task", "task 3: after: 3 names itself", "task 4: unreadable after:",
+                 "11.1", "repeated task number 1"):
+        assert want in notes, (want, m["notes"])
+    st = {n["n"]: n["state"] for n in m["nodes"]}
+    assert st[4] == "waiting" and 11 not in st and [e for e in pairs(m) if 4 in e] == [], (st, pairs(m))
+    assert len(m["nodes"]) == 5
+    cyc = model({1: (False, "2"), 2: (False, "1"), 3: (False, "2")})
+    assert any("cycle" in n for n in cyc["notes"]) and len(cyc["edges"]) == 2, (cyc["notes"], pairs(cyc))
+
+
+@case
+def should_route_every_edge_orthogonally_without_crossing_any_node():
+    for spec in (V200, CHAIN, LONG, FAN):
+        m = model(spec)
+        boxes = [(n["x"], n["y"], n["w"], n["h"]) for n in m["nodes"]]
+        for i, a in enumerate(boxes):
+            for b in boxes[i + 1:]:
+                assert a[0] + a[2] <= b[0] or b[0] + b[2] <= a[0] or a[1] + a[3] <= b[1] or b[1] + b[3] <= a[1], (a, b)
+        node = {n["n"]: n for n in m["nodes"]}
+        for e in m["edges"]:
+            pts = e["points"]
+            s, d = node[e["src"]], node[e["dst"]]
+            assert pts[0] == (s["x"] + s["w"], s["y"] + s["h"] / 2) and pts[-1] == (d["x"], d["y"] + d["h"] / 2), e
+            for seg in zip(pts, pts[1:]):
+                assert not any(crosses(seg, b) for b in boxes), (spec, e["src"], e["dst"], seg)
+    long_edge = next(e for e in model(LONG)["edges"] if (e["src"], e["dst"]) == (6, 5))
+    assert len(long_edge["points"]) > 4, long_edge["points"]  # a bend point in each layer it crosses
+
+
+@case
+def should_lay_out_the_same_way_twice():
+    assert model(V200) == model(V200)
+
+
+@case
+def should_draw_the_graph_legend_notes_and_tips_in_the_page():
+    h = page(tasks=tasks_md(V200) + "- [ ] 11.1 sub\n")
+    assert "<h2>Tasks</h2>" in h and h.count('<g class="nd ') == 9 and h.count('<path class="ed') == 11
+    swatches = re.findall(r'<i class="(nd \w+)"></i>', h)
+    nodes = set(re.findall(r'<g class="(nd \w+)"', h))
+    assert sorted(swatches) == ["nd done", "nd ready", "nd waiting"] and set(swatches) == nodes, (swatches, nodes)
+    assert 'class="ed im"' in page(tasks=tasks_md(CHAIN))
+    assert '<ul class="notes"><li>' in h and "11.1" in h and 'id="tip-4"' in h and 'tabindex="0"' in h
+    assert len(scripts_of(h)) == 2 and "innerHTML" not in h
+    assert "<h2>Tasks</h2>" not in page(tasks="")
+
+
+@case
+def should_escape_hostile_task_text_and_show_the_issue_in_the_tip():
+    h = page(tasks="- [ ] 1 %s — #77 [REQ-T-01]\n" % HOSTILE)
+    assert "<script>alert" not in h and "&lt;script&gt;" in h and "#77" in h and "REQ-T-01" in h
+    assert len(scripts_of(h)) == 2
+
+
 if skipped:
     print("SKIP node missing: %d logic cases" % skipped)
 
