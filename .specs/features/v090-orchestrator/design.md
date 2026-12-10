@@ -588,6 +588,22 @@ counts only when its PR is merged.
 
 ### Slice 3
 
+**Amended 2026-12-10 by `.specs/features/v200-integration-publishing/` (its slice 3 amendment requirement; the
+operating-model design, #343, §7 row 4).** Slice 3 queues on the story's integration branch, not on `main`. Where this
+section and tasks 14 to 21 say otherwise, this block wins:
+
+- **Base and tip.** Every "main tip" below reads "the integration branch's tip" (`orch/<feature>/integration`), and the tip
+  gate gates that tip.
+- **Queue (O15, O20).** At most one ready bot PR per integration branch; every other one stays a draft until it is gated on
+  that tip. The merge bar (`kit/scripts/merge_bar.py`) refuses drafts, so the order holds. The driver runs the bar; the
+  maintainer does not merge per task.
+- **Lock (O19).** One batch per integration branch (`locks/integration-<owner>-<name>-<feature>.lock`). `task --plan`
+  refuses while a bot PR into the same integration branch is open, other than a labelled draft.
+- **Ticks (O3, O13).** Each member's PR ticks its own line (v200 task 2). Task 19's tick PR is dropped, and O13 becomes
+  "the next batch forms when every member is merged or escalated". The formation rule gains one overlap: two tasks whose
+  checkbox lines are adjacent in `tasks.md` (git conflicts on adjacent changed lines).
+- **Task 21** reads "merged at the bar by the driver, one at a time, with `batch` run after each".
+
 Slice 3 runs up to three tasks of one feature at once, on the sandbox platform, and keeps main green between merges.
 It adds one command, `batch <feature> --sandbox <dir> --plan <issue>`, next to `task`, which stays as it is apart from two
 locks, a liveness check, an open-PR guard and a `--batch` flag. Tasks 14 to 21 in [tasks.md](tasks.md) build it, in the
