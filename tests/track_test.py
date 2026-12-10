@@ -673,7 +673,8 @@ def audit_v220_12_import_guard_under_python_I():
     write_kit({"goal": 1})
     rc, out, _ = run(BOARD + SPECS + ["--audit"], issues=[boarded(x) for x in tree() + [node(20, milestone=None)]])
     assert rc == 1 and "#20 structure: no milestone" in lines_of(out), (rc, out)
-    assert not (TRACK.parent / "__pycache__").exists(), "bytecode written into the kit's scripts folder"
+    pyc = sorted(x.name for x in (TRACK.parent / "__pycache__").glob("*"))
+    assert not pyc, "bytecode written into the kit's scripts folder: %s" % pyc
 
 
 def next_up_v220_15_follows_the_goal_order_and_screens_titles():
