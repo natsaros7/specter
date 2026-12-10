@@ -17,7 +17,7 @@ from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, _git, _prune_state
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 # The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
 # could still fake a green gate.
-GUARD_EXTRA = ["orchestrator/*", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
+GUARD_EXTRA = ["orchestrator/*", "tests/live/dogfood/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 REPORT_MAX = 1_000_000

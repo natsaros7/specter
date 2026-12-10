@@ -248,7 +248,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 
 ### Task 3: the task loop (trust layer)
 
-- **Touches:** `orchestrator/organize.py` (`run_tasks`, `child`, `held_after`, `budget`), `tests/live/dogfood/line.py`
+- **Touches:** `orchestrator/organize.py` (`run_tasks`, `child`, `held_after`, `budget`; built as the mixin `orchestrator/task_loop.py`, with
+  `Held` and `story_task`, since organize.py would pass its 400-line budget), `tests/live/dogfood/line.py`
   (new: `drive`, `main`, `check_clone`), `orchestrator/workspace.py` (`GUARD_EXTRA` gains `tests/live/dogfood/line.py`),
   `orchestrator/fakes/gh` (only if PR `isDraft` or labels are missing from its lists: controller edits by hand (a
   managed rule)), `orchestrator/specter_run.py` (`load_config`: `"organize"` in the known top-level keys, one word), `orchestrator/config.example.json` and

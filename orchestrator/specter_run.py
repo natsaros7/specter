@@ -69,7 +69,7 @@ def load_config(path):
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight",
-                     "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow"))  # queue: read by board_queue.py
+                     "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))  # queue: board_queue.py; organize: organize.py
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
         for old, new in ALIASES.items():
