@@ -1,0 +1,159 @@
+"""The spec station (v210 task 2): one planner dispatch writes exactly one new feature folder from the picked card. Containment is
+scripted and runs after every dispatch (the lint fix included); spec_lint runs last, with one fix dispatch; then the spec PR goes
+into orch/<f>/integration. The worktrees are detached at the default branch's tip in the platform's own clone (Platform.owned), so
+no sandbox checkout is read or moved. organize.py calls it at the stage `spec`."""
+import sys
+sys.dont_write_bytecode = True
+import os
+import re
+import stat
+from pathlib import Path
+
+import egress
+import escalation
+from dispatch import Dispatch
+from halt import Halt
+from platform_gh import PlatformError
+from prepare import run_setup
+from publish import Publish
+from record import Record, pr_text
+from specter_run import FEATURE, STATE, _git
+from task import TaskRun
+from workspace import Workspace, _cleanup, _manifest
+
+FILES = ("design.md", "requirements.md", "tasks.md")  # in git's order
+FIX_HEAD = "## Fix: spec_lint failed"  # opens the fix dispatch's block; fakes/specwrite.py keys its second answer on it
+SECTION = "<!-- story:section1 -->"  # around the section 1 draft in the spec PR body: the story PR (task 4) copies what lies between
+
+
+class SpecRun(Workspace, Dispatch):
+    """One spec run's state. Borrowed as they are: the evidence copy, the post screen, the leak check and the bot's commit identity."""
+    keep, body, tripwire, commit_ident = Record.keep, Record.body, Publish.tripwire, TaskRun.commit_ident
+
+    def __init__(self, cfg, plat, journal, n):
+        self.cfg, self.plat, self.journal, self.n = {**cfg, "max_dispatches": 2}, plat, journal, n  # the write and one lint fix
+        self.feature, self.sandbox = "spec", plat.owned()  # feature names files only
+        self.work, self.runs = STATE / "work" / journal.path.stem, STATE / "runs" / journal.path.stem
+        self.base_wt, self.task_wt, self.reports, self.outbox = self.work / "base", self.work / "task", self.work / "reports", self.work / "outbox"
+        self.templates = {"spec": (Path(__file__).parent / "prompts" / "spec.md").read_text()}
+        self.adm, self.inv, self.base, self.head, self.egress = {}, None, None, None, None
+        self.dispatches, self.round, self.cost, self.reported = 0, 0, 0.0, 0
+        self.ident = self.commit_ident()
+
+    def spec(self):  # no feature exists yet: the prompt carries the playbooks instead
+        return ""
+
+    def task_line(self):
+        return ""
+
+    def touched_paths(self):
+        return []
+
+    def run(self, issue):
+        """(feature, spec PR number); Halt otherwise (code 3: STOP). The work dir is kept on a Halt, as the evidence."""
+        try:
+            self.egress = egress.start(self.cfg, self.journal.path.stem, self.reports)  # before any dispatch: a box has no network without it
+            self.setup()
+            f, sec = self.write(issue)
+            self.commit(f"docs(specs): {f}, the spec for #{self.n}", self.ident)
+            self.tripwire()
+            num = self.open_pr(f, sec)
+        finally:
+            if self.egress:
+                self.egress.stop(self.journal)
+            self.keep()
+        _cleanup(self.sandbox, self.work)
+        return f, num
+
+    def setup(self):
+        """The default branch's tip fetched into the platform's clone, two worktrees detached at it, the invariants recorded."""
+        self.base = self.plat.fetch("HEAD")
+        if not self.base:
+            raise Halt(1, "the platform remote has no default branch", kind="infra")
+        self.journal.write("run_setup", **run_setup(self.cfg))
+        self.outbox.mkdir(parents=True)
+        self.reports.mkdir(parents=True, exist_ok=True)  # egress.start made it
+        for wt in (self.base_wt, self.task_wt):
+            r = _git(self.sandbox, "worktree", "add", "--detach", str(wt), self.base)
+            adm = self.adm[wt.name] = _git(wt, "rev-parse", "--absolute-git-dir").stdout.strip() if not r.returncode else ""
+            if not adm or _git(wt, "rev-parse", "HEAD", adm=adm).stdout.strip() != self.base:
+                raise Halt(1, f"cannot create a worktree at the base: {r.stderr.strip()}", kind="infra")
+        self.head = self.base
+        self.inv = {"gitdir": self.gitstate(), "refs": _git(self.sandbox, "for-each-ref").stdout,
+                    "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
+                    "taskgit": self.taskgit(), "work": sorted(p.name for p in self.work.iterdir())}
+
+    def write(self, issue):
+        """(feature, section 1 lines) after the write dispatch, or after one fix dispatch when spec_lint FAILs on the first draft."""
+        text = f"{issue.get('title') or ''}\n\n{issue.get('body') or ''}".replace("\r\n", "\n")
+        fields = {"issue": escalation._fence(pr_text(text)[0]), "fix": "",  # masked like any post: anyone with issue rights wrote it
+                  "goal": self.at_base(".specs/kit/playbooks/goal.md"), "newfeature": self.at_base(".specs/kit/playbooks/new-feature.md")}
+        for i in (1, 2):
+            report = self.dispatch("planner", "spec", f"spec-{i}", self.task_wt, **fields)
+            f = self.accept()
+            r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), f)  # the base's linter on the draft
+            if r is None:
+                raise Halt(1, ".specs/kit/scripts/spec_lint.py is missing at the default branch's tip", kind="decision")
+            if r.returncode == 0:
+                return f, escalation.section(report, "Final PR section 1")
+            self.journal.write("spec_lint", dispatch=i, rc=r.returncode)
+            if i == 2:  # guard: ORCH_SELFTEST_ONLY=o31
+                raise Halt(1, "spec_lint still FAILs after one fix dispatch (its output is in the run's evidence)", kind="decision")
+            (self.reports / "spec_lint.out").write_text(r.stdout + r.stderr)
+            fields["fix"] = (f"{FIX_HEAD}\n\nYour draft is still in place. spec_lint printed the output below. Fix the spec in the same folder "
+                             "(every rule above still holds), then write the report again in full.\n\n"
+                             + escalation._fence(escalation.clean(r.stdout + r.stderr)[-4000:]))
+
+    def accept(self):
+        """[REQ-V210-04] The feature, when the change from the base is exactly the three files of one new `.specs/features/<f>/`:
+        regular files, <f> kebab-case, absent at the base, no orch/<f>/ branch on the remote. Anything else halts as a tripwire
+        (rung maintainer), naming no agent-written path in the reason: the paths go to the journal only."""
+        nested = self.nested_repos()  # before any git call could recurse into one
+        if nested:  # guard: ORCH_SELFTEST_ONLY=o31
+            raise Halt(1, f"the planner planted {len(nested)} nested repositor(ies) in the spec worktree: " + ", ".join(nested[:3]),
+                       kind="tripwire")  # the paths are the planner's: hold() screens and fences them before they are posted
+        self.verify("planner")
+        changes = [e for e in self.git("status", "--porcelain", "-z", "--untracked-files=all", "--ignored").split("\0") if e]
+        new = sorted(e[3:] for e in changes if e.startswith("?? "))
+        f = new[0].split("/")[2] if new and new[0].count("/") == 3 else ""
+        if len(changes) != 3 or new != [f".specs/features/{f}/{n}" for n in FILES] or not FEATURE.fullmatch(f):  # guard: ORCH_SELFTEST_ONLY=o31
+            self.journal.write("spec_rejected", changes=changes[:20])
+            raise Halt(1, f"the planner changed {len(changes)} path(s), not exactly the three files of one new feature folder", kind="tripwire")
+        if any(not stat.S_ISREG(os.lstat(self.task_wt / p).st_mode) for p in new):  # guard: ORCH_SELFTEST_ONLY=o31
+            raise Halt(1, "a spec file the planner wrote is not a regular file", kind="tripwire")
+        self.journal.write("spec_written", feature=f)
+        if _git(self.sandbox, "cat-file", "-e", f"{self.base}:.specs/features/{f}").returncode == 0:  # guard: ORCH_SELFTEST_ONLY=o31
+            raise Halt(1, "the planner wrote into a feature folder the default branch already has", kind="tripwire")
+        if self.plat.heads(f"refs/heads/orch/{f}/"):  # guard: ORCH_SELFTEST_ONLY=o31
+            raise Halt(1, "the remote already has an orch/<feature>/ branch for the planner's feature name", kind="tripwire")
+        return f
+
+    def open_pr(self, f, sec):
+        """[REQ-V210-05] orch/<f>/integration at the base when the remote lacks it, orch/<f>/spec at the head, then the spec PR into
+        the integration branch, its section 1 draft between SECTION lines: the PR's number."""
+        integ, spec = f"orch/{f}/integration", f"orch/{f}/spec"
+        try:
+            for b, sha in ((integ, self.base), (spec, self.head)):
+                r = _git(self.sandbox, "branch", "-f", b, sha)  # in the platform's own clone, which Platform.push sends from
+                if r.returncode:
+                    raise Halt(1, f"git branch {b} failed: {r.stderr.strip()}", kind="infra")
+            if self.plat.remote_sha(f"refs/heads/{integ}") is None:
+                self.plat.push(self.sandbox, integ)
+            self.plat.push(self.sandbox, spec)
+        except PlatformError as e:
+            raise Halt(1, str(e), kind="infra")
+        draft = "\n".join(sec) if sec else ("The planner's report has no Final PR section 1." if sec == [] else
+                                            "Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the run's evidence.")
+        text = (self.body(f"The spec for #{self.n}, written by the planner seat from the picked card: agent text, unverified.\n\n"
+                          f"- `.specs/features/{f}/` with `requirements.md`, `design.md` and `tasks.md`\n\n"
+                          "## Final PR section 1 (the planner's draft of the definition of done)")
+                + f"\n\n{SECTION}\n{self.body(draft)}\n{SECTION}\n\n"  # the lines are screened; the markers are added after the screen
+                + self.body("Waiting for the maintainer's merge: merging this PR approves the spec and starts the tasks; closing it "
+                            "unmerged stops the story."))
+        file = self.plat._body(text, "spec", f"key={f} issue={self.n} head={self.head}")
+        r = self.plat.gh("pr", "create", "--head", spec, "--base", integ, "--title", pr_text(f"spec: {f} (#{self.n})")[0], "--body-file", str(file))
+        num = re.search(r"/pull/(\d+)$", r.stdout.strip())
+        if r.returncode or not num:
+            raise Halt(1, f"gh pr create failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
+        self.journal.write("spec_pr_opened", feature=f, issue=self.n, url=r.stdout.strip(), head=self.head)
+        return int(num[1])

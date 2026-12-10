@@ -10,7 +10,7 @@ import re
 import sys
 from pathlib import Path
 
-READS = {"_list", "fetch", "prs", "remote_sha", "stopped"}  # platform_gh.py's read helpers; a new one is added here, in review
+READS = {"_list", "fetch", "heads", "prs", "remote_sha", "stopped"}  # platform_gh.py's read helpers; a new one is added here, in review
 NOQA = re.compile(r"#\s*noqa: BLE001 - \S")
 NOQA_ENV = re.compile(r"#\s*noqa: env - \S")
 RUNS = {"run", "Popen", "check_output", "check_call", "call"}  # subprocess.<name>
