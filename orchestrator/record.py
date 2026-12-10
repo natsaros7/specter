@@ -14,16 +14,22 @@ from workspace import _cleanup
 
 NOSCAN = "the injection scanner did not load (kit/scripts/scan_text.py): report withheld"  # REQ-V110-04's fixed reason
 FOLLOW_UP, BODY_MAX = "specter:follow-up", 65_000  # BODY_MAX: the platform's 65,536 less the marker
+FILL = ("<!-- pr_body:fill -->", "<!-- /pr_body:fill -->")  # kit/scripts/pr_body.py's region: Gates and Review, which the bar reads
 
 
-def pr_text(text):
-    """scan.pr_text, halting as a decision when the scanner does not load: no screen, no PR text."""
+def pr_text(text, marks=False):
+    """scan.pr_text, halting as a decision when the scanner does not load: no screen, no PR text. marks: a line that is exactly a
+    FILL marker is blanked for the scan and put back after (the screen withholds HTML comments); a forged one only unpairs them,
+    and pr_body.check refuses unpaired markers."""
     from scan import pr_text as screen
-    out = screen(text)
+    lines = text.split("\n")
+    keep = {i for i, line in enumerate(lines) if marks and line in FILL}
+    out = screen("\n".join("" if i in keep else line for i, line in enumerate(lines)))
     if out is None:
         raise Halt(1, NOSCAN, kind="decision")
     from scan import tilde
-    return tilde(out[0], os.environ.get("HOME", "")), out[1]  # after the screen: the posted text never names the operator's home
+    text = "\n".join(lines[i] if i in keep else line for i, line in enumerate(out[0].split("\n")))  # the screen keeps the line count
+    return tilde(text, os.environ.get("HOME", "")), out[1]  # after the screen: the posted text never names the operator's home
 
 
 def _keep(run):
@@ -77,9 +83,9 @@ class Record:
             except OSError:
                 continue
 
-    def body(self, text):
+    def body(self, text, marks=False):
         """What is posted: screened, the home path read ~, cut under the platform's limit. The marker is added after, by the adapter."""
-        text = pr_text(text)[0]
+        text = pr_text(text, marks)[0]
         if len(text) <= BODY_MAX:
             return text
         return text[:max(text.rfind("\n", 0, BODY_MAX), 0) or BODY_MAX] + "\n\n[cut: over the platform's body limit]"  # at a line end: never half a table row

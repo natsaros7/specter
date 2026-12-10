@@ -1,14 +1,42 @@
 """Station: build, one fix round's change by the round's role, committed and trust-checked. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import os
+import subprocess
 import escalation
 from dispatch import ROUNDS
 from halt import Halt
 import ratchet
+from specter_run import ENV_ALLOW, NOCONF, SAFE, TASK
+from stream import _open_regular
 from workspace import _git, tail_text
 
 # a fix prompt: the last gate output's tail (the GATE FAILED line and the ### Gates block are at its end), the planner's diff's head
 GATE_OUT_MAX, DIFF_MAX = 64_000, 200_000
+
+
+def tick(text, n):
+    """text with task n's checkbox line (as task_items reads it) turned from [ ] to [x] and nothing else; None when that line
+    is missing, ticked or not the only one for n."""
+    lines = text.splitlines(keepends=True)
+    hits = [i for i, line in enumerate(lines) if (t := TASK.match(line)) and int(t.group(2)) == n]
+    if len(hits) != 1 or TASK.match(lines[hits[0]]).group(1) != " ":
+        return None
+    lines[hits[0]] = lines[hits[0]].replace("[ ]", "[x]", 1)  # TASK anchors the line on its checkbox: the first [ ] is it
+    return "".join(lines)
+
+
+def blob(repo, rev, path):
+    """path's exact bytes at rev, or None when it is missing there (_git decodes and turns CRLF into LF: too loose for a byte match)."""
+    r = subprocess.run(["git", *SAFE, "-C", str(repo), "cat-file", "blob", f"{rev}:{path}"], capture_output=True, timeout=600,
+                       env={**{k: os.environ[k] for k in ENV_ALLOW if k in os.environ}, **NOCONF})
+    return r.stdout if r.returncode == 0 else None
+
+
+def ticked(raw, n):
+    """tick() on bytes: surrogateescape keeps every other byte as it was; None when raw is None or tick() is."""
+    t = None if raw is None else tick(raw.decode("utf-8", "surrogateescape"), n)
+    return None if t is None else t.encode("utf-8", "surrogateescape")
 
 
 class Build:
@@ -24,6 +52,8 @@ class Build:
             diff = raw[:DIFF_MAX].decode(errors="ignore") + f"\n[diff cut at {DIFF_MAX} bytes]"
         outputs = "\n\n".join([tail_text(p, GATE_OUT_MAX) for p in self.outputs[-1:]] + [self.feedback] * bool(self.feedback)) or "(none)"
         self.last_report = self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=self.done, diff=diff)
+        if self.plat:  # v200: the task PR carries its own tick; offline runs have no PR to carry it
+            self.write_tick()
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
         if escalation.asks_decision(self.last_report):  # after the trust check: a planted path still trips first
@@ -40,11 +70,43 @@ class Build:
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
         if ratchet.CFG in hits and self.ratchet_ok():  # guard: ORCH_SELFTEST_ONLY=o20
             hits.remove(ratchet.CFG)
+        if self.tasks_md in hits and self.plat and self.tick_ok(dict(zip(raw[1::2], raw[::2]))):  # guard: ORCH_SELFTEST_ONLY=o25
+            hits.remove(self.tasks_md)
         self.journal.write("trust_check", files=len(files), guarded=hits)
         if hits:
             note = f" (ratchet: {self.ratchet_why})" if ratchet.CFG in hits else ""
+            note += f" (tick: {self.tick_why})" if self.tasks_md in hits and self.plat else ""
             declared = set(hits) <= set(self.touched_paths()) and not {ratchet.CFG, self.passlist} & set(hits)  # exact tokens, no globs
             raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)) + note, kind="guarded-task" if declared else "tripwire")
+
+    @property
+    def tasks_md(self):
+        return f".specs/features/{self.feature}/tasks.md"
+
+    def write_tick(self):
+        """Before a round's commit: when the worktree's tasks.md is the base's byte for byte, write it with task n ticked. A worker's
+        own edit is never overwritten: the trust check judges it."""
+        base, path = blob(self.sandbox, self.base, self.tasks_md), self.task_wt / self.tasks_md
+        want = ticked(base, self.n)
+        if want is None or os.path.realpath(path) != os.path.join(os.path.realpath(self.task_wt), self.tasks_md):
+            return  # a symlinked folder on the way could point the write out of the worktree (a boxed worker at a host path)
+        try:
+            with _open_regular(path) as f:  # nor a symlinked tasks.md
+                if f.read() != base:
+                    return
+            path.write_bytes(want)
+        except OSError:
+            return  # missing or not a regular file: nothing to tick, and the trust check judges whatever is there
+
+    def tick_ok(self, meta):
+        """v200: tasks.md at the head is exactly the base's with task n ticked, its mode unchanged; the verdict is journaled."""
+        base, head = (blob(self.sandbox, rev, self.tasks_md) for rev in (self.base, self.head))
+        want, m = ticked(base, self.n), meta.get(self.tasks_md, "").split()
+        why = ("no open line for task %d at the base" % self.n if want is None else "mode changed" if len(m) < 2 or m[0][1:] != m[1]
+               else "ok" if head == want else "tasks.md is not the base's with only task %d ticked" % self.n)
+        self.tick_why = why
+        self.journal.write("tick", path=self.tasks_md, verdict=why)
+        return why == "ok"
 
     def ratchet_ok(self):
         """D7: a spec-kit.json edit that only tightens hygiene pins, long_lines or functions is no trust breach; the verdict is journaled."""

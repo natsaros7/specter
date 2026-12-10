@@ -8,7 +8,8 @@ fx "$S/clean" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 
 [ "$rc" = 0 ] || fail "o5: clean wanted exit 0 (rc=$rc): $out
 $esc"
 heads=$(printf '%s\n' "$pr" | grep '^### ' | tr '\n' '|')
-[ "$heads" = "### What and why|### Behaviour|### Where to look|### Gates|### Risk tier|### Review|### Readiness|" ] || fail "o5: pr.md blocks: $heads"
+want="### What and why|### Behaviour|### Where to look|### Evidence|### Risk tier|### Gates|### Review|### Readiness|"
+[ "$heads" = "$want" ] || fail "o5: pr.md blocks: $heads"
 printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: Behaviour not from the builder report: $pr"
 printf '%s\n' "$pr" | grep -qx -- "- rounds: 0" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" && printf '%s\n' "$pr" | grep -q -- "- implementer: claude-sonnet-5-5" \
   && printf '%s\n' "$pr" | grep -q -- "- rules: $(git -C "$S/clean" rev-parse HEAD)" \
