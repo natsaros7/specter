@@ -108,7 +108,7 @@ Findings from the parse, per kind's required list (`issue_format.SECTIONS`):
 | `missing section(s): Goal, Pick-up prompt (task)` | each required section not present, in template order, the kind in brackets |
 | `pick-up prompt has N lines, want at most 8` | more than 8 non-empty lines in it |
 | `pick-up prompt lacks Gate:` (and `Goal:`, `Read:`, `Do:`) | no line starting with that key, after optional spaces |
-| `Parent says "<text>", want #N` / `want goal` | a present `Parent` section with no `#N` (the goal: no word `goal`) |
+| `Parent has no #N` / `Parent does not say goal` | a present `Parent` section with no `#N` (the goal: no word `goal`) |
 
 The pick-up prompt counts the raw non-blank lines inside the section, fence lines excluded, placeholders included (an
 unfilled prompt is already missing by rule 7).
@@ -132,9 +132,14 @@ Over open issues, pull requests excluded. Two rules come first, per issue:
    `orchestrator/platform_gh.py` `_find` matches. No finding at all. (shortcut: the marker alone decides, so a stranger who
    pastes one only skips the check, and gains nothing else; add the `Bot` author test `_find` makes if that is ever abused.)
 2. **Untriaged** ([REQ-V220-08]): `authorAssociation` is not `OWNER`, `MEMBER` or `COLLABORATOR`, and the issue has no
-   milestone and no label. One line `#N untriaged: <title>`, no other finding, and it does not fail the audit: a
-   stranger's issue on a public repo cannot block a landing. Labelling or milestoning it is triage; from then on it gets
-   the normal findings.
+   milestone (a label does not count: a project that copies the templates to `.github/ISSUE_TEMPLATE/` auto-labels a
+   stranger's issue). One line `#N untriaged: opened by <authorAssociation>, no milestone`, no other finding, and it does
+   not fail the audit: a stranger's issue on a public repo cannot block a landing. Milestoning it is triage; from then on
+   it gets the normal findings. `authorAssociation` and `milestone` are read by key, so a query without them exits 2.
+
+No finding quotes an issue's own text (title, body, Parent line): `merge_bar.py` prints the findings into the
+controller's context, and a stranger writes that text. Findings hold fixed words, issue numbers, and label and repository
+names, which only collaborators and GitHub set.
 
 Every other open issue gets each line below as `#N structure: <text>`. All lines sort by number, then text; then the
 summary `track: N structure finding(s), U untriaged among M open issues`.
@@ -263,7 +268,7 @@ kind.
 Parent `#<goal issue number>`; then:
 
     ## Tasks
-    - [ ] #<task issue number> <title> (wave <n>, depends on #<n>)
+    - [ ] #<task issue number> <title> (<wave and dependencies>)
 
     ## Pick-up prompt
     ```text
