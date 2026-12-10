@@ -347,6 +347,7 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows):
                           + [s["round"] for s in steps if s["state"] != "todo" and isinstance(s["round"], int)] or [0]),
             "dispatches": sum(e.get("event") == "dispatch" for e in ev), "cost": sum(c for _, c in costs), "costs": costs,
             "steps": steps, "work": work, "models": models_of(setup.get("runners")), "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None,
+            "released": any(e.get("event") == "reset" and e.get("row") == "release" for e in ev),  # route.release's last line
             "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
 
 
@@ -354,14 +355,14 @@ def unreadable_run(run_id, err):
     """A stub for a journal this board cannot model, so one poisoned journal never hides the others."""
     return {"id": run_id, "feature": "unreadable journal", "n": "?", "outcome": "unreadable", "live": False, "start": None,
             "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "models": {}, "category": None, "action": None,
-            "reason": f"{type(err).__name__}: {err}"[:200]}
+            "released": False, "reason": f"{type(err).__name__}: {err}"[:200]}
 
 
 def summarize(runs, now, prs, escalated):
     """The board: runs newest first, what waits on the operator, and today's totals (local day)."""
     day = datetime.fromtimestamp(now).date()
     today = lambda t: t is not None and datetime.fromtimestamp(t).date() == day
-    waits = [r for r in runs if r["outcome"] == "escalated" and escalated(r)]
+    waits = [r for r in runs if r["outcome"] == "escalated" and not r["released"] and escalated(r)]  # guard: ORCH_SELFTEST_ONLY=o8
     todays = [r for r in runs if today(r["start"])]
     return {"now": now, "runs": runs, "live": [r for r in runs if r["live"]], "escalations": waits, "prs": prs,
             "cost_today": sum(c for r in runs for t, c in r["costs"] if today(t)), "runs_today": todays}

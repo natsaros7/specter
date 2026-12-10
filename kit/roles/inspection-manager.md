@@ -1,6 +1,6 @@
 # Role: Inspection manager
 
-Seat today: empty; until the code lands, the session acting in this seat follows this card and logs every step-in.
+Seat today: a specter-run calls this seat on a halt routed to it (v180). Elsewhere, the session acting in it follows this card and logs every step-in.
 
 ## Purpose
 
@@ -20,8 +20,7 @@ Organizer.
 
 - Review depth per task: the tier `tiers.py` gives, standard by default and deep and adversarial on the trust layer.
 - Disputed verdicts: a builder or the Planner disputes a blocker, and you settle it.
-- Whether a task PR meets **the bar**: gates green at the head, a clean review at the head, an Evidence block, and
-  provenance. A script does the merge, never you and never an agent: the merge bar, `merge_bar.py`
+- Whether a task PR meets **the bar** (Rules that bind). The merge itself is a script's: the merge bar, `merge_bar.py`
   ([decision rights](README.md#decision-rights) note 4).
 
 ## Decides alone

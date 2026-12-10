@@ -200,10 +200,10 @@ the maintainer checks the grouping in one read.
 
 ### Orchestrator ([REQ-V100-10])
 
-v090 already plans the plan comment, claims, labels and follow-ups (`.specs/features/v090-orchestrator/design.md:152`,
-`.specs/features/v090-orchestrator/design.md:163`). Memory adds three constraints to slice 2. The plan comment goes on
+v090 already plans the plan comment, claims, labels and follow-ups (`.specs/features/v090-orchestrator/design.md` (line 152 at `17293f3`),
+`.specs/features/v090-orchestrator/design.md` (line 163 at `17293f3`)). Memory adds three constraints to slice 2. The plan comment goes on
 the resume issue. Marker comments start with a memory kind. The bot never edits the resume body. Its read rule
-("labels and its own marker comments, checked by author", `.specs/features/v090-orchestrator/design.md:245-248`) is
+("labels and its own marker comments, checked by author", `.specs/features/v090-orchestrator/design.md` (lines 245-248 at `17293f3`)) is
 already the trusted-text rule.
 
 ## Settled in review round 1 (2026-11-29), for the maintainer to confirm in task 1

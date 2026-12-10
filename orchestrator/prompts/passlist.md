@@ -17,5 +17,6 @@ Add nothing outside the task's scope.
 If the spec contradicts the shipped code or a test that pins it, write a `## Decision needed` section: both sides with
 `path:line`, which one you would keep and why. The run stops there for a human.
 If the task's acceptance is too vague to turn into checks, write an empty report: the run then stops and escalates.
+{cites}
 
 REPORT: {report}

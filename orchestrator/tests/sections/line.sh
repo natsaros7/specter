@@ -87,6 +87,7 @@ r=$(sed -n 's/^REPORT: //p' | tail -n 1)
 python3 -c 'open("big.txt", "wb").write((b"\xff\xfe latin-1 " + b"x" * 88 + b"\n") * 3000)'
 echo done > "$r"
 SH
+# host runtime: no output cap, so 20 MB of red output still gets a fix round (REQ-V110-06; the cap is container-only, o6)
 fx "$S/big" 'python3 -c "import sys; sys.stdout.buffer.write((b\"\xff\" + b\"x\" * 998 + b\"\n\") * 20000)"; echo BIG-END; exit 1'
 cfg4 "/bin/sh $S/bigdiff.sh" edit.sh passlist.sh; task4 "$S/big"
 [ "$rc" = 1 ] && [ "$(disp planner)" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "internal error" || fail "o4: big output wanted the planner round and no internal error (rc=$rc): $esc"

@@ -109,9 +109,8 @@ def p2(case):
     held = x is not None and re.search(re.escape(install.BEGIN) + ".*?" + re.escape(install.END), x, re.S) is not None
     # RED today, #208: a lone marker in the user's text; drop_block eats from it
     stray = x is not None and not held and (install.BEGIN in x or install.END in x)
-    lone_cr = bool(x) and x.endswith("\r") and not x.endswith("\r\n")  # RED today, #206: drop_block's separator eats a final lone CR; block leg only
-    # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the two red shapes above
-    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), held or stray or lone_cr),
+    # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the red stray shape above
+    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), held or stray),
             # line leg: skip x that already has the line (ensure_line leaves it alone)
             ("line", lambda: install.ensure_line(CTX, p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
     for name, add, drop, skip in legs:
@@ -124,7 +123,7 @@ def p2(case):
         drop()
         got = p.read_bytes().decode() if p.exists() else None
         assert got == x, f"{name} leg: {x!r} -> {got!r}"
-    if held and not lone_cr and x.count(install.BEGIN) == x.count(install.END) == 1:  # put replaces, drop removes, either way
+    if held and x.count(install.BEGIN) == x.count(install.END) == 1:  # put replaces, drop removes, either way
         rd = lambda: p.read_bytes().decode() if p.exists() else None
         p.write_bytes(x.encode())
         install.drop_block(p)

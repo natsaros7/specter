@@ -23,16 +23,22 @@ the base.
 - key: `hot_globs` = `["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*", "*Crypto*", "Dockerfile*", ".github/*", "*/helm/*", "*application*.yml", "*application*.yaml", "*application*.properties"]`: replaces the built-in hot-spot list.
 - key: `generated_globs` = `[]`: paths always sorted as mechanical.
 - key: `steering_max_lines` = `200`: `spec_lint` WARNs when a steering file, `AGENTS.md` or `CLAUDE.md` passes this many lines; `null` turns it off.
+- action: optional, two new `spec-kit.json` keys: `hygiene` (default `{}`), an object read by `hygiene.py` (`budgets`,
+  `pins`, `function_lines` 80, `functions`, `line_chars` 160, `long_lines`) that does nothing until you run
+  `hygiene.py`, where an unknown key is an error; and `gates_parallel` (default `[]`), gate ids such as `["G3", "G6"]`
+  that `gates.py` runs side by side.
+- action: optional, if you adopt `merge_bar.py`: in your steering `autonomy.md`, change the row "Agent credentials cannot approve or merge" to "Agent credentials cannot approve or merge into the default branch; a script (never an agent) may merge a task PR into a story's integration branch at the bar". The installer never rewrites steering.
 
 The v150 operating model has retired two roles (`generator`, `reviewer`) for `builder` and `inspector`, and adds an
 organizer, three managers, a maintainer, a board and a gates-and-tools card: ten role cards in `.specs/kit/roles/`, and
 the `builder`, `inspector` and `planner` Claude agents in `.claude/agents/`. The upgrade installs them.
 
 - action: the retired cards `roles/generator.md` and `roles/reviewer.md` and the retired agents
-  `.claude/agents/generator.md` and `.claude/agents/reviewer.md` are removed when you have not edited them. An edited
-  one stays in place (retired, but kept) and the installer prints
-  `install: kept <path>: edited since install; the role is now builder` (or `inspector`): move your changes to the new
-  card or agent, then delete the old file.
+  `.claude/agents/generator.md` and `.claude/agents/reviewer.md` are removed only when the old kit's record holds that
+  file unchanged: its `.specs/kit/MANIFEST`, or else its `v<old>` tag. The tag records only the cards, so the agents
+  need the MANIFEST. An edited file stays in place (retired, but kept), and so does any file when neither record exists.
+  The installer prints `install: kept <path>: edited since install; the role is now builder` (or `inspector`): move your
+  changes to the new card or agent, then delete the old file.
 
 `--uninstall` no longer deletes an agent, skill, Cursor rule or pre-commit hook you edited: a file whose bytes differ
 from its `.specs/kit/MANIFEST` row stays and is listed under `Kept (edited)`. With no MANIFEST it deletes none of them

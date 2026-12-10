@@ -251,6 +251,21 @@ assert go("ok", "echo fine") == 0, (t / "ok.out").read_text()
 assert (t / "home/.m2/repo/big.jar").stat().st_size == 12_000_000
 rc = go("capped", "head -c 12000000 /dev/zero")  # stdout: the output cap real runs have
 assert rc != 0 and (t / "capped.out").stat().st_size <= gatebox.OUT_MAX, f"the output must stay capped: rc={rc}"
+# a Go client (real docker, gh) ignores SIGXFSZ: its capped write fails with EFBIG and it exits 1; gates() must still say gate-limit (#451)
+import types, gaterun
+from halt import Halt
+goclient = ["python3", "-c", "import signal, sys; signal.signal(signal.SIGXFSZ, signal.SIG_IGN)\n"
+            "try: sys.stdout.write('x' * 30_000_000); sys.stdout.flush()\nexcept OSError: sys.exit(1)"]
+class T(gaterun.Gates):
+    cfg = {"runtime": "container"}; reports = t; outputs = []; round = 0
+    journal = types.SimpleNamespace(write=lambda *a, **k: None)
+    def gates_env(self): return dict(os.environ)
+    def verify(self, _): pass
+    def gate_container(self, out, env): return gatebox.run(goclient, "goflood", out, t, 60, env)
+try:
+    T().gates(); raise AssertionError("a flooded gate that exits 1 must halt")
+except Halt as h:
+    assert h.kind == "gate-limit", f"a flooded Go-client gate must read gate-limit, not {h.kind}: {h.reason}"
 PY
 rm -rf "$W"
 fi
