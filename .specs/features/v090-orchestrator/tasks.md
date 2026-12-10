@@ -271,6 +271,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     (REQ-V090-05 acceptance); the memory check exits 2; the sweep finds at least one argv recorded by a child (a `docker
     run` line), and no fake secret value in any argv, output or journal.
   - Merged by: controller (orchestrator code).
+  - Amended (v200-integration-publishing): the repository lock is one lock per integration branch, and the open-PR guard
+    counts bot PRs into the same integration branch (Slice 3's amendment block).
 - [ ] 18 The merge order gated before any merge, and the queue (O15, O17, O20): at collect, the members with a PR in
   task-number order A, B, C; their heads fetched from the members' clones (each equal to the child's journaled `pushed`
   head, else `unexpected`); local merge commits tip+A, tip+A+B, tip+A+B+C in a detached worktree of the parent's clone
@@ -312,6 +314,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     head that differs from the journaled push or the marker escalates `unexpected`; no source line pushes a merge commit
     (grep).
   - Merged by: controller (orchestrator code).
+  - Amended (v200-integration-publishing): the tip is the integration branch's tip and the queue keeps one ready bot PR
+    per integration branch; the driver merges at the bar (Slice 3's amendment block).
 - [ ] 19 The tick PR per batch (O3, O13): when every member is merged or escalated, or with no open batch when a task of
   the feature has a merged `orch/<feature>/task-<n>` PR and an unticked line (and no tick PR of the feature is open,
   found by its marker), one PR on `orch/<feature>/ticks-<a>-<b>-<c>` (the ticked numbers; marker `obj=ticks
@@ -330,6 +334,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     a member escalated at collect, then cleared and merged after its batch's tick PR, is ticked by the next tick PR,
     and with no open batch it gets a tick PR of its own.
   - Merged by: controller (orchestrator code).
+  - Amended (v200-integration-publishing): dropped. Each member's PR ticks its own line (v200 task 2); the next batch
+    forms when every member is merged or escalated (Slice 3's amendment block).
 - [ ] 20 The fixture for a live batch (O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
   and tasks 2 to 4 name `after: 1` with disjoint design.md `### Task N` Touches, two of them a planted R2-style pair (task 2
   changes a constructor in main code, task 3 adds a test that calls the old one), so the live run proves both batching
@@ -347,3 +353,5 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Gate: G4; the report cites the batch journal, each child's journal and the PR list; zero writes outside `orch/*`,
     issues and PRs.
   - Merged by: controller (docs); the maintainer merges the sandbox PRs.
+  - Amended (v200-integration-publishing): the members are merged at the bar by the driver, one at a time, with `batch`
+    run after each, and there is no tick PR (Slice 3's amendment block).
