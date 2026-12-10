@@ -47,7 +47,8 @@ FAIL (exit 1): a feature is missing requirements/design/tasks.md; a feature fold
       has no row, or a row's "Where it lands" names an undefined REQ (rows a later row supersedes are skipped); with
       decisions.backlinks true (or "warn": WARN), such a REQ's definition does not cite the decision; with denylist_sha256
       set, a token (letters of any script and digits, NFC, lower-cased; dots kept; each run of dot segments; each adjacent
-      pair joined by '-'; per line) hashes to a listed digest.
+      pair joined by '-'; per line) hashes to a listed digest. A malformed design.md decisions entry (spec_format.py: fewer than
+      two options, a bad or repeated line, an id used twice); a missing decisions entry or lead is never a FAIL.
 WARN: a REQ cited outside a feature's requirements/design/tasks.md and outside inline code is defined in no
       requirements.md (one line per id, up to 3 file:line; unresolved_req "off" silences it);
       a task checkbox without a REQ; a required section (spec-kit.json) is missing; an upstream
@@ -58,7 +59,8 @@ WARN: a REQ cited outside a feature's requirements/design/tasks.md and outside i
       than steering_max_lines (default 200, null = off) lines; a feature has no `Status:` line, an unknown status, or a status that
       disagrees with its tasks (all ticked but not Done, Done with unticked tasks, Done without a date); with tracker_pattern set,
       commits on merged_ref (else refs/remotes/origin/HEAD, then HEAD; a tag or ambiguous name is skipped; .specs-only commits ignored) name the feature's key while the spec says
-      proposed or missing, or no task is ticked and it is not Done/Dropped.
+      proposed or missing, or no task is ticked and it is not Done/Dropped;
+      a Proposed feature's REQ or task has no bold lead, or a lead over 80 (task: 48) characters (spec_format.py).
 """
 import datetime
 import fnmatch
@@ -74,6 +76,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
+import spec_format  # noqa: E402
 
 # Run standalone, this file's git calls (branch_ref, merged_commits) need the same protection as tiers.py's: refs/replace,
 # .git/info/grafts and a forged .git/objects/info/commit-graph can rewrite the chain or a blob; children (git) inherit
@@ -353,6 +356,8 @@ def lint_feature(feature, config, traceability, domain_reqs=frozenset(), member_
             warns.append("Status is Done but " + str(total - done) + " task(s) are unticked")
         if not status["date"] or not re.search(r"\([^)]+\)", status["raw"]):
             warns.append("Done needs a date and a (branch, commit or PR) reference")
+    new_fails, new_warns = spec_format.findings(docs, state, config["req_id_pattern"])
+    fails, warns = fails + new_fails, warns + new_warns
     if config.get("upstream_req_pattern") and traceability is not None:
         upstream = re.compile(config["upstream_req_pattern"])
         unknown = sorted(set().union(*(upstream.findall(t) for t in docs.values())) - set(upstream.findall(traceability)))
