@@ -181,6 +181,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     the batch; `max_agents: 2` caps the batch at 2; `max_agents: 4` and `0` exit 2; `plan` prints the batch and the worst
     case; with no `max_agents` the batch is one task; on a copy of v110's tasks and design the batch is task 8 alone.
   - Merged by: controller (orchestrator code).
+  - Amended (v200-integration-publishing): two tasks whose checkbox lines are adjacent in `tasks.md` overlap, so they
+    never share a batch (Slice 3's amendment block).
 - [ ] 15 Shared state safe for parallel lines, in the single-task line: the plan comment's find, merge and post move
   out of `plan_row` into a plain function `record.plan_comment(plat, feature, rows=..., batch=...)` that holds an exclusive
   `fcntl.flock` on `~/.specter-run/locks/plan-<feature>.lock` from its find to its post, parses `- task N:` and `- batch:`
@@ -223,6 +225,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     a listed maintainer lifts the pause, by the bot or an unlisted login does not; `tiers.py` exit 2 escalates; every new
     `Halt` kind maps to a category (the existing escalation check).
   - Merged by: controller (orchestrator code).
+  - Amended (v200-integration-publishing): the tip gated is the integration branch's tip, not main's (Slice 3's
+    amendment block).
 - [ ] 17 The batch line (O16, O18, O19): `specter_run.py batch <feature> --sandbox <dir> --plan <issue>`; without
   `--plan` or with `runtime: host` exit 2; STOP or the stop label exit 3; the repository lock
   `~/.specter-run/locks/repo-<owner>-<name>.lock` taken without blocking (held: exit 0), and taken by `task --plan` too
