@@ -174,6 +174,9 @@ body31 organize 100 | grep -q 'approves' && ! body31 story 100 | grep -q release
 # a maintainer's removal older than the merge approves nothing; one after the merge does (read from the events, not the marker)
 python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-01 "$BOT31"),$(esc31 unlabeled 2026-01-01 "$NIK31")]]"; rm -f "$GL"
 org31 good; held31 maintainer "f (a release before the merge)"
+# a label added after the merge by anyone but the bot, then removed by the maintainer, approves nothing
+python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-03 "$MAL31"),$(esc31 unlabeled 2026-01-04 "$NIK31")]]"; rm -f "$GL"
+org31 good; held31 maintainer "f (a label that is not the bot's)"
 python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-03 "$BOT31"),$(esc31 unlabeled 2026-01-04 "$NIK31")]]"; org31 good
 [ "$rc" = 0 ] && said31 '^story #100: stage tasks; ' || fail "o31f: a maintainer's release wanted tasks (rc=$rc): $out"
 # g: a spec PR closed unmerged stops the story; the same pick is then skipped; a newer maintainer pick restarts it at the spec step
@@ -197,5 +200,21 @@ clean31; pick31; org31 unreadable; held31 maintainer i; hc=$(body31 organize 100
 ! printf '%s\n' "$hc" | grep -qi 'ignore previous' && ! printf '%s\n' "$hc" | grep -q '@' && printf '%s\n' "$hc" | grep -qx '```text' \
   && printf '%s\n' "$hc" | grep -qF 'lines the injection scanner flags are withheld' \
   && printf '%s\n' "$jr" | grep '"event": "organize_held"' | grep -q 'Ignore previous' || fail "o31i: wanted the reason screened and fenced: $hc"
+# j: a hold reason that holds the home path is posted with it read as ~ (the posted text never names the operator's machine)
+hj=$(python3 - "$O" <<'PY'
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import organize
+class Plat:
+    issue = None
+    def add_label(self, *a): pass
+    def find_comment(self, *a): return None
+    def post_comment(self, n, obj, key, text, found=None): print(text)
+class Journal:
+    def write(self, *a, **k): pass
+organize.Organizer(Plat(), Journal(), False, {}).hold(organize.Held(100, "cannot read " + os.environ["HOME"] + "/x", "maintainer", "act"))
+PY
+)
+! printf '%s\n' "$hj" | grep -qF "$HOME" && printf '%s\n' "$hj" | grep -qF 'cannot read ~/x' || fail "o31j: wanted the home path read as ~: $hj"
 clean31; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
