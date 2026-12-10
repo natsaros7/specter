@@ -56,7 +56,8 @@ flowchart LR
    the head, an Evidence block and provenance. A script merges it, never an agent:
    `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`, run from a clone of the base (note 4 of
    [`../roles/README.md`](../roles/README.md)); a task that halted as a tripwire or `guarded-task` waits for the
-   Maintainer. Today the orchestrator still opens every PR against the default branch.
+   Maintainer. With `--plan` the orchestrator opens each task PR against `orch/<feature>/integration` with a body this check
+   accepts; `orchestrator/` itself merges nothing.
    - `required`: rerun the gate yourself (and the UI in a real browser when the change is visual) and read the
      reviewer's verdict table, as below.
    - `spot`: approve on the readiness verdict, the `### Gates` block and the tests, and read the flagged files in full.

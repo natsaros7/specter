@@ -4,7 +4,8 @@ Owner: Organizer
 
 Open the one PR that brings a finished story from its integration branch into the default branch. It is written for the customer
 first. **Run on:** a deep model. Only the maintainer merges it, with a **merge commit, not a squash**, so the task history survives.
-Roles: [`../roles/README.md`](../roles/README.md).
+Roles: [`../roles/README.md`](../roles/README.md). A factory story's integration branch, the head of this PR, is `orch/<feature>/integration`;
+the kit's auto-merge job never runs for a head ending in `/integration`.
 
 1. **Check the story is done.** Every task PR is merged into the integration branch, the epic's end state is met, and the gates pass
    at the integration branch's head.
@@ -23,7 +24,7 @@ Roles: [`../roles/README.md`](../roles/README.md).
    which replaces everything between the fill markers, then run the check again: it exits 0. When the story holds a
    planned trust-layer change, the final review is deep and adversarial.
 6. **Open the PR**, then stop. The maintainer reads it, may ask for changes, and merges it. Never merge it yourself.
-7. **After the merge,** close the epic and hold the story retro ([`retro.md`](retro.md)).
+7. **After the merge,** the maintainer deletes the integration branch; close the epic and hold the story retro ([`retro.md`](retro.md)).
 
 ## Template
 
