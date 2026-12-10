@@ -56,7 +56,7 @@ class Build:
             self.write_tick()
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
-        if escalation.DECISION_HEAD.search(self.last_report):  # after the trust check: a planted path still trips first
+        if escalation.asks_decision(self.last_report):  # after the trust check: a planted path still trips first
             raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision")
 
     def trust_check(self):

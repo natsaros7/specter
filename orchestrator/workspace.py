@@ -11,7 +11,7 @@ import subprocess
 from pathlib import Path
 
 from halt import Halt
-from stream import _open_regular
+from stream import _open_regular, read_result
 from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, _git, _prune_state
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
@@ -54,6 +54,28 @@ def _manifest(root):
     except OSError as e:
         raise Halt(1, f"cannot read the base worktree: {e}", kind="infra")
     return h.hexdigest()
+
+
+def report_from_result(report, logs):
+    """A runner that exited 0 and answered but wrote no report file (#458): write its final result text as the report.
+    False (nothing written) when the result is empty or over REPORT_MAX, or the path holds anything but nothing or an empty
+    regular file (a planted symlink is never followed). The caller journals it."""
+    text = read_result(logs).encode()
+    if not text.strip() or len(text) > REPORT_MAX:
+        return False
+    try:
+        try:
+            fd = os.open(report, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644)
+        except FileExistsError:  # an empty regular file counts as no report too
+            with _open_regular(report) as f:
+                if os.fstat(f.fileno()).st_size:
+                    return False
+            fd = os.open(report, os.O_WRONLY | os.O_NOFOLLOW | os.O_TRUNC)
+        with os.fdopen(fd, "wb") as f:
+            f.write(text)
+    except OSError:
+        return False
+    return True
 
 
 def read_report(path):

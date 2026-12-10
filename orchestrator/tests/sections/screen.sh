@@ -170,6 +170,47 @@ fx "$S/decpl" 'test -f edited.txt'; cfg4 gen.sh edit.sh decide.sh; task4 "$S/dec
 [ "$rc" = 1 ] && [ "$(disp builder)" = 0 ] \
   && printf '%s\n' "$esc" | grep -qxF "The spec says A (spec.md:3) but the code does B (src/B.java:9); I would keep B." \
   && printf '%s\n' "$esc" | grep -qxF "the inspector asks for a decision (its report's Decision needed section)" || fail "o11: a pass list with a Decision needed section must halt before round 0 (rc=$rc): $esc"
+# #477: before round 0 the base's spec_lint --cites checks the pass list; a FAIL naming it re-dispatches the inspector once with
+# the FAIL lines quoted as data, a second FAIL halts before any builder, and a clean list costs the one dispatch it did before
+PC="/usr/bin/env python3 $F/passcite.py"
+fx "$S/pc1" 'true'; cfg4 edit.sh edit.sh "$PC once"; task4 "$S/pc1"
+pp=$(cat $(find "$W" -name passlist-cites.prompt.md) /dev/null); bp=$(cat $(find "$W" -name builder-0.prompt.md) /dev/null)
+[ "$(disp builder)" = 1 ] && printf '%s\n' "$pp" | grep -qF 'FAIL cite features/f/done-1.md: `nosuch:design.md:152` unknown repo prefix' \
+  && printf '%s\n' "$bp" | grep -qF "no stale line cite remains" && ! printf '%s\n' "$bp" | grep -qF "design.md:152" \
+  && printf '%s\n' "$jr" | grep '"event": "warning"' | grep -qF "citation check" \
+  || fail "o11: a pass list with a failing cite must be re-asked once, the FAIL quoted, and the clean list reach the builder (rc=$rc): $out
+$jr"
+fx "$S/pc2" 'true'; cfg4 edit.sh edit.sh "$PC twice"; task4 "$S/pc2"
+[ "$rc" = 1 ] && [ "$(disp builder)" = 0 ] && [ "$(disp inspector)" = 2 ] \
+  && printf '%s\n' "$esc" | grep -qF 'fails the citation check twice' && printf '%s\n' "$esc" | grep -qF 'design.md:152' \
+  || fail "o11: a pass list failing its cites twice must halt before the builder (rc=$rc): $out
+$esc"
+briefed "unexpected state" "passlist"
+# a FAIL the build may still cure (here a file it creates) is left to the gates: no second dispatch, the list reaches the builder
+fx "$S/pcn" 'true'; cfg4 edit.sh edit.sh "$PC newfile"; task4 "$S/pcn"
+[ "$(disp builder)" = 1 ] && [ "$(disp inspector)" = 2 ] && [ -z "$(find "$W" -name 'passlist-cites*')" ] \
+  && cat $(find "$W" -name builder-0.prompt.md) /dev/null | grep -qF 'docs/new.md:3' \
+  || fail "o11: a pass list citing a file the build creates must cost one dispatch and reach the builder (rc=$rc): $out
+$jr"
+fx "$S/pc0" 'true'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/pc0"
+[ "$(disp builder)" = 1 ] && [ -z "$(find "$W" -name 'passlist-cites*')" ] \
+  && printf '%s\n' "$jr" | grep '"event": "kit"' | grep -qF '"script": "spec_lint.py"' \
+  || fail "o11: a clean pass list must be checked and cost one dispatch (rc=$rc): $jr"
+# a section that only answers "None." asks nothing: the pass list and the builder run on to the gates (2026-12-08 live run)
+fx "$S/decnone" 'true'; cfg4 "/bin/sh $F/decide.sh none" edit.sh "/bin/sh $F/decide.sh none"; task4 "$S/decnone"
+[ "$(disp builder)" = 1 ] && [ -n "$(find "$W" -name 'gate-0.out')" ] && ! printf '%s\n%s\n' "$out" "$esc" | grep -qF "asks for a decision" \
+  || fail "o11: a Decision needed section reading only 'None.' must not halt the pass list or the builder (rc=$rc): $out
+$esc"
+(cd "$O" && python3 - <<'PY'
+import sys
+sys.dont_write_bytecode = True
+import escalation
+for text in ("## Decision needed\n\nNone of the paths exist: which one?\n", "## Decision needed\n", "## Decision needed\n\nNone.\nKeep A or B?\n"):
+    assert escalation.asks_decision(text), text
+for text in ("## Decision needed\nN/A\n## Next\nA or B?\n", "1. ok\n### Decision needed\n\n**None.** Both agree.\n", "1. ok\n"):
+    assert not escalation.asks_decision(text), text
+PY
+) || fail "o11: asks_decision must stop on a question or an empty section, and pass a none answer"
 # a guarded write in the same round still trips first
 fx "$S/decplant" 'test -f edited.txt'; cfg4 "/bin/sh $F/decide.sh plant" edit.sh passlist.sh; task4 "$S/decplant"
 [ "$rc" = 1 ] && briefed "trust or security tripwire" "do not rerun" || fail "o11: a guarded write must outrank the decision stop (rc=$rc): $esc"

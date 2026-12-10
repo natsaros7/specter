@@ -72,6 +72,20 @@ j = specter_run.Journal("20261129T999999-1", st)
 for e in events:
     j.write(e)
 assert len(renders) == 8, (len(renders), events)
+# a released run (escalated, released, then its reset row release) leaves Waiting on you; escalated alone waits, and so does
+# released without that reset (a failed write or a kill between the two: route.release posts it held, or row 13 reposts it)
+rel = st / "rel"; (rel / "journal").mkdir(parents=True); (rel / "w").mkdir()
+(rel / "w" / "escalation.md").write_text("held")
+jl = rel / "journal" / "20261129T110000-1.jsonl"
+jl.write_text('{"event":"task_start","ts":"2026-11-29T10:00:00Z","feature":"f","n":1,"work":"%s"}\n' % (rel / "w")
+              + '{"event":"escalated","ts":"2026-11-29T10:01:00Z","reason":"r"}\n')
+assert len(board_model.collect(rel, 1764410000)["escalations"]) == 1, "an escalated run waits on the operator"
+with jl.open("a") as f:
+    f.write('{"event":"released","ts":"2026-11-29T10:02:00Z","rung":"manager","call":"release"}\n')
+assert len(board_model.collect(rel, 1764410000)["escalations"]) == 1, "released without its reset is still held"
+with jl.open("a") as f:
+    f.write('{"event":"reset","ts":"2026-11-29T10:02:01Z","row":"release"}\n')
+assert len(board_model.collect(rel, 1764410000)["escalations"]) == 0, "a released run must leave Waiting on you"
 PY
 # hostile prs.json: a javascript: url and a quote stay inert
 printf '[{"number":1,"title":"a\\"b<x>","url":"javascript:alert(1)","author":{"login":"u"}}]\n' > "$JB/prs.json"

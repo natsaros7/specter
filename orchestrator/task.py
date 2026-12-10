@@ -19,6 +19,7 @@ from publish import Publish
 from record import Record, _keep, _stopped
 from resume import Reconcile, resume
 from review import Review
+from route import Route
 from specter_run import STATE
 from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident
 # re-exported for the selftest (o4, o8, o10, o11) and tests/prop.py, which import them from here
@@ -30,7 +31,7 @@ from stream import KEEP_MAX, STREAM_MAX, USAGE, read_stdout
 from workspace import tail_text
 
 
-class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, Gates, Review, Assemble, Publish, Escalate):
+class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, Gates, Review, Assemble, Publish, Escalate, Route):
     """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
     base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
 
@@ -39,6 +40,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.ident = self.commit_ident()
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
+        self.reset_row = None  # the row of the reset resume wrote in this run (a maintainer's), which lifts the release bound (route.py)
         self.started = False  # task_start is journaled: from here on the reconciler sees this run
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.integration = integration(feature)  # every PR's base (v200)

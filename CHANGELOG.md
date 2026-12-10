@@ -5,7 +5,41 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating model (v150, #343), all on `main`.
+## [0.13.0] - 2026-12-09
+
+Review scaling (v095) and orchestrator slice 1 (v090), which add the container runtime and the factory board. The operating
+model in the kit (v150 to v172): ten role cards, seven playbooks, a merge bar a script applies, and faster board tooling.
+The manager seats (v180) now answer and release a halt their rung owns on platform runs in the container runtime, instead
+of every halt waiting for a person. The orchestrator checks the pass list's citations before round 0. R3 stands at 14 of 20
+(10 of 20 counting deliveries only) and the maintainer reviews it at 20; run 3 delivered 7 of 7 tasks on specter itself.
+The orchestrator is not installed into projects; see `kit/docs/upgrading.md` for what an upgrade changes.
+
+### Added, manager seats and release by rung (v180, #369, #437)
+- In a specter-run with the platform on and the container runtime, after the claim and before any push, a halt whose rung is
+  the build, inspection or operations manager dispatches that manager's seat once. Every other run holds the halt for a person. The seat's report
+  needs one `## Call` (`release`, `board` or `maintainer`) and a `## Decision record`; anything else fails closed to the
+  Maintainer. The record is quoted (masked, capped, fenced, marked unverified) and only the parsed tokens decide the next step.
+- A `release` posts the escalation and the record as one comment on the plan issue, with no `specter:escalated` label, and
+  the run goes on. A task is released this way once since its last reset; its next manager-rung halt goes to the Board rung.
+- `tripwire` and `guarded-task` still hard-stop for the Maintainer, with no seat dispatched.
+- The journal's `escalated` line carries `kind` and `rung`; the factory board leaves a released run out of "Waiting on you".
+- A runner that exits 0 without writing a report file now has its final result taken as the report (journaled
+  `report_from_result`, #458, #460). Under a real docker client, a gate that floods its output now halts as `gate-limit`,
+  not as red `gates` (#455). Live evidence:
+  `docs/evals/2026-12-09-v180-routing-live.md` (#459).
+
+### Fixed, orchestrator (#477, #482)
+- The pass list's citations are checked before round 0. A list with a citation that fails and that no build cures goes
+  back to the Inspector once with the FAIL lines quoted, instead of failing the run later. A second bad list halts
+  `review-shape` at the inspection manager before any builder runs.
+
+### Added, R3 run 3 (v190, #329, #486)
+- `docs/evals/2026-12-09-specter-r3-run3.md`: seven single tasks on specter with the v180 seats, 7 of 7 delivered for 7.36 USD
+  of the 20 USD cap. Two first attempts hit factory defects (#458, #477); both were fixed and the reruns passed. R3 stands at
+  14 of 20 (10 of 20 counting deliveries only); the maintainer reviews it at 20.
+
+### Changed, retro
+- Retro rule 22, durable handover, in `docs/retro/ledger.md` (#446).
 
 ### Changed, merge bar hardening (v171, #424, #436)
 - `ready.visible`, and so provenance, reads a PR body by the document-order walk `pr_body.py` uses (now `ready.walk`,
@@ -77,10 +111,28 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
 ### Changed, operating model (v150)
 - The Builder runs on light (`claude-haiku-5-5`) in both shipped configs. The Inspector stays on Opus for every task until the runner split (#370).
 - A story gets an integration branch: task PRs merge into it at the bar (gates and a clean review at the head, Evidence, provenance) through a script, never an agent, and the Maintainer merges one final story PR. Agent credentials still cannot approve or merge into the default branch. Today the orchestrator opens every PR against the default branch (#368).
-- Two fix rounds, then the Build manager, the Board and the Maintainer in turn; today the code still stops every halt for a human (#369). A planned trust-layer change is built by hand on deep and inspected deep and adversarially; an unplanned one is a tripwire.
+- Two fix rounds, then the Build manager, the Board and the Maintainer in turn; until v180 (above in this release) the code stopped every halt for a human (#369). A planned trust-layer change is built by hand on deep and inspected deep and adversarially; an unplanned one is a tripwire.
 - Upgrade: an unedited `generator.md` or `reviewer.md` (card or sub-agent) is removed, and an edited one is kept with `install: kept <path>: edited since install; the role is now <new>`.
 
+### Changed, R3 run 1 fixes (v140, #316, #317, #319, #323, #324, #325, #326, #342)
+- A new `guarded-task` halt kind: a task whose spec declares a trust path as its own escalates to the Maintainer (#342).
+- The builder gets the hygiene counts (#319); `hygiene.py` is passed `--specs` in specter (#323); the trust halt quotes the
+  ratchet verdict (#324); the PR text comes from the task's REQ rows (#317); the box asks for `acceptEdits` and the
+  journal records the mode (#326); review follow-ups in #325.
+
+### Added, eval reports
+- R1 full runs 1 to 3 of E1 to E5: run 1 failed on an E4 spec defect, runs 2 and 3 passed, so R1 passes (#152, #155, #156).
+- R2 runs 1 to 3 on the sandbox and the R2 scorecard (#276, #284); R3 run 1 and run 2 on specter itself (#308, #394).
+
 ### Added, orchestrator
+- Container runtime trial (#103, #123, docs #140): `"runtime": "container"` runs the agents in boxes and the gates in
+  a gate container.
+- Factory board, a live local page of runs: `board.py`, `board_view.py` and `board_queue.py` (#114, #119, #121, #126),
+  with the retro board brief (#138).
+- `kit/scripts/scan_text.py` (#116, v100 task 2), a prompt-injection tripwire installed into projects.
+- Escalation briefs with a category and a Do-this action (#148); the run-setup and tool-use journal (#149); agents read
+  the repo's standards (#146).
+- `report_table.py` builds a run report's numbers from the journals (#165).
 - Egress allowlist wired in (v120 task 3, #131): every container-runtime task runs its boxes on a per-run `--internal` network with no gateway address and IPv6 off, reaching out only through the relay (`HTTPS_PROXY`); the relay is checked before each dispatch, its refusals journaled as `egress` events after each, and removed at the end. A relay that does not start or dies halts `infra`. The open default bridge is gone. The relay caps its deny log at 1000 lines.
 - `orchestrator/container/egress_relay.py` and the `egress_allow` config key (v120 task 2, #131): the CONNECT-only egress allowlist relay and its validator `egress.allow`, tested in process (G6 `egress`, o1).
 - Box image `specter-box:0.2` (#226): base `eclipse-temurin:21.0.13_9-jdk-noble` (Ubuntu 24.04, python 3.12, git 2.43) replaces the Ubuntu 22.04 base whose python 3.10 could not parse `board_view.py`; `PYTHONDONTWRITEBYTECODE=1` baked in. Rebuild the image and re-seed `specter-box-m2`.
@@ -191,6 +243,7 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
   and the `task.py` size pin is gone.
 
 ### Fixed
+- `install.put_block` and `install.drop_block` round-trip a file that ends in a lone CR (no `\n`) byte for byte, so install and uninstall keep it (#206).
 - `gates.py` quoted a passing gate whose every line the scanner flags as that flagged line; it now says `exit 0`, as v100 section 29b specifies (v160 task 8, #395)
 - `ready.py` reported a real file with a non-ASCII name in a `### Verification` line as "symlink or not a file" or "missing at the head", because git quoted the path; both listings now use `-z` (#200).
 - `gates.py` and `guards.py` set `sys.dont_write_bytecode` before loading a sibling script, so running them never leaves a `__pycache__` in the kit folder (a trust path: the orchestrator escalated on a `scan_text` `.pyc`, #240). Selftest section 11 runs both with `PYTHONDONTWRITEBYTECODE` unset and asserts no bytecode appears.
@@ -201,6 +254,7 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
   only when it equals the kit's copy. A re-install backs up an edited hook to `.specs/kit.bak-*/project/git-hooks/`.
 
 ### Fixed, orchestrator
+- Sub-numbered task ids (11.1) are refused, where the task-line parser read 11.1 as task 11 (#297, #298).
 - #224: under the selftest's fake docker (G6 inside the gate container, with the real 196 MB acme m2 cache), PREP's copy no longer dies of SIGXFSZ (rc 153) on the 10 MB file-size limit: it lifts the limit for the copy and restores it before the gates start. In a real container the protection stays the docker client's output cap.
 - #240 (R2 run 1, E3): `spec_lint --cites` resolves a bare file name to the project's file when the only other match is an installed kit file
   (`.specs/kit/...`, such as a template of the same name); two project files still report "ambiguous (use the repo-relative path)".
@@ -229,8 +283,8 @@ Review scaling (v095, #94), orchestrator slice 1 (v090, #96) and the operating m
 - E6 ran on 2026-11-29: the reviewer caught 5 of 5 planted bugs on both runs, with 0 false blockers
   (`docs/evals/2026-11-29-acme.md`). That sample is too small to change a rule; the maintainer decides.
 - A hot spot does not block auto-merge, and `ready.py` does not enforce the two blocks yet.
-- The orchestrator is at rollout stage R1 (shadow runs). Its first run escalated, fail closed. Agents load the
-  operator's user-scope `CLAUDE.md` until the container runtime gives them a clean HOME.
+- R3 is at 14 of 20 (#329 open). On the host runtime agents still load the operator's user-scope `CLAUDE.md`; the
+  container runtime gives them a clean HOME.
 
 ## [0.12.0] - 2026-11-25
 
