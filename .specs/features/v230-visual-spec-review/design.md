@@ -27,8 +27,9 @@ board's (`orchestrator/board_view.py:261`); the kit cannot import the orchestrat
 
 ## Summaries ([REQ-V230-01])
 
-A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the second cell of the row that
-defines the id, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
+A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the definition is the first `[ID]` in
+requirements.md (as `kit/scripts/spec_lint.py:657-661` records it), so a later row or prose citing the id is never
+taken; its row's second cell, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
 Fallbacks: a REQ's first sentence (up to `. ` or the end), a task's text up to ` · after:` or ` — `; Markdown marks
 (`**`, backticks) stripped; cut at 80 (REQ) or 48 (task) characters with `…`. The lint WARNs on a lead over those
 lengths; the page cuts it the same way, so a long lead never breaks a node.
@@ -66,7 +67,7 @@ lengths; the page cuts it the same way, so a long lead never breaks a node.
 
 | Level | Finding | When |
 |---|---|---|
-| FAIL | `decision <id>: <rule>` for: fewer than two options; a repeated key; an option without ` — <trade-off>`; `recommended:` or `decided:` naming no option; `decided:` without a `YYYY-MM-DD` date or a who; `reverses:` naming its own id; an id used twice. A `discussion:` without `decided:` is fine: the entry stays open | any feature |
+| FAIL | `decision <id>: <rule>` for: fewer than two options; a repeated key; an option without ` — <trade-off>`; `recommended:` or `decided:` naming no option; `decided:` without a `YYYY-MM-DD` date or a who; `reverses:` naming its own id; an id used twice; a `recommended:`, `decided:` or `reverses:` line repeated in one entry. A `discussion:` without `decided:` is fine: the entry stays open | any feature |
 | WARN | `N REQ(s) without a lead, e.g. <id>`; `N task(s) without a lead, e.g. <n>`; `lead over 80 (48) characters: <id or n>` | `Proposed` features only |
 
 An old spec has no entry (no id with an option line), so it gets no FAIL; only v220 and this feature are `Proposed`, so
@@ -80,7 +81,7 @@ Decisions, Tasks, Requirements, then the sticky copy bar. No timestamp, so the o
 - **Escaping.** Every spec string goes through `html.escape`. The script's data is `json.dumps(data)` with every `<`
   written as `\u003c` (`.replace("<", "\\u003c")`), so no spec text can close the script
   (`</script>`) or open a comment (`<!--`); the test parses the embedded JSON back to the original strings. CSP: `default-src 'none'; style-src 'unsafe-inline';
-  img-src data:; script-src 'sha256-<hash of the one script>'`.
+  img-src data:; script-src` with the hashes of the page's two scripts (design.md "The logic script").
 - **Picture.** `what-changes.svg` (`image/svg+xml`) or `what-changes.png` (`image/png`), SVG first, base64 into
   `<img alt="What changes: <title>">`. A script inside an SVG does not run in an `<img>`. A picture that is a symlink is
   skipped with a note (an untrusted branch could point it at any file). `shortcut:` no size cap; add one when a
@@ -94,15 +95,20 @@ Decisions, Tasks, Requirements, then the sticky copy bar. No timestamp, so the o
 
 ## Decision cards ([REQ-V230-07] [REQ-V230-11] [REQ-V230-15])
 
-Open entries first, then decided, each in file order. An entry a later entry `reverses:` is superseded: its cards
-are greyed, marked `superseded by <id>`, carry no buttons, and never enter the line. A card carries `data-id` and `data-key`; the decided key starts
-selected. The line: `decisions <feature>: ` then, comma-separated, `<id> <key>` for each open entry picked and each
-decided entry whose selection differs from its `decided:` key, and `<id> none` for an entry whose options are all
-dismissed. Each entry has a Discuss box (a `<textarea class="note">`) under its cards, and its `discussion:` lines
-above it as the thread so far. The copied text is a short block: the decisions line, then one `<id>: <note>` line per
-non-empty note (newlines in a note become spaces). Nothing picked and no note: the bar reads
-`decisions <feature>: (nothing picked)` and Copy is disabled. Copy uses
+Open entries first, then decided, each in file order. A card carries `data-id` and `data-key`; the decided key starts
+selected. **Superseded:** an entry a later entry `reverses:` shows its cards greyed under a `superseded by <id>` tag
+(a link to that entry), its recorded decision tag and its `discussion:` thread; it has no Pick, Dismiss or Discuss
+controls, the restore ignores it, and it never enters the copied text.
+
+The copied text, a short block: line 1 is `decisions <feature>: ` then, comma-separated, `<id> <key>` for each open
+entry picked and each decided entry whose selection differs from its `decided:` key, and `<id> none` for an entry
+whose options are all dismissed; with nothing picked it is `decisions <feature>: (nothing picked)`. Then one
+`<id>: <note>` line per non-empty note. Copy is enabled when there is a pick or a note. Copy uses
 `navigator.clipboard`, else a selected `textarea` (the spike's fallback, `file://` pages included).
+
+Each entry has a Discuss box (a `<textarea class="note">`) under its cards, and its `discussion:` lines above it as
+the thread so far. `discussion:` lines render as escaped text only: no `<a>` is ever built from spec text, a link in
+one stays a string to copy.
 
 Recording (Q4): for `Q2 b` on an open entry the controller adds `- decided: b <date> maintainer (<#issue or chat>)`;
 for a changed decided entry it adds a new entry `Q<next>` with the same options, `reverses: Q2` and that `decided:`
@@ -112,7 +118,27 @@ on the story issue or in the chat first, records `- discussion: <the answer in o
 writes `decided:` only once the maintainer's pick stands after the answer. No server and no GitHub read: the same
 paste path.
 
-**Remembered picks ([REQ-V230-15]).** Hooks the test asserts, one per state:
+**The logic script ([REQ-V230-07] [REQ-V230-15]).** The page has two scripts, both hashed in the CSP. The first,
+`<script id="logic">`, holds plain functions with no DOM, no `window` and no storage access; the second wires the DOM
+and storage to them. The test runs the first under `node` (design.md "Tests"), so a wrong line, restore or reset
+fails a case, not only a screenshot.
+
+| Function | Contract |
+|---|---|
+| `entries` | the page data: `[{id, keys, decided: key or "", superseded: true or false}]` |
+| `clean(note)` | every `\r`, `\n`, U+2028 and U+2029 becomes a space, trimmed, cut at 2000 characters, so a note never starts a second line |
+| `copyText(feature, entries, state)` | the block above, from `state = {sel: {id: key}, dis: [id+key], notes: {id: text}}` |
+| `recorded(entries)` | the state Reset gives: `sel` = every decided key, no dismissals, no notes |
+| `storageKey(feature, path)` | `"specter-view:" + path + ":" + feature`, path = `location.pathname`, so two checkouts or projects with the same feature name never share state (Chromium gives every `file://` page one store) |
+| `restore(raw, entries)` | `JSON.parse` inside `try`; used only when `sel` and `notes` are objects, `dis` an array and `decided` an object; per entry, dropped (pick, dismissals, note) when its stored `decided` differs from the entry's current one, so recording a decision resets that entry; ids and keys the page lacks, superseded entries and non-string notes dropped; anything else gives `recorded(entries)` |
+
+Stored value: `{"decided": {id: key or ""}, "sel": {...}, "dis": [...], "notes": {...}}`, written on every change.
+The DOM script writes restored text only through `.value` and `textContent`, never `innerHTML`. Every storage call
+sits inside `try`, so a blocked store only loses the memory. The store is a convenience in one browser, not a record:
+the record is the pasted line, written into this file (Q4).
+
+**Remembered picks ([REQ-V230-15]).** The hooks, one per state (the Python test checks they exist; the logic is
+tested under `node`, the clicks in task 7's browser proof):
 
 | State | Markup and script |
 |---|---|
@@ -120,11 +146,8 @@ paste path.
 | dismissed | card class `off` (opacity .45), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
 | question header | `<span class="live">your pick: b</span>` (or `no pick`), and `<span class="changed">changed</span>` while the selection differs from `decided:` |
 | copy | button text `Copied` for 1.2 s on success; on failure of `navigator.clipboard` (common on `file://`), a selected `textarea` and the text `Selected: press Cmd/Ctrl+C` |
-| discuss | a `<textarea class="note" data-id="<id>">` per entry, its `discussion:` lines in a `<ol class="thread">` above it, and `<id>: <note>` lines in the copied block |
-| memory | `localStorage` key `specter-view:<feature>`, value `{"sel": {id: key}, "dis": [id+key], "notes": {id: text}}`, written on every change and read on load; every storage call inside `try`, so a blocked store only loses the memory; a `Reset to recorded` button removes the key, clears the notes and reselects the `decided:` keys |
-
-Stored state is restored only for ids and keys the page still has, so an edited spec never shows a ghost pick. The
-store is a convenience in one browser, not a record: the record is the pasted line, written into this file (Q4).
+| discuss | a `<textarea class="note" data-id="<id>">` per entry, its `discussion:` lines in a `<ol class="thread">` above it |
+| memory | `localStorage` under `storageKey(feature, location.pathname)`; a `Reset to recorded` button removes the key and applies `recorded(entries)` |
 
 ## Task graph ([REQ-V230-08])
 
@@ -241,7 +264,15 @@ exit 1 on any FAIL), run by selftest section 13f. The decisions cases parse a fr
 pick never turns a test red. Fixtures in a `tempfile` folder: a recorded `decided:` line, a `discussion:` line
 without `decided:`, an id-like heading with prose and no option line, an old feature (requirements.md only, heading REQs), a free-form Decisions table, hostile text in every
 field (and the embedded JSON parsed back), v200's `after:` shape, a chain without `after:`, an unknown id, a self
-edge, an unreadable `after:`, a `11.1` checkbox, a cycle, symlinked picture and output. Geometry: every route segment is
+edge, an unreadable `after:`, a `11.1` checkbox, a cycle, symlinked picture and output, a hostile `discussion:` line. **Node.** The logic cases write the `<script id="logic">` text and a small harness to a `tempfile` folder and run
+`node` on it: `copyText` (pick, changed decided, `none`, nothing picked with a note, a note with each line separator),
+`restore` (a stored pick for an entry whose `decided:` changed is dropped; a stored id or key the page lacks; a
+superseded entry; `<img onerror>` as a key and as a note; a non-object `sel`; broken JSON), `recorded`, and
+`storageKey` with two paths. Without `node` on PATH they print one `SKIP node missing: N logic cases` line and the
+file still exits 0; with `SPEC_VIEW_REQUIRE_NODE=1` that SKIP is a FAIL. The gate image (`python:3.12`, `tests/gates.sh`
+`--docker`) has no `node`, so G3 there prints the SKIP and passes; the task gates run the test on the host with
+`SPEC_VIEW_REQUIRE_NODE=1`, where `node` must exist. `shortcut:` G3 does not run the logic cases in Docker; add `node`
+to the gate image when the image is pinned or a JS change slips past a host run. Geometry: every route segment is
 tested against every node box. Every task: `python3 tests/spec_view_test.py`, then `sh tests/gates.sh --docker`.
 
 ## Rollout / rollback
