@@ -21,7 +21,7 @@ labels: enhancement
 <the feature folder under .specs/features/, or: none yet>
 
 ## Tasks
-- [ ] #<task issue number> <title> (wave <n>, depends on #<n>)
+- [ ] #<task issue number> <title> (<wave and dependencies>)
 
 ## Pick-up prompt
 ```text

@@ -1,6 +1,7 @@
 """The issue format (v220 design.md): the section parser, the kind rule, the structure findings `track.py --audit` prints,
 the `tracker` config of spec-kit.json, the type label `file` and `edit` set, and the Next up list. Python 3.8+, stdlib only,
-no gh call and no CLI: track.py reads and writes, this module only judges. Issue bodies are untrusted text: parsed, never run.
+no gh call and no CLI: track.py reads and writes, this module only judges. Issue bodies are untrusted text: parsed, never
+run, and never quoted in a finding (fixed words, numbers, label and repo names only).
 
 An issue is a node as the audit's GraphQL page gives it: number, state, title, body, authorAssociation, milestone{title},
 labels{nodes{name}}, parent{number state repository{nameWithOwner}}.
@@ -91,11 +92,11 @@ def body_findings(body, kind):
             out.append("pick-up prompt has %d lines, want at most %d" % (n, PROMPT_MAX))
         filled = [line.lstrip() for line in prompt if not is_empty(line)]  # a key on a placeholder line is not there
         out += ["pick-up prompt lacks %s:" % k for k in PROMPT_KEYS if not any(line.startswith(k + ":") for line in filled)]
-    parent = [line.strip() for line in secs.get("parent", []) if not is_empty(line)]
+    parent = [line for line in secs.get("parent", []) if not is_empty(line)]  # never quoted: findings carry no issue text
     if parent and kind == "goal" and not re.search(r"\bgoal\b", " ".join(parent), re.I):
-        out.append('Parent says "%s", want goal' % parent[0])
+        out.append("Parent does not say goal")
     elif parent and kind != "goal" and said_parent(secs) is None:
-        out.append('Parent says "%s", want #N' % parent[0])
+        out.append("Parent has no #N")
     return out
 
 
@@ -137,8 +138,9 @@ def issue_lines(issue, info, cfg):
     body = issue.get("body") or ""
     if is_bot(body):  # bot-filed items keep the orchestrator's shape; shortcut: the marker alone decides, add _find's author test if abused
         return []
-    if issue.get("authorAssociation") not in COLLABORATORS and not issue.get("milestone"):
-        return ["untriaged: " + issue["title"]]  # a stranger's issue lists, never fails; milestoning it is triage
+    if issue["authorAssociation"] not in COLLABORATORS and not issue["milestone"]:  # by key: a query without them fails
+        # a stranger's issue lists, never fails; its title stays out: merge_bar prints findings into the controller's context
+        return ["untriaged: opened by %s, no milestone" % issue["authorAssociation"]]
     native, foreign, said, par, k = info[issue["number"]]
     out = []
     if k != "goal":
@@ -152,7 +154,7 @@ def issue_lines(issue, info, cfg):
             out.append("parent #%d is not open" % par)
         elif k != "story" and par is not None and info[par][4] != "story":
             out.append("parent #%d is not a story" % par)
-    if not issue.get("milestone"):
+    if not issue["milestone"]:
         out.append("no milestone")
     names = labels_of(issue)
     types = sorted(x for x in names if x in cfg["type_labels"])
