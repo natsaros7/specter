@@ -28,7 +28,7 @@ def plain(s):
 
 def lead(text):
     m = re.match(r"\*\*(.+?)\*\*", text)
-    return m.group(1).strip().removesuffix(".") if m else None
+    return re.sub(r"\.$", "", m.group(1).strip()) if m else None
 
 
 def summary(text, limit, task=False):
@@ -37,7 +37,7 @@ def summary(text, limit, task=False):
     if found is None and task:
         found = re.split(r" · after:| — ", text)[0]
     elif found is None:
-        found = text.split(". ")[0].removesuffix(".")
+        found = re.sub(r"\.$", "", text.split(". ")[0])
     s = plain(found)
     return s if len(s) <= limit else s[:limit - 1].rstrip() + "…"
 
