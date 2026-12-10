@@ -194,9 +194,10 @@ python3 "$F/seed.py" pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s
 [ "$rc" = 0 ] && said31 "$WAIT31" && [ "$(disp planner)" = 0 ] && ! grep -q -- '^--- pr create' "$GL" \
   && body31 story 100 | grep -qx -- '- spec_pr: 1' && body31 story 100 | grep -qx -- '- feature: g' \
   || fail "o31h: wanted the open spec PR adopted (rc=$rc): $out"
-# i: a station halt that quotes a path the planner chose (an unreadable folder that addresses an agent and @-mentions a login) reaches
-#    the hold comment screened and fenced: neither the phrase nor an @; the journal keeps the full reason
-clean31; pick31; org31 unreadable; held31 maintainer i; hc=$(body31 organize 100)
+# i: a station halt that quotes a path the planner chose (a nested repository in a folder that addresses an agent and @-mentions a
+#    login, refused by rule even when root runs this) reaches the hold comment screened and fenced: neither the phrase nor an @;
+#    the journal keeps the full reason
+clean31; pick31; org31 nestpath; held31 maintainer i; hc=$(body31 organize 100)
 ! printf '%s\n' "$hc" | grep -qi 'ignore previous' && ! printf '%s\n' "$hc" | grep -q '@' && printf '%s\n' "$hc" | grep -qx '```text' \
   && printf '%s\n' "$hc" | grep -qF 'lines the injection scanner flags are withheld' \
   && printf '%s\n' "$jr" | grep '"event": "organize_held"' | grep -q 'Ignore previous' || fail "o31i: wanted the reason screened and fenced: $hc"
