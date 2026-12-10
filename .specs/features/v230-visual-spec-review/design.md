@@ -45,15 +45,20 @@ lengths; the page cuts it the same way, so a long lead never breaks a node.
 - recommended: a
 - decided: a 2026-12-10 maintainer (#513)
 - reverses: O19
+- discussion: <one line: the answer, and a link to the comment>
 ```
 
-- Fenced code blocks are skipped first (the example above is not an entry). An entry starts at a `### ` heading
+- Fenced code blocks are skipped first (the example above is not an entry). A candidate starts at a `### ` heading
   inside a section whose heading matches `^## Decisions\b`, when the heading's first word matches
   `[A-Z][A-Z0-9-]*[0-9]` (the id). The rest of the heading is the question. It ends at the next `### ` or `## `.
+- A candidate is an entry only when at least one option line `- <letter>: ` follows its heading. Any other candidate
+  (an ADR-lite `### D1 Use Kafka` with prose under it) is ignored like free-form text, so no installed spec FAILs on
+  upgrade; a real entry with one option still FAILs "fewer than two options".
 - Option lines: `- <key>: <label> — <trade-off>`, key one letter a to z. Non-blank lines before the first `- ` line are
-  the context. `recommended:`, `decided:` and `reverses:` are optional; `who` is the rest of the `decided:` line.
-- Free-form Decisions tables and headings like `### Open questions, answered 2026-11-29` match no id, so the page shows
-  no cards for them and a one-line note that design.md has a free-form Decisions section.
+  the context. `recommended:`, `decided:` and `reverses:` are optional, once each; `who` is the rest of the `decided:`
+  line. `discussion:` lines are optional and repeatable, one line each, in order: the thread so far.
+- Free-form Decisions tables, headings like `### Open questions, answered 2026-11-29` and id-like headings with no
+  option line are no entry, so the page shows no cards for them and a one-line note that design.md has a free-form Decisions section.
 
 ## Lint findings ([REQ-V230-03])
 
@@ -61,38 +66,51 @@ lengths; the page cuts it the same way, so a long lead never breaks a node.
 
 | Level | Finding | When |
 |---|---|---|
-| FAIL | `decision <id>: <rule>` for: fewer than two options; a repeated key; an option without ` — <trade-off>`; `recommended:` or `decided:` naming no option; `decided:` without a `YYYY-MM-DD` date or a who; `reverses:` naming its own id; an id used twice | any feature |
+| FAIL | `decision <id>: <rule>` for: fewer than two options; a repeated key; an option without ` — <trade-off>`; `recommended:` or `decided:` naming no option; `decided:` without a `YYYY-MM-DD` date or a who; `reverses:` naming its own id; an id used twice. A `discussion:` without `decided:` is fine: the entry stays open | any feature |
 | WARN | `N REQ(s) without a lead, e.g. <id>`; `N task(s) without a lead, e.g. <n>`; `lead over 80 (48) characters: <id or n>` | `Proposed` features only |
 
-An old spec has no entry (no id matches), so it gets no FAIL; only v220 is `Proposed`, so the new WARNs land there
-alone. Task 1 measures the FAIL lines on `.specs` and `examples/acme-shop/.specs` before and after.
+An old spec has no entry (no id with an option line), so it gets no FAIL; only v220 and this feature are `Proposed`, so
+the new WARNs land on those two. Task 1 measures the FAIL lines on `.specs` and `examples/acme-shop/.specs` before and after.
 
 ## The page ([REQ-V230-04] [REQ-V230-05] [REQ-V230-06] [REQ-V230-09])
 
 Sections in order, the spike's: header (title, lead, status, progress bar), What changes (when the picture exists),
 Decisions, Tasks, Requirements, then the sticky copy bar. No timestamp, so the output is a pure function of the files.
 
-- **Escaping.** Every spec string goes through `html.escape`. The script's data is `json.dumps(data)` with `<` written
-  as `<`, so no spec text can close the script. CSP: `default-src 'none'; style-src 'unsafe-inline';
+- **Escaping.** Every spec string goes through `html.escape`. The script's data is `json.dumps(data)` with every `<`
+  written as `\u003c` (`.replace("<", "\\u003c")`), so no spec text can close the script
+  (`</script>`) or open a comment (`<!--`); the test parses the embedded JSON back to the original strings. CSP: `default-src 'none'; style-src 'unsafe-inline';
   img-src data:; script-src 'sha256-<hash of the one script>'`.
 - **Picture.** `what-changes.svg` (`image/svg+xml`) or `what-changes.png` (`image/png`), SVG first, base64 into
-  `<img alt="What changes: <title>">`. A script inside an SVG does not run in an `<img>`. `shortcut:` no size cap; add
-  one when a picture passes 1 MB.
+  `<img alt="What changes: <title>">`. A script inside an SVG does not run in an `<img>`. A picture that is a symlink is
+  skipped with a note (an untrusted branch could point it at any file). `shortcut:` no size cap; add one when a
+  picture passes 1 MB.
+- **Paths.** `FEATURE` must match the kebab folder rule (`orchestrator/specter_run.py:23`), else exit 2, so `../x`
+  never resolves. An output file that is a symlink is refused with exit 2, never written through.
+- **Size.** If `spec_view.py` would pass 450 lines, the graph (layers, routes) moves to `kit/scripts/spec_graph.py`,
+  a pure library; the split is decided now so task 3 does not argue it.
 - **Old features.** No design.md: no Decisions section. No tasks.md: no graph and `0 of 0 tasks`. A REQ whose row has
   fewer than three cells shows the cells it has.
 
 ## Decision cards ([REQ-V230-07] [REQ-V230-11] [REQ-V230-15])
 
-Open entries first, then decided, each in file order. A card carries `data-id` and `data-key`; the decided key starts
+Open entries first, then decided, each in file order. An entry a later entry `reverses:` is superseded: its cards
+are greyed, marked `superseded by <id>`, carry no buttons, and never enter the line. A card carries `data-id` and `data-key`; the decided key starts
 selected. The line: `decisions <feature>: ` then, comma-separated, `<id> <key>` for each open entry picked and each
 decided entry whose selection differs from its `decided:` key, and `<id> none` for an entry whose options are all
-dismissed. Nothing picked: the bar reads `decisions <feature>: (nothing picked)` and Copy is disabled. Copy uses
+dismissed. Each entry has a Discuss box (a `<textarea class="note">`) under its cards, and its `discussion:` lines
+above it as the thread so far. The copied text is a short block: the decisions line, then one `<id>: <note>` line per
+non-empty note (newlines in a note become spaces). Nothing picked and no note: the bar reads
+`decisions <feature>: (nothing picked)` and Copy is disabled. Copy uses
 `navigator.clipboard`, else a selected `textarea` (the spike's fallback, `file://` pages included).
 
 Recording (Q4): for `Q2 b` on an open entry the controller adds `- decided: b <date> maintainer (<#issue or chat>)`;
 for a changed decided entry it adds a new entry `Q<next>` with the same options, `reverses: Q2` and that `decided:`
 line, and leaves the old one as history (`spec-rules.md` §4: a decision changes only by a new dated entry); for
-`none` the planner rewrites the options and renders again.
+`none` the planner rewrites the options and renders again. A noted entry stays open: the controller answers the note
+on the story issue or in the chat first, records `- discussion: <the answer in one line> <link to the comment>`, and
+writes `decided:` only once the maintainer's pick stands after the answer. No server and no GitHub read: the same
+paste path.
 
 **Remembered picks ([REQ-V230-15]).** Hooks the test asserts, one per state:
 
@@ -102,7 +120,8 @@ line, and leaves the old one as history (`spec-rules.md` §4: a decision changes
 | dismissed | card class `off` (opacity .45), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
 | question header | `<span class="live">your pick: b</span>` (or `no pick`), and `<span class="changed">changed</span>` while the selection differs from `decided:` |
 | copy | button text `Copied` for 1.2 s on success; on failure of `navigator.clipboard` (common on `file://`), a selected `textarea` and the text `Selected: press Cmd/Ctrl+C` |
-| memory | `localStorage` key `specter-view:<feature>`, value `{"sel": {id: key}, "dis": [id+key]}`, written on every change and read on load; every storage call inside `try`, so a blocked store only loses the memory; a `Reset to recorded` button removes the key and reselects the `decided:` keys |
+| discuss | a `<textarea class="note" data-id="<id>">` per entry, its `discussion:` lines in a `<ol class="thread">` above it, and `<id>: <note>` lines in the copied block |
+| memory | `localStorage` key `specter-view:<feature>`, value `{"sel": {id: key}, "dis": [id+key], "notes": {id: text}}`, written on every change and read on load; every storage call inside `try`, so a blocked store only loses the memory; a `Reset to recorded` button removes the key, clears the notes and reselects the `decided:` keys |
 
 Stored state is restored only for ids and keys the page still has, so an edited spec never shows a ghost pick. The
 store is a convenience in one browser, not a record: the record is the pasted line, written into this file (Q4).
@@ -111,9 +130,13 @@ store is a convenience in one browser, not a record: the record is the pasted li
 
 1. **Tasks.** `spec_lint.task_blocks` on tasks.md; number from the checkbox line, `after:` with the ready rule's
    pattern (`orchestrator/specter_run.py:27`, copied: the kit cannot import the orchestrator), REQs with the
-   feature's `req_id_pattern`, issue `#N` from the block (first match), ticked from the checkbox.
+   feature's `req_id_pattern`, issue `#N` as the first `#N` after the checkbox line's first ` — ` (none without one),
+   ticked from the checkbox. The number is `^\s*- \[[ xX]\] (\d+)\s`; a checkbox without one (`11.1`) and a repeated
+   number are listed under the graph and skipped.
 2. **Edges.** Explicit `after:` ids; no `after:` means every lower-numbered task (implicit, dashed). Unknown ids are
-   dropped and listed. A cycle (depth-first search) drops its closing edge, and the page lists it.
+   dropped and listed; so is a self edge (`after: 3` on task 3). An `after:` the pattern cannot read gives that task
+   no edges and the state `waiting` (the orchestrator never runs it), and is listed. A cycle (depth-first search)
+   drops its closing edge, and the page lists it. Every one of these warns and skips; none raises.
 3. **Reduction.** Drop `a → n` when `a` is reachable from another prerequisite of `n`. At most a few dozen tasks, so
    the cubic loop is fine (`shortcut:` O(n³); index reachability when a feature passes 100 tasks).
 4. **Layers.** `layer(n) = 0` without prerequisites, else `1 + max(layer(p))`. An edge spanning k layers gets a bend
@@ -130,8 +153,8 @@ store is a convenience in one browser, not a record: the record is the pasted li
 
 ## ADR export ([REQ-V230-10])
 
-`--adr` prints, per decided entry in file order, `# <id>: <question>`, `Status: Accepted <date> by <who>` plus
-`Supersedes <id>.` when it reverses one, then `## Context` (the context paragraph, then `Feature: <name>, design.md`),
+`--adr` prints, per decided entry in file order, `# <feature> <id>: <question>` (ids repeat across features), `Status: Accepted <date> by <who>` plus
+`Supersedes <id>.` when it reverses one, then `## Context` (the context paragraph, the `discussion:` lines, then `Feature: <name>, design.md`),
 `## Options` (`- <key>. <label>: <trade-off>`), `## Decision` (`<key>. <label>`), `## Consequences` (the chosen
 trade-off, then `Not taken: <labels>`). The project files them in its ADR folder; the stub is a start, not the record.
 
@@ -213,9 +236,12 @@ open entries to batch the maintainer's questions.
 ## Tests
 
 `tests/spec_view_test.py` (stdlib, the house import guard as `tests/track_test.py`; one `ok`/`FAIL` line per case,
-exit 1 on any FAIL), run by selftest section 13f. Fixtures in a `tempfile` folder: the new format (this feature's
-own files), an old feature (requirements.md only, heading REQs), a free-form Decisions table, hostile text in every
-field, v200's `after:` shape, a chain without `after:`, an unknown id and a cycle. Geometry: every route segment is
+exit 1 on any FAIL), run by selftest section 13f. The decisions cases parse a frozen copy of this design's block,
+`tests/spec_view/decisions.md`, and assert ids and option keys only, never open or decided state, so recording a
+pick never turns a test red. Fixtures in a `tempfile` folder: a recorded `decided:` line, a `discussion:` line
+without `decided:`, an id-like heading with prose and no option line, an old feature (requirements.md only, heading REQs), a free-form Decisions table, hostile text in every
+field (and the embedded JSON parsed back), v200's `after:` shape, a chain without `after:`, an unknown id, a self
+edge, an unreadable `after:`, a `11.1` checkbox, a cycle, symlinked picture and output. Geometry: every route segment is
 tested against every node box. Every task: `python3 tests/spec_view_test.py`, then `sh tests/gates.sh --docker`.
 
 ## Rollout / rollback
@@ -227,7 +253,8 @@ which no existing spec has, and its WARNs touch `Proposed` features only. No con
 ## Spec and doc impact
 
 `kit/playbooks/new-feature.md` §3 and §6, `kit/roles/planner.md`, `kit/templates/feature/{requirements,design,tasks}.md`,
-`docs/reference.md` (the command), `CHANGELOG.md`, the root `.gitignore`.
+`docs/reference.md` (the command), `CHANGELOG.md`, the root `.gitignore`, and `.specs/steering/spec-rules.md:35`
+("keeps a Decisions table" becomes the decisions block; rule text, so the maintainer's edit, in task 6).
 
 ## Open questions
 
