@@ -28,7 +28,7 @@ board's (`orchestrator/board_view.py:261`); the kit cannot import the orchestrat
 ## Summaries ([REQ-V230-01])
 
 A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the definition is the first `[ID]` in
-requirements.md (as `kit/scripts/spec_lint.py:657-661` records it), so a later row or prose citing the id is never
+requirements.md (as `kit/scripts/spec_lint.py#lint_all` records it), so a later row or prose citing the id is never
 taken; its row's second cell, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
 Fallbacks: a REQ's first sentence (up to `. ` or the end), a task's text up to ` · after:` or ` — `; Markdown marks
 (`**`, backticks) stripped; cut at 80 (REQ) or 48 (task) characters with `…`. The lint WARNs on a lead over those
