@@ -110,7 +110,8 @@ class SpecRun(Workspace, Dispatch):
         (rung maintainer), naming no agent-written path in the reason: the paths go to the journal only."""
         nested = self.nested_repos()  # before any git call could recurse into one
         if nested:  # guard: ORCH_SELFTEST_ONLY=o31
-            raise Halt(1, f"the planner planted {len(nested)} nested repositor(ies) in the spec worktree", kind="tripwire")
+            raise Halt(1, f"the planner planted {len(nested)} nested repositor(ies) in the spec worktree: " + ", ".join(nested[:3]),
+                       kind="tripwire")  # the paths are the planner's: hold() screens and fences them before they are posted
         self.verify("planner")
         changes = [e for e in self.git("status", "--porcelain", "-z", "--untracked-files=all", "--ignored").split("\0") if e]
         new = sorted(e[3:] for e in changes if e.startswith("?? "))
