@@ -12,6 +12,8 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 TRACK = Path(__file__).resolve().parent.parent / "kit/scripts/track.py"
 TMP = Path(tempfile.mkdtemp())
+sys.path.insert(0, str(TRACK.parent))
+import issue_format as F  # noqa: E402
 FAKE = r'''#!/usr/bin/env python3
 import json, os, re, sys
 a = sys.argv[1:]
@@ -309,7 +311,232 @@ def file_dry_run_creates_nothing():
     assert rc == 0 and not rest_writes(calls) and "repos/o/r/issues" in out, (rc, out)
 
 
-for name, fn in list(globals().items()):
-    if name.startswith(("audit_", "move_", "bad_", "preflight_", "file_")) and callable(fn):
+
+
+# --- issue_format (v220 design.md): pure functions, no gh; cases named format_<REQ>_... ---
+TEMPLATES = TRACK.parent.parent / "templates/issues"
+TASK_BODY = """Parse issue bodies for the check.
+
+## Goal
+The parser exists.
+
+## Why
+No code knows the shape.
+
+## Done when
+- [ ] tests pass
+
+## Parent
+#2
+
+## Spec
+.specs/features/x/
+
+## Spec task
+1 the parser
+
+## Touches
+kit/scripts/x.py
+
+## Pick-up prompt
+```text
+Goal: parse
+Read: design.md
+Do: write it
+Gate: python3 t.py
+```
+"""
+
+
+def filled(kind, parent=2):
+    """The kind's template with its Parent set to #parent and every other placeholder filled."""
+    t = (TEMPLATES / (kind + ".md")).read_text()
+    return re.sub(r"<[^<>]*>", "x1", re.sub(r"#<[^<>]*>", "#%d" % parent, t, count=1))
+
+
+def node(n, body=TASK_BODY, labels=("enhancement",), milestone="0.1", parent=None, assoc="OWNER", state="OPEN"):
+    """An issue as the audit's GraphQL page gives it; parent is a number in o/r, a (repo, number) pair, or None."""
+    if isinstance(parent, int):
+        parent = ("o/r", parent)
+    par = parent and {"number": parent[1], "state": "OPEN", "repository": {"nameWithOwner": parent[0]}}
+    return {"number": n, "state": state, "title": "T%d" % n, "body": body, "authorAssociation": assoc,
+            "milestone": {"title": milestone} if milestone else None, "labels": {"nodes": [{"name": x} for x in labels]}, "parent": par}
+
+
+CFG = dict(F.DEFAULTS, goal=1)
+
+
+def tree():
+    """A conforming tree: goal 1, story 2, task 3, bug 4 under story 2, task 5 with only a body Parent, story 6 closed."""
+    return [node(1, filled("goal")), node(2, filled("story", 1), parent=1), node(3, parent=2),
+            node(4, filled("bug"), labels=["bug"], parent=2), node(5), node(6, filled("story", 1), parent=1, state="CLOSED")]
+
+
+def found(issues, n=None):
+    """The check's lines for issue n as a set, `#n structure: ` dropped; every line, whole, when n is None."""
+    lines = F.check(issues, CFG, "o/r")
+    assert lines == sorted(lines, key=lambda l: (int(l[1:].split()[0]), l)), lines
+    return set(lines) if n is None else {l.split(" ", 1)[1].replace("structure: ", "", 1) for l in lines if l.startswith("#%d " % n)}
+
+
+def front(text):
+    head = text.split("---\n")[1]
+    return dict(l.split(": ", 1) for l in head.splitlines())
+
+
+def format_01_templates_front_matter_and_sections():
+    assert sorted(p.stem for p in TEMPLATES.glob("*.md")) == sorted(F.KINDS), list(TEMPLATES.iterdir())
+    for k in F.KINDS:
+        t = (TEMPLATES / (k + ".md")).read_text()
+        fm = front(t)
+        assert set(fm) == {"name", "about", "labels"}, (k, fm)
+        assert fm["labels"] == F.type_label(k, [], F.DEFAULTS), (k, fm["labels"])
+        assert list(F.parse(t)[1]) == [s.lower() for s in F.SECTIONS[k]], (k, list(F.parse(t)[1]))
+        assert not re.search(r"specter", t, re.I) and not re.search(r"#\d", t), k
+
+
+def format_01_unfilled_template_misses_every_section_filled_none():
+    fixed = {"goal": ("Parent", "Pick-up prompt"), "story": ("Tasks",), "bug": ("Pick-up prompt",)}  # words there are not placeholders
+    for k in F.KINDS:
+        t = (TEMPLATES / (k + ".md")).read_text()
+        want = "missing section(s): %s (%s)" % (", ".join(s for s in F.SECTIONS[k] if s not in fixed.get(k, ())), k)
+        assert want in F.body_findings(t, k), (k, F.body_findings(t, k))
+        assert "Pick-up prompt" not in fixed.get(k, ()) or "pick-up prompt lacks Goal:" in F.body_findings(t, k), (k, F.body_findings(t, k))
+        assert F.body_findings(filled(k), k) == [], (k, F.body_findings(filled(k), k))
+
+
+def format_02_parser_rules():
+    body = "---\nname: x\n---\nLine one\nline two\n<!-- hint -->\n## Goal\n```\n## Why\n```\n## Why:\n<!-- only a comment -->\n" \
+           "## Spec\n- [ ] <placeholder>\nKey: <value>\n#<n>\n## Goal\nsecond goal\n### deeper\n## Touches\nList<String> breaks\n"
+    summary, secs = F.parse(body)
+    assert summary == ["Line one", "line two"], summary
+    assert list(secs) == ["goal", "why", "spec", "touches"], list(secs)
+    assert "## Why" in secs["goal"] and "second goal" not in secs["goal"], secs["goal"]
+    found_ = F.body_findings(body, "task")
+    assert "summary is 2 lines, want 1" in found_, found_
+    assert "missing section(s): Why, Done when, Parent, Spec, Spec task, Pick-up prompt (task)" in found_, found_
+    assert F.parse("x\r\n## Goal\r\ny\r\n")[1] == {"goal": ["y"]}, F.parse("x\r\n## Goal\r\ny\r\n")
+
+
+def format_03_pickup_prompt_rules():
+    nine = TASK_BODY.replace("Gate: python3 t.py\n", "Gate: python3 t.py\n" + "more\n" * 5)
+    assert F.body_findings(nine, "task") == ["pick-up prompt has 9 lines, want at most 8"], F.body_findings(nine, "task")
+    nogate = TASK_BODY.replace("Gate: python3 t.py\n", "")
+    assert F.body_findings(nogate, "task") == ["pick-up prompt lacks Gate:"], F.body_findings(nogate, "task")
+    unfilled = TASK_BODY.replace("Gate: python3 t.py", "Gate: <the command>")  # a key on a placeholder line is not there
+    assert F.body_findings(unfilled, "task") == ["pick-up prompt lacks Gate:"], F.body_findings(unfilled, "task")
+    assert F.body_findings(TASK_BODY, "task") == [], F.body_findings(TASK_BODY, "task")
+
+
+def format_04_kind_rule():
+    c = CFG
+    assert F.kind(node(1, labels=["bug"]), c, None) == "goal"
+    assert [F.kind(node(9, labels=[x]), c, 2) for x in ("bug", "follow-up", "retro")] == ["bug", "follow-up", "retro"]
+    assert F.kind(node(9, labels=["documentation"]), c, 1) == "story" and F.kind(node(9), c, 2) == "task"
+    assert F.kind(node(9, labels=[]), c, 1) == "story" and F.kind(node(9, labels=["bug", "retro"]), c, 2) == "task"
+
+
+def format_05_conforming_tree_is_clean():
+    assert found(tree()) == set(), found(tree())
+
+
+def format_05_parent_findings():
+    goal_body = filled("goal").replace("## Parent\ngoal", "## Parent\nnone")
+    cases = {7: (node(7, TASK_BODY.replace("#2", "none yet")), {'Parent says "none yet", want #N', "no parent"}),
+             8: (node(8, TASK_BODY.replace("#2", "#6")), {"parent #6 is not open"}),
+             9: (node(9, TASK_BODY.replace("#2", "#999")), {"parent #999 is not open"}),
+             10: (node(10, parent=("other/x", 2)), {"parent other/x#2 is in another repository"}),
+             11: (node(11, TASK_BODY.replace("#2", "#3"), parent=3), {"parent #3 is not a story"}),
+             12: (node(12, filled("bug", 1), labels=["bug"], parent=1), {"parent #1 is not a story"}),
+             13: (node(13, TASK_BODY.replace("#2", "#5"), parent=2), {"parent #2, but the body says #5"})}
+    for n, (iss_, want) in cases.items():
+        assert found(tree() + [iss_], n) == want, (n, found(tree() + [iss_], n))
+    assert found([node(1, goal_body)] + tree()[1:], 1) == {'Parent says "none", want goal'}, found([node(1, goal_body)] + tree()[1:], 1)
+    assert found(tree()[1:], 1) == {"goal #1 is not an open issue"}, found(tree()[1:], 1)
+
+
+def format_06_label_milestone_and_body_findings():
+    cases = {20: (node(20, milestone=None), {"no milestone"}),
+             21: (node(21, labels=[]), {"type labels: none, want one of enhancement, documentation, bug, follow-up, retro"}),
+             22: (node(22, labels=["retro", "bug"]), {"type labels: bug, retro, want one"}),
+             23: (node(23, labels=["enhancement", "v110", "v61"]), {"version label v110", "version label v61"}),
+             24: (node(24, labels=["enhancement", "trust-layer", "status: in progress"]), set()),
+             25: (node(25, TASK_BODY.replace("## Touches\nkit/scripts/x.py\n", "")), {"missing section(s): Touches (task)"}),
+             26: (node(26, TASK_BODY.split("\n", 1)[1]), {"no summary line"}),
+             27: (node(27, "two\n" + TASK_BODY), {"summary is 2 lines, want 1"})}
+    for n, (iss_, want) in cases.items():
+        assert found(tree() + [iss_], n) == want, (n, found(tree() + [iss_], n))
+
+
+def format_07_bot_issue_is_exempt():
+    marker = "Escalated: gate failed twice.\n<!-- specter:bot obj=task-3 -->"
+    esc = node(30, marker, labels=["specter:escalated"], milestone=None)
+    assert F.is_bot(marker) and not F.is_bot("text <!-- specter:bot obj=x --> inline"), "the marker is a line of its own"
+    assert found(tree() + [esc], 30) == set(), found(tree() + [esc], 30)
+    by_bot = dict(esc, authorAssociation="NONE")  # the bot author carries the marker: no untriaged line either
+    assert found(tree() + [by_bot], 30) == set(), found(tree() + [by_bot], 30)
+
+
+def format_08_untriaged_keys_on_no_milestone():
+    stranger = node(40, "it crashes", labels=[], milestone=None, assoc="NONE")
+    assert found(tree() + [stranger]) == {"#40 untriaged: T40"}, found(tree() + [stranger])
+    labelled = dict(stranger, labels={"nodes": [{"name": "bug"}]})  # a copied issue template labels it: still untriaged
+    assert found(tree() + [labelled]) == {"#40 untriaged: T40"}, found(tree() + [labelled])
+    for normal in (dict(stranger, milestone={"title": "0.1"}), dict(stranger, authorAssociation="COLLABORATOR")):
+        got = found(tree() + [normal], 40)
+        assert "no parent" in got and not [l for l in got if "untriaged" in l], got
+
+
+def write_kit(tracker):
+    p = TMP / "spec-kit.json"
+    p.write_text(json.dumps({"hygiene": {}} if tracker is None else {"tracker": tracker}))
+    return p
+
+
+def format_10_config_defaults_and_validation():
+    assert F.load_config(write_kit(None)) == F.DEFAULTS and F.load_config(TMP / "absent.json") == F.DEFAULTS
+    cfg = F.load_config(write_kit({"goal": 343}))
+    assert cfg["goal"] == 343 and cfg["type_labels"] == F.DEFAULTS["type_labels"], cfg
+    bad = {"goal": [0, -1, True, "343"], "type_labels": [[], {"bug": "epic"}, {"bug": "bug"}, {"x": 1}], "version_label": [3, "(v"]}
+    for key, values in bad.items():
+        for v in values:
+            try:
+                F.load_config(write_kit({key: v}))
+                raise AssertionError("tracker.%s = %r was accepted" % (key, v))
+            except ValueError as e:
+                assert "tracker.%s" % key in str(e), (key, v, str(e))
+    for broken, word in (({"sections": []}, "tracker.sections"), ([], "tracker")):
+        try:
+            F.load_config(write_kit(broken))
+            raise AssertionError("accepted %r" % broken)
+        except ValueError as e:
+            assert word in str(e), str(e)
+    (TMP / "bad.json").write_text("{not json")
+    try:
+        F.load_config(TMP / "bad.json")
+        raise AssertionError("unparsable spec-kit.json accepted")
+    except ValueError:
+        pass
+
+
+def format_label_sets():
+    assert F.type_label("story", ["x"], F.DEFAULTS) == "enhancement" and F.type_label("task", ["documentation"], F.DEFAULTS) == "documentation"
+    add, remove = F.label_changes("bug", ["enhancement", "retro", "v110", "trust-layer"], F.DEFAULTS)
+    assert add == ["bug"] and remove == ["enhancement", "retro", "v110"], (add, remove)
+    assert F.label_changes("task", ["documentation", "v61"], F.DEFAULTS, "enhancement") == (["enhancement"], ["documentation", "v61"])
+    assert F.label_changes("task", ["enhancement"], F.DEFAULTS) == ([], [])
+
+
+def format_15_next_up_derivation():
+    sub = lambda n, s="OPEN", kids=(): {"number": n, "state": s, "title": "T%d" % n, "subIssues": {"nodes": list(kids)}}
+    stories = [sub(10, kids=[sub(11, "CLOSED"), sub(12), sub(13)]), sub(20, "CLOSED", [sub(21)]), sub(30, kids=[sub(31, "CLOSED")]),
+               sub(40, kids=[sub(41)])]
+    assert F.next_up(stories) == ["1. #12 T12", "2. #30 T30", "3. #41 T41"], F.next_up(stories)
+    stories[0]["subIssues"]["nodes"][1:] = [sub(13), sub(12)]
+    assert F.next_up(stories)[0] == "1. #13 T13", F.next_up(stories)
+
+
+for name, fn in list(globals().items()):  # case names given as arguments run only those
+    if name.startswith(("audit_", "move_", "bad_", "preflight_", "file_", "format_")) and callable(fn) and name in (sys.argv[1:] or [name]):
         case(name, fn)
 sys.exit(1 if failed else 0)
