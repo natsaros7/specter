@@ -11,9 +11,9 @@ How a live R3 run (#329) goes, from the mirror to the report. `sandbox.sh` build
 3. Point `<src>` at the mirror and fetch: `git -C <src> remote add origin git@github.com:<mirror>.git && git -C <src> fetch -q origin`.
 4. The sandbox is a new tree, the mirror's `main` holds the old run's. Merge it with `-s ours` so the push fast-forwards:
    `git -C <src> merge -q -s ours origin/main -m "chore: dogfood sandbox over the last run's main"`.
-5. Delete the last run's integration branches, from the maintainer's login: list them with
-   `git -C <src> ls-remote origin 'refs/heads/orch/*/integration'`, then run `git -C <src> push origin --delete <ref>` for each. A run that
-   finds one builds on it, and that tree lacks specter's later changes and ticks.
+5. Clear the last run's integration branches, from the maintainer's login. List them with `git -C <src> ls-remote origin 'refs/heads/orch/*/integration'`.
+   Delete one with `git -C <src> push origin --delete <ref>` only once its story's port (section 5) has merged into specter; port any other first,
+   or record it as dropped on its story issue, then delete it. A run that finds one builds on it, a tree without specter's later changes and ticks.
 6. Push `HEAD:main` with `git -C <src> push origin HEAD:main`: a fast-forward, never `--force`. The mirror's ruleset (O9, v090 design.md: only the
    maintainer is in the bypass list) makes it an admin push, done by the maintainer or the session on the maintainer's login, never by the factory.
    Then `git -C <src> fetch -q origin && git -C <src> branch -u origin/main`.
