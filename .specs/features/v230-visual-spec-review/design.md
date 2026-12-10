@@ -5,7 +5,7 @@ trust tier; the gate lines are on the maintainer's reserved list). Built by hand
 story branch at the bar; the maintainer merges the story PR. This file is also the page's first input: its decisions
 block below is what the page renders as cards.
 
-## Approach ([REQ-V230-01] to [REQ-V230-14])
+## Approach ([REQ-V230-01] to [REQ-V230-15])
 
 The spike, made deterministic: every summary, trade-off and position it hand-typed comes from the spec files.
 
@@ -13,7 +13,7 @@ The spike, made deterministic: every summary, trade-off and position it hand-typ
 |---|---|---|
 | Leads, the decisions block parser, the lint findings: pure functions, no I/O beyond the text passed in | new library `kit/scripts/spec_format.py` (about 120 lines) | [REQ-V230-01] [REQ-V230-02] [REQ-V230-03] |
 | Five lines: import it, add its findings, two docstring lines for the rules | `kit/scripts/spec_lint.py#lint_feature` (pin 977 to 982, Q1) | [REQ-V230-03] |
-| The page, `--all`, `--adr` | new script `kit/scripts/spec_view.py` (about 380 lines) | [REQ-V230-04] to [REQ-V230-10] |
+| The page, `--all`, `--adr` | new script `kit/scripts/spec_view.py` (about 380 lines) | [REQ-V230-04] to [REQ-V230-10] [REQ-V230-15] |
 | Cases | new `tests/spec_view_test.py`, run by new selftest section 13f in `tests/sections/lint.sh` | [REQ-V230-13] |
 | Render every feature | the G2 and G4 lines of `tests/gates.sh`; `report.html` in the root `.gitignore` | [REQ-V230-13] [REQ-V230-14] |
 | The flow | `kit/playbooks/new-feature.md`, `kit/roles/planner.md`, `kit/templates/feature/*.md`, `docs/reference.md`, `CHANGELOG.md` | [REQ-V230-11] [REQ-V230-12] |
@@ -81,7 +81,7 @@ Decisions, Tasks, Requirements, then the sticky copy bar. No timestamp, so the o
 - **Old features.** No design.md: no Decisions section. No tasks.md: no graph and `0 of 0 tasks`. A REQ whose row has
   fewer than three cells shows the cells it has.
 
-## Decision cards ([REQ-V230-07] [REQ-V230-11])
+## Decision cards ([REQ-V230-07] [REQ-V230-11] [REQ-V230-15])
 
 Open entries first, then decided, each in file order. A card carries `data-id` and `data-key`; the decided key starts
 selected. The line: `decisions <feature>: ` then, comma-separated, `<id> <key>` for each open entry picked and each
@@ -93,6 +93,19 @@ Recording (Q4): for `Q2 b` on an open entry the controller adds `- decided: b <d
 for a changed decided entry it adds a new entry `Q<next>` with the same options, `reverses: Q2` and that `decided:`
 line, and leaves the old one as history (`spec-rules.md` §4: a decision changes only by a new dated entry); for
 `none` the planner rewrites the options and renders again.
+
+**Remembered picks ([REQ-V230-15]).** Hooks the test asserts, one per state:
+
+| State | Markup and script |
+|---|---|
+| picked | card class `on` (tint from `--done`, 3px border), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
+| dismissed | card class `off` (opacity .45), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
+| question header | `<span class="live">your pick: b</span>` (or `no pick`), and `<span class="changed">changed</span>` while the selection differs from `decided:` |
+| copy | button text `Copied` for 1.2 s on success; on failure of `navigator.clipboard` (common on `file://`), a selected `textarea` and the text `Selected: press Cmd/Ctrl+C` |
+| memory | `localStorage` key `specter-view:<feature>`, value `{"sel": {id: key}, "dis": [id+key]}`, written on every change and read on load; every storage call inside `try`, so a blocked store only loses the memory; a `Reset to recorded` button removes the key and reselects the `decided:` keys |
+
+Stored state is restored only for ids and keys the page still has, so an edited spec never shows a ghost pick. The
+store is a convenience in one browser, not a record: the record is the pasted line, written into this file (Q4).
 
 ## Task graph ([REQ-V230-08])
 
@@ -129,11 +142,13 @@ spec_lint.py is pinned at 977 lines, over the 500-line budget, and a pin change 
 - a: spec_lint calls spec_format.py, pin 977 to 982 — one lint wherever it already runs (pre-commit, G2, G4); five more lines in a pinned file.
 - b: A separate spec_view.py --check — no pin change; every hook, playbook and gate gains a second lint command.
 - recommended: a
+- decided: a 2026-12-10 Nikos
 
 ### Q2 How is a one-line summary written?
 - a: A bold lead in the existing text — no table change, old specs untouched, bold on GitHub; length is a WARN only.
 - b: A Summary column and a summary: line per task — explicit fields; every REQ table changes shape and text repeats.
 - recommended: a
+- decided: a 2026-12-10 Nikos
 
 ### Q3 What form do the ADR stubs take?
 Asked for on #513: the decided entries export as ADR stubs with context, options, decision and consequences.
@@ -141,6 +156,7 @@ Asked for on #513: the decided entries export as ADR stubs with context, options
 - b: A section on the page — seen while reviewing; copied out of HTML by hand into a file.
 - c: Both — two renderings of one block to keep in step.
 - recommended: a
+- decided: a 2026-12-10 Nikos
 
 ### Q4 How does a pick persist?
 - a: The pasted line, recorded in design.md by the controller — no new code and no GitHub read; the lint checks every key.
@@ -215,4 +231,5 @@ which no existing spec has, and its WARNs touch `Proposed` features only. No con
 
 ## Open questions
 
-Q1 to Q3 in "Decisions" above, each with a recommendation; Q4 to Q8 are the planner's two-way calls.
+None. Q1 to Q3 decided by the maintainer on 2026-12-10 (the recommended options); Q4 to Q8 are the planner's
+two-way calls.
