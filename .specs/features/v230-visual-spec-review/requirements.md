@@ -1,6 +1,6 @@
 # v230 Visual spec review: one local page per feature to pick options and check tasks — Requirements
 
-Status: Done 2026-12-11 (story PR #537 to main; 8 task PRs merged at the bar, task 8 the one specter look (#547); Q1 to Q3 decided by the maintainer, Q4 to Q8 by the planner)
+Status: Done 2026-12-11 (story PR #537 to main; 8 task PRs merged at the bar, task 8 the one specter look (#547), plus the star-wrap fix #549; Q1 to Q3 decided by the maintainer, Q4 to Q8 by the planner)
 Tracker: #513 (story), part of #343 (goal); task issues filed on approval (`track.py file --kind task`). Branch
 `spec/v230-visual-spec-review`; story branch `story/visual-spec-review/integration`. Size M: one library, one script, a
 few lint lines, its test, two gate lines, the playbook, the planner card and the templates.
