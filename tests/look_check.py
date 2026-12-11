@@ -2,6 +2,8 @@
 `FAIL <name>: <why>` line per case; exit 1 if any fails. Stdlib only; Python 3.8+. Task 8 adds the rendered surfaces."""
 import contextlib
 import io
+import json
+import os
 import re
 import subprocess
 import sys
@@ -15,6 +17,12 @@ sys.path.insert(0, str(ROOT / "kit/scripts"))
 import specter_style as S  # noqa: E402
 
 failed = 0
+
+
+class Skip(Exception):
+    """A check that needs a browser and found none."""
+
+
 HOSTILE = "<img src=x onerror=alert(1)>"
 
 
@@ -23,6 +31,12 @@ def case(fn):
     try:
         fn()
         print("ok " + fn.__name__)
+    except Skip as e:
+        if os.environ.get("LOOK_REQUIRE_BROWSER") == "1":
+            failed += 1
+            print("FAIL %s: %s (LOOK_REQUIRE_BROWSER=1)" % (fn.__name__, e))
+        else:
+            print("SKIP " + str(e))
     except Exception:  # noqa: BLE001 - report any failure as one FAIL line
         failed += 1
         print("FAIL %s: %s" % (fn.__name__, traceback.format_exc().strip().splitlines()[-1]))
@@ -169,6 +183,171 @@ def should_wear_the_look_and_stay_script_free_and_url_free():
     assert S.audit(page, "report.html") == [], S.audit(page, "report.html")
     assert ".bar i{display:block;height:100%;background:var(--done)}" in page
 
+
+
+# --- task 8: rendered surfaces, the file scan, the generators, layout (design.md "The look check") ---
+SURFACES = None
+
+# Dated records and history, not surfaces: the audit would only report what they were drawn with.
+EXEMPT = {
+    "docs/design/factory-v2/": "the 12-02 design brief in the old navy, kept as history",
+    "docs/retro/": "dated retro records",
+    "docs/research/": "dated research records",
+}
+SKIP_DIRS = {"node_modules", ".shots", ".git", ".claude"}
+GENERATORS = [["kit/scripts/specter_style.py", "check"], ["docs/design/docs_diagrams.py", "check"],
+              ["docs/design/gallery/build.py", "check"]]
+LAYOUT_PAGES = ["docs/design/gallery/index.html", "docs/overview/factory.html", "kit/docs/org-chart.html"]
+# Elements meant to scroll sideways, by page name ("*" = every page); anything else wider than itself is a bug.
+SCROLLERS = {"*": ["pre", ".scroll"], "report.html": ["section.card"],  # the report's wide table scrolls inside its card
+             "factory.html": [".fig", "nav.rail"]}  # wide figures, and the phone's tab strip
+INNER_JS = """sel => [...document.querySelectorAll('body *')].filter(e => !e.closest('svg') && !e.closest(sel)
+  && e.scrollWidth - e.clientWidth > 1)
+  .map(e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className : '') + ' ' + e.scrollWidth + '>' + e.clientWidth)"""
+# shortcut: one browser measures every page (tests/shots.py would launch one per page, ~4 s each); it shares overflow() but
+# not the broken-image check or the PNGs, upgrade if a surface needs them
+LAYOUT_PY = """import json, sys
+sys.path.insert(0, sys.argv[3])
+from shots import overflow  # the one page-overflow measurement, shared with tests/shots.py
+from playwright.sync_api import sync_playwright
+out = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for f, sel in json.loads(sys.argv[1]):
+        for w in (390, 1280):
+            for theme in ('light', 'dark'):
+                pg = b.new_page(viewport={'width': w, 'height': 800}, color_scheme=theme)
+                pg.goto('file://' + f, wait_until='load')
+                pg.evaluate('document.fonts.ready')
+                tag = '%s %d %s' % (f.rsplit('/', 1)[-1], w, theme)
+                if overflow(pg):
+                    out.append(tag + ': page wider than the viewport by %d px' % overflow(pg))
+                if w == 390:
+                    hits = pg.evaluate(sys.argv[2], sel)
+                    if hits:
+                        out.append(tag + ': element wider than itself: ' + ', '.join(hits[:5]))
+                pg.close()
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def surfaces():
+    """The board demo, this feature's spec page and the spec report, rendered once into a temp folder."""
+    global SURFACES
+    if SURFACES is None:
+        d = Path(tempfile.mkdtemp(prefix="look_check_"))
+        sys.path.insert(0, str(ROOT / "orchestrator"))
+        import board  # noqa: PLC0415
+        with contextlib.redirect_stdout(io.StringIO()):
+            board.demo(d)
+            for cmd in (["spec_view.py", "--specs", ".specs", "v240-one-look", "--out", str(d / "spec.html")],
+                        ["spec_report.py", "--specs", ".specs", "--out", str(d / "report.html")]):
+                subprocess.run([sys.executable, "-B", str(ROOT / "kit/scripts" / cmd[0])] + cmd[1:], cwd=str(ROOT), check=True,
+                               capture_output=True)
+        SURFACES = {"board-demo.html": d / "board-demo.html", "spec.html": d / "spec.html", "report.html": d / "report.html"}
+    return SURFACES
+
+
+def scan_files():
+    out = []
+    for top in ("docs", "kit/docs"):
+        for dp, dn, fn in os.walk(ROOT / top):
+            dn[:] = sorted(x for x in dn if x not in SKIP_DIRS)
+            out += [str(Path(dp, f).relative_to(ROOT)) for f in sorted(fn) if f.endswith((".svg", ".html", ".css"))]
+    return [f for f in out if not any(f.startswith(e) for e in EXEMPT)]
+
+
+def playwright_py():
+    cands = [os.environ.get("SPECTER_PLAYWRIGHT_PY"), str(Path.home() / ".specter-run/venv-playwright/bin/python"), sys.executable]
+    for c in cands:
+        if c and Path(c).exists() and subprocess.run([c, "-c", "import playwright"], capture_output=True).returncode == 0:
+            return c
+    return None
+
+
+def layout(py, pages):
+    """Findings: a page wider than its viewport at 390 or 1280 px, or an element wider than itself (over 1 px) at 390 px,
+    light and dark, outside the intended scrollers. One browser for all pages."""
+    todo = [[str(Path(p).resolve()), ", ".join(SCROLLERS["*"] + SCROLLERS.get(Path(p).name, []))] for p in pages]
+    r = subprocess.run([py, "-c", LAYOUT_PY, json.dumps(todo), INNER_JS, str(ROOT / "tests")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-300:]
+    return json.loads(r.stdout.strip().splitlines()[-1])
+
+
+
+@case
+def should_render_and_audit_every_surface():
+    for name, path in surfaces().items():
+        found = S.audit(path.read_text(), name)
+        print("  read surface %s (%d bytes)" % (name, path.stat().st_size))
+        assert not found, (name, found)
+
+
+@case
+def should_audit_every_svg_html_and_css_under_docs():
+    files = scan_files()
+    assert any(f.endswith("gallery/index.html") for f in files) and any(f.endswith(".svg") for f in files), files[:3]
+    bad = {}
+    for f in files:
+        found = S.audit((ROOT / f).read_text(), f)
+        if found:
+            bad[f] = found[0]
+    for f in files:
+        print("  read " + f)
+    assert not bad, bad
+    for ex in EXEMPT:
+        assert not any(f.startswith(ex) for f in files) and (ROOT / ex).exists(), ex
+
+
+@case
+def should_flag_a_single_quoted_colour_attribute():
+    assert S.audit("<rect fill='%s'/>" % NAVY, "p.svg")
+
+
+@case
+def should_pass_every_generator_check():
+    for cmd in GENERATORS:
+        r = subprocess.run([sys.executable, "-B"] + cmd, cwd=str(ROOT), capture_output=True, text=True)
+        assert r.returncode == 0, (cmd, r.stdout[-300:], r.stderr[-300:])
+
+
+@case
+def should_fail_on_a_planted_off_token_fill_in_a_copy_of_a_surface():
+    page = surfaces()["spec.html"].read_text()
+    assert S.audit(page, "x") == []
+    planted = page.replace("<body", '<svg><rect fill="#123456"/></svg><body', 1)
+    assert planted != page and any("#123456" in f for f in S.audit(planted, "x")), "planted fill not found"
+
+
+@case
+def should_fail_the_layout_check_on_a_planted_600px_block_and_an_inner_overflow():
+    py = playwright_py()
+    if not py:
+        return  # the next case prints the one SKIP (or the FAIL under LOOK_REQUIRE_BROWSER=1)
+    head = "<!doctype html><meta charset=utf-8><body>"
+    box = '<div class="%s" style="width:100px;overflow:hidden"><div style="width:300px">x</div></div>'
+    with tempfile.TemporaryDirectory() as d:  # one browser for the three plants
+        pages = {"wide": head + '<div style="width:600px;height:20px">x</div>', "inner": head + box % "card",
+                 "scroller": head + box % "scroll"}
+        for name, text in pages.items():
+            Path(d, name + ".html").write_text(text)
+        found = layout(py, [Path(d, n + ".html") for n in pages])
+    assert any(f.startswith("wide.html") and "page wider" in f for f in found), "page overflow went unseen"
+    assert any(f.startswith("inner.html") and "element wider" in f for f in found), "inner overflow went unseen"
+    assert not any(f.startswith("scroller.html") for f in found), "an intended scroll container was flagged"
+
+
+@case
+def should_have_no_overflow_on_any_surface_at_390_and_1280_light_and_dark():
+    py = playwright_py()
+    pages = list(surfaces().values()) + [ROOT / p for p in LAYOUT_PAGES]
+    if not py:
+        raise Skip("layout: no Playwright, %d pages unchecked" % len(pages))
+    for pg in pages:
+        print("  layout " + pg.name)
+    bad = layout(py, pages)
+    assert not bad, bad
 
 print("look_check: %d failed" % failed)
 sys.exit(1 if failed else 0)
