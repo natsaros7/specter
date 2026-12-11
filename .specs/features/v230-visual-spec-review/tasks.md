@@ -74,3 +74,12 @@ change. On specter, G2 and G4 render every feature's page.
   press Reset and check the recorded picks; record a pasted line, render again. Required, not skippable: no
   Playwright means the task is blocked, not done
   Gate: `<playwright python> tests/spec_view_proof.py` exits 0 (transcript in the story PR's Evidence), then `sh tests/gates.sh --docker` exits 0
+- [x] 8 **The page wears the one specter look.** The kit gets the style module; `spec_view.py` draws with it · after: 2, 3 — [REQ-V230-16]
+  Touches: `kit/scripts/specter_style.py`, `kit/scripts/tokens.json`, `kit/scripts/fonts/` (moved from `docs/design/`),
+  `docs/design/specter_style.py` (now a re-export), `docs/design/diagram-template.svg`, `kit/scripts/spec_view.py`,
+  `tests/spec_view_test.py`, `docs/design/style.md`, `CHANGELOG.md`.
+  Goal: the page opens in cream paper or plum night with pen edges, stars and pastel cards, offline
+  Read: REQ-V230-16; `docs/design/style.md`
+  Do: red first: the cases named in REQ-V230-16; move the module, the tokens (palette C) and the font into the kit; add
+  `star(css=True)`, `glyph()` and `chip()`; swap the page's CSS, graph nodes, edges and progress row; no behaviour change
+  Gate: `SPEC_VIEW_REQUIRE_NODE=1 python3 tests/spec_view_test.py` exits 0 on 3.8 and current, `python3 docs/design/specter_style.py check` exits 0, `sh tests/gates.sh --docker` exits 0

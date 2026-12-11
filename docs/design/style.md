@@ -1,13 +1,12 @@
 # The specter look
 
-Specter uses one look everywhere: the board, the quest map, diagrams, and any SVG or picture in the docs. It is a night
-sky with hand-inked stars. The quest map started it, and [`factory-v2/`](factory-v2/README.md) applies it to the board.
-This page sets the rules. The values live in two files:
+Specter uses one look everywhere: the board, the quest map, diagrams, and any SVG or picture in the docs. It is hand-inked stars on warm paper by day and a plum night by dark. The quest map started it, and [`factory-v2/`](factory-v2/README.md) applies it to the board.
+This page sets the rules. The values live in two files, both in the kit so an installed project's pages can use them:
 
 | File | Holds |
 |---|---|
-| [`tokens.json`](tokens.json) | Colours (dark and light), font stacks, panel radius, pen passes. The one source. |
-| [`specter_style.py`](specter_style.py) | Stdlib helpers for Python string templates: `css()`, `font_face()`, `pen()`, `ink_line/ring/sparkle()`, `star()`. It also generates the diagram template. |
+| [`tokens.json`](../../kit/scripts/tokens.json) | Colours (dark and light), font stacks, panel radius, pen passes. The one source. |
+| [`specter_style.py`](../../kit/scripts/specter_style.py) (re-exported by `docs/design/specter_style.py`) | Stdlib helpers for Python string templates: `css()`, `font_face()`, `pen()`, `ink_line/ring/sparkle()`, `star()` (`css=True` paints with `var(--token)`), `glyph()`, `chip()`. It also generates the diagram template. |
 
 Where `factory-v2/` and this page disagree, this page and `tokens.json` win.
 
@@ -15,20 +14,21 @@ Where `factory-v2/` and this page disagree, this page and `tokens.json` win.
 
 ## Tokens
 
-Dark is the default. A page switches to light when the reader prefers it (`prefers-color-scheme`), and `data-theme`
+Palette C (maintainer, 2026-12-11): cream paper by day, plum night by dark. Dark is the default. A page switches to light when the reader prefers it (`prefers-color-scheme`), and `data-theme`
 forces either one. `css()` prints that block. A diagram for GitHub always uses the dark set on its own panel.
 
 | Token | Dark | Light | Use |
 |---|---|---|---|
-| `sky` / `sky-2` / `sky-3` | `#0e1430` / `#141b3c` / `#1b2450` | `#eef2fb` / `#fbfcff` / `#e2e8f7` | page, panels, raised |
-| `line` | `#2b3767` | `#c9d1ea` | borders, rules |
-| `ink` / `muted` / `faint` / `dim` | `#e8ebf8` / `#aab2d4` / `#8892bd` / `#56608c` | `#161e48` / `#454f80` / `#5d6795` / `#a2abcb` | text, from primary to decorative |
-| `pen` | `#c9d1ea` | `#2b3767` | the sketch pen's ink |
-| `done` | `#7fdcae` | `#157a55` | step ok, pushed, merged |
-| `review` | `#93b6ff` | `#2a55c4` | waiting for a human |
-| `now` | `#ffc75e` | `#9a5800` | live step, "Waiting on you", primary action, focus ring |
-| `bad` | `#ff9a8a` | `#b3392b` | gates red, escalated ("fell") |
-| `ghost` / `glow` | `#e6f2ff` / `#bcd6ff` | `#6a7fc4` / `#7d95d8` | the ghost on the live step, its halo |
+| `sky` / `sky-2` / `sky-3` | `#1d1519` / `#271c22` / `#32252c` | `#f3ebdd` / `#fbf6ec` / `#efe6d6` | page, panels, raised |
+| `line` | `#4a3840` | `#d9cab1` | borders, rules |
+| `ink` / `muted` / `faint` / `dim` | `#f4eae3` / `#d4c3ba` / `#b09d94` / `#6f5c58` | `#2a221b` / `#58493d` / `#6b5c4f` / `#bcab93` | text, from primary to decorative |
+| `pen` | `#e6d6cb` | `#2e251e` | the sketch pen's ink |
+| `done` | `#99d4b0` | `#0c715c` | step ok, pushed, merged |
+| `review` | `#bab4fb` | `#4b54a5` | waiting for a human |
+| `now` | `#fbb460` | `#935a0f` | live step, "Waiting on you", primary action, focus ring |
+| `bad` | `#e08792` | `#900e23` | gates red, escalated ("fell") |
+| `ghost` / `glow` | `#fff3e8` / `#f6d2b2` | `#7d6d8a` / `#a2917d` | the ghost on the live step, its halo |
+| `fill-done` / `fill-now` / `fill-review` / `fill-bad` / `fill-neutral` | `#2c3a2f` / `#47321f` / `#352f4c` / `#4a2830` / `#3a2c33` | `#dbe8d3` / `#f9e5cf` / `#dfdff2` / `#f4d2cd` / `#ebe1cf` | pastel card fills behind text: decided, picked or live, recommended, fell, neutral |
 
 Use `dim` for decoration only: it is too faint for text.
 
@@ -41,8 +41,8 @@ Use `dim` for decoration only: it is too faint for text.
 | Body | system sans | prose, legends, buttons (13 to 16 px) |
 | Mono | `ui-monospace`, Menlo, Consolas | ids, paths, durations, costs, counts (12 to 13 px) |
 
-The hand font ships as [`fonts/architects-daughter.woff2`](fonts/) (13 KB, Latin), under the SIL Open Font License 1.1
-([`fonts/OFL.txt`](fonts/OFL.txt), © 2010 Kimberly Geswein). Always embed it with `font_face()` as a base64 `@font-face`.
+The hand font ships as [`fonts/architects-daughter.woff2`](../../kit/scripts/fonts/) (13 KB, Latin), under the SIL Open Font License 1.1
+([`fonts/OFL.txt`](../../kit/scripts/fonts/OFL.txt), © 2010 Kimberly Geswein). Always embed it with `font_face()` as a base64 `@font-face`.
 Never load it by URL: the board's CSP blocks external fonts, and an SVG shown through `<img>` loads nothing external.
 The OFL allows embedding the font in a document. Don't rename or modify the font file.
 

@@ -5,7 +5,7 @@ trust tier; the gate lines are on the maintainer's reserved list). Built by hand
 story branch at the bar; the maintainer merges the story PR. This file is also the page's first input: its decisions
 block below is what the page renders as cards.
 
-## Approach ([REQ-V230-01] to [REQ-V230-15])
+## Approach ([REQ-V230-01] to [REQ-V230-16])
 
 The spike, made deterministic: every summary, trade-off and position it hand-typed comes from the spec files.
 
@@ -14,6 +14,7 @@ The spike, made deterministic: every summary, trade-off and position it hand-typ
 | Leads, the decisions block parser, the lint findings: pure functions, no I/O beyond the text passed in | new library `kit/scripts/spec_format.py` (about 120 lines) | [REQ-V230-01] [REQ-V230-02] [REQ-V230-03] |
 | Five lines: import it, add its findings, two docstring lines for the rules | `kit/scripts/spec_lint.py#lint_feature` (pin 977 to 982, Q1) | [REQ-V230-03] |
 | The page, `--all`, `--adr` | new script `kit/scripts/spec_view.py` (about 380 lines) | [REQ-V230-04] to [REQ-V230-10] [REQ-V230-15] |
+| The look | `kit/scripts/specter_style.py` + `tokens.json` + `fonts/` (the one source; `docs/design/specter_style.py` re-exports it); `spec_view.py` draws with `css()`, `font_face()`, `pen()`, `glyph()`, `chip()` | [REQ-V230-16] |
 | Cases | new `tests/spec_view_test.py`, run by new selftest section 13f in `tests/sections/lint.sh` | [REQ-V230-13] |
 | Render every feature | the G2 and G4 lines of `tests/gates.sh`; `report.html` in the root `.gitignore` | [REQ-V230-13] [REQ-V230-14] |
 | The flow | `kit/playbooks/new-feature.md`, `kit/roles/planner.md`, `kit/templates/feature/*.md`, `docs/reference.md`, `CHANGELOG.md` | [REQ-V230-11] [REQ-V230-12] |
