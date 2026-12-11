@@ -152,7 +152,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   Verify: `LOOK_REQUIRE_BROWSER=1 python3 tests/look_check.py` exits 0 on the host and lists every surface and file it
   read; without Playwright it prints the SKIP line and exits 0, and exits 1 with `LOOK_REQUIRE_BROWSER=1`; with the G4 line in,
   `sh tests/gates.sh --only G4` exits 0; then `sh tests/gates.sh --docker` exits 0
-- [ ] 9 **Overview refresh in the look.** One HTML deck (Q1 a), its PDF, the screenshots redrawn, README and changelog · after: 5, 6 — [REQ-V240-10]
+- [x] 9 **Overview refresh in the look.** One HTML deck (Q1 a), its PDF, the screenshots redrawn, README and changelog · after: 5, 6 — [REQ-V240-10]
   Touches: `docs/overview/deck/specter-overview.html` (a print rule), `docs/overview/deck/specter-overview.pdf`,
   `docs/overview/screenshots/*.png`, `docs/overview/README.md` (after task 6's edit of the Slidev links; this task edits the
   Deck, Screenshots and commands lines, not those), `CHANGELOG.md`.

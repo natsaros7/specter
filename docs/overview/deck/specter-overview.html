@@ -54,6 +54,29 @@ section { width: 1920px; height: 1080px; box-sizing: border-box; position: relat
 section > aside { display: none; }
 table { border-collapse: collapse; } th, td { text-align: left; padding: 14px 18px; border-bottom: 2px solid var(--line); vertical-align: top; }
 th { font-weight: 600; }
+/* A phone: slides stop being 1920x1080 stages and reflow as one column of cards, so nothing scrolls sideways. */
+@media (max-width: 800px) {
+  body { padding: 0; }
+  section { width: auto; height: auto; zoom: 1; margin: 0; padding: 48px 20px 56px; gap: 20px; overflow: visible; }
+  h1 { font-size: 44px; } h2 { font-size: 32px; } h3 { font-size: 22px; } .big { font-size: 64px; }
+  p, li, .lead { font-size: 17px; } .lead { width: auto !important; } .eyebrow, .pill, .status, .note { font-size: 13px; }
+  .code p { font-size: 13px; overflow-wrap: anywhere; } .code { padding: 16px; }
+  .card { padding: 16px; } .card p { font-size: 16px !important; } .card { padding: 16px !important; }
+  .two, .side, [style*="grid-template-columns"] { grid-template-columns: 1fr !important; gap: 20px !important; }
+  img { max-width: 100%; width: 100% !important; height: auto !important; }
+  table { display: block; max-width: 100%; overflow-x: auto; font-size: 14px; }
+  th, td { padding: 8px 10px; }
+  .foot { position: static; width: auto; font-size: 12px; margin-top: 12px; }
+  .in { animation: none; }
+}
+/* PDF: Playwright page.pdf at 1920x1080, one slide per page, the cream light look. */
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  html, body { background: none; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  section { zoom: 1; margin: 0; break-after: page; page-break-after: always; }
+  section:last-of-type { break-after: auto; page-break-after: auto; }
+  .in { animation: none; }
+}
 </style></head>
 <body>
 <section id="cover" class="dark" style="justify-content:center;">
@@ -122,7 +145,7 @@ th { font-weight: 600; }
 <li>lint and citation counts</li>
 <li><b>In flight</b>: worktrees and unmerged branches</li>
 </ul>
-<p class="note">Real page, acme-shop example at release 0.8.0.</p>
+<p class="note">Real page, acme-shop example at release 0.13.0.</p>
 </div>
 <img class="shot" src="../screenshots/07-spec-report.png" alt="Screenshot of the spec report for acme-shop: feature cards, an In flight table, the Drift register and coverage" style="width:760px; height:700px; object-fit:contain;">
 </div>
@@ -212,9 +235,9 @@ th { font-weight: 600; }
 <section id="company">
 <p class="eyebrow">The operating model · v150</p>
 <h2>The factory runs like a small company</h2>
-<div class="side" style="grid-template-columns: 1fr 640px;">
+<div class="side" style="grid-template-columns: 1fr 600px;">
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
-<img src="../../img/org-chart.svg" alt="Org chart: the Maintainer over the Planner, Organizer and Board; the three managers under the Organizer; the Builder, Inspector and Gates and tools under them" style="width:1000px; height:627px; object-fit:contain;">
+<img src="../../img/org-chart.svg" alt="Org chart: the Maintainer over the Planner, Organizer and Board; the three managers under the Organizer; the Builder, Inspector and Gates and tools under them" style="width:940px; height:589px; object-fit:contain;">
 </div>
 <div class="stack" style="gap:20px">
 <div class="card" style="padding:20px 28px"><h3>Ten roles, one rule</h3><p style="font-size:26px">The one who writes the code never approves it. Light builds, standard inspects, deep plans and decides, scripts pass or fail.</p></div>

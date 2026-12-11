@@ -501,7 +501,7 @@ def roadmap():
     W, H = 1260, 560
     version = (ROOT / "VERSION").read_text().strip()
     b = head("Specter on the ladder, 2026-12-11", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
-                                                   "Gold marks where specter stands; blue marks the stage it has begun."])
+                                                   "Gold marks where specter stands; lilac marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
         x, y = 32 + 244 * i, 120
         b += f'<rect x="{x}" y="{y}" width="236" height="132" rx="12" fill="{T["sky-2"]}" stroke="{T.get(col, col)}"/>'
