@@ -86,7 +86,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   sys; sys.path.insert(0, 'orchestrator'); import board; board.demo('.shots')"`, then `.shots/board-demo.html`): light
   and dark, 1280 and 390, rc 0, read against the gallery's board shots for overlaps; then `sh tests/gates.sh --docker`
   exits 0
-- [ ] 5 **The spec report in the specter look.** CSS and font from the module, statuses as chips · after: 1, 2 — [REQ-V240-05] [REQ-V240-11]
+- [x] 5 **The spec report in the specter look.** CSS and font from the module, statuses as chips · after: 1, 2 — [REQ-V240-05] [REQ-V240-11]
   Touches: `kit/scripts/spec_report.py`, `tests/look_check.py` (the status cases), `.specs/spec-kit.json` (its
   long-lines row, if it moves).
   Goal: every installed project's report opens in palette C, light and dark, with the same rows
