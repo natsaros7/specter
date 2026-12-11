@@ -103,7 +103,8 @@ specter, G4 runs `tests/look_check.py` from task 8.
   Touches: `docs/design/docs_diagrams.py`, new `docs/design/src/` (trust-layer, workflow, specter-logo templates),
   `docs/overview/{trust-layer,workflow,roadmap}.svg`, `docs/assets/{specter-logo,social-preview}.svg`,
   `docs/overview/factory.css`, `docs/overview/deck/specter-overview.html` (the token block only),
-  `kit/docs/org-chart.html`, `docs/design/factory-operating-model.html` (from its new template in `docs/design/src/`);
+  `kit/docs/org-chart.html`, `docs/design/factory-operating-model.html` (from its new template in `docs/design/src/`),
+  `docs/overview/README.md` (the Slidev links only; task 9 edits other lines);
   deleted (Q1 a): `docs/overview/deck/{slides.md,package.json,.gitignore,public/}`.
   Goal: no static picture or page holds a navy colour, and one token edit plus one command updates them all
   Read: the design system (Resume here); design.md Static visuals; #343's Roadmap section; `docs/design/style.md` "A diagram that renders on GitHub"
@@ -111,13 +112,15 @@ specter, G4 runs `tests/look_check.py` from task 8.
   page dark only); add `fill()`, the page-block rewrite with markers for the other three pages, the files to FILES,
   and `check` naming each stale file; `logo()` and `social()` read the filled template; the roadmap rows from #343 (no
   private name, `today (<VERSION>)` kept); delete the Slidev deck and the two `deck/public/` FILES entries (design.md
-  "The Slidev deck goes here")
+  "The Slidev deck goes here"); in the same commit as the deletion, repoint or drop the Slidev links in
+  `docs/overview/README.md`. Checked: `kit/docs/org-chart.html` and `docs/img/org-chart.svg` carry no retired role names (the
+  only hit is the font name "Architects Daughter"), so no relabel is needed there
   Verify: `python3 docs/design/docs_diagrams.py check` exits 0; `python3 kit/scripts/specter_style.py audit` on every
   file this task writes exits 0; in a scratch worktree, one token edited in place in `kit/scripts/tokens.json` makes
   `check` exit 1 naming every listed file, and `docs_diagrams.py` then rewrites them all; shots proof of all nine
   changed files: `roadmap.svg`, `trust-layer.svg`, `workflow.svg`, `specter-logo.svg`, `social-preview.svg`,
   `docs/overview/factory.html` (for `factory.css`), `deck/specter-overview.html`, `kit/docs/org-chart.html` and
-  `docs/design/factory-operating-model.html`; then `sh tests/gates.sh --docker` exits 0
+  `docs/design/factory-operating-model.html`; every relative link in `docs/overview/README.md` resolves; then `sh tests/gates.sh --docker` exits 0
 - [ ] 7 **The gallery in the repo, palette C only.** `docs/design/gallery/` with build.py, pages and a check · after: 1, 2 — [REQ-V240-08]
   Touches: new `docs/design/gallery/` (`build.py`, the nine pages, `diagram.svg`, `data/`), `docs/design/style.md`
   (one line: the gallery is what good looks like).
@@ -126,10 +129,11 @@ specter, G4 runs `tests/look_check.py` from task 8.
   Do: copy and slim per design.md (no palette switch, no validator, no thumbnails or "Not this" images, the module's
   helpers instead of copies, chips through `chip(key, detail)`, imports by relative path); fit G1's limits by
   splitting, never by a pin or exemption (as copied it fails 6 times: five functions over 80 lines, lines over 160
-  characters); scrub the private project name, the maintainer's name and the `~/.specter-run` path in the org page;
+  characters); scrub the private project name, the maintainer's name and the `~/.specter-run` path in the org page; relabel any Foreman or
+  Architect in the pages to the current roster (Planner, Builder, Inspector, Gates & tools);
   add `check`
   Verify: `python3 docs/design/gallery/build.py check` exits 0; `grep -rn 'data-palette\|/private/tmp' docs/design/gallery`
-  finds nothing, and neither does a grep for `.specter-run` or the private names listed in the task issue;
+  finds nothing, `grep -rn "Architect\|Foreman" docs/design/gallery/` returns nothing, and neither does a grep for `.specter-run` or the private names listed in the task issue;
   `python3 kit/scripts/hygiene.py --specs .specs` gives no FAIL for the folder; `python3
   kit/scripts/specter_style.py audit docs/design/gallery/*.html` exits 0; shots proof of `index.html`, `board.html` and
   `spec.html`; then `sh tests/gates.sh --docker` exits 0
@@ -149,7 +153,8 @@ specter, G4 runs `tests/look_check.py` from task 8.
   `sh tests/gates.sh --only G4` exits 0; then `sh tests/gates.sh --docker` exits 0
 - [ ] 9 **Overview refresh in the look.** One HTML deck (Q1 a), its PDF, the screenshots redrawn, README and changelog · after: 5, 6 — [REQ-V240-10]
   Touches: `docs/overview/deck/specter-overview.html` (a print rule), `docs/overview/deck/specter-overview.pdf`,
-  `docs/overview/screenshots/*.png`, `docs/overview/README.md`, `CHANGELOG.md`.
+  `docs/overview/screenshots/*.png`, `docs/overview/README.md` (after task 6's edit of the Slidev links; this task edits the
+  Deck, Screenshots and commands lines, not those), `CHANGELOG.md`.
   Goal: the overview a new reader opens is one deck and one set of pictures, all in palette C
   Read: the design system (Resume here); design.md Overview refresh; `docs/overview/README.md` Deck and Screenshots
   Do: redraw each terminal PNG from its `.txt` with `docs/design/terminal_shot.py` at its current size and shoot
