@@ -199,7 +199,7 @@ GENERATORS = [["kit/scripts/specter_style.py", "check"], ["docs/design/docs_diag
               ["docs/design/gallery/build.py", "check"]]
 LAYOUT_PAGES = ["docs/design/gallery/index.html", "docs/overview/factory.html", "kit/docs/org-chart.html"]
 # Elements meant to scroll sideways, by page name ("*" = every page); anything else wider than itself is a bug.
-SCROLLERS = {"*": ["pre", ".scroll"], "report.html": ["section.card"],  # the report's wide table scrolls inside its card
+SCROLLERS = {"*": ["pre", ".scroll"], "report.html": ["section.flight"],  # only In flight (branch and worktree paths) scrolls inside its card
              "factory.html": [".fig", "nav.rail"]}  # wide figures, and the phone's tab strip
 INNER_JS = """sel => [...document.querySelectorAll('body *')].filter(e => !e.closest('svg') && !e.closest(sel)
   && e.scrollWidth - e.clientWidth > 1)
