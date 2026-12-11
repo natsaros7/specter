@@ -74,8 +74,32 @@ if a[1].startswith("repos/o/r/labels"):
 if a[1] == "-X" and a[2] == "POST" and a[3] == "repos/o/r/issues":
     n = S.get("next", 1000) + len(open(os.environ["FAKE_LOG"]).read().split("repos/o/r/issues\"")) - 1
     if S.get("failafter") and n >= S["failafter"]: sys.exit("create refused")
-    out({"number": n, "node_id": "N_%d" % n, "html_url": "https://github.com/o/r/issues/%d" % n})
+    out({"number": n, "id": n * 10, "node_id": "N_%d" % n, "html_url": "https://github.com/o/r/issues/%d" % n})
 if a[1] == "-X" and "labels" in a[3]: out([])
+# v220 REST: an issue's REST id is its number * 10; S["subs"] holds each parent's sub-issue numbers in order, and the sub-issue
+# writes change it in the state file, so a case reads the resulting order back
+m = re.fullmatch(r"repos/o/r/issues/(\d+)", a[1])
+if m:
+    if m.group(1) not in S.get("rest", {}): sys.exit("gh: Not Found (HTTP 404)")
+    out(dict({"number": int(m.group(1)), "id": int(m.group(1)) * 10, "body": "", "labels": [], "milestone": None}, **S["rest"][m.group(1)]))
+m = re.fullmatch(r"repos/o/r/issues/(\d+)/sub_issues\?per_page=100", a[1])
+if m: out([{"number": k, "id": k * 10} for k in S.get("subs", {}).get(m.group(1), [])])
+if a[1] == "repos/o/r/milestones?state=open&per_page=100": out(S.get("milestones", []))
+m = a[1] == "-X" and re.fullmatch(r"repos/o/r/issues/(\d+)/sub_issues(/priority)?", a[3])
+if m:
+    subs, kid = S.setdefault("subs", {}), int(fields["sub_issue_id"][0]) // 10
+    if m.group(2):
+        kids = subs[m.group(1)]; kids.remove(kid)
+        ref = int((fields.get("before_id") or fields["after_id"])[0]) // 10
+        kids.insert(kids.index(ref) + ("after_id" in fields), kid)
+    else:
+        if S.get("linkfail"): sys.exit("link refused")
+        held = [k for k, v in subs.items() if kid in v]
+        if held and fields.get("replace_parent") != ["true"]: sys.exit("gh: the issue already has a parent (HTTP 422)")
+        for k in held: subs[k].remove(kid)
+        subs.setdefault(m.group(1), []).append(kid)
+    json.dump(S, open(os.environ["FAKE_STATE"], "w")); out({})
+if a[1] == "-X" and a[2] == "PATCH" and re.fullmatch(r"repos/o/r/issues/\d+", a[3]): out({})
 sys.exit("fake gh: unexpected call: %s" % a)
 '''
 (TMP / "bin").mkdir()
@@ -696,7 +720,139 @@ def next_up_v220_15_follows_the_goal_order_and_screens_titles():
     assert rc == 0 and lines_of(out)[0] == "1. #13 T13", (rc, out)
 
 
+# --- track.py file --kind, edit and order (v220 task 3), through the fake gh; cases named <command>_v220_<REQ>_... ---
+TLABELS = LABELS + ["enhancement", "documentation", "retro"]
+MS = [{"title": "0.14.0", "number": 7}, {"title": "0.15.0", "number": 8}]
+REST = {"2": {"milestone": {"number": 7, "title": "0.14.0"}}, "5": {}, "9": {"body": "old", "labels": [{"name": n} for n in ("retro", "v110", "trust-layer")]},
+        "30": {"body": "Escalated.\n<!-- specter:bot obj=task-3 -->", "labels": [{"name": "specter:escalated"}]}}
+creates = lambda calls: [c for c in calls if c[:4] == ["api", "-X", "POST", "repos/o/r/issues"]]
+state_now = lambda: json.loads((TMP / "state.json").read_text())
+
+
+def body_file(body=TASK_BODY):
+    (TMP / "task.md").write_text(body)
+    return str(TMP / "task.md")
+
+
+def tfile(args, **kw):
+    write_kit(None)
+    return run(["file"] + BOARD + SPECS + args, labels=kw.pop("labels", TLABELS), rest=REST, milestones=MS, **kw)
+
+
+def file_v220_13_bad_body_creates_nothing():
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file(TASK_BODY.replace("## Touches\nkit/scripts/x.py\n", ""))])
+    assert rc == 2 and "missing section(s): Touches (task)" in out and not rest_writes(calls) and not gql(calls), (rc, out, calls)
+    batch = [{"title": "ok", "body": TASK_BODY, "kind": "task"}, {"title": "bad", "body": "one line", "kind": "bug"}]
+    (TMP / "batch.json").write_text(json.dumps(batch))
+    rc, out, calls = tfile(["--batch", str(TMP / "batch.json")])
+    assert rc == 2 and "entry 2" in out and "missing section(s): Goal" in out and not rest_writes(calls), (rc, out, calls)
+
+
+def file_v220_13_task_is_labelled_milestoned_linked_and_boarded():
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file(), "progress"])
+    assert rc == 0, (rc, out)
+    c = creates(calls)
+    assert len(c) == 1 and "milestone=7" in c[0] and "labels[]=enhancement" in c[0] and "labels[]=status: in progress" in c[0], c
+    links = [w for w in rest_writes(calls) if w[3].endswith("/sub_issues")]
+    assert links == [["api", "-X", "POST", "repos/o/r/issues/2/sub_issues", "-F", "sub_issue_id=10010"]], links
+    assert state_now()["subs"]["2"] == [1001] and len(gql(calls)) == 3, (state_now().get("subs"), len(gql(calls)))
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file(), "--milestone", "0.15.0", "--label", "documentation"])
+    c = creates(calls)
+    assert rc == 0 and "milestone=8" in c[0] and "labels[]=documentation" in c[0] and "labels[]=enhancement" not in c[0], (rc, out, c)
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file(), "--milestone", "0.99.0"])
+    assert rc == 2 and "0.99.0" in out and not rest_writes(calls), (rc, out)
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file()], labels=LABELS)
+    assert rc == 2 and "gh label create enhancement -R o/r" in out and not rest_writes(calls), (rc, out)
+
+
+def file_v220_13_batch_of_twenty_with_kind_and_milestone():
+    batch = [{"title": "T%d" % i, "body": TASK_BODY, "kind": "task", "milestone": "0.15.0", "status": "review"} for i in range(20)]
+    (TMP / "batch.json").write_text(json.dumps(batch))
+    rc, out, calls = tfile(["--batch", str(TMP / "batch.json")])
+    assert rc == 0, (rc, out)
+    assert len(creates(calls)) == 20 and all("milestone=8" in c for c in creates(calls)), creates(calls)[:1]
+    assert len(state_now()["subs"]["2"]) == 20 and len(gql(calls)) == 3, (state_now()["subs"], len(gql(calls)))
+    assert len([c for c in calls if c[1] == "repos/o/r/issues/2"]) == 1, "the parent is read once per run"
+
+
+def file_v220_13_a_failed_link_names_what_was_filed():
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file()], linkfail=True)
+    assert rc == 2 and "#1001" in out and "track.py edit" in out and "addProjectV2ItemById" not in text(gql(calls)), (rc, out)
+
+
+def file_v220_11_no_board_files_without_a_board():
+    write_kit(None)
+    rc, out, calls = run(["file", "--config", str(TMP / "none.json"), "--repo", "o/r", "--no-board"] + SPECS
+                         + ["--kind", "task", "--title", "T", "--body-file", body_file()], labels=["enhancement"], rest=REST, milestones=MS)
+    assert rc == 0 and not gql(calls) and len(creates(calls)) == 1 and state_now()["subs"]["2"] == [1001], (rc, out, calls)
+
+
+def edit_v220_14_rewrites_body_parent_milestone_and_labels():
+    write_kit(None)
+    f = body_file()
+    rc, out, calls = run(["edit", "--repo", "o/r"] + SPECS + ["9", "--kind", "task", "--body-file", f], labels=TLABELS, rest=REST, subs={"5": [9]})
+    assert rc == 0, (rc, out)
+    w = rest_writes(calls)
+    assert ["api", "-X", "PATCH", "repos/o/r/issues/9", "-F", "body=@" + f, "-F", "milestone=7"] in w, w
+    assert ["api", "-X", "POST", "repos/o/r/issues/2/sub_issues", "-F", "sub_issue_id=90", "-F", "replace_parent=true"] in w, w
+    assert ["api", "-X", "POST", "repos/o/r/issues/9/labels", "-f", "labels[]=enhancement"] in w, w
+    assert sorted(x[3] for x in w if x[2] == "DELETE") == ["repos/o/r/issues/9/labels/retro", "repos/o/r/issues/9/labels/v110"], w
+    assert state_now()["subs"] == {"5": [], "2": [9]}, state_now()["subs"]
+    rest = dict(REST, **{"9": dict(REST["9"], milestone={"number": 1, "title": "0.13.0"})})
+    rc, out, calls = run(["edit", "--repo", "o/r"] + SPECS + ["9", "--kind", "task", "--body-file", f], labels=TLABELS, rest=rest, subs={"2": [9]})
+    w = rest_writes(calls)
+    assert rc == 0 and ["api", "-X", "PATCH", "repos/o/r/issues/9", "-F", "body=@" + f] in w, w
+    assert not [x for x in w if x[3].endswith("/sub_issues")], "already under #2: no link write"
+    rc, out, calls = run(["edit", "--repo", "o/r"] + SPECS + ["9", "--kind", "task", "--body-file", f, "--milestone", "0.15.0",
+                                                            "--label", "documentation"], labels=TLABELS, rest=rest, milestones=MS, subs={"2": [9]})
+    w = rest_writes(calls)
+    assert rc == 0 and "milestone=8" in w[0] and ["api", "-X", "POST", "repos/o/r/issues/9/labels", "-f", "labels[]=documentation"] in w, w
+    rc, out, calls = run(["edit", "--repo", "o/r"] + SPECS + ["9", "--kind", "bug", "--body-file", f], labels=TLABELS, rest=REST)
+    assert rc == 2 and "missing section(s): Repro, Expected (bug)" in out and not rest_writes(calls), (rc, out)
+
+
+def edit_v220_07_refuses_a_bot_issue():
+    write_kit(None)
+    rc, out, calls = run(["edit", "--repo", "o/r"] + SPECS + ["30", "--kind", "task", "--body-file", body_file()], labels=TLABELS, rest=REST)
+    assert rc == 2 and "bot issue" in out and not rest_writes(calls), (rc, out, calls)
+
+
+def order_v220_14_moves_the_named_sub_issues_first():
+    rc, out, calls = run(["order", "--repo", "o/r", "50", "3", "1"], subs={"50": [1, 2, 3, 4]})
+    assert rc == 0 and state_now()["subs"]["50"] == [3, 1, 2, 4], (rc, out, state_now().get("subs"))
+    w = rest_writes(calls)
+    assert w == [["api", "-X", "PATCH", "repos/o/r/issues/50/sub_issues/priority", "-F", "sub_issue_id=30", "-F", "before_id=10"],
+                 ["api", "-X", "PATCH", "repos/o/r/issues/50/sub_issues/priority", "-F", "sub_issue_id=10", "-F", "after_id=30"]], w
+    rc, out, calls = run(["order", "--repo", "o/r", "50", "1", "4"], subs={"50": [1, 2, 3, 4]})
+    assert rc == 0 and state_now()["subs"]["50"] == [1, 4, 2, 3] and len(rest_writes(calls)) == 1, (rc, out, state_now()["subs"])
+    for bad in (["50", "9"], ["50", "1", "1"]):
+        rc, out, calls = run(["order", "--repo", "o/r"] + bad, subs={"50": [1, 2, 3, 4]})
+        assert rc == 2 and not rest_writes(calls), (bad, rc, out)
+
+
+def file_v220_14_dry_run_writes_nothing_anywhere():
+    rc, out, calls = tfile(["--dry-run", "--kind", "task", "--title", "T", "--body-file", body_file()])
+    assert rc == 0 and not rest_writes(calls) and "repos/o/r/issues/2/sub_issues" in out and "milestone=7" in out, (rc, out)
+    write_kit(None)
+    rc, out, calls = run(["edit", "--repo", "o/r", "--dry-run"] + SPECS + ["9", "--kind", "task", "--body-file", body_file()], labels=TLABELS, rest=REST)
+    assert rc == 0 and not rest_writes(calls) and "replace_parent=true" in out and "PATCH" in out, (rc, out)
+    rc, out, calls = run(["order", "--repo", "o/r", "--dry-run", "50", "3"], subs={"50": [1, 2, 3, 4]})
+    assert rc == 0 and not rest_writes(calls) and state_now()["subs"]["50"] == [1, 2, 3, 4] and "before_id=10" in out, (rc, out)
+
+
+def format_order_moves():
+    assert F.order_moves([1, 2, 3, 4], [3, 1]) == [(3, "before_id", 1), (1, "after_id", 3)]
+    assert F.order_moves([1, 2, 3, 4], [1, 4]) == [(4, "after_id", 1)]
+    for bad in ([9], [1, 1], []):
+        try:
+            F.order_moves([1, 2], bad)
+            raise AssertionError("accepted %r" % bad)
+        except ValueError:
+            pass
+
+
 for name, fn in list(globals().items()):  # case names given as arguments run only those
-    if name.startswith(("audit_", "move_", "bad_", "preflight_", "file_", "format_", "next_up_")) and callable(fn) and name in (sys.argv[1:] or [name]):
+    prefixes = ("audit_", "move_", "bad_", "preflight_", "file_", "format_", "next_up_", "edit_", "order_")
+    if name.startswith(prefixes) and callable(fn) and name in (sys.argv[1:] or [name]):
         case(name, fn)
 sys.exit(1 if failed else 0)
