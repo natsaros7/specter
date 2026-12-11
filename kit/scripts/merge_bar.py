@@ -4,7 +4,7 @@ retarget the PRs stacked on its branch, delete the branch where that is safe, an
 git and the gh CLI.
 
 Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR] [--config FILE] [--skip-track]
-       python3 .specs/kit/scripts/merge_bar.py --audit --repo OWNER/NAME [--config FILE] [--skip-track]
+       python3 .specs/kit/scripts/merge_bar.py --audit --repo OWNER/NAME [--specs DIR] [--config FILE] [--skip-track]
        run it in a clone of the base, never the PR's own checkout; DIR = the .specs/ that provenance.py reads (default:
        .specs under the working directory's repo root); FILE = track.py's --config. Precondition: the repo allows merge
        commits (merge_method=merge is fixed; a 405 says so). A trusted kit copy kept outside the project scans
@@ -33,8 +33,10 @@ Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR
 8. The landing audit below; a finding makes the exit code 3.
 
 The landing audit (--audit alone, and after every merge), read-only. Findings:
-- track.py --audit [--config FILE] exiting 1 (its lines printed) or anything else but 0 ("track: could not run");
-  --skip-track prints "track: skipped" for a project without a board.
+- track.py --audit [--config FILE] [--specs DIR] exiting 1 (its board and structure lines printed) or anything else but 0
+  ("track: could not run"); --specs only when the bar was given one, so an explicit DIR without spec-kit.json is that
+  finding. --skip-track, for a project without a board, adds --no-board: the structure check still runs, and with no
+  tracker config track.py prints "nothing to audit" and exits 0.
 - A registered worktree on a branch whose HEAD is the head sha of a merged PR from that branch (one REST read each;
   a reused branch with new commits is no finding).
 - A __pycache__ folder under the kit folder this script runs from, as a path from a repo root read from the script's
@@ -134,9 +136,10 @@ def worktrees():
     return out
 
 
-def track_findings(repo, config):
+def track_findings(repo, config, specs, skip_track):
     """track.py --audit as a child process: its lines printed, a finding when it exits anything but 0."""
     cmd = [sys.executable, "-I", str(HERE / "track.py"), "--audit", "--repo", repo] + (["--config", config] if config else [])
+    cmd += (["--no-board"] if skip_track else []) + (["--specs", str(specs)] if specs else [])
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
@@ -148,11 +151,9 @@ def track_findings(repo, config):
     return ["track: %s" % ("mismatches, listed above" if p.returncode == 1 else "could not run (exit %d) %s" % (p.returncode, last))]
 
 
-def audit(repo, config, skip_track):
+def audit(repo, config, skip_track, specs):
     """[finding] of the landing audit; Fail (or a gh output error) when the audit itself cannot run."""
-    found = [] if skip_track else track_findings(repo, config)
-    if skip_track:
-        say("track: skipped")
+    found = track_findings(repo, config, specs, skip_track)
     wts = worktrees()
     for w in wts:
         if w["branch"]:
@@ -195,10 +196,10 @@ def gone_branches(used):
     return found
 
 
-def audited(repo, config, skip_track):
+def audited(repo, config, skip_track, specs):
     """The audit's exit code: 0 clean, 1 a finding, 2 the audit could not run."""
     try:
-        found = audit(repo, config, skip_track)
+        found = audit(repo, config, skip_track, specs)
     except (Fail, ValueError, KeyError, TypeError, AttributeError) as e:
         say("audit failed: %s" % e)
         return 2
@@ -375,7 +376,7 @@ def main(argv=None):
     if (a.pr is None) != a.audit or (a.pr is not None and a.pr <= 0) or not provenance.REPO.fullmatch(a.repo):
         p.error("give PR (a positive number) or --audit, and --repo OWNER/NAME")
     if a.audit:
-        return audited(a.repo, a.config, a.skip_track)
+        return audited(a.repo, a.config, a.skip_track, a.specs)
     try:
         rc = merge(a.repo, a.pr, a.specs)
     except Fail as e:  # every Fail after the merge call is caught in land(): this one is before it
@@ -384,7 +385,7 @@ def main(argv=None):
     if rc not in (0, 3):
         return rc
     try:
-        return 3 if audited(a.repo, a.config, a.skip_track) else rc
+        return 3 if audited(a.repo, a.config, a.skip_track, a.specs) else rc
     except (Exception, KeyboardInterrupt) as e:  # after a merge: exit 3, as in merge()
         return unexpected(a.pr, e)
 

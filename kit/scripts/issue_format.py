@@ -221,11 +221,14 @@ def label_changes(kind_, current, cfg, label=None):
     return ([] if t in current else [t]), drop
 
 
-def next_up(stories):
-    """`N. #n title` for each open story in the goal's order: its first open sub-issue in order, else the story itself.
-    stories: the goal's subIssues nodes, each with its own subIssues{nodes}."""
+def next_up(stories, repo=None):
+    """`N. #n title` for each open story in the goal's order: its first open sub-issue in order, else the story itself; one
+    from another repository than repo reads `owner/name#n`. stories: the goal's subIssues nodes, each with its own
+    subIssues{nodes}; a node without repository{nameWithOwner} counts as repo's."""
     picks = [next((t for t in s["subIssues"]["nodes"] if t["state"] == "OPEN"), s) for s in stories if s["state"] == "OPEN"]
-    return ["%d. #%d %s" % (i, p["number"], p["title"]) for i, p in enumerate(picks, 1)]
+    where = lambda p: (p.get("repository") or {}).get("nameWithOwner") or repo or ""
+    return ["%d. %s#%d %s" % (i, "" if where(p).lower() == (repo or "").lower() else where(p), p["number"], p["title"])
+            for i, p in enumerate(picks, 1)]
 
 
 def entries(raw, status, statuses):

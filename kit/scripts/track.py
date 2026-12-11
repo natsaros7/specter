@@ -83,7 +83,7 @@ ITEM = BASE + (' projectItems(first:20){nodes{id project{id} '
 ISSUE = ITEM + " state"  # a pull request's state is another enum, so a read that takes both types leaves it out
 # shortcut: sub-issues required, a host without the parent field fails the page with exit 2; add a body-only read for GHES
 CHECKED = " title body authorAssociation milestone{title} parent{number state repository{nameWithOwner}}"
-SUB = "number state title authorAssociation"
+SUB = "number state title authorAssociation repository{nameWithOwner}"  # a sub-issue may live in another repo
 NEXT = ("query($ro:String!,$rn:String!,$g:Int!){repository(owner:$ro,name:$rn){issue(number:$g){subIssues(first:50){nodes{%s "
         "subIssues(first:100){nodes{%s}}}}}}}" % (SUB, SUB))  # shortcut: 50 stories, 100 tasks each; page them past that
 
@@ -275,7 +275,7 @@ def next_up(repo, goal):
     stories = top["subIssues"]["nodes"]
     for x in stories + [t for s in stories for t in s["subIssues"]["nodes"]]:
         x["title"] = screened(x)
-    lines = issue_format.next_up(stories)
+    lines = issue_format.next_up(stories, repo)
     if lines:
         print("\n".join(lines))
     return 0
@@ -291,6 +291,8 @@ def tracker(a):
         except (OSError, subprocess.TimeoutExpired):
             top = ""
         specs = Path(top or ".") / ".specs"
+    elif not (Path(specs) / "spec-kit.json").is_file():  # an explicit DIR that lost its config must not turn the check off
+        raise Fail("--specs %s has no spec-kit.json" % specs)
     try:
         cfg = issue_format.load_config(Path(specs) / "spec-kit.json")
     except ValueError as e:

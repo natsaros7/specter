@@ -580,6 +580,7 @@ def bar_template():
     git_(t, "clone", "-q", str(origin), str(clone))
     (clone / ".specs/steering").mkdir(parents=True)
     (clone / ".specs/steering/spec-rules.md").write_text(RULES)
+    (clone / ".specs/spec-kit.json").write_text("{}\n")  # an installed kit has one; track.py refuses a --specs without it
     (clone / ".specs/kit/scripts").mkdir(parents=True)  # an installed kit: the audit's kit folder is .specs/kit/
     (clone / ".specs/kit/scripts/README").write_text("installed kit\n")
     git_(clone, "add", "-A")
@@ -679,6 +680,7 @@ def run_bar(reads=None, put=None, view_=None, listed=None, patch=None, setup=Non
     log.write_text("")
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PATH="%s:%s" % (b, os.environ["PATH"]), GH_LOG=str(log),
                GH_SPEC=str(d / "spec.json"), **GENV)
+    args = [x.replace("{d}", str(d)) for x in args]  # {d}: this run's folder, for a path setup() makes there
     cmd = [sys.executable, "-I", str(Path(kit or BAR.parent) / "merge_bar.py"), *args, "--config", str(CFG)]
     cmd += ["--specs", str(clone / ".specs")] if specs else []  # specs=False: the bar's own default
     if closed:  # a caller that closes the pipe at once, as `| head -n 0` would
@@ -1033,7 +1035,9 @@ audited("a clean fixture exits 0", 0, ["track: 0 mismatch", "audit clean"])
 audited("track.py --audit exit 1 through the fake gh: its lines printed, a finding", 1, ["#5 open, but not on the board"], more=ISSUE5)
 audited("track.py exit 2 is a finding (could not run), not an audit error", 1, ["track: could not run"],
         more={"project-ctx": [[1, "", "HTTP 401"]]})
-audited("--skip-track prints track: skipped and runs no track", 0, ["track: skipped"], ["#5"], args=AUDIT + ("--skip-track",), more=ISSUE5)
+audited("--skip-track runs track.py --audit --no-board: no tracker config is clean", 0,
+        ["track: no board and no tracker config, nothing to audit", "audit clean"], ["#5", "track: skipped"],
+        args=AUDIT + ("--skip-track",), more=ISSUE5)
 audited("a worktree at a merged PR's head", 1, ["#7"], setup=wt_branch, more={"closed": MERGED_AT_H})
 audited("a worktree on a reused branch with a new commit is no finding", 0, setup=wt_new_commit, more={"closed": MERGED_AT_H})
 audited("a __pycache__ in the kit folder of a worktree", 1, ["__pycache__"], setup=pycache_kit)
@@ -1093,6 +1097,65 @@ landing("a 404 on the protected read still retargets the stacked PR before the D
         listed=[[0, [stacked_on(8)], ""]], more={"branch": [[1, "", "gh: Branch not found (HTTP 404)"]]})
 landing("a 502 on the protected read keeps the branch and exits 3", None, [put_of()], rc_want=3,
         more={"branch": [[1, "", "gh: Bad Gateway (HTTP 502)"]]})
+
+
+# --- v220 task 4: --skip-track runs the structure check, --specs reaches track.py (REQ-V220-11, REQ-V220-12) ---
+ALT = Path(TMP.name) / "alt/.specs"  # outside the clone: the working directory's default .specs never finds it
+(ALT / "steering").mkdir(parents=True)
+(ALT / "steering/spec-rules.md").write_text(RULES)
+(ALT / "spec-kit.json").write_text(json.dumps({"tracker": {"goal": 1}}))
+NOKIT = Path(TMP.name) / "nokit/.specs"
+NOKIT.mkdir(parents=True)
+GOALLESS = "#1 structure: goal #1 is not an open issue"  # the one finding an empty issue page gives with goal 1
+board_reads = lambda calls: [a for a in calls if any("repositoryOwner" in x for x in a)]
+structure_pages = lambda calls: [a for a in calls if any("issues(first" in x and "authorAssociation" in x for x in a)]
+
+
+def tracker_wt(clone, d):
+    """A detached worktree whose .specs holds a tracker config: provenance reads its .specs at the base, as from the clone,
+    while track.py reads its spec-kit.json, which the clone's own (the working directory's default) does not have."""
+    git_(clone, "worktree", "add", "-q", "--detach", str(d / "wt"), BSHA)
+    (d / "wt/.specs/spec-kit.json").write_text(json.dumps({"tracker": {"goal": 1}}))
+
+
+def v220_skip_track_still_audits_structure():
+    """A merge under --skip-track with --specs: the structure finding makes exit 3; the merge path is unchanged."""
+    rc, out, calls, _ = run_bar(args=("7", "--repo", "o/r", "--skip-track", "--specs", "{d}/wt/.specs"), specs=False, setup=tracker_wt)
+    lines = out.splitlines()
+    if rc != 3 or writes(calls) != [put_of(), DELETE] or GOALLESS not in lines or board_reads(calls) or len(structure_pages(calls)) != 1:
+        return "rc %s, writes %s, board reads %d, structure pages %d: %s" % (rc, writes(calls), len(board_reads(calls)),
+                                                                          len(structure_pages(calls)), out.strip()[-400:])
+
+
+def v220_specs_reaches_track_in_audit_mode():
+    rc, out, calls, _ = run_bar(args=AUDIT + ("--specs", str(ALT)), specs=False)
+    if rc != 1 or GOALLESS not in out.splitlines() or not board_reads(calls) or writes(calls):
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-400:])
+    rc, out, calls, _ = run_bar(args=AUDIT)  # run_bar's own --specs: the clone's spec-kit.json, no tracker key
+    if rc != 0 or "structure" in out or structure_pages(calls):
+        return "the clone's own config ran a structure check: rc %s: %s" % (rc, out.strip()[-400:])
+
+
+def v220_specs_without_spec_kit_json_fails_closed():
+    rc, out, _, _ = run_bar(args=AUDIT + ("--skip-track", "--specs", str(NOKIT)), specs=False)
+    if rc != 1 or "track: could not run (exit 2)" not in out or "spec-kit.json" not in out:
+        return "an explicit --specs without spec-kit.json must be a finding: rc %s: %s" % (rc, out.strip()[-400:])
+
+
+def v220_import_guard_through_the_bar():
+    """merge_bar.py runs track.py as python3 -I from an installed kit copy: issue_format imports (a finding, not 'could not
+    run') and the copy's scripts folder holds no __pycache__ afterwards."""
+    kit = kit_copy()
+    rc, out, _, _ = run_bar(args=AUDIT + ("--skip-track", "--specs", str(ALT)), specs=False, kit=kit)
+    pyc = sorted(str(x.relative_to(kit)) for x in kit.rglob("__pycache__"))
+    if rc != 1 or GOALLESS not in out.splitlines() or "could not run" in out or pyc:
+        return "rc %s, __pycache__ %s: %s" % (rc, pyc, out.strip()[-400:])
+
+
+case("bar: v220 --skip-track runs track.py --audit --no-board, and a structure finding after a merge exits 3", v220_skip_track_still_audits_structure)
+case("audit: v220 --specs reaches track.py in --audit mode", v220_specs_reaches_track_in_audit_mode)
+case("audit: v220 an explicit --specs with no spec-kit.json is a finding (track.py exits 2)", v220_specs_without_spec_kit_json_fails_closed)
+case("audit: v220 the import guard holds through the bar: a finding, no __pycache__ in the kit copy", v220_import_guard_through_the_bar)
 
 # --- task 5: the #421 fixes and the two doc cases (REQ-V170-11) ---
 def no_specs():
