@@ -121,7 +121,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   changed files: `roadmap.svg`, `trust-layer.svg`, `workflow.svg`, `specter-logo.svg`, `social-preview.svg`,
   `docs/overview/factory.html` (for `factory.css`), `deck/specter-overview.html`, `kit/docs/org-chart.html` and
   `docs/design/factory-operating-model.html`; every relative link in `docs/overview/README.md` resolves; then `sh tests/gates.sh --docker` exits 0
-- [ ] 7 **The gallery in the repo, palette C only.** `docs/design/gallery/` with build.py, pages and a check · after: 1, 2 — [REQ-V240-08]
+- [x] 7 **The gallery in the repo, palette C only.** `docs/design/gallery/` with build.py, pages and a check · after: 1, 2 — [REQ-V240-08]
   Touches: new `docs/design/gallery/` (`build.py`, the nine pages, `diagram.svg`, `data/`), `docs/design/style.md`
   (one line: the gallery is what good looks like).
   Goal: what good looks like ships with the repo and cannot drift from the tokens
