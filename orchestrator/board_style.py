@@ -85,7 +85,7 @@ svg text{font-family:var(--sans)}svg .hand{font-family:var(--hand)}svg .mono{fon
 .close:hover{background:var(--sky-3);color:var(--ink)}.drawer-body{overflow-y:auto;padding:16px}
 .props{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:0}.props div{display:contents}
 .props dt{color:var(--muted)}.props dd{margin:0;overflow-wrap:anywhere}
-.out.bad{color:var(--bad)}.out.live{color:var(--now)}.out.ok{color:var(--done)}
+.out.bad{color:var(--bad)}.out.live{color:var(--now)}.out.ok{color:var(--done)}.out.todo{color:var(--faint)}
 .pc h4{font:600 12px var(--mono);color:var(--faint);margin:20px 0 8px}
 .glist,.files{list-style:none;margin:0;padding:0}.glist li{display:flex;gap:10px;align-items:center;padding:3px 0;overflow-wrap:anywhere}
 .files li{padding:2px 0}.files code{color:var(--muted)}

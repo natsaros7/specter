@@ -15,7 +15,6 @@ from board_style import CSS, ICONS, S
 AGENT = {"planner": "Planner", "builder": "Builder", "inspector": "Inspector", None: "Gates & tools"}
 STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable"}
 KEY = {"ok": "done", "bad": "bad", "live": "now", "todo": "todo"}  # board_model step or gate state -> state table key
-OUTCOME = {"ok": "Succeeded", "bad": "Failed", "live": "Running", "todo": "Not reached"}
 RAW_LINE = 2000  # a raw journal line is cut here: the journal file holds the rest
 
 
@@ -84,7 +83,7 @@ def step_panel(s, models):
              ("Model", models.get(role, "unknown") if role else "script"), ("Duration", dur(s["seconds"])),
              ("Tokens", f'{s["tokens"]:,}' if s["tokens"] else ""), ("Cost", money(s["cost"]))]
     rows = "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in props if v)
-    rows += f'<div><dt>Outcome</dt><dd class="out {s["state"]}">{esc(s["note"] or OUTCOME[s["state"]])}</dd></div>'
+    rows += f'<div><dt>Outcome</dt><dd class="out {s["state"]}">{esc(s["note"] or S.STATES[KEY[s["state"]]][1])}</dd></div>'
     h = [f'<dl class="props">{rows}</dl>']
     if s["gates"]:
         h.append('<h4>Gates</h4><ul class="glist">' + "".join(

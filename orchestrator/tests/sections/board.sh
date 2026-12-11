@@ -164,6 +164,9 @@ HOME="$HD" python3 "$O/specter_run.py" board --demo >/dev/null || fail "o8: boar
 pd=$(cat "$HD/.specter-run/board-demo.html")
 printf '%s\n' "$pd" | grep -qF 'aria-current="step"' && printf '%s\n' "$pd" | grep -qF '<use href="#i-bad"/></svg><span class="mono">G3</span>' &&
   printf '%s\n' "$pd" | grep -qF 'Builder (builder)' || fail "o8: the demo shows a live Builder and a red gate"
+# the step panel's outcome takes the state table's word when a step has no note (REQ-V240-04: no surface types a state word)
+printf '%s\n' "$pd" | grep -qF '<dd class="out ok">done' && ! printf '%s\n' "$pd" | grep -qE 'Succeeded|Not reached|>(Running|Failed)<' ||
+  fail "o8: the demo's step panel wants the table's words, not Succeeded/Failed/Running/Not reached"
 # queue pane: from queue.json only when config.json has a queue key; escaped, flagged, github links only
 HQ="$TMP/o8q"; JQ="$HQ/.specter-run"; mkdir -p "$JQ/bin"
 qitem() { printf '{"content":{"body":"SECRET-BODY","number":%s,"title":"%s","type":"Issue","url":"%s"},"id":"PVTI_%s","linked pull requests":[%s],"milestone":{"title":"0.13.0"},"status":"%s","title":"%s"}' "$1" "$2" "$3" "$1" "$4" "$5" "$2"; }

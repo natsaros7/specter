@@ -213,7 +213,7 @@ BOARD_CSS = """
 .rail li:first-of-type{border-top:0}
 .rn{font:600 14px var(--sans);margin-bottom:4px}
 .rm{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.rh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.rh{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px 12px;min-width:0}.rh>div{min-width:0}
 .legend{display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
 .waiting{border-color:var(--now)}
 .esc{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
@@ -240,9 +240,9 @@ def board():
             ("stale", "v210-organizer · task 3", "no journal line for 2 h", None)]
     rail = "".join(f'<li><div class="rn">{e(n)}</div><div class="rm">{chip(s, w)}<span class="mono faint">{e(m.split(" · ")[-1])}'
                    f'</span></div></li>' for s, n, m, w in runs)
-    cast = [("Organizer", "picks the next task, keeps the run moving", "waiting", "between tasks"),
-            ("Planner", "takes the last fix round", "waiting", "not needed yet"),
-            ("Builder", "writes and fixes code", "waiting", "gates passed"),
+    cast = [("Organizer", "picks the next task, keeps the run moving", "todo", "idle"),
+            ("Planner", "takes the last fix round", "todo", "idle"),
+            ("Builder", "writes and fixes code", "todo", "idle"),
             ("Inspector", "reviews in a fresh context", "now", "reviewing task 4"),
             ("Gates & tools", "runs the gates and the push · a script", "done", "G1 to G6 green")]
     castc = "".join(f'<div class="cast"><div class="hand cn">{n}</div><div class="mono faint">{r}</div>'
@@ -352,7 +352,7 @@ def graph_svg():
     for k, (s_, x, y, name, word) in n.items():
         faint = word.startswith("waiting")
         if s_ == "todo":
-            o.append(f'<circle cx="{x}" cy="{y}" r="11" fill="var(--sky-2)" stroke="var(--{"dim" if faint else "faint"})" '
+            o.append(f'<circle cx="{x}" cy="{y}" r="11" fill="var(--sky-2)" stroke="var(--{S.STATES["waiting" if faint else "ready"][2]})" '
                      f'stroke-width="1.5" stroke-dasharray="3 3"/><text x="{x}" y="{y + 4}" text-anchor="middle" '
                      f'class="mono" font-size="12" fill="var(--muted)">{k}</text>')
         else:
@@ -447,8 +447,7 @@ merged</span></span><span class="mono faint">15 requirements · 5 decisions, 1 o
 <section class="panel sec"><div class="qh"><h2 style="margin:0">Task graph</h2><span class="mono faint">snapshot 2026-12-10
 21:00 · ticks on story/visual-spec-review/integration</span></div>{graph_svg()}
   <div class="legend">{chip("done", "merged")}{chip("now", "building")}{chip("ready")}
-  <span class="chip"><svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true"><circle r="6" fill="none"
-  stroke="var(--dim)" stroke-width="1.4" stroke-dasharray="3 3"/></svg>waiting (drawn faint)</span>{chip("dest", "story PR")}</div>
+  {chip("waiting")}{chip("dest", "story PR")}</div>
 </section>
 
 <section class="sec"><details class="panel" open><summary><h2 style="display:inline">Requirements</h2>
