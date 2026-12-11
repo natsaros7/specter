@@ -78,7 +78,8 @@ def _path(a, b, sa, sb, seed):
     """A path from star a to star b: dashed red when a fell, dashed faint when b is not reached yet, inked when walked."""
     (x1, y1), (x2, y2) = a, b
     if sa["state"] == "bad":
-        d = (f"M{x1},{y1 + 14} C{x1},{y1 + 70} {x2},{y2 - 70} {x2},{y2 - 18}" if x1 != x2 and y1 != y2 else
+        # the curve leaves below the fallen star's two label lines, so it never runs through its own words
+        d = (f"M{x1},{y1 + 62} C{x1},{y1 + 84} {x2},{y2 - 56} {x2},{y2 - 18}" if x1 != x2 and y1 != y2 else
              f"M{x1 + 14},{y1} L{x2 - 14},{y2}" if y1 == y2 else f"M{x1},{y1 + 14} L{x2},{y2 - 16}")
         return f'<g class="fellback"><path d="{d}" fill="none" stroke="var(--bad)" stroke-width="1.6" stroke-dasharray="6 6" opacity="0.85"/></g>'
     # shortened to clear both stars; a live star's ring and glow need more room
