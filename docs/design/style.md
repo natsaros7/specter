@@ -6,7 +6,7 @@ This page sets the rules. The values live in two files, both in the kit so an in
 | File | Holds |
 |---|---|
 | [`tokens.json`](../../kit/scripts/tokens.json) | Colours (dark and light), font stacks, panel radius, pen passes. The one source. |
-| [`specter_style.py`](../../kit/scripts/specter_style.py) (re-exported by `docs/design/specter_style.py`) | Stdlib helpers for Python string templates: `css()`, `font_face()`, `pen()`, `ink_line/ring/sparkle()`, `star()` (`css=True` paints with `var(--token)`), `glyph()`, `chip()`. It also generates the diagram template. |
+| [`specter_style.py`](../../kit/scripts/specter_style.py) (re-exported by `docs/design/specter_style.py`) | Stdlib helpers for Python string templates: `css()`, `font_face()`, `pen()`, `ink_line/ring/sparkle()`, `star()` (`css=True` paints with `var(--token)`), `glyph()`, `chip(key, detail)` and the `STATES` table, plus `audit FILE...`, which lists off-token colours and chip words outside the table. It also generates the diagram template. |
 
 Where `factory-v2/` and this page disagree, this page and `tokens.json` win.
 
@@ -62,17 +62,34 @@ the ghost), and `prefers-reduced-motion` stops its pulse.
 
 ## Stars and states
 
-One vocabulary for every view. `star(state, x, y)` draws each one.
+One vocabulary for every view. `star(state, x, y)` draws each one, and `STATES` in `specter_style.py` is the one table
+(key, star state, word, colour) that `chip(key, detail=None)` and `specter_style.py audit` read. A surface never types a
+state word: it passes a key. A key outside the table raises `ValueError`.
 
-| State | Drawn as | Colour |
-|---|---|---|
-| done (step `ok`) | filled disc with an inked ring | `done` |
-| fell (step `bad`, run `escalated`) | disc with a ✕; for a run: "fell at Gates, round 1" | `bad` |
-| now (step `live`) | disc, inked ring and soft glow, the ghost above it, the label "now" | `now`, `ghost` |
-| to do (step `todo`) | dashed ring; projected rounds are drawn faint | `faint` |
-| reached its star (run `PR pushed`) | four-point sparkle, inked | `ink` |
-| waiting for a human | the `review` colour on the label or the ring | `review` |
-| stopped / stale | the to-do ring plus a label | `faint` |
+| Key | State | Word | Drawn as | Colour |
+|---|---|---|---|---|
+| `done` | done (step `ok`) | done | filled disc with an inked ring | `done` |
+| `bad` | fell (step `bad`, run `escalated`) | fell | disc with a ✕; for a run: "fell at Gates, round 1" | `bad` |
+| `now` | now (step `live`) | now | disc, inked ring and soft glow, the ghost above it (glow and ghost only on the one focal star) | `now`, `ghost` |
+| `todo` | to do (step `todo`) | to do | dashed ring; projected rounds are drawn faint | `faint` |
+| `dest` | reached its star (run `PR pushed`) | reached its star | four-point sparkle, inked | `ink` |
+| `review` | waiting for a human | waiting for a human | ring with a dot | `review` |
+| `stopped` | stopped | stopped | solid ring with a slash, so it never reads as to do | `faint` |
+
+Aliases keep a word readers already know, each on one of the seven marks:
+
+| Key | Mark | Word | Colour | Where |
+|---|---|---|---|---|
+| `ready` | to do | ready | `ink` | spec page task: open, every prerequisite done |
+| `waiting` | to do | waiting | `faint` | spec page task: open, a prerequisite open |
+| `stale`, `unreadable` | stopped | stale, unreadable | `faint` | board run: quiet for a while, or a journal it cannot read |
+| `proposed` | waiting for a human | proposed | `review` | spec report status |
+| `in-progress` | now (no glow) | in progress | `now` | spec report status |
+| `blocked` | fell | blocked | `bad` | spec report status |
+| `dropped` | stopped | dropped | `faint` | spec report status |
+| `live`, `built`, `paper` | done, to do, to do | live, built, paper | `done`, `ink`, `faint` | maturity on the org page |
+
+A chip is the mark and the table's word, with ` · detail` after it when given (the detail is escaped).
 
 The path between stars is solid (pen) where it was walked, dashed `4 8` in `faint` where it lies ahead, and dashed
 `6 6` in `bad` where a run fell back.
@@ -110,7 +127,9 @@ font grows past 16 KB.
 
 ## Evidence screenshots
 
-`tests/shots.sh` takes PNGs at 1280 px and 390 px wide. It runs Playwright in a pinned container
+`tests/shots.sh` takes PNGs at 1280 px and 390 px wide, each in the light and the dark theme
+(`<stem>-<w>.png` and `<stem>-dark-<w>.png`), and exits 1 when the page scrolls sideways at any of the four (its
+`scrollWidth` is wider than the viewport) or an image did not load. Read the PNGs for overlaps too. It runs Playwright in a pinned container
 (`mcr.microsoft.com/playwright/python:v1.52.0-noble`, plus the matching Python package, built once as
 `specter-shots:v1.52.0`). The repo is mounted read-only and the container has no network. Don't install Playwright on the
 host for this. The one exception is a host Playwright that was set up on purpose: `SPECTER_PLAYWRIGHT_PY=<python>`, or

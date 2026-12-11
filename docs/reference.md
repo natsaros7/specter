@@ -86,6 +86,7 @@ python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S] [--config FILE
 python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--config FILE] [--skip-track]  # landing audit; --skip-track: no board
 python3 .specs/kit/scripts/sort_diff.py --range BASE...HEAD [--specs S] [--json]  # sort a change into hot spot, logic and mechanical
 python3 .specs/kit/scripts/org_check.py [--root R] [--config C]  # roster, cards, playbooks, org chart, names and tiers agree (G4)
+python3 .specs/kit/scripts/specter_style.py audit FILE...  # a page or picture: colours outside tokens.json, chip words outside the state table (`look: FILE: finding`; exit 1 a finding, 2 an unreadable file)
 python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-run] ISSUE STATUS  # move an issue's status label and board column together
 python3 .specs/kit/scripts/track.py file [BOARD] [--repo R] [--dry-run] (--title T --body-file F [--label L] | --batch FILE.json) [STATUS]  # file onto the board in one step
 python3 .specs/kit/scripts/track.py [BOARD] [--repo R] --audit  # list label/column mismatches (exit 1), a few GraphQL calls
