@@ -773,6 +773,53 @@ def should_run_the_host_cases_only_for_g3_or_all_and_fail_the_gate_when_they_fai
     assert r.returncode == 0 and not ran and "fell-through" in r.stdout, (r, ran)
 
 
+# --- REQ-V230-11, 12: the flow produces the page ------------------------------------------------------------------------
+def doc(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+@case
+def should_name_the_page_the_block_and_the_recording_rule_in_the_playbook():
+    t = doc("kit/playbooks/new-feature.md")
+    for want in ("spec_view.py", "decisions <feature>:", "decided:", "reverses:", "Evidence", "screenshot", "## Decisions", "bold lead"):
+        assert want in t, want
+
+
+@case
+def should_list_the_page_among_the_planner_outputs():
+    assert "spec_view.py" in doc("kit/roles/planner.md").split("## Inputs and outputs")[1].split("\n## ")[0]
+
+
+@case
+def should_show_the_decisions_block_and_leads_in_the_feature_templates():
+    design = doc("kit/templates/feature/design.md")
+    assert "## Decisions" in design and "- recommended:" in design and "- decided:" in design and "- discussion:" in design
+    entries = sf.decisions(design)
+    assert len(entries) == 1 and sf.findings({"design": design}, "Proposed", PAT)[0] == [], entries
+    assert "**" in doc("kit/templates/feature/requirements.md").split("## Requirements")[1].split("## Behaviour")[0]
+    assert "bold lead" in doc("kit/templates/feature/requirements.md") and "bold lead" in doc("kit/templates/feature/tasks.md")
+
+
+@case
+def should_document_the_command_and_the_decision_block_rule():
+    assert "settled entries stay" in doc("kit/templates/feature/design.md")  # never "delete when nothing is open"
+    assert "a new feature's design.md" in doc(".specs/steering/spec-rules.md").lower()
+    assert "spec_view.py" in doc("docs/reference.md") and "--adr" in doc("docs/reference.md")
+    assert "spec_view.py" in doc("CHANGELOG.md").split("## [0.13.0]")[0]
+    rules = doc(".specs/steering/spec-rules.md")
+    assert "keeps a Decisions table" not in rules and "decisions block" in rules
+
+
+@case
+def should_lint_a_fresh_copy_of_the_feature_templates_with_no_finding():
+    d = TMP / "fresh" / "features" / "tst-fresh"
+    d.mkdir(parents=True)
+    for name in ("requirements", "design", "tasks"):
+        (d / (name + ".md")).write_text(doc("kit/templates/feature/%s.md" % name).replace("<FEAT>", "TST"))
+    fails, warns = spec_lint.lint_feature(d, spec_lint.load_config(TMP / "fresh"), None)
+    assert fails == [] and warns == [], (fails, warns)
+
+
 if skipped:
     print("SKIP node missing: %d logic cases" % skipped)
 

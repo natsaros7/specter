@@ -70,6 +70,9 @@ python3 .specs/kit/scripts/spec_lint.py --json    # same checks as JSON on stdou
 python3 .specs/kit/scripts/spec_lint.py --members # platform root: lint it, then every checked-out member under its own config
 # exit 0 clean, 1 a FAIL, 2 a --specs path that is not a directory
 python3 .specs/kit/scripts/spec_report.py         # one HTML page: feature progress, open drift, coverage, citations
+python3 .specs/kit/scripts/spec_view.py FEATURE   # one local page for a feature: what changes, decision cards, task graph, requirements
+python3 .specs/kit/scripts/spec_view.py FEATURE --adr   # one ADR stub per decided entry of its design.md, on stdout
+python3 .specs/kit/scripts/spec_view.py --all --out-dir D   # a page per feature, D/<feature>.html (--out FILE for one; no network, opens nothing)
 python3 .specs/kit/scripts/spec_sync_check.py     # code changed but no spec change? (the pre-commit hook)
 python3 .specs/kit/scripts/gates.py               # run the Gates table in steering/spec-rules.md, print a block for the PR
 python3 .specs/kit/scripts/tiers.py --check       # validate the Tiers table in steering/autonomy.md (tiers.py alone labels the staged change)
