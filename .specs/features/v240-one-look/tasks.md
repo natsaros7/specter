@@ -77,7 +77,8 @@ specter, G4 runs `tests/look_check.py` from task 8.
   renders the regions with `board_sky.sky()`, `chip()` and the table's words, drops its CSS, sprite and grid graph, CSP
   adds `font-src data:`; the queue pane restyled. Builders cannot write `*.sh`: write the new `board.sh` section as
   ANCHOR blocks in the handover (each old line, its new line, why; plus the line that runs `board_sky_test.py`), same
-  behaviours, new markup; the controller applies them before the gate run. Measure `board_view.py`: drop its pin if it
+  behaviours, new markup; keep `board.sh` lines 26-27 and 39 (the retired-name assertions); the page uses the current
+  roster (Planner, Builder, Inspector, Gates & tools), not the gallery's labels; the controller applies them before the gate run. Measure `board_view.py`: drop its pin if it
   is at or under 400, else set it to the measured size, at most 440, and name the section that keeps it there; over
   440, stop and hand back (design.md The board)
   Verify: with the controller's `board.sh` in, `sh tests/gates.sh --only G6` exits 0; `python3

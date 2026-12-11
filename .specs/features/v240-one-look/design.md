@@ -99,7 +99,7 @@ once task 7 lands). Data comes from `board_model` as today; nothing new is read.
 | Rail | the runs, each a name and a `chip()` with a detail (`fell · at Gates, round 1`), then today's runs and cost | `b["runs"]`, `STATUS` mapping |
 | Live run | the selected run as a constellation: one star per step, columns by step kind, rows by round (today's `layout()`); solid pen where walked, dashed `4 8` ahead, dashed `6 6` in `bad` where a round fell back, with the hand label "back to the Builder"; the destination a sparkle; the one live step the `now` star with glow and ghost; under 640 px the same run as a vertical path; a legend of chips | `r["steps"]` |
 | Waiting on you | escalation cards: who and where (mono), the hand "Do this" box on `fill-now`, the gate trail per round (gate ids with glyphs), the work path; then open PRs as `review` chips | `b["escalations"]`, `b["prs"]` |
-| The cast | Foreman, Architect, Builder, Inspector on `fill-neutral` cards: hand name, model or "a script" in mono, a chip: `now` for the role on the live step, `to do · idle` for the rest | the live step's role, the run's models |
+| The cast | Planner, Builder, Inspector, Gates & tools on `fill-neutral` cards: hand name, model or "a script" in mono, a chip: `now` for the role on the live step, `to do · idle` for the rest | the live step's role, the run's models |
 | Queue pane | as today, restyled | `board_queue` |
 
 Kept as they are: the side panel with a step's agent, cost, gates, files and raw journal lines (each star is an `<a>`
@@ -131,8 +131,10 @@ live tick; escaping (every journal value through `esc()`, links only http(s)); t
 - **Two variants, one visible.** The wide and the vertical constellation are both in the page; CSS shows one
   (`display:none` on the other, which also takes it out of the accessibility tree). Each carries its own links and
   one `aria-current="step"`; the rewritten `board.sh` counts exactly one per variant.
-- **Cast and panel names agree.** Journal role → cast name: planner → Architect, builder → Builder, inspector →
-  Inspector, none (gates and tools) → Foreman. The panel's `AGENT` words take the same names (`Architect (planner)`).
+- **Cast names are the current roster** (`kit/roles/README.md` aliases): journal role planner → Planner, builder →
+  Builder, inspector → Inspector, none → Gates & tools. Architect and Foreman are retired names and must not appear.
+  The panel's `AGENT` words stay as they are. `orchestrator/tests/sections/board.sh` lines 26-27 and 39 assert the
+  board shows none of the retired names and stay; task 4's ANCHOR blocks must not remove them.
 - **Non-state icons.** The queue's and panel's `pr`, `list`, `wait`, `loop` and `x` icons are not states: they stay
   line icons in the sprite, drawn in `currentColor` and coloured from tokens; only state icons come from `glyph()`.
 - **Over 440 lines.** If `board_view.py` measures over 440 after the split, the builder stops and hands back: a pin
@@ -170,7 +172,7 @@ fills with `--done`. Still no `<script>`, no URL, same sections and rows, so `te
   per file map one to one; the logo's four and the operating model's seven too), then puts the C value in by name.
   FILES gains the two overview SVGs and the operating-model page and keeps the logo; `logo()` and `social()` read the
   filled template, never their own output. The operating-model page stays dark only (`color-scheme: dark`, the dark
-  token values written in): its 168 inline SVG fills are drawn for a dark panel, and following light mode would need
+  token values written in): its 195 inline SVG `fill`/`stroke` hex attributes (168 lines) are drawn for a dark panel, and following light mode would need
   `var(--token)` in SVG attributes, unchecked in Safari and Firefox. `shortcut:` dark only; give it the light set when
   the page becomes a living document again.
 - **Page blocks.** `factory.css`, `deck/specter-overview.html` and `kit/docs/org-chart.html` each get `/* specter-tokens:start */` and `/* specter-tokens:end */` around their token
