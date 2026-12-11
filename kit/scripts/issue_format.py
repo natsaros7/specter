@@ -226,3 +226,44 @@ def next_up(stories):
     stories: the goal's subIssues nodes, each with its own subIssues{nodes}."""
     picks = [next((t for t in s["subIssues"]["nodes"] if t["state"] == "OPEN"), s) for s in stories if s["state"] == "OPEN"]
     return ["%d. #%d %s" % (i, p["number"], p["title"]) for i, p in enumerate(picks, 1)]
+
+
+def entries(raw, status, statuses):
+    """The `track.py file` entries, checked: [{title, body, labels, status, kind, milestone}]; ValueError on a bad one."""
+    out = []
+    for i, r in enumerate(raw if isinstance(raw, list) else [None], 1):
+        if not (isinstance(r, dict) and isinstance(r.get("title"), str) and r["title"].strip() and isinstance(r.get("body", ""), str)
+                and isinstance(r.get("labels") or [], list) and all(isinstance(x, str) for x in r.get("labels") or [])
+                and r.get("status", status) in statuses and r.get("kind") in KINDS + (None,) and isinstance(r.get("milestone") or "", str)):
+            raise ValueError("entry %d wants a title, a string body, a list of labels, a status of %s, a kind of %s or none, and a "
+                             "milestone title or none: %r" % (i, ", ".join(statuses), ", ".join(KINDS), r))
+        out.append({"title": r["title"], "body": r.get("body", ""), "labels": list(r.get("labels") or []), "status": r.get("status", status),
+                    "kind": r.get("kind"), "milestone": r.get("milestone")})
+    if not out:
+        raise ValueError("nothing to file")
+    return out
+
+
+def refusals(items):
+    """`entry N: <finding>` for each body finding of each item that names a kind (items: dicts with kind and body)."""
+    return ["entry %d: %s" % (i, f) for i, s in enumerate(items, 1) if s["kind"] for f in body_findings(s["body"], s["kind"])]
+
+
+def labels_for(kind_, labels, cfg):
+    """labels with exactly one type label (the first given, else the kind's default) and no version label."""
+    add, drop = label_changes(kind_, labels, cfg, type_label(kind_, labels, cfg))
+    return [x for x in labels if x not in drop] + add
+
+
+def body_parent(body, kind_):
+    """The issue a body of this kind goes under: its Parent section's #N; none for a goal or no kind."""
+    return None if kind_ in (None, "goal") else said_parent(parse(body)[1])
+
+
+def order_moves(current, wanted):
+    """The sub-issue priority moves that make wanted the first sub-issues, in that order, the rest after them as they were:
+    (number, "before_id" or "after_id", the number it goes next to)."""
+    if not wanted or len(set(wanted)) < len(wanted) or not set(wanted) <= set(current):
+        raise ValueError("want distinct sub-issues of the parent, got %s" % ", ".join("#%d" % n for n in wanted))
+    first = [] if wanted[0] == current[0] else [(wanted[0], "before_id", current[0])]
+    return first + [(n, "after_id", prev) for prev, n in zip(wanted, wanted[1:])]
