@@ -14,12 +14,12 @@ check in G4 keeps it.
 |---|---|---|
 | The state table, `chip(key, detail)`, the `waiting` colour, `audit()` and its CLI | `kit/scripts/specter_style.py` (263 lines today, budget 500) | [REQ-V240-01] [REQ-V240-02] |
 | The table and the chip rule in prose; the Evidence section says light and dark and overflow | `docs/design/style.md` | [REQ-V240-01] [REQ-V240-09] |
-| Shots in both themes, overflow fails | `tests/shots.py` (`tests/shots.sh` unchanged) | [REQ-V240-09] |
+| Shots in both themes, overflow fails; the proof's default ref and its overflow check | `tests/shots.py` (`tests/shots.sh` unchanged), `tests/spec_view_proof.py` | [REQ-V240-09] |
 | The board's CSS and sprite, drawn from the module | new `orchestrator/board_style.py`; `orchestrator/board_view.py`, `orchestrator/board_queue.py` | [REQ-V240-04] |
 | The spec report | `kit/scripts/spec_report.py` | [REQ-V240-05] |
 | SVG templates and marked token blocks; the roadmap text | `docs/design/docs_diagrams.py`, new `docs/design/src/` | [REQ-V240-06] [REQ-V240-07] |
 | The gallery, palette C only | new `docs/design/gallery/` | [REQ-V240-08] |
-| The look check and its G4 line | new `tests/look_check.py`; `tests/gates.sh` G4 (shell handover) | [REQ-V240-03] |
+| The look check (colours, words, layout) and its G4 line | new `tests/look_check.py`; `tests/gates.sh` G4 (shell handover) | [REQ-V240-03] [REQ-V240-12] |
 | Deck, screenshots, overview README, changelog | `docs/overview/`, `CHANGELOG.md` | [REQ-V240-10] |
 
 **Reuse.** The module already has `css()`, `font_face()`, `pen()`, `star(css=True)`, `glyph()` and `chip()` (v230 task
@@ -152,9 +152,11 @@ writes the nine pages and `diagram.svg` beside itself; `build.py check` exits 1 
 ## Screenshots ([REQ-V240-09])
 
 `tests/shots.py`: for each width, two pages, `color_scheme="light"` writing `<stem>-<w>.png` (today's name, which
-`tests/shots.sh` deletes and checks) and `color_scheme="dark"` writing `<stem>-dark-<w>.png`. After load, it reads
-`document.documentElement.scrollWidth`; above the width it prints `shots: <stem> overflows at <w> px (<theme>):
-scrollWidth <n>` and the run exits 1. `.shots/` goes into `.gitignore`: a task renders a page there so `shots.sh`,
+`tests/shots.sh` deletes and checks) and `color_scheme="dark"` writing `<stem>-dark-<w>.png`. After load,
+`overflow(page)` compares `document.documentElement.scrollWidth` with its `clientWidth` and returns the excess (0 when
+the page fits); on any excess it prints `shots: <stem> overflows at <w> px (<theme>): scrollWidth <n>` and the run
+exits 1. `tests/spec_view_proof.py` imports `overflow` from `shots.py` (same folder) and asserts 0 on its v230 and v200
+renders at both widths and themes; its `--v200-ref` defaults to `HEAD`, since v200 is on main. `.shots/` goes into `.gitignore`: a task renders a page there so `shots.sh`,
 which accepts only files inside the repo, can shoot it.
 
 **The proof every visual task runs** (light and dark at 1280 and 390, overflow asserted):
@@ -177,6 +179,12 @@ rc 0 means four PNGs and no overflow; the PNGs are read for overlaps and linked 
    `docs/research/` (dated records).
 4. **Generators**: `specter_style.py check`, `docs_diagrams.py check`, `gallery/build.py check`, each rc captured.
 5. **Its own red case**: a temporary copy of one surface with `fill="#123456"` added must give a finding.
+6. **Layout** (P8): with a Playwright Python found (`SPECTER_PLAYWRIGHT_PY`, `~/.specter-run/venv-playwright`, or an
+   importable `playwright`), `tests/shots.py` runs on each rendered surface, `docs/design/gallery/index.html`,
+   `docs/overview/factory.html` and `kit/docs/org-chart.html`, into a temporary folder; any non-zero rc is a FAIL. A
+   planted 600 px block in a temporary copy is its red case. With none found: one `SKIP layout: no Playwright, <n>
+   pages unchecked` line, still exit 0; `LOOK_REQUIRE_BROWSER=1` turns that skip into a FAIL. Visual tasks run the
+   look check on the host with `LOOK_REQUIRE_BROWSER=1`.
 
 G4 runs `python3 tests/look_check.py` after `org_check.py`. This folds in #507's "`specter_style.py check` runs in G4"
 item; task 7 says so on #507.
@@ -274,6 +282,15 @@ Retro 5 (2026-12-11): a screenshot read by eye, not a test, caught a 390 px over
 - recommended: a
 - decided: a 2026-12-11 planner
 
+### P8 Where does the layout check run as a gate?
+Retro 5 asked for layout to be checked, not eyed. G1 to G4 and G6 run in the python:3.12 image, which has no browser; the pre-push hook uses that image whenever Docker is up.
+- a: A G4 sub-check that runs where a Playwright exists and skips loudly elsewhere; LOOK_REQUIRE_BROWSER=1 makes the skip fail — no new gate row; the v230 node pattern; the docker run always skips, so the hard check is the host run each visual task and the controller's re-run make.
+- b: An optional G7 in the pinned Playwright container, like G5 — runs whenever Docker is up, one browser build everywhere; a new AGENTS.md gate row (the maintainer's edit), a first run that needs network, about a minute more per run.
+- c: The per-task shots proof only — nothing new; a renderer change outside this story is never checked.
+- recommended: a
+- decided: a 2026-12-11 planner
+- discussion: `shortcut:` the docker gate run skips layout; move to b when an overflow lands that a host run would have caught, or when the gate image is pinned with a browser.
+
 ## Trade-offs
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
@@ -300,7 +317,9 @@ is the hook for later surfaces (explainers, board-v2 #216), and the audit is the
   `tests/spec_view_test.py` (the v230 one-look cases: `chip()` call shape, `waiting` colour), the board section of
   `orchestrator/selftest.sh` (expected unchanged; a needed change is a shell handover), the citations and lint
   selftest sections (unchanged).
-- Visual: the shots proof above, per visual task; Python 3.8 and current for every changed script.
+- Visual: the shots proof above, per visual task; `LOOK_REQUIRE_BROWSER=1 python3 tests/look_check.py` on the host
+  once task 7 lands; `tests/spec_view_proof.py` with no arguments on main (task 1); Python 3.8 and current for every
+  changed script.
 - Every task: `sh tests/gates.sh --docker` exits 0.
 
 ## Rollout / rollback
