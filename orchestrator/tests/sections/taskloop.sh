@@ -272,6 +272,7 @@ echo "pr edit" > "$HOME/gh.killafter"; org33; k=$rc; rm -f "$HOME/gh.killafter";
   && [ "$(jq15 comments 'sum("key=100-retro -->" in c["body"] for c in d)')" = 1 ] \
   && printf '%s\n' "$r" | grep -qF -- '- maintainer touches: 3 (the pick, 1 spec merge, 1 removals of specter:escalated)' \
   || fail "o33d: a kill after the fill wanted one retro comment, the fill and 3 maintainer touches (killed rc=$k rc=$rc): $out / $r"
-! { grep -v '^token: ' "$GL"; cat "$HOME/gh.prs" "$HOME/gh.comments" "$W"/journal/*; } | grep -qF -e tok-secret-o33 -e tok-box-secret || fail "o33d: a token reached the gh log (its own token: lines aside), a PR body, a comment or the journal"
+! { grep -v '^token: ' "$GL"; cat "$HOME/gh.prs" "$HOME/gh.comments" "$W"/journal/*; } | grep -qF -e tok-secret-o33 -e tok-box-secret \
+  || fail "o33d: a token reached the gh log (its own token: lines aside), a PR body, a comment or the journal"
 clean33; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
