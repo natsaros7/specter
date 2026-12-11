@@ -27,7 +27,7 @@ Window 2026-12-04T17:42Z to 2026-12-11 ~13:00Z. Checked read-only on 2026-12-11 
 - Stamp quotes with server time: post the comment first, read `created_at`, and log that. A scrub step for `/Users/` before posting.
 - Push one status line per merge: in flight, blocked, next merge. Repo-level status pages exist (`~/.specter-run/status/status-2026-12-11.html`) but the maintainer still asked.
 - Pre-gate `git merge-tree --write-tree` for stacked siblings (#508 12-11 08:39Z: #527's full gate run at 3ce71a5 was wasted on a head that could not merge).
-- Move retro inputs from comments to `retro` issues: only one `retro` issue was filed in the sprint (#445, closed as folded), and the umbrella #508 sits in milestone `later` with 0 of 10 boxes ticked.
+- Move retro inputs from comments to `retro` issues: only one `retro` issue was filed in the sprint (#445, closed as folded), and the umbrella #508 sits in milestone `later` with 0 of 13 boxes ticked.
 - A weekly local sweep of `~/.specter-run` scratch dirs (mktemp leftovers such as `rv-*`, `t4-fix*`, `t3body.*`) and detached worktrees whose run has ended.
 
 ## Proposed actions

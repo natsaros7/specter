@@ -686,10 +686,10 @@ folded into #555 after the efficiency pass below). Themes ranked by votes (lense
 | 6 | Retro debt, and review history off GitHub: no retro for 7 days, retro notes 15 of 60, round-1 blockers only in scratch files, 0 GitHub reviews on five task PRs | maintainer, operations, inspection, draft | automation, no refusal: comment on #330 (0.14.0); see the efficiency pass |
 | 7 | Specs state code facts nobody probed (v180 B2, #456, #457, #482); v230 Q4 to Q8 decided by a planner while the PR said the maintainer | planner, draft | check: comment on #337, the template part moved to 0.14.0 by the efficiency pass |
 | 8 | PR bodies refused on wording, unticked tasks, evidence nobody else can open | build, inspection, draft | tool: #557, a pre-handover command that makes the bar pass first time (0.14.0) |
-| 9 | Tests that cannot fail and fakes that accept anything; red first stated in 35 of 60 bodies, replayed by nothing | build, inspection, draft | check: comment on #135 (1.0) |
+| 9 | Tests that cannot fail and fakes that accept anything; red first stated in 35 of 60 bodies, replayed by nothing | build, inspection, draft | check: comment on #135 (later (unscheduled), revisit at the 1.0 plan) |
 | 10 | The audit is blind to PR cards (#437, #440, #446 merged, not Done) and #76's R3 row and worktree list were stale | operations, maintainer | check: comment on #339 (0.14.0); #76 regenerated at 12:58Z |
-| 11 | The quote log: stated times up to 40 min after the post, two home paths published | operations, maintainer, draft | rule 13 changed; tool: comment on #306, a `post` helper that rewrites paths (1.0) |
-| 12 | The factory's Inspector has never been shown planted defects; run 3 was graded by the factory itself | inspection | comment on #338 (1.0, before the real-repo run) |
+| 11 | The quote log: stated times up to 40 min after the post, two home paths published | operations, maintainer, draft | rule 13 changed; tool: comment on #306, a `post` helper that rewrites paths (later (unscheduled), revisit at the 1.0 plan) |
+| 12 | The factory's Inspector has never been shown planted defects; run 3 was graded by the factory itself | inspection | comment on #338 (later (unscheduled), revisit at the 1.0 plan; before the real-repo run) |
 | 13 | Docs and spec PRs to main waited 20 to 22 h on a ping (#440, #446) | maintainer | a broken existing rule: the controller merges docs, spec and prompt PRs to main at the bar (#343 merge model, #76, since 12-04) and did not; #554 flags a PR CLEAN at its head but unmerged past the limit |
 | 14 | Docs lag merged stories | draft | a #555 digest line (#558 folded); release #540 refreshes them this cycle |
 | | Parked: advisory batches that never return (#399, #450, #481, #536) for #551; `mergedBy` hides who merged; a scratch sweep with #556; session cost (#401) | inspection, maintainer, operations, build | `proposed-issues.md`, "Parked" |
@@ -709,9 +709,9 @@ downstream review. The actions in that order, each with what it removes, counted
 | 7 | #555: the status digest, posted on a clock | 19 status questions, 7 stop messages, re-asked asks, the hand-written replies; absorbs #558 | no |
 | 8 | #339: #76's state lines generated; the audit moves PR cards itself | a hand regeneration of #76 (12:58Z), 5 cards moved by hand, a cold session's corrections | no |
 | 9 | #330: retro inputs collect themselves (review rounds posted by `pr_body.py fill`, a `retro_inputs.py` for the Numbers) | this retro's manual rebuild of counts, walls and blocker rounds from scratch files | no (replaces three drafted refusals) |
-| 10 | #135 (1.0): the bar replays the red commit's tests | the reviewers' hand mutation runs (#547 2, #534 8) and the rounds that found can't-fail tests | yes, 1: a test that passes at its red commit |
-| 11 | #338 (1.0): calibrate the Inspector on planted defects | human review of factory output in P4, once calibrated | no |
-| 12 | #306 (1.0): a `post` helper that rewrites home paths | 2 review blockers (#459, #485), 2 hand edits on #76 | no |
+| 10 | #135 (later (unscheduled), revisit at the 1.0 plan): the bar replays the red commit's tests | the reviewers' hand mutation runs (#547 2, #534 8) and the rounds that found can't-fail tests | yes, 1: a test that passes at its red commit |
+| 11 | #338 (later (unscheduled), revisit at the 1.0 plan): calibrate the Inspector on planted defects | human review of factory output in P4, once calibrated | no |
+| 12 | #306 (later (unscheduled), revisit at the 1.0 plan): a `post` helper that rewrites home paths | 2 review blockers (#459, #485), 2 hand edits on #76 | no |
 
 Cut or folded: #558 (a refusal that removed no work) into #555; #330's three refusals and #557's two into automation. New
 refusals in the whole set: **2**, both preventing rework later.
@@ -799,9 +799,9 @@ actions below landing first or inside those stories, in the efficiency order: sp
 4. Use the existing authority: docs, spec and prompt PRs to main merge at the bar on the controller's word (#343), not on a
    ping.
 5. Then v210 (#535, #474, live proof #475), then #540, which also refreshes README, the deck, the roadmap and the screenshots.
-- To 1.0, each with its reason: #135 and #338 (before the real-repo run grades code tasks), #306's `post` helper (rule 13
-  covers the session; needed before a foreign repo), #337's FAIL step (after the WARN runs clean on two specs), #401
-  (session cost).
+- To later (unscheduled), revisit at the 1.0 plan, each with its reason: #135 and #338 (before the real-repo run grades code tasks), #306's `post`
+  helper (rule 13 covers the session; needed before a foreign repo). To 1.0: #337's FAIL step (after the WARN runs clean on
+  two specs), #401 (session cost).
 - Open actions to check at retro 6: #554 to #557, #330, #339, #340, #539, #337, #135, #338, #306, the controller's merge
   authority for docs PRs (theme 13), the count of new refusals (2), the carried #334, #136, #150, #160, #327, #401, and rules
   1 to 25.

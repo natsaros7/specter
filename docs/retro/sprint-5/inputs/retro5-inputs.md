@@ -40,7 +40,7 @@ dated after the sprint start:
 
 `gh issue list --label retro --state all`: 46 issues; one filed in sprint 5 (#445). Retro inputs instead went to #330
 comments (12-07 to 12-08) and #508 comments (12-10 to 12-11). #508 ("Retro actions: lessons become checks", created 12-10 as
-an umbrella) is in milestone `later`; none of its 10 task boxes is ticked.
+an umbrella) is in milestone `later`; none of its 13 task boxes is ticked.
 
 Working rules, evidence per rule (no verdicts here):
 

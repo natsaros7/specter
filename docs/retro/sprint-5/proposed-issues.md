@@ -11,7 +11,7 @@ New refusals in the whole set: **2**, each preventing rework: #556 does not star
 
 Filed with `track.py file`, each new issue a sub-issue of #343; the comments are posted on each issue named. The lens files
 cited are in this folder. Milestones: 0.14.0 holds what cuts stops in the next two stories (v240 #539, v210 #331); the rest
-goes to 1.0 with its reason.
+goes to 1.0 or later (unscheduled), revisit at the 1.0 plan, with its reason.
 
 ## 1. Spec side: correct specs and upfront planning
 
@@ -156,23 +156,23 @@ next entry (PRs, walls, blockers per round, body hygiene, audit rc) from GitHub 
 due" when a story has merged since the newest ledger entry. The refusing gate (#330's original scope) waits for evidence that
 the automation is not enough.
 
-## 3. The rest, in 1.0
+## 3. The rest, later (unscheduled), revisit at the 1.0 plan
 
-### #135 (red then green as executed facts): the bar replays the red commit. Milestone 1.0
+### #135 (red then green as executed facts): the bar replays the red commit. Milestone later (unscheduled), revisit at the 1.0 plan
 **Removes:** the reviewers' hand mutation runs (#547's two mutations, #534's eight) and the review rounds that found tests
 which could not fail (#547 round 1, #427, #439, #441). One refusal, which prevents shipping a test that guards nothing.
-Reason for 1.0: it must hold before the real-repo run (P4) grades code tasks. Proposal: the bar replays the new or changed tests
+Why later: it must hold before the real-repo run (P4) grades code tasks. Proposal: the bar replays the new or changed tests
 at the red commit the builder names and requires a failing rc; one shared gh fake for kit tests that fails on an unexpected
 call (#441's fake answered any number; #428 had no real pulled-base fixture).
 
-### #338 (measure what the ladder claims): calibrate the factory's Inspector. Milestone 1.0
+### #338 (measure what the ladder claims): calibrate the factory's Inspector. Milestone later (unscheduled), revisit at the 1.0 plan
 **Removes:** human review of factory output once the Inspector is shown to block planted defects. R3 run 3's deliveries were
 graded by the factory itself (report finding 1), and this sprint's human-style reviews caught classes the Inspector was never
-shown (`inspection.md`). Reason for 1.0: before the real-repo run (P4). Proposal: five planted defects on a fixture repo; the
+shown (`inspection.md`). Why later: before the real-repo run (P4). Proposal: five planted defects on a fixture repo; the
 Inspector blocks at least four; the result goes in a run report.
 
-### #306 (home paths): posted text is rewritten, not refused. Milestone 1.0
-**Removes:** review blockers on home paths (#459, #485) and hand edits of public comments (two on #76, 12-11). Reason for 1.0:
+### #306 (home paths): posted text is rewritten, not refused. Milestone later (unscheduled), revisit at the 1.0 plan
+**Removes:** review blockers on home paths (#459, #485) and hand edits of public comments (two on #76, 12-11). Why later:
 rule 13 (changed) covers the session now; the helper matters before the factory posts on a foreign repo. Proposal: one `post`
 helper used by the session and the stations rewrites `/Users/<name>/`, `/home/<name>/` and `/private/tmp/claude-*` to `~/` or
 `<scratch>` before posting, and reports what it changed.
