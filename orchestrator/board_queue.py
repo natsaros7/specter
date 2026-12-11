@@ -2,7 +2,7 @@
 Only refresh() touches the network (one read-only `gh project item-list`, run by `board --refresh-queue`); the board reads
 queue.json, which holds the items without their bodies. Project text is untrusted: titles are escaped, links are kept
 only for https://github.com/, and a title kit/scripts/scan_text.py flags is marked.
-board.py asks parts() for the pane's CSS, rail entry and pane, and hands them to board_view.render."""
+board.py asks parts() for the rail entry and pane, and hands them to board_view.render; the look is board_style's."""
 import json
 import re
 import subprocess
@@ -15,7 +15,7 @@ import scan
 from board_view import clock, esc, icon
 
 ORDER = ("In progress", "In review", "Waiting on Nikos", "Blocked", "Backlog")  # Done is collapsed to a count
-ICON = {"In progress": "live", "In review": "review", "Waiting on Nikos": "wait", "Blocked": "bad", "Backlog": "todo", "Done": "ok"}
+ICON = {"In progress": "now", "In review": "review", "Waiting on Nikos": "review", "Blocked": "bad", "Backlog": "todo", "Done": "done"}  # state table keys
 OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also never an option to gh
 GITHUB = "https://github.com/"
 MAX_ITEMS, MAX_TEXT, MAX_FILE = 500, 300, 5_000_000
@@ -163,8 +163,8 @@ def _item(it):
 def rail_entry(q, selected):
     cur = ' aria-current="page"' if selected else ""
     n = sum(it["status"] != "Done" for it in q["items"] or [])
-    return (f'{ICONS}<a href="#queue"{cur} class="ri qlink">{icon("list")}<span class="ri-t"><b>Queue</b>'
-            f'<small>Project board</small></span><span class="count">{n}</span></a>')
+    return (f'<a href="#queue"{cur} class="ri qlink"><div class="rn">{icon("list")} Queue</div>'
+            f'<div class="rm"><span class="mono faint">Project board</span><span class="count">{n}</span></div></a>')
 
 
 def pane(q, default):
@@ -180,50 +180,20 @@ def pane(q, default):
             boxes.append(f'<p class="qnote">Showing {len(q["items"])} of {q["total"]} items: gh returned no more.</p>')
         for status, items in groups(q["items"]):
             if status == "Done":
-                boxes.append(f'<p class="qdone">{icon("ok")}Done <span class="count">{len(items)}</span></p>')
+                boxes.append(f'<p class="qdone">{icon("done")}Done <span class="count">{len(items)}</span></p>')
                 continue
-            boxes.append(f'<div class="box qgroup" data-status="{esc(status)}"><div class="box-head">{icon(ICON.get(status, "todo"))}'
+            boxes.append(f'<div class="qgroup" data-status="{esc(status)}"><div class="qh">{icon(ICON.get(status, "todo"))}'
                          f'<h3>{esc(status)}</h3><span class="count">{len(items)}</span></div>'
                          f'<ul class="qlist">{"".join(_item(it) for it in items)}</ul></div>')
         body = "".join(boxes) or '<div class="empty">The project board has no items.</div>'
-    return (f'<section class="run view-queue{" default" if default else ""}" id="queue"><header class="run-head">'
-            f'<div class="rh-title"><h2>Queue</h2></div><p class="rh-sub">{sub}</p></header>{body}</section>')
+    return (f'<section class="panel run view-queue{" default" if default else ""}" id="queue"><div class="eb">queue</div>'
+            f'<h2>Queue</h2><p class="mono muted">{sub}</p>{body}</section>')
 
 
 def parts(q, has_runs):
-    """What board_view.render adds for the queue: CSS, the rail entry (with the icons it and the pane use), and the pane.
-    Empty strings without config. The queue is the default view only when there are no runs."""
+    """What board_view.render adds for the queue: the rail entry and the pane. Empty strings without config. The queue is
+    the default view only when there are no runs."""
     if q is None:
-        return {"queue_css": "", "queue_rail": "", "queue_pane": ""}
-    return {"queue_css": CSS, "queue_rail": rail_entry(q, not has_runs), "queue_pane": pane(q, not has_runs)}
+        return {"queue_rail": "", "queue_pane": ""}
+    return {"queue_rail": rail_entry(q, not has_runs), "queue_pane": pane(q, not has_runs)}
 
-
-ICONS = """<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-<symbol id="i-review" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/></symbol>
-<symbol id="i-wait" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.5V8l2.3 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-<symbol id="i-pr" viewBox="0 0 16 16"><g fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="4" cy="3.5" r="1.6"/><circle cx="4" cy="12.5" r="1.6"/><circle cx="12" cy="12.5" r="1.6"/><path d="M4 5.1v5.8M12 10.9V6.5a2 2 0 0 0-2-2H7.6M9.2 2.9 7.6 4.5l1.6 1.6"/></g></symbol>
-<symbol id="i-list" viewBox="0 0 16 16"><path d="M6 4h7.5M6 8h7.5M6 12h7.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="3" cy="4" r="1" fill="currentColor"/><circle cx="3" cy="8" r="1" fill="currentColor"/><circle cx="3" cy="12" r="1" fill="currentColor"/></symbol>
-</svg>"""
-
-CSS = """
-/* queue pane (board_queue.py) */
-.ic.wait{color:var(--live)}.ic.review{color:var(--ok)}.ic.list,.ic.pr{color:var(--skip)}
-.qlink{margin-bottom:12px}.qlink .count{margin-left:auto;font-size:12px}
-.view-queue .ic.live{animation:none}
-.qgroup{margin-bottom:16px;background:var(--canvas)}.qgroup .box-head{align-items:center;gap:8px;background:var(--subtle);border-radius:6px 6px 0 0}
-.qgroup .count{font-size:12px}
-.qlist{list-style:none;margin:0;padding:0}
-.qi{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:8px;align-items:baseline;padding:8px 16px;
-  border-top:1px solid var(--line-muted)}.qi:first-child{border-top:0}
-.qi:hover{background:var(--subtle)}
-.qn{font:12px var(--mono);color:var(--muted)}
-.qtc{min-width:0;overflow-wrap:anywhere}.qt{font-weight:500}a.qt:hover{text-decoration:underline;text-underline-offset:3px}
-.qmeta{display:flex;align-items:center;justify-content:flex-end;gap:10px}
-.qm{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:2em;padding:0 7px;line-height:18px;white-space:nowrap}
-.qpr{display:flex;align-items:center;gap:2px;min-width:16px;font-size:12px;color:var(--muted)}a.qpr:hover .ic{color:var(--fg)}
-.flag{display:inline-block;margin-left:8px;vertical-align:1px;font-size:11px;font-weight:600;color:var(--bad);border:1px solid currentColor;
-  border-radius:2em;padding:0 6px;line-height:16px}
-.qdone{display:flex;align-items:center;gap:8px;padding:8px 2px;color:var(--muted);font-size:13px}.qdone .ic{color:var(--skip)}
-.qnote{margin:0 0 12px;font-size:12px;color:var(--live-text)}
-@media (max-width:720px){.qi{grid-template-columns:40px minmax(0,1fr);padding:8px 12px}
-  .qmeta{grid-column:2;justify-content:flex-start;margin-top:4px}}"""
