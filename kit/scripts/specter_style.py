@@ -222,7 +222,7 @@ SAMPLE = [("done", 130, 175, "Plan", "Planner · 40s", 130, 213, "middle"),
           ("done", 450, 285, "Gates", "5 of 5 green", 450, 323, "middle"),
           ("now", 620, 240, "Review", "now · Inspector", 646, 246, "start"),
           ("dest", 840, 150, "PR", "the destination", 840, 196, "middle"),
-          ("todo", 730, 330, "Builder fix", "only if review blocks", 750, 336, "start")]
+          ("todo", 730, 330, "Planner fix", "only if review blocks", 750, 336, "start")]
 LABEL = {"bad": "bad", "now": "now", "todo": "muted"}
 
 

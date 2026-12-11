@@ -66,7 +66,7 @@
 <ellipse cx="840" cy="150" rx="56" ry="20" fill="#f6d2b2" opacity="0.08" transform="rotate(-20 840 150)"/><path d="M840.7 127.8 L845.1 144.4 L862.1 150.0 L845.6 154.6 L839.3 172.9 L834.8 156.1 L817.2 149.9 L835.1 144.8 L840.2 129.3Z" fill="none" stroke="#f4eae3" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M840.7 127.8 L845.1 144.4 L862.1 150.0 L845.6 154.6 L839.3 172.9 L834.8 156.1 L817.2 149.9 L835.1 144.8 L840.2 129.3Z" fill="none" stroke="#f4eae3" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text x="840" y="196" text-anchor="middle" class="hand" font-size="20" fill="#f4eae3">PR</text><text x="840" y="214" text-anchor="middle" class="mono muted" font-size="12">the destination</text>
 <circle cx="730" cy="330" r="9" fill="none" stroke="#b09d94" stroke-width="1.5" stroke-dasharray="3 3"/>
-<text x="750" y="336" text-anchor="start" class="hand" font-size="20" fill="#d4c3ba">Builder fix</text><text x="750" y="354" text-anchor="start" class="mono muted" font-size="12">only if review blocks</text>
+<text x="750" y="336" text-anchor="start" class="hand" font-size="20" fill="#d4c3ba">Planner fix</text><text x="750" y="354" text-anchor="start" class="mono muted" font-size="12">only if review blocks</text>
 <path d="M24,384 H936" stroke="#4a3840" stroke-width="1"/>
 <circle cx="40" cy="408" r="5" fill="#99d4b0"/><text x="58" y="413" class="sans muted" font-size="13">done</text>
 <circle cx="134" cy="408" r="9" fill="#e08792"/><path d="M130,404l8,8M138,404l-8,8" stroke="#1d1519" stroke-width="2.2" stroke-linecap="round"/><text x="152" y="413" class="sans muted" font-size="13">fell</text>
