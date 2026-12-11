@@ -1,0 +1,10 @@
+ok render and shoot v230 at 1280 and 390
+ok render and shoot v200 at 1280 and 390
+ok Pick shows the badge, ✓ Picked and the live pick
+ok a changed pick shows `changed`; Dismiss and Undo
+ok the copied block carries the picks and one line per note
+ok pick and note survive a reload
+ok a changed decided: resets that entry only
+ok Reset restores the recorded picks and forgets the rest
+ok a pasted line recorded into design.md renders decided and preselected, and the lint accepts it
+spec_view_proof: 9 steps ok
