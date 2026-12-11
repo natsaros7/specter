@@ -63,7 +63,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   `<a class="node <state>">` to its panel ref. `board_view.py` is not touched here (task 4 switches it over)
   Verify: `python3 orchestrator/tests/board_sky_test.py` exits 0 on Python 3.8 and current; `python3
   kit/scripts/specter_style.py audit` on a rendered sample exits 0; then `sh tests/gates.sh --docker` exits 0
-- [ ] 4 **The board page in the gallery layout.** Header, rail, constellation, Waiting on you, cast; board.sh by ANCHOR · after: 1, 3 — [REQ-V240-04] [REQ-V240-11]
+- [x] 4 **The board page in the gallery layout.** Header, rail, constellation, Waiting on you, cast; board.sh by ANCHOR · after: 1, 3 — [REQ-V240-04] [REQ-V240-11]
   Touches: new `orchestrator/board_style.py`, `orchestrator/board_view.py`, `orchestrator/board_queue.py`,
   `.specs/spec-kit.json` (the `board_view.py` pin and long-lines rows, and `board.sh`'s long-lines row, 18 today, if
   the rewrite moves it), and as ANCHOR blocks only

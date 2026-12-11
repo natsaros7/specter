@@ -22,7 +22,7 @@ The spike, made deterministic: every summary, trade-off and position it hand-typ
 **Reuse.** `spec_view.py` imports the house way (`sys.dont_write_bytecode = True`, then its own folder on `sys.path`,
 as `kit/scripts/spec_report.py:16-18` does), then `spec_lint` (`load_config`, `task_blocks`, `req_block`, `TASK`) and
 `spec_report` (`CSS`, `progress`, `status`). It adds only the page's own CSS. The CSP-by-hash pattern is the factory
-board's (`orchestrator/board_view.py:261`); the kit cannot import the orchestrator, so the four lines are copied.
+board's (`orchestrator/board_view.py` (line 261 at `b2b3815`)); the kit cannot import the orchestrator, so the four lines are copied.
 `spec_format.py` imports nothing local, so `spec_lint` and `spec_view` both import it without a cycle. Budgets:
 `kit/scripts/*.py` 500 lines, 80 per function, 160 characters per line; CSS and JS are module constants.
 
