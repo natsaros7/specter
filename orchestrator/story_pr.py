@@ -49,7 +49,8 @@ class StoryPR:
         integ = f"orch/{f}/integration"
         if s.m.get("story_pr"):
             return
-        p = next((p for p in self.plat.prs("number,state,author", "--head", integ) if p.get("state") == "OPEN" and self.ours(p)), None)
+        p = next((p for p in self.plat.prs("number,state,author,baseRefName", "--head", integ)
+                  if p.get("state") == "OPEN" and p.get("baseRefName") == DEFAULT and self.ours(p)), None)
         if p is None:
             tip, main = self.plat.fetch(f"refs/heads/{integ}"), self.plat.fetch("HEAD")
             ahead = sr._git(self.plat.owned(), "rev-list", "--count", f"{main}..{tip}").stdout.strip() if tip and main else ""
@@ -121,12 +122,12 @@ class StoryPR:
             text = f"## {k}. {TITLES[k]}\n" + self.screen(s, "\n".join(lines)) + "\n\n"
             body, hit = re.subn(rf"(?ms)^## {k}\. [^\n]*\n.*?(?=^## |^<!-- specter:bot |\Z)", lambda _: text, body, count=1)
             body += "" if hit else f"\n\n{text}"
+        self.retro_input(s, f, pr, landed, spent)  # before the fill: FILLED is the commit marker (tip_stage), a crash must leave the retro to a rerun
         out = self.plat.dir / "story.md"
         out.write_text(body.rstrip("\n") + f"\n{FILLED}\n")
         r = self.plat.gh("pr", "edit", str(pr["number"]), "--body-file", str(out))
         if r.returncode:
             raise Held(s.n, f"gh pr edit of the story PR failed (exit {r.returncode})", escalation.rung("infra"), f"rerun, {RELEASE}")
-        self.retro_input(s, f, pr, landed, spent)
         print("waiting: final review")
 
     def retro_input(self, s, f, pr, landed, spent):
