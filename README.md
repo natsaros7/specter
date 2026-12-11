@@ -20,7 +20,7 @@
 AI agents write specs that sound right and cite code that doesn't exist. Specter makes them cite `path:line` for every
 claim, and a stdlib Python lint fails the build when a citation names a missing file or line. Setup reads your code
 first, writes as-built docs, and logs what doesn't match in a dated Drift Register. It works with the agent you already
-use, lives in your repo as Markdown and Python scripts under `.specs/`, and sends nothing anywhere.
+use, lives in your repo as Markdown and Python scripts under `.specs/`, and sends nothing anywhere; your agent reads your repo as it always does.
 
 <p align="center"><img src="docs/assets/lint-demo.svg" alt="The lint checks three citations an agent wrote: one is valid, one points past the end of the file, one names a file that doesn't exist. Exit code 1." width="100%"></p>
 <p align="center"><i>The citation lint on three lines an agent wrote: one passes, two fail, exit code 1.</i></p>
@@ -162,10 +162,10 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
   advisory first).
 - **The GitLab recipe is an untested sketch**, and the GitHub one has not run live
   ([`kit/docs/review-loop.md`](kit/docs/review-loop.md)).
-- **The factory is not in the kit.** The kit has no orchestrator, queue or scheduler. Nothing in it runs unless you opt in:
-  the `--hook` pre-commit hook and the auto-merge workflow template; `merge_bar.py` runs when the driver calls it. The orchestrator lives in
-  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and R3 on real repositories is not
-  finished ([explainer](docs/overview/factory.html)).
+- **The factory is not in the kit.** The kit has no orchestrator, queue or scheduler. Only two things run without you:
+  the pre-commit spec-sync hook, which a fresh install in a git repo adds (adopting an existing project skips it unless you
+  pass `--hook`), and the auto-merge workflow, if you copy its template; `merge_bar.py` runs when the driver calls it. The orchestrator lives in
+  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and R3 on real repositories is not finished ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.
