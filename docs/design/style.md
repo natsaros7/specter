@@ -10,6 +10,8 @@ This page sets the rules. The values live in two files, both in the kit so an in
 
 Where `factory-v2/` and this page disagree, this page and `tokens.json` win.
 
+[`gallery/`](gallery/index.html) is what good looks like: one page per surface, built from the tokens by `gallery/build.py` (`build.py check` fails when a page is stale).
+
 <img src="diagram-template.svg" width="960" alt="The diagram template: a night-sky panel with a task's path drawn as a constellation. Plan, Build and Gates in round 0, the gates fell, then Fix and Gates in round 1, Review live with the ghost, and the PR as a four-point star.">
 
 ## Tokens
