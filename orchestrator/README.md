@@ -338,7 +338,7 @@ no `orch/` PR at all (a DECISION task) counts, since only a maintainer ticks on 
 
 ## Organizer (v210)
 
-`organize.py` carries one card the maintainer labelled `specter:pick` (oldest first, one story per repo) to a draft story PR. One call
+`organize.py` carries one card the maintainer labelled `specter:pick` (oldest first, one story at a time unless one is held) to a draft story PR. One call
 reads the story's stage from the platform and the repo, prints `story #<n>: stage <s>; next: <step>`, takes that step and exits.
 Its state is the bot's marker comment on the picked issue and its journal; there is no daemon. Stages: the spec station opens
 `orch/<feature>/spec` as a PR (a `Spec:` line in a maintainer's issue skips it); the maintainer merges it; `task_loop.py` runs one
