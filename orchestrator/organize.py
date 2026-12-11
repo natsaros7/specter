@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""organize (v210 tasks 1 and 2): carry the story a maintainer picked. One invocation takes the oldest valid pick, reads its stage
+"""organize (v210 tasks 1 to 3): carry the story a maintainer picked. One invocation takes the oldest valid pick, reads its stage
 from the platform and the repo, prints `story #<n>: stage <s>; next: <step>`, takes the step if it is one built yet, and exits. Its
 only state is the bot's story marker comment on the picked issue and its journal (no daemon). Built steps: the spec station at stage
-`spec` (task 2: the spec PR, then `waiting: spec approval`). Tasks 3 and 4 add the rest; until then those stages print their step.
-Exit: 0 waiting on a person or nothing picked, 1 held (or an unreadable list: nothing starts), 2 bad input, 3 stopped.
+`spec` (task 2: the spec PR, then `waiting: spec approval`) and the task loop (task 3: one `specter_run.py task` child at a time at
+the integration tip, until a task PR waits for the merge bar). Task 4 adds the story PR; until then `close` prints its step.
+Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
+3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/dogfood/line.py merges it).
 --dry-run writes nothing to the platform or the remote."""
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -19,6 +22,7 @@ from halt import Halt
 from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
+from task_loop import BOARD, MAINTAINER, RELEASE, Held, TaskLoop, names, story_task
 
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
@@ -26,27 +30,6 @@ SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
 FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
 FILLED = "<!-- specter:story-filled -->"  # the line task 4 writes into the story PR once it fills the scripted sections
-MAINTAINER, BOARD = escalation.MAINTAINER, escalation.BOARD
-RELEASE = "then remove specter:escalated from this issue (a maintainer's removal releases the story)"
-
-
-class Held(Exception):
-    def __init__(self, n, reason, rung, action):
-        super().__init__(reason)
-        self.n, self.reason, self.rung, self.action = n, reason, rung, action
-
-
-def names(item):
-    return {(x or {}).get("name") for x in item.get("labels") or []}
-
-
-def story_task(items):
-    """The story-PR task: the highest-numbered task, its line naming the story PR and its `after:` every other task; None when absent."""
-    if not items:
-        return None
-    n, _, item = max(items)
-    a = sr.AFTER.search(item)
-    return n if "story PR" in item and a and {int(i) for i in re.findall(r"\d+", a.group(1))} >= {m for m, _, _ in items} - {n} else None
 
 
 class Story:
@@ -55,11 +38,11 @@ class Story:
         self.at, self.issue, self.n, self.ev, self.found, self.m = at, issue, issue["number"], ev, found, fields
 
 
-class Organizer:
+class Organizer(TaskLoop):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
-    def __init__(self, plat, journal, dry, cfg):
-        self.plat, self.journal, self.dry, self.cfg = plat, journal, dry, cfg
+    def __init__(self, plat, journal, dry, cfg, sandbox=None):
+        self.plat, self.journal, self.dry, self.cfg, self.sandbox = plat, journal, dry, cfg, sandbox
 
     def picked(self):
         """[(pick time, issue, events)]: open issues labelled specter:pick whose newest `labeled` event for it is a maintainer's, oldest first."""
@@ -196,13 +179,20 @@ class Organizer:
         raise Held(s.n, f"spec PR #{s.m['spec_pr']} was merged by {who}, not by a maintainer", MAINTAINER,
                    "read the merged spec; a maintainer's removal of specter:escalated from this issue approves it and starts the tasks")
 
-    def tip_stage(self, s, f):
-        """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip (the default tip while that branch is missing)."""
-        sha = self.plat.fetch(f"refs/heads/orch/{f}/integration") or self.plat.fetch("HEAD")
+    def tip(self, s, f):
+        """(fetched ref, sha, tasks.md) at the integration tip, the default tip while that branch is missing (v200's start check)."""
+        ref = f"refs/heads/orch/{f}/integration"
+        sha = self.plat.fetch(ref)
+        if not sha:
+            ref, sha = "HEAD", self.plat.fetch("HEAD")
         r = sr._git(self.plat.owned(), "show", f"{sha}:.specs/features/{f}/tasks.md")
         if not sha or r.returncode:
             raise Held(s.n, f".specs/features/{f}/tasks.md is missing at the integration tip", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
-        items = sr.task_items(r.stdout)
+        return ref, sha, r.stdout
+
+    def tip_stage(self, s, f):
+        """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip."""
+        items = sr.task_items(self.tip(s, f)[2])
         last = story_task(items)
         if items and all(t for n, t, _ in items if n != last):
             done = s.m.get("story_pr") and FILLED in ((self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body") or {}).get("body") or "")
@@ -210,11 +200,10 @@ class Organizer:
         dec = next((n for n, t, item in items if not t and "DECISION" in item), None)
         if dec is not None:
             return "decision", f"waiting: decision task {dec}"
-        head = re.compile(rf"orch/{re.escape(f)}/task-\d+")
-        for p in self.plat.prs("number,state,isDraft,labels,headRefName,author", "--base", f"orch/{f}/integration", "--limit", "1000"):
-            if p.get("state") == "OPEN" and not p.get("isDraft") and ESCALATED not in names(p) and head.fullmatch(p.get("headRefName") or "") and self.ours(p):
-                return "bar-merge", f"bar-merge: #{p['number']} feature={f}"
-        return "tasks", "the task loop runs the next ready task (task 3)"
+        p = self.waiting(f)
+        if p:
+            return "bar-merge", f"bar-merge: #{p['number']} feature={f}"
+        return "tasks", "the task loop runs the next ready task"
 
     def save(self, s):
         """The story marker: written on first read and whenever a field changes; never in a dry run."""
@@ -280,7 +269,18 @@ class Organizer:
                 key = f"key={s.n}-stopped"
                 self.plat.post_comment(s.n, "organize", key, "Spec PR closed unmerged: story stopped; pick again to restart (at the spec step).",
                                        self.plat.find_comment(s.n, "organize", key))
+            elif st == "decision":
+                key = f"key={s.n}-decision"
+                text = (f"Waiting on {step[len('waiting: '):]}: a maintainer ticks it by a commit or PR into orch/{s.m['feature']}/integration "
+                        f"(v200's rule); the next run goes on.\n\n{escalation.RUNG.format(BOARD, escalation.SEAT)}")
+                self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
+            elif st == "bar-merge":
+                print(step)
+                return 4
+            elif st == "tasks":
+                return self.run_tasks(s, s.m["feature"])
             elif st == "spec":
+                self.budget(s, "")
                 st, step = self.spec_step(s)
                 self.journal.write("organize_stage", issue=s.n, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
                 print(f"story #{s.n}: stage {st}; next: {step}")
@@ -297,6 +297,10 @@ def main(argv=None):
     p.add_argument("--dry-run", action="store_true", help="print the stage and the next step; write nothing to the platform or the remote")
     args = p.parse_args(argv)
     cfg = sr.load_config(args.config)
+    org = json.loads(Path(cfg["path"]).read_text()).get("organize") or {}
+    cfg["story_usd"] = org.get("story_usd", 15) if isinstance(org, dict) else None
+    if type(cfg["story_usd"]) not in (int, float) or not 1 <= cfg["story_usd"] <= 200:
+        sr.die("organize.story_usd", "must be a number from 1 to 200 (USD per story)")
     journal = sr.Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
     try:
         plat = Platform(cfg, None, journal)  # refuses a config without a platform section or runtime container
@@ -304,7 +308,7 @@ def main(argv=None):
         print(f"platform: {e}", file=sys.stderr)
         return 2
     try:
-        return Organizer(plat, journal, args.dry_run, cfg).run()
+        return Organizer(plat, journal, args.dry_run, cfg, args.sandbox.resolve()).run()
     except Stop as e:
         journal.write("stopped", reason=str(e), round=0)
         print(f"stopped: {e}")

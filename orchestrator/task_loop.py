@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""The organizer's task loop (v210 task 3), mixed into organize.Organizer: one `specter_run.py task` child at a time at the
+integration tip, the story budget and the holds comment. Held and the story-PR task rule live here, so organize imports them."""
+import sys
+sys.dont_write_bytecode = True
+import json
+import re
+import subprocess
+import time
+from pathlib import Path
+
+import escalation
+import specter_run as sr
+from platform_gh import Stop
+from resume import ESCALATED
+
+MAINTAINER, BOARD = escalation.MAINTAINER, escalation.BOARD
+RELEASE = "then remove specter:escalated from this issue (a maintainer's removal releases the story)"
+
+
+class Held(Exception):
+    def __init__(self, n, reason, rung, action):
+        super().__init__(reason)
+        self.n, self.reason, self.rung, self.action = n, reason, rung, action
+
+
+def names(item):
+    return {(x or {}).get("name") for x in item.get("labels") or []}
+
+
+def story_task(items):
+    """The story-PR task: the highest-numbered task, its line naming the story PR and its `after:` every other task; None when absent."""
+    if not items:
+        return None
+    n, _, item = max(items)
+    a = sr.AFTER.search(item)
+    return n if "story PR" in item and a and {int(i) for i in re.findall(r"\d+", a.group(1))} >= {m for m, _, _ in items} - {n} else None
+
+
+class TaskLoop:
+    """Needs the organizer's plat, journal, cfg, sandbox, ours() and tip()."""
+    def task_prs(self, f):
+        """{n: PR}: the bot's open PRs from orch/<f>/task-<n> into orch/<f>/integration."""
+        head, out = re.compile(rf"orch/{re.escape(f)}/task-(\d+)"), {}
+        for p in self.plat.prs("number,state,isDraft,labels,headRefName,author,url", "--base", f"orch/{f}/integration", "--limit", "1000"):
+            m = head.fullmatch(p.get("headRefName") or "")
+            if m and p.get("state") == "OPEN" and self.ours(p):
+                out[int(m[1])] = p
+        return out
+
+    def waiting(self, f):
+        """The first open task PR that is neither a draft nor labelled: the bar's next merge (None: none)."""
+        return next((p for _, p in sorted(self.task_prs(f).items()) if not p.get("isDraft") and ESCALATED not in names(p)), None)
+
+    def run_tasks(self, s, f):
+        """[REQ-V210-07] to [REQ-V210-09]: the lowest ready task at the integration tip that is neither held nor the story-PR task, one
+        child at a time, STOP and the budget checked before each. Exit 4 once a task PR waits for the bar; a halted task is held (rerun
+        once at once when its run's seat released it) and the line goes on; nothing left but holds posts one comment and exits 1."""
+        held, again = {}, set()
+        while True:
+            self.plat.check()
+            self.budget(s, f)
+            ref, sha, text = self.tip(s, f)
+            held.update((n, p) for n, p in self.task_prs(f).items() if p.get("isDraft") or ESCALATED in names(p))
+            last = story_task(sr.task_items(text))
+            ready = [n for n in sr.ready_tasks(text) if n not in held and n != last]
+            if not ready:
+                if not held:
+                    print(f"story #{s.n}: waiting: no task is ready (each waits on its after: tasks)")
+                    return 0
+                lines = "\n".join(self.hold_line(f, n, p) for n, p in sorted(held.items()))
+                key = f"key={s.n}-holds"
+                self.plat.post_comment(s.n, "organize", key, f"Tasks held; the line goes on once each is released:\n\n{lines}",
+                                       self.plat.find_comment(s.n, "organize", key))
+                print("waiting: holds")
+                return 1
+            n = ready[0]
+            self.move(s, ref, sha)
+            rc, run, err = self.child(s, f, n)
+            if rc == 0:
+                p = self.waiting(f)
+                if not p:
+                    raise Held(s.n, f"task {n} exited 0 but no open task PR waits for the bar", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
+                print(f"bar-merge: #{p['number']} feature={f}")
+                return 4
+            if rc == 3:
+                raise Stop(f"task {n} stopped")
+            if rc != 1:
+                raise Held(s.n, f"task {n} exited {rc}: {err}", BOARD, f"read the run's journal and fix the input, {RELEASE}")
+            if n not in again and run and '"event": "released"' in run.read_text(errors="replace"):  # guard: ORCH_SELFTEST_ONLY=o32
+                again.add(n)
+                continue
+            held[n] = None
+
+    def move(self, s, ref, sha):
+        """The sandbox detached at sha, fetched from the owned clone (no credential): the tip v200's start check requires."""
+        for args in (("fetch", "-q", "--no-tags", str(self.plat.owned()), f"refs/specter/{ref}"), ("checkout", "-q", "--detach", sha)):
+            r = sr._git(self.sandbox, *args)
+            if r.returncode:
+                raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", escalation.rung("infra"), f"clean the sandbox, {RELEASE}")
+
+    def child(self, s, f, n):
+        """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr."""
+        argv = [sys.executable, str(Path(sr.__file__).resolve()), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox),
+                "--plan", str(s.n)]
+        t0 = time.monotonic()
+        p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists
+                             errors="replace")
+        err = p.communicate()[1]
+        sys.stderr.write(err)
+        runs = sorted((self.journal.root / "journal").glob(f"*-{p.pid}.jsonl"))
+        run = runs[-1] if runs else None
+        self.journal.write("organize_task", issue=s.n, n=n, rc=p.returncode, wall_s=round(time.monotonic() - t0), run=run and run.stem)
+        return p.returncode, run, (err.strip().splitlines() or [""])[-1]
+
+    def budget(self, s, f):
+        """[REQ-V210-09] Hold at board when the journals of this feature's runs and of this story's organizer runs cost the cap or more.
+        shortcut: the story budget reads local journals only, read the plan comment's cost lines when runs span machines"""
+        spent, cap = 0.0, self.cfg.get("story_usd", 15)
+        for j in (self.journal.root / "journal").glob("*.jsonl"):
+            ev = []
+            for line in j.read_text(errors="replace").splitlines():
+                try:
+                    ev.append(json.loads(line))
+                except ValueError:
+                    continue
+            ev = [e for e in ev if isinstance(e, dict)]
+            if any(e.get("event") == "task_start" and e.get("feature") == f or e.get("event") == "organize_stage" and e.get("issue") == s.n for e in ev):
+                spent += sum(c for e in ev if e.get("event") == "usage" and type(c := e.get("total_cost_usd")) in (int, float))
+        if spent >= cap:  # guard: ORCH_SELFTEST_ONLY=o32
+            raise Held(s.n, f"over budget: {spent:.2f} of {cap} USD", BOARD, f"raise organize.story_usd in the run config or close the story, {RELEASE}")
+
+    def hold_line(self, f, n, pr):
+        """One line of the holds comment: the task, its escalated item (a comment on its PR, else an issue) and that item's rung."""
+        key, tail = f"task={f}/{n}", r" run=[\w-]+"
+        item = (self.plat._find(self.plat._list(f"issues/{pr['number']}/comments?per_page=100"), "escalation", key, tail) if pr
+                else self.plat.find_issue(None, "escalation", key, tail)) or {}
+        rung = re.search(r"^- rung: (maintainer|board|[a-z]+ manager)\b", item.get("body") or "", re.M)  # only a ladder name reaches the comment
+        return f"- task {n}: {item.get('html_url') or (pr or {}).get('url') or 'no escalated item found'} (rung {rung[1] if rung else 'unknown'})"
