@@ -557,6 +557,12 @@ def should_reduce_v200_shape_to_the_expected_edges_and_layers():
 
 
 @case
+def should_drop_an_edge_reachable_through_a_chain_of_prerequisites():
+    m = model({1: (False, None), 2: (False, "1"), 3: (False, "2"), 4: (False, "1, 3")})  # 1 reaches 4 only through 2 and 3
+    assert pairs(m) == [(1, 2), (2, 3), (3, 4)], pairs(m)
+
+
+@case
 def should_chain_tasks_without_after_with_dashed_implicit_edges():
     m = model(CHAIN)
     assert pairs(m) == [(1, 2), (2, 3), (3, 4), (4, 5)] and all(e["implicit"] for e in m["edges"])
