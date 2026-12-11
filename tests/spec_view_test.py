@@ -332,6 +332,13 @@ def should_show_header_title_lead_status_and_progress():
 
 
 @case
+def should_let_the_progress_stars_wrap_when_a_feature_has_many_tasks():
+    h = page(tasks="".join("- [ ] %d t [REQ-T-01]\n" % i for i in range(1, 45)))
+    rule = re.search(r"\.stars\{([^}]*)\}", h).group(1)
+    assert h.count("<svg width=\"22\"") >= 44 and "flex-wrap:wrap" in rule and "max-width:100%" in rule, rule  # 44 x 24 px overflows a 390 px phone
+
+
+@case
 def should_draw_as_many_stars_as_the_progress_line_counts_even_when_the_graph_skips_tasks():
     h = page(tasks="- [x] 1 **Done.** one [REQ-T-01]\n- [x] unnumbered done\n- [ ] unnumbered open\n")
     stars = re.search(r'<span class="stars">(.*?)</span>', h, re.S).group(1).split("</svg>")[:-1]
