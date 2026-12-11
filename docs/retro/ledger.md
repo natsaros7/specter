@@ -92,6 +92,11 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
     X at HH:MM unless you say otherwise; command: ..."). (Retro 5 board)
 24. One story at a time to its story PR; parallel builders only inside it, on disjoint files. Sibling tasks that touch the
     same file are chained with `after:`. #340 adds a `spec_lint` WARN. (Retro 5; the maintainer, 2026-12-11)
+25. Efficiency: checks exist to remove stops. Every new check, rule or gate says what stop, manual step or review round
+    it removes ("Removes: ..."); one that only adds a refusal is cut or folded into an existing check. Add a gate freely when
+    it makes the line faster or more correct; think twice when it only slows it. A rule that slows the line without catching
+    real defects is cut at the next gate inspection (#551). (The maintainer, 2026-12-11: "think twice before slowing
+    production down some more")
 
 ---
 
@@ -660,7 +665,7 @@ reached main. **Not met:** #330, the retro gate, has no code, and neither has an
       Action: a check, the bar refuses a task PR whose own `tasks.md` line is unticked (#557).
 
 The controller's notes in pains 5, 6 and 10 are verified against local run files under `~/.specter-run/` and #549's
-edit history (sources in the inputs, section 5). Draft letters A to G map to the filed issues: A #554, B #555, C and D #556, E and F #557, G #558. Proposed issues
+edit history (sources in the inputs, section 5). Draft letters A to G map to the filed issues: A #554, B #555, C and D #556, E and F #557, G #558 (folded into #555). Proposed issues
 and comments (filed after the board):
 [`sprint-5/proposed-issues.md`](sprint-5/proposed-issues.md).
 
@@ -668,8 +673,8 @@ and comments (filed after the board):
 Five lens agents (planner, build, inspection, operations, maintainer), each blind to the others and to the draft, which was
 committed first (rule 17, commit "draft retro 5 before the board"). Their outputs are in [`sprint-5/`](sprint-5/); their
 inputs were [`sprint-5/inputs/retro5-inputs.md`](sprint-5/inputs/retro5-inputs.md). The final actions, with full bodies, are
-in [`sprint-5/proposed-issues.md`](sprint-5/proposed-issues.md) (filed 2026-12-11 as #554 to #558, with comments on #330, #339, #539, #340, #337, #135, #338 and #306). Themes ranked by
-votes (lenses, plus the draft) times impact:
+in [`sprint-5/proposed-issues.md`](sprint-5/proposed-issues.md) (filed 2026-12-11 as #554 to #557, with comments on #330, #339, #539, #340, #337, #135, #338 and #306; #558 filed and
+folded into #555 after the efficiency pass below). Themes ranked by votes (lenses, plus the draft) times impact:
 
 | # | Theme | Raised by | Action |
 |---|---|---|---|
@@ -678,16 +683,38 @@ votes (lenses, plus the draft) times impact:
 | 3 | Four stories open at once; sibling tasks shared `spec_view.py` and #527 conflicted | planner, build, maintainer, operations, draft | rule 24 (WIP); check: `spec_lint` WARN on shared Touches without `after:` (comment on #340, the lint to 0.14.0) |
 | 4 | Gate runs voided or slow: three overlaps (#384/#385, 65cc62e, #552 at a06c628), a conflicting head, host runs 69 min against 9 in a container, a pkill, false rc=124 | build, operations, inspection, draft | tool: #556, one entry point: detached head, container, `merge-tree` first (0.14.0); rule 19 changed |
 | 5 | Layout unchecked: #548 past two reviews, the browser proof asserts no width, has a dead default ref and runs in no gate; v230's spec ignored `style.md` | planner, build, inspection, draft | check: comment on #539, inside the current story |
-| 6 | Retro debt, and review history off GitHub: no retro for 7 days, retro notes 15 of 60, round-1 blockers only in scratch files, 0 GitHub reviews on five task PRs | maintainer, operations, inspection, draft | check: comment on #330, the minimal gate moved to 0.14.0 |
-| 7 | Specs state code facts nobody probed (v180 B2, #456, #457, #482); v230 Q4 to Q8 decided by a planner while the PR said the maintainer | planner, draft | check: comment on #337 (1.0) |
-| 8 | PR bodies refused on wording, unticked tasks, evidence nobody else can open | build, inspection, draft | tool and check: #557, a pre-handover check the bar enforces (0.14.0) |
+| 6 | Retro debt, and review history off GitHub: no retro for 7 days, retro notes 15 of 60, round-1 blockers only in scratch files, 0 GitHub reviews on five task PRs | maintainer, operations, inspection, draft | automation, no refusal: comment on #330 (0.14.0); see the efficiency pass |
+| 7 | Specs state code facts nobody probed (v180 B2, #456, #457, #482); v230 Q4 to Q8 decided by a planner while the PR said the maintainer | planner, draft | check: comment on #337, the template part moved to 0.14.0 by the efficiency pass |
+| 8 | PR bodies refused on wording, unticked tasks, evidence nobody else can open | build, inspection, draft | tool: #557, a pre-handover command that makes the bar pass first time (0.14.0) |
 | 9 | Tests that cannot fail and fakes that accept anything; red first stated in 35 of 60 bodies, replayed by nothing | build, inspection, draft | check: comment on #135 (1.0) |
 | 10 | The audit is blind to PR cards (#437, #440, #446 merged, not Done) and #76's R3 row and worktree list were stale | operations, maintainer | check: comment on #339 (0.14.0); #76 regenerated at 12:58Z |
-| 11 | The quote log: stated times up to 40 min after the post, two home paths published | operations, maintainer, draft | rule 13 changed; check: comment on #306 (1.0) |
+| 11 | The quote log: stated times up to 40 min after the post, two home paths published | operations, maintainer, draft | rule 13 changed; tool: comment on #306, a `post` helper that rewrites paths (1.0) |
 | 12 | The factory's Inspector has never been shown planted defects; run 3 was graded by the factory itself | inspection | comment on #338 (1.0, before the real-repo run) |
 | 13 | Docs and spec PRs to main waited 20 to 22 h on a ping (#440, #446) | maintainer | a broken existing rule: the controller merges docs, spec and prompt PRs to main at the bar (#343 merge model, #76, since 12-04) and did not; #554 flags a PR CLEAN at its head but unmerged past the limit |
-| 14 | Docs lag merged stories | draft | #558 (1.0; release #540 refreshes them this cycle) |
-| | Parked: advisory batches that never return (#399, #450, #481, #536) for #551; `mergedBy` hides who merged; a scratch sweep with C; session cost (#401) | inspection, maintainer, operations, build | `proposed-issues.md`, "Parked" |
+| 14 | Docs lag merged stories | draft | a #555 digest line (#558 folded); release #540 refreshes them this cycle |
+| | Parked: advisory batches that never return (#399, #450, #481, #536) for #551; `mergedBy` hides who merged; a scratch sweep with #556; session cost (#401) | inspection, maintainer, operations, build | `proposed-issues.md`, "Parked" |
+
+**Efficiency pass** (the maintainer's steer after the board, 2026-12-11, quoted below): every action must remove a stop, a
+manual step or a review round, or make one cheaper; quality comes from correct specs and upfront planning, not more
+downstream review. The actions in that order, each with what it removes, counted from this sprint:
+
+| Order | Action | Removes (this sprint) | New refusal? |
+|---|---|---|---|
+| 1 | #337: a "claims checked against code" block the planner fills, `spec_lint` WARN when empty (0.14.0, for the v240 spec) | up to 6 blocked spec-review rounds (#456 3, #457 1, #482 1, v180 B2 1; 13 blockers) | no |
+| 2 | #539: the planner reads the design system; visual REQs carry a scripted width acceptance that a gated proof asserts | 1 extra task (#547, 3 blockers), 1 story PR back to draft (#537), 1 fix PR with 2 rounds (#549) | no |
+| 3 | #340: `spec_lint` WARN when sibling tasks share a file, so the planner chains them | 1 wasted full gate run and a rebase (#527) | no |
+| 4 | #556: one gate entry point (detached head, container, `merge-tree` first) | 3 voided gate runs, host runs of 69 min against about 9, an abandoned host review run, false rc=124, the manual detached step | yes, 1: no run on a head that cannot merge |
+| 5 | #557: one pre-handover command (skeleton, auto-tick, evidence pushed, body checked) | 1 bar bounce and body patch (#549), 1 reword (#547), hand-ticking for three stories | no (replaces two drafted refusals) |
+| 6 | #554: `track.py --stale 45m`, a report the checkpoint acts on | about 21 builder-hours idle on 12-10, 3 stalls on 12-11, 16 h in the v200 proof, waits of 24 h (#502) and 20 to 22 h (#440, #446) | no |
+| 7 | #555: the status digest, posted on a clock | 19 status questions, 7 stop messages, re-asked asks, the hand-written replies; absorbs #558 | no |
+| 8 | #339: #76's state lines generated; the audit moves PR cards itself | a hand regeneration of #76 (12:58Z), 5 cards moved by hand, a cold session's corrections | no |
+| 9 | #330: retro inputs collect themselves (review rounds posted by `pr_body.py fill`, a `retro_inputs.py` for the Numbers) | this retro's manual rebuild of counts, walls and blocker rounds from scratch files | no (replaces three drafted refusals) |
+| 10 | #135 (1.0): the bar replays the red commit's tests | the reviewers' hand mutation runs (#547 2, #534 8) and the rounds that found can't-fail tests | yes, 1: a test that passes at its red commit |
+| 11 | #338 (1.0): calibrate the Inspector on planted defects | human review of factory output in P4, once calibrated | no |
+| 12 | #306 (1.0): a `post` helper that rewrites home paths | 2 review blockers (#459, #485), 2 hand edits on #76 | no |
+
+Cut or folded: #558 (a refusal that removed no work) into #555; #330's three refusals and #557's two into automation. New
+refusals in the whole set: **2**, both preventing rework later.
 
 What the board found that the draft missed:
 - **The tracker is not clean** (operations, maintainer). The draft's "0 mismatches among 328" is true only for issues:
@@ -732,6 +759,8 @@ retro:
 - "it should follow the visual restyle as well v230 btw." (#76 and #537 12-11 11:28Z)
 - "run writing-for-agents - give me exact command on that. ... do it please i dont know how to do it manually ..." (#76 12-11 11:33Z)
 - "where are we? have you completed it?" (#76 12-11 12:17Z); "so so is the visual revamp in yet? ..." (12:25Z); "... please tell if you updated readme, docs and svgs and all diagrams so its already live on the repo" (12:38Z)
+- After the board: "ok i like the course of action. keep in mind we dont want to eventually put the factory to a halt. the goal is to facilitate feature implementation with as little stops as possible and review as possible via correct specs and upfront planning. to the goal is efficiency and 100x productivity." (2026-12-11, relayed by the controller; the efficiency pass)
+- And: "i am not referring to this exact retro. i want you to be mindful. this concerns the whole factory. if it makes us better, more agile, faster then do it be my guest. add a gate. but think twice before slowing production down some more. Be mindful of the north star. the goal. effective, efficient correct 100x productivity" (2026-12-11; rule 25)
 - Unlogged: 0 of the quotes named for this retro. Two quotes are logged with a home path (now edited to `~/`), and the 12-09
   ones with stated times up to 40 min after the post (rule 13, changed).
 
@@ -740,36 +769,39 @@ retro:
   checkpoint line every 30 min and at every landing: merged, running, waiting on him, next. A repeat (retro 1 and 4 boards),
   so it moves to a tool: #555. The controller follows it since 12-11.
 - **Rule 13** adds: log the comment's own `created_at` (post, then read it back), never an estimated time; shorten any path
-  in a quote to `~/...`. The check is #306's posted-text rule.
+  in a quote to `~/...`. #306's `post` helper rewrites paths automatically.
 - **Rule 16** adds: builders wait in the foreground on their rc file and never end a turn with a run in flight. It repeated
   (retro 2), so it moves to a tool: #554, `track.py --stale 45m`.
 - **Rule 19** now reads: gates run only in a detached worktree of the exact head (`git worktree add --detach <tmp> <sha>`),
   never in a worktree an agent may write to. The controller follows it since 12-11 13:00Z. Third occurrence, so it moves to
   a tool: #556.
 - **Rule 22** adds: every review round is posted on the PR before its fix starts (five task PRs had 0 GitHub reviews).
-  #330 takes the gate, folded from #445.
+  #330 automates it in `pr_body.py fill` (folded from #445).
 - **New rule 23:** every ask to the maintainer carries the exact command to run and the default the controller takes, with a
   time ("I do X at HH:MM unless you say otherwise; command: ..."). The controller follows it since 12-11.
 - **New rule 24:** one story at a time to its story PR; parallel builders only inside it, on disjoint files. Sibling tasks
   that touch the same file are chained with `after:`. Check: the `spec_lint` WARN in #340.
-- Repeated lessons that move to checks or tools: retro notes and the retro itself (rule 9, #330), handovers and review
-  rounds on GitHub (rule 22, #330), renders as claims (#539), tests that cannot fail (#135), planned as current (#337),
+- **New rule 25 (efficiency):** checks exist to remove stops. Every new check, rule or gate says what stop, manual step or
+  review round it removes; one that only adds a refusal is cut or folded. A rule that slows the line without catching real
+  defects is cut at the next gate inspection (#551). (The maintainer, 2026-12-11.)
+- Repeated lessons that move to tools or checks, refusals kept to 2: retro notes and review rounds collected by
+  automation (rules 9 and 22, #330), renders as claims (#539), tests that cannot fail (#135), planned as current (#337),
   tracker and #76 drift (#339).
 - Fixed in the sprint: #76's R3 row and worktree list, regenerated at 12:58Z from the run 3 report and `git worktree list`.
 
 ### Carried into sprint 6
 Goal: **v240 one look (#539) now, then v210 organizer and its live proof (#475), then release 0.14.0 (#540)**, with the process
-actions below landing first or inside those stories. WIP one story (rule 24).
-1. Before v210 restarts: #554 (`--stale`), #556 (one gate entry point), and #330's minimal gate (retro notes on story
-   PRs, a VERDICT comment per round, a retro before the next story PR to main).
-2. Inside v240: #539's layout checks (overflow at 390 and 1280, the proof in a gate, the planner's design-system pointer).
-3. In the same wave: #557 (the pre-handover check and the tick refusal), #339's PR-card audit and #76 freshness check,
-   #340's shared-Touches WARN, #555 (the status digest).
+actions below landing first or inside those stories, in the efficiency order: spec side first. WIP one story (rule 24).
+1. Spec side, before or inside the v240 spec: #337's "claims checked" block and WARN, #539's design-system pointer and scripted
+   width acceptance, #340's shared-Touches WARN.
+2. Before v210 restarts: #556 (one gate entry point), #557 (the pre-handover command), #554 (`--stale`).
+3. In the same wave: #555 (the status digest), #339 (#76 lines generated, PR cards), #330 (retro inputs collect themselves).
 4. Use the existing authority: docs, spec and prompt PRs to main merge at the bar on the controller's word (#343), not on a
    ping.
 5. Then v210 (#535, #474, live proof #475), then #540, which also refreshes README, the deck, the roadmap and the screenshots.
-- To 1.0, each with its reason: #337 (the v240 and v210 specs are written; the next new specs are P3/P4), #135 and #338
-  (before the real-repo run grades code tasks), #306's posted-text rule (rule 13 covers the session; needed before a
-  foreign repo), #558 (#540 refreshes the docs this cycle), #401 (session cost).
-- Open actions to check at retro 6: #554 to #558, #330, #339, #340, #539, #337, #135, #338, #306, the controller's
-  merge authority for docs PRs (theme 13), the carried #334, #136, #150, #160, #327, #401, and rules 1 to 24.
+- To 1.0, each with its reason: #135 and #338 (before the real-repo run grades code tasks), #306's `post` helper (rule 13
+  covers the session; needed before a foreign repo), #337's FAIL step (after the WARN runs clean on two specs), #401
+  (session cost).
+- Open actions to check at retro 6: #554 to #557, #330, #339, #340, #539, #337, #135, #338, #306, the controller's merge
+  authority for docs PRs (theme 13), the count of new refusals (2), the carried #334, #136, #150, #160, #327, #401, and rules
+  1 to 25.
