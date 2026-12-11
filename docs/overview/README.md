@@ -1,6 +1,6 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and pages use the night-sky look from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output and keep their own look. Releases 0.6.0 to 0.13.0 are shipped (0.13.0 is the operating model in the kit, the v180 manager seats, the pass-list citation check and R3 run 3). Stage 4 is built but off: the `none` human setting stays off until it is verified live. R3 run 3 delivered 7 of 7 tasks on 2026-12-09, with the manager seats answering halts on platform runs in the container runtime. Next, in 0.14.0: #368 (task PRs into the story branch) and the Organizer (#331), then #330 and #333; 0.15.0 follows with #370 and #371.
+Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pages, the deck and the screenshots use the one specter look (palette C, light and dark) from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output, only coloured. Releases 0.6.0 to 0.13.0 are shipped (0.13.0 is the operating model in the kit, the v180 manager seats, the pass-list citation check and R3 run 3). Stage 4 is built but off: the `none` human setting stays off until it is verified live. R3 run 3 delivered 7 of 7 tasks on 2026-12-09, with the manager seats answering halts on platform runs in the container runtime. Next, in 0.14.0: #368 (task PRs into the story branch) and the Organizer (#331), then #330 and #333; 0.15.0 follows with #370 and #371.
 
 ## Diagrams
 
@@ -38,7 +38,7 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams and
 
 ## Screenshots
 
-Every screenshot comes from a command run on the acme-shop example in a sandbox built with the recipe in [`examples/acme-shop/README.md`](../../examples/acme-shop/README.md). The raw text sits next to each PNG. `tiers-staged`, `tiers-range`, `ready` and `evidence` were re-captured at 0.10.0 (new reason lines, `- relabelled:`, the `none` size and complexity rules); the spec report, `tiers --check` and `gates` are from 0.8.0, and their output has not changed since. Absolute paths are replaced by `~`.
+Every screenshot comes from a command run on the acme-shop example in a sandbox built with the recipe in [`examples/acme-shop/README.md`](../../examples/acme-shop/README.md). The raw text sits next to each PNG. `tiers-staged`, `tiers-range`, `ready` and `evidence` were re-captured at 0.10.0 (new reason lines, `- relabelled:`, the `none` size and complexity rules); `tiers --check` and `gates` are from 0.8.0, and their output has not changed since; the spec report was regenerated on 2026-12-11 (0.13.0). Absolute paths are replaced by `~`.
 
 | Screenshot | Command | Raw text |
 |---|---|---|
@@ -56,14 +56,43 @@ Sandbox changes you should know about, since the screenshots depend on them:
 - The Gates table is cut to the two script rows (G4, G5) because the Maven gates need JDK 21.
 - Evidence thresholds are small (min merged 3, human-caught max 50%) so nine demo commits can show `eligible` and `breach`.
 - The history has `Human-Findings: 0` trailers on the domain commits (the routine tier is `none`, so it carries none) and one `git revert`. The PR text (with `rounds:` and `complexity: trivial`), including the reviewer model ids, is written by hand as demo input; only the scripts' output is real.
-- The terminal PNGs are the captured text rendered into a dark HTML page. The spec report is the real page.
+- The terminal PNGs are the captured text rendered into a dark HTML page (redrawn in palette C on 2026-12-11, text unchanged). The spec report is the real page, generated from the acme-shop example.
 
 ## Deck
 
-[`deck/specter-overview.html`](deck/specter-overview.html) is the hand-built deck. The exported [`deck/specter-overview.pdf`](deck/specter-overview.pdf) was re-exported on 2026-12-04 in a `node:22` container (needs network; `npx playwright-chromium install --with-deps chromium` first). The HTML is edited by hand.
+[`deck/specter-overview.html`](deck/specter-overview.html) is the one deck, hand-built: 16 slides at 1920 by 1080 on desktop, one column of cards on a phone (nothing scrolls sideways at 390 px), light or dark by the reader's setting. [`deck/specter-overview.pdf`](deck/specter-overview.pdf) is exported from it (2026-12-11, 16 pages, cream light look). The colours come from `kit/scripts/tokens.json` through `python3 docs/design/docs_diagrams.py`; the rest of the HTML is edited by hand.
+
+Open the deck: `open docs/overview/deck/specter-overview.html`. Export the PDF (needs Playwright for Python; the page's print rule sets one slide per page):
 
 ```bash
-cd docs/overview/deck && npm install
-npx slidev slides.md                                   # live
-npx slidev export slides.md --output specter-overview.pdf --dark false
+python3 - <<'PY'
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+src = Path("docs/overview/deck/specter-overview.html").resolve()
+with sync_playwright() as p:
+    page = p.chromium.launch().new_page(viewport={"width": 1920, "height": 1080}, color_scheme="light")
+    page.goto(src.as_uri(), wait_until="networkidle")
+    page.pdf(path=str(src.with_suffix(".pdf")), width="1920px", height="1080px", print_background=True, prefer_css_page_size=True)
+PY
+pdfinfo docs/overview/deck/specter-overview.pdf | grep Pages   # 16
 ```
+
+## Redrawing the screenshots
+
+The six terminal PNGs are drawn from their `.txt` captures at their current size (`WIDTH` and `HEIGHT` are the PNG's pixels divided by 2) and shot at 2x with a transparent surround, in the dark look:
+
+```bash
+python3 docs/design/terminal_shot.py docs/overview/screenshots/04-gates.txt 760 288 > frame.html
+# Playwright: viewport WIDTH x HEIGHT, device_scale_factor=2, color_scheme="dark", set_content(frame),
+# screenshot(omit_background=True, clip={"x": 0, "y": 0, "width": WIDTH, "height": HEIGHT})
+```
+
+`07-spec-report.png` is the real report of the `examples/acme-shop` specs, copied to a scratch folder with its own `git init` so the "In flight" card holds no path of the host, shot at 1200 by 1100, dark:
+
+```bash
+cp -R examples/acme-shop "$TMPDIR/acme-shop" && git -C "$TMPDIR/acme-shop" init -q -b main && git -C "$TMPDIR/acme-shop" add -A \
+  && git -C "$TMPDIR/acme-shop" -c user.name=demo -c user.email=demo@example.com commit -qm init
+python3 kit/scripts/spec_report.py --specs "$TMPDIR/acme-shop/.specs" --out "$TMPDIR/report.html"
+```
+
+Before each shot, check that the page's HTML holds none of `/Users/`, `/home/`, `/private/` and `.specter-run`, then read the PNG.
