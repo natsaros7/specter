@@ -21,18 +21,18 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
 - **Gates.** Every task: `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured). One G6 section first:
   `ORCH_SELFTEST_ONLY=<id> sh orchestrator/selftest.sh`.
 
-- [ ] 1 Pick and stage: `orchestrator/organize.py` with its own `main`; only a maintainer's `specter:pick` (newest
+- [x] 1 Pick and stage: `orchestrator/organize.py` with its own `main`; only a maintainer's `specter:pick` (newest
   `labeled` event, resume's actor rule) starts a story, oldest first, one per repo; the stage read from the platform
   and the repo; a `Spec:` line in a maintainer's issue skips the spec step, frozen in the bot's marker on first read; holds on the picked issue released only by a maintainer;
   `--dry-run` writes nothing; test first in G6 o30 (controller edits by hand (a managed rule)). **Trust layer**: built
   on deep; deep adversarial review; the session merges into the story branch — [REQ-V210-01] [REQ-V210-02]
   [REQ-V210-03] [REQ-V210-11] [REQ-V210-14]
-- [ ] 2 The spec station: one deep planner dispatch writes exactly one new feature folder from the masked card; scripted
+- [x] 2 The spec station: one deep planner dispatch writes exactly one new feature folder from the masked card; scripted
   containment after every dispatch (the lint fix included), `spec_lint` last with one fix dispatch; `orch/<f>/spec` pushed and opened as a PR into `orch/<f>/integration`
   (created at `main`'s tip); tasks wait for the maintainer's merge of it; test first in G6 o31 with the Python fake
   planner (controller edits by hand (a managed rule)). **Trust layer**: built on deep; deep adversarial review; the
   session merges into the story branch · after: 1 — [REQ-V210-04] [REQ-V210-05] [REQ-V210-06] [REQ-V210-14]
-- [ ] 3 The task loop and the driver: one child `specter_run.py task` at a time at the integration tip; exit 0 (or an
+- [x] 3 The task loop and the driver: one child `specter_run.py task` at a time at the integration tip; exit 0 (or an
   open, non-draft, unlabelled task PR) ends `organize` with exit 4 and the PR, while a draft or labelled task PR counts
   as held; `tests/live/dogfood/line.py` runs the unchanged `merge_bar.py`
   on it with the caller's login, only from a `--clone` at the default branch's tip with a clean tree, and loops; a
@@ -44,7 +44,7 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   (controller edits by hand (a managed rule)). Needs v180 and v200 on `main`.
   **Trust layer**: built on deep; deep adversarial review; the session merges into the story branch · after: 1, 2
   — [REQ-V210-07] [REQ-V210-08] [REQ-V210-09] [REQ-V210-11] [REQ-V210-14]
-- [ ] 4 Story PR and retro input: a merged spec (or a `Spec:` story's first task merge) opens one draft story PR (integration to `main`) with section 1 from
+- [x] 4 Story PR and retro input: a merged spec (or a `Spec:` story's first task merge) opens one draft story PR (integration to `main`) with section 1 from
   the spec PR; all tasks ticked at the tip fills its scripted sections (3, 4, 6, cost) and posts the retro numbers;
   opened only once the integration branch is ahead of `main`; filled when every task but the story-PR task is ticked;
   never marks it ready, merges or pushes to `main`; test first in G6 o33 (controller edits by hand (a managed
