@@ -351,6 +351,23 @@ open PR. Looked up by head, one call each. A PR closed unmerged (a ported mirror
 task has no PR, so on an integration branch the maintainer ticks it by a commit or PR into `orch/<feature>/integration` (that branch has
 no ruleset yet, Q3 of the v200 design), and its dependants wait until then. shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists (O6).
 
+## Organizer (v210)
+
+`organize.py` carries one card the maintainer labelled `specter:pick` (oldest first, one story at a time unless one is held) to a draft story PR. One call
+reads the story's stage from the platform and the repo, prints `story #<n>: stage <s>; next: <step>`, takes that step and exits.
+Its state is the bot's marker comment on the picked issue and its journal; there is no daemon. Stages: the spec station opens
+`orch/<feature>/spec` as a PR (a `Spec:` line in a maintainer's issue skips it); the maintainer merges it; `task_loop.py` runs one
+`specter_run.py task` child at a time at the integration tip, within `organize.story_usd` (default 15) and before each step the
+STOP file and the stop label; `story_pr.py` opens the draft story PR once `orch/<feature>/integration` is ahead of the default
+branch, fills sections 3, 4, 6 and 8 once every task but the story-PR task is merged, and posts one retro input comment.
+Exit: 0 waiting on a person or nothing picked, 1 held, 2 bad input, 3 stopped, 4 a task PR waits for the bar.
+`--dry-run` writes nothing to the platform or the remote.
+
+`organize.py` merges nothing. `tests/live/dogfood/line.py` runs it, and on exit 4 runs the unchanged `merge_bar.py` on the task PR
+as the caller's gh login, from a clean `--clone`. A hold (`specter:escalated` on the picked issue or a task PR) stays until a
+maintainer removes the label. Manual: the pick, the spec PR merge, starting `line.py` at each wait point, clearing holds, marking
+the story PR ready and merging it; also the waves table, follow-ups, retros, gate inspection and the scoreboard.
+
 ## Threat model (host runtime)
 
 Containment on the host detects a buggy or over-eager agent. It is not a guarantee against a deliberate adversary

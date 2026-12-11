@@ -81,5 +81,7 @@ VERDICT: CLEAN
 
 ## Until the code lands
 
-The Organizer seat is empty: the session acting in it writes this PR by hand from this template. The next story, "the organizer in
-code", assembles sections 3, 4 and 8 from the tracker.
+`orchestrator/organize.py` opens the story PR as a draft and fills sections 3, 4, 6 and 8 from the tracker once every task but the
+story-PR task is merged. The session acting in the Organizer seat writes the rest by hand (section 2, section 5 "Where to look", section 7 with its `### Gates` and
+`### Review` blocks, and section 1 when the spec PR gave none), marks the PR ready and runs steps 5 and 6. Code never marks it ready, merges it or pushes to the
+default branch.

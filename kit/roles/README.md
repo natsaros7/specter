@@ -13,8 +13,8 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Role | Card | Tier | Also runs on | Reports to | Owns | Never | Seat today |
 |---|---|---|---|---|---|---|---|
 | Maintainer | [maintainer.md](maintainer.md) | human | - | - | goal, last rung, final merge, reserved list | called for what others settle | filled |
-| Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | by hand; fix round in code |
-| Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | empty |
+| Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | spec station and fix round in code; brainstorm by hand |
+| Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | picked card to story PR, order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | `organize.py` carries one card to a story PR; the rest by hand |
 | Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | retros only |
 | Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | routed halts only |
 | Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | routed halts only |
