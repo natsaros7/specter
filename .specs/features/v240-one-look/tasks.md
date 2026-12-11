@@ -38,7 +38,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   `sh tests/shots.sh tests/fixtures/shots/wide.html ~/.specter-run/shots/v240-t1` rc 1 printing `overflows at 390 px`;
   `~/.specter-run/venv-playwright/bin/python tests/spec_view_proof.py` with no arguments exits 0 on the branch; then
   `sh tests/gates.sh --docker` exits 0
-- [ ] 2 **One state table, chips and the audit.** The module's table, `chip(key, detail)`, `waiting` in faint, `audit()` and its CLI — [REQ-V240-01] [REQ-V240-02]
+- [x] 2 **One state table, chips and the audit.** The module's table, `chip(key, detail)`, `waiting` in faint, `audit()` and its CLI — [REQ-V240-01] [REQ-V240-02]
   Touches: `kit/scripts/specter_style.py`, `kit/scripts/spec_view.py` (its `chip()` calls), `tests/spec_view_test.py`
   (colour and call-shape lines only), new `tests/look_check.py` (unit cases), `docs/design/style.md` (the table, the
   chip rule, the Evidence section's light and dark and overflow), `docs/reference.md` (the `audit` command).

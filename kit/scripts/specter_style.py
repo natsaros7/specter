@@ -6,8 +6,10 @@ docs/design/specter_style.py re-exports it.
 Usage: python3 kit/scripts/specter_style.py template   print the diagram template SVG (docs/design/diagram-template.svg)
        python3 kit/scripts/specter_style.py check      exit 1 if that file is stale or the font is over its budget
        python3 kit/scripts/specter_style.py css        print the :root token block (dark default, light by preference)
+       python3 kit/scripts/specter_style.py audit FILE...  print `look: FILE: finding` per off-token colour or off-table chip word;
+                                                       exit 1 on any, 2 on an unreadable file
 
-Import it from a string template: css(), font_face(), pen(), star(css=True), chip(), ink_line(), ink_ring(), ink_sparkle().
+Import it from a string template: css(), font_face(), pen(), star(css=True), chip(key, detail), STATES, audit(), ink_line(), ink_ring(), ink_sparkle().
 See docs/design/style.md.
 """
 import base64
@@ -15,6 +17,7 @@ import json
 import math
 import random
 import html
+import re
 import sys
 from pathlib import Path
 
@@ -128,33 +131,80 @@ def star(state, x, y, seed=0, css=False):
     raise ValueError(f"unknown star state: {state}")
 
 
-# --- legend-size marks for chips and node corners: no glow, no ghost; always var(--token), for HTML ---
-WORDS = {"done": "done", "bad": "fell", "now": "now", "todo": "to do", "dest": "reached its star", "review": "waiting for a human"}
-ALIAS = {"ready": "todo", "waiting": "stale"}  # task states that share a mark with another state and differ by word
+# --- the one state table: key -> (star state, word, colour token). The seven star states first, then the aliases ---
+STATES = {
+    "done": ("done", "done", "done"), "bad": ("bad", "fell", "bad"), "now": ("now", "now", "now"),
+    "todo": ("todo", "to do", "faint"), "dest": ("dest", "reached its star", "ink"),
+    "review": ("review", "waiting for a human", "review"), "stopped": ("stopped", "stopped", "faint"),
+    # aliases: a word readers already know, on one of the seven marks (design.md "One vocabulary")
+    "ready": ("todo", "ready", "ink"), "waiting": ("todo", "waiting", "faint"),
+    "stale": ("stopped", "stale", "faint"), "unreadable": ("stopped", "unreadable", "faint"),
+    "proposed": ("review", "proposed", "review"), "in-progress": ("now", "in progress", "now"),
+    "blocked": ("bad", "blocked", "bad"), "dropped": ("stopped", "dropped", "faint"),
+    "live": ("done", "live", "done"), "built": ("todo", "built", "ink"), "paper": ("todo", "paper", "faint"),
+}
 
 
-def glyph(state, x=0, y=0, seed=3):
-    st, v = ALIAS.get(state, state), lambda k: f"var(--{k})"
-    ring = lambda r, k: pen(ink_ring(x, y, r, seed), v(k))
+def glyph(key, x=0, y=0, seed=3):
+    """The legend-size mark for a table key: no glow, no ghost, always var(--token), for HTML."""
+    st, _, col = STATES[key]
+    c = f"var(--{col})"
+    ring = lambda r: pen(ink_ring(x, y, r, seed), c)
     if st == "done":
-        return f'<circle cx="{x}" cy="{y}" r="4" fill="{v("done")}"/>' + ring(7, "done")
+        return f'<circle cx="{x}" cy="{y}" r="4" fill="{c}"/>' + ring(7)
     if st == "bad":
-        return (f'<circle cx="{x}" cy="{y}" r="7" fill="{v("bad")}"/><path d="M{x - 3},{y - 3}l6,6M{x + 3},{y - 3}l-6,6" '
-                f'stroke="{v("sky")}" stroke-width="1.8" stroke-linecap="round"/>')
+        return (f'<circle cx="{x}" cy="{y}" r="7" fill="{c}"/><path d="M{x - 3},{y - 3}l6,6M{x + 3},{y - 3}l-6,6" '
+                f'stroke="var(--sky)" stroke-width="1.8" stroke-linecap="round"/>')
     if st == "now":
-        return f'<circle cx="{x}" cy="{y}" r="4.5" fill="{v("now")}"/>' + ring(7.5, "now")
+        return f'<circle cx="{x}" cy="{y}" r="4.5" fill="{c}"/>' + ring(7.5)
     if st == "review":
-        return ring(6.5, "review") + f'<circle cx="{x}" cy="{y}" r="2" fill="{v("review")}"/>'
+        return ring(6.5) + f'<circle cx="{x}" cy="{y}" r="2" fill="{c}"/>'
     if st == "dest":
-        return pen(ink_sparkle(x, y, 8, seed), v("ink"))
-    dim = "dim" if st == "stale" else "faint"
-    return (f'<circle cx="{x}" cy="{y}" r="6" fill="none" stroke="{v(dim)}" stroke-width="1.4" stroke-dasharray="3 3"/>')
+        return pen(ink_sparkle(x, y, 8, seed), c)
+    if st == "stopped":  # solid ring and a slash: never the dashed to-do ring
+        return (f'<circle cx="{x}" cy="{y}" r="6" fill="none" stroke="{c}" stroke-width="1.4"/>'
+                f'<path d="M{x - 4},{y + 4}L{x + 4},{y - 4}" stroke="{c}" stroke-width="1.4" stroke-linecap="round"/>')
+    return f'<circle cx="{x}" cy="{y}" r="6" fill="none" stroke="{c}" stroke-width="1.4" stroke-dasharray="3 3"/>'
 
 
-def chip(state, word=None):
-    """A state is a star plus a word, never colour alone. Style `.chip` and `.c-<state>` in the page."""
-    return (f'<span class="chip c-{state}"><svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">'
-            f'{glyph(state)}</svg>{html.escape(word or WORDS.get(state, state))}</span>')
+def chip(key, detail=None):
+    """A state is a star plus the table's word, never colour alone; ` · detail` follows when given. Style `.chip` and
+    `.c-<key>` in the page. A key outside STATES raises, so no free text reaches the class attribute."""
+    if key not in STATES:
+        raise ValueError(f"unknown state key: {key!r}")
+    text = STATES[key][1] + (f" · {detail}" if detail is not None else "")
+    return (f'<span class="chip c-{key}"><svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">'
+            f'{glyph(key)}</svg>{html.escape(text)}</span>')
+
+
+# --- the audit: colours outside the tokens and chip words outside the table; pure text in, findings out ---
+HEX = r"#[0-9a-fA-F]{3,8}(?![\w-])"
+TOKEN_HEXES = {v.lower() for t in ("dark", "light") for v in TOKENS[t].values()}
+DECL = re.compile(r"([\w-]+)\s*:\s*([^;{}]*)(?=[;}]|$)")  # a value must end at ; or }, so a selector `a:hover #id{` is skipped
+CHIP = re.compile(r'<span class="chip c-([\w-]+)">(?:<svg.*?</svg>)?([^<]*)</span>', re.S)
+ATTR = re.compile(r'(?<![\w-])(?:fill|stroke|stop-color|color)="(' + HEX + ')"')
+
+
+def audit(text, path=""):
+    """Findings as `line N: ...`. A hex counts only in a colour context: a CSS value (<style>, a .css file, style="..."),
+    a custom property, or an SVG fill, stroke, stop-color or color attribute. shortcut: regexes, no HTML parser; a colour built
+    at run time in a script is not seen, upgrade when a surface builds colours in JS."""
+    regions = [(0, text)] if str(path).endswith(".css") else []
+    regions += [(m.start(1), m.group(1)) for m in re.finditer(r"<style[^>]*>(.*?)</style>", text, re.S)]
+    regions += [(m.start(2), m.group(2)) for m in re.finditer(r'\sstyle=(["\'])(.*?)\1', text, re.S)]
+    found = []
+    for off, css_text in regions:
+        for d in DECL.finditer(css_text):
+            val = re.sub(r'"[^"]*"|\'[^\']*\'|url\([^)]*\)', "", d.group(2))
+            found += [(off + d.start(2), h) for h in re.findall(HEX, val)]
+    found += [(m.start(1), m.group(1)) for m in ATTR.finditer(text)]
+    out = [f"line {text.count(chr(10), 0, at) + 1}: off-token colour {h}" for at, h in sorted(found) if h.lower() not in TOKEN_HEXES]
+    for m in CHIP.finditer(text):
+        key, word = m.group(1), html.unescape(m.group(2)).split(" · ")[0]
+        if key not in STATES or word != STATES[key][1]:
+            out.append(f"line {text.count(chr(10), 0, m.start()) + 1}: chip c-{key} reads {word!r}, the table says "
+                       f"{STATES[key][1] if key in STATES else 'no such key'!r}")
+    return out
 
 
 def _style():
@@ -246,6 +296,20 @@ def check():
     return 1 if errors else 0
 
 
+def run_audit(files):
+    bad = 0
+    for f in files:
+        try:
+            text = Path(f).read_text()
+        except (OSError, UnicodeDecodeError) as e:
+            print(f"look: {f}: unreadable: {e}")
+            return 2
+        for finding in audit(text, f):
+            print(f"look: {f}: {finding}")
+            bad = 1
+    return bad
+
+
 def main(argv):
     cmd = argv[0] if argv else ""
     if cmd == "template":
@@ -254,6 +318,8 @@ def main(argv):
         print(css())
     elif cmd == "check":
         return check()
+    elif cmd == "audit" and len(argv) > 1:
+        return run_audit(argv[1:])
     else:
         return __doc__
     return 0
