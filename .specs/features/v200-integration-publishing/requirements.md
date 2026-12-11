@@ -1,6 +1,6 @@
 # v200 Integration-branch publishing — Requirements
 
-Status: Proposed 2026-12-09 (spec for the maintainer's review; open questions Q1 to Q3 at the end of design.md)
+Status: Done 2026-12-11 (story PR #545 to main; 8 task PRs merged at the bar; Q1 to Q3 option (a), accepted by the maintainer 2026-12-10)
 Tracker: #368 (next story 2 of the operating model, design §8), part of #343; folds in #407 and #376, and amends the
 slice 3 spec (#332). Story branch `story/integration-publishing/integration`: task PRs merge into it at the bar, and the
 maintainer merges the final PR to `main`. Size M: 6 build tasks, the live proof and the story PR. The code tasks touch
