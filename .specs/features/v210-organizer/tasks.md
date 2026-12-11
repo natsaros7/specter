@@ -54,7 +54,7 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   planner cards, the roster, the org chart and the dogfood recipe's driver section; the maintainer runs `/writing-for-agents`
   on the cards and task 2's prompt; G4. Kit and docs; standard review; the session merges into the story branch
   · after: 2, 3, 4 — [REQ-V210-12] [REQ-V210-14]
-- [ ] 6 Live proof on the dogfood mirror: one card the maintainer picked carried to a story PR ready for the final
+- [x] 6 Live proof on the dogfood mirror: one card the maintainer picked carried to a story PR ready for the final
   review, the controller starting only `line.py`; eval note and a comment on #331. Docs; standard review; the session merges into the story
   branch · after: 5 — [REQ-V210-13]
 - [ ] 7 The final story PR to `main`, summary first; the maintainer merges it (#331) · after: 1, 2, 3, 4, 5, 6
