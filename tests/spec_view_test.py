@@ -634,6 +634,42 @@ def should_escape_hostile_task_text_and_show_the_issue_in_the_tip():
     assert len(scripts_of(h)) == 2
 
 
+# --- REQ-V230-10: ADR stubs --------------------------------------------------------------------------------------------
+ADR_DESIGN = ("## Decisions\n\n### Q1 Still open?\n" + GOOD + "\n### Q2 Which store?\nWe need one.\n- a: Postgres — durable\n- b: Redis — fast\n"
+              "- c: Files — simple\n- recommended: a\n- decided: a 2026-12-10 maintainer (#513)\n- discussion: asked about cost, see #9\n\n"
+              "### Q3 Which store, again?\n" + GOOD + "- decided: b 2026-12-11 maintainer\n- reverses: Q2\n")
+
+
+@case
+def should_print_one_adr_stub_per_decided_entry_in_file_order():
+    specs = mk("feat", "# T\n\nStatus: Proposed\n\n" + REQ_TABLE, ADR_DESIGN)
+    r = cli("--specs", str(specs), "feat", "--adr")
+    assert r.returncode == 0 and r.stderr == "", r.stderr
+    out = r.stdout
+    assert out.count("\n# ") + out.startswith("# ") == 2 and "Q1" not in out, out
+    q2, q3 = out.split("\n# feat Q3")
+    assert q2.startswith("# feat Q2: Which store?\n") and "Status: Accepted 2026-12-10 by maintainer (#513)" in q2 and "Supersedes" not in q2
+    at = [q2.index(h) for h in ("## Context", "## Options", "## Decision\n", "## Consequences")]
+    assert at == sorted(at), at
+    assert "We need one." in q2 and "- asked about cost, see #9" in q2 and "Feature: feat, design.md" in q2
+    assert "- a. Postgres: durable\n- b. Redis: fast\n- c. Files: simple" in q2
+    assert "## Decision\n\na. Postgres\n" in q2 and "durable\n\nNot taken: Redis, Files" in q2, q2
+    assert ": Which store, again?" in q3 and "Status: Accepted 2026-12-11 by maintainer. Supersedes Q2." in q3 and "Not taken: One" in q3, q3
+
+
+@case
+def should_print_nothing_when_no_entry_is_decided_and_fail_on_bad_use():
+    specs = mk("feat", "# T\n\nStatus: Proposed\n\n" + REQ_TABLE, "## Decisions\n\n### Q1 Open?\n" + GOOD)
+    r = cli("--specs", str(specs), "feat", "--adr")
+    assert r.returncode == 0 and r.stdout == "", (r.returncode, r.stdout)
+    mk("old", "# T\n\nStatus: Proposed\n\n" + REQ_TABLE, specs=specs)
+    assert cli("--specs", str(specs), "old", "--adr").stdout == ""
+    assert cli("--specs", str(specs), "nope", "--adr").returncode == 2
+    assert cli("--specs", str(specs), "feat", "--adr", "--out", str(TMP / "x.html")).returncode == 2
+    assert cli("--specs", str(specs), "--all", "--adr").returncode == 2
+    assert not (specs / "features/feat/report.html").exists()
+
+
 if skipped:
     print("SKIP node missing: %d logic cases" % skipped)
 

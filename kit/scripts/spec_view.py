@@ -2,6 +2,7 @@
 """One local page per feature: what changes, decisions to pick, requirements. Python 3.8+, stdlib only, no network, no clock.
 
 Usage: python3 .specs/kit/scripts/spec_view.py [--specs DIR] FEATURE [--out FILE]      default OUT = DIR/features/FEATURE/report.html
+       python3 .specs/kit/scripts/spec_view.py [--specs DIR] FEATURE --adr              one ADR stub per decided entry, on stdout
        python3 .specs/kit/scripts/spec_view.py [--specs DIR] --all --out-dir D          D/<feature>.html for every feature
 Writes the page and prints its path; opens nothing. Every word comes from the feature's spec files (spec_format.py parses the
 bold leads and the `## Decisions` block); spec text is HTML-escaped and never reaches a script. Exit 0 written, 1 a feature
@@ -352,6 +353,28 @@ def render(specs, name):
            picture(fdir, title), decisions, tasks, requirements_section(req, config["req_id_pattern"]), scripts[0], scripts[1]))
 
 
+def adr(specs, name):
+    """One Markdown ADR stub per decided entry, in file order; the project files them in its ADR folder (a start, not the record)."""
+    path = specs / "features" / name / "design.md"
+    stubs = []
+    for e in spec_format.decisions(path.read_text()) if path.is_file() else []:
+        dec = spec_format.decided(e)
+        if not dec:
+            continue
+        opts = {k: (label, trade or "") for k, label, trade in e["options"]}
+        label, trade = opts.get(dec[0], ("", ""))
+        context = ([e["context"]] if e["context"] else []) + (["\n".join("- " + t for t in e["discussion"])] if e["discussion"] else [])
+        not_taken = [lab for k, (lab, _) in opts.items() if k != dec[0]]
+        stubs.append("\n\n".join([
+            "# %s %s: %s" % (name, e["id"], e["question"]),
+            "Status: Accepted %s by %s" % (dec[1], dec[2]) + (". Supersedes %s." % e["reverses"][0] if e["reverses"] else ""),
+            "## Context", "\n\n".join(context + ["Feature: %s, design.md" % name]),
+            "## Options", "\n".join("- %s. %s: %s" % (k, lab, tr) for k, (lab, tr) in opts.items()),
+            "## Decision", "%s. %s" % (dec[0], label),
+            "## Consequences", trade + ("\n\nNot taken: " + ", ".join(not_taken) if not_taken else "")]) + "\n")
+    return "\n".join(stubs)
+
+
 def write(path, text):
     if path.is_symlink():
         print("refusing to write through a symlink: %s" % path, file=sys.stderr)
@@ -363,6 +386,8 @@ def write(path, text):
 
 def main(argv):
     specs, feature, out, out_dir, every, args = Path(__file__).resolve().parents[2], None, None, None, False, list(argv)
+    stub = "--adr" in args
+    args = [a for a in args if a != "--adr"]
     while args:
         a = args.pop(0)
         if a in ("--specs", "--out", "--out-dir") and args:
@@ -375,12 +400,19 @@ def main(argv):
         else:
             feature = a
     root = specs / "features"
-    if not root.is_dir() or every == bool(feature) or (every and (out or not out_dir)) or (feature and out_dir):
+    if not root.is_dir() or every == bool(feature) or (every and (out or not out_dir)) or (feature and out_dir) or (stub and (every or out)):
         return usage()
     names = sorted(p.name for p in root.iterdir() if p.is_dir()) if every else [feature]
     if not every and (not spec_lint.KEBAB.match(feature) or not (root / feature).is_dir()):
         print("no such feature: %s" % feature, file=sys.stderr)
         return 2
+    if stub:
+        try:
+            sys.stdout.write(adr(specs, feature))
+        except Exception as e:
+            print("%s: %s: %s" % (feature, type(e).__name__, e), file=sys.stderr)
+            return 1
+        return 0
     failed = 0
     for name in names:
         try:
