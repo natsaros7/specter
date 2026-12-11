@@ -521,3 +521,142 @@ Goal: **the process gates first, then the R3 run 2 fix wave and run 3.**
 4. Then the next stories under #343 (#368, #369, #370, #331, #371, #372), board v2 (#219) and #389.
 - Open actions to check at retro 5: #400, #401, #330, #334 to #340, #327, #389, #395 to #399, #307, the carried #135, #136,
   #150, #160, and rules 1 to 21.
+
+## Retro 5: 2026-12-04 17:43Z to 2026-12-11, "the merge bar, R3 run 3, and four stories at once"
+
+Scope: sprint 5, from retro 4's merge (#406, 17:42:42Z) to 2026-12-11 ~12:45Z: the v160 run 2 fix wave (#402), the v170
+merge bar in the kit (#416) and its hardening (#439, #441), the v180 escalation routing story and its live proof (#437,
+#459), R3 run 3 (#440, #486) and release 0.13.0 (#487), the v200 integration-branch story and its live proof (#545, #544),
+the v230 visual spec review story (#537), the v210 and v220 stories in progress, the 12-09 steering change, the 12-11 replan
+and the one-look palette decision (#539). No retro ran in between; this entry pays that debt.
+Inputs: [`sprint-5/inputs/retro5-inputs.md`](sprint-5/inputs/retro5-inputs.md). The lens outputs will be in `sprint-5/`.
+
+**Goal:** retro 4's plan: the process gates first (#335, #400, then #339 and #330), then the R3 run 2 fix wave and run 3, then
+the next stories under #343. **Result:** mostly met. #335, #400 and #339 landed (v170, #441); the fix wave landed except
+#399; R3 run 3 delivered 7 of 7 for 7.36 USD (R3 at 14 of 20); 0.13.0 was released on 12-09. Then v180, v200 and v230
+reached main. **Not met:** #330, the retro gate, has no code, and neither has any other retro action in #508.
+
+### Check: retro 4's carried actions
+| Action | State |
+|---|---|
+| #335, #400 before any new story | **done**: v170 (#416, 12-07 20:42Z); the v160 fix wave, already open, merged first (#402) |
+| #339 | **done** (#441, 12-08) |
+| #330 retro gate and retro notes | **not done**: open, milestone 1.0; its 9 comments are retro inputs, no design |
+| Fix wave #395, #307, #396, #397, #398 | **done** (#402); #399 open (7 comments) |
+| R3 run 3 with the #397 preflight and #401's totals | **run done** (#486); #401 not built (0 comments); no "preflight" or "known facts" text in the v190 spec or the run report |
+| #368, #369 | **done** (v200, v180). #331 in progress (v210). #370, #371, #372: 0 comments. #219: draft. #389 folded into #507 (later) |
+| #334, #337, #340, #327, #135, #136, #150, #160 | **no movement**: 0 comments each (#340: parallel.md still has no rebase rule; #327: no code, but #438's factory profile exists) |
+| #336, #338 | #336 folded into #110 (12-11); #338 got two fold-ins, no work |
+
+| Rule | State |
+|---|---|
+| 6, 7, 8, 10, 17, 21 | **applied.** 6: 60 of 60 bodies carry Gates and `reviewed at`; task PRs merged by the kit's `merge_bar.py` from #427 on. 7: three run reports committed. 8: the #513 spike and the palette gallery were approved before their builds |
+| 13 | **applied**: 81 comments on #76 quote the maintainer; all 4 quotes the controller named for this retro are on GitHub. **0 unlogged.** But two verbatim quotes published a local home path (#76 12-09 12:29Z, 12-11 11:23Z; edited to `~/` on 12-11, the edit history keeps the old text), and the 12-09 quotes carry stated times up to 40 min after the comment's own time |
+| 4, 16 | **broken**: 19 status questions from the maintainer; three builders silent about 7 h on 12-10 and one stalled 3 times on 12-11 (#508) |
+| 9 | **broken, fourth retro**: retro notes in 15 of 60 PR bodies, none after #449 (12-08) |
+| 19 | **broken** twice: the run started at 65cc62e, the fixer pushed 2adfdd9 during it, and the output reads "- tree changed during gates" (`~/.specter-run/v230-t8/gates-65cc62e.out`); again at 13:00Z, just after the window, for #552 (see pain 5). A repeat of retro 4 pain 1 |
+| 20 | no merged-branch incident; a piped bar run hid rc=1 and the chained cleanup closed #425 and #418 (#330 12-07 13:35Z); v170's bar now cleans up only after re-reading MERGED |
+| 22 (new 12-08) | **partly**: handovers are posted as comments (#546 11:37Z), but #547's screenshots stayed under `~/.specter-run` and 2 of 60 bodies embed an image; #440's report was lost when the laptop slept |
+| 18 | **partly**: the factory profile (#438) ran every gate on 12-11 and was stopped at 12:43Z; #327's lifecycle is not code |
+| 5, 12 | **not done** (5: #340; 12: no known-facts block found). 1, 2, 3, 11, 14, 15 not checkable from the records |
+
+| Numbers | Value | Source |
+|---|---|---|
+| PRs merged | 60: 46 into 7 story branches, 5 story PRs to main (#402, #416, #437, #545, #537), 9 other PRs to main; median open-to-merge 36.9 min (retro 4: 17.7) | `gh pr list --state merged --search "merged:>=2026-12-04T17:42:43Z" --limit 300` |
+| Story wall time | v160 2 d 15 h 37 min (over a weekend; its task PRs merged in 1 h 49 min on 12-07); v170 9 h 52 min; v180 25 h 12 min; v200 2 d 4 h 26 min; v230 21 h 30 min. Open: v210 since 12-09 07:50Z, v220 since 12-10 07:14Z; four stories open at once on 12-10 and 12-11 | first story-branch PR opened to story PR merged |
+| Review blockers (at least) | v170 7 (+ #423's three rounds, uncounted), v180 4, v200 3, v230 3 (+ #548, found by a screenshot), v210 11 so far (#456 8 over three blocked rounds, #485 3), v220 3, main 1 (#482). Trust or home-path blockers: 8 (#456 3, #485 3, #501 1, #459 1) | `VERDICT: BLOCKERS` PR comments; "earlier finding" notes in bodies (bodies keep only the last review) |
+| Factory runs | R3 run 3: 9 runs, 31 dispatches, 7.36 USD, 7 of 7 delivered, 1 escalation; v180 live: 6 runs, 1.03 USD; v200 live: 0.69 USD, first try. 9.08 USD in all; the session's own cost is not recorded | the three reports in `docs/evals/` dated 12-09 and 12-11 |
+| PR body hygiene | "In one line" 60/60; Evidence heading 37/60; an embedded image 2/60; retro notes 15/60; placeholders 0 | regex over the PR bodies |
+| Tracking | `track.py --audit` rc=0, 0 mismatches among 328 issues (retro 4: rc=1, 10) | `python3 kit/scripts/track.py --repo natsaros7/specter --audit` |
+| Maintainer touches | 19 status questions, 7 messages to stop at a checkpoint (12-09), 6 replanning messages (12-07 19:49Z; 12-09 13:44Z, 13:52Z; 12-11 10:38Z, 10:40Z, 10:41Z) | #76 comments |
+
+### Draft (the facilitator's notes, committed before the board)
+- **Went well:**
+  - **The process gates went first, as planned.** The merge bar, the PR-body check and the landing audit moved into the
+    kit (v170), and the bar refused its own bugs at landing (#427's `--specs` default). `track.py` went to a few GraphQL
+    calls with file-and-board in one step (#441), and the tracker audit is clean: 0 mismatches among 328 issues, after
+    four retros of drift.
+  - **The factory delivered.** R3 run 3: 7 of 7 tasks, 7.36 USD of a 20 USD cap, 0 writes outside the plan. Two factory
+    defects were fixed test first before the reruns (#460, #482). Both live proofs passed on the first try (v180 1.03 USD,
+    v200 0.69 USD). 0.13.0 shipped on 12-09.
+  - **The Inspector seat caught trust bugs before merge.** The v180 spec review caught a containment trip before any build
+    (#437); the v210 spec review found 3 trust gaps (#456); #485 (an unscreened halt reason) and #501 (a stranger's issue
+    text in the audit) were stopped at review. #444's reviewer reproduced its blocker with an exact input, and the fix
+    took under 30 minutes.
+  - **Quotes are logged** (rule 13): 0 of the 4 named quotes missing, against 3 of 8 at retro 4.
+  - **Steering moved to the controller** (#343, 12-09 13:52Z) with a phase plan, milestones and exit tests, and the 12-11
+    replan cut 0.14.0 to the exit-test path with one story in flight at a time.
+  - **Fast fixes in the sprint:** #548 was filed at 12:04Z and closed at 12:18Z; the factory Colima profile (#438) ran every
+    gate on 12-11, which ends retro 4 pain 7.
+- **Pain, cause, action** (ranked by cost):
+  1. **Workers went silent for hours.** Three builders idled about 7 h each on 12-10, and the v200 live-proof builder stalled
+     3 times on 12-11 (#508); v200 took 2 d 4 h. Cause: a background job's end does not reliably wake an idle agent, and
+     nothing reads a worker's last activity. Repeats retro 2 (rule 16). Action: a tool, `track.py --stale 45m` in the
+     landing audit (proposed issue A).
+  2. **Status reached the maintainer only when he asked.** 19 status questions in four working days ("where are we? have
+     you completed it?", "so so is the visual revamp in yet?"); stopping at a checkpoint took 7 messages on 12-09; README,
+     deck, roadmap and screenshots lagged v200 and v230 (#76 12-11 12:38Z). Cause: status is written by hand, on request,
+     and docs refresh only at release. Repeats the retro 1 and retro 4 boards. Action: tools, a status digest at every
+     landing (issue B) and a `Docs:` line checked on story PRs to main (issue G).
+  3. **Retro debt: 7 days, 5 stories and 60 PRs without a retro.** Retro notes sat in 15 of 60 PR bodies and in none after
+     12-08; #508's actions sit in `later` with no box ticked. Cause: the retro is a rule with no gate, and the replan
+     parked the gate (#330, 1.0). Repeats retro 4 pain 11 and rule 9 (fourth retro). Action: a check, the minimal retro
+     gate in `merge_bar.py`, moved into 0.14.0 (comment on #330).
+  4. **Specs reached review with planned-as-current claims and gaps.** v180 B2 (a resume behaviour the code lacks), #482
+     (a REQ promising a re-ask the code skips), and the v210 spec's three blocked rounds with 8 blockers, one introduced by
+     round 1's fix (#456). Cause: nothing checks a "today" claim against the code before review. Repeats retro 4's top
+     board theme. Action: a check, `spec_lint.py` requires a resolving cite on "today" lines (comment on #337).
+  5. **Gate runs spent on heads that could not count.** The run started at 65cc62e overlapped the fixer's push of 2adfdd9 ("tree
+     changed during gates", `~/.specter-run/v230-t8/gates-65cc62e.out`). At 13:00Z, just after the window, it happened
+     a third time counting retro 4's #384 and #385: the controller gated #552 at a06c628 inside the README builder's worktree
+     while the builder fixed review blockers there (`~/.specter-run/readme/gates-a06c628.out`: "tree changed during gates",
+     "- commit: cb67838"). The controller now gates in `git worktree add --detach <tmp> <sha>` by hand. #527's run went to a head that conflicted after its sibling merged (#508); shared fakes
+     cost #441 three runs. Cause: gates run in a worktree an agent may still be writing to (the controller's choice, not the agent's), and
+     nothing checks mergeability first. Repeats retro 4
+     pain 1 (rule 19). Action: a tool, gates per head in a detached copy plus a `git merge-tree` pre-check (issue C).
+  6. **Gate suites on the scanned host.** Four host selftests at once gave false rc=124 and orphans (#330 12-07); a builder
+     ran pkill on every `selftest.sh` (12-08); a container-only G3 failure passed host runs (#427); a story review's host
+     G6 run of o17 had not finished after 20 min and was stopped (`~/.specter-run/v200-close/review-9d2b915.md`, section B),
+     and o19 l times out on the host (#508, #334), while Docker passed. Cause: `--docker`
+     is the documented norm but not the default, and reviewers re-run suites. Action: a tool, `gates.sh` runs in the
+     factory container by default and reviewers cite the controller's run (issue D).
+  7. **Four stories open at once** on 12-10 and 12-11 (v200, v210, v220, v230), with v230 re-opened for a late look task
+     (#537 11:28Z). The maintainer: "if dedicated focused work is better to completely finish up a story its better than
+     haveing to juggle 3-4 open ended fronts". Cause: stories started when their specs were ready, with no WIP limit. First
+     time. Action: a working rule (WIP one story to its story PR; parallel builders only inside it).
+  8. **Tests that could not fail.** Two in #547 (mutation-proven), a vacuous red assertion in #427, a provenance case
+     green at the base by luck in #439, and a fake that answered any number so a CLEAN review missed a regression in #441.
+     Cause: nothing runs a new test at its red commit. Repeats retro 3 (#334). Action: a check, the bar replays the red
+     commit's tests and requires a failing rc (comment on #135).
+  9. **Renders were claims, a third time.** The spec page was 1078 px wide at 390 px; a story screenshot found it (#548),
+     though `tests/spec_view_proof.py` shoots at 390. `docs_diagrams.py check` passed overflowing SVG text (#449). Two
+     default skins were in use until the maintainer asked "why do we keep having diffretne notattions for every concept?".
+     Cause: the proofs render but assert no layout, and no token check exists yet. Repeats retro 1 and retro 4 pain 3.
+     Action: a check, every page proof asserts no horizontal overflow at 390 and 1280, light and dark, inside #539 with its
+     planned G4 palette check (comment on #539).
+  10. **PR bodies tripped the bar on wording.** The bar refused #549 ("In one line missing", and no Evidence section or image)
+      because the builder wrote `**One line:**`; the controller patched the body and the bar merged it (#549 edit history,
+      12:17:35Z to 12:17:52Z). The check flagged "Blocker 1/2/3" at lines 47 to 49 of #547's body, in a delta review's
+      Notes that described fixes (`~/.specter-run/v230-t8/review-2adfdd9.md`, now reworded). 2 of 60 bodies embed an image. Cause: briefs keep their own copy of the template, and the
+      blocker rule reads the whole Review scope. Action: a tool, `pr_body.py skeleton` as the one source, and a decided
+      Notes rule (issue E).
+  11. **Home paths and untrusted text in public text.** Review blockers in #459 and #485, two verbatim quotes on #76, and
+      raw stranger text in #501 and #485. Cause: the home-path rule (#306, not built) covers tracked files only, and rule
+      13's "verbatim" says nothing about paths. Action: a check, the path rule on every posted body (comment on #306), and
+      a rule 13 line: a quoted path is shortened to `~/...`.
+  12. **Merged tasks left unticked.** No merged task line in v210, v220 or v230 was ticked; the v230 page read "0 of 7" with
+      5 merged (#508). Cause: the session's briefs never asked, and the bar does not check. First time, but deterministic.
+      Action: a check, the bar refuses a task PR whose own `tasks.md` line is unticked (issue F).
+
+The controller's notes in pains 5, 6 and 10 are verified against local run files under `~/.specter-run/` and #549's
+edit history (sources in the inputs, section 5). Proposed issues and comments, not yet filed:
+[`sprint-5/proposed-issues.md`](sprint-5/proposed-issues.md).
+
+### Board pass
+(after the board)
+
+### Working rules changed
+(after the board)
+
+### Carried into sprint 6
+(after the board)
