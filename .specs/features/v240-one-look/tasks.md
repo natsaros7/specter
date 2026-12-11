@@ -52,7 +52,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   Python 3.8 and current; `python3 kit/scripts/specter_style.py check` exits 0; shots proof of this feature's spec page
   (`python3 kit/scripts/spec_view.py --specs .specs v240-one-look --out .shots/spec.html`); then
   `sh tests/gates.sh --docker` exits 0
-- [ ] 3 **The constellation renderer.** board_sky.py draws a run as stars and paths, pure, with its test · after: 2 — [REQ-V240-04]
+- [x] 3 **The constellation renderer.** board_sky.py draws a run as stars and paths, pure, with its test · after: 2 — [REQ-V240-04]
   Touches: new `orchestrator/board_sky.py`, new `orchestrator/tests/board_sky_test.py`.
   Goal: any run from `board_model` becomes the gallery's constellation, wide and vertical, escaped and deterministic
   Read: the design system (Resume here); design.md The board (`board_sky.py`); `run_svg()` and `run_vsvg()` in the local
