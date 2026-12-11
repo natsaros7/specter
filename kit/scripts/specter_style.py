@@ -215,14 +215,14 @@ def _style():
 
 
 # The sample's stars: (state, x, y, hand label, mono sublabel, label x, label y, anchor); the sublabel sits 18 px below
-SAMPLE = [("done", 130, 175, "Plan", "Architect · 40s", 130, 213, "middle"),
+SAMPLE = [("done", 130, 175, "Plan", "Planner · 40s", 130, 213, "middle"),
           ("done", 290, 150, "Build", "Builder · 3m 10s", 290, 112, "middle"),
           ("bad", 450, 172, "Gates", "2 of 5 red", 450, 134, "middle"),
           ("done", 290, 300, "Fix", "Builder · 2m 02s", 290, 338, "middle"),
           ("done", 450, 285, "Gates", "5 of 5 green", 450, 323, "middle"),
           ("now", 620, 240, "Review", "now · Inspector", 646, 246, "start"),
           ("dest", 840, 150, "PR", "the destination", 840, 196, "middle"),
-          ("todo", 730, 330, "Architect fix", "only if review blocks", 750, 336, "start")]
+          ("todo", 730, 330, "Planner fix", "only if review blocks", 750, 336, "start")]
 LABEL = {"bad": "bad", "now": "now", "todo": "muted"}
 
 

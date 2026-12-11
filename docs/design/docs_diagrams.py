@@ -4,12 +4,15 @@
     python3 docs/design/docs_diagrams.py        # rewrites docs/img/ (factory-line, org-chart, ladder, learning-loop),
                                                 # docs/overview/ (factory-cast, factory-flow, roadmap) and docs/assets/ (go-flow,
                                                 # daily-loop, lint-demo, specter-logo, social-preview), all .svg
-    python3 docs/design/docs_diagrams.py check  # exit 1 when a file is stale
+    python3 docs/design/docs_diagrams.py check  # exit 1, printing `stale: <path>` for each file that differs
 
+Templates in docs/design/src/ ({{token}} names) fill the trust-layer, workflow, logo and operating-model files; three pages
+(factory.css, the deck, kit/docs/org-chart.html) get only the block between their specter-tokens markers rewritten.
 Twelve pictures are drawn here from data, including the cast, flow and roadmap in docs/overview/.
 """
 import html
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -484,10 +487,10 @@ def factory_flow():
 
 MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger.md
     ("Releases", "0.6.0 to 0.13.0", "done"), ("Review scaling", "on main", "done"),
-    ("Orchestrator", "slice 1", "done"), ("R1 passed", "2026-11-30", "done"), ("R2 passed", "2026-12-02", "done"),
+    ("Orchestrator", "slice 1", "done"), ("R1, R2 passed", "11-30, 12-02", "done"),
     ("R3 runs 1 to 3", "12-03 to 12-09", "done"), ("Operating model", "v150, 12-04", "done"),
-    ("Manager seats", "v180, 2026-12-09", "now"), ("Story branches", "#368, v200", "todo"),
-    ("Organizer", "#331, v210", "todo")]
+    ("Manager seats", "v180, 0.13.0", "done"), ("0.14.0", "card to story PR", "now"),
+    ("0.15.0", "scale and see", "todo"), ("1.0", "any repo", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
           ("4", "Agent pipeline", ["built 0.9 to 0.13;", "human check by tier,", "the none setting is off"], "now"),
@@ -497,7 +500,7 @@ STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many
 def roadmap():
     W, H = 1260, 560
     version = (ROOT / "VERSION").read_text().strip()
-    b = head("Specter on the ladder, 2026-12-09", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
+    b = head("Specter on the ladder, 2026-12-11", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; blue marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
         x, y = 32 + 244 * i, 120
@@ -513,20 +516,21 @@ def roadmap():
         if i:
             b += link(xs[i - 1] + 20, y, xs[i] - 20, y, 60 + i, T["faint"] if st == "todo" else None)
         b += S.star(st, xs[i], y, 40 + i)
-        b += tx(xs[i], y + 44, esc(name), "hand", 17, "ink" if st != "todo" else "faint", "middle")
+        b += tx(xs[i], y + 44, esc(name), "hand", 15, "ink" if st != "todo" else "faint", "middle")
         for j, l in enumerate(wrap(tag, 16)):
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.14.0: #368 (task PRs into the story branch) and the Organizer (#331), then #330 and #333. 0.15.0: #370, #371."),
-                 (514, "R3 run 3 delivered 7 of 7 tasks with the manager seats. Stage 5 live is a later, separate step.")):
+    for y, t in ((494, "0.14.0, now: v200, v210, v220, v230 and v240 (one look). The path: the organizer (#331) and its live proof, then the release (#540)."),
+                 (514, "0.15.0: scale and see, #491 first. 1.0: any repo. Stage 5 live is a later, separate step.")):
         b += tx(110, y, t, "sans", 13, "muted")
-    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-09",
+    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-11",
                "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.13.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
-               "and the manager seats (v180) on 2026-12-09. Next, in 0.14.0, are #368 (task PRs into the story branch) "
-               "and the Organizer #331, then #330 and #333; 0.15.0 follows with #370 and #371.", W, H, b)
+               "and the manager seats (v180), released in 0.13.0 on 2026-12-09. Now, in 0.14.0 (card to story PR): v200, v210, "
+               "v220, v230 and v240, on the path of the organizer (#331) and its live proof, then the release #540. "
+               "0.15.0 is scale and see; 1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
@@ -634,13 +638,25 @@ def lint_demo():
                "exist, and exits 1.", 960, 344, out, dust=False)
 
 
+def fill(name):
+    """docs/design/src/<name> with every {{token}} swapped: a dark token, light:<token>, rgb:<token> (r,g,b), font_face.
+    An unknown name raises KeyError, so a template cannot drift from tokens.json unseen."""
+    def sub(m):
+        k = m.group(1)
+        if k == "font_face":
+            return S.font_face()
+        if k.startswith("light:"):
+            return S.TOKENS["light"][k[6:]]
+        if k.startswith("rgb:"):
+            h = T[k[4:]]
+            return ",".join(str(int(h[i:i + 2], 16)) for i in (1, 3, 5))
+        return T[k]
+    return re.sub(r"\{\{([\w:-]+)\}\}", sub, (ROOT / "docs/design/src" / name).read_text())
+
+
 def logo():
-    """The brand ghost: same shape, colours from the tokens (the tick takes the light-theme green so it reads on the pale page)."""
-    src = (ROOT / "docs/assets/specter-logo.svg").read_text()
-    L = S.TOKENS["light"]
-    for old, new in (("#1F2A5A", T["sky"]), ("#EDEBFF", T["ghost"]), ("#C9C3FF", T["glow"]), ("#3FD69A", L["done"])):
-        src = src.replace(old, new)
-    return src
+    """The brand ghost; the tick takes the light-theme green so it reads on the pale page."""
+    return fill("specter-logo.svg")
 
 
 def social():
@@ -653,21 +669,43 @@ def social():
                + tx(594, 470, "clone · paste one line · go", "mono", 26, "done"))
 
 
+BLOCK = ("/* specter-tokens:start */", "/* specter-tokens:end */")
+
+
+def blocked(rel):
+    """The page with what lies between its two markers regenerated from the tokens; the rest of the page is untouched."""
+    def page():
+        text = (ROOT / rel).read_text()
+        a, b = text.index(BLOCK[0]) + len(BLOCK[0]), text.index(BLOCK[1])
+        return f"{text[:a]}\n/* generated from kit/scripts/tokens.json: python3 docs/design/docs_diagrams.py */\n" \
+               f"{S.font_face()}\n{S.css()}\n{text[b:]}"
+    return page
+
+
+def templated(name):
+    return lambda: fill(name)
+
+
 FILES = {"docs/img/factory-line.svg": factory_line, "docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
          "docs/img/learning-loop.svg": learning_loop,
          "docs/overview/factory-cast.svg": factory_cast, "docs/overview/factory-flow.svg": factory_flow,
          "docs/overview/roadmap.svg": roadmap,
-         "docs/overview/deck/public/diagrams/roadmap.svg": roadmap,
-         "docs/overview/deck/public/diagrams/org-chart.svg": org_chart,
+         "docs/overview/trust-layer.svg": templated("trust-layer.svg"), "docs/overview/workflow.svg": templated("workflow.svg"),
          "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
-         "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social}
+         "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social,
+         "docs/design/factory-operating-model.html": templated("factory-operating-model.html"),
+         "docs/overview/factory.css": blocked("docs/overview/factory.css"),
+         "docs/overview/deck/specter-overview.html": blocked("docs/overview/deck/specter-overview.html"),
+         "kit/docs/org-chart.html": blocked("kit/docs/org-chart.html")}
 
 if __name__ == "__main__":
     stale = 0
     for rel, fn in FILES.items():
         out, p = fn(), ROOT / rel
         if sys.argv[1:] == ["check"]:
-            stale += p.read_text() != out
+            if p.read_text() != out:
+                print(f"stale: {rel}")
+                stale = 1
         else:
             p.write_text(out)
-    sys.exit(1 if stale else 0)
+    sys.exit(stale)

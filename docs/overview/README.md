@@ -60,7 +60,7 @@ Sandbox changes you should know about, since the screenshots depend on them:
 
 ## Deck
 
-[`deck/slides.md`](deck/slides.md) is a Slidev source (15 slides, with the operating-model slide). [`deck/specter-overview.html`](deck/specter-overview.html) is the hand-built deck. The exported [`deck/specter-overview.pdf`](deck/specter-overview.pdf) was re-exported on 2026-12-04 in a `node:22` container (needs network; `npx playwright-chromium install --with-deps chromium` first). The HTML is edited by hand and is not generated from `slides.md`, so change both.
+[`deck/specter-overview.html`](deck/specter-overview.html) is the hand-built deck. The exported [`deck/specter-overview.pdf`](deck/specter-overview.pdf) was re-exported on 2026-12-04 in a `node:22` container (needs network; `npx playwright-chromium install --with-deps chromium` first). The HTML is edited by hand.
 
 ```bash
 cd docs/overview/deck && npm install
