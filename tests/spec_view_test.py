@@ -324,9 +324,18 @@ def should_name_a_feature_that_raises_write_the_rest_and_exit_1():
 def should_show_header_title_lead_status_and_progress():
     h = page()
     assert "<h1>Feat title</h1>" in h and "As a maintainer I want X. Second line." in h and "More." not in h.split("<h2>")[0]
-    assert "In progress" in h and "1 of 2 tasks done" in h and h.count('<svg width="22"') == 2
+    assert "In progress" in h and "1 of 2 tasks done" in h
+    stars = re.search(r'<span class="stars">(.*?)</span>', h, re.S).group(1).split("</svg>")[:-1]
+    assert [("fill=\"var(--done)\"" in s) for s in stars] == [True, False], stars  # one done star, one todo: matches "1 of 2"
     bare = view().render(mk("old", "# Old — Requirements\n\nStatus: Done\n\n- [REQ-T-01] old text\n"), "old")
     assert "0 of 0 tasks done" in bare and 'class="lead"' not in bare
+
+
+@case
+def should_draw_as_many_stars_as_the_progress_line_counts_even_when_the_graph_skips_tasks():
+    h = page(tasks="- [x] 1 **Done.** one [REQ-T-01]\n- [x] unnumbered done\n- [ ] unnumbered open\n")
+    stars = re.search(r'<span class="stars">(.*?)</span>', h, re.S).group(1).split("</svg>")[:-1]
+    assert "2 of 3 tasks done" in h and [("fill=\"var(--done)\"" in s) for s in stars] == [True, True, False], stars
 
 
 @case
@@ -859,7 +868,7 @@ def should_show_each_task_state_as_a_star_and_a_word_and_draw_edges_in_the_pen()
         g = re.search(r'<g class="nd %s".*?</text></g>' % state, h, re.S).group(0)
         assert "<circle" in g and ("· %s" % word) in g and "var(--" in g, (state, g)
     edge = re.search(r'<g class="ed[^"]*">(.*?)</g>', h, re.S).group(1)
-    assert edge.count("<path") >= 2 and 'stroke="var(--pen)"' in edge and 'opacity="0.75"' in edge, edge  # the two-pass pen
+    assert edge.count("<path") == 4 and 'stroke="var(--pen)"' in edge and 'opacity="0.75"' in edge and 'opacity="0.35"' in edge, edge  # the two-pass pen
 
 
 @case

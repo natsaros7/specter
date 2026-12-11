@@ -353,7 +353,7 @@ def render(specs, name):
     csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src " + hashes
     stars = '<span class="stars">%s</span>' % "".join(
         '<svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">%s</svg>'
-        % specter_style.glyph("done" if n["state"] == "done" else "todo", seed=n["n"]) for n in model["nodes"])
+        % specter_style.glyph("done" if i < done else "todo", seed=i + 1) for i in range(total))  # same count as the text line
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head><body><main>'
