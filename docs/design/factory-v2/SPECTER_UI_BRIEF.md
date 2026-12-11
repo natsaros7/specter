@@ -303,7 +303,7 @@ Two working surfaces exist, both local static HTML pages that rebuild themselves
 | Quest map `~/.specter-run/quest-map.html` | **exists**, outside the repo, untested | Python string template, inline CSS and one inline script, no CSP, meta refresh, an embedded woff2 font | `~/.specter-run/questmap.py#TEMPLATE` |
 | Spec report `report.html` | **exists** (per project) | Python, self-contained page | `kit/scripts/spec_report.py` |
 | Overview explainer | **exists** | static HTML + `factory.css`, SVG diagrams | `docs/overview/factory.html` |
-| Deck | **exists** | Slidev (`@slidev/cli`, theme `apple-basic`), PDF export | `docs/overview/deck/package.json` |
+| Deck | **exists** | hand-built HTML, PDF exported with Playwright | `docs/overview/deck/specter-overview.html` |
 | React / Next / component library | **does not exist** | | |
 
 ### 7.1 Factory board

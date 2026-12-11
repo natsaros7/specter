@@ -893,8 +893,8 @@ def should_give_the_kit_style_module_a_css_variable_star_and_a_chip_glyph():
         assert not re.search(r"#[0-9a-fA-F]{6}", S.star(state, 10, 10, 1, css=True)), state
         assert "var(--" in S.star(state, 10, 10, 1, css=True) or state == "todo"
     assert re.search(r"#[0-9a-fA-F]{6}", S.star("done", 10, 10, 1)), "the default keeps the stand-alone dark hexes"
-    c = S.chip("done", "merged")
-    assert c.startswith('<span class="chip c-done"><svg') and c.endswith("merged</span>") and "var(--done)" in c
+    c = S.chip("done", "merged")  # v240: the word is the table's, a detail follows it
+    assert c.startswith('<span class="chip c-done"><svg') and c.endswith("done · merged</span>") and "var(--done)" in c
     assert "&lt;" in S.chip("done", "<b>")
 
 

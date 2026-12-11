@@ -16,7 +16,6 @@
       "kit/scripts/install.py": 675,
       "kit/scripts/spec_lint.py": 982,
       "kit/scripts/tiers.py": 795,
-      "orchestrator/board_view.py": 423,
       "orchestrator/specter_run.py": 448,
       "tests/live/github/sandbox.sh": 180
     },
@@ -31,8 +30,7 @@
       "kit/scripts/tiers.py": 13,
       "orchestrator/assemble.py": 2,
       "orchestrator/board_model.py": 2,
-      "orchestrator/board_queue.py": 4,
-      "orchestrator/board_view.py": 10,
+      "orchestrator/board_view.py": 2,
       "orchestrator/dispatch.py": 1,
       "orchestrator/escalation.py": 1,
       "orchestrator/fakes/propose.sh": 1,

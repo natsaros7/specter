@@ -1,0 +1,7 @@
+$ sh tests/gates.sh --only G1
+G1: 95 shell files parse
+ADVISORY tests/sections/quality.sh:50: B=… run keeps the variable set after the function in some shells; use ( export B=…; run )
+ADVISORY tests/sections/quality.sh:53: B=… run keeps the variable set after the function in some shells; use ( export B=…; run )
+hygiene: 156 file(s), 0 FAIL, 2 ADVISORY
+G1 rc=0
+[exit 0]

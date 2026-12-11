@@ -41,6 +41,7 @@ h3{margin:0 0 .3rem;font:600 1rem/1.3 var(--sans)}.lead{font-size:1.1rem;margin:
 .mu{color:var(--muted);font-size:.85rem}
 .chip{display:inline-flex;align-items:center;gap:6px;font:12.5px/1 var(--mono);color:var(--muted);white-space:nowrap}.chip svg{flex:none;overflow:visible}
 .c-bad{color:var(--bad)}.c-now{color:var(--now)}.c-review{color:var(--review)}.c-done{color:var(--done)}
+.c-ready{color:var(--ink)}.c-waiting{color:var(--faint)}
 img.pic{display:block;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--sky-2)}
 .q{margin:1.2rem 0;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--sky-2)}
 .q.sup{opacity:.6;background:var(--fill-neutral)}.qid{font-family:var(--mono);color:var(--review)}.flag{min-height:1.3rem;margin-bottom:.5rem}
@@ -294,7 +295,7 @@ def decisions_section(design):
 def tasks_section(m):
     if not m["nodes"] and not m["notes"]:
         return ""
-    legend = "".join(specter_style.chip(st, st) for st in STATE_SHORT)
+    legend = "".join(specter_style.chip(st) for st in STATE_SHORT)
     legend += '<span><svg class="lg" viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4"/></svg>implied order</span>'
     paths = ""
     for e in m["edges"]:

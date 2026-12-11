@@ -5,6 +5,21 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, one specter look (v240, #539)
+- The spec report, the roadmap, trust-layer and workflow pictures, the logo, the operating-model and org-chart pages, the
+  board's constellation renderer (`board_sky.py`) and the overview deck and screenshots wear palette C, light and dark.
+  `docs/design/docs_diagrams.py` draws the static pictures and pages from `kit/scripts/tokens.json`; `check` names each stale one.
+- `specter_style.py` holds one state table: `chip(key, detail)` raises on a word outside it, and `specter_style.py audit FILE...`
+  lists off-token colours and chip words. The spec report's Status cell is a chip (Proposed and Dropped no longer show the to-do grey).
+- `tests/shots.sh` shoots each page light and dark at 1280 and 390 px and exits 1 on horizontal overflow.
+- The factory board is redrawn: a header, a rail of tonight's runs, the live run as a constellation (wide, or tall on a phone),
+  the cast of four roles, and "Waiting on you" cards with each round's gate trail. Its step panel uses the state table's words.
+- G4 runs `tests/look_check.py`: colours and chip words on every surface, and layout at 390 and 1280 px where a browser is.
+- The style gallery ships in `docs/design/gallery/` (palette C only), with `build.py check` against the tokens.
+- The overview is one deck: the hand-built HTML (it now fits a phone) and its PDF, exported from it with Playwright. The Slidev
+  deck is deleted. The terminal screenshots and the spec report picture are redrawn in the new look from the acme-shop example;
+  `docs/overview/README.md` lists the commands.
+
 ### Added, visual spec review (v230)
 - `spec_view.py FEATURE` writes one local page per feature from its spec files, no AI: what changes (an optional
   `what-changes.svg` or `.png`), each open decision as option cards to pick, dismiss and discuss (picks are remembered in

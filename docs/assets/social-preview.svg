@@ -189,25 +189,25 @@
 <circle cx="613" cy="514" r="0.8" fill="#f4eae3" opacity="0.22"/>
 <circle cx="1221" cy="292" r="0.6" fill="#f4eae3" opacity="0.31"/>
 <circle cx="277" cy="414" r="0.6" fill="#f4eae3" opacity="0.31"/>
-<g transform="translate(110,110) scale(1.6)"><ellipse class="shadow" cx="128" cy="238" rx="62" ry="7" fill="#0e1430"/>
+<g transform="translate(110,110) scale(1.6)"><ellipse class="shadow" cx="128" cy="238" rx="62" ry="7" fill="#1d1519"/>
   <g class="float">
     <!-- page body with ghost hem -->
     <path d="M62 82 Q62 46 98 46 H166 L204 84 V198
              Q204 216 190 216 Q178 216 172 204 Q166 192 156 192 Q146 192 140 204 Q134 216 122 216
              Q110 216 104 204 Q98 192 88 192 Q78 192 72 204 Q68 212 62 212 Z"
-          fill="#e6f2ff" stroke="#0e1430" stroke-width="8" stroke-linejoin="round"/>
+          fill="#fff3e8" stroke="#1d1519" stroke-width="8" stroke-linejoin="round"/>
     <!-- dog-ear -->
-    <path d="M166 46 V72 Q166 84 178 84 H204 Z" fill="#bcd6ff" stroke="#0e1430" stroke-width="8" stroke-linejoin="round"/>
+    <path d="M166 46 V72 Q166 84 178 84 H204 Z" fill="#f6d2b2" stroke="#1d1519" stroke-width="8" stroke-linejoin="round"/>
     <!-- eyes -->
-    <ellipse class="eye" cx="106" cy="106" rx="9" ry="12" fill="#0e1430"/>
-    <ellipse class="eye" cx="152" cy="106" rx="9" ry="12" fill="#0e1430"/>
-    <circle cx="109" cy="101" r="3" fill="#e6f2ff"/>
-    <circle cx="155" cy="101" r="3" fill="#e6f2ff"/>
-    <path d="M118 124 Q129 132 140 124" fill="none" stroke="#0e1430" stroke-width="6" stroke-linecap="round"/>
+    <ellipse class="eye" cx="106" cy="106" rx="9" ry="12" fill="#1d1519"/>
+    <ellipse class="eye" cx="152" cy="106" rx="9" ry="12" fill="#1d1519"/>
+    <circle cx="109" cy="101" r="3" fill="#fff3e8"/>
+    <circle cx="155" cy="101" r="3" fill="#fff3e8"/>
+    <path d="M118 124 Q129 132 140 124" fill="none" stroke="#1d1519" stroke-width="6" stroke-linecap="round"/>
     <!-- spec lines, last one checked -->
-    <path d="M90 142 H170" stroke="#0e1430" stroke-width="8" stroke-linecap="round" opacity=".55"/>
-    <path d="M90 162 H146" stroke="#0e1430" stroke-width="8" stroke-linecap="round" opacity=".55"/>
-    <path class="tick" d="M150 166 L161 177 L182 152" fill="none" stroke="#157a55" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M90 142 H170" stroke="#1d1519" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+    <path d="M90 162 H146" stroke="#1d1519" stroke-width="8" stroke-linecap="round" opacity=".55"/>
+    <path class="tick" d="M150 166 L161 177 L182 152" fill="none" stroke="#0c715c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
   </g>
 </g><text x="590" y="285" text-anchor="start" class="serif" font-size="118" fill="#f4eae3">specter</text><text x="594" y="360" text-anchor="start" class="hand" font-size="44" fill="#f4eae3">Specs that don't go stale.</text><text x="594" y="420" text-anchor="start" class="sans" font-size="30" fill="#d4c3ba">A spec-first workflow for any AI coding agent.</text><text x="594" y="470" text-anchor="start" class="mono" font-size="26" fill="#99d4b0">clone · paste one line · go</text>
 </svg>

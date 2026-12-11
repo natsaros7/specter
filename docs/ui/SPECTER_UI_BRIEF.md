@@ -249,7 +249,7 @@ auto-merge test (`tests/live/github/README.md`).
 | Factory board `~/.specter-run/board.html` | **exists**; renderer in the repo, tested by G6 (`o8`) | Python string templates, one self-contained page, no framework or build, inline CSS, two hashed inline scripts under a CSP (`default-src 'none'`), meta refresh, works without JS (`orchestrator/board_view.py#render`) |
 | Quest map `~/.specter-run/quest-map.html` | **exists**; outside the repo, untested | Python string template, inline CSS and one script, no CSP, meta refresh, embedded woff2 font (`~/.specter-run/questmap.py#TEMPLATE`) |
 | Spec report `report.html` | **exists** per project | Python, self-contained (`kit/scripts/spec_report.py`) |
-| Overview explainer, deck | **exists** | static HTML + `factory.css` (`docs/overview/factory.html`); Slidev, theme `apple-basic` (`docs/overview/deck/package.json`) |
+| Overview explainer, deck | **exists** | static HTML + `factory.css` (`docs/overview/factory.html`); hand-built HTML deck (`docs/overview/deck/specter-overview.html`) and its PDF |
 | React / Next / component library | **does not exist** | |
 
 ### 7.1 Factory board

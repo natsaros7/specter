@@ -20,7 +20,7 @@ Measured on `main` at `1308bab`, 2026-12-10:
   Its graph needed a transitive reduction (task 9 lists all eight tasks in `after:`) and routed task 5 to 7 so it read
   as 5 to 4; its legend swatches had no colour.
 - `kit/scripts/spec_report.py` (193 lines, stdlib) already writes one self-contained page over all features with the
-  specter tokens: `CSS` at `kit/scripts/spec_report.py:20`, tick counts in `kit/scripts/spec_report.py#progress`,
+  specter tokens: `CSS` at `kit/scripts/spec_report.py` (line 20 at `b2b3815`), tick counts in `kit/scripts/spec_report.py#progress`,
   the status rule in `kit/scripts/spec_report.py#status`.
 - `kit/scripts/spec_lint.py` is pinned at 977 lines (`.specs/spec-kit.json:17`) over the 500-line budget; a pin
   change is the maintainer's call. It lints 27 features with 0 FAIL today.
