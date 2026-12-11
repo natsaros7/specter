@@ -96,7 +96,8 @@ specter, G4 runs `tests/look_check.py` from task 8.
   (no `c-proposed` chip); then replace the inline CSS with `css()`, `font_face()` and the rules on token names; the
   Status cell through `STATUS_KEY` and `chip()`; the bar in `--done`; still no script and no URL
   Verify: `python3 tests/look_check.py` exits 0 with the status cases (Proposed renders `c-proposed`, never `c-todo`);
-  `sh tests/gates.sh --only G3` exits 0 with those sections unchanged; `python3 kit/scripts/specter_style.py
+  `sh tests/gates.sh --only G3` exits 0 with those sections unchanged but one grep (citations.sh's status check now
+  looks for the `c-in-progress` chip, since the Status cell is a chip); `python3 kit/scripts/specter_style.py
   audit .shots/report.html` exits 0; shots proof (`python3 kit/scripts/spec_report.py --specs .specs --out
   .shots/report.html`); then `sh tests/gates.sh --docker` exits 0
 - [ ] 6 **Static pictures and pages from the tokens.** SVG templates, marked token blocks, the logo loop, the roadmap text · after: 1, 2 — [REQ-V240-06] [REQ-V240-07] [REQ-V240-10]
