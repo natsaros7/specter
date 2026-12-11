@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""organize (v210 tasks 1 to 3): carry the story a maintainer picked. One invocation takes the oldest valid pick, reads its stage
+"""organize (v210 tasks 1 to 4): carry the story a maintainer picked. One invocation takes the oldest valid pick, reads its stage
 from the platform and the repo, prints `story #<n>: stage <s>; next: <step>`, takes the step if it is one built yet, and exits. Its
 only state is the bot's story marker comment on the picked issue and its journal (no daemon). Built steps: the spec station at stage
 `spec` (task 2: the spec PR, then `waiting: spec approval`) and the task loop (task 3: one `specter_run.py task` child at a time at
-the integration tip, until a task PR waits for the merge bar). Task 4 adds the story PR; until then `close` prints its step.
+the integration tip, until a task PR waits for the merge bar). From stage `tasks` on, task 4's draft story PR opens once the
+integration branch is ahead of the default branch; at `close` its scripted sections are filled and the retro input is posted.
 Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
 3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/dogfood/line.py merges it).
 --dry-run writes nothing to the platform or the remote."""
@@ -22,6 +23,7 @@ from halt import Halt
 from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
+from story_pr import FILLED, StoryPR
 from task_loop import BOARD, MAINTAINER, RELEASE, Held, TaskLoop, names, story_task
 
 PICK = "specter:pick"
@@ -29,7 +31,6 @@ LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
 SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
 FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
-FILLED = "<!-- specter:story-filled -->"  # the line task 4 writes into the story PR once it fills the scripted sections
 
 
 class Story:
@@ -38,7 +39,7 @@ class Story:
         self.at, self.issue, self.n, self.ev, self.found, self.m = at, issue, issue["number"], ev, found, fields
 
 
-class Organizer(TaskLoop):
+class Organizer(TaskLoop, StoryPR):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
     def __init__(self, plat, journal, dry, cfg, sandbox=None):
@@ -196,7 +197,7 @@ class Organizer(TaskLoop):
         last = story_task(items)
         if items and all(t for n, t, _ in items if n != last):
             done = s.m.get("story_pr") and FILLED in ((self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body") or {}).get("body") or "")
-            return ("review", "waiting: final review") if done else ("close", "fill the story PR and post the retro input (task 4)")
+            return ("review", "waiting: final review") if done else ("close", "fill the story PR and post the retro input")
         dec = next((n for n, t, item in items if not t and "DECISION" in item), None)
         if dec is not None:
             return "decision", f"waiting: decision task {dec}"
@@ -265,6 +266,8 @@ class Organizer(TaskLoop):
             print(f"story #{s.n}: stage {st}; next: {step}")
             if self.dry:
                 return 0
+            if st in ("tasks", "bar-merge", "decision", "close"):
+                self.story_pr(s, s.m["feature"])
             if st == "stopped":
                 key = f"key={s.n}-stopped"
                 self.plat.post_comment(s.n, "organize", key, "Spec PR closed unmerged: story stopped; pick again to restart (at the spec step).",
@@ -279,6 +282,8 @@ class Organizer(TaskLoop):
                 return 4
             elif st == "tasks":
                 return self.run_tasks(s, s.m["feature"])
+            elif st == "close":
+                self.close(s, s.m["feature"])
             elif st == "spec":
                 self.budget(s, "")
                 st, step = self.spec_step(s)
