@@ -1,5 +1,7 @@
 """The look check's unit cases (v240 REQ-V240-01 and -02): the state table, chip() and audit(). One `ok <name>` or
 `FAIL <name>: <why>` line per case; exit 1 if any fails. Stdlib only; Python 3.8+. Task 8 adds the rendered surfaces."""
+import contextlib
+import io
 import re
 import subprocess
 import sys
@@ -124,6 +126,48 @@ def should_print_look_lines_and_exit_by_the_findings():
         assert r.returncode == 1 and r.stdout.startswith("look: %s: " % bad) and "good.html" not in r.stdout, (r.stdout, r.stderr)
         assert subprocess.run(cli + [str(good)], capture_output=True, text=True).returncode == 0
         assert subprocess.run(cli + [d + "/missing.html"], capture_output=True, text=True).returncode == 2
+
+
+def _report_page():
+    """spec_report.py on a throwaway .specs with one feature per status; returns the page text."""
+    import spec_report as R  # noqa: PLC0415 - after sys.path is set
+    with tempfile.TemporaryDirectory() as d:
+        feats = {"f-done": ("Done", None), "f-prog": ("In progress", None), "f-prop": ("Proposed", None),
+                 "f-block": ("Blocked on something", None), "f-drop": ("Dropped", None), "f-new": (None, None)}
+        for name, (st, _) in feats.items():
+            fd = Path(d, ".specs", "features", name)
+            fd.mkdir(parents=True)
+            fd.joinpath("requirements.md").write_text("# %s\n\n%s\n## Requirements\n" % (name, "Status: %s\n" % st if st else ""))
+        out = Path(d, "report.html")
+        with contextlib.redirect_stdout(io.StringIO()):
+            assert R.main(["--specs", str(Path(d, ".specs")), "--out", str(out)]) == 0
+        return out.read_text()
+
+
+@case
+def should_render_each_report_status_as_its_own_chip():
+    page = _report_page()
+    for key in ("done", "in-progress", "proposed", "blocked", "dropped", "todo"):
+        assert 'class="chip c-%s"' % key in page, key
+    assert page.count('class="chip c-todo"') == 1, "Proposed or Dropped fell back to to do"
+    assert "<td>Done</td>" not in page and 'class="warn">In progress' not in page
+
+
+@case
+def should_map_every_lint_status_to_a_table_key():
+    import spec_lint  # noqa: PLC0415
+    import spec_report as R  # noqa: PLC0415
+    for name in [n for _, n in spec_lint.STATES] + ["Not started"]:
+        assert R.STATUS_KEY[name] in S.STATES, name
+
+
+@case
+def should_wear_the_look_and_stay_script_free_and_url_free():
+    page = _report_page()
+    assert "<script" not in page and "http://" not in page and "https://" not in page
+    assert S.css() in page and "@font-face" in page and "--fill-neutral" in page
+    assert S.audit(page, "report.html") == [], S.audit(page, "report.html")
+    assert ".bar i{display:block;height:100%;background:var(--done)}" in page
 
 
 print("look_check: %d failed" % failed)
