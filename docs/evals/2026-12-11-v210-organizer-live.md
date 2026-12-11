@@ -27,14 +27,14 @@ as written. The other three were a hold release, a dropped story and a config ed
 | line-2 | 0 | 133 s | wrote the spec for #33, opened its spec PR, waited on spec approval |
 | line-3 | 0 | 22 s | after the spec merge, reached `decision`, waited on decision task 1 |
 | line-4 | 0 | 183 s | story #36 (new card): wrote the spec, opened the spec PR, waited on spec approval |
-| line-5 | 1 | 1655 s | ran task 1 and opened PR #39; the driver's `merge_bar` exit 3 on the track audit held it |
+| line-5 | 1 | 1655 s | ran task 1 and opened PR #39; the driver's `merge_bar` merged it, then exited 3 on the track audit, so the driver held the merged PR |
 | line-6 | 0 | 1651 s | ran task 2 and opened PR #41; the driver merged it; stage `close` filled the story PR and posted the retro input; waited on final review |
 
 ## Step-ins
 
 | # | What | Why | By whom, at whose instruction |
 |---|---|---|---|
-| 1 | removed `specter:escalated` from dogfood#33; built the image | hold from run 1: image missing on the factory profile | session; the facts do not record whose instruction (the label removal itself is a hold release) |
+| 1 | removed `specter:escalated` from dogfood#33; built the image | hold from run 1: image missing on the factory profile | session acting in the organizer seat, its own call (the recipe lets the maintainer or the session clear a hold) |
 | 2 | dropped story #33: removed `specter:pick`, deleted `orch/kinds-rung-comment/{integration,spec}` | the card touches the guarded `orchestrator/` path | session; the maintainer chose a new card |
 | 3 | labelled dogfood#36 `specter:pick` | the pick | session on the maintainer's login, at their instruction ("you do it"); REQ-V210-13 assigns this to the maintainer |
 | 4 | merged spec PR dogfood#37 | the spec merge | session on the maintainer's login, at their instruction ("go on my man"); REQ-V210-13 assigns this to the maintainer |
@@ -60,9 +60,9 @@ branch deletes (step 2), and the config edit (step 5).
 | Card | dogfood#33, a KINDS comment in `orchestrator/escalation.py` | [dogfood#36](https://github.com/natsaros7/specter-dogfood/issues/36), feature `v241-dogfood-box-image-step` |
 | Spec PR | dogfood#34, merged by the maintainer | dogfood#37, merged by the session at the maintainer's instruction |
 | Outcome | decision task 1 surfaced that the path is guarded; the maintainer chose a new card; draft story PR dogfood#35 closed when its branch was deleted | task PRs dogfood#39 and #41 merged into `orch/v241-dogfood-box-image-step/integration`, 0 fix rounds each; draft story PR [dogfood#38](https://github.com/natsaros7/specter-dogfood/pull/38) filled |
-| Cost | not counted | 0.55 + 0.47 USD for the two tasks; 1.84 USD total (local journals only) |
-| Lead time | | 0.4 h, pick to story PR |
-| Maintainer touches | | 3 (the pick, 1 spec merge, 1 removal of `specter:escalated`) |
+| Cost | 0.61 USD (the spec dispatch) | 0.81 USD for the spec dispatch plus 0.55 and 0.47 USD for the two tasks: 1.84 USD (local journals only); 2.45 USD for the whole run |
+| Lead time | n/a | 0.4 h, pick to story PR |
+| Maintainer touches | n/a | 3 (the pick, 1 spec merge, 1 removal of `specter:escalated`) |
 
 The retro input comment is on [dogfood#36](https://github.com/natsaros7/specter-dogfood/issues/36#issuecomment-7636101949).
 The builder of task 1 filed the follow-up dogfood#40. Section 4 of dogfood#38 says no release or hold, though #39 was
