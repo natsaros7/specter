@@ -21,6 +21,7 @@ pk30() { printf '{"event":"labeled","label":{"name":"specter:pick"},"created_at"
 esc30() { printf '{"event":"%s","label":{"name":"specter:escalated"},"created_at":"2026-01-0%sT00:00:00Z","actor":%s}' "$1" "$2" "$3"; }
 picked30() { sd30 issue "{\"labels\":[\"specter:pick\"],\"user\":${2:-$MAL},\"body\":\"${3:-}\"}"; sd30 events "$1" "[[$(pk30 "$NIK")]]"; }
 MARK_F='{"issue":100,"body":"m\n\n- feature: f\n\n<!-- specter:bot obj=story key=100 -->\n"}'
+HELD30='{"headRefName":"orch/f/task-1","headRefOid":"x","isDraft":true,"labels":[{"name":"specter:escalated"}]}'
 
 # a: a maintainer's pick is chosen and the marker written on first read; the same state read twice gives the same stage and step
 # (a run that writes the marker now also runs the spec station: o31 checks the marker on the first read)
@@ -47,11 +48,12 @@ clean30; picked30 100; before=$(git --git-dir="$RMTA" for-each-ref); org30 --dry
   && [ "$(git --git-dir="$RMTA" for-each-ref)" = "$before" ] \
   || fail "o30e: a dry run wanted the stage line and no write (rc=$rc): $out"
 # f: a maintainer's issue with a valid Spec: line reaches tasks and freezes the feature; a body edited afterwards changes nothing
-clean30; picked30 100 "$NIK" 'Build it.\r\nSpec: f\r\n'; org30
-[ "$rc" = 0 ] && said30 '^story #100: stage tasks; next: ' && body30 story 100 | grep -qx -- '- feature: f' \
+# (task 1's labelled draft PR holds it, so the task loop starts no child: o32 runs them)
+clean30; picked30 100 "$NIK" 'Build it.\r\nSpec: f\r\n'; sd30 pr "$HELD30"; org30
+[ "$rc" = 1 ] && said30 '^story #100: stage tasks; next: ' && said30 '^waiting: holds$' && body30 story 100 | grep -qx -- '- feature: f' \
   || fail "o30f: a Spec: line wanted stage tasks and the frozen feature (rc=$rc): $out"
 setbody30 'Spec: gone'; org30
-[ "$rc" = 0 ] && said30 '^story #100: stage tasks; ' && body30 story 100 | grep -qx -- '- feature: f' \
+[ "$rc" = 1 ] && said30 '^story #100: stage tasks; ' && body30 story 100 | grep -qx -- '- feature: f' \
   || fail "o30f: a body edited after the freeze must change nothing (rc=$rc): $out"
 # g: a Spec: line naming a missing feature, or a Proposed one, holds the story with the reason
 clean30; picked30 100 "$NIK" 'Spec: nope'; org30
@@ -67,14 +69,14 @@ for a in "$MAL" "$BOTA"; do
 done
 # i: a held story is skipped and the next pick is tried; a removal by the bot keeps it skipped; a maintainer's removal resumes its stage
 held30() { clean30; sd30 issue "{\"labels\":[\"specter:pick\"$1]}"; sd30 events 100 "[[$(pk30 "$NIK"),$(esc30 labeled 3 "$BOTA")$2]]"; sd30 comments "$MARK_F"
-  sd30 issue '{"labels":["specter:pick"]}'; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-05T00:00:00Z)]]"; org30; }
+  sd30 issue '{"labels":["specter:pick"]}'; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-05T00:00:00Z)]]"; org30 --dry-run; }
 held30 ',"specter:escalated"' ''; said30 '^story #101: ' || fail "o30i: a labelled story wanted skipped for #101 (rc=$rc): $out"
 held30 '' ",$(esc30 unlabeled 4 "$BOTA")"; said30 '^story #101: ' || fail "o30i: a removal by the bot wanted it kept skipped (rc=$rc): $out"
 held30 '' ",$(esc30 unlabeled 4 "$MAL")"; said30 '^story #101: ' || fail "o30i: a removal by a non-maintainer wanted it kept skipped (rc=$rc): $out"
 held30 '' ",$(esc30 unlabeled 4 "$NIK")"; said30 '^story #100: stage tasks; ' || fail "o30i: a maintainer's removal wanted #100 at its stage (rc=$rc): $out"
 # j: the spec PR the marker names: open waits for approval; merged by the bot holds (o31f); merged by a maintainer reaches tasks
 spec30() { clean30; picked30 100; sd30 comments '{"issue":100,"body":"m\n\n- feature: f\n- spec_pr: 1\n\n<!-- specter:bot obj=story key=100 -->\n"}'
-  sd30 pr "{\"headRefName\":\"orch/f/spec\",\"headRefOid\":\"x\",\"state\":\"$1\",\"mergedBy\":$2,\"body\":\"s\"}"; org30; }
+  sd30 pr "{\"headRefName\":\"orch/f/spec\",\"headRefOid\":\"x\",\"state\":\"$1\",\"mergedBy\":$2,\"body\":\"s\"}"; org30 --dry-run; }
 spec30 OPEN null; said30 '^story #100: stage spec-review; next: waiting: spec approval' || fail "o30j: an open spec PR wanted spec-review (rc=$rc): $out"
 spec30 MERGED '{"login":"factory[bot]"}'; [ "$rc" = 1 ] && said30 'stage held' || fail "o30j: a bot's merge wanted a hold (rc=$rc): $out"
 spec30 MERGED '{"login":"nik"}'; said30 '^story #100: stage tasks; ' || fail "o30j: a maintainer's merge wanted stage tasks (rc=$rc): $out"
@@ -164,11 +166,14 @@ clean31; pick31; org31 lint,lint; held31 board "d (lint,lint)"; [ "$(disp planne
 # e: no report holds at the operations manager; the marker was written on the first read, before the dispatch
 clean31; pick31; org31 none; held31 "operations manager" e; [ -n "$(body31 story 100)" ] || fail "o31e: wanted the marker written on the first read"
 # f: the spec PR's state: merged by a maintainer reaches tasks; merged by the bot holds, and a maintainer's release of that hold approves it
+# (task 1's labelled draft PR holds it, so the task loop starts no child: o32 runs them)
 mk31() { clean31; pick31; python3 "$F/seed.py" comments '{"issue":100,"body":"m\n\n- feature: f\n- spec_pr: 1\n\n<!-- specter:bot obj=story key=100 -->\n"}'
-  python3 "$F/seed.py" pr "{\"headRefName\":\"orch/f/spec\",\"headRefOid\":\"x\",\"state\":\"$1\",\"mergedBy\":$2,$AT31}"; }
+  python3 "$F/seed.py" pr "{\"headRefName\":\"orch/f/spec\",\"headRefOid\":\"x\",\"state\":\"$1\",\"mergedBy\":$2,$AT31}"
+  python3 "$F/seed.py" pr '{"headRefName":"orch/f/task-1","headRefOid":"x","isDraft":true,"labels":[{"name":"specter:escalated"}]}'; }
 AT31='"mergedAt":"2026-01-02T12:00:00Z","closedAt":"2026-01-03T00:00:00Z"'
 mk31 MERGED "$NIK31"; org31 good
-[ "$rc" = 0 ] && said31 '^story #100: stage tasks; ' && [ "$(disp planner)" = 0 ] || fail "o31f: a maintainer's merge wanted tasks: $out"
+[ "$rc" = 1 ] && said31 '^story #100: stage tasks; ' && said31 '^waiting: holds$' && [ "$(disp planner)" = 0 ] \
+  || fail "o31f: a maintainer's merge wanted tasks: $out"
 mk31 MERGED "$BOT31"; org31 good; held31 maintainer "f (merged by the bot)"
 body31 organize 100 | grep -q 'approves' && ! body31 story 100 | grep -q release || fail "o31f: wanted the approval note, and no marker field"
 # a maintainer's removal older than the merge approves nothing; one after the merge does (read from the events, not the marker)
@@ -178,7 +183,7 @@ org31 good; held31 maintainer "f (a release before the merge)"
 python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-03 "$MAL31"),$(esc31 unlabeled 2026-01-04 "$NIK31")]]"; rm -f "$GL"
 org31 good; held31 maintainer "f (a label that is not the bot's)"
 python3 "$F/seed.py" events 100 "[[$(pk31 2026-01-02),$(esc31 labeled 2026-01-03 "$BOT31"),$(esc31 unlabeled 2026-01-04 "$NIK31")]]"; org31 good
-[ "$rc" = 0 ] && said31 '^story #100: stage tasks; ' || fail "o31f: a maintainer's release wanted tasks (rc=$rc): $out"
+[ "$rc" = 1 ] && said31 '^story #100: stage tasks; ' && said31 '^waiting: holds$' || fail "o31f: a maintainer's release wanted tasks (rc=$rc): $out"
 # g: a spec PR closed unmerged stops the story; the same pick is then skipped; a newer maintainer pick restarts it at the spec step
 mk31 CLOSED null; org31 good
 [ "$rc" = 0 ] && said31 'stage stopped' && body31 story 100 | grep -qx -- '- stopped: 2026-01-03T00:00:00Z' \
