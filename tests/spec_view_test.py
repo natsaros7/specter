@@ -670,6 +670,42 @@ def should_print_nothing_when_no_entry_is_decided_and_fail_on_bad_use():
     assert not (specs / "features/feat/report.html").exists()
 
 
+# --- REQ-V230-13: a gate renders every feature's page ------------------------------------------------------------------
+def repo_text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def gate_line(name):
+    return next(l for l in repo_text("tests/gates.sh").splitlines() if l.startswith("gate %s " % name))
+
+
+@case
+def should_render_every_feature_in_g2_and_g4_into_a_folder_it_removes():
+    for name, specs in (("G2", "examples/acme-shop/.specs"), ("G4", " .specs")):
+        line = gate_line(name)
+        for want in ("spec_view.py", "--specs " + specs.strip(), "--all", '--out-dir "$d"', "mktemp -d", "trap", "rm -rf"):
+            assert want in line, (name, want)
+    assert "spec_view.py" not in gate_line("G1") and gate_line("G2").count("spec_view.py") == 1  # one render per gate
+
+
+@case
+def should_run_the_logic_cases_on_the_host_before_the_docker_gates_and_ignore_the_page():
+    g = repo_text("tests/gates.sh")
+    docker = g[g.index('if [ "$docker" = 1 ]'):g.index('\ncd "$(dirname "$0")/.." || exit 2')]
+    assert "command -v node" in docker and "tests/spec_view_test.py" in docker and "SPEC_VIEW_REQUIRE_NODE=1" in docker
+    assert any("shortcut:" in l and "node" in l for l in docker.splitlines()), "the missing node in the image is a recorded shortcut"
+    assert "report.html" in repo_text(".gitignore").splitlines()
+
+
+@case
+def should_write_one_page_per_feature_with_all_and_nothing_else():
+    for specs in (ROOT / ".specs", ROOT / "examples/acme-shop/.specs"):
+        out = TMP / ("all-" + specs.parent.name)
+        r = cli("--specs", str(specs), "--all", "--out-dir", str(out))
+        want = sorted(d.name + ".html" for d in (specs / "features").iterdir() if d.is_dir())
+        assert r.returncode == 0 and sorted(p.name for p in out.iterdir()) == want, (specs, r.stderr)
+
+
 if skipped:
     print("SKIP node missing: %d logic cases" % skipped)
 
