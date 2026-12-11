@@ -18,12 +18,14 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec_format  # noqa: E402
+import spec_graph  # noqa: E402
 import spec_lint  # noqa: E402
 import spec_report  # noqa: E402
 
 E = html.escape
 BUTTONS = ('<div class="btns"><button class="pick" aria-pressed="false">Pick</button>'
            '<button class="dis" aria-pressed="false">Dismiss</button></div>')
+STATE_WORDS = {"done": "done", "ready": "ready: every prerequisite is done", "waiting": "waiting on a prerequisite"}
 PICTURES = (("what-changes.svg", "image/svg+xml"), ("what-changes.png", "image/png"))
 CSS = spec_report.CSS + """
 h3{margin:0 0 .3rem;font:600 1rem/1.3 var(--sans)}.lead{font-size:1.1rem;margin:.4rem 0 1rem}.prog{margin:.4rem 0}
@@ -61,6 +63,17 @@ body{padding-bottom:7rem}
 gap:1rem;align-items:center;justify-content:center;flex-wrap:wrap}
 
 #line{font:14px var(--mono);white-space:pre-wrap;max-width:60rem}#msg{font-size:.85rem;color:var(--muted)}
+.nd{--c:var(--line);--w:2px}.nd.done{--c:var(--done)}.nd.ready{--c:var(--now);--w:4px}.nd.waiting{--c:var(--muted)}.nd.sel{--w:6px}
+g.nd{cursor:pointer}g.nd rect{fill:color-mix(in srgb,var(--c) 14%,var(--sky));stroke:var(--c);stroke-width:var(--w)}
+g.nd.waiting rect,i.nd.waiting{stroke-dasharray:5 4;border-style:dashed}g.nd:focus{outline:none}g.nd:focus rect{stroke-width:6px}
+g.nd text{fill:var(--ink);font:13px var(--sans)}g.nd .nn{font-weight:600}g.nd .nt{fill:var(--muted);font-size:11.5px}
+i.nd{display:inline-block;width:22px;height:14px;border-radius:4px;margin-right:.4rem;vertical-align:-1px;
+border:var(--w) solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--sky))}
+svg.graph{max-width:100%;height:auto;background:var(--sky-2);border:1px solid var(--line);border-radius:12px}
+.ed{stroke:var(--muted);stroke-width:1.6;fill:none}.ed.im{stroke-dasharray:4 4}.mk{fill:var(--muted)}svg.lg{width:28px;height:8px;margin-right:.4rem}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;margin:.5rem 0;font-size:.85rem;color:var(--muted)}
+#tip{margin-top:.6rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:10px;background:var(--sky-2);min-height:3.2rem}
+.notes{color:var(--muted);font-size:.85rem}
 .rq{border:1px solid var(--line);border-radius:10px;background:var(--sky-2);margin:.4rem 0;padding:.5rem .9rem}.rq summary{cursor:pointer}
 .rq p{margin:.5rem 0 0;font-size:.88rem;color:var(--muted);white-space:pre-wrap}.rq b{color:var(--ink)}
 .rid{font-family:var(--mono);color:var(--review);margin-right:.5rem}
@@ -187,6 +200,16 @@ DOMJS = r"""
     try { localStorage.removeItem(key); } catch (e) { /* unremembered */ }
     state = recorded(entries); render(true);
   });
+  var tip = document.getElementById('tip');
+  document.querySelectorAll('g.nd').forEach(function (g) {
+    function show() {
+      document.querySelectorAll('g.nd.sel').forEach(function (x) { x.classList.remove('sel'); });
+      g.classList.add('sel');
+      var c = document.getElementById('tip-' + g.dataset.n).cloneNode(true);
+      c.removeAttribute('id'); c.hidden = false; tip.replaceChildren(c);
+    }
+    ['mouseenter', 'click', 'focus'].forEach(function (ev) { g.addEventListener(ev, show); });
+  });
   render();
 })();
 """
@@ -261,6 +284,32 @@ def decisions_section(design):
     return head + "".join(entry_html(e, sup_by, known) for e in ordered), data
 
 
+def tasks_section(m):
+    if not m["nodes"] and not m["notes"]:
+        return ""
+    legend = "".join('<span><i class="nd %s"></i>%s</span>' % (st, st) for st in STATE_WORDS)
+    legend += '<span><svg class="lg" viewBox="0 0 28 8"><line class="ed im" x1="0" y1="4" x2="28" y2="4"/></svg>implied order</span>'
+    paths = "".join('<path class="ed%s" d="M%s" marker-end="url(#h)"/>' % (" im" if e["implicit"] else "", " L".join("%g %g" % p for p in e["points"]))
+                    for e in m["edges"])
+    nodes = tips = ""
+    for n in m["nodes"]:
+        label = n["title"] if len(n["title"]) <= 26 else n["title"][:25] + "…"
+        nodes += ('<g class="nd %s" data-n="%d" tabindex="0"><title>%s</title><rect x="%g" y="%g" width="%d" height="%d" rx="8"/>'
+                  '<text class="nn" x="%g" y="%g">Task %d</text><text class="nt" x="%g" y="%g">%s</text></g>'
+                  % (n["state"], n["n"], E("Task %d: %s (%s)" % (n["n"], n["full"], STATE_WORDS[n["state"]])), n["x"], n["y"], n["w"], n["h"],
+                     n["x"] + 10, n["y"] + 19, n["n"], n["x"] + 10, n["y"] + 36, E(label)))
+        after = "after " + ", ".join(map(str, n["after"])) if n["after"] else "after every lower task" if n["after"] is None else "no prerequisite"
+        tips += ('<div id="tip-%d" hidden><b>Task %d: %s</b> <span class="mu">%s%s · %s</span><br><span class="mu">%s</span></div>'
+                 % (n["n"], n["n"], E(n["full"]), "#%s · " % E(n["issue"]) if n["issue"] else "", E(STATE_WORDS[n["state"]]), E(after),
+                    E(" ".join(n["reqs"]))))
+    svg = ('<svg class="graph" viewBox="0 0 %d %d" width="%d" role="img" aria-label="Task dependencies"><defs><marker id="h" viewBox="0 0 10 10" refX="9" '
+           'refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5 0 10z" class="mk"/></marker></defs>%s%s</svg>'
+           % (m["w"], m["h"], m["w"], paths, nodes)) if m["nodes"] else ""
+    notes = '<ul class="notes">%s</ul>' % "".join("<li>%s</li>" % E(t) for t in m["notes"]) if m["notes"] else ""
+    return ('<h2>Tasks</h2><div class="legend">%s</div>%s<div id="tip" class="mu">Hover, click or focus a task.</div>'
+            '<div id="tips" hidden>%s</div>%s' % (legend, svg, tips, notes))
+
+
 def requirements_section(req, pattern):
     lines, defined, out = req.splitlines(), re.compile(r"\[(" + pattern + r")\]"), ""
     for rid, (i, text) in spec_format.req_defs(req, pattern).items():
@@ -287,6 +336,7 @@ def render(specs, name):
     done, total = spec_report.progress(specs, name)
     state = spec_report.status(specs, name, done, total)
     decisions, entries = decisions_section(design)
+    tasks = tasks_section(spec_graph.build((fdir / "tasks.md").read_text() if (fdir / "tasks.md").is_file() else "", config["req_id_pattern"]))
     data = dump({"feature": name, "entries": entries})
     scripts = (LOGIC, "const DATA = %s;\n%s" % (data, DOMJS))
     hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in scripts)
@@ -295,11 +345,11 @@ def render(specs, name):
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head><body><main>'
-        '<p class="mu">%s · %s</p><h1>%s</h1>%s<div class="prog"><b>%d of %d tasks done</b> <span class="mu">· %s</span></div>%s%s%s%s</main>'
+        '<p class="mu">%s · %s</p><h1>%s</h1>%s<div class="prog"><b>%d of %d tasks done</b> <span class="mu">· %s</span></div>%s%s%s%s%s</main>'
         '<div id="sticky"><code id="line"></code><button id="copy" disabled>Copy</button><button id="reset">Reset to recorded</button>'
         '<span id="msg"></span></div><script id="logic">%s</script><script>%s</script></body></html>\n'
         % (csp, E(title), CSS, E(name), E(state), E(title), lead, done, total, E(state), bar,
-           picture(fdir, title), decisions, requirements_section(req, config["req_id_pattern"]), scripts[0], scripts[1]))
+           picture(fdir, title), decisions, tasks, requirements_section(req, config["req_id_pattern"]), scripts[0], scripts[1]))
 
 
 def write(path, text):
