@@ -62,6 +62,7 @@ done
 python3 -I - "$KIT" <<'PY' || fail "15b: a key default in upgrading.md differs from the script's"
 import json, re, sys
 kit = sys.argv[1]
+sys.dont_write_bytecode = True  # -I ignores PYTHONDONTWRITEBYTECODE; the kit copy must stay free of __pycache__
 sys.path.insert(0, kit + "/kit/scripts")
 import readme_check, spec_lint
 defaults = dict(spec_lint.DEFAULTS, readme=readme_check.DEFAULTS)

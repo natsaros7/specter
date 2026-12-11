@@ -4,7 +4,8 @@ two. Python 3.8+, stdlib and the gh CLI. Every gh call is `gh api`: REST where R
 for the board (the GraphQL budget is shared with every agent).
 
 Usage: python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-run] ISSUE STATUS
-       python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] --audit
+       python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--specs DIR] [--goal N] [--no-board] --audit
+       python3 .specs/kit/scripts/track.py [--repo OWNER/NAME] [--specs DIR] [--goal N] --next-up
        python3 .specs/kit/scripts/track.py file [BOARD] [--repo OWNER/NAME] [--dry-run]
               (--title T --body-file F [--label L ...] | --batch FILE.json) [STATUS]
        BOARD = --owner LOGIN --project N, else the "queue" key of --config FILE (default ~/.specter-run/config.json):
@@ -30,6 +31,13 @@ another repo's owner/name#n is skipped, and a number that is not an issue here c
 repos' items are ignored, and so is a closed issue that is not on the board. It reads the board and issues in 100-issue
 GraphQL pages and the blocked candidates 25 per call, then compares in memory.
 
+The structure check (v220 design.md) runs after that when `tracker.goal` is set in DIR/spec-kit.json (DIR defaults to
+.specs under the working directory's repo root) or --goal N is given: the same pages also read each issue's title, body,
+author, milestone and parent, and it prints sorted `#N structure:` lines (exit 1) and `#N untriaged:` lines (listed, never
+failing), then a summary; the rules are in issue_format.py. --no-board skips the board and its comparison; with no tracker
+config either, it exits 0 before any gh call. --next-up prints, read-only, each open story's first open sub-issue in the
+goal's order, else the story itself; a title is printed only when a collaborator opened the issue, escaped.
+
 A run first reads `gh api rate_limit`; with fewer than 100 GraphQL points left it exits 2 and says so (a failed read of
 the limit does not stop the run). --dry-run runs the reads and prints the writes as `gh api` commands.
 Exit 0: moved or filed, or no mismatch. Exit 1: mismatches. Exit 2: bad argument or config, or a gh failure, message on stderr.
@@ -41,7 +49,12 @@ import re
 import shlex
 import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import quote
+
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # merge_bar.py runs this as python3 -I
+import issue_format  # noqa: E402
 
 STATUSES = ("backlog", "progress", "review", "waiting", "blocked", "done")
 LABELS = {"progress": "status: in progress", "review": "status: in review", "waiting": "status: waiting on maintainer",
@@ -55,9 +68,15 @@ PAGE, BLOCKER_CHUNK, BOARD_CHUNK = 100, 25, 50  # issues per page, blocked issue
 PROJECT = 'projectV2(number:$n){id field(name:"Status"){... on ProjectV2SingleSelectField{id options{id name}}}}'
 OWNER_Q = "repositoryOwner(login:$o){... on User{%s} ... on Organization{%s}}" % (PROJECT, PROJECT)
 # shortcut: 50 labels and 20 project items per issue are read, any past them are missed; page them if an issue ever carries more
-ITEM = ('id number url labels(first:50){nodes{name}} projectItems(first:20){nodes{id project{id} '
-        'fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}')
+BASE = "id number url labels(first:50){nodes{name}}"
+ITEM = BASE + (' projectItems(first:20){nodes{id project{id} '
+               'fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name}}}}')
 ISSUE = ITEM + " state"  # a pull request's state is another enum, so a read that takes both types leaves it out
+# shortcut: sub-issues required, a host without the parent field fails the page with exit 2; add a body-only read for GHES
+CHECKED = " title body authorAssociation milestone{title} parent{number state repository{nameWithOwner}}"
+SUB = "number state title authorAssociation"
+NEXT = ("query($ro:String!,$rn:String!,$g:Int!){repository(owner:$ro,name:$rn){issue(number:$g){subIssues(first:50){nodes{%s "
+        "subIssues(first:100){nodes{%s}}}}}}}" % (SUB, SUB))  # shortcut: 50 stories, 100 tasks each; page them past that
 
 
 class Fail(Exception):
@@ -235,19 +254,37 @@ def blockers(v, state):
     return {"#%d" % x + ("" if x in state else " (unknown)"): state.get(x) == "OPEN" for x in sorted(refs)}
 
 
-def audit(owner, project, repo):
+def audit(owner, project, repo, cfg):
+    """The board comparison (skipped when owner is None), then the structure check when cfg has a goal."""
     preflight()
     ro, rn = repo.split("/")
-    pid, _, options = board_of(gql("query($o:String!,$n:Int!){%s}" % OWNER_Q, o=owner, n=project), project)
+    board = None if owner is None else board_of(gql("query($o:String!,$n:Int!){%s}" % OWNER_Q, o=owner, n=project), project)
+    fields = (ISSUE if board else BASE + " state") + (CHECKED if cfg["goal"] else "")
     nodes, after = [], None
     while True:
         r = gql("query($ro:String!,$rn:String!,$c:String){repository(owner:$ro,name:$rn)"
-                "{issues(first:%d,after:$c){pageInfo{hasNextPage endCursor} nodes{%s}}}}" % (PAGE, ISSUE),
+                "{issues(first:%d,after:$c){pageInfo{hasNextPage endCursor} nodes{%s}}}}" % (PAGE, fields),
                 ro=ro, rn=rn, **({"c": after} if after else {}))["repository"]["issues"]
         nodes += r["nodes"]
         if not r["pageInfo"]["hasNextPage"]:
             break
         after = r["pageInfo"]["endCursor"]
+    out, failed = [], 0
+    if board:
+        bad = board_lines(nodes, board[0], board[2], repo)
+        out, failed = bad + ["track: %d mismatch(es) among %d issues" % (len(bad), len(nodes))], len(bad)
+    if cfg["goal"]:
+        found = issue_format.check(nodes, cfg, repo)  # repository.issues has no pull requests; check() keeps the open ones
+        n = sum(" structure: " in x for x in found)
+        out += found + ["track: %d structure finding(s), %d untriaged among %d open issues"
+                        % (n, len(found) - n, sum(x["state"] == "OPEN" for x in nodes))]
+        failed += n
+    print("\n".join(out))
+    return 1 if failed else 0
+
+
+def board_lines(nodes, pid, options, repo):
+    """The v172 mismatch lines: board column against status label, closed items, stale Blocked."""
     issues = [(n["number"], n["state"], [l["name"] for l in n["labels"]["nodes"]], (item_of(n, pid) or (None, None))[1]) for n in nodes]
     state = {n: s for n, s, _, _ in issues}
     by_label = {LABELS[s]: column(options, s) for s in LABELS}
@@ -274,8 +311,47 @@ def audit(owner, project, repo):
             b = blockers(data[n], state)
             if b and not any(b.values()):
                 bad.append("#%d blocked, but every blocker is closed: %s" % (n, ", ".join(b)))
-    print("\n".join(bad + ["track: %d mismatch(es) among %d issues" % (len(bad), len(issues))]))
-    return 1 if bad else 0
+    return bad
+
+
+def screened(node):
+    """A sub-issue's title for printing: escaped when a collaborator opened it, withheld otherwise (a stranger writes, and can
+    later edit, that text, and the list reaches the controller's context)."""
+    if node["authorAssociation"] not in issue_format.COLLABORATORS:
+        return "(title withheld: opened by %s)" % node["authorAssociation"]
+    return "".join(c if c.isprintable() else c.encode("unicode_escape").decode() for c in node["title"])
+
+
+def next_up(repo, goal):
+    preflight()
+    ro, rn = repo.split("/")
+    top = gql(NEXT, ro=ro, rn=rn, g=goal)["repository"]["issue"]
+    if top is None:
+        raise Fail("goal #%d is not an issue of %s" % (goal, repo))
+    stories = top["subIssues"]["nodes"]
+    for x in stories + [t for s in stories for t in s["subIssues"]["nodes"]]:
+        x["title"] = screened(x)
+    lines = issue_format.next_up(stories)
+    if lines:
+        print("\n".join(lines))
+    return 0
+
+
+def tracker(a):
+    """The tracker config from DIR/spec-kit.json (DIR: --specs, else .specs under the repo root), --goal over its goal."""
+    specs = a.specs
+    if specs is None:
+        try:
+            top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30,
+                                 stdin=subprocess.DEVNULL).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            top = ""
+        specs = Path(top or ".") / ".specs"
+    try:
+        cfg = issue_format.load_config(Path(specs) / "spec-kit.json")
+    except ValueError as e:
+        raise Fail(str(e))
+    return dict(cfg, goal=a.goal) if a.goal else cfg
 
 
 def specs_of(a):
@@ -359,18 +435,31 @@ def main(argv=None):
         p.add_argument("issue", nargs="?", type=int)
         p.add_argument("status", nargs="?", choices=STATUSES)
         p.add_argument("--audit", action="store_true")
+        p.add_argument("--next-up", action="store_true")
+        p.add_argument("--no-board", action="store_true")
+        p.add_argument("--specs")
+        p.add_argument("--goal", type=int)
     a = p.parse_args(argv)
-    if not filing and (a.audit == (a.issue is not None) or (a.issue is not None and (a.status is None or a.issue <= 0))):
-        p.error("give ISSUE STATUS, or --audit alone")
+    if not filing and ([a.audit, a.next_up, a.issue is not None].count(True) != 1 or (a.issue is not None and (a.status is None or a.issue <= 0))
+                       or (a.no_board and not a.audit) or (a.goal is not None and a.goal <= 0) or (a.issue is not None and (a.specs or a.goal))):
+        p.error("give ISSUE STATUS, --audit or --next-up alone (--no-board with --audit; --goal N > 0)")
     if a.repo is not None and not REPO.fullmatch(a.repo):
         p.error("--repo wants OWNER/NAME")
     try:
-        owner, project = target(a)
+        cfg = None if filing or a.issue is not None else tracker(a)
+        if cfg and a.next_up:
+            if not cfg["goal"]:
+                raise Fail("--next-up needs a goal: --goal N, or tracker.goal in spec-kit.json")
+            return next_up(slug(a), cfg["goal"])
+        if cfg and a.no_board and not cfg["goal"]:
+            print("track: no board and no tracker config, nothing to audit")
+            return 0
+        owner, project = (None, None) if cfg and a.no_board else target(a)
         if filing:
             specs = specs_of(a)
             return file_issues(specs, owner, project, slug(a), a.dry_run)
         repo = slug(a)
-        return audit(owner, project, repo) if a.audit else move(a, owner, project, repo)
+        return audit(owner, project, repo, cfg) if a.audit else move(a, owner, project, repo)
     except Fail as e:
         print("track: %s" % e, file=sys.stderr)
     except (KeyError, TypeError, AttributeError, IndexError) as e:
