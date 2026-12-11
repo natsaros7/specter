@@ -1,4 +1,5 @@
 if sect o8 "board: run graph, fix loop, panel, hash selection, escaping, refresh 5s live and 15s idle, demo, queue"; then
+python3 -B "$O/tests/board_sky_test.py" >/dev/null || fail "o8: board_sky_test.py failed"
 H6="$TMP/o8home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
 ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
 { ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'
@@ -21,7 +22,7 @@ jw() { HOME="$HB" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); impor
 j = s.Journal("20261129T120000-9", sys.argv[2]); exec(sys.argv[3])' "$O" "$JB" "$1"; }
 jw 'j.write("task_start", feature="f", n=1, work="/nope"); j.write("dispatch", role="planner"); j.write("dispatched", role="planner", rc=0, report_exists=True); j.write("dispatch_failed", role="builder", reason="x")'
 pb=$(cat "$JB/board.html" 2>/dev/null || true)
-printf '%s\n' "$pb" | grep -qF 'class="node ok" data-kind="fix"' || fail "o8: Journal.write must render the board with a done Planner node: $pb"
+printf '%s\n' "$pb" | grep -qF 'class="node done" data-kind="fix"' || fail "o8: Journal.write must render the board with a done Planner node: $pb"
 printf '%s\n' "$pb" | grep -qF 'class="node bad" data-kind="build"' || fail "o8: a dispatch_failed node must be bad"
 printf '%s\n' "$pb" | grep -qF 'Planner fix' && ! printf '%s\n' "$pb" | grep -qE 'Architect|Foreman' ||
   fail "o8: the fix step reads Planner fix, no retired display names"
@@ -93,8 +94,8 @@ pb=$(HOME="$HB" python3 "$O/specter_run.py" board >/dev/null && cat "$JB/board.h
 printf '%s\n' "$pb" | grep -qF 'a&quot;b&lt;x&gt;' && ! printf '%s\n' "$pb" | grep -qi 'href="javascript' || fail "o8: prs.json must come out inert: $pb"
 # a real escalation: the board lists it with its reason, though escalation.md is written after the journal line
 fx "$TMP/o8/red" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$TMP/o8/red"
-[ "$rc" = 1 ] && grep -qF 'Escalations' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" \
-  && grep -qF '<p class="todo"><b>gates red after the cap.</b> Do this: Read the failing output below; fix the spec or the code in the sandbox.</p>' "$W/board.html" || fail "o8: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
+[ "$rc" = 1 ] && grep -qF 'class="esc"' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" \
+  && grep -qF '<div class="do"><span class="hand">Do this</span><p><b>gates red after the cap.</b> Read the failing output below; fix the spec or the code in the sandbox.</p></div>' "$W/board.html" || fail "o8: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
 # a live lane: pass list, round 0 red on G2, Builder in round 1 running; models from config.json; hostile gate row and reason
 HL="$TMP/o8l"; JL="$HL/.specter-run"; WL="$JL/work/20261129T140000-3"; mkdir -p "$JL/journal" "$WL/reports"
 cp "$C" "$JL/config.json"
@@ -108,7 +109,12 @@ el() { printf '{"event":"%s","ts":"%s",%s}\n' "$1" "$now" "$2"; }
   el usage '"role":"builder","total_cost_usd":0.5,"input_tokens":1000,"output_tokens":200'; el commit '"round":0'
   el trust_check '"files":1,"guarded":[]'; el gate "\"rc\":1,\"round\":0,\"output\":\"$WL/reports/gate-0.out\""
   el dispatch '"role":"builder"'; } > "$JL/journal/20261129T140000-3.jsonl"
-printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1}\n{"event":"escalated","ts":"2026-11-29T09:01:00Z","reason":"<img src=x onerror=alert(2)>"}\n' > "$JL/journal/20261129T090000-1.jsonl"
+# a real escalation (escalation.md exists): hostile reason, work path and first gate word must all come out escaped on its card
+HW="$JL/work/h<img src=x onerror=alert(5)>"; mkdir -p "$HW/reports"; echo held > "$HW/escalation.md"
+printf '### Gates\n- G1 Shell: pass (ok)\n- <img src=x: FAIL (exit 1)\n' > "$HW/reports/gate-0.out"
+printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1,"work":"%s"}\n' "$HW" > "$JL/journal/20261129T090000-1.jsonl"
+printf '{"event":"gate","ts":"2026-11-29T09:00:30Z","rc":1,"round":0,"output":"%s/reports/gate-0.out"}\n' "$HW" >> "$JL/journal/20261129T090000-1.jsonl"
+printf '{"event":"escalated","ts":"2026-11-29T09:01:00Z","reason":"<img src=x onerror=alert(2)>"}\n' >> "$JL/journal/20261129T090000-1.jsonl"
 # a poisoned journal (a 400-digit number, a year-9999 ts, deep nesting) must not hide the other runs
 { printf '{"event":"task_start","ts":"9999-12-31T23:59:59Z","feature":"p","n":1}\n{"event":"dispatch","role":"builder","ts":"0001-01-01T00:00:00Z"}\n'
   printf '{"event":"dispatched","rc":0,"report_exists":true,"seconds":1%0400d,"ts":"2026-11-29T09:00:00Z"}\n' 0
@@ -116,17 +122,32 @@ printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1}\n
 pl=$(HOME="$HL" python3 "$O/specter_run.py" board >/dev/null && cat "$JL/board.html")
 kinds=$(printf '%s\n' "$pl" | grep -o 'data-kind="[a-z]*"' | head -n 9 | sed 's/data-kind=//; s/"//g' | tr '\n' ' ')
 [ "$kinds" = "passlist build verify gates build verify gates review pr " ] || fail "o8: live run nodes, then the projected rest: $kinds"
-[ "$(printf '%s\n' "$pl" | grep -o 'aria-current="step"' | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$pl" | grep -qF 'class="node live" data-kind="build" aria-current="step"' || fail "o8: exactly one live node, the round 1 Builder"
-printf '%s\n' "$pl" | grep -qF 'class="loop" data-loop="gates r0 to build r1"' || fail "o8: a red gate loops back to the next round's Build"
-printf '%s\n' "$pl" | grep -qF 'class="run default" id="run-20261129T140000-3"' && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T140000-3" aria-current="page"' \
+printf '%s\n' "$pl" | grep -qF 'class="node now" data-kind="build" aria-current="step"' || fail "o8: the live star is the round 1 Builder"
+printf '%s\n' "$pl" | python3 -c 'import re, sys
+live = sorted(c for c, b in re.findall(r"<svg class=.(wide|tall).[^>]*>(.*?)</svg>", sys.stdin.read(), re.S) if b.count("aria-current") == 1)
+assert live == ["tall", "wide"], live' || fail "o8: exactly one live star per variant (one wide, one vertical constellation)"
+printf '%s\n' "$pl" | grep -qF 'class="fellback"' || fail "o8: a red gate draws the fell-back path to the next round's Build"
+printf '%s\n' "$pl" | grep -qF 'class="panel run default" id="run-20261129T140000-3"' && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T140000-3" aria-current="page"' \
   && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T090000-1"' || fail "o8: the live run is selected by default; every run is selectable by hash"
 printf '%s\n' "$pl" | grep -qF 'id="panel"' && printf '%s\n' "$pl" | grep -qF 'class="pc"' || fail "o8: step details for the side panel"
-printf '%s\n' "$pl" | grep -qF 'class="chip ok" title="G1 Shell syntax">G1<' && printf '%s\n' "$pl" | grep -qF 'class="chip bad"' && printf '%s\n' "$pl" | grep -qF 'class="chip todo" title="G3 Selftest">G3<' || fail "o8: gate chips from gate-0.out"
+printf '%s\n' "$pl" | grep -qF 'class="g" title="G1 Shell syntax"><svg class="ic" aria-hidden="true"><use href="#i-done"/></svg><span class="mono">G1</span>' && printf '%s\n' "$pl" | grep -qF '<use href="#i-bad"/></svg><span class="mono">G2</span>' && printf '%s\n' "$pl" | grep -qF 'class="g" title="G3 Selftest"><svg class="ic" aria-hidden="true"><use href="#i-todo"/></svg><span class="mono">G3</span>' || fail "o8: gate chips from gate-0.out"
 printf '%s\n' "$pl" | grep -qF 'Lint&lt;img src=x onerror=alert(1)&gt;' && printf '%s\n' "$pl" | grep -qF '&lt;img src=x onerror=alert(2)&gt;' && ! printf '%s\n' "$pl" | grep -qF '<img' || fail "o8: a hostile gate row and reason must be escaped"
+printf '%s\n' "$pl" | grep -qF '<h3>&lt;img src=x onerror=alert(2)&gt;</h3>' && printf '%s\n' "$pl" | grep -qF 'h&lt;img src=x onerror=alert(5)&gt;/escalation.md</code>' \
+  && printf '%s\n' "$pl" | grep -qF '<span class="mono">&lt;img</span>' || fail "o8: the Waiting card must escape its reason, work path and gate id"
+printf '%s\n' "$pl" | python3 -c 'import re, sys
+h = sys.stdin.read(); card = re.search(r"<article class=.esc.>.*?</article>", h, re.S).group(0)
+assert "class=\"trail\"" in card and "class=\"gates\"" in card and "round 0" in card and "#i-done" in card and "#i-bad" in card and ">G1<" in card, card
+assert "<h3>The cast</h3>" in h
+cast = re.findall(r"<div class=.cast.>(.*?)</span></div>", h, re.S)
+now = [c for c in cast if "c-now" in c]; idle = [c for c in cast if "c-todo" in c and "idle" in c]
+assert len(cast) == 4 and len(now) == 1 and "Builder" in now[0] and len(idle) == 3, cast' || fail "o8: the escalation card carries its gate trail; the cast has one now (Builder) and three idle"
 printf '%s\n' "$pl" | grep -qF 'Builder (builder)' && printf '%s\n' "$pl" | grep -qF 'Inspector (inspector)' &&
   printf '%s\n' "$pl" | grep -qF 'claude-sonnet-5-5' || fail "o8: agents with role and model from config.json"
 printf '%s\n' "$pl" | grep -qF 'http-equiv="refresh" content="5"' || fail "o8: a live lane refreshes"
-printf '%s\n' "$pl" | grep -qE 'class="rh-stats"><div><dt>Elapsed</dt><dd data-start="[0-9]+"' && printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' || fail "o8: a live run's Elapsed and running step carry data-start for the client-side tick"
+printf '%s\n' "$pl" | python3 -c 'import re, sys
+csp = re.search(r"Content-Security-Policy. content=.([^\"]*)", sys.stdin.read()).group(1)
+assert "font-src data:;" in csp and not re.search(r"https?:", csp), csp' || fail "o8: the CSP allows font-src data: and names no http(s) URL"
+printf '%s\n' "$pl" | grep -qE 'Elapsed <span class="el" data-start="[0-9]+"' && printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' || fail "o8: a live run's Elapsed and running step carry data-start for the client-side tick"
 printf '%s\n' "$pl" | python3 -c 'import base64, hashlib, re, sys
 h = sys.stdin.read(); got = re.search(r"script-src ([^\"]*)", h).group(1).split()
 want = ["\x27sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "\x27" for m in re.findall(r"<script>(.*?)</script>", h, re.S)]
@@ -141,7 +162,7 @@ before=$(snapd)
 HOME="$HD" python3 "$O/specter_run.py" board --demo >/dev/null || fail "o8: board --demo failed"
 [ "$before" = "$(snapd)" ] && [ -s "$HD/.specter-run/board-demo.html" ] || fail "o8: board --demo must write only board-demo.html: $(snapd)"
 pd=$(cat "$HD/.specter-run/board-demo.html")
-printf '%s\n' "$pd" | grep -qF 'aria-current="step"' && printf '%s\n' "$pd" | grep -qF 'class="chip bad"' &&
+printf '%s\n' "$pd" | grep -qF 'aria-current="step"' && printf '%s\n' "$pd" | grep -qF '<use href="#i-bad"/></svg><span class="mono">G3</span>' &&
   printf '%s\n' "$pd" | grep -qF 'Builder (builder)' || fail "o8: the demo shows a live Builder and a red gate"
 # queue pane: from queue.json only when config.json has a queue key; escaped, flagged, github links only
 HQ="$TMP/o8q"; JQ="$HQ/.specter-run"; mkdir -p "$JQ/bin"
@@ -170,7 +191,7 @@ pq=$(bq >/dev/null && cat "$JQ/board.html")
 printf '%s\n' "$pq" | grep -qF 'id="queue"' && printf '%s\n' "$pq" | grep -qF 'href="#queue"' && printf '%s\n' "$pq" | grep -qF 'queue as of' || fail "o8: the queue pane and its rail entry"
 printf '%s\n' "$pq" | grep -qF 'data-status="In progress"' && printf '%s\n' "$pq" | grep -qF 'href="https://github.com/o/r/issues/120"' \
   && printf '%s\n' "$pq" | grep -qF 'href="https://github.com/o/r/pull/121"' || fail "o8: an In progress item with its github links"
-printf '%s\n' "$pq" | grep -qF '<use href="#i-ok"/></svg>Done <span class="count">2</span></p>' && ! printf '%s\n' "$pq" | grep -qF 'old one' || fail "o8: Done collapses to a count"
+printf '%s\n' "$pq" | grep -qF '<use href="#i-done"/></svg>Done <span class="count">2</span></p>' && ! printf '%s\n' "$pq" | grep -qF 'old one' || fail "o8: Done collapses to a count"
 printf '%s\n' "$pq" | grep -qF '&lt;img src=x onerror=alert(3)&gt;' && ! printf '%s\n' "$pq" | grep -qF '<img' || fail "o8: queue titles are escaped"
 ! printf '%s\n' "$pq" | grep -qF 'evil.example/x"' && ! printf '%s\n' "$pq" | grep -qiF 'href="javascript' || fail "o8: only https://github.com/ links"
 printf '%s\n' "$pq" | grep -qF 'class="flag"' || fail "o8: a title scan_text.py flags is marked"
