@@ -5,7 +5,7 @@ A diagram and plain-language walk-through of the whole line is in [`docs/how-it-
 `specter_run.py` runs a spec's tasks through planner, builder and inspector agents (Claude only, inspector on a
 different model than the builder). It is not installed: `install.sh` copies nothing from this directory.
 The approved operating model is in [`kit/roles/README.md`](../kit/roles/README.md) (#343). The shipped configs run the builder on Haiku. Today the
-code still runs the inspector on Opus for every task (#370) and stops every halt for a human (#369). With `--plan` every task PR targets the
+code still runs the inspector on Opus for every task (#370) and, outside platform runs in the container runtime, stops every halt for a human (manager seats answer there since 0.13.0, #369). With `--plan` every task PR targets the
 story's integration branch `orch/<feature>/integration`, where the driver merges it with `kit/scripts/merge_bar.py` (v200, #368).
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
