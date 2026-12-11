@@ -4,7 +4,8 @@ so spec_lint and spec_view both import it (v230 design.md "Summaries", "The deci
   lead(text)                      the bold lead at the start of text, a trailing '.' dropped, else None
   summary(text, limit, task=False) the lead, else the first sentence (a task: text up to ' · after:' or ' — '), marks
                                   stripped, cut to limit characters with an ellipsis
-  req_texts(text, req_pattern)    {id: requirement text}, the first definition of each id, in file order
+  req_defs(text, req_pattern)     {id: (line index, requirement text)}: the defining row, heading or list line of each id
+  req_texts(text, req_pattern)    {id: requirement text}
   task_texts(text)                [(n, text)] per `- [ ] N text` line (a checkbox without a number is skipped)
   decisions(text)                 the entries of a `## Decisions` section: dicts with id, question, context, options
                                   [(key, label, trade-off or None)], recommended/decided/reverses/discussion line lists
@@ -42,18 +43,23 @@ def summary(text, limit, task=False):
     return s if len(s) <= limit else s[:limit - 1].rstrip() + "…"
 
 
-def req_texts(text, req_pattern):
-    defined, texts = re.compile(r"\[(" + req_pattern + r")\]"), {}
-    for line in text.splitlines():
+def req_defs(text, req_pattern):
+    """{id: (line index, requirement text)}, in order of first mention. A table row defines only the id in its first
+    cell (a row citing another id never defines it); an id defined nowhere takes its first mention."""
+    defined, own, seen = re.compile(r"\[(" + req_pattern + r")\]"), {}, {}
+    for i, line in enumerate(text.splitlines()):
+        table = line.lstrip().startswith("|")  # a row's text is its second cell
+        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))] if table else []
         for m in defined.finditer(line):
-            if m.group(1) in texts:
-                continue
-            if line.lstrip().startswith("|"):  # a table row: the second cell
-                cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-                texts[m.group(1)] = cells[1] if len(cells) > 1 else ""
-            else:  # a heading or list line: what follows the id
-                texts[m.group(1)] = line[m.end():].lstrip(" :—")
-    return texts
+            found = (i, (cells[1] if len(cells) > 1 else "") if table else line[m.end():].lstrip(" :—"))
+            seen.setdefault(m.group(1), found)
+            if not table or cells[0] == m.group(0):
+                own.setdefault(m.group(1), found)
+    return {rid: own.get(rid, found) for rid, found in seen.items()}
+
+
+def req_texts(text, req_pattern):
+    return {rid: found[1] for rid, found in req_defs(text, req_pattern).items()}
 
 
 def task_texts(text):

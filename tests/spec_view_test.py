@@ -1,5 +1,13 @@
 """spec_view's cases (v230 design.md, "Tests"), run by G3 section 13f. One `ok <name>` or `FAIL <name>: <why>` line per case;
-exit 1 if any fails. Stdlib only. Task 1: leads, the decisions parser and the lint findings."""
+exit 1 if any fails. Stdlib only. Tasks 1 and 2: leads, the decisions parser, the lint findings, the page and its logic script
+(the logic cases run under `node`: one SKIP line without it, a FAIL under SPEC_VIEW_REQUIRE_NODE=1)."""
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import traceback
@@ -15,6 +23,9 @@ TMP = Path(tempfile.mkdtemp())
 PAT = r"REQ-[A-Z0-9]+-[0-9]+"
 FROZEN = (ROOT / "tests/spec_view/decisions.md").read_text()
 failed = 0
+NODE = shutil.which("node")
+REQUIRE_NODE = os.environ.get("SPEC_VIEW_REQUIRE_NODE") == "1"
+skipped = 0
 
 
 def case(fn):
@@ -77,6 +88,16 @@ def should_define_req_by_first_id_in_table_heading_and_list():
 def should_take_first_definition_when_id_is_cited_later():
     t = sf.req_texts("| [REQ-A-01] | first | x |\n| [REQ-A-02] | see [REQ-A-01] | x |\n- [REQ-A-01] second\n", PAT)
     assert t["REQ-A-01"] == "first", t["REQ-A-01"]
+
+
+@case
+def should_take_the_defining_row_when_an_earlier_row_cites_the_id():
+    text = "| [REQ-A-01] | needs [REQ-A-02] to hold | x |\n| [REQ-A-02] | the real text | y |\n"
+    d = sf.req_defs(text, PAT)
+    assert d["REQ-A-02"] == (1, "the real text") and d["REQ-A-01"][0] == 0, d
+    assert list(d) == ["REQ-A-01", "REQ-A-02"]
+    only = sf.req_defs("Prose [REQ-A-03] cites it.\n", PAT)  # never defined in a row or heading: the first mention
+    assert only["REQ-A-03"][0] == 0
 
 
 @case
@@ -221,6 +242,279 @@ def should_warn_missing_and_overlong_leads():
 @case
 def should_never_fail_a_missing_lead():
     assert [f for f in lint()[0] if "lead" in f] == []
+
+
+# --- REQ-V230-04..09, 11, 13, 15: the page ---------------------------------------------------------------------------
+SCRIPT = ROOT / "kit/scripts/spec_view.py"
+HOSTILE = '<script>alert(1)</script></script><!-- " onload="x()'
+REQ_TABLE = "| ID | R | V |\n|---|---|---|\n| [REQ-T-01] | **Table lead.** body text | the acceptance |\n"
+
+
+def view():  # by path: tests/spec_view/ (the frozen fixtures) would win a plain import as a namespace package
+    if "spec_view_mod" not in sys.modules:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("spec_view_mod", SCRIPT)
+        sys.modules["spec_view_mod"] = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sys.modules["spec_view_mod"])
+    return sys.modules["spec_view_mod"]
+
+
+def mk(name, req=None, design=None, tasks=None, files=None, specs=None):
+    specs = specs or (TMP / ("s%d" % len(list(TMP.iterdir()))) / ".specs")
+    d = specs / "features" / name
+    d.mkdir(parents=True)
+    for fname, text in (("requirements.md", req), ("design.md", design), ("tasks.md", tasks)):
+        if text is not None:
+            (d / fname).write_text(text)
+    for fname, data in (files or {}).items():
+        (d / fname).write_bytes(data)
+    return specs
+
+
+def page(name="feat", req=None, design="", tasks="- [x] 1 **Done.** one [REQ-T-01]\n- [ ] 2 two [REQ-T-01]\n", files=None):
+    head = "# Feat title — Requirements\n\nStatus: In progress\n\n## User story\n\nAs a maintainer I want X.\nSecond line.\n\nMore.\n\n## Requirements\n\n"
+    return view().render(mk(name, head + (req or REQ_TABLE), design, tasks, files), name)
+
+
+def cli(*args):
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+
+
+def scripts_of(html):
+    return re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+
+
+@case
+def should_write_byte_identical_pages_and_call_no_process_or_browser():
+    specs = mk("feat", "# T\n\nStatus: Proposed\n\n" + REQ_TABLE, "# D\n\n## Decisions\n\n### Q1 Which?\n" + GOOD, "- [ ] 1 x [REQ-T-01]\n")
+    a = cli("--specs", str(specs), "feat", "--out", str(TMP / "a.html"))
+    b = cli("--specs", str(specs), "feat", "--out", str(TMP / "b.html"))
+    assert a.returncode == 0 and b.returncode == 0, a.stderr
+    assert a.stdout.strip() == str(TMP / "a.html") and (TMP / "a.html").read_bytes() == (TMP / "b.html").read_bytes()
+    src = SCRIPT.read_text()
+    assert "subprocess" not in src and "webbrowser" not in src and "datetime" not in src and "import time" not in src
+
+
+@case
+def should_exit_2_on_bad_feature_symlinked_out_unknown_or_all_without_out_dir():
+    specs = mk("feat", "# T\n\nStatus: Proposed\n\n" + REQ_TABLE)
+    assert cli("--specs", str(specs), "../x").returncode == 2
+    assert cli("--specs", str(specs), "nope").returncode == 2
+    target = TMP / "victim.txt"
+    target.write_text("keep")
+    (TMP / "link.html").symlink_to(target)
+    r = cli("--specs", str(specs), "feat", "--out", str(TMP / "link.html"))
+    assert r.returncode == 2 and target.read_text() == "keep", r.stderr
+    assert cli("--specs", str(specs), "--all").returncode == 2
+    assert cli("--specs", str(specs)).returncode == 2
+
+
+@case
+def should_name_a_feature_that_raises_write_the_rest_and_exit_1():
+    specs = mk("good", "# G\n\nStatus: Proposed\n\n" + REQ_TABLE)
+    mk("bad", "# B\n\nStatus: Proposed\n\n" + REQ_TABLE, specs=specs)
+    (specs / "features/bad/design.md").write_bytes(b"\xff\xfe broken")
+    out = TMP / "all"
+    r = cli("--specs", str(specs), "--all", "--out-dir", str(out))
+    assert r.returncode == 1 and "bad" in r.stderr, (r.returncode, r.stderr)
+    assert (out / "good.html").exists() and not (out / "bad.html").exists()
+
+
+@case
+def should_show_header_title_lead_status_and_progress():
+    h = page()
+    assert "<h1>Feat title</h1>" in h and "As a maintainer I want X. Second line." in h and "More." not in h.split("<h2>")[0]
+    assert "In progress" in h and "1 of 2 tasks done" in h and 'style="width:50%"' in h
+    bare = view().render(mk("old", "# Old — Requirements\n\nStatus: Done\n\n- [REQ-T-01] old text\n"), "old")
+    assert "0 of 0 tasks done" in bare and 'class="lead"' not in bare
+
+
+@case
+def should_render_each_req_in_a_details_whatever_its_form():
+    h = page(req=REQ_TABLE + "\n### [REQ-T-02] **Heading lead.** heading body\nmore heading lines\n\n- [REQ-T-03] List body. Next.\n  - wrapped\n")
+    assert h.count("<details") == 3
+    assert "Table lead" in h and "the acceptance" in h and "<b>Table lead.</b> body text" in h
+    assert "Heading lead" in h and "more heading lines" in h and "List body" in h
+
+
+@case
+def should_embed_picture_only_as_img_data_uri_and_skip_symlinks():
+    svg = b'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    h = page(files={"what-changes.svg": svg})
+    assert "<h2>What changes</h2>" in h and 'src="data:image/svg+xml;base64,' in h and "alert(1)" not in h
+    assert len(scripts_of(h)) == 2 and 'alt="What changes: Feat title"' in h
+    assert "data:image/png;base64," in page(name="p", files={"what-changes.png": b"\x89PNG"})
+    assert "What changes" not in page(name="n")
+    secret = TMP / "secret.svg"
+    secret.write_bytes(b"SECRETDATA")
+    specs = mk("s", "# S\n\nStatus: Proposed\n\n" + REQ_TABLE)
+    (specs / "features/s/what-changes.svg").symlink_to(secret)
+    h = view().render(specs, "s")
+    assert base64.b64encode(b"SECRETDATA").decode() not in h and "skipped" in h and 'src="data:' not in h
+
+
+DESIGN = ("## Decisions\n\n### Q1 Open one?\nSome context.\n" + GOOD + "- recommended: a\n- discussion: thread one\n\n"
+          "### Q2 Decided one?\n" + GOOD + "- decided: a 2026-12-10 maintainer (#513)\n\n### Q3 Reversal?\n" + GOOD +
+          "- decided: b 2026-12-11 maintainer\n- reverses: Q2\n")
+
+
+@case
+def should_render_cards_tags_flag_link_and_open_first():
+    h = page(design=DESIGN)
+    assert h.index('id="q-Q1"') < h.index('id="q-Q2"') < h.index('id="q-Q3"')
+    assert "recommended" in h and "decided 2026-12-10 by maintainer (#513)" in h and 'href="#q-Q2"' in h and "reverses" in h
+    assert 'class="opt' in h and 'data-key="a"' in h and "Some context." in h and '<ol class="thread"><li>thread one</li></ol>' in h
+
+
+@case
+def should_render_superseded_entry_greyed_without_controls():
+    h = page(design=DESIGN)
+    q2 = h[h.index('id="q-Q2"'):h.index('id="q-Q3"')]
+    assert "superseded by" in q2 and 'href="#q-Q3"' in q2 and "decided 2026-12-10" in q2
+    assert "<button" not in q2 and "<textarea" not in q2
+    assert '"superseded": true' in h and '"id": "Q2"' in h
+
+
+@case
+def should_still_show_every_card_without_the_scripts():
+    h = re.sub(r"<script.*?</script>", "", page(design=DESIGN), flags=re.S)
+    assert h.count("<script") == 0 and "<b>a</b> One" in h and "<b>b</b> Two" in h and "gain" in h
+
+
+@case
+def should_render_a_recorded_decision_as_decided_and_preselect_it_in_data():
+    h = page(design="## Decisions\n\n### Q1 Which?\n" + GOOD + "- decided: b 2026-12-10 maintainer (#513)\n")
+    assert 'data-status="decided"' in h and "decided 2026-12-10 by maintainer (#513)" in h
+    assert '"decided": "b"' in h
+
+
+@case
+def should_note_free_form_decisions_and_old_features():
+    h = page(design="## Decisions\n\n| # | Decision |\n|---|---|\n| 1 | Use X |\n")
+    assert "free-form Decisions section" in h and 'class="opt' not in h
+    assert "<h2>Decisions</h2>" not in page(design="# D\n\nnothing\n")
+    assert "REQ-T-01" in view().render(mk("old2", "# O\n\n### [REQ-T-01] heading req\n"), "old2")
+
+
+@case
+def should_escape_hostile_text_everywhere_and_keep_two_hashed_scripts():
+    H = HOSTILE
+    design = "## Decisions\n\n### Q1 %s\n%s\n- a: %s — %s\n- b: Two — gain\n- recommended: a\n- discussion: %s http://evil.example/x\n" % (H, H, H, H, H)
+    h = page(req="| [REQ-T-01] | %s | %s |\n" % (H, H), design=design)
+    for raw in ("<script>alert(1)", "<!-- ", 'onload="x()'):
+        assert raw not in h, raw
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in h and "&quot; onload=&quot;x()" in h
+    assert '<a href="http://evil' not in h and "http://evil.example/x" in h
+    scripts = scripts_of(h)
+    assert len(scripts) == 2 and h.count("<script") == 2
+    csp = re.search(r'Content-Security-Policy" content="([^"]*)"', h).group(1)
+    for sc in scripts:
+        assert "'sha256-%s'" % base64.b64encode(hashlib.sha256(sc.encode()).digest()).decode() in csp
+    assert "default-src 'none'" in csp and "img-src data:" in csp and "unsafe-inline" in csp and "script-src 'sha256" in csp
+    titled = view().render(mk("t", "# %s — Requirements\n\nStatus: Proposed\n\n%s" % (H, REQ_TABLE)), "t")
+    assert "<script>alert" not in titled and "&lt;script&gt;" in titled.split("</title>")[0]
+
+
+@case
+def should_write_json_with_every_lt_escaped_and_parse_back_equal():
+    d = {"s": HOSTILE, "k": ["</script>", "<!--"]}
+    out = view().dump(d)
+    assert "<" not in out and json.loads(out) == d
+    data = json.loads(re.search(r"const DATA = (.*?);\n", scripts_of(page(design=DESIGN))[1]).group(1))
+    assert data["feature"] == "feat" and [e["id"] for e in data["entries"]] == ["Q1", "Q2", "Q3"]
+    assert data["entries"][1] == {"id": "Q2", "keys": ["a", "b"], "decided": "a", "superseded": True}
+
+
+@case
+def should_carry_every_remembered_pick_hook():
+    h = page(design=DESIGN)
+    for hook in ("pick-badge", "✓ your pick", "✓ Picked", "'Undo'", "aria-pressed", 'class="live"', 'class="changed"', "your pick: ", "no pick",
+                 'class="thread"', 'class="note"', 'data-id="Q1"', "Reset to recorded", "specter-view:", "Copied", "Selected: press Cmd/Ctrl+C",
+                 "navigator.clipboard", "localStorage", "location.pathname", "opacity"):
+        assert hook in h, hook
+    assert "innerHTML" not in h
+
+
+@case
+def should_render_every_real_feature_of_this_repo_and_acme_shop():
+    for specs in (ROOT / ".specs", ROOT / "examples/acme-shop/.specs"):
+        for d in sorted((specs / "features").iterdir()):
+            assert "<h1>" in view().render(specs, d.name), d
+
+
+def node_run(body):
+    logic = scripts_of(page(design=DESIGN))[0]
+    f = TMP / ("h%d.js" % len(list(TMP.glob("h*.js"))))
+    f.write_text(logic + "\nprocess.stdout.write(JSON.stringify((function(){\n" + body + "\n})()));\n")
+    r = subprocess.run([NODE, str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)
+
+
+def ncase(fn):
+    global skipped
+    if NODE:
+        return case(fn)
+    if REQUIRE_NODE:
+        return case(lambda: (_ for _ in ()).throw(AssertionError("node missing")))
+    skipped += 1
+    return fn
+
+
+ENT = ('const E=[{id:"Q1",keys:["a","b"],decided:"",superseded:false},{id:"Q2",keys:["a","b","c"],decided:"b",superseded:false},'
+       '{id:"Q3",keys:["a","b"],decided:"a",superseded:true}];')
+
+
+@ncase
+def node_copy_text_builds_the_line_and_note_lines():
+    r = node_run(ENT + '''const S=(o)=>Object.assign({sel:{},dis:[],notes:{}},o);const out={};
+    out.none=copyText("f",E,S({}));
+    out.note=copyText("f",E,S({notes:{Q1:"why\\r\\nnot\\u2028so\\u2029"}}));
+    out.pick=copyText("f",E,S({sel:{Q1:"a",Q2:"b"}}));
+    out.changed=copyText("f",E,S({sel:{Q1:"b",Q2:"c"}}));
+    out.nonee=copyText("f",E,S({sel:{Q1:"a"},dis:["Q1a","Q1b"]}));
+    out.sup=copyText("f",E,S({sel:{Q3:"b"},notes:{Q3:"x"}}));
+    return out;''')
+    assert r["none"] == "decisions f: (nothing picked)", r
+    assert r["note"] == "decisions f: (nothing picked)\nQ1: why  not so", r  # each separator is one space
+    assert r["pick"] == "decisions f: Q1 a", r
+    assert r["changed"] == "decisions f: Q1 b, Q2 c", r
+    assert r["nonee"] == "decisions f: Q1 none", r
+    assert r["sup"] == "decisions f: (nothing picked)", r
+
+
+@ncase
+def node_recorded_clean_and_storage_key():
+    r = node_run(ENT + '''return {rec:recorded(E),k1:storageKey("f","/a/x.html"),k2:storageKey("f","/b/x.html"),
+      c:clean("  a\\nb\\r\\nc\\u2028d\\u2029e  "),long:clean("x".repeat(3000)).length,nul:clean(null)};''')
+    assert r["rec"] == {"sel": {"Q2": "b"}, "dis": [], "notes": {}}, r
+    assert r["k1"] == "specter-view:/a/x.html:f" and r["k2"] != r["k1"]
+    assert r["c"] == "a b  c d e" and r["long"] == 2000 and r["nul"] == "", r
+
+
+@ncase
+def node_restore_resets_changed_entries_and_drops_bad_shapes():
+    r = node_run(ENT + '''const good=(o)=>JSON.stringify(Object.assign({decided:{Q1:"",Q2:"b",Q3:"a"},sel:{},dis:[],notes:{}},o));const out={};
+    out.ok=restore(good({sel:{Q1:"a",Q2:"c"},dis:["Q1b"],notes:{Q1:"hi\\nthere"}}),E);
+    out.reset=restore(good({decided:{Q1:"",Q2:"a",Q3:"a"},sel:{Q1:"a",Q2:"c"},dis:["Q2a"],notes:{Q2:"n"}}),E);
+    out.unknown=restore(good({sel:{Q1:"z",Q9:"a"},dis:["Q9a","Q1z"],notes:{Q9:"n"}}),E);
+    out.sup=restore(good({sel:{Q3:"b"},notes:{Q3:"n"}}),E);
+    out.hostile=restore(good({sel:{Q1:"<img onerror=x>"},notes:{Q1:"<img src=x onerror=alert(1)>",Q2:5},dis:["<b>",7]}),E);
+    out.shape=restore(JSON.stringify({decided:{},sel:[],dis:[],notes:{}}),E);
+    out.shape2=restore(JSON.stringify({decided:{},sel:{},dis:{},notes:{}}),E);
+    out.broken=restore("{nope",E);out.nul=restore(null,E);
+    return out;''')
+    rec = {"sel": {"Q2": "b"}, "dis": [], "notes": {}}
+    assert r["ok"] == {"sel": {"Q1": "a", "Q2": "c"}, "dis": ["Q1b"], "notes": {"Q1": "hi there"}}, r["ok"]
+    assert r["reset"] == {"sel": {"Q2": "b", "Q1": "a"}, "dis": [], "notes": {}}, r["reset"]  # only Q2 resets; Q1 keeps its pick
+    assert r["unknown"] == rec, r["unknown"]
+    assert r["sup"] == rec, r["sup"]
+    assert r["hostile"]["sel"] == {"Q2": "b"} and r["hostile"]["dis"] == [] and r["hostile"]["notes"] == {"Q1": "<img src=x onerror=alert(1)>"}, r["hostile"]
+    assert r["shape"] == rec and r["shape2"] == rec and r["broken"] == rec and r["nul"] == rec
+
+
+if skipped:
+    print("SKIP node missing: %d logic cases" % skipped)
 
 
 print("spec_view_test: %d failed" % failed)

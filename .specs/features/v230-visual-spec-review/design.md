@@ -27,9 +27,8 @@ board's (`orchestrator/board_view.py:261`); the kit cannot import the orchestrat
 
 ## Summaries ([REQ-V230-01])
 
-A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the definition is the first `[ID]` in
-requirements.md (as `kit/scripts/spec_lint.py#lint_all` records it), so a later row or prose citing the id is never
-taken; its row's second cell, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
+A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the definition is a table row whose first cell is the id, a heading or a list line (else the first
+mention, as `kit/scripts/spec_lint.py#lint_all` records it), so a row or prose citing the id is never taken; its row's second cell, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
 Fallbacks: a REQ's first sentence (up to `. ` or the end), a task's text up to ` · after:` or ` — `; Markdown marks
 (`**`, backticks) stripped; cut at 80 (REQ) or 48 (task) characters with `…`. The lint WARNs on a lead over those
 lengths; the page cuts it the same way, so a long lead never breaks a node.
@@ -142,8 +141,8 @@ tested under `node`, the clicks in task 7's browser proof):
 
 | State | Markup and script |
 |---|---|
-| picked | card class `on` (tint from `--done`, 3px border), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
-| dismissed | card class `off` (opacity .45), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
+| picked | card class `on` (tint from `--review`, 2px border plus a 2px ring; `--done` stays for decided tags), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
+| dismissed | card class `off` (opacity .4), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
 | question header | `<span class="live">your pick: b</span>` (or `no pick`), and `<span class="changed">changed</span>` while the selection differs from `decided:` |
 | copy | button text `Copied` for 1.2 s on success; on failure of `navigator.clipboard` (common on `file://`), a selected `textarea` and the text `Selected: press Cmd/Ctrl+C` |
 | discuss | a `<textarea class="note" data-id="<id>">` per entry, its `discussion:` lines in a `<ol class="thread">` above it |
