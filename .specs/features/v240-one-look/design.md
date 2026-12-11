@@ -45,14 +45,14 @@ pass through `html.escape`; a key not in `STATES` raises `ValueError`, so no jou
 | `todo` | to do | to do | dashed ring | `faint` |
 | `dest` | reached its star | reached its star | four-point sparkle | `ink` |
 | `review` | waiting for a human | waiting for a human | ring with a dot | `review` |
-| `stopped` | stopped | stopped | ring with a slash (the board's old skip mark), so it never reads as to do | `faint` |
+| `stopped` | stopped | stopped | ring with a slash (the board's old skip mark); changed from style.md's "to-do ring plus a label" so stopped never reads as to do, and style.md follows in task 2 | `faint` |
 
 Aliases: a surface that already shows a word readers know keeps it, mapped to a star state. Each is a row of the
 table, so the check knows it.
 
 | Key | Star state | Word | Colour | Surface |
 |---|---|---|---|---|
-| `ready` | to do | ready | `ink` | spec page task: open, every prerequisite ticked |
+| `ready` | to do | ready | `ink` (was `faint`) | spec page task: open, every prerequisite ticked |
 | `waiting` | to do | waiting | `faint` (was `dim`) | spec page task: open, a prerequisite open |
 | `stale` | stopped | stale | `faint` | board run: no journal line for a while |
 | `unreadable` | stopped | unreadable | `faint` | board run: a journal it cannot read, or an unknown outcome |
@@ -72,7 +72,8 @@ Mappings, so no surface invents a word:
 | Spec report status | Done → `done`, In progress → `in-progress`, Proposed → `proposed`, Blocked → `blocked`, Dropped → `dropped`, Not started → `todo` |
 | Spec page task | done → `done`, ready → `ready`, waiting → `waiting` (unchanged words) |
 
-The board's gate chips (`class="chip ok|bad|todo"`, text `G1`) are not state chips: they have no `c-` class, keep their
+The spec page's decision tags (open, decided, superseded, recommended, your pick) are tags on the pastel fills, not
+state chips, and stay as v230 drew them. The board's gate chips (`class="chip ok|bad|todo"`, text `G1`) are not state chips: they have no `c-` class, keep their
 markup (`orchestrator/tests/sections/board.sh` asserts it) and are styled from the tokens.
 
 ## The audit ([REQ-V240-02])
@@ -127,6 +128,15 @@ live tick; escaping (every journal value through `esc()`, links only http(s)); t
   ANCHOR blocks in its handover (old line, new line, why), the controller applies them, and one added line runs
   `board_sky_test.py`. The behaviours it checks stay the same list (run selection, live refresh, panel, escaping,
   demo, queue); only markup strings change.
+- **Two variants, one visible.** The wide and the vertical constellation are both in the page; CSS shows one
+  (`display:none` on the other, which also takes it out of the accessibility tree). Each carries its own links and
+  one `aria-current="step"`; the rewritten `board.sh` counts exactly one per variant.
+- **Cast and panel names agree.** Journal role → cast name: planner → Architect, builder → Builder, inspector →
+  Inspector, none (gates and tools) → Foreman. The panel's `AGENT` words take the same names (`Architect (planner)`).
+- **Non-state icons.** The queue's and panel's `pr`, `list`, `wait`, `loop` and `x` icons are not states: they stay
+  line icons in the sprite, drawn in `currentColor` and coloured from tokens; only state icons come from `glyph()`.
+- **Over 440 lines.** If `board_view.py` measures over 440 after the split, the builder stops and hands back: a pin
+  past that cap is the maintainer's call.
 - **CSP.** `default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src <hashes>`.
 - **`board_queue.py`.** Its CSS on token names; its icons from the shared sprite.
 - **Fail mode.** If the module does not load, `board_style` raises; the journal's render already swallows board errors
@@ -143,7 +153,9 @@ builders on one story. #216's spec is rewritten against this board when 0.15.0 p
 `spec_report.py` imports the module the house way (its folder is already on `sys.path` for `spec_lint`): `CSS =
 css() + font_face() + REPORT_CSS`, where `REPORT_CSS` is today's rules on the token names. The Status cell becomes
 `chip(key)` from the mapping above; today it writes the status string unescaped, and the mapping removes that path (an
-unknown string cannot occur: `spec_lint.STATES` is a fixed set, and the code falls back to `todo`). The progress bar
+unknown string cannot occur: `spec_lint.STATES` is a fixed set, and the code falls back to `todo`). The mapping is a
+module-level dict, `STATUS_KEY`, so `tests/look_check.py` can render a fixture `.specs` with one feature per status and
+check each chip (task 5, red first: Proposed must render `c-proposed`, never `c-todo`). The progress bar
 fills with `--done`. Still no `<script>`, no URL, same sections and rows, so `tests/sections/citations.sh` and
 `tests/sections/lint.sh` (they grep the page) pass unchanged.
 
@@ -151,17 +163,25 @@ fills with `--done`. Still no `<script>`, no URL, same sections and rows, so `te
 
 `docs_diagrams.py` gains two input kinds and fixes its loop.
 
-- **Templates.** `docs/design/src/{trust-layer,workflow,specter-logo}.svg` hold today's shapes with every colour
+- **Templates.** `docs/design/src/{trust-layer,workflow,specter-logo}.svg` and
+  `docs/design/src/factory-operating-model.html` hold today's shapes and markup with every colour
   written as `{{sky}}` (a dark token) or `{{light:done}}`, and the embedded font as `{{font_face}}`. `fill(name)` swaps
   them from `TOKENS`; an unknown name raises. The first conversion maps each navy hex to its navy token name (all nine
-  per file map one to one; the logo's four too), then puts the C value in by name. FILES gains the two overview SVGs
-  and keeps the logo; `logo()` and `social()` read the filled template, never their own output.
-- **Page blocks.** `factory.css`, `deck/specter-overview.html`, `kit/docs/org-chart.html` and
-  `factory-operating-model.html` each get `/* specter-tokens:start */` and `/* specter-tokens:end */` around their token
+  per file map one to one; the logo's four and the operating model's seven too), then puts the C value in by name.
+  FILES gains the two overview SVGs and the operating-model page and keeps the logo; `logo()` and `social()` read the
+  filled template, never their own output. The operating-model page stays dark only (`color-scheme: dark`, the dark
+  token values written in): its 168 inline SVG fills are drawn for a dark panel, and following light mode would need
+  `var(--token)` in SVG attributes, unchecked in Safari and Firefox. `shortcut:` dark only; give it the light set when
+  the page becomes a living document again.
+- **Page blocks.** `factory.css`, `deck/specter-overview.html` and `kit/docs/org-chart.html` each get `/* specter-tokens:start */` and `/* specter-tokens:end */` around their token
   block; `docs_diagrams.py` rewrites what lies between with a one-line "generated from kit/scripts/tokens.json" comment,
-  `css()` and `font_face()`. Each page's own aliases (`--paper: var(--sky)`, the operating model's `--color-*`) sit
-  after the end marker, as `var()` of tokens. `check` compares every block.
-- **Deck copies.** Q1 a: `deck/public/` goes in task 9, and so do its two FILES entries.
+  `css()` and `font_face()`. Each page's own aliases (`--paper: var(--sky)`) sit
+  after the end marker, as `var()` of tokens. `check` compares every block and every templated file and prints
+  `stale: <path>` for each that differs.
+- **The Slidev deck goes here.** Q1 a: task 6 deletes `deck/slides.md`, `package.json`, `.gitignore` and `public/`,
+  and the two `deck/public/` FILES entries, so no navy file is left for the look check (task 8) and task 9 needs
+  nothing in `docs_diagrams.py`. This keeps tasks 8 and 9 parallel; making 8 wait for 9 would serialise them, and a
+  temporary exemption would need a later edit to `look_check.py`, which task 8 owns.
 - **Roadmap.** `roadmap()` takes its rows from #343's Roadmap table (2026-12-11): 0.13.0 released (operating model,
   manager seats, run 3), 0.14.0 card to story PR as `now` (v200, v210, v220, v230, v240, release #540), 0.15.0 scale
   and see, 1.0 any repo; the Kiro stage band stays; the Next box names the P2 path (the organizer and its live proof,
@@ -205,7 +225,8 @@ rc 0 means four PNGs and no overflow; the PNGs are read for overlaps and linked 
    --specs .specs v240-one-look --out`, `spec_report.py --specs .specs --out`; each audited.
 3. **Files**: every `.svg`, `.html` and `.css` under `docs/` and `kit/docs/`, audited, except `EXEMPT`, each with its
    reason in the script: `docs/design/factory-v2/` (the 12-02 design brief, history), `docs/retro/` and
-   `docs/research/` (dated records).
+   `docs/research/` (dated records). The walk is `os.walk` with a skip list (`node_modules`, `.shots`, `.git`,
+   `.claude`), since the docker copy has no `.git`.
 4. **Generators**: `specter_style.py check`, `docs_diagrams.py check`, `gallery/build.py check`, each rc captured.
 5. **Its own red case**: a temporary copy of one surface with `fill="#123456"` added must give a finding.
 6. **Layout** (P8): with a Playwright Python found (`SPECTER_PLAYWRIGHT_PY`, `~/.specter-run/venv-playwright`, or an
@@ -215,13 +236,12 @@ rc 0 means four PNGs and no overflow; the PNGs are read for overlaps and linked 
    pages unchecked` line, still exit 0; `LOOK_REQUIRE_BROWSER=1` turns that skip into a FAIL. Visual tasks run the
    look check on the host with `LOOK_REQUIRE_BROWSER=1`.
 
-G4 runs `python3 tests/look_check.py` after `org_check.py`. This folds in #507's "`specter_style.py check` runs in G4"
+G4 runs `python3 tests/look_check.py` after the second `org_check.py` call and before `v=$(cat VERSION)`. This folds in #507's "`specter_style.py check` runs in G4"
 item; task 8 says so on #507.
 
 ## Overview refresh ([REQ-V240-10])
 
-Task 9, the controller's, after the visuals land: Q1 a deletes `deck/slides.md`, `package.json`, `.gitignore` and
-`public/`, and exports `specter-overview.pdf` from the HTML with Playwright (`page.pdf` at 1920×1080, a small print
+Task 9, the controller's, after the visuals land (the Slidev files are already gone in task 6): it exports `specter-overview.pdf` from the HTML with Playwright (`page.pdf` at 1920×1080, a small print
 rule in the page). The terminal screenshots are redrawn from their `.txt` captures with
 `docs/design/terminal_shot.py` (now in palette C; output unchanged, so no re-capture) and the spec report screenshot is
 shot again from the re-skinned page. `docs/overview/README.md` gets the exact commands; `CHANGELOG.md` one entry for
@@ -366,4 +386,5 @@ check's G4 line is one `&& python3 tests/look_check.py` to drop.
 `docs/design/style.md` (the table, the chip rule, the Evidence section, the gallery link), `docs/reference.md` (the
 `audit` command), `docs/overview/README.md` (deck, screenshots and how to redo them), `CHANGELOG.md`, #507 (the
 `specter_style.py check` item done here), #539 (a follow-up line for the HTML minimum text size and the Safari and
-Firefox check). AGENTS.md's G4 row needs no edit: its command stays `sh tests/gates.sh --only G4`.
+Firefox check). AGENTS.md's G4 row lists what G4 runs and will not name the look check: flagged on the story PR as the maintainer's
+edit (its command, `sh tests/gates.sh --only G4`, stays).

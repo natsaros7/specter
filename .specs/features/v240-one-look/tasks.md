@@ -17,23 +17,25 @@ specter, G4 runs `tests/look_check.py` from task 8.
   don't), `kit/scripts/tokens.json`, and the gallery (`docs/design/gallery/` once task 7 lands; until then the local
   `~/.specter-run/status/style-gallery/`). Each surface is drawn to it from the first commit, not re-skinned later (v230
   added its look as a late task 8).
-- **Decided.** Every entry is decided. The maintainer, 2026-12-11: Q1 a (the HTML deck only, task 9) and Q2 b (the
+- **Decided.** Every entry is decided. The maintainer, 2026-12-11: Q1 a (the HTML deck only: task 6 deletes Slidev, task 9 exports the PDF) and Q2 b (the
   gallery's board layout now, tasks 3 and 4).
 - **Gates.** Every task: its own check below, then `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured,
   output under `$TMPDIR`). Visual tasks also run the shots proof (design.md "Screenshots"): light and dark, 1280 and
   390 px, `tests/shots.sh` rc 0 (no horizontal overflow), PNGs read for overlaps and linked in the PR's Evidence.
 
 - [ ] 1 **Shots in both themes; overflow fails.** Each width shot light and dark; any overflow exits 1; the proof runs on main — [REQ-V240-09]
-  Touches: `tests/shots.py`, `tests/spec_view_proof.py`, `.gitignore` (`.shots/`).
+  Touches: `tests/shots.py`, `tests/spec_view_proof.py`, `.gitignore` (`.shots/`), new
+  `tests/fixtures/shots/{clean,wide}.html` (committed, so a reviewer can replay the Verify).
   Goal: every visual proof in this story gets four shots and a hard overflow check from one command
   Read: design.md Screenshots; `tests/shots.sh` (unchanged: it deletes and checks `<stem>-1280.png`)
-  Do: per width, a light page writing `<stem>-<w>.png` and a dark page (`color_scheme="dark"`) writing
+  Do: red first: `sh tests/shots.sh tests/fixtures/shots/wide.html ~/.specter-run/shots/v240-t1` on today's
+  `shots.py` exits 0 (nothing measures overflow; keep the transcript); then per width, a light page writing `<stem>-<w>.png` and a dark page (`color_scheme="dark"`) writing
   `<stem>-dark-<w>.png`; `overflow(page)` (scrollWidth against clientWidth) after load, an overflow line per hit; exit
   1 on any overflow or broken image; docstring updated. In `spec_view_proof.py`: `--v200-ref` defaults to `HEAD`, and
-  its v230 and v200 shots assert `overflow(page) == 0` at both widths and themes. Two fixtures under `.shots/`: a clean page, and one with a
-  600 px wide block
-  Verify: `sh tests/shots.sh .shots/clean.html ~/.specter-run/shots/v240-t1` rc 0 with four PNGs;
-  `sh tests/shots.sh .shots/wide.html ~/.specter-run/shots/v240-t1` rc 1 printing `overflows at 390 px`;
+  its v230 and v200 shots assert `overflow(page) == 0` at both widths and themes. The two fixtures: a clean page, and
+  one with a 600 px wide block
+  Verify: `sh tests/shots.sh tests/fixtures/shots/clean.html ~/.specter-run/shots/v240-t1` rc 0 with four PNGs;
+  `sh tests/shots.sh tests/fixtures/shots/wide.html ~/.specter-run/shots/v240-t1` rc 1 printing `overflows at 390 px`;
   `~/.specter-run/venv-playwright/bin/python tests/spec_view_proof.py` with no arguments exits 0 on the branch; then
   `sh tests/gates.sh --docker` exits 0
 - [ ] 2 **One state table, chips and the audit.** The module's table, `chip(key, detail)`, `waiting` in faint, `audit()` and its CLI — [REQ-V240-01] [REQ-V240-02]
@@ -43,8 +45,9 @@ specter, G4 runs `tests/look_check.py` from task 8.
   Goal: one table says every state's word, glyph and colour, and a pure audit can find any surface that strays
   Read: the design system (Resume here); design.md One vocabulary, The audit; v230's requirement "The page wears the one specter look" in `.specs/features/v230-visual-spec-review/requirements.md`
   Do: red first in `tests/look_check.py` (every case design.md Tests lists for task 2); then `STATES`, `chip()` with
-  the key guard and escaped detail, the `stopped` glyph, `waiting` in `faint`, `audit()` and `audit FILE...`; switch
-  `spec_view.py` to `chip(key)`; no behaviour change on the spec page beyond the `waiting` colour
+  the key guard and escaped detail, the `stopped` glyph (style.md's table follows), `waiting` in `faint` and `ready` in `ink`, `audit()` and
+  `audit FILE...`; switch `spec_view.py` to `chip(key)`; no behaviour change on the spec page beyond the `waiting` and
+  `ready` colours, which are intended (the #539 gallery call 3) and named in the PR with the test lines that change
   Verify: `python3 tests/look_check.py` exits 0; `SPEC_VIEW_REQUIRE_NODE=1 python3 tests/spec_view_test.py` exits 0 on
   Python 3.8 and current; `python3 kit/scripts/specter_style.py check` exits 0; shots proof of this feature's spec page
   (`python3 kit/scripts/spec_view.py --specs .specs v240-one-look --out .shots/spec.html`); then
@@ -62,7 +65,8 @@ specter, G4 runs `tests/look_check.py` from task 8.
   kit/scripts/specter_style.py audit` on a rendered sample exits 0; then `sh tests/gates.sh --docker` exits 0
 - [ ] 4 **The board page in the gallery layout.** Header, rail, constellation, Waiting on you, cast; board.sh by ANCHOR · after: 1, 3 — [REQ-V240-04] [REQ-V240-11]
   Touches: new `orchestrator/board_style.py`, `orchestrator/board_view.py`, `orchestrator/board_queue.py`,
-  `.specs/spec-kit.json` (the `board_view.py` pin and long-lines rows), and as ANCHOR blocks only
+  `.specs/spec-kit.json` (the `board_view.py` pin and long-lines rows, and `board.sh`'s long-lines row, 18 today, if
+  the rewrite moves it), and as ANCHOR blocks only
   `orchestrator/tests/sections/board.sh` (the controller applies them).
   Goal: the maintainer opens the board and sees the gallery's board page with his real runs, light and dark, phone and
   desktop, and every old behaviour still works
@@ -74,45 +78,58 @@ specter, G4 runs `tests/look_check.py` from task 8.
   adds `font-src data:`; the queue pane restyled. Builders cannot write `*.sh`: write the new `board.sh` section as
   ANCHOR blocks in the handover (each old line, its new line, why; plus the line that runs `board_sky_test.py`), same
   behaviours, new markup; the controller applies them before the gate run. Measure `board_view.py`: drop its pin if it
-  is at or under 400, else set it to the measured size, at most 440, and name the section that keeps it there
+  is at or under 400, else set it to the measured size, at most 440, and name the section that keeps it there; over
+  440, stop and hand back (design.md The board)
   Verify: with the controller's `board.sh` in, `sh tests/gates.sh --only G6` exits 0; `python3
   kit/scripts/specter_style.py audit .shots/board-demo.html` exits 0; shots proof of the demo (`python3 -B -c "import
   sys; sys.path.insert(0, 'orchestrator'); import board; board.demo('.shots')"`, then `.shots/board-demo.html`): light
   and dark, 1280 and 390, rc 0, read against the gallery's board shots for overlaps; then `sh tests/gates.sh --docker`
   exits 0
 - [ ] 5 **The spec report in the specter look.** CSS and font from the module, statuses as chips · after: 1, 2 — [REQ-V240-05] [REQ-V240-11]
-  Touches: `kit/scripts/spec_report.py`, `.specs/spec-kit.json` (its long-lines row, if it moves).
+  Touches: `kit/scripts/spec_report.py`, `tests/look_check.py` (the status cases), `.specs/spec-kit.json` (its
+  long-lines row, if it moves).
   Goal: every installed project's report opens in palette C, light and dark, with the same rows
   Read: the design system (Resume here); design.md The spec report; `tests/sections/citations.sh` and `tests/sections/lint.sh` (they grep the page)
-  Do: replace the inline CSS with `css()`, `font_face()` and the rules on token names; the Status cell through the
-  spec report mapping and `chip()`; the bar in `--done`; still no script and no URL
-  Verify: `sh tests/gates.sh --only G3` exits 0 with those sections unchanged; `python3 kit/scripts/specter_style.py
+  Do: red first in `tests/look_check.py`: a fixture `.specs` in a `tempfile` folder with one feature per status
+  (Done, In progress, Proposed, Blocked, Dropped, Not started) rendered by today's `spec_report.py` fails the cases
+  (no `c-proposed` chip); then replace the inline CSS with `css()`, `font_face()` and the rules on token names; the
+  Status cell through `STATUS_KEY` and `chip()`; the bar in `--done`; still no script and no URL
+  Verify: `python3 tests/look_check.py` exits 0 with the status cases (Proposed renders `c-proposed`, never `c-todo`);
+  `sh tests/gates.sh --only G3` exits 0 with those sections unchanged; `python3 kit/scripts/specter_style.py
   audit .shots/report.html` exits 0; shots proof (`python3 kit/scripts/spec_report.py --specs .specs --out
   .shots/report.html`); then `sh tests/gates.sh --docker` exits 0
-- [ ] 6 **Static pictures and pages from the tokens.** SVG templates, marked token blocks, the logo loop, the roadmap text · after: 1 — [REQ-V240-06] [REQ-V240-07]
+- [ ] 6 **Static pictures and pages from the tokens.** SVG templates, marked token blocks, the logo loop, the roadmap text · after: 1, 2 — [REQ-V240-06] [REQ-V240-07] [REQ-V240-10]
   Touches: `docs/design/docs_diagrams.py`, new `docs/design/src/` (trust-layer, workflow, specter-logo templates),
   `docs/overview/{trust-layer,workflow,roadmap}.svg`, `docs/assets/{specter-logo,social-preview}.svg`,
   `docs/overview/factory.css`, `docs/overview/deck/specter-overview.html` (the token block only),
-  `kit/docs/org-chart.html`, `docs/design/factory-operating-model.html`.
+  `kit/docs/org-chart.html`, `docs/design/factory-operating-model.html` (from its new template in `docs/design/src/`);
+  deleted (Q1 a): `docs/overview/deck/{slides.md,package.json,.gitignore,public/}`.
   Goal: no static picture or page holds a navy colour, and one token edit plus one command updates them all
   Read: the design system (Resume here); design.md Static visuals; #343's Roadmap section; `docs/design/style.md` "A diagram that renders on GitHub"
-  Do: convert the three SVGs to templates (navy hex → navy token name → `{{name}}`); add `fill()`, the page-block
-  rewrite with markers and the files to FILES and `check`; `logo()` and `social()` read the filled template; the
-  roadmap rows from #343 (no private name, `today (<VERSION>)` kept); leave `deck/public/` to task 9
+  Do: convert the three SVGs and the operating-model page to templates (navy hex → navy token name → `{{name}}`; the
+  page dark only); add `fill()`, the page-block rewrite with markers for the other three pages, the files to FILES,
+  and `check` naming each stale file; `logo()` and `social()` read the filled template; the roadmap rows from #343 (no
+  private name, `today (<VERSION>)` kept); delete the Slidev deck and the two `deck/public/` FILES entries (design.md
+  "The Slidev deck goes here")
   Verify: `python3 docs/design/docs_diagrams.py check` exits 0; `python3 kit/scripts/specter_style.py audit` on every
-  file this task touches exits 0; a scratch edit of one token in a copy of `tokens.json` makes `check` exit 1 (then
-  reverted); shots proof of `roadmap.svg`, `trust-layer.svg`, `workflow.svg`, `docs/overview/factory.html` and
-  `kit/docs/org-chart.html`; then `sh tests/gates.sh --docker` exits 0
+  file this task writes exits 0; in a scratch worktree, one token edited in place in `kit/scripts/tokens.json` makes
+  `check` exit 1 naming every listed file, and `docs_diagrams.py` then rewrites them all; shots proof of all nine
+  changed files: `roadmap.svg`, `trust-layer.svg`, `workflow.svg`, `specter-logo.svg`, `social-preview.svg`,
+  `docs/overview/factory.html` (for `factory.css`), `deck/specter-overview.html`, `kit/docs/org-chart.html` and
+  `docs/design/factory-operating-model.html`; then `sh tests/gates.sh --docker` exits 0
 - [ ] 7 **The gallery in the repo, palette C only.** `docs/design/gallery/` with build.py, pages and a check · after: 1, 2 — [REQ-V240-08]
   Touches: new `docs/design/gallery/` (`build.py`, the nine pages, `diagram.svg`, `data/`), `docs/design/style.md`
   (one line: the gallery is what good looks like).
   Goal: what good looks like ships with the repo and cannot drift from the tokens
   Read: the design system (Resume here); design.md The gallery; the local `~/.specter-run/status/style-gallery/build.py`
   Do: copy and slim per design.md (no palette switch, no validator, no thumbnails or "Not this" images, the module's
-  helpers instead of copies, chips through `chip(key, detail)`, imports by relative path); scrub the private project
-  name and the maintainer's name; add `check`
+  helpers instead of copies, chips through `chip(key, detail)`, imports by relative path); fit G1's limits by
+  splitting, never by a pin or exemption (as copied it fails 6 times: five functions over 80 lines, lines over 160
+  characters); scrub the private project name, the maintainer's name and the `~/.specter-run` path in the org page;
+  add `check`
   Verify: `python3 docs/design/gallery/build.py check` exits 0; `grep -rn 'data-palette\|/private/tmp' docs/design/gallery`
-  finds nothing, and neither does a grep for the private names listed in the task issue; `python3
+  finds nothing, and neither does a grep for `.specter-run` or the private names listed in the task issue;
+  `python3 kit/scripts/hygiene.py --specs .specs` gives no FAIL for the folder; `python3
   kit/scripts/specter_style.py audit docs/design/gallery/*.html` exits 0; shots proof of `index.html`, `board.html` and
   `spec.html`; then `sh tests/gates.sh --docker` exits 0
 - [ ] 8 **The look check in G4.** Colours, words and layout of every surface; one G4 line · after: 4, 5, 6, 7 — [REQ-V240-03] [REQ-V240-12]
@@ -123,18 +140,18 @@ specter, G4 runs `tests/look_check.py` from task 8.
   Read: design.md The look check; `tests/gates.sh` G4
   Do: red first (the planted `fill="#123456"` copy and a planted 600 px block must fail); then the surfaces, the scan,
   the layout sub-check (design.md The look check, step 6; P8) and the three checks, each
-  rc captured; hand the controller the exact `&& python3 tests/look_check.py` to append after `org_check.py`; note on
+  rc captured; hand the controller the exact `&& python3 tests/look_check.py` to append after the second
+  `org_check.py` call, before `v=$(cat VERSION)`; flag AGENTS.md's G4 row on the story PR (the maintainer's edit); note on
   #507 that its `specter_style.py check` item is done here
   Verify: `LOOK_REQUIRE_BROWSER=1 python3 tests/look_check.py` exits 0 on the host and lists every surface and file it
   read; without Playwright it prints the SKIP line and exits 0, and exits 1 with `LOOK_REQUIRE_BROWSER=1`; with the G4 line in,
   `sh tests/gates.sh --only G4` exits 0; then `sh tests/gates.sh --docker` exits 0
 - [ ] 9 **Overview refresh in the look.** One HTML deck (Q1 a), its PDF, the screenshots redrawn, README and changelog · after: 5, 6 — [REQ-V240-10]
-  Touches: `docs/overview/deck/` (Q1 a: delete `slides.md`, `package.json`, `.gitignore`, `public/`; a print rule
-  in `specter-overview.html`; `specter-overview.pdf`), `docs/design/docs_diagrams.py` (drop the two `deck/public/`
-  FILES entries), `docs/overview/screenshots/*.png`, `docs/overview/README.md`, `CHANGELOG.md`.
+  Touches: `docs/overview/deck/specter-overview.html` (a print rule), `docs/overview/deck/specter-overview.pdf`,
+  `docs/overview/screenshots/*.png`, `docs/overview/README.md`, `CHANGELOG.md`.
   Goal: the overview a new reader opens is one deck and one set of pictures, all in palette C
   Read: the design system (Resume here); design.md Overview refresh; `docs/overview/README.md` Deck and Screenshots
-  Do: delete the Slidev source and copies (Q1 a); redraw each terminal PNG from its `.txt` with `docs/design/terminal_shot.py` at its current size and shoot
+  Do: redraw each terminal PNG from its `.txt` with `docs/design/terminal_shot.py` at its current size and shoot
   it with Playwright (transparent background); shoot the re-skinned spec report for `07-spec-report.png`; export the
   PDF from the HTML; write the exact commands into the README; one CHANGELOG entry for the story
   Verify: `python3 docs/design/docs_diagrams.py check` exits 0; every PNG keeps its size and is read for overlaps;
