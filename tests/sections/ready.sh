@@ -208,6 +208,10 @@ for k in 'pull_request_target' 'environment:' 'persist-credentials: false' 'comm
 awk "/if: steps.check.outputs.rc != '0'/{f=1} f" "$AM" | grep -qF -e 'dismissals' && awk "/if: steps.check.outputs.rc != '0'/{f=1} f" "$AM" | grep -qF -e '--disable-auto' || fail "14b: specter-auto-merge.yml has no failed-check path that dismisses and disables auto-merge"
 # a fork PR is a stranger's text: the job runs only for a same-repo head and a trusted author
 for k in 'head.repo.full_name' 'author_association'; do grep -E '^[[:space:]]*if:' "$AM" | grep -qF -e "$k" || fail "14b: specter-auto-merge.yml job if: does not name $k"; done
+# #376: a final story PR (head <prefix>/<story>/integration) is the maintainer's merge-commit merge: the job never runs for it
+grep -E '^[[:space:]]*if:' "$AM" | grep -qF -e "!endsWith(github.event.pull_request.head.ref, '/integration')" \
+  || fail "14b: specter-auto-merge.yml job if: does not skip a head ending in /integration"
+grep -qF -e '`<prefix>/<story>/integration`' "$RL" || fail "14b: review-loop.md does not say the job skips an integration head"
 ! grep -E '^[[:space:]]*(- )?uses:' "$AM" | grep -vE '@[0-9a-f]{40}( |$)' | grep -q . || fail "14b: specter-auto-merge.yml has an action not pinned by sha"
 ! grep -vE '^[[:space:]]*#' "$AM" | grep -E 'GITHUB_TOKEN|^[[:space:]]*(push|schedule|workflow_run):' | grep -q . || fail "14b: specter-auto-merge.yml uses GITHUB_TOKEN or a push/schedule/workflow_run trigger"
 # the lessons ship in the kit: setup.md names the container wrap and the empty-mount note

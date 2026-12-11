@@ -15,7 +15,7 @@ You implement ONE task. Rules for this run, which override anything above that s
   `.specs/steering/lessons.md` (when present) and the repo's `AGENTS.md`. Follow them. Where one conflicts with the task,
   write a `## Decision needed` section as the "Do only" rule below says, and stop.
 - Do not edit `.specs/steering/`, `.specs/kit/`, `.specs/spec-kit.json` (except as Hygiene says below), agent instruction files (`AGENTS.md`,
-  `CLAUDE.md`, ...), `orchestrator/`, the pass list `.specs/features/<feature>/done-<n>.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: the batch tick PR does (O3).
+  `CLAUDE.md`, ...), `orchestrator/`, the pass list `.specs/features/<feature>/done-<n>.md`, `.specs/features/*/requirements.md` or `.specs/features/*/tasks.md` (any feature's; domain specs are still yours to update, per sync.md). Don't tick `tasks.md`: in platform mode the orchestrator ticks this task's line before each commit, and any other edit to it halts the run.
 - Do only what the task says. Where the spec is silent, or contradicts the shipped code or a test that pins it, change nothing and
   write a `## Decision needed` section above the Behaviour block: both sides with `path:line`, which one you would keep and why.
   The run stops there for a human.

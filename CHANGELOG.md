@@ -18,6 +18,24 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - The page wears the one specter look (cream paper by day, plum night by dark): the style module, tokens and the Hand font move
   into `kit/scripts/` so installed projects get them; pen edges, task states as stars plus a word, pastel decision cards.
 
+### Changed, integration-branch publishing (v200, #368)
+- With `--plan`, every factory PR, ready or draft, targets the story's integration branch `orch/<feature>/integration`. The
+  sandbox's HEAD must be that branch's tip when the remote has it, else `main`'s tip; the first task's run creates the branch
+  at its base (one more no-force refspec, journaled `integration_created`). The driver merges each ready task PR there with
+  `kit/scripts/merge_bar.py`, and the maintainer merges the story's one final PR into `main`. `orchestrator/` still merges nothing.
+- A task PR ticks its own line: before each round's commit the orchestrator flips task n's checkbox in `tasks.md`, and the
+  trust check accepts a changed `tasks.md` only as exactly that flip (journal `tick`). Offline runs do not tick.
+- The PR body passes the merge bar's `pr_body.check` on its own: summary-first parts and an Evidence block, Gates and Review
+  between the `pr_body:fill` markers (`VERDICT: CLEAN` and the gates line on the ready path only), Readiness after them. The
+  base's check runs on the exact posted text before the push; a finding opens a draft whose body starts `**Not ready:** pr_body:`.
+- A ticked prerequisite blocks a dependant only while one of its `orch/` PRs is open and none is merged, and the refusal names
+  the open PR (#407): a ported mirror PR, closed unmerged, no longer stalls later runs.
+- Kit, installed on upgrade: the auto-merge template's job never runs for a head ending in `/integration`, so it cannot
+  approve or squash a final story PR (#376); `review-loop.md` and `final-pr.md` say so.
+- Spec: v090's Slice 3 is amended to queue, lock and gate per integration branch, with no tick PR. The R3 recipe deletes the
+  mirror's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on the mirror, and ports each story
+  as one PR into a specter `story/<slug>/integration` branch.
+
 ## [0.13.0] - 2026-12-09
 
 Review scaling (v095) and orchestrator slice 1 (v090), which add the container runtime and the factory board. The operating
