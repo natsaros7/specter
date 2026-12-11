@@ -22,60 +22,64 @@ import spec_format  # noqa: E402
 import spec_graph  # noqa: E402
 import spec_lint  # noqa: E402
 import spec_report  # noqa: E402
+import specter_style  # noqa: E402
 
 E = html.escape
 BUTTONS = ('<div class="btns"><button class="pick" aria-pressed="false">Pick</button>'
            '<button class="dis" aria-pressed="false">Dismiss</button></div>')
 STATE_WORDS = {"done": "done", "ready": "ready: every prerequisite is done", "waiting": "waiting on a prerequisite"}
+STATE_SHORT = {"done": "done", "ready": "ready", "waiting": "waiting"}
 PICTURES = (("what-changes.svg", "image/svg+xml"), ("what-changes.png", "image/png"))
-CSS = spec_report.CSS + """
-h3{margin:0 0 .3rem;font:600 1rem/1.3 var(--sans)}.lead{font-size:1.1rem;margin:.4rem 0 1rem}.prog{margin:.4rem 0}
-.prog .bar{max-width:420px;height:10px}.prog .bar i{background:var(--done)}h2{margin-top:2.5rem}.mu{color:var(--muted);font-size:.85rem}
-img.pic{display:block;max-width:100%;border:1px solid var(--line);border-radius:12px;background:var(--sky-2)}
-.q{margin:1.2rem 0;padding:1rem;border:1px solid var(--line);border-radius:12px;background:var(--sky-2)}
-.q.sup{opacity:.6}.qid{font-family:var(--mono);color:var(--review)}.flag{min-height:1.3rem;margin-bottom:.5rem}
+CSS = specter_style.css() + "\n" + specter_style.font_face() + """
+*{box-sizing:border-box}html{background:var(--sky);color-scheme:dark}
+@media (prefers-color-scheme:light){html:not([data-theme="dark"]){color-scheme:light}}html[data-theme="light"]{color-scheme:light}
+body{margin:0;padding:2rem 1rem 7rem;background:var(--sky);color:var(--ink);font:15px/1.55 var(--sans)}main{max-width:960px;margin:auto}
+a{color:var(--ink);text-underline-offset:3px;text-decoration-color:var(--faint)}:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+h1{margin:0;font:400 2.2rem/1.2 var(--serif)}h2{margin:2.5rem 0 .75rem;font:400 1.5rem/1.3 var(--serif)}code{font:.85em var(--mono)}
+h3{margin:0 0 .3rem;font:600 1rem/1.3 var(--sans)}.lead{font-size:1.1rem;margin:.4rem 0 1rem;color:var(--muted)}.prog{margin:.4rem 0}
+.stars{display:inline-flex;gap:2px;vertical-align:middle;margin-right:.5rem}.stars svg{overflow:visible}.mu{color:var(--muted);font-size:.85rem}
+.chip{display:inline-flex;align-items:center;gap:6px;font:12.5px/1 var(--mono);color:var(--muted);white-space:nowrap}.chip svg{flex:none;overflow:visible}
+.c-bad{color:var(--bad)}.c-now{color:var(--now)}.c-review{color:var(--review)}.c-done{color:var(--done)}
+img.pic{display:block;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--sky-2)}
+.q{margin:1.2rem 0;padding:1rem 1.25rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--sky-2)}
+.q.sup{opacity:.6;background:var(--fill-neutral)}.qid{font-family:var(--mono);color:var(--review)}.flag{min-height:1.3rem;margin-bottom:.5rem}
 .rev,.tag{display:inline-block;margin-right:.3rem;padding:0 .5rem;border-radius:99px;font-size:.75rem;font-weight:600;
-border:1px solid var(--review);color:var(--review)}
-
-.rev{border-color:var(--now);color:var(--now)}.tag.dec{border-color:var(--done);color:var(--done)}.tag.open{border-color:var(--now);color:var(--now)}
-.tag.sup{border-color:var(--muted);color:var(--muted)}.tag.rec{align-self:flex-start}
+border:1px solid var(--line);color:var(--ink);background:var(--fill-neutral)}
+.rev{background:var(--fill-bad);border-color:var(--bad)}.tag.dec{background:var(--fill-done);border-color:var(--done)}
+.tag.open{background:var(--fill-now);border-color:var(--now)}.tag.rec{align-self:flex-start;background:var(--fill-review);border-color:var(--review)}
 .opts{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}
-.opt{padding:.8rem;border:2px solid var(--line);border-radius:10px;background:var(--sky);display:flex;flex-direction:column;gap:.35rem}
-.opt p{margin:0;font-size:.9rem;color:var(--muted);flex:1}.opt .tag{align-self:flex-start}
-.opt.on{border-color:var(--review);box-shadow:0 0 0 2px var(--review);background:color-mix(in srgb,var(--review) 18%,var(--sky))}
+.opt{padding:.8rem;border:1px solid var(--line);border-radius:12px;background:var(--sky);display:flex;flex-direction:column;gap:.35rem}
+.opt p{margin:0;font-size:.9rem;color:var(--muted);flex:1}.opt .tag{align-self:flex-start}.opt.dec{border-color:var(--done);background:var(--fill-done)}
+.opt.on{border:3px solid var(--now);padding:calc(.8rem - 2px);background:var(--fill-now)}
 .opt.off{opacity:.4}.opt.off .ch{text-decoration:line-through}
-.pick-badge{align-self:flex-start;padding:0 .5rem;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--review);color:var(--sky)}
+.pick-badge{align-self:flex-start;padding:0 .5rem;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--now);color:var(--sky)}
 .btns,.disc,#sticky,.live,.changed{display:none}.js .btns{display:flex;gap:.5rem}.js .disc{display:block}.js #sticky{display:flex}
-.js .live{display:inline;margin-left:.4rem;font:.9rem var(--mono);color:var(--review)}
+.js .live{display:inline;margin-left:.4rem;font:.9rem var(--mono);color:var(--now)}
 .js .changed{display:inline;margin-left:.4rem;padding:0 .5rem;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--now);color:var(--sky)}
 .js .changed[hidden]{display:none}
-button{font:inherit;font-size:.85rem;padding:.25rem .8rem;border-radius:8px;border:1px solid var(--line);
-background:var(--sky-2);color:var(--ink);cursor:pointer}
-
+button{font:600 13px var(--sans);padding:.35rem .8rem;border-radius:10px;border:1px solid var(--line);
+background:var(--sky-3);color:var(--ink);cursor:pointer}
 #fallback[hidden]{display:none}
-button:hover{border-color:var(--review)}button:disabled{opacity:.5;cursor:default}
-button[aria-pressed=true].pick{background:var(--review);color:var(--sky);border-color:var(--review);font-weight:700}
-.thread{margin:.4rem 0;padding-left:1.4rem;color:var(--muted);font-size:.88rem}.disc{margin-top:.8rem}
+button:hover{border-color:var(--faint)}button:disabled{opacity:.5;cursor:default}
+button[aria-pressed=true].pick,#copy{background:var(--now);color:var(--sky);border-color:var(--now)}#copy:disabled{background:var(--sky-3);color:var(--ink)}
+.thread{margin:.4rem 0;padding-left:1.4rem;color:var(--muted);font-size:.88rem}.disc{margin-top:.8rem}.disc label{font:18px var(--hand)}
 .disc textarea,#fallback{display:block;width:100%;margin-top:.2rem;padding:.5rem;font:14px var(--sans);color:var(--ink);
-background:var(--sky);border:1px solid var(--line);border-radius:8px}
-
-body{padding-bottom:7rem}
+background:var(--sky);border:1px solid var(--line);border-radius:10px}
 #sticky{position:fixed;left:0;right:0;bottom:0;padding:.7rem 1rem;background:var(--sky-2);border-top:1px solid var(--line);
 gap:1rem;align-items:center;justify-content:center;flex-wrap:wrap}
-
 #line{font:14px var(--mono);white-space:pre-wrap;max-width:60rem}#msg{font-size:.85rem;color:var(--muted)}
-.nd{--c:var(--line);--w:2px}.nd.done{--c:var(--done)}.nd.ready{--c:var(--now);--w:4px}.nd.waiting{--c:var(--muted)}.nd.sel{--w:6px}
-g.nd{cursor:pointer}g.nd rect{fill:color-mix(in srgb,var(--c) 14%,var(--sky));stroke:var(--c);stroke-width:var(--w)}
-g.nd.waiting rect,i.nd.waiting{stroke-dasharray:5 4;border-style:dashed}g.nd:focus{outline:none}g.nd:focus rect{stroke-width:6px}
-g.nd text{fill:var(--ink);font:13px var(--sans)}g.nd .nn{font-weight:600}g.nd .nt{fill:var(--muted);font-size:11.5px}
-i.nd{display:inline-block;width:22px;height:14px;border-radius:4px;margin-right:.4rem;vertical-align:-1px;
-border:var(--w) solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--sky))}
-svg.graph{max-width:100%;height:auto;background:var(--sky-2);border:1px solid var(--line);border-radius:12px}
-.ed{stroke:var(--muted);stroke-width:1.6;fill:none}.ed.im{stroke-dasharray:4 4}.mk{fill:var(--muted)}svg.lg{width:28px;height:8px;margin-right:.4rem}
+g.nd{cursor:pointer}g.nd rect{fill:var(--sky);stroke:var(--line);stroke-width:1.5}g.nd.done rect{fill:var(--fill-done)}
+g.nd.ready rect{fill:var(--fill-neutral)}g.nd.waiting rect{stroke-dasharray:5 4}
+g.nd.sel rect,g.nd:focus rect{stroke:var(--pen);stroke-width:3}
+g.nd:focus{outline:none}g.nd text{fill:var(--ink);font:13px var(--sans)}g.nd .nn{font:17px var(--hand)}g.nd .nt{fill:var(--muted);font-size:11.5px}
+svg.graph{max-width:100%;height:auto;background:var(--sky-2);border:1px solid var(--line);
+border-radius:var(--radius)}
+.ed.im path{stroke-dasharray:4 4}svg.lg{width:28px;height:8px;margin-right:.4rem;vertical-align:middle}
+svg.lg line{stroke:var(--pen);stroke-width:1.6;stroke-dasharray:4 4}
 .legend{display:flex;flex-wrap:wrap;gap:1rem;margin:.5rem 0;font-size:.85rem;color:var(--muted)}
-#tip{margin-top:.6rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:10px;background:var(--sky-2);min-height:3.2rem}
+#tip{margin-top:.6rem;padding:.7rem 1rem;border:1px solid var(--line);border-radius:12px;background:var(--sky-2);min-height:3.2rem}
 .notes{color:var(--muted);font-size:.85rem}
-.rq{border:1px solid var(--line);border-radius:10px;background:var(--sky-2);margin:.4rem 0;padding:.5rem .9rem}.rq summary{cursor:pointer}
+.rq{border:1px solid var(--line);border-radius:12px;background:var(--sky-2);margin:.4rem 0;padding:.5rem .9rem}.rq summary{cursor:pointer}
 .rq p{margin:.5rem 0 0;font-size:.88rem;color:var(--muted);white-space:pre-wrap}.rq b{color:var(--ink)}
 .rid{font-family:var(--mono);color:var(--review);margin-right:.5rem}
 """
@@ -248,11 +252,12 @@ def entry_html(e, sup_by, known):
     cards = ""
     for key, label, trade in e["options"]:
         tags = '<span class="tag rec">recommended</span>' if key == rec else ""
-        if dec and dec[0] == key:
+        is_dec = bool(dec and dec[0] == key)
+        if is_dec:
             tags += '<span class="tag dec">decided %s by %s</span>' % (E(dec[1]), E(dec[2]))
         btns = "" if sup else BUTTONS
-        cards += ('<div class="opt" data-id="%s" data-key="%s"><div class="ch"><b>%s</b> %s</div>%s<p>%s</p>%s</div>'
-                  % (E(e["id"]), E(key), E(key), E(label), tags, E(trade or ""), btns))
+        cards += ('<div class="opt%s" data-id="%s" data-key="%s"><div class="ch"><b>%s</b> %s</div>%s<p>%s</p>%s</div>'
+                  % (" dec" if is_dec else "", E(e["id"]), E(key), E(key), E(label), tags, E(trade or ""), btns))
     rev = e["reverses"][0] if e["reverses"] else ""
     flag = ""
     if rev:
@@ -288,23 +293,26 @@ def decisions_section(design):
 def tasks_section(m):
     if not m["nodes"] and not m["notes"]:
         return ""
-    legend = "".join('<span><i class="nd %s"></i>%s</span>' % (st, st) for st in STATE_WORDS)
-    legend += '<span><svg class="lg" viewBox="0 0 28 8"><line class="ed im" x1="0" y1="4" x2="28" y2="4"/></svg>implied order</span>'
-    paths = "".join('<path class="ed%s" d="M%s" marker-end="url(#h)"/>' % (" im" if e["implicit"] else "", " L".join("%g %g" % p for p in e["points"]))
-                    for e in m["edges"])
+    legend = "".join(specter_style.chip(st, st) for st in STATE_SHORT)
+    legend += '<span><svg class="lg" viewBox="0 0 28 8"><line x1="0" y1="4" x2="28" y2="4"/></svg>implied order</span>'
+    paths = ""
+    for e in m["edges"]:
+        d, (x, y) = "M" + " L".join("%g %g" % p for p in e["points"]), e["points"][-1]  # the last hop always runs right into a node
+        paths += '<g class="ed%s">%s%s</g>' % (" im" if e["implicit"] else "", specter_style.pen(d, "var(--pen)"),
+                                              specter_style.pen("M%g %gL%g %gL%g %g" % (x - 8, y - 5, x, y, x - 8, y + 5), "var(--pen)"))
     nodes = tips = ""
     for n in m["nodes"]:
         label = n["title"] if len(n["title"]) <= 26 else n["title"][:25] + "…"
         nodes += ('<g class="nd %s" data-n="%d" tabindex="0"><title>%s</title><rect x="%g" y="%g" width="%d" height="%d" rx="8"/>'
-                  '<text class="nn" x="%g" y="%g">Task %d</text><text class="nt" x="%g" y="%g">%s</text></g>'
+                  '<g transform="translate(%g %g)">%s</g><text class="nn" x="%g" y="%g">Task %d · %s</text><text class="nt" x="%g" y="%g">%s</text></g>'
                   % (n["state"], n["n"], E("Task %d: %s (%s)" % (n["n"], n["full"], STATE_WORDS[n["state"]])), n["x"], n["y"], n["w"], n["h"],
-                     n["x"] + 10, n["y"] + 19, n["n"], n["x"] + 10, n["y"] + 36, E(label)))
+                     n["x"] + 16, n["y"] + 17, specter_style.glyph(n["state"], seed=n["n"]), n["x"] + 30, n["y"] + 22, n["n"], STATE_SHORT[n["state"]],
+                     n["x"] + 10, n["y"] + 39, E(label)))
         after = "after " + ", ".join(map(str, n["after"])) if n["after"] else "after every lower task" if n["after"] is None else "no prerequisite"
         tips += ('<div id="tip-%d" hidden><b>Task %d: %s</b> <span class="mu">%s%s · %s</span><br><span class="mu">%s</span></div>'
                  % (n["n"], n["n"], E(n["full"]), "#%s · " % E(n["issue"]) if n["issue"] else "", E(STATE_WORDS[n["state"]]), E(after),
                     E(" ".join(n["reqs"]))))
-    svg = ('<svg class="graph" viewBox="0 0 %d %d" width="%d" role="img" aria-label="Task dependencies"><defs><marker id="h" viewBox="0 0 10 10" refX="9" '
-           'refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5 0 10z" class="mk"/></marker></defs>%s%s</svg>'
+    svg = ('<svg class="graph" viewBox="0 0 %d %d" width="%d" role="img" aria-label="Task dependencies">%s%s</svg>'
            % (m["w"], m["h"], m["w"], paths, nodes)) if m["nodes"] else ""
     notes = '<ul class="notes">%s</ul>' % "".join("<li>%s</li>" % E(t) for t in m["notes"]) if m["notes"] else ""
     return ('<h2>Tasks</h2><div class="legend">%s</div>%s<div id="tip" class="mu">Hover, click or focus a task.</div>'
@@ -337,19 +345,22 @@ def render(specs, name):
     done, total = spec_report.progress(specs, name)
     state = spec_report.status(specs, name, done, total)
     decisions, entries = decisions_section(design)
-    tasks = tasks_section(spec_graph.build((fdir / "tasks.md").read_text() if (fdir / "tasks.md").is_file() else "", config["req_id_pattern"]))
+    model = spec_graph.build((fdir / "tasks.md").read_text() if (fdir / "tasks.md").is_file() else "", config["req_id_pattern"])
+    tasks = tasks_section(model)
     data = dump({"feature": name, "entries": entries})
     scripts = (LOGIC, "const DATA = %s;\n%s" % (data, DOMJS))
     hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() for s in scripts)
-    csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; script-src " + hashes
-    bar = '<div class="bar"><i style="width:%d%%"></i></div>' % (done * 100 // total if total else 0)
+    csp = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; script-src " + hashes
+    stars = '<span class="stars">%s</span>' % "".join(
+        '<svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">%s</svg>'
+        % specter_style.glyph("done" if n["state"] == "done" else "todo", seed=n["n"]) for n in model["nodes"])
     return (
         '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="%s">'
         '<meta name="viewport" content="width=device-width,initial-scale=1"><title>%s</title><style>%s</style></head><body><main>'
-        '<p class="mu">%s · %s</p><h1>%s</h1>%s<div class="prog"><b>%d of %d tasks done</b> <span class="mu">· %s</span></div>%s%s%s%s%s</main>'
+        '<p class="mu">%s · %s</p><h1>%s</h1>%s<div class="prog">%s<b>%d of %d tasks done</b> <span class="mu">· %s</span></div>%s%s%s%s</main>'
         '<div id="sticky"><code id="line"></code><button id="copy" disabled>Copy</button><button id="reset">Reset to recorded</button>'
         '<span id="msg"></span></div><script id="logic">%s</script><script>%s</script></body></html>\n'
-        % (csp, E(title), CSS, E(name), E(state), E(title), lead, done, total, E(state), bar,
+        % (csp, E(title), CSS, E(name), E(state), E(title), lead, stars, done, total, E(state),
            picture(fdir, title), decisions, tasks, requirements_section(req, config["req_id_pattern"]), scripts[0], scripts[1]))
 
 

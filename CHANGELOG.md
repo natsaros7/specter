@@ -15,6 +15,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   and WARNs on a missing or over-long lead in a `Proposed` feature only; no existing spec gains a FAIL.
 - The new-feature playbook, the planner card and the feature templates ask for the block, the leads, the page and a
   screenshot of it in the spec PR's Evidence.
+- The page wears the one specter look (cream paper by day, plum night by dark): the style module, tokens and the Hand font move
+  into `kit/scripts/` so installed projects get them; pen edges, task states as stars plus a word, pastel decision cards.
 
 ## [0.13.0] - 2026-12-09
 

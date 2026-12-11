@@ -324,7 +324,7 @@ def should_name_a_feature_that_raises_write_the_rest_and_exit_1():
 def should_show_header_title_lead_status_and_progress():
     h = page()
     assert "<h1>Feat title</h1>" in h and "As a maintainer I want X. Second line." in h and "More." not in h.split("<h2>")[0]
-    assert "In progress" in h and "1 of 2 tasks done" in h and 'style="width:50%"' in h
+    assert "In progress" in h and "1 of 2 tasks done" in h and h.count('<svg width="22"') == 2
     bare = view().render(mk("old", "# Old — Requirements\n\nStatus: Done\n\n- [REQ-T-01] old text\n"), "old")
     assert "0 of 0 tasks done" in bare and 'class="lead"' not in bare
 
@@ -617,10 +617,10 @@ def should_lay_out_the_same_way_twice():
 @case
 def should_draw_the_graph_legend_notes_and_tips_in_the_page():
     h = page(tasks=tasks_md(V200) + "- [ ] 11.1 sub\n")
-    assert "<h2>Tasks</h2>" in h and h.count('<g class="nd ') == 9 and h.count('<path class="ed') == 11
-    swatches = re.findall(r'<i class="(nd \w+)"></i>', h)
-    nodes = set(re.findall(r'<g class="(nd \w+)"', h))
-    assert sorted(swatches) == ["nd done", "nd ready", "nd waiting"] and set(swatches) == nodes, (swatches, nodes)
+    assert "<h2>Tasks</h2>" in h and h.count('<g class="nd ') == 9 and h.count('<g class="ed') == 11
+    swatches = re.findall(r'<span class="chip c-(\w+)">', h)
+    nodes = set(re.findall(r'<g class="nd (\w+)"', h))
+    assert sorted(swatches) == ["done", "ready", "waiting"] and set(swatches) == nodes, (swatches, nodes)
     assert 'class="ed im"' in page(tasks=tasks_md(CHAIN))
     assert '<ul class="notes"><li>' in h and "11.1" in h and 'id="tip-4"' in h and 'tabindex="0"' in h
     assert len(scripts_of(h)) == 2 and "innerHTML" not in h
@@ -818,6 +818,68 @@ def should_lint_a_fresh_copy_of_the_feature_templates_with_no_finding():
         (d / (name + ".md")).write_text(doc("kit/templates/feature/%s.md" % name).replace("<FEAT>", "TST"))
     fails, warns = spec_lint.lint_feature(d, spec_lint.load_config(TMP / "fresh"), None)
     assert fails == [] and warns == [], (fails, warns)
+
+
+
+# --- REQ-V230-16: the page wears the one specter look --------------------------------------------------------------------
+def style():
+    sys.path.insert(0, str(ROOT / "kit/scripts"))
+    import specter_style
+    return specter_style
+
+
+def stripped(h):
+    """The page without its data: URIs (the font and the picture), where hex-like bytes are not colours."""
+    return re.sub(r"data:[^\"')]*", "data:", h)
+
+
+@case
+def should_draw_the_page_with_the_kit_tokens_and_no_hex_outside_them():
+    S, h = style(), page(design="## Decisions\n\n### Q1 Which way?\n" + GOOD, tasks=tasks_md(V200))
+    css = S.css()
+    assert css in h and 'font-family:"Hand"' in h and "prefers-color-scheme:light" in h, "tokens, Hand font, light and dark"
+    hexes = {x.lower() for x in re.findall(r"#[0-9a-fA-F]{3,8}\b", stripped(h))}
+    tokens = {v.lower() for t in ("dark", "light") for v in S.TOKENS[t].values()}
+    assert hexes <= tokens, sorted(hexes - tokens)  # the page's own CSS and SVG name colours only as var(--token)
+
+
+@case
+def should_load_nothing_from_the_network_and_allow_only_the_inline_font():
+    h = page(design="## Decisions\n\n### Q1 Which way?\n" + GOOD, tasks=tasks_md(V200))
+    assert not re.findall(r"(?:https?:)?//[\w.-]+\.\w+", stripped(h).replace("http://www.w3.org/2000/svg", "")), "external URL"
+    assert "url(" not in re.sub(r"url\((?:data:|#)[^)]*\)", "", h), "a font or image URL that is not inline"
+    csp = re.search(r'Content-Security-Policy" content="([^"]*)"', h).group(1)
+    assert "font-src data:" in csp and "default-src 'none'" in csp, csp
+
+
+@case
+def should_show_each_task_state_as_a_star_and_a_word_and_draw_edges_in_the_pen():
+    h = page(tasks=tasks_md(V200))
+    for state, word in (("done", "done"), ("ready", "ready"), ("waiting", "waiting")):
+        g = re.search(r'<g class="nd %s".*?</text></g>' % state, h, re.S).group(0)
+        assert "<circle" in g and ("· %s" % word) in g and "var(--" in g, (state, g)
+    edge = re.search(r'<g class="ed[^"]*">(.*?)</g>', h, re.S).group(1)
+    assert edge.count("<path") >= 2 and 'stroke="var(--pen)"' in edge and 'opacity="0.75"' in edge, edge  # the two-pass pen
+
+
+@case
+def should_put_decision_cards_on_fills_and_mark_the_pick_with_a_star():
+    h = page(design="## Decisions\n\n### Q1 Which way?\n" + GOOD + "- decided: a 2026-12-10 maintainer\n")
+    assert "var(--fill-done)" in h and "var(--fill-now)" in h and "var(--fill-review)" in h and "var(--fill-neutral)" in h
+    assert h.count('class="opt dec"') == 1 and 'data-key="a"' in re.search(r'<div class="opt dec"[^>]*>', h).group(0)
+    assert "✓ your pick" in h  # the badge text the logic script writes stays
+
+
+@case
+def should_give_the_kit_style_module_a_css_variable_star_and_a_chip_glyph():
+    S = style()
+    for state in ("done", "bad", "now", "todo", "dest"):
+        assert not re.search(r"#[0-9a-fA-F]{6}", S.star(state, 10, 10, 1, css=True)), state
+        assert "var(--" in S.star(state, 10, 10, 1, css=True) or state == "todo"
+    assert re.search(r"#[0-9a-fA-F]{6}", S.star("done", 10, 10, 1)), "the default keeps the stand-alone dark hexes"
+    c = S.chip("done", "merged")
+    assert c.startswith('<span class="chip c-done"><svg') and c.endswith("merged</span>") and "var(--done)" in c
+    assert "&lt;" in S.chip("done", "<b>")
 
 
 if skipped:
