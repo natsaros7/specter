@@ -99,7 +99,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   `sh tests/gates.sh --only G3` exits 0 with those sections unchanged; `python3 kit/scripts/specter_style.py
   audit .shots/report.html` exits 0; shots proof (`python3 kit/scripts/spec_report.py --specs .specs --out
   .shots/report.html`); then `sh tests/gates.sh --docker` exits 0
-- [ ] 6 **Static pictures and pages from the tokens.** SVG templates, marked token blocks, the logo loop, the roadmap text · after: 1, 2 — [REQ-V240-06] [REQ-V240-07] [REQ-V240-10]
+- [x] 6 **Static pictures and pages from the tokens.** SVG templates, marked token blocks, the logo loop, the roadmap text · after: 1, 2 — [REQ-V240-06] [REQ-V240-07] [REQ-V240-10]
   Touches: `docs/design/docs_diagrams.py`, new `docs/design/src/` (trust-layer, workflow, specter-logo templates),
   `docs/overview/{trust-layer,workflow,roadmap}.svg`, `docs/assets/{specter-logo,social-preview}.svg`,
   `docs/overview/factory.css`, `docs/overview/deck/specter-overview.html` (the token block only),
