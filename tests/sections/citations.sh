@@ -101,7 +101,7 @@ printf 'REQ-F-02\n' > "$K/.specs/features/f-two/design.md"
 printf -- '- [x] 1 a [REQ-F-02]\n- [ ] 2 b [REQ-F-02]\n' > "$K/.specs/features/f-two/tasks.md"
 mkdir -p "$K/.specs/features/h\"><i>x"
 python3 -I "$KIT/kit/scripts/spec_report.py" --specs "$K/.specs" --out "$K/r.html" >/dev/null || fail "report crashed on ragged table"
-grep -q 'warn">In progress' "$K/r.html" || fail "prose changed the feature status"
+grep -q 'chip c-in-progress' "$K/r.html" || fail "prose changed the feature status"
 grep -qF '<i>x' "$K/r.html" && fail "hostile folder name not escaped" || true
 grep -q 'h%22%3E%3Ci%3Ex' "$K/r.html" && grep -q 'h&quot;&gt;&lt;i&gt;x' "$K/r.html" || fail "hostile name href or text"
 rc=0; python3 -I "$KIT/kit/scripts/spec_report.py" --specs "$K/nope" >/dev/null 2>&1 || rc=$?

@@ -49,7 +49,8 @@ leaves to the spec. See the decision rights in [README.md](README.md#decision-ri
 ## Inputs and outputs
 
 - In: the Maintainer's goal; `AGENTS.md` and `.specs/README.md` (read them first); the code, cited as `path:line`.
-- Out: an approved design with trade-offs, `requirements.md`, `design.md`, `tasks.md`, the epic and its tickets; in a
+- Out: an approved design with trade-offs, `requirements.md`, `design.md` (with its `## Decisions` block), `tasks.md`, the
+  spec page (`spec_view.py <feature>`, with a screenshot of it in the PR's Evidence), the epic and its tickets; in a
   fix round, a green gate and its exit code.
 
 ## Rules that bind

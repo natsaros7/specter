@@ -5,6 +5,52 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, one specter look (v240, #539)
+- The spec report, the roadmap, trust-layer and workflow pictures, the logo, the operating-model and org-chart pages, the
+  board's constellation renderer (`board_sky.py`) and the overview deck and screenshots wear palette C, light and dark.
+  `docs/design/docs_diagrams.py` draws the static pictures and pages from `kit/scripts/tokens.json`; `check` names each stale one.
+- `specter_style.py` holds one state table: `chip(key, detail)` raises on a word outside it, and `specter_style.py audit FILE...`
+  lists off-token colours and chip words. The spec report's Status cell is a chip (Proposed and Dropped no longer show the to-do grey).
+- `tests/shots.sh` shoots each page light and dark at 1280 and 390 px and exits 1 on horizontal overflow.
+- The factory board is redrawn: a header, a rail of tonight's runs, the live run as a constellation (wide, or tall on a phone),
+  the cast of four roles, and "Waiting on you" cards with each round's gate trail. Its step panel uses the state table's words.
+- G4 runs `tests/look_check.py`: colours and chip words on every surface, and layout at 390 and 1280 px where a browser is.
+- The style gallery ships in `docs/design/gallery/` (palette C only), with `build.py check` against the tokens.
+- The overview is one deck: the hand-built HTML (it now fits a phone) and its PDF, exported from it with Playwright. The Slidev
+  deck is deleted. The terminal screenshots and the spec report picture are redrawn in the new look from the acme-shop example;
+  `docs/overview/README.md` lists the commands.
+
+### Added, visual spec review (v230)
+- `spec_view.py FEATURE` writes one local page per feature from its spec files, no AI: what changes (an optional
+  `what-changes.svg` or `.png`), each open decision as option cards to pick, dismiss and discuss (picks are remembered in
+  the browser and come back as one copied block), the task graph from `after:`, and the requirements. `--adr` prints an ADR
+  stub per decided entry; `--all --out-dir D` writes every feature.
+- design.md takes a `## Decisions` block (`### Q1 <question>`, `- a: <label> — <trade-off>`, `- recommended:`, `- decided:`,
+  `- reverses:`, `- discussion:`), and a requirement or task may open with a bold lead. `spec_lint` FAILs a malformed entry
+  and WARNs on a missing or over-long lead in a `Proposed` feature only; no existing spec gains a FAIL.
+- The new-feature playbook, the planner card and the feature templates ask for the block, the leads, the page and a
+  screenshot of it in the spec PR's Evidence.
+- The page wears the one specter look (cream paper by day, plum night by dark): the style module, tokens and the Hand font move
+  into `kit/scripts/` so installed projects get them; pen edges, task states as stars plus a word, pastel decision cards.
+
+### Changed, integration-branch publishing (v200, #368)
+- With `--plan`, every factory PR, ready or draft, targets the story's integration branch `orch/<feature>/integration`. The
+  sandbox's HEAD must be that branch's tip when the remote has it, else `main`'s tip; the first task's run creates the branch
+  at its base (one more no-force refspec, journaled `integration_created`). The driver merges each ready task PR there with
+  `kit/scripts/merge_bar.py`, and the maintainer merges the story's one final PR into `main`. `orchestrator/` still merges nothing.
+- A task PR ticks its own line: before each round's commit the orchestrator flips task n's checkbox in `tasks.md`, and the
+  trust check accepts a changed `tasks.md` only as exactly that flip (journal `tick`). Offline runs do not tick.
+- The PR body passes the merge bar's `pr_body.check` on its own: summary-first parts and an Evidence block, Gates and Review
+  between the `pr_body:fill` markers (`VERDICT: CLEAN` and the gates line on the ready path only), Readiness after them. The
+  base's check runs on the exact posted text before the push; a finding opens a draft whose body starts `**Not ready:** pr_body:`.
+- A ticked prerequisite blocks a dependant only while one of its `orch/` PRs is open and none is merged, and the refusal names
+  the open PR (#407): a ported mirror PR, closed unmerged, no longer stalls later runs.
+- Kit, installed on upgrade: the auto-merge template's job never runs for a head ending in `/integration`, so it cannot
+  approve or squash a final story PR (#376); `review-loop.md` and `final-pr.md` say so.
+- Spec: v090's Slice 3 is amended to queue, lock and gate per integration branch, with no tick PR. The R3 recipe deletes the
+  mirror's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on the mirror, and ports each story
+  as one PR into a specter `story/<slug>/integration` branch.
+
 ## [0.13.0] - 2026-12-09
 
 Review scaling (v095) and orchestrator slice 1 (v090), which add the container runtime and the factory board. The operating

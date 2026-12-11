@@ -20,7 +20,7 @@ the controller.
 | `orchestrator/assemble.py`, `orchestrator/review.py`, `prompts/reviewer.md` | What and why from the task's REQ rows, the tier's reviewer in the label, the pass list exempt ([REQ-V140-05]) |
 
 Order: in code, tasks 1, 2 and 5 are independent. Task 3 runs after 1 (both edit `dispatch.py`), task 4 after 1 and 2
-(tasks 2 and 4 edit `build.py#trust_check`; task 4 also uses task 1's `touched_paths()`, and `plan` already holds 2
+(tasks 2 and 4 edit `orchestrator/build.py#trust_check`; task 4 also uses task 1's `touched_paths()`, and `plan` already holds 2
 until 1 is ticked). `plan` lists task 1 alone (a task without `after:` waits for every lower open task), which
 suits delivery by hand in rank order. No task changes `specter_run.py` (at its 450-line pin) or `kit/`.
 

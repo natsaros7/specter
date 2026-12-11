@@ -11,7 +11,7 @@ Verified on `main` 2026-12-04 (`94ac80e`), against run 2's journals, stream file
 
 - **Agents have no way to stop with `decision` (finding 1, #395).** `orchestrator/prompts/builder.md` and
   `planner-fix.md` say "record an open question in your report and stop", but nothing in the orchestrator reads a
-  report for a stop: `build.py#build` commits whatever the round left and the line runs the gates, the fix rounds and,
+  report for a stop: `orchestrator/build.py#build` commits whatever the round left and the line runs the gates, the fix rounds and,
   at the cap, `kind="gates"`. Every `kind="decision"` halt today comes from the orchestrator itself (`passlist.py`,
   `review.py`, `assemble.py`, `prepare.py`, `workspace.py`, `resume.py`). So in v100 3 the Builder raised the
   spec-vs-code conflict as an open question, kept going, and four dispatches (1.48 USD) ended in red gates. The change
