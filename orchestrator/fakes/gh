@@ -30,7 +30,7 @@ fi
 # $HOME/gh.killbefore: the same, before the call does anything
 [ ! -f "$HOME/gh.killbefore" ] || [ "$(cat "$HOME/gh.killbefore")" != "$1 $2" ] || { kill -9 $PPID; exit 137; }
 # $HOME/gh.killafter: "<arg1> <arg2>" of the call after which this fake kills its parent (the orchestrator), as a crash between two writes
-case "$1 $2" in "pr list"|"pr create"|"issue create"|"issue edit"|"api -X") python3 - "$@" <<'PY'; rc=$?; [ ! -f "$HOME/gh.killafter" ] || [ "$(cat "$HOME/gh.killafter")" != "$1 $2" ] || kill -9 $PPID; exit $rc;; esac
+case "$1 $2" in "pr list"|"pr create"|"pr edit"|"issue create"|"issue edit"|"api -X") python3 - "$@" <<'PY'; rc=$?; [ ! -f "$HOME/gh.killafter" ] || [ "$(cat "$HOME/gh.killafter")" != "$1 $2" ] || kill -9 $PPID; exit $rc;; esac
 # $HOME/gh.prs: the PRs created so far (JSON); $HOME/gh.remote: the bare remote the head shas come from; $HOME/gh.failcreate: pr create fails
 # $HOME/gh.issues, gh.comments: issues (numbers from 100) and issue or PR comments; $HOME/gh.nolabels: the repo's only labels, one per line
 # $HOME/gh.events: {"<number>": [page, page, ...]}, the item's events one list per page (served as pages under --slurp)
@@ -91,6 +91,11 @@ elif a[:2] == ["issue", "edit"]:
         if p["number"] == int(a[2]):
             if opt("--add-label") not in [l["name"] for l in p.setdefault("labels", [])]:
                 p["labels"].append({"name": opt("--add-label")})
+    json.dump(prs, open(db, "w"))
+elif a[:2] == ["pr", "edit"]:  # --body-file only (the story PR's fill, v210 o33)
+    for p in prs:
+        if p["number"] == int(a[2]):
+            p["body"] = open(opt("--body-file")).read()
     json.dump(prs, open(db, "w"))
 elif a[:2] == ["pr", "list"]:
     print(json.dumps([p for p in prs if opt("--head") in (None, p["headRefName"])]))
