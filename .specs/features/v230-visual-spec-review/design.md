@@ -141,8 +141,8 @@ tested under `node`, the clicks in task 7's browser proof):
 
 | State | Markup and script |
 |---|---|
-| picked | card class `on` (tint from `--done`, 3px border), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
-| dismissed | card class `off` (opacity .45), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
+| picked | card class `on` (tint from `--review`, 2px border plus a 2px ring; `--done` stays for decided tags), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
+| dismissed | card class `off` (opacity .4), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
 | question header | `<span class="live">your pick: b</span>` (or `no pick`), and `<span class="changed">changed</span>` while the selection differs from `decided:` |
 | copy | button text `Copied` for 1.2 s on success; on failure of `navigator.clipboard` (common on `file://`), a selected `textarea` and the text `Selected: press Cmd/Ctrl+C` |
 | discuss | a `<textarea class="note" data-id="<id>">` per entry, its `discussion:` lines in a `<ol class="thread">` above it |
