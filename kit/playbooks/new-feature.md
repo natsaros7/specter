@@ -65,13 +65,15 @@ Copy the template. Keep the sections in this order:
 After the spec is approved:
 
 - File the epic (or feature) issue as a story: copy `.specs/kit/templates/issues/story.md`, fill every `<...>` (Goal,
-  the end state; Spec, the feature folder; Parent, the goal issue), then
+  the end state; Spec, the feature folder; Parent, the goal issue) and write `none filed yet` as the `Tasks` line (the
+  task issues do not exist yet; the third step fills it), then
   `python3 .specs/kit/scripts/track.py file --kind story --title T --body-file F`.
-- File one task issue per `tasks.md` line the same way, from `task.md`, with `Parent` the story:
-  `track.py file --kind task ...`, or all at once with `--batch FILE.json` (each entry `{"title", "body", "kind"}`, and
-  optionally `"labels"`, `"status"`, `"milestone"`). `file --kind` refuses a body that misses a section of its kind and
-  files nothing; otherwise it sets the kind's type label, the milestone (`--milestone M`, else the parent's), the
-  sub-issue link under the `Parent` issue and the board column (`--no-board` without a board).
+- File one task issue per `tasks.md` line the same way, from `task.md`, with `Parent` the story: `track.py file --kind
+  task ...`, or all at once with `--batch FILE.json` (each entry `{"title", "body", "kind"}`, and optionally `"labels"`,
+  `"status"`, `"milestone"`). `file --kind` refuses a body that fails its kind's check (a missing section, the summary
+  line, the pick-up prompt, a `Parent` with no `#N`) and files nothing; otherwise it sets the kind's type label, the
+  milestone (`--milestone M`, else the parent's), the sub-issue link under the `Parent` issue and the board column
+  (`--no-board` without a board).
 - Then fill the story's `Tasks` section, one line per task issue with its wave and dependencies, and rewrite the story
   with `track.py edit <story> --kind story --body-file F`.
 - Create the story's integration branch `<prefix>/<story>/integration`. Each task is a PR from `<prefix>/<story>/task-<n>`
