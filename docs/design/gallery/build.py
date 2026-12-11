@@ -381,6 +381,7 @@ SPEC_CSS = """
 .opt{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--sky)}
 .opt .ok{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
 .opt .key{border:1px solid var(--line);border-radius:6px;padding:1px 7px}
+.opt .chip{white-space:normal}
 .opt .ol{font-weight:600}.opt .ot{font-size:14px;margin-top:4px}
 .opt.decided{border-color:var(--done);background:var(--fill-done,var(--sky))}
 .opt.dim{opacity:.6}
