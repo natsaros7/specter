@@ -35,5 +35,12 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
 
 ## Until the code lands
 
-The Organizer seat is empty: the session acting in it follows this playbook and logs every step-in on the epic. The next story,
-"the organizer in code", moves the ordering, the waves table and the scoreboard into the orchestrator.
+Code covers part of this playbook. `orchestrator/organize.py` carries one card at a time, the one the maintainer labelled
+`specter:pick`: the spec station writes the spec PR, the maintainer merges it, each task runs and its PR is merged into
+`orch/<feature>/integration` at the bar, and a draft story PR is opened and filled (sections 3, 4, 6 and the cost) with the
+retro numbers posted as one comment. It stops there: the maintainer marks the PR ready and merges it. `tests/live/dogfood/line.py`
+is the driver; the session or the maintainer starts it at each wait point (the pick, the spec merge, a cleared hold).
+
+Still by hand, by the session acting in the seat, who logs every step-in on the epic: steps 1 and 2 (the order and the waves
+table), 5 to 7 (follow-ups, the retros and the inspection, the scoreboard) and the rest of the final PR ([`final-pr.md`](final-pr.md)).
+Code runs tasks one at a time and never starts a story without a pick, so the limits in step 3 still hold.

@@ -50,7 +50,7 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   never marks it ready, merges or pushes to `main`; test first in G6 o33 (controller edits by hand (a managed
   rule)). Orchestrator (guarded, no trust behaviour); standard build, deep review; the session merges into the story
   branch · after: 3 — [REQ-V210-10] [REQ-V210-14]
-- [ ] 5 Say what the code does: the orchestrator README, the organize, goal and final-pr playbooks, the organizer and
+- [x] 5 Say what the code does: the orchestrator README, the organize, goal and final-pr playbooks, the organizer and
   planner cards, the roster, the org chart and the dogfood recipe's driver section; the maintainer runs `/writing-for-agents`
   on the cards and task 2's prompt; G4. Kit and docs; standard review; the session merges into the story branch
   · after: 2, 3, 4 — [REQ-V210-12] [REQ-V210-14]
