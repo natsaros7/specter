@@ -720,6 +720,30 @@ def next_up_v220_15_follows_the_goal_order_and_screens_titles():
     assert rc == 0 and lines_of(out)[0] == "1. #13 T13", (rc, out)
 
 
+def audit_v220_fold_explicit_specs_without_spec_kit_json_exits_2():
+    empty = TMP / "nokit"
+    empty.mkdir(exist_ok=True)
+    for mode in (["--audit"], ["--next-up", "--goal", "1"]):
+        rc, out, calls = run(BOARD + ["--specs", str(empty)] + mode)
+        assert rc == 2 and "spec-kit.json" in out and calls == [], (mode, rc, out, calls)
+
+
+def bad_v220_no_board_only_with_audit():
+    for bad in (["--no-board", "1", "done"], ["--no-board", "--next-up", "--goal", "1"]):
+        rc, out, calls = run(BOARD + bad)
+        assert rc == 2 and calls == [], (bad, rc, out, calls)
+
+
+def next_up_v220_fold_names_another_repos_sub_issue():
+    sub = lambda n, repo="o/r", kids=(): {"number": n, "state": "OPEN", "title": "T%d" % n, "authorAssociation": "OWNER",
+                                          "repository": {"nameWithOwner": repo}, "subIssues": {"nodes": list(kids)}}
+    goal = {"subIssues": {"nodes": [sub(10, kids=[sub(12, "other/x")]), sub(20, kids=[sub(21)])]}}
+    write_kit({"goal": 1})
+    rc, out, calls = run(["--repo", "o/r"] + SPECS + ["--next-up"], tree=goal)
+    assert rc == 0 and lines_of(out) == ["1. other/x#12 T12", "2. #21 T21"], (rc, out)
+    assert "repository{nameWithOwner}" in query(gql(calls)[0]), query(gql(calls)[0])
+
+
 # --- track.py file --kind, edit and order (v220 task 3), through the fake gh; cases named <command>_v220_<REQ>_... ---
 TLABELS = LABELS + ["enhancement", "documentation", "retro"]
 MS = [{"title": "0.14.0", "number": 7}, {"title": "0.15.0", "number": 8}]
