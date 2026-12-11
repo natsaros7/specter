@@ -82,7 +82,7 @@ the agent.
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a Planner →
 Builder → Inspector loop: one agent plans, one writes the code and its failing test first, and an Inspector in a fresh
 context, on a different model, checks it against the spec. Fix rounds are capped at two; then the task goes to the
-Build manager.
+Build manager's seat (a person outside platform runs, see Where it is going).
 
 ### The trust layer
 
@@ -117,10 +117,11 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.13.0; Human `none` stays off until it is verified live |
 | 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime (0.13.0) | slice 1 and the operating model in 0.13.0; R1 and R2 passed; R3 at 14 of 20, run 3 delivered 7 of 7 tasks (2026-12-09) |
 
+The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3).
+
 ## Decisions
 
 - Markdown and stdlib Python only: no service, no lock-in, nothing to pay for.
-- Citations are checked by a lint, not by trust in the agent.
 - Risk is read from paths and from the base commit, never from the change under review, so a change cannot rewrite its own rules.
 - The kit stays orchestrator-free. The orchestrator lives beside it in [`orchestrator/`](orchestrator/README.md) and is optional. An agent never merges; a script merges task PRs at the bar into a story branch.
 - `human: none` is earned from merged history, per tier, and a human edits the profile to grant it. It covers only small changes a reviewer calls trivial.
@@ -135,8 +136,8 @@ The full list is in [the reference](docs/reference.md#decisions-names-deploy-imp
 | Starts from | A feature, a bug fix or an idea, with a how-to for existing projects | A change proposal | A prompt in the IDE | Your existing code: setup writes as-built docs first |
 | Specter adds | | | | Lint-checked `path:line` citations, a Drift Register, `UNKNOWN` instead of guesses, risk labels and a readiness verdict, a pre-commit hook that warns when code changes without its spec |
 
-Forms as read on 2026-12-11 (Spec Kit; the others [2026-11-25](docs/research/2026-11-25-readme.md)). Pick Spec Kit or OpenSpec for a greenfield
-project or a large community, Kiro if you want the IDE. Specter fits a system that already runs, where the docs have
+Forms as read on 2026-12-11 (Spec Kit; the others [2026-11-25](docs/research/2026-11-25-readme.md)). Pick Spec Kit or OpenSpec for a CLI
+or a large community, Kiro if you want the IDE. Specter fits a system that already runs, where the docs have
 drifted and you want the agent's claims checked.
 
 ## Supported agents
@@ -161,8 +162,8 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
   advisory first).
 - **The GitLab recipe is an untested sketch**, and the GitHub one has not run live
   ([`kit/docs/review-loop.md`](kit/docs/review-loop.md)).
-- **The factory is not in the kit.** The kit has no orchestrator, queue or scheduler, and nothing in it runs on its own;
-  its one merge script, `merge_bar.py`, runs when the driver calls it. The orchestrator lives in
+- **The factory is not in the kit.** The kit has no orchestrator, queue or scheduler. Nothing in it runs unless you opt in:
+  the `--hook` pre-commit hook and the auto-merge workflow template; `merge_bar.py` runs when the driver calls it. The orchestrator lives in
   [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and R3 on real repositories is not
   finished ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
@@ -170,7 +171,6 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
   you set wrong.
 - **Four of the six listed agents are best-effort** (table above). The installer wires them, but only Codex and
   Claude Code are checked.
-- **Data:** specter sends nothing anywhere. Your agent reads your repo as it always does.
 
 ## Security
 
