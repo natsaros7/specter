@@ -24,7 +24,7 @@ piece, an orchestrator that runs one task at a time in a sandbox, is on `main`: 
 <p align="center"><img src="docs/img/factory-line.svg" alt="The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness" width="100%"></p>
 
 The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Haiku in the shipped configs, in a container), gates from a
-trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR or escalates. One real R2 task took 299 s. STOP halts it: [every station and its evidence](docs/how-it-works.md).
+trusted copy and a fresh-context review (Opus), with at most two fix rounds, then pushes a PR to the story's integration branch or escalates. One real R2 task took 299 s. STOP halts it: [every station and its evidence](docs/how-it-works.md).
 
 ### The company
 
@@ -83,6 +83,8 @@ Say these to your agent. With the skill installed, `/spec-first …` (Claude Cod
 | **"Next task on <feature>"** | One task, the project's gate, tick the box |
 | **"Sync specs, <feature> landed"** | Marks it done, folds the change into the as-built `domains/` docs, updates traceability and drift |
 | **"Refresh the specs"** | Re-reads the latest code and logs new drift |
+
+To review a spec as a page instead of markdown, run `python3 .specs/kit/scripts/spec_view.py <feature>`: it writes one local page per feature (no AI) with what changes, each open decision as option cards to pick, the task graph and the requirements, in the one specter look. Your picks come back as one block to paste to the agent.
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a
 Planner → Builder → Inspector loop: one agent plans, one writes the code and its failing test first, and an
