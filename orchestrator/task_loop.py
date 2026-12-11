@@ -113,11 +113,10 @@ class TaskLoop:
         self.journal.write("organize_task", issue=s.n, n=n, rc=p.returncode, wall_s=round(time.monotonic() - t0), run=run and run.stem)
         return p.returncode, run, (err.strip().splitlines() or [""])[-1]
 
-    def budget(self, s, f):
-        """[REQ-V210-09] Hold at board when the journals of this feature's runs and of this story's organizer runs cost the cap or more.
-        shortcut: the story budget reads local journals only, read the plan comment's cost lines when runs span machines"""
-        spent, cap = 0.0, self.cfg.get("story_usd", 15)
-        for j in (self.journal.root / "journal").glob("*.jsonl"):
+    def journals(self, s, f):
+        """The events of each local journal of a task run of feature f or of an organizer run of this story (bad lines skipped)."""
+        out = []
+        for j in sorted((self.journal.root / "journal").glob("*.jsonl")):
             ev = []
             for line in j.read_text(errors="replace").splitlines():
                 try:
@@ -126,7 +125,17 @@ class TaskLoop:
                     continue
             ev = [e for e in ev if isinstance(e, dict)]
             if any(e.get("event") == "task_start" and e.get("feature") == f or e.get("event") == "organize_stage" and e.get("issue") == s.n for e in ev):
-                spent += sum(c for e in ev if e.get("event") == "usage" and type(c := e.get("total_cost_usd")) in (int, float))
+                out.append(ev)
+        return out
+
+    @staticmethod
+    def cost(ev):
+        return sum(c for e in ev if e.get("event") == "usage" and type(c := e.get("total_cost_usd")) in (int, float))
+
+    def budget(self, s, f):
+        """[REQ-V210-09] Hold at board when the journals of this feature's runs and of this story's organizer runs cost the cap or more.
+        shortcut: the story budget reads local journals only, read the plan comment's cost lines when runs span machines"""
+        spent, cap = sum(map(self.cost, self.journals(s, f))), self.cfg.get("story_usd", 15)
         if spent >= cap:  # guard: ORCH_SELFTEST_ONLY=o32
             raise Held(s.n, f"over budget: {spent:.2f} of {cap} USD", BOARD, f"raise organize.story_usd in the run config or close the story, {RELEASE}")
 

@@ -317,7 +317,9 @@ story in the live run (target: `line.py` only).
 
 ### Task 4: story PR and retro input
 
-- **Touches:** `orchestrator/organize.py` (`story_pr`, `close`, `retro_input`), `orchestrator/tests/sections/organize.sh` (o33:
+- **Touches:** `orchestrator/organize.py` (`story_pr`, `close`, `retro_input`; built as the mixin `orchestrator/story_pr.py`, as task 3's
+  loop is, for organize.py's 400-line budget), `orchestrator/fakes/gh` (`pr edit --body-file`: controller edits by hand (a managed
+  rule)), `orchestrator/tests/sections/taskloop.sh` (o33:
   controller edits by hand (a managed rule)), `orchestrator/tests/sections.order` (o33 after o32: controller edits by
   hand (a managed rule)).
 - **`story_pr` ([REQ-V210-10]):** at each invocation from stage `tasks` on, find an open PR with head

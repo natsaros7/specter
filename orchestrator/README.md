@@ -5,7 +5,8 @@ A diagram and plain-language walk-through of the whole line is in [`docs/how-it-
 `specter_run.py` runs a spec's tasks through planner, builder and inspector agents (Claude only, inspector on a
 different model than the builder). It is not installed: `install.sh` copies nothing from this directory.
 The approved operating model is in [`kit/roles/README.md`](../kit/roles/README.md) (#343). The shipped configs run the builder on Haiku. Today the
-code still runs the inspector on Opus for every task (#370), opens every task PR against `main` (#368) and stops every halt for a human (#369).
+code still runs the inspector on Opus for every task (#370) and, outside platform runs in the container runtime, stops every halt for a human (manager seats answer there since 0.13.0, #369). With `--plan` every task PR targets the
+story's integration branch `orch/<feature>/integration`, where the driver merges it with `kit/scripts/merge_bar.py` (v200, #368).
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. `max_dispatches` (default 7, range 1 to 7) caps agent runs per
@@ -291,12 +292,13 @@ that child's environment (`ENV_ALLOW`, `GH_TOKEN`, an empty `GH_CONFIG_DIR`, `GI
 reports its exit code and line count, never its output. Every `gh` call has `--repo` and an empty working directory; every
 platform `git` call resets credential helpers before the bot's own, which answers the platform host only (`github.com`, or the host of `platform.remote`). A write is the default for `gh` and `git` calls; reads opt out. A write checks the STOP file and the plan issue's
 `specter:stop` label first (exit 3 on the label) and is journaled as a `platform` event before and after.
-No code in `orchestrator/` approves, merges (the grep stays; a script outside `orchestrator/` merges task PRs at the bar, today a local one, #335), closes a PR, deletes a branch or
+No code in `orchestrator/` approves, merges (the grep stays; the driver merges task PRs into the integration branch with `kit/scripts/merge_bar.py`), closes a PR, deletes a branch or
 removes `specter:escalated` (G6 greps for it).
 
 ### Push and PR (task 7)
 
-With `--plan` the sandbox's HEAD must be the remote's `main` tip (else exit 2, "fetch the sandbox"). Before any dispatch the task
+With `--plan` the sandbox's HEAD must be the tip of the story's integration branch `orch/<feature>/integration` when the remote has it, else
+the remote's `main` tip (else exit 2, naming the branch: fetch the sandbox and check out that tip detached). Before any dispatch the task
 looks up `orch/<feature>/task-<n>` and its PRs: an open bot PR whose head and marker (`<!-- specter:bot obj=pr task=<feature>/<n>
 head=<sha> -->`) match exits 0 with no write; any other branch or PR escalates `unexpected`, no write. After the gates and review, and
 before the push, the orchestrator scans every pushed commit's patch, `git log -p --format= --text --no-ext-diff --no-textconv <base>..<head>` (a secret a later
@@ -304,9 +306,20 @@ round removed is still in the history; a `* -diff` line hides nothing), and esca
 box token's value, the platform token's value, a runner's `env_pass` value, a token or private key shape or `$HOME` (exact values and a few
 shapes: an encoded or split secret passes). Then one refspec
 is pushed, never forced, from an orchestrator-owned bare clone to the explicit remote URL, the token only in the child's environment.
-`ready` opens a PR whose body is the screened `pr.md` plus the marker; `not ready` (or no Behaviour section) pushes and opens a draft
-whose body starts with the reason, then escalates as before. Every posted body reads `$HOME` as `~`. A PR create that fails after a good
-push exits 1 with `pushed` in the journal.
+When the remote has no integration branch, the run first creates it at its base the same way (one more refspec, journaled
+`integration_created`). Every PR, ready or draft, has the integration branch as its base.
+Before each round's commit the orchestrator ticks task n's own line in the feature's `tasks.md` when the worktree's file is the base's
+byte for byte; the trust check accepts a changed `tasks.md` only when it is exactly that tick, mode unchanged, and journals `tick` with its
+verdict. Offline runs do not tick.
+`pr.md` opens with the summary-first parts the merge bar reads (In one line, For you, a before and after table, See it in action, Not in
+this PR), then What and why, Behaviour, Where to look, an Evidence block and the Risk tier; Gates and Review sit between the
+`<!-- pr_body:fill -->` marker lines, and ready.py's Readiness block comes after them. On the ready path the Review carries `VERDICT:
+CLEAN` and `- gates at <head>: rc 0 (run by specter-run)`. Before the push the base's `pr_body.check` runs, in an isolated child, on the
+exact text the PR will carry, with the head: a finding, or a check that cannot run, makes the PR a draft whose body starts
+`**Not ready:** pr_body: <finding>`. `not ready` (or no Behaviour section) pushes and opens a draft whose body starts with the reason,
+then escalates as before; a draft carries neither the verdict nor the gates line. Every posted body reads `$HOME` as `~`. A PR create
+that fails after a good push exits 1 with `pushed` in the journal. The driver merges a ready PR into the integration branch with
+`python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`.
 
 ### Escalations, follow-ups and the plan comment (task 8)
 
@@ -333,8 +346,10 @@ delete or a label removal clears a task (a `reset` line, then a fresh run) only 
 `issues/<n>/events`, is by a login in `platform.maintainers` that is not the bot; a missing actor escalates. An item left half posted (the label
 without its comment, or no item at all) is completed from the kept `escalation.md`, exit 1. A run whose process is gone with no push (row 12) escalates `unexpected`:
 check that nothing was pushed, then delete that run's journal file (`journal/<run>.jsonl` in the state directory) and rerun.
-A ticked prerequisite whose `orch/` PR is open or closed unmerged refuses the run (exit 2, #157), looked up by head, one call each; one with
-no `orch/` PR at all (a DECISION task) counts, since only a maintainer ticks on main. shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists (O6).
+A ticked prerequisite refuses the run (exit 2, #157) only while one of its `orch/` PRs is open and none is merged; the refusal names the
+open PR. Looked up by head, one call each. A PR closed unmerged (a ported mirror PR, #407) or no `orch/` PR at all counts. A DECISION
+task has no PR, so on an integration branch the maintainer ticks it by a commit or PR into `orch/<feature>/integration` (that branch has
+no ruleset yet, Q3 of the v200 design), and its dependants wait until then. shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists (O6).
 
 ## Organizer (v210)
 

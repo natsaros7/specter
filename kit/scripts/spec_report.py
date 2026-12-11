@@ -16,26 +16,25 @@ from urllib.parse import quote
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec_lint  # noqa: E402
+import specter_style  # noqa: E402
 
-CSS = """
-/* the specter look: tokens from docs/design/tokens.json, system fonts only (no font loads) */
-:root{--sky:#0e1430;--sky-2:#141b3c;--line:#2b3767;--ink:#e8ebf8;--muted:#aab2d4;--done:#7fdcae;--review:#93b6ff;--now:#ffc75e;--bad:#ff9a8a;
---serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
---sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
---mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-@media(prefers-color-scheme:light){:root{--sky:#eef2fb;--sky-2:#fbfcff;--line:#c9d1ea;--ink:#161e48;--muted:#454f80;
---done:#157a55;--review:#2a55c4;--now:#9a5800;--bad:#b3392b}}
+STATUS_KEY = {"Done": "done", "In progress": "in-progress", "Proposed": "proposed", "Blocked": "blocked",
+              "Dropped": "dropped", "Not started": "todo"}  # the state table's keys (design.md "One vocabulary")
+REPORT_CSS = """
 *{box-sizing:border-box}body{margin:0;padding:2rem 1rem;background:var(--sky);color:var(--ink);font:15px/1.5 var(--sans)}
 main{max-width:960px;margin:auto}h1{margin:0;font:400 2.2rem/1.2 var(--serif)}h2{margin:0 0 .75rem;font:400 1.3rem/1.3 var(--serif)}.mute{color:var(--muted);font-size:.85rem}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:1rem;margin:1.25rem 0}
-.card{background:var(--sky-2);border:1px solid var(--line);border-radius:16px;padding:1rem 1.25rem;margin-bottom:1rem}
+.card{background:var(--sky-2);border:1px solid var(--line);border-radius:var(--radius);padding:1rem 1.25rem;margin-bottom:1rem;overflow-x:auto}
 .row .card{margin:0}.num{font:400 2.2rem/1.2 var(--serif)}.ok{color:var(--done)}.warn{color:var(--now)}.bad{color:var(--bad)}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--muted);font-weight:500;font-size:.8rem}tr:last-child td{border:0}tr.old td{background:color-mix(in srgb,var(--now) 12%,transparent)}
+th{color:var(--muted);font-weight:500;font-size:.8rem}tr:last-child td{border:0}tr.old td{background:var(--fill-now)}
 .badge{margin-left:.4rem;padding:0 .4rem;border:1px solid var(--now);border-radius:4px;font-size:.75rem;color:var(--now)}
-.bar{height:8px;min-width:90px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--review)}
+.chip{display:inline-flex;align-items:center;gap:6px;font:12.5px/1 var(--mono);color:var(--muted);white-space:nowrap}.chip svg{flex:none;overflow:visible}
+td .chip{white-space:normal}td a{overflow-wrap:anywhere}
+.bar{height:8px;min-width:48px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--done)}
 a{color:var(--review)}ul{margin:0;padding-left:1.2rem}code{font:.85em var(--mono)}
 """
+CSS = specter_style.css() + "\n" + specter_style.font_face() + REPORT_CSS
 
 
 def version(specs):
@@ -122,12 +121,11 @@ def build(specs, out):
         st = status(specs, f["name"], done, total)
         link = quote(rel + "/features/" + f["name"] + "/requirements.md", safe="/")
         pct = round(100 * done / total) if total else 0
-        cls = {"Done": "ok", "Blocked": "bad"}.get(st, "warn" if st == "In progress" else "mute")
         merged = any(w.startswith(spec_lint.MERGED) for w in f["warns"])
         stale += merged
         feats.append("<tr><td><a href=\"" + e(link) + "\">" + e(f["name"]) + "</a></td><td>" + str(done) + "/" + str(total)
-                     + '</td><td><div class="bar"><i style="width:' + str(pct) + '%"></i></div></td><td class="' + cls + '">'
-                     + st + ('<span class="badge">merged, not closed</span>' if merged else "") + "</td></tr>")
+                     + '</td><td><div class="bar"><i style="width:' + str(pct) + '%"></i></div></td><td>'
+                     + specter_style.chip(STATUS_KEY.get(st, "todo")) + ('<span class="badge">merged, not closed</span>' if merged else "") + "</td></tr>")
     rows = [r for r in lint["drift"] if not r["resolved"]]
     rows.sort(key=lambda r: -(r["age_days"] if r["age_days"] is not None else -1))
     old = lambda r: limit is not None and r["age_days"] is not None and r["age_days"] > limit
@@ -160,7 +158,7 @@ def build(specs, out):
 <p class="mute">specter {e(version(specs))} &middot; generated {now}</p>
 <div class="row">{cards}</div>
 <section class="card"><h2>Features</h2>{table(["Feature", "Tasks", "Progress", "Status"], feats, "No features.")}</section>
-<section class="card"><h2>In flight</h2>{flight_html}</section>
+<section class="card flight"><h2>In flight</h2>{flight_html}</section>
 <section class="card"><h2>Drift</h2>{table(["#", "Sev", "Drift", "Age (days)", "File"], drift, "No open drift rows.")}
 <p class="mute">{resolved} resolved{"" if limit is None else ", highlighted: open over " + str(limit) + " days"}</p></section>
 <section class="card"><h2>Coverage</h2><p class="mute">Requirements no task links</p>

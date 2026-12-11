@@ -171,4 +171,7 @@ printf '# Autonomy\n\n## Tiers\n| Tier | Paths |\n|---|---|\n| routine | docs |\
 printf '# Autonomy\n\n## Chores\n| # | Gate | Command |\n|---|---|---|\n| C1 | todo | `<command>` |\n' > "$A/.specs/steering/autonomy.md"
 rc=0; (cd "$A" && python3 .specs/kit/scripts/gates.py --file .specs/steering/autonomy.md >/dev/null 2>&1) || rc=$?; [ "$rc" = 2 ] || fail "13a: placeholder chore exits $rc, want 2"
 
+fi; if sect 13f "spec_view: leads, the decisions parser and the lint findings (v230)"; then
+python3 "$KIT/tests/spec_view_test.py" || fail "13f: a spec_view case failed (FAIL lines above)"
+
 fi

@@ -1,0 +1,159 @@
+#!/usr/bin/env python3
+"""The organizer's story PR and retro input (v210 task 4), mixed into organize.Organizer: the draft story PR from orch/<f>/integration
+to the default branch once that branch is ahead, its scripted sections once every task but the story-PR task is ticked, and one
+retro input comment. It never marks the PR ready, merges it or pushes to the default branch: the final review and the merge are
+people's (final-pr.md steps 5 and 6)."""
+import sys
+sys.dont_write_bytecode = True
+import re
+from collections import Counter
+from datetime import datetime
+
+import escalation
+import specter_run as sr
+from resume import ESCALATED
+from scan import pr_text
+from task_loop import MAINTAINER, RELEASE, Held
+
+FILLED = "<!-- specter:story-filled -->"  # added to the story PR body once its scripted sections are filled: the stage is then review
+SECTION = "<!-- story:section1 -->"  # spec_station.SECTION: around section 1's draft in the spec PR body
+FILL = ("<!-- pr_body:fill -->", "<!-- /pr_body:fill -->")  # kit/scripts/pr_body.py's markers: the final review fills between them
+DEFAULT = "main"  # shortcut: the story PR targets main, as v200's start check does; read the default branch's name when a repo has another
+LATER, SESSION = "- (filled once every task but the story-PR task is merged)", "- (the session writes this at the final review)"
+TITLES = {"3": "What changed, wave by wave", "4": "Decisions taken along the way", "6": "Risks and known limits", "8": "Cost and wall time"}
+END = {"pushed": "0", "escalated": "1", "stopped": "3"}  # a run's closing journal event, read as its exit code
+
+
+def hours(a, b):
+    """Hours from GitHub timestamp a to b, one decimal; "?" when either is missing or malformed."""
+    try:
+        t0, t1 = (datetime.strptime(x, "%Y-%m-%dT%H:%M:%SZ") for x in (a, b))
+    except (TypeError, ValueError):
+        return "?"
+    return f"{(t1 - t0).total_seconds() / 3600:.1f}"
+
+
+class StoryPR:
+    """Needs the organizer's plat, journal, human(), ours(), pr(), save(), tip(), journals() and cost()."""
+
+    def screen(self, s, text):
+        out = pr_text(text)  # agent text (titles, the spec's section 1) and anything edited on the platform since: screened before it posts
+        if not out:
+            raise Held(s.n, "kit/scripts/scan_text.py did not load: the story PR text cannot be screened", escalation.rung("infra"),
+                       f"fix the kit, {RELEASE}")
+        return out[0]
+
+    def story_pr(self, s, f):
+        """[REQ-V210-10] The story PR in the marker: the marker's, else the bot's open PR from orch/<f>/integration, else a new draft
+        once that branch is ahead of the default branch (after the spec merge, or a `Spec:` story's first task merge); else none."""
+        integ = f"orch/{f}/integration"
+        if s.m.get("story_pr"):
+            return
+        p = next((p for p in self.plat.prs("number,state,author,baseRefName", "--head", integ)
+                  if p.get("state") == "OPEN" and p.get("baseRefName") == DEFAULT and self.ours(p)), None)
+        if p is None:
+            tip, main = self.plat.fetch(f"refs/heads/{integ}"), self.plat.fetch("HEAD")
+            ahead = sr._git(self.plat.owned(), "rev-list", "--count", f"{main}..{tip}").stdout.strip() if tip and main else ""
+            if ahead in ("", "0"):  # guard: ORCH_SELFTEST_ONLY=o33
+                return
+            file = self.plat._body(self.draft(s, f, tip), "story-pr", f"key={f} issue={s.n}")
+            r = self.plat.gh("pr", "create", "--draft", "--head", integ, "--base", DEFAULT, "--title", self.screen(s, f"story: {f} (#{s.n})"),
+                             "--body-file", str(file))
+            num = re.search(r"/pull/(\d+)$", r.stdout.strip())
+            if r.returncode or not num:
+                raise Held(s.n, f"gh pr create of the story PR failed (exit {r.returncode}): {r.stderr.strip()[-200:]}", escalation.rung("infra"),
+                           f"rerun; a PR opened anyway is found by its head, {RELEASE}")
+            self.journal.write("story_pr_opened", issue=s.n, feature=f, url=r.stdout.strip())
+            p = {"number": int(num[1])}
+        s.m["story_pr"] = str(p["number"])
+        self.save(s)
+
+    def draft(self, s, f, tip):
+        """final-pr.md's template: section 1 from the spec PR's markers (a `Spec:` story: the spec's User story, masked), the scripted
+        sections waiting for close(), the rest for the final review; screened, then the fill markers added."""
+        if s.m.get("spec_pr"):
+            parts = ((self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,body") or {}).get("body") or "").split(SECTION)
+            sec = parts[1].strip("\n").splitlines() if len(parts) == 3 else []
+        else:
+            r = sr._git(self.plat.owned(), "show", f"{tip}:.specs/features/{f}/requirements.md")
+            sec = escalation.section("" if r.returncode else r.stdout, "User story")
+        one = "\n".join(sec) if sec else "Withheld: kit/scripts/scan_text.py flags it or did not load." if sec is None else SESSION
+        text = "\n\n".join([f"Draft story PR for #{s.n}, opened by the organizer: the maintainer merges it after the final review.",
+                            f"## 1. What it does and for whom\n{one}", f"## 2. Goal and end state\n{SESSION}", f"## 3. {TITLES['3']}\n{LATER}",
+                            f"## 4. {TITLES['4']}\n{LATER}", f"## 5. Where to look\n{SESSION}", f"## 6. {TITLES['6']}\n{LATER}",
+                            f"## 7. Evidence, gates and review\n### Evidence\n{SESSION}"])
+        return f"{self.screen(s, text)}\n\n{FILL[0]}\n### Gates\n{SESSION}\n{FILL[1]}\n\n## 8. {TITLES['8']}\n{LATER}"
+
+    def merged(self, f):
+        """[(n, PR)]: the bot's merged task PRs into orch/<f>/integration, in task order."""
+        head, out = re.compile(rf"orch/{re.escape(f)}/task-(\d+)"), []
+        for p in self.plat.prs("number,state,title,headRefName,author", "--base", f"orch/{f}/integration", "--limit", "1000"):
+            m = head.fullmatch(p.get("headRefName") or "")
+            if m and p.get("state") == "MERGED" and self.ours(p):
+                out.append((int(m[1]), p))
+        return sorted(out, key=lambda x: (x[0], x[1]["number"]))
+
+    def close(self, s, f):
+        """[REQ-V210-10] Every task but the story-PR task ticked: sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the
+        filled marker added, then the retro input. Sections 1, 2, 5 and 7, the gates, the review and `pr ready` stay with the session."""
+        pr = s.m.get("story_pr") and self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body,createdAt")
+        if not pr:
+            raise Held(s.n, f"every task is ticked but there is no story PR: orch/{f}/integration is not ahead of the default branch", MAINTAINER,
+                       f"check where the tasks were merged, {RELEASE}")
+        tip, main, landed = self.tip(s, f)[1], self.plat.fetch("HEAD"), self.merged(f)
+        bot = lambda u: (u or {}).get("type") == "Bot" and re.sub(r"\[bot\]$", "", (u or {}).get("login") or "") == self.plat.bot
+        rec = re.compile(rf"^<!-- specter:\w+ obj=(escalation (?:task={re.escape(f)}/\d+ run=\S+)|organize key={s.n}(?:-holds)?) -->$", re.M)
+        link = lambda c: c.get("html_url") or f"#{s.n}, comment {c.get('id')}"
+        records = [f"- {m[1]}: {link(c)}" for c in self.plat._list(f"issues/{s.n}/comments?per_page=100") if bot(c.get("user"))
+                   for m in rec.finditer(c.get("body") or "")]
+        cut, file = [], None
+        for line in sr._git(self.plat.owned(), "diff", "--no-color", "-U0", main, tip).stdout.splitlines():
+            if line.startswith("+++ "):
+                file = line[6:] if line.startswith("+++ b/") else None
+            elif line.startswith("+") and "shortcut:" in line and file:
+                cut.append(f"- {line[line.index('shortcut:'):].strip()} ({file})")
+        spent = sum(map(self.cost, self.journals(s, f)))
+        new = {"3": [f"- Task {n}: {p.get('title') or ''} (#{p['number']})" for n, p in landed] or ["- None merged"],
+               "4": records or ["- None: no release or hold on the picked issue"], "6": cut or ["- None added"],
+               "8": [f"- cost: {spent:.2f} USD (the local journals of this story's runs)",
+                     f"- wall time: {hours(s.at, pr.get('createdAt'))} h from the pick to this PR"]}
+        body = pr.get("body") or ""
+        for k, lines in new.items():
+            text = f"## {k}. {TITLES[k]}\n" + self.screen(s, "\n".join(lines)) + "\n\n"
+            body, hit = re.subn(rf"(?ms)^## {k}\. [^\n]*\n.*?(?=^## |^<!-- specter:bot |\Z)", lambda _: text, body, count=1)
+            body += "" if hit else f"\n\n{text}"
+        self.retro_input(s, f, pr, landed, spent)  # before the fill: FILLED is the commit marker (tip_stage), a crash must leave the retro to a rerun
+        out = self.plat.dir / "story.md"
+        out.write_text(body.rstrip("\n") + f"\n{FILLED}\n")
+        r = self.plat.gh("pr", "edit", str(pr["number"]), "--body-file", str(out))
+        if r.returncode:
+            raise Held(s.n, f"gh pr edit of the story PR failed (exit {r.returncode})", escalation.rung("infra"), f"rerun, {RELEASE}")
+        print("waiting: final review")
+
+    def retro_input(self, s, f, pr, landed, spent):
+        """One comment (edited in place) of numbers for the session's retro.md, read from the journals and the platform: no agent."""
+        runs = {}
+        for ev in self.journals(s, f):
+            st = next((e for e in ev if e.get("event") == "task_start" and e.get("feature") == f), None)
+            if st:
+                runs.setdefault(st.get("n"), []).append(ev)
+        rows = []
+        for n in sorted(runs, key=str):
+            evs = runs[n]
+            codes = [next((END[e["event"]] for e in reversed(ev) if e.get("event") in END), "?") for ev in evs]
+            rounds = sum(max([e["round"] for e in ev if e.get("event") == "review" and type(e.get("round")) is int] or [0]) for ev in evs)
+            esc = Counter(str(e.get("rung")) for ev in evs for e in ev if e.get("event") == "escalated")
+            rows.append(f"| {n} | {len(evs)} | {', '.join(codes)} | {rounds} | {sum(map(self.cost, evs)):.2f} | "
+                        f"{', '.join(f'{r}: {c}' for r, c in sorted(esc.items())) or 'none'} | {sum(e.get('event') == 'released' for ev in evs for e in ev)} |")
+        spec = s.m.get("spec_pr") and self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,mergedBy")
+        merges = int(bool(spec and self.human({"actor": spec.get("mergedBy")})))
+        removed = lambda ev: sum(e.get("event") == "unlabeled" and (e.get("label") or {}).get("name") == ESCALATED and self.human(e) for e in ev)
+        rel = removed(s.ev) + sum(removed(self.plat.events(p["number"])) for _, p in landed)
+        text = ("Retro input: numbers read from the journals and the platform, for the session's retro.md; it decides nothing.\n\n"
+                "| Task | Runs | Exit codes | Fix rounds | Cost (USD) | Escalations by rung | Releases |\n|---|---|---|---|---|---|---|\n"
+                + ("\n".join(rows) or "| none | 0 | | 0 | 0.00 | none | 0 |")
+                + f"\n\n- lead time, pick to story PR: {hours(s.at, pr.get('createdAt'))} h\n"
+                f"- maintainer touches: {1 + merges + rel} (the pick, {merges} spec merge, {rel} removals of specter:escalated)\n"
+                f"- total cost: {spent:.2f} USD (local journals only)")
+        key = f"key={s.n}-retro"
+        self.plat.post_comment(s.n, "organize", key, self.screen(s, text), self.plat.find_comment(s.n, "organize", key))

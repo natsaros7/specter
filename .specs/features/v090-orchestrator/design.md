@@ -166,7 +166,7 @@ script") for every change the orchestrator runs.
 | Journal | JSON lines per run under `$HOME/.specter-run/` | audits, the eval report, resume |
 | Offline mode (slice 1) | the same PR text as a file, the branch in a local bare remote, the escalation as a file | the person running the eval |
 
-Ticks in `tasks.md` and the "▶ Resume here" block are decision O3: by default they land in one small PR per batch,
+Ticks in `tasks.md` and the "▶ Resume here" block are decision O3 (superseded by v200, #368: see the O3 row): by default they land in one small PR per batch,
 not in each task PR, because parallel PRs that tick adjacent lines of `tasks.md` conflict (the dropped-task-line lesson).
 
 ## [REQ-V090-05] Dispatch rules as code, and resume
@@ -361,7 +361,7 @@ See Decisions rows 9 to 17.
 |---|---|---|---|
 | O1 | Where does it live? | (a) `orchestrator/` in the specter repo, outside `kit/`, never installed; (b) its own repository now | **(a).** One release, one Gates table, the eval set next to it; split when it needs its own cadence |
 | O2 | How does a task land? | (a) one PR per task to the default branch; (b) a feature branch with cherry-picked tasks and one release PR, as v061 did | **(a).** The trust layer judges per change: the size cap, evidence per merged commit and `none` only work on small single-task PRs. A batch PR is always the strictest tier |
-| O3 | Where do ticks and the Resume block go? | (a) one tick PR per finished batch; (b) each task PR ticks its own line | **(a).** Parallel PRs ticking adjacent lines conflict; the plan comment shows live state in between |
+| O3 | Where do ticks and the Resume block go? | (a) one tick PR per finished batch; (b) each task PR ticks its own line | **(a).** Parallel PRs ticking adjacent lines conflict; the plan comment shows live state in between. Superseded by v200 (#368): each task PR ticks its own line on the story branch; task 19's tick PR is gone. |
 | O4 | Which identity does it use? | (a) its own GitHub App (separate from the `none` approver App) or machine user, write limited to `orch/*` by a ruleset; (b) the maintainer's own token | **(a).** With (b) every PR is authored by Nikos, who then cannot approve it, and the audit trail cannot tell agent from human |
 | O5 | Which runners first? | (a) Claude Code as planner and generator, Codex as reviewer; (b) one vendor with two models | **Amended: Claude only (row 13).** Originally (a): two families are what the review contract and `ready.py` want; (b) works but never reaches `none` |
 | O6 | What starts an invocation? | (a) a human runs it from a terminal through R2; (b) a CI job on each push to the default branch | **(a)** now; **(b)** at R3, and only with Nikos's OK under the local-first CI rule |
@@ -587,6 +587,22 @@ counts only when its PR is merged.
 | O12 | Claims and states in one plan-issue comment, escalations without a PR as their own bot issue, one follow-up issue per PR, and an interrupted run escalated rather than resumed? | **Yes** | **Yes.** REQ-V090-05 is amended (an interrupted run escalates); the design rows it supersedes are marked |
 
 ### Slice 3
+
+**Amended 2026-12-10 by `.specs/features/v200-integration-publishing/` (its slice 3 amendment requirement; the
+operating-model design, #343, §7 row 4).** Slice 3 queues on the story's integration branch, not on `main`. Where this
+section and tasks 14 to 21 say otherwise, this block wins:
+
+- **Base and tip.** Every "main tip" below reads "the integration branch's tip" (`orch/<feature>/integration`), and the tip
+  gate gates that tip.
+- **Queue (O15, O20).** At most one ready bot PR per integration branch; every other one stays a draft until it is gated on
+  that tip. The merge bar (`kit/scripts/merge_bar.py`) refuses drafts, so the order holds. The driver runs the bar; the
+  maintainer does not merge per task.
+- **Lock (O19).** One batch per integration branch (`locks/integration-<owner>-<name>-<feature>.lock`). `task --plan`
+  refuses while a bot PR into the same integration branch is open, other than a labelled draft.
+- **Ticks (O3, O13).** Each member's PR ticks its own line (v200 task 2). Task 19's tick PR is dropped, and O13 becomes
+  "the next batch forms when every member is merged or escalated". The formation rule gains one overlap: two tasks whose
+  checkbox lines are adjacent in `tasks.md` (git conflicts on adjacent changed lines).
+- **Task 21** reads "merged at the bar by the driver, one at a time, with `batch` run after each".
 
 Slice 3 runs up to three tasks of one feature at once, on the sandbox platform, and keeps main green between merges.
 It adds one command, `batch <feature> --sandbox <dir> --plan <issue>`, next to `task`, which stays as it is apart from two
@@ -910,7 +926,7 @@ Every recommended answer was accepted (Decisions rows 24 to 32).
 | O16 | Does a tripwire in one task stop its siblings? | **(a′)** siblings finish, their PRs are labelled `specter:escalated`, and a `tripwire` record blocks every new batch on the repository until a listed maintainer clears it | Runtime isolation does not cover the spec and base they all read, and their work is kept for a human to judge Superseded in part by v150 (#343). |
 | O17 | Gate containers in a batch: one at a time? | **(a)** yes, a host lock, as REQ-V090-07 says | A gate run is minutes against tens of minutes per agent, and memory stays bounded on the laptop Superseded in part by v150 (#343). |
 | O18 | Is a second line, `run_batch`, beside `run_task` allowed? | **(a)** yes: batch steps call plain helpers, never `TaskRun` methods, and children run `task` | `run_task` stays as it is, and the batch steps get their own tests Superseded in part by v150 (#343). |
-| O19 | Lock scope: one batch per feature or per repository? | **(a)** per repository; `task --plan` takes the same lock and refuses while a bot PR other than a labelled draft is open | The simplest state to check; features wait for each other, bounded by review latency. Revisit if PRs wait longer than a batch runs Superseded in part by v150 (#343). |
+| O19 | Lock scope: one batch per feature or per repository? | **(a)** per repository; `task --plan` takes the same lock and refuses while a bot PR other than a labelled draft is open | The simplest state to check; features wait for each other, bounded by review latency. Revisit if PRs wait longer than a batch runs Superseded in part by v150 (#343). Superseded in part by v200 (#368): the tip, the queue and the lock are per integration branch; the liveness check stays per repository. |
 | O20 | In what order are the members merged? | **(b)** task-number order, at most one bot PR ready, every other a draft that the next invocation turns ready after its gate | The only option that enforces the order; costs one `batch` run between merges. O15 (e) needs it Superseded in part by v150 (#343). |
 | O21 | Who writes the `after:` lines, and the fixture? | **(a)** spec authors by hand (the planner later); the controller adds one eval fixture spec (task 20); a kit template line is a separate proposal | No change to the kit or the ready set, and the fixture proves batching and the merge-order gate on purpose Superseded in part by v150 (#343). |
 
