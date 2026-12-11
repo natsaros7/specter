@@ -1,16 +1,16 @@
-# Retro 5: proposed issues and comments (final, after the board; not filed)
+# Retro 5: issues and comments (final, after the board; filed 2026-12-11)
 
 The final set after the board pass. Five new issues, and comments on existing issues where one fits. Each new issue has the
-shape of #508 (Goal, Why, Done when, Parent). Labels: `retro` plus a type. Before filing, search once more for an existing
-issue (`gh issue list --state all --search "<words>"`). The lens files cited below are in this folder.
+shape of #508 (Goal, Why, Done when, Parent). Labels: `retro` plus a type. Filed with `track.py file`, each a sub-issue of #343; the
+comments are posted on each issue named below. The lens files cited below are in this folder.
 
 Milestones: 0.14.0 holds only what cuts cost in the next two stories (v240 #539, v210 #331) or guards the v210 live proof
 (#475). Everything else goes to 1.0 with its reason.
 
 ## New issues
 
-### A. `track.py --stale`: in-progress work that has gone silent (theme 1). Milestone 0.14.0
-Labels: `retro`, `enhancement`. Parent: #508.
+### A (#554). `track.py --stale`: in-progress work that has gone silent (theme 1). Milestone 0.14.0
+Labels: `retro`, `enhancement`. Parent: #343.
 
 **Goal:** the controller learns within one checkpoint that a worker has gone quiet, without waiting for a message.
 
@@ -31,7 +31,7 @@ Labels: `retro`, `enhancement`. Parent: #508.
 - [ ] A planted case: an in-progress issue with a 2 h old PR turns it red; a fresh one stays green.
 - [ ] Builder briefs say: wait in the foreground on your rc file; never end a turn with a run in flight.
 
-### B. Status on a clock: a digest at every landing and checkpoint (theme 2). Milestone 0.14.0
+### B (#555). Status on a clock: a digest at every landing and checkpoint (theme 2). Milestone 0.14.0
 Labels: `retro`, `enhancement`. Parent: #343.
 
 **Goal:** the maintainer reads where things stand without asking, and every ask to him can be done as written.
@@ -47,13 +47,13 @@ Labels: `retro`, `enhancement`. Parent: #343.
 
 **Done when:**
 - [ ] One command (for example `track.py --status`) prints from the tracker alone: merged since the last digest, in flight
-      with its last activity (A's data), waiting on the maintainer with the exact command and the default for each ask,
+      with its last activity (#554's data), waiting on the maintainer with the exact command and the default for each ask,
       next on the critical path (#343 P2 row), and the milestone's open/closed count.
 - [ ] The controller posts its output on #76 at every landing and every 30 min while the maintainer is in session.
 - [ ] Measure: fewer than 5 status questions in the next retro window (19 here).
 
-### C. One gate entry point for agents: the exact head, detached, in the container, mergeable first (themes 3 and 4). Milestone 0.14.0
-Labels: `retro`, `enhancement`. Parent: #508.
+### C (#556). One gate entry point for agents: the exact head, detached, in the container, mergeable first (themes 3 and 4). Milestone 0.14.0
+Labels: `retro`, `enhancement`. Parent: #343.
 
 **Goal:** a gate run counts for the head it was started on, runs where it is fast and honest, and is never spent on a head
 that cannot merge.
@@ -82,8 +82,8 @@ that cannot merge.
 - [ ] Reviewer briefs cite the controller's gate line and do not re-run G3 or G6 on the host. AGENTS.md's gate paragraph
       follows (the maintainer's file and merge).
 
-### D. A pre-handover check builders run, and the bar enforces (theme 8). Milestone 0.14.0
-Labels: `retro`, `enhancement`. Parent: #508.
+### D (#557). A pre-handover check builders run, and the bar enforces (theme 8). Milestone 0.14.0
+Labels: `retro`, `enhancement`. Parent: #343.
 
 **Goal:** a builder's PR passes the bar on the first try: its body has the template's exact parts, its own task is ticked,
 and its evidence opens for anyone.
@@ -109,8 +109,8 @@ and its evidence opens for anyone.
 - [ ] The Notes case is decided in the spec (stays strict, or `### Notes` is out of the blocker rule) with its trust trade-off,
       and gets a planted case either way.
 
-### E. A story PR to main names the docs it refreshes (theme 14). Milestone 1.0
-Labels: `retro`, `enhancement`. Parent: #507.
+### E (#558). A story PR to main names the docs it refreshes (theme 14). Milestone 1.0
+Labels: `retro`, `enhancement`. Parent: #343.
 
 **Reason for 1.0:** release #540 refreshes README, the deck, the roadmap and the screenshots in this cycle; the check matters
 once stories ship between releases.
@@ -197,17 +197,16 @@ Home paths reached public text four times: #459, #485 and two verbatim quotes on
 history keeps the old text). Untrusted text reached output raw in #501 and #485. Proposal: the path rule runs on every body
 the session or a station posts (a `post` helper refusing `/Users/<name>/`, `/home/<name>/`, `/private/tmp/claude-*`).
 
-### #343 (operating model): one decision for the maintainer (theme 13)
-Docs and spec PRs to main waited on a ping he did not see: #440 ready 12-08 09:31Z, merged 12-09 07:32Z (22 h); #446 20 h;
-both merged seconds after "Merge #440 and #446 - what are you waiting for then. merge them,. i approve" (`maintainer.md`).
-Merges to main are on his reserved list. Options: (a) docs, spec and prompt PRs to main merge at the bar like task PRs; code,
-rules and releases stay his (recommended); (b) keep his merge, but they go in the status digest's "waiting on you" with the
-exact command; (c) no change.
+### Theme 13 is a broken existing rule, not a new decision
+Docs, spec and prompt PRs to main already merge at the bar on the controller's authority (#343 merge model and #76, since
+12-04). #440 (22 h) and #446 (20 h) waited on a ping instead and merged seconds after "Merge #440 and #446 - what are you
+waiting for then. merge them,. i approve" (`maintainer.md`). No issue: #554 flags a PR that is CLEAN at its head but
+unmerged past the limit, and the ledger's Check at retro 6 counts such waits.
 
 ## Parked (no issue; a comment where named)
 - Advisory batches in `later` never come back (#399, #450, #481, #536; one, the dead proof ref, already bit): a trigger per
   batch, for gate inspection #551 (`inspection.md`).
 - `mergedBy` is the maintainer's account on every PR to main, so his own merges cannot be told from those on his word
-  (`maintainer.md`): a line in #343's decision record when option (a) above is chosen.
-- A weekly sweep of `~/.specter-run` scratch dirs and ended detached worktrees (`operations.md`): with C's cleanup.
+  (`maintainer.md`): the merge comment names who merged and on whose word.
+- A weekly sweep of `~/.specter-run` scratch dirs and ended detached worktrees (`operations.md`): with #556's cleanup.
 - Session and builder cost unrecorded, so wall-time losses cannot be priced (`build.md`, `operations.md`): already #401 (1.0).
