@@ -31,7 +31,9 @@ Copy the template. Keep the sections in this order:
    the first task in `tasks.md` is the gate that records the decision. Once decided, carry its options into the
    design's **Trade-offs** table, then delete the section.
 4. **Requirements.** A table of `[REQ-<FEAT>-NN]`, requirement and acceptance. The acceptance must be testable:
-   name the test or the observable behaviour. EARS phrasing ("When …, the system shall …") helps; see `.specs/kit/docs/spec-driven.md`.
+   name the test or the observable behaviour. Open each requirement's text with a **bold lead**, a one-line summary
+   (`**Summaries live in the text.** …`, 80 characters at most): the page shows it, and without one it shows the first sentence.
+   EARS phrasing ("When …, the system shall …") helps; see `.specs/kit/docs/spec-driven.md`.
    On a platform root a bracketed id here still defines it: cite a member repo's id without brackets (`REQ-ORD-01`); design and tasks bracket it as usual.
 5. **Behaviour deltas** (refactors): every observable change, with who signed it off and when.
 6. **Out of scope**, then **Open decisions**.
@@ -40,6 +42,9 @@ Copy the template. Keep the sections in this order:
 
 - Trace **every** REQ to concrete components, files and interfaces. Tables beat prose.
 - One section per option when a decision is still open. After the decision, the losing option becomes a row in **Trade-offs**.
+- Write each open question as an entry of a `## Decisions` block (template: `kit/templates/feature/design.md`):
+  `### Q1 <question>`, one context paragraph, `- a: <label> — <trade-off>` for each option, `- recommended: a`. Entries the
+  maintainer already settled carry `- decided: a <YYYY-MM-DD> <who>`. The lint checks the block; the page shows it as cards.
 - Fill **Trade-offs** (the chosen option first, do-nothing among the others; fit; reversibility); the lint WARNs when it is missing.
 - Use **Mermaid** for current-vs-target or sequence diagrams where they help.
 - Include **Tests** (edges, both modes, property-style where the input space is wide), **Rollout / rollback**
@@ -49,7 +54,8 @@ Copy the template. Keep the sections in this order:
 
 ## 4. tasks.md: atomic and traceable
 
-- `- [ ] N <imperative task> — [REQ-…]`. Every task links at least one REQ. One task is roughly one reviewable diff.
+- `- [ ] N **<bold lead>.** <imperative task> — [REQ-…]` (the lead is the task's one-line summary, 48 characters at most).
+  Every task links at least one REQ. One task is roughly one reviewable diff.
 - On a platform root (`"layer": "platform"`) each task is `- [ ] N <repo>: <what> → <repo>/.specs/features/<f>/ · after: N — [REQ-…]`:
   one registry repo or `platform:` per task, a child feature or PR link, `after:` to existing tasks; cite member ids
   without brackets in `requirements.md`. The lint checks all of it.
@@ -83,4 +89,24 @@ context, requirements, steps, constraints, verification, deliverables, and the p
 python3 .specs/kit/scripts/spec_lint.py <feature-folder>
 ```
 
-Then show the user the requirements table and the open decisions, and wait for approval before any code.
+Then render the page and put a screenshot of it in the PR's **Evidence**:
+
+```bash
+python3 .specs/kit/scripts/spec_view.py <feature>     # writes <feature-folder>/report.html and prints its path; open it
+python3 .specs/kit/scripts/spec_view.py <feature> --adr   # optional: one ADR stub per decided entry, on stdout
+```
+
+The page shows what changes, each open decision as option cards, the task graph and the requirements. The user picks
+or dismisses options, may type a note per question, and pastes back the copied block: a first line
+`decisions <feature>: Q2 b, Q3 none` and a `<id>: <note>` line per note.
+
+Record the answer in `design.md` in the same spec PR:
+
+- an open entry picked gets `- decided: <key> <YYYY-MM-DD> <who> (<issue or chat>)`;
+- a decided entry whose pick changed gets a **new** entry (`Q<next>`, the same options, `- reverses: <old id>` and its own
+  `decided:` line); the old one stays as history (spec-rules §4);
+- `none` means the options were wrong: rewrite them and render again;
+- a note keeps the entry open: answer it on the story issue or in the chat, record `- discussion: <the answer> <link>`, and
+  write `decided:` only once the user's pick stands after the answer.
+
+Render again, then show the user the page and the open decisions, and wait for approval before any code.

@@ -31,7 +31,7 @@ As <role>, I want <capability>, so that <outcome>.
 
 | ID | Requirement | Acceptance |
 |---|---|---|
-| [REQ-<FEAT>-01] | <one testable statement> | <named test or observable behaviour> |
+| [REQ-<FEAT>-01] | **<bold lead: a one-line summary, 80 characters at most.>** <one testable statement> | <named test or observable behaviour> |
 | [REQ-<FEAT>-02] | Behaviour outside this change is unchanged. | Existing tests pass unedited. |
 
 ## Behaviour deltas — sign-off

@@ -5,6 +5,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, visual spec review (v230)
+- `spec_view.py FEATURE` writes one local page per feature from its spec files, no AI: what changes (an optional
+  `what-changes.svg` or `.png`), each open decision as option cards to pick, dismiss and discuss (picks are remembered in
+  the browser and come back as one copied block), the task graph from `after:`, and the requirements. `--adr` prints an ADR
+  stub per decided entry; `--all --out-dir D` writes every feature.
+- design.md takes a `## Decisions` block (`### Q1 <question>`, `- a: <label> — <trade-off>`, `- recommended:`, `- decided:`,
+  `- reverses:`, `- discussion:`), and a requirement or task may open with a bold lead. `spec_lint` FAILs a malformed entry
+  and WARNs on a missing or over-long lead in a `Proposed` feature only; no existing spec gains a FAIL.
+- The new-feature playbook, the planner card and the feature templates ask for the block, the leads, the page and a
+  screenshot of it in the spec PR's Evidence.
+
 ## [0.13.0] - 2026-12-09
 
 Review scaling (v095) and orchestrator slice 1 (v090), which add the container runtime and the factory board. The operating

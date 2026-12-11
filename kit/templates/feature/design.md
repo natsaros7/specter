@@ -29,6 +29,19 @@ guards it, if one can>
 
 <Ask: what does this couple, and does it move a deploy boundary? What happens to data on partial failure, retry or a format change?>
 
+## Decisions
+
+<Delete this section if nothing is open. One entry per question: `spec_view.py <feature>` shows each as option cards, and the maintainer's pick comes back as a line you record below.>
+
+### Q1 <the question, one line>
+<optional context: one paragraph>
+- a: <label> — <trade-off, one line>
+- b: <label> — <trade-off, one line>
+- recommended: a
+<!-- once settled add: - decided: a <YYYY-MM-DD> <who> (<issue or chat>)
+     a changed answer is a new entry: - reverses: Q1
+     an open thread:  - discussion: <the answer, one line, and a link> -->
+
 ## Tests
 
 - <edges, both modes, error paths; property-style where the input space is wide>
