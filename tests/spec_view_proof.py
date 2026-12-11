@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Browser proof for spec_view.py (v230 task 7: REQ-V230-11, 12, 15). Run by hand, never by a gate, with a Playwright Python:
-  ~/.specter-run/venv-playwright/bin/python tests/spec_view_proof.py [--out DIR] [--v200-ref GIT_REF]
+  ~/.specter-run/venv-playwright/bin/python tests/spec_view_proof.py [--out DIR] [--v200-ref GIT_REF (default HEAD)]
 Renders this repo's v230 spec and the v200 integration-branch feature (read from GIT_REF) and shoots both at 1280 and 390 px
-into DIR; then drives the page in Chromium on a temporary copy of v230 whose Q8 is open: Pick, badge, note, copied block, reload,
+into DIR, light and dark, asserting no horizontal overflow; then drives the page in Chromium on a temporary copy of v230 whose Q8 is open:
+Pick, badge, note, copied block, reload,
 a re-render with a changed `decided:`, Reset, and a pasted line recorded into design.md and rendered again.
 One `ok <step>` line per step; exit 1 on the first failure. Required, not skippable: no Playwright means the task is blocked."""
 import argparse
@@ -14,6 +15,8 @@ import tempfile
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
+
+from shots import overflow  # same folder: python puts the script's folder on sys.path
 
 ROOT = Path(__file__).resolve().parent.parent
 FEATURE = "v230-visual-spec-review"
@@ -70,12 +73,14 @@ def v200_specs(work, ref):
 
 def shoot(browser, page_path, stem, out):
     for width in (1280, 390):
-        pg = browser.new_page(viewport={"width": width, "height": 900})
-        pg.goto(page_path.as_uri())
-        check(pg.locator("h1").count() == 1 and pg.locator("details.rq").count() > 0, "%s renders at %d" % (stem, width))
-        pg.screenshot(path=str(out / ("%s-%d.png" % (stem, width))), full_page=True)
-        pg.close()
-    ok("render and shoot %s at 1280 and 390" % stem)
+        for theme in ("light", "dark"):
+            pg = browser.new_page(viewport={"width": width, "height": 900}, color_scheme=theme)
+            pg.goto(page_path.as_uri())
+            check(pg.locator("h1").count() == 1 and pg.locator("details.rq").count() > 0, "%s renders at %d" % (stem, width))
+            check(overflow(pg) == 0, "%s overflows at %d px (%s)" % (stem, width, theme))
+            pg.screenshot(path=str(out / ("%s%s-%d.png" % (stem, "-dark" if theme == "dark" else "", width))), full_page=True)
+            pg.close()
+    ok("render and shoot %s at 1280 and 390, light and dark, no overflow" % stem)
 
 
 def card(pg, qid, key):
@@ -175,7 +180,7 @@ def record_pasted_line(browser, pg, specs, page_path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(Path.home() / ".specter-run/v230-t7"))
-    ap.add_argument("--v200-ref", default="origin/story/integration-publishing/integration")
+    ap.add_argument("--v200-ref", default="HEAD")
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)

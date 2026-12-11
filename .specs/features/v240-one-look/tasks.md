@@ -23,7 +23,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   output under `$TMPDIR`). Visual tasks also run the shots proof (design.md "Screenshots"): light and dark, 1280 and
   390 px, `tests/shots.sh` rc 0 (no horizontal overflow), PNGs read for overlaps and linked in the PR's Evidence.
 
-- [ ] 1 **Shots in both themes; overflow fails.** Each width shot light and dark; any overflow exits 1; the proof runs on main — [REQ-V240-09]
+- [x] 1 **Shots in both themes; overflow fails.** Each width shot light and dark; any overflow exits 1; the proof runs on main — [REQ-V240-09]
   Touches: `tests/shots.py`, `tests/spec_view_proof.py`, `.gitignore` (`.shots/`), new
   `tests/fixtures/shots/{clean,wide}.html` (committed, so a reviewer can replay the Verify).
   Goal: every visual proof in this story gets four shots and a hard overflow check from one command
