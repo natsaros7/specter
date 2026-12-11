@@ -5,7 +5,7 @@ trust tier; the gate lines are on the maintainer's reserved list). Built by hand
 story branch at the bar; the maintainer merges the story PR. This file is also the page's first input: its decisions
 block below is what the page renders as cards.
 
-## Approach ([REQ-V230-01] to [REQ-V230-15])
+## Approach ([REQ-V230-01] to [REQ-V230-16])
 
 The spike, made deterministic: every summary, trade-off and position it hand-typed comes from the spec files.
 
@@ -14,6 +14,7 @@ The spike, made deterministic: every summary, trade-off and position it hand-typ
 | Leads, the decisions block parser, the lint findings: pure functions, no I/O beyond the text passed in | new library `kit/scripts/spec_format.py` (about 120 lines) | [REQ-V230-01] [REQ-V230-02] [REQ-V230-03] |
 | Five lines: import it, add its findings, two docstring lines for the rules | `kit/scripts/spec_lint.py#lint_feature` (pin 977 to 982, Q1) | [REQ-V230-03] |
 | The page, `--all`, `--adr` | new script `kit/scripts/spec_view.py` (about 380 lines) | [REQ-V230-04] to [REQ-V230-10] [REQ-V230-15] |
+| The look | `kit/scripts/specter_style.py` + `tokens.json` + `fonts/` (the one source; `docs/design/specter_style.py` re-exports it); `spec_view.py` draws with `css()`, `font_face()`, `pen()`, `glyph()`, `chip()` | [REQ-V230-16] |
 | Cases | new `tests/spec_view_test.py`, run by new selftest section 13f in `tests/sections/lint.sh` | [REQ-V230-13] |
 | Render every feature | the G2 and G4 lines of `tests/gates.sh`; `report.html` in the root `.gitignore` | [REQ-V230-13] [REQ-V230-14] |
 | The flow | `kit/playbooks/new-feature.md`, `kit/roles/planner.md`, `kit/templates/feature/*.md`, `docs/reference.md`, `CHANGELOG.md` | [REQ-V230-11] [REQ-V230-12] |
@@ -27,9 +28,8 @@ board's (`orchestrator/board_view.py:261`); the kit cannot import the orchestrat
 
 ## Summaries ([REQ-V230-01])
 
-A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the definition is the first `[ID]` in
-requirements.md (as `kit/scripts/spec_lint.py:657-661` records it), so a later row or prose citing the id is never
-taken; its row's second cell, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
+A lead is `^\*\*(.+?)\*\*` at the start of the text, a trailing `.` dropped. REQ text: the definition is a table row whose first cell is the id, a heading or a list line (else the first
+mention, as `kit/scripts/spec_lint.py#lint_all` records it), so a row or prose citing the id is never taken; its row's second cell, else the text after the id on its heading or list line. Task text: the first line after `- [ ] N `.
 Fallbacks: a REQ's first sentence (up to `. ` or the end), a task's text up to ` · after:` or ` — `; Markdown marks
 (`**`, backticks) stripped; cut at 80 (REQ) or 48 (task) characters with `…`. The lint WARNs on a lead over those
 lengths; the page cuts it the same way, so a long lead never breaks a node.
@@ -142,8 +142,8 @@ tested under `node`, the clicks in task 7's browser proof):
 
 | State | Markup and script |
 |---|---|
-| picked | card class `on` (tint from `--done`, 3px border), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
-| dismissed | card class `off` (opacity .45), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
+| picked | card class `on` (tint from `--review`, 2px border plus a 2px ring; `--done` stays for decided tags), a `<span class="pick-badge">✓ your pick</span>` moved into the selected card, its Pick button text `✓ Picked` and `aria-pressed="true"` |
+| dismissed | card class `off` (opacity .4), its Dismiss button text `Undo` and `aria-pressed="true"`; Undo restores it |
 | question header | `<span class="live">your pick: b</span>` (or `no pick`), and `<span class="changed">changed</span>` while the selection differs from `decided:` |
 | copy | button text `Copied` for 1.2 s on success; on failure of `navigator.clipboard` (common on `file://`), a selected `textarea` and the text `Selected: press Cmd/Ctrl+C` |
 | discuss | a `<textarea class="note" data-id="<id>">` per entry, its `discussion:` lines in a `<ol class="thread">` above it |

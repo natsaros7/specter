@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import spec_lint  # noqa: E402
 
 CSS = """
-/* the specter look: tokens from docs/design/tokens.json, system fonts only (no font loads) */
+/* the specter look: tokens from kit/scripts/tokens.json, system fonts only (no font loads) */
 :root{--sky:#0e1430;--sky-2:#141b3c;--line:#2b3767;--ink:#e8ebf8;--muted:#aab2d4;--done:#7fdcae;--review:#93b6ff;--now:#ffc75e;--bad:#ff9a8a;
 --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
 --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Arial,sans-serif;
