@@ -22,6 +22,9 @@ The Organizer drafts one page, each point with its evidence (a PR, a command and
 - **Went wrong.** Each item with its root cause in one clause. A cause is a gap in the system, not a person.
 - **Improve.** Ideas, then the actions chosen from them. Each action has **one owner role** and a measure: how we will
   know it worked.
+- **The tracker.** Run `python3 .specs/kit/scripts/track.py --audit` (`--no-board` without a board) and copy its summary
+  lines into the draft: the board mismatches and, with `tracker.goal` set, the structure findings and untriaged issues.
+  Each finding is fixed before the next wave, or it becomes an action.
 
 ## 2. The story retro (the full board)
 

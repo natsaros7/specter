@@ -5,6 +5,24 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the issue format and its check (v220, #492)
+- Six issue templates, `kit/templates/issues/{goal,story,task,bug,follow-up,retro}.md`, each a summary line, the shared
+  sections (Goal, Why, Done when, Parent, Spec), the kind's own and a pick-up prompt (`Goal:`, `Read:`, `Do:`, `Gate:`,
+  at most 8 lines), with GitHub issue-template front matter (#493).
+- `track.py --audit` runs the structure check when `spec-kit.json` sets `tracker.goal` (or `--goal N`): `#N structure:`
+  lines for no parent, a parent that is closed, in another repo or not a story, no milestone, not exactly one type label,
+  a version label and missing sections, exit 1 on any; `#N untriaged:` for an outsider's issue with no milestone, never
+  failing; bot issues exempt. No finding quotes issue text. `--no-board` audits without a board (#494).
+- `track.py --next-up` prints each open story's first open sub-issue in the goal's order; a title from outside the
+  collaborators is withheld, another repo's sub-issue reads `owner/name#n` (#494, #496).
+- `track.py file --kind K` checks the body before any write, then sets one type label, the milestone (given or the
+  parent's) and the sub-issue link; `--batch` entries take `kind` and `milestone`. `track.py edit N` rewrites body,
+  parent, milestone and labels and refuses a bot issue; `track.py order P N1 ...` orders sub-issues (#495).
+- `merge_bar.py --skip-track` runs `track.py --audit --no-board` instead of skipping it, and `--specs` reaches track.py
+  in both modes; an explicit `track.py --specs DIR` without `spec-kit.json` exits 2 (#496).
+- The playbooks and cards say when to file (`new-feature.md` 4b, `goal.md` step 6), check (`next-task.md`, `retro.md`,
+  the operations manager) and order (`organize.md`) (#497).
+
 ## [0.13.0] - 2026-12-09
 
 Review scaling (v095) and orchestrator slice 1 (v090), which add the container runtime and the factory board. The operating

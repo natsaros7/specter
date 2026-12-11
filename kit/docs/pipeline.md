@@ -69,3 +69,15 @@ An orchestrator you build or buy reads the blocks above: `### Gates`, `### Revie
 On a GitHub Project board, `track.py <issue> <status>` moves the column and the `status:` label together at every
 status change, `track.py file --title T --body-file F` files an issue onto the board in one step (no drift), and
 `track.py --audit` lists where they disagree.
+
+Every issue has one shape, the six templates in `templates/issues/` (goal, story, task, bug, follow-up, retro): a
+summary line, the shared sections, the kind's own, and a pick-up prompt. `track.py file --kind K` checks a body against
+its kind before it files anything, then sets the type label, the milestone and the sub-issue link under its `Parent`;
+`track.py edit N --kind K --body-file F` rewrites an existing issue the same way (never a bot issue); `track.py order P
+N1 N2 ...` makes N1..Nk P's first sub-issues, in that order; `track.py --next-up` prints each open story's next task in
+the goal's order. With `"tracker": {"goal": N}` in `spec-kit.json` (or `--goal N`), `track.py --audit` also lists every
+structure finding (`issue_format.py` holds the rules): no parent, or one that is closed, in another repo or not a story;
+no milestone; not exactly one type label; a version label; a missing section or summary line; a pick-up prompt too long
+or without its `Goal:`, `Read:`, `Do:` and `Gate:` lines. It exits 1 on any. An issue from outside the collaborators
+with no milestone is listed as untriaged and does not fail. `--no-board` runs the check without a board. `merge_bar.py`
+runs this audit after every landing.
