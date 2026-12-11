@@ -26,9 +26,10 @@ pr32() { jq15 prs "[p['headRefName'] for p in d if p['number'] == $1][0]"; }
 merge32() { git --git-dir="$RT" update-ref refs/heads/orch/f/integration "refs/heads/$(pr32 "$1")"
   python3 -c 'import json,os,sys; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); d[int(sys.argv[1])-1]["state"]="MERGED"
 json.dump(d,open(f,"w"))' "$1"; }
-# held32 <n>: PR n made a draft labelled specter:escalated (v200's draft path for a held task, or a refusal the driver labelled)
+# held32 <n> [label]: PR n made a draft labelled specter:escalated (v200's draft path for a held task); with "label", labelled only
+#   and left ready (line.py's refuse(): the driver adds the label and never makes the PR a draft)
 held32() { python3 -c 'import json,os,sys; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); p=d[int(sys.argv[1])-1]
-p["isDraft"]=True; p["labels"]=[{"name":"specter:escalated"}]; json.dump(d,open(f,"w"))' "$1"; }
+p["isDraft"]=sys.argv[2]!="label"; p["labels"]=[{"name":"specter:escalated"}]; json.dump(d,open(f,"w"))' "$1" "${2:-draft}"; }
 
 # a: task 1 runs as one child at the integration tip and the run ends with exit 4 naming its PR, the last stdout line
 clean32 "$RT"; org32 "$S/t" "$PT"
@@ -43,8 +44,8 @@ merge32 1; org32 "$S/t" "$PT"
 [ "$rc" = 4 ] && [ "$last" = "bar-merge: #3 feature=f" ] && [ "$kids" = 1 ] && [ "$(pr32 3)" = orch/f/task-2 ] && [ "$(pr32 2)" = orch/f/integration ] \
   && [ "$(git -C "$S/t" rev-parse HEAD)" = "$(git --git-dir="$RT" rev-parse orch/f/integration)" ] \
   || fail "o32a: after the merge wanted task 2 at the integration tip (rc=$rc kids=$kids): $out $err"
-# c: PR #3 (task 2's) a labelled draft: task 2 is held and task 3 (after: 1) runs
-held32 3; org32 "$S/t" "$PT"
+# c: PR #3 (task 2's) labelled but not a draft, as the driver's refusal leaves it: task 2 is held, the bar never names #3, task 3 runs
+held32 3 label; org32 "$S/t" "$PT"
 [ "$rc" = 4 ] && [ "$last" = "bar-merge: #4 feature=f" ] && [ "$kids" = 1 ] && [ "$(pr32 4)" = orch/f/task-3 ] \
   || fail "o32c: a held task 2 wanted task 3 run (rc=$rc kids=$kids): $out $err"
 # d: tasks 2 and 3 held: no child, one holds comment with each task's item and rung, exit 1 waiting: holds; a rerun edits it in place
