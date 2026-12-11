@@ -5,8 +5,10 @@ met. One card the maintainer picked was carried to a draft story PR that is fill
 The organizer started both tasks, the driver merged both task PRs at the bar (0 fix rounds, provenance PASS at each
 head), and the controller ran only `line.py`, 6 times. The session also did 5 step-ins by hand. Two were
 the pick label and the spec merge, which REQ-V210-13 assigns to the maintainer. The session did them on the
-maintainer's login at their explicit instruction ("you do it", "go on my man"). That is a deviation from the requirement
-as written. The other three were a hold release, a dropped story and a config edit.
+maintainer's login at their explicit instruction. That is a deviation from the requirement as written. The other three
+were a hold release, a dropped story and a config edit. The driver merged #39 at the bar, then held it by mistake (step-in 5),
+so the run did not go through unaided. "Filled" means the organizer's sections 1, 3, 4, 6 and 8; sections 2, 5 and 7 are
+the session's at the final review, as designed.
 
 ## Setup
 
@@ -36,8 +38,8 @@ as written. The other three were a hold release, a dropped story and a config ed
 |---|---|---|---|
 | 1 | removed `specter:escalated` from dogfood#33; built the image | hold from run 1: image missing on the factory profile | session acting in the organizer seat, its own call (the recipe lets the maintainer or the session clear a hold) |
 | 2 | dropped story #33: removed `specter:pick`, deleted `orch/kinds-rung-comment/{integration,spec}` | the card touches the guarded `orchestrator/` path | session; the maintainer chose a new card |
-| 3 | labelled dogfood#36 `specter:pick` | the pick | session on the maintainer's login, at their instruction ("you do it"); REQ-V210-13 assigns this to the maintainer |
-| 4 | merged spec PR dogfood#37 | the spec merge | session on the maintainer's login, at their instruction ("go on my man"); REQ-V210-13 assigns this to the maintainer |
+| 3 | labelled dogfood#36 `specter:pick` | the pick | session on the maintainer's login, at their instruction; REQ-V210-13 assigns this to the maintainer |
+| 4 | merged spec PR dogfood#37 | the spec merge | session on the maintainer's login, at their instruction; REQ-V210-13 assigns this to the maintainer |
 | 5 | removed `queue` from the run config; removed `specter:escalated` from #39 | `line.py` audited against the default board because of the config's queue key, so `merge_bar` exit 3 | session |
 
 ## Controller commands, by name
@@ -61,11 +63,11 @@ branch deletes (step 2), and the config edit (step 5).
 | Spec PR | dogfood#34, merged by the maintainer | dogfood#37, merged by the session at the maintainer's instruction |
 | Outcome | decision task 1 surfaced that the path is guarded; the maintainer chose a new card; draft story PR dogfood#35 closed when its branch was deleted | task PRs dogfood#39 and #41 merged into `orch/v241-dogfood-box-image-step/integration`, 0 fix rounds each; draft story PR [dogfood#38](https://github.com/natsaros7/specter-dogfood/pull/38) filled |
 | Cost | 0.61 USD (the spec dispatch) | 0.81 USD for the spec dispatch plus 0.55 and 0.47 USD for the two tasks: 1.84 USD (local journals only); 2.45 USD for the whole run |
-| Lead time | n/a | 0.4 h, pick to story PR |
+| Lead time | n/a | 0.4 h to the draft story PR opening (before task 1); about 1.3 h to the filled PR (pick label 20:33:43 UTC, #41 merged 21:53:09 UTC) |
 | Maintainer touches | n/a | 3 (the pick, 1 spec merge, 1 removal of `specter:escalated`) |
 
 The retro input comment is on [dogfood#36](https://github.com/natsaros7/specter-dogfood/issues/36#issuecomment-7636101949).
-The builder of task 1 filed the follow-up dogfood#40. Section 4 of dogfood#38 says no release or hold, though #39 was
+The factory filed the follow-up dogfood#40 from task 1's review advisories. Section 4 of dogfood#38 says no release or hold, though #39 was
 held and released: it reads only the picked issue (specter#582).
 
 ## Findings
@@ -74,10 +76,12 @@ held and released: it reads only the picked issue (specter#582).
 2. A card on a guarded path is found only after the spec merge ([specter#584](https://github.com/natsaros7/specter/issues/584)).
 3. `line.py` audits against the wrong board when the config has a queue key, so a clean task PR was held; this and the
    section 4 gap above sit in [specter#582](https://github.com/natsaros7/specter/issues/582).
+4. The retro's "lead time, pick to story PR" stops at the draft PR's opening, before any task runs; the end-to-end time to the
+   filled PR is not reported (specter#582).
 
 ## Evidence
 
-Journals, in `~/.specter-run/journal/` on the maintainer's machine, one per run in order, named by start time and pid:
+Journals, in `~/.specter-run/journal/` on the maintainer's machine, one per organize invocation or dispatch, in order, named by start time and pid:
 `20261211T201702-66045` (organize_held, organize_stage), `20261211T201954-69575` and `20261211T203358-88469` (spec_written,
 spec_pr_opened, dispatched, usage), `20261211T202811-79234` (story_pr_opened), `20261211T205744-9962` (organize_task,
 story_pr_opened), `20261211T205804-10361` and `20261211T212623-39421` (task_start, gates_green, pr_opened, review, tick,
