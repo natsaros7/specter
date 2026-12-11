@@ -12,7 +12,11 @@ from datetime import datetime
 from pathlib import Path
 
 import scan
-from board_view import clock, esc, icon
+
+try:  # the view needs kit/scripts/specter_style.py; without the kit the queue still loads and flags fail open (REQ-V110-04)
+    from board_view import clock, esc, icon
+except (ImportError, OSError):  # rendering then raises, and Journal.write swallows board errors
+    clock = esc = icon = None
 
 ORDER = ("In progress", "In review", "Waiting on Nikos", "Blocked", "Backlog")  # Done is collapsed to a count
 ICON = {"In progress": "now", "In review": "review", "Waiting on Nikos": "review", "Blocked": "bad", "Backlog": "todo", "Done": "done"}  # state table keys
