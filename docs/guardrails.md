@@ -95,7 +95,7 @@ never approves or merges into `main`. The approved model (#343) lets a script (n
 | `--auto-merge` exits 0 only for `ready`, Human `none` and no warning; a `Human-Findings:` line in the PR text or a range commit bars it | an agent PR reaching auto-merge with a caveat | `kit/scripts/ready.py:main` | G3 13e B1, G3 13e t14 | tested | |
 | `provenance.py`: the gates hold at the head, and the reviewed sha is the head or every commit after it is a clean merge of the base | a fix pushed after the review, an ungated merge of the base | `kit/scripts/provenance.py:check` | G3 33 | tested | the SHAs are self-reported in the PR body (`kit/scripts/provenance.py:44`) |
 | Merge, at either level (task PR into the integration branch, final PR into `main`), only after `provenance.py` passes, with `gh pr merge --match-head-commit <sha>` | a push between the check and the merge | `docs/retro/ledger.md` working rule 6 | none | policy only | |
-| The shipped auto-merge workflow: actions pinned by sha, same-repo head and trusted author only, no `GITHUB_TOKEN`, approve and merge bound to the checked sha, approvals dismissed on a failed re-check | a fork PR or a moved head being auto-merged | `kit/templates/github/specter-auto-merge.yml` | G3 14b (text checks) | tested | text only: no live platform run |
+| The shipped auto-merge workflow: actions pinned by sha, same-repo head and trusted author only, never a head ending in `/integration` (a final story PR), no `GITHUB_TOKEN`, approve and merge bound to the checked sha, approvals dismissed on a failed re-check | a fork PR, a moved head or a final story PR being auto-merged | `kit/templates/github/specter-auto-merge.yml` | G3 14b (text checks) | tested | text only: no live platform run |
 
 ## 5. Tiers and autonomy
 

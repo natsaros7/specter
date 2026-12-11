@@ -9,6 +9,7 @@
 #   - a ruleset: PR required, 1 approval, stale approvals dismissed, up to date, the Gates as required checks;
 #   - "Allow GitHub Actions to create and approve pull requests" left off, auto-merge allowed, squash merge allowed.
 # The job runs only for a same-repository head by an OWNER, MEMBER or COLLABORATOR: pull_request_target also fires for fork PRs.
+# It never runs for a head ending in /integration: that is a final story PR, merged by the maintainer with a merge commit.
 # This job is not a required check: its failure never blocks a PR a human approved.
 name: specter-auto-merge
 
@@ -28,7 +29,7 @@ concurrency:
 
 jobs:
   auto-merge:
-    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association)
+    if: github.event.pull_request.draft == false && github.event.pull_request.head.repo.full_name == github.repository && contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.pull_request.author_association) && !endsWith(github.event.pull_request.head.ref, '/integration')
     runs-on: ubuntu-latest
     environment: specter-approver
     timeout-minutes: 5

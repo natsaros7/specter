@@ -21,7 +21,8 @@ your report. Rules for this run, which override anything above that says otherwi
 - A file mode change (`old mode` / `new mode` in the patch) that the task does not ask for is a blocker.
 - The gates are green at this head: the orchestrator ran them from a trusted copy. A red gate in the author's own box run is
   not a finding.
-- Ticks, Status and the Resume block belong to the orchestrator (O3); never a blocker. The pass list
+- Ticks, Status and the Resume block belong to the orchestrator (O3); never a blocker.
+- This task's own tick in `tasks.md` (its `[ ]` turned `[x]`) is written by the orchestrator; never a finding, also not a scope one. The pass list
   `.specs/features/<feature>/done-<n>.md` is the orchestrator's, committed in round 0; never a finding, also not a scope one.
 - Also write the line `- complexity: trivial` or `- complexity: non-trivial` in your report.
 
