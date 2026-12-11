@@ -109,7 +109,12 @@ el() { printf '{"event":"%s","ts":"%s",%s}\n' "$1" "$now" "$2"; }
   el usage '"role":"builder","total_cost_usd":0.5,"input_tokens":1000,"output_tokens":200'; el commit '"round":0'
   el trust_check '"files":1,"guarded":[]'; el gate "\"rc\":1,\"round\":0,\"output\":\"$WL/reports/gate-0.out\""
   el dispatch '"role":"builder"'; } > "$JL/journal/20261129T140000-3.jsonl"
-printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1}\n{"event":"escalated","ts":"2026-11-29T09:01:00Z","reason":"<img src=x onerror=alert(2)>"}\n' > "$JL/journal/20261129T090000-1.jsonl"
+# a real escalation (escalation.md exists): hostile reason, work path and first gate word must all come out escaped on its card
+HW="$JL/work/h<img src=x onerror=alert(5)>"; mkdir -p "$HW/reports"; echo held > "$HW/escalation.md"
+printf '### Gates\n- G1 Shell: pass (ok)\n- <img src=x: FAIL (exit 1)\n' > "$HW/reports/gate-0.out"
+printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1,"work":"%s"}\n' "$HW" > "$JL/journal/20261129T090000-1.jsonl"
+printf '{"event":"gate","ts":"2026-11-29T09:00:30Z","rc":1,"round":0,"output":"%s/reports/gate-0.out"}\n' "$HW" >> "$JL/journal/20261129T090000-1.jsonl"
+printf '{"event":"escalated","ts":"2026-11-29T09:01:00Z","reason":"<img src=x onerror=alert(2)>"}\n' >> "$JL/journal/20261129T090000-1.jsonl"
 # a poisoned journal (a 400-digit number, a year-9999 ts, deep nesting) must not hide the other runs
 { printf '{"event":"task_start","ts":"9999-12-31T23:59:59Z","feature":"p","n":1}\n{"event":"dispatch","role":"builder","ts":"0001-01-01T00:00:00Z"}\n'
   printf '{"event":"dispatched","rc":0,"report_exists":true,"seconds":1%0400d,"ts":"2026-11-29T09:00:00Z"}\n' 0
@@ -117,16 +122,31 @@ printf '{"event":"task_start","ts":"2026-11-29T09:00:00Z","feature":"g","n":1}\n
 pl=$(HOME="$HL" python3 "$O/specter_run.py" board >/dev/null && cat "$JL/board.html")
 kinds=$(printf '%s\n' "$pl" | grep -o 'data-kind="[a-z]*"' | head -n 9 | sed 's/data-kind=//; s/"//g' | tr '\n' ' ')
 [ "$kinds" = "passlist build verify gates build verify gates review pr " ] || fail "o8: live run nodes, then the projected rest: $kinds"
-[ "$(printf '%s\n' "$pl" | grep -o 'aria-current="step"' | wc -l | tr -d ' ')" = 2 ] && printf '%s\n' "$pl" | grep -qF 'class="node now" data-kind="build" aria-current="step"' || fail "o8: exactly one live star per variant (wide, vertical), the round 1 Builder"
+printf '%s\n' "$pl" | grep -qF 'class="node now" data-kind="build" aria-current="step"' || fail "o8: the live star is the round 1 Builder"
+printf '%s\n' "$pl" | python3 -c 'import re, sys
+live = sorted(c for c, b in re.findall(r"<svg class=.(wide|tall).[^>]*>(.*?)</svg>", sys.stdin.read(), re.S) if b.count("aria-current") == 1)
+assert live == ["tall", "wide"], live' || fail "o8: exactly one live star per variant (one wide, one vertical constellation)"
 printf '%s\n' "$pl" | grep -qF 'class="fellback"' || fail "o8: a red gate draws the fell-back path to the next round's Build"
 printf '%s\n' "$pl" | grep -qF 'class="panel run default" id="run-20261129T140000-3"' && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T140000-3" aria-current="page"' \
   && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T090000-1"' || fail "o8: the live run is selected by default; every run is selectable by hash"
 printf '%s\n' "$pl" | grep -qF 'id="panel"' && printf '%s\n' "$pl" | grep -qF 'class="pc"' || fail "o8: step details for the side panel"
 printf '%s\n' "$pl" | grep -qF 'class="g" title="G1 Shell syntax"><svg class="ic" aria-hidden="true"><use href="#i-done"/></svg><span class="mono">G1</span>' && printf '%s\n' "$pl" | grep -qF '<use href="#i-bad"/></svg><span class="mono">G2</span>' && printf '%s\n' "$pl" | grep -qF 'class="g" title="G3 Selftest"><svg class="ic" aria-hidden="true"><use href="#i-todo"/></svg><span class="mono">G3</span>' || fail "o8: gate chips from gate-0.out"
 printf '%s\n' "$pl" | grep -qF 'Lint&lt;img src=x onerror=alert(1)&gt;' && printf '%s\n' "$pl" | grep -qF '&lt;img src=x onerror=alert(2)&gt;' && ! printf '%s\n' "$pl" | grep -qF '<img' || fail "o8: a hostile gate row and reason must be escaped"
+printf '%s\n' "$pl" | grep -qF '<h3>&lt;img src=x onerror=alert(2)&gt;</h3>' && printf '%s\n' "$pl" | grep -qF 'h&lt;img src=x onerror=alert(5)&gt;/escalation.md</code>' \
+  && printf '%s\n' "$pl" | grep -qF '<span class="mono">&lt;img</span>' || fail "o8: the Waiting card must escape its reason, work path and gate id"
+printf '%s\n' "$pl" | python3 -c 'import re, sys
+h = sys.stdin.read(); card = re.search(r"<article class=.esc.>.*?</article>", h, re.S).group(0)
+assert "class=\"trail\"" in card and "class=\"gates\"" in card and "round 0" in card and "#i-done" in card and "#i-bad" in card and ">G1<" in card, card
+assert "<h3>The cast</h3>" in h
+cast = re.findall(r"<div class=.cast.>(.*?)</span></div>", h, re.S)
+now = [c for c in cast if "c-now" in c]; idle = [c for c in cast if "c-todo" in c and "idle" in c]
+assert len(cast) == 4 and len(now) == 1 and "Builder" in now[0] and len(idle) == 3, cast' || fail "o8: the escalation card carries its gate trail; the cast has one now (Builder) and three idle"
 printf '%s\n' "$pl" | grep -qF 'Builder (builder)' && printf '%s\n' "$pl" | grep -qF 'Inspector (inspector)' &&
   printf '%s\n' "$pl" | grep -qF 'claude-sonnet-5-5' || fail "o8: agents with role and model from config.json"
 printf '%s\n' "$pl" | grep -qF 'http-equiv="refresh" content="5"' || fail "o8: a live lane refreshes"
+printf '%s\n' "$pl" | python3 -c 'import re, sys
+csp = re.search(r"Content-Security-Policy. content=.([^\"]*)", sys.stdin.read()).group(1)
+assert "font-src data:;" in csp and not re.search(r"https?:", csp), csp' || fail "o8: the CSP allows font-src data: and names no http(s) URL"
 printf '%s\n' "$pl" | grep -qE 'Elapsed <span class="el" data-start="[0-9]+"' && printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' || fail "o8: a live run's Elapsed and running step carry data-start for the client-side tick"
 printf '%s\n' "$pl" | python3 -c 'import base64, hashlib, re, sys
 h = sys.stdin.read(); got = re.search(r"script-src ([^\"]*)", h).group(1).split()
