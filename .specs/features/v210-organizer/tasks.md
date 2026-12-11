@@ -57,5 +57,5 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
 - [x] 6 Live proof on the dogfood mirror: one card the maintainer picked carried to a story PR ready for the final
   review, the controller starting only `line.py`; eval note and a comment on #331. Docs; standard review; the session merges into the story
   branch · after: 5 — [REQ-V210-13]
-- [ ] 7 The final story PR to `main`, summary first; the maintainer merges it (#331) · after: 1, 2, 3, 4, 5, 6
+- [x] 7 The final story PR to `main`, summary first; the maintainer merges it (#331) · after: 1, 2, 3, 4, 5, 6
   — [REQ-V210-14]

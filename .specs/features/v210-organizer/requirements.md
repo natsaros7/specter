@@ -1,6 +1,6 @@
 # v210 Work organizer: a picked card runs to a story PR — Requirements
 
-Status: Proposed 2026-12-09 (spec for the maintainer's review; decisions Q1 to Q3 at the end of design.md)
+Status: Done 2026-12-12 (story PR #586 to main; 6 task PRs #478, #485, #526, #535, #580, #585 merged at the bar; Q1 to Q3 as recommended, approved with the spec merge #456; REQ-V210-13 partly met, see the eval note)
 Tracker: #331 (organizer) with #333 (intake), part of #343. Story branch `story/organizer/integration`: task PRs merge
 into it at the bar, and the maintainer merges the final PR to `main`. Size M: 5 build tasks, a live proof and the story
 PR. Tasks 1 to 4 touch `orchestrator/*` (guarded), so they are delivered by hand. Builds on v180 (#369, escalation
