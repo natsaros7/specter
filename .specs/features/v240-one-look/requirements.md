@@ -1,6 +1,6 @@
 # v240 One look: every page and picture specter draws wears palette C, and a gate keeps it — Requirements
 
-Status: Proposed 2026-12-11 (spec only; no code yet)
+Status: Done 2026-12-11 (story PR #579 to main; 9 task PRs #569 to #574, #576 to #578 merged at the bar; M1 to M3 and Q1 a, Q2 b decided by the maintainer, P1 to P8 by the planner)
 Tracker: #539 (story), part of #343 (goal); task issues filed on approval (`track.py file --kind task`). Branch
 `spec/v240-one-look`; story branch `story/one-look/integration`. Size M: one shared module change, two renderers, a
 generator extended, a gallery moved in, one check and its gate line, a docs refresh.
