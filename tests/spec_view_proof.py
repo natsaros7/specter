@@ -59,6 +59,8 @@ def fixture(work):
 def v200_specs(work, ref):
     specs = work / "v200/.specs"
     specs.mkdir(parents=True)
+    have = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "--verify", "-q", ref + "^{commit}"], capture_output=True)
+    check(have.returncode == 0, "v200 source %r not found: pass --v200-ref with a ref that has .specs/features/%s" % (ref, V200))
     tar = subprocess.run(["git", "-C", str(ROOT), "archive", ref, ".specs/features/" + V200], capture_output=True)
     check(tar.returncode == 0, "git archive %s: %s" % (ref, tar.stderr.decode()))
     subprocess.run(["tar", "-x", "-C", str(work / "v200")], input=tar.stdout, check=True)
@@ -92,7 +94,7 @@ def block(pg):
     if msg.startswith("Selected"):  # no clipboard (a file:// page): the text is in a selected field
         check(pg.locator("#fallback").input_value() == shown, "the fallback field holds the block")
     else:
-        check(pg.locator("#copy").inner_text() == "Copied" or msg == "", "Copy confirms")
+        check(pg.locator("#copy").inner_text() == "Copied", "Copy confirms")
         clip = pg.evaluate("navigator.clipboard.readText()")
         check(clip == shown, "the clipboard holds the block: %r" % clip)
     return shown
@@ -177,8 +179,8 @@ def main():
     args = ap.parse_args()
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    work = Path(tempfile.mkdtemp())
-    with sync_playwright() as p:
+    with tempfile.TemporaryDirectory() as tmp, sync_playwright() as p:  # SystemExit from check() unwinds through both
+        work = Path(tmp)
         browser = p.chromium.launch()
         render(ROOT / ".specs", FEATURE, out / "v230.html")
         shoot(browser, out / "v230.html", "v230", out)
