@@ -182,7 +182,7 @@ HEX = r"#[0-9a-fA-F]{3,8}(?![\w-])"
 TOKEN_HEXES = {v.lower() for t in ("dark", "light") for v in TOKENS[t].values()}
 DECL = re.compile(r"([\w-]+)\s*:\s*([^;{}]*)(?=[;}]|$)")  # a value must end at ; or }, so a selector `a:hover #id{` is skipped
 CHIP = re.compile(r'<span class="chip c-([\w-]+)">(?:<svg.*?</svg>)?([^<]*)</span>', re.S)
-ATTR = re.compile(r'(?<![\w-])(?:fill|stroke|stop-color|color)="(' + HEX + ')"')
+ATTR = re.compile(r'(?<![\w-])(?:fill|stroke|stop-color|color)=["\'](' + HEX + ')["\']')
 
 
 def audit(text, path=""):

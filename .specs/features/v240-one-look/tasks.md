@@ -138,7 +138,7 @@ specter, G4 runs `tests/look_check.py` from task 8.
   `python3 kit/scripts/hygiene.py --specs .specs` gives no FAIL for the folder; `python3
   kit/scripts/specter_style.py audit docs/design/gallery/*.html` exits 0; shots proof of `index.html`, `board.html` and
   `spec.html`; then `sh tests/gates.sh --docker` exits 0
-- [ ] 8 **The look check in G4.** Colours, words and layout of every surface; one G4 line · after: 4, 5, 6, 7 — [REQ-V240-03] [REQ-V240-12]
+- [x] 8 **The look check in G4.** Colours, words and layout of every surface; one G4 line · after: 4, 5, 6, 7 — [REQ-V240-03] [REQ-V240-12]
   Touches: `tests/look_check.py` (rendered surfaces, the file scan with `EXEMPT`, the generator checks, the layout
   sub-check with its loud skip and `LOOK_REQUIRE_BROWSER`, its red cases), `tests/gates.sh` (the G4 line: shell ANCHOR
   handover to the controller).

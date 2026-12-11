@@ -158,7 +158,7 @@ def build(specs, out):
 <p class="mute">specter {e(version(specs))} &middot; generated {now}</p>
 <div class="row">{cards}</div>
 <section class="card"><h2>Features</h2>{table(["Feature", "Tasks", "Progress", "Status"], feats, "No features.")}</section>
-<section class="card"><h2>In flight</h2>{flight_html}</section>
+<section class="card flight"><h2>In flight</h2>{flight_html}</section>
 <section class="card"><h2>Drift</h2>{table(["#", "Sev", "Drift", "Age (days)", "File"], drift, "No open drift rows.")}
 <p class="mute">{resolved} resolved{"" if limit is None else ", highlighted: open over " + str(limit) + " days"}</p></section>
 <section class="card"><h2>Coverage</h2><p class="mute">Requirements no task links</p>
