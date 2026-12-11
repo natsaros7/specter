@@ -27,7 +27,7 @@ Measured on `main` at `61d023f`, 2026-12-11:
   css"); the tokens moved to `kit/scripts/` in #547. `org-chart.html` has no token comment.
   `docs/design/factory-operating-model.html` has no token block: a `--color-*` root of five values (lines 11-15), two CSS rules (`table`, `th, td`, lines 31-32)
   adding `#141b3c` and `#2b3767`, and 195 `fill` and `stroke` hex attributes on 168 lines of its inline SVG (seven
-  distinct values, all navy), drawn for a dark panel.
+  distinct values, all from the old navy palette (including its accent #ffc75e)), drawn for a dark panel.
 - **Three SVGs are drawn by hand in the old palette.** `docs/overview/trust-layer.svg` and `workflow.svg` (and their
   Slidev copies under `docs/overview/deck/public/diagrams/`) hold nine navy colours each. Every off-token colour in
   them maps one to one, by token name, to a navy token (checked with a script against `docs/design/tokens.json` at `3e84855`).
