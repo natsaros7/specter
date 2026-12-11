@@ -37,7 +37,8 @@ body{margin:0;padding:2rem 1rem 7rem;background:var(--sky);color:var(--ink);font
 a{color:var(--ink);text-underline-offset:3px;text-decoration-color:var(--faint)}:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 h1{margin:0;font:400 2.2rem/1.2 var(--serif)}h2{margin:2.5rem 0 .75rem;font:400 1.5rem/1.3 var(--serif)}code{font:.85em var(--mono)}
 h3{margin:0 0 .3rem;font:600 1rem/1.3 var(--sans)}.lead{font-size:1.1rem;margin:.4rem 0 1rem;color:var(--muted)}.prog{margin:.4rem 0}
-.stars{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:2px;vertical-align:middle;margin-right:.5rem}.stars svg{overflow:visible}.mu{color:var(--muted);font-size:.85rem}
+.stars{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:2px;vertical-align:middle;margin-right:.5rem}.stars svg{overflow:visible}\
+.mu{color:var(--muted);font-size:.85rem}
 .chip{display:inline-flex;align-items:center;gap:6px;font:12.5px/1 var(--mono);color:var(--muted);white-space:nowrap}.chip svg{flex:none;overflow:visible}
 .c-bad{color:var(--bad)}.c-now{color:var(--now)}.c-review{color:var(--review)}.c-done{color:var(--done)}
 img.pic{display:block;max-width:100%;border:1px solid var(--line);border-radius:var(--radius);background:var(--sky-2)}
