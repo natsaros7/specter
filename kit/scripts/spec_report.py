@@ -30,7 +30,8 @@ table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:.4rem .5
 th{color:var(--muted);font-weight:500;font-size:.8rem}tr:last-child td{border:0}tr.old td{background:var(--fill-now)}
 .badge{margin-left:.4rem;padding:0 .4rem;border:1px solid var(--now);border-radius:4px;font-size:.75rem;color:var(--now)}
 .chip{display:inline-flex;align-items:center;gap:6px;font:12.5px/1 var(--mono);color:var(--muted);white-space:nowrap}.chip svg{flex:none;overflow:visible}
-.bar{height:8px;min-width:90px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--done)}
+td .chip{white-space:normal}td a{overflow-wrap:anywhere}
+.bar{height:8px;min-width:48px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--done)}
 a{color:var(--review)}ul{margin:0;padding-left:1.2rem}code{font:.85em var(--mono)}
 """
 CSS = specter_style.css() + "\n" + specter_style.font_face() + REPORT_CSS
