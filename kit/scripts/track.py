@@ -378,6 +378,8 @@ def edit(a, repo, cfg):
     cur = gh("api", "repos/%s/issues/%d" % (repo, a.issue))
     if issue_format.is_bot(cur.get("body")):  # its marker is how specter-run finds it again: never rewrite it
         raise Fail("#%d is a bot issue (a specter marker line); edit refused, nothing changed" % a.issue)
+    if cur.get("pull_request"):
+        raise Fail("#%d is a pull request, not an issue; edit refused, nothing changed" % a.issue)
     add, drop = issue_format.label_changes(a.kind, [l["name"] for l in cur["labels"]], cfg, a.label)
     if add:
         check_labels(repo, add, "labels")
@@ -387,9 +389,12 @@ def edit(a, repo, cfg):
     # the body goes as an absolute path: gh would read `@-` as stdin, not the file that passed the check
     gh("api", "-X", "PATCH", "repos/%s/issues/%d" % (repo, a.issue), "-F", "body=@" + os.path.abspath(a.body_file), *(["-F", "milestone=%d" % m] if m else []),
        dry=a.dry_run)
-    if par and not linked:
-        link(repo, par, cur["id"], True, a.dry_run)
-    edit_labels(repo, a.issue, add, drop, a.dry_run)
+    try:
+        if par and not linked:
+            link(repo, par, cur["id"], True, a.dry_run)
+        edit_labels(repo, a.issue, add, drop, a.dry_run)
+    except Fail as e:
+        raise Fail("%s\n#%d: the body was written, the parent link or labels may not be: run the same track.py edit again" % (e, a.issue))
     print("#%d: edited%s" % (a.issue, " (dry run)" if a.dry_run else ""))
     return 0
 
