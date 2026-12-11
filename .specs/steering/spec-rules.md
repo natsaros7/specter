@@ -31,7 +31,7 @@ Refactors are characterised first: a safety net on the unchanged code, in its ow
 
 Who decides is the decision-rights table in `kit/roles/README.md`: the station manager alone inside the approved design and reversible;
 the Board for a design change, over budget or the trust layer; the Maintainer for a split Board, a goal change or the reserved list
-(note 5 there: releases, tags, settings, `AGENTS.md`, and changes to rules and gates). Each feature's `design.md`
+(note 5 there: releases, tags, settings, `AGENTS.md`, and changes to rules and gates). A new feature's design.md
 keeps its open and settled questions in a decisions block (`## Decisions`, one `### <id>` entry per question,
 `kit/templates/feature/design.md`); a settled entry changes only by a new dated entry that `reverses:` it. A design that needs a new architectural decision
 raises one (an ADR, or the project's equivalent) before implementation. Settled decisions that are not ADRs go in

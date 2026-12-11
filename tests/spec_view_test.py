@@ -802,10 +802,22 @@ def should_show_the_decisions_block_and_leads_in_the_feature_templates():
 
 @case
 def should_document_the_command_and_the_decision_block_rule():
+    assert "settled entries stay" in doc("kit/templates/feature/design.md")  # never "delete when nothing is open"
+    assert "a new feature's design.md" in doc(".specs/steering/spec-rules.md").lower()
     assert "spec_view.py" in doc("docs/reference.md") and "--adr" in doc("docs/reference.md")
     assert "spec_view.py" in doc("CHANGELOG.md").split("## [0.13.0]")[0]
     rules = doc(".specs/steering/spec-rules.md")
     assert "keeps a Decisions table" not in rules and "decisions block" in rules
+
+
+@case
+def should_lint_a_fresh_copy_of_the_feature_templates_with_no_finding():
+    d = TMP / "fresh" / "features" / "tst-fresh"
+    d.mkdir(parents=True)
+    for name in ("requirements", "design", "tasks"):
+        (d / (name + ".md")).write_text(doc("kit/templates/feature/%s.md" % name).replace("<FEAT>", "TST"))
+    fails, warns = spec_lint.lint_feature(d, spec_lint.load_config(TMP / "fresh"), None)
+    assert fails == [] and warns == [], (fails, warns)
 
 
 if skipped:

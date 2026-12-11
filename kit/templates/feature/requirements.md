@@ -29,10 +29,12 @@ As <role>, I want <capability>, so that <outcome>.
 
 <!-- Platform root: brackets define an id. Cite a member repo's id here without brackets; design.md and tasks.md bracket it. -->
 
+<!-- Open each requirement's text with a bold lead: a one-line summary, 80 characters at most. -->
+
 | ID | Requirement | Acceptance |
 |---|---|---|
-| [REQ-<FEAT>-01] | **<bold lead: a one-line summary, 80 characters at most.>** <one testable statement> | <named test or observable behaviour> |
-| [REQ-<FEAT>-02] | Behaviour outside this change is unchanged. | Existing tests pass unedited. |
+| [REQ-<FEAT>-01] | **<One-line summary.>** <one testable statement> | <named test or observable behaviour> |
+| [REQ-<FEAT>-02] | **Nothing else changes.** Behaviour outside this change is unchanged. | Existing tests pass unedited. |
 
 ## Behaviour deltas — sign-off
 

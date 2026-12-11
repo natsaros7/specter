@@ -31,7 +31,7 @@ guards it, if one can>
 
 ## Decisions
 
-<Delete this section if nothing is open. One entry per question: `spec_view.py <feature>` shows each as option cards, and the maintainer's pick comes back as a line you record below.>
+<Delete this section only if the feature has no questions at all: settled entries stay as the decision record (`--adr` reads them). One entry per question: `spec_view.py <feature>` shows each as option cards, and the maintainer's pick comes back as a line you record below.>
 
 ### Q1 <the question, one line>
 <optional context: one paragraph>
