@@ -670,6 +670,109 @@ def should_print_nothing_when_no_entry_is_decided_and_fail_on_bad_use():
     assert not (specs / "features/feat/report.html").exists()
 
 
+# --- REQ-V230-13: a gate renders every feature's page ------------------------------------------------------------------
+def repo_text(rel):
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
+def gates_text():  # SPEC_VIEW_GATES points a mutation run at a mutated copy of tests/gates.sh
+    return Path(os.environ.get("SPEC_VIEW_GATES") or ROOT / "tests/gates.sh").read_text(encoding="utf-8")
+
+
+def gate_line(name):
+    return next(l for l in gates_text().splitlines() if l.startswith("gate %s " % name))
+
+
+@case
+def should_render_every_feature_in_g2_and_g4_into_a_folder_it_removes():
+    for name, specs in (("G2", "examples/acme-shop/.specs"), ("G4", " .specs")):
+        line = gate_line(name)
+        for want in ("spec_view.py", "--specs " + specs.strip(), "--all", '--out-dir "$d"', "mktemp -d", "trap", "rm -rf"):
+            assert want in line, (name, want)
+    assert "spec_view.py" not in gate_line("G1") and gate_line("G2").count("spec_view.py") == 1  # one render per gate
+
+
+@case
+def should_run_the_logic_cases_on_the_host_before_the_docker_gates_and_ignore_the_page():
+    g = gates_text()
+    docker = g[g.index('if [ "$docker" = 1 ]'):g.index('\ncd "$(dirname "$0")/.." || exit 2')]
+    assert "command -v node" in docker and "tests/spec_view_test.py" in docker and "SPEC_VIEW_REQUIRE_NODE=1" in docker
+    assert any("shortcut:" in l and "node" in l for l in docker.splitlines()), "the missing node in the image is a recorded shortcut"
+    assert "report.html" in repo_text(".gitignore").splitlines()
+
+
+@case
+def should_write_one_page_per_feature_with_all_and_nothing_else():
+    for specs in (ROOT / ".specs", ROOT / "examples/acme-shop/.specs"):
+        out = TMP / ("all-" + specs.parent.name)
+        r = cli("--specs", str(specs), "--all", "--out-dir", str(out))
+        want = sorted(d.name + ".html" for d in (specs / "features").iterdir() if d.is_dir())
+        assert r.returncode == 0 and sorted(p.name for p in out.iterdir()) == want, (specs, r.stderr)
+
+
+def render_part(name, specs):
+    """The gate's render step, taken from tests/gates.sh and made runnable: the specs path swapped for a fixture, whatever
+    follows the render replaced by `true` (so a `;` where `&&` belongs lets a failed render through)."""
+    cmd = re.fullmatch(r"gate %s '(.*)'" % name, gate_line(name), re.S).group(1)
+    head, tail = cmd.split(">/dev/null", 1)
+    head = re.sub(r"--specs \S+", "--specs " + str(specs), head, count=1)
+    return head + ">/dev/null" + re.match(r"\s*(&&|;)\s*", tail).group(0) + "true"
+
+
+def run_sh(script, env_extra, cwd=ROOT):
+    return subprocess.run(["sh", "-c", script], cwd=cwd, capture_output=True, text=True, env=dict(os.environ, **env_extra))
+
+
+@case
+def should_fail_the_gate_and_clean_up_when_a_page_cannot_render_and_pass_clean_when_all_render():
+    good = mk("good", "# G\n\nStatus: Proposed\n\n" + REQ_TABLE, "# D\n", "- [ ] 1 x [REQ-T-01]\n")
+    bad = mk("bad", "# B\n\nStatus: Proposed\n\n" + REQ_TABLE)
+    (bad / "features/bad/design.md").write_bytes(b"\xff\xfe not utf-8")
+    for name, specs in (("G2", None), ("G4", None)):
+        for label, fixture, want_ok in (("good", good, True), ("bad", bad, False)):
+            tmpdir = TMP / ("gate-%s-%s" % (name, label))
+            tmpdir.mkdir()
+            fake = TMP / ("mktemp-%s-%s" % (name, label))  # BSD mktemp ignores TMPDIR: this one always makes its folder under it
+            fake.mkdir()
+            (fake / "mktemp").write_text('#!/bin/sh\nd="$TMPDIR/gate.$$"\nmkdir "$d" && echo "$d"\n')
+            (fake / "mktemp").chmod(0o755)
+            r = run_sh(render_part(name, fixture), {"TMPDIR": str(tmpdir), "PYTHONDONTWRITEBYTECODE": "1", "PATH": "%s:%s" % (fake, os.environ["PATH"])})
+            assert (r.returncode == 0) == want_ok, (name, label, r.returncode, r.stderr[-300:])
+            assert list(tmpdir.iterdir()) == [], (name, label, "TMPDIR not empty", list(tmpdir.iterdir()))
+
+
+HOST_RUN = re.compile(r'^  if \{ \[ -z "\$only" \].*?^  fi$', re.M | re.S)
+
+
+def host_run(only, python_rc, with_node=True):
+    """Run the docker branch's host-run block with a fake python3 (exits python_rc, leaves a marker) and a fake node."""
+    block = HOST_RUN.search(gates_text()).group(0)
+    bin_dir = TMP / ("fake-%s-%s-%s" % (only or "all", python_rc, with_node))
+    bin_dir.mkdir()
+    marker = bin_dir / "python-ran"
+    (bin_dir / "python3").write_text("#!/bin/sh\n: > %s\nexit %d\n" % (marker, python_rc))
+    (bin_dir / "python3").chmod(0o755)
+    if with_node:
+        (bin_dir / "node").write_text("#!/bin/sh\n")
+        (bin_dir / "node").chmod(0o755)
+    r = subprocess.run(["/bin/sh", "-c", 'only="%s"; here=/nowhere; %s\necho fell-through' % (only, block)],
+                       capture_output=True, text=True, env={"PATH": "%s:/usr/bin:/bin" % bin_dir})
+    return r, marker.exists()
+
+
+@case
+def should_run_the_host_cases_only_for_g3_or_all_and_fail_the_gate_when_they_fail():
+    r, ran = host_run("G1", 1)
+    assert r.returncode == 0 and "fell-through" in r.stdout and not ran, (r, ran)  # another gate: not run, not failed
+    for only in ("G3", ""):
+        r, ran = host_run(only, 1)
+        assert r.returncode == 1 and ran and "fell-through" not in r.stdout and "failed on the host" in r.stderr, (only, r)
+        r, ran = host_run(only, 0)
+        assert r.returncode == 0 and ran and "fell-through" in r.stdout, (only, r)
+    r, ran = host_run("G3", 1, with_node=False)  # no node on the host: nothing to run, nothing to fail
+    assert r.returncode == 0 and not ran and "fell-through" in r.stdout, (r, ran)
+
+
 if skipped:
     print("SKIP node missing: %d logic cases" % skipped)
 

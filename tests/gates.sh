@@ -31,6 +31,12 @@ if [ "$docker" = 1 ]; then
   # shortcut: the image tag is not pinned by digest, pin it when CI uses this.
   here=$(cd "$(dirname "$0")/.." && pwd)
   git -C "$here" rev-parse --git-dir >/dev/null 2>&1 || { echo "gates: --docker needs a git checkout" >&2; exit 2; }
+  # The gate image has no node, so G3 in it prints "SKIP node missing" for the page's logic cases: run them here first when node exists.
+  # shortcut: no node in the python:3.12 image, so the logic cases run on the host only; add node to the image when it is pinned.
+  if { [ -z "$only" ] || [ "$only" = G3 ]; } && command -v node >/dev/null 2>&1; then
+    o=$(SPEC_VIEW_REQUIRE_NODE=1 PYTHONDONTWRITEBYTECODE=1 python3 "$here/tests/spec_view_test.py" 2>&1) ||
+      { echo "$o"; echo "gates: tests/spec_view_test.py failed on the host" >&2; exit 1; }
+  fi
   # Only tracked and unignored files go in (a stray __pycache__ must not reach G3). The list is made on the host because a
   # worktree's .git file points outside the mount; -z keeps odd names whole, --ignore-failed-read skips a tracked file
   # deleted in the work tree. .git stays out: no gate reads it in the container (BASE_VERSION is passed in).
@@ -62,9 +68,9 @@ gate() { # id command
 gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path ./.claude/worktrees \) -prune -o -type f \( -name "*.sh" -o -path "./.githooks/*" -o -path "./kit/hooks/*" \) -exec sh -c "for f do sh -n \"\$f\" || exit 1; done; echo \$#" sh {} +) || exit 1
   s=0; for c in $n; do s=$((s + c)); done; [ "$s" -gt 0 ] || { echo "G1: no shell files found" >&2; exit 1; }
   echo "G1: $s shell files parse"; python3 kit/scripts/hygiene.py --specs .specs'
-gate G2 'python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
+gate G2 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs examples/acme-shop/.specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
-gate G4 'python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 kit/scripts/org_check.py --root . --config orchestrator/config.example.json && python3 kit/scripts/org_check.py --root . --config orchestrator/config.container.example.json && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
+gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 kit/scripts/org_check.py --root . --config orchestrator/config.example.json && python3 kit/scripts/org_check.py --root . --config orchestrator/config.container.example.json && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
 gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
 wait
 for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done
