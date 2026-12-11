@@ -215,8 +215,10 @@ def type_label(kind_, labels, cfg):
 
 def label_changes(kind_, current, cfg, label=None):
     """(labels to add, labels to remove) so an issue holding current ends with exactly one type label (label, else the
-    kind's default) and no version label."""
-    t = type_label(kind_, [label] if label else [], cfg)
+    first current one of the kind's own, so documentation stays documentation, else the kind's default) and no version
+    label."""
+    want = "task" if kind_ in ("goal", "story") else kind_
+    t = type_label(kind_, [label] if label else [x for x in current if cfg["type_labels"].get(x) == want], cfg)
     drop = [x for x in current if x != t and (x in cfg["type_labels"] or re.search(cfg["version_label"], x))]
     return ([] if t in current else [t]), drop
 
@@ -248,8 +250,10 @@ def entries(raw, status, statuses):
 
 
 def refusals(items):
-    """`entry N: <finding>` for each body finding of each item that names a kind (items: dicts with kind and body)."""
-    return ["entry %d: %s" % (i, f) for i, s in enumerate(items, 1) if s["kind"] for f in body_findings(s["body"], s["kind"])]
+    """`entry N: <finding>` for a bot marker in any item's body (it would exempt the issue from the check, and only
+    specter-run writes one), and each body finding of each item that names a kind (items: dicts with kind and body)."""
+    return ["entry %d: %s" % (i, f) for i, s in enumerate(items, 1)
+            for f in (["the body carries a bot marker line"] if is_bot(s["body"]) else []) + (body_findings(s["body"], s["kind"]) if s["kind"] else [])]
 
 
 def labels_for(kind_, labels, cfg):

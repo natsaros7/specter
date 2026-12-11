@@ -864,6 +864,65 @@ def file_v220_14_dry_run_writes_nothing_anywhere():
     assert rc == 0 and not rest_writes(calls) and state_now()["subs"]["50"] == [1, 2, 3, 4] and "before_id=10" in out, (rc, out)
 
 
+# --- pre-migration fixes from the #529 review (#498): edit and file safe to run live ---
+MARKED = TASK_BODY + "<!-- specter:bot obj=task-3 -->\n"
+
+
+def run_edit(n, body=TASK_BODY, args=(), **kw):
+    write_kit(None)
+    return run(["edit", "--repo", "o/r"] + SPECS + [str(n), "--kind", "task", "--body-file", body_file(body)] + list(args),
+               labels=kw.pop("labels", TLABELS), rest=kw.pop("rest", REST), **kw)
+
+
+def edit_fix_keeps_a_type_label_of_the_right_kind():
+    rest = dict(REST, **{"9": {"body": "old", "labels": [{"name": "documentation"}, {"name": "v110"}]}})
+    rc, out, calls = run_edit(9, rest=rest, subs={"2": [9]})
+    w = rest_writes(calls)
+    assert rc == 0 and not [x for x in w if x[2] == "POST" and x[3].endswith("/labels")], ("documentation must stay", w)
+    assert [x[3] for x in w if x[2] == "DELETE"] == ["repos/o/r/issues/9/labels/v110"], w
+    assert F.label_changes("task", ["documentation", "v61"], F.DEFAULTS) == ([], ["v61"])
+    assert F.label_changes("story", ["bug", "documentation"], F.DEFAULTS) == ([], ["bug"])
+
+
+def edit_fix_refuses_a_pull_request():
+    rc, out, calls = run_edit(40, rest=dict(REST, **{"40": {"pull_request": {"url": "https://api.github.com/repos/o/r/pulls/40"}}}))
+    assert rc == 2 and "pull request" in out and not rest_writes(calls), (rc, out, calls)
+
+
+def file_fix_refuses_a_bot_marker_in_the_body():
+    rc, out, calls = tfile(["--kind", "task", "--title", "T", "--body-file", body_file(MARKED)])
+    assert rc == 2 and "bot marker" in out and not rest_writes(calls), (rc, out)
+    rc, out, calls = tfile(["--title", "T", "--body-file", body_file("x\n<!-- specter:bot obj=y -->")])  # no kind: v172's path too
+    assert rc == 2 and "bot marker" in out and not rest_writes(calls), (rc, out)
+    rc, out, calls = run_edit(9, MARKED)
+    assert rc == 2 and "bot marker" in out and not rest_writes(calls), (rc, out)
+
+
+def edit_fix_a_failure_after_the_body_says_it_was_written():
+    rc, out, calls = run_edit(9, linkfail=True)
+    assert rc == 2 and ["PATCH"] == [x[2] for x in rest_writes(calls) if x[2] == "PATCH"], (rc, calls)
+    assert "#9: the body was written" in out and "run the same track.py edit again" in out, out
+
+
+def edit_fix_refuses_a_label_that_is_not_a_type_label():
+    rc, out, calls = run_edit(9, args=["--label", "trust-layer"])
+    assert rc == 2 and "not a type label" in out and not rest_writes(calls) and calls == [], (rc, out, calls)
+
+
+def edit_fix_checks_the_type_label_exists():
+    rc, out, calls = run_edit(9, labels=LABELS)
+    assert rc == 2 and "gh label create enhancement -R o/r" in out and not rest_writes(calls), (rc, out)
+
+
+def edit_fix_sends_the_body_by_absolute_path():
+    body_file()
+    write_kit(None)
+    rc, out, calls = run(["edit", "--repo", "o/r"] + SPECS + ["9", "--kind", "task", "--body-file", "task.md"], labels=TLABELS, rest=REST)
+    patch = next(x for x in rest_writes(calls) if x[2] == "PATCH")
+    path = next(x for x in patch if x.startswith("body=@"))[len("body=@"):]
+    assert rc == 0 and os.path.isabs(path) and os.path.samefile(path, TMP / "task.md"), (rc, patch)
+
+
 def format_order_moves():
     assert F.order_moves([1, 2, 3, 4], [3, 1]) == [(3, "before_id", 1), (1, "after_id", 3)]
     assert F.order_moves([1, 2, 3, 4], [1, 4]) == [(4, "after_id", 1)]
