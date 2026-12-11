@@ -21,9 +21,12 @@ The Planner owns the brainstorm and every trade-off in it. Roles and decision ri
    trust-layer changes are planned (name them, so the Board can record them), and the budget.
 5. **The maintainer approves** the goal, the end state, the non-goals, the budget and the design. Until then, write no tasks.
    An approval changes only through the maintainer; a change to the goal or end state afterwards goes to the maintainer again.
-6. **Open the epic.** Follow [`new-feature.md`](new-feature.md): the epic issue with the goal, the end state, the design link and a
-   waves table, then one well-defined task issue each (Touches, acceptance criteria, a gate command), linked as sub-issues and as
-   text (`Part of #N · wave W · depends on #M`). Then the [Organizer](organize.md) orders the waves.
+6. **Open the epic.** Follow [`new-feature.md`](new-feature.md) 4b: the story issue under the goal issue, then one well-defined
+   task issue per `tasks.md` line (Touches, Done when, a pick-up prompt with its gate command), each filed with
+   `python3 .specs/kit/scripts/track.py file --kind story` or `--kind task`, which checks the body, labels, milestones and
+   links it under its `Parent`. The goal issue itself comes from `templates/issues/goal.md` (`file --kind goal`); its number
+   in `spec-kit.json` (`"tracker": {"goal": N}`) turns on the structure check in `track.py --audit`. Then the
+   [Organizer](organize.md) orders the stories and the waves.
 7. **Follow-ups that appear later.**
    - Inside the story's scope: a later wave, scheduled by the Organizer.
    - Outside it: add it to the candidate list you bring to the next goal brainstorm.

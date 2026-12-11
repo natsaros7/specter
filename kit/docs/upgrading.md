@@ -12,6 +12,18 @@ Two line forms are machine-read; everything else is prose:
 - ``- key: `name` = `<JSON default>` `` a `spec-kit.json` key you may add. A missing key already acts as this default,
   so adding it is optional.
 
+## 0.14.0
+
+The issue format (v220): six issue templates in `.specs/kit/templates/issues/`, `track.py file --kind`, `edit`, `order`
+and `--next-up`, and a structure check in `track.py --audit` that stays off until you set a goal. `merge_bar.py
+--skip-track` now runs `track.py --audit --no-board` instead of skipping the audit, and passes `--specs` on when given
+one; with no tracker config that audit prints "nothing to audit" and is clean.
+
+- action: optional: add `"tracker": {"goal": <the goal issue number>}` to `spec-kit.json` to turn on the issue
+  structure check in `track.py --audit` (and so in `merge_bar.py`'s landing audit); the other keys and their
+  defaults are in `.specs/kit/scripts/issue_format.py` (`DEFAULTS`). Run `track.py --audit --goal <n>` first: it
+  lists what to fix before the check gates your landings.
+
 ## 0.13.0
 
 `sort_diff.py` sorts a change into hot spot, logic and mechanical; its two keys are optional and read as committed at

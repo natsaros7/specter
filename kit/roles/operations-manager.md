@@ -20,7 +20,11 @@ Organizer.
 
 - Boxes and local containers: up only for the runs, down after.
 - Cost caps per run and per story, and wall time.
-- Tracker hygiene: labels, the board, links from every task to its story, decisions written on tickets.
+- Tracker hygiene: labels, the board, links from every task to its story, decisions written on tickets. Its check is
+  `track.py --audit`: board mismatches and, with `tracker.goal` set, structure findings (parent, milestone, type and
+  version labels, the body's sections; `issue_format.py` holds the rules). It fixes them with `track.py N STATUS` and
+  `track.py edit`; an untriaged line (an issue from outside the collaborators, with no milestone) waits for triage and
+  never fails the audit.
 - Infrastructure faults: decide a retry, a restart or a reroute instead of halting the line.
 - The scripted line, Gates & tools: keeping it running at full strength.
 

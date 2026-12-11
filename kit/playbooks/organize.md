@@ -6,9 +6,12 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
 **Run on:** a deep model. The Organizer never edits code and never changes the goal. Roles: [`../roles/README.md`](../roles/README.md).
 
 1. **Order the stories.** Take the approved epics and put them in the order that delivers the most for the budget. A new story
-   starts only when the maintainer says so ([`goal.md`](goal.md)).
+   starts only when the maintainer says so ([`goal.md`](goal.md)). On the tracker the goal's sub-issue order is that order:
+   `python3 .specs/kit/scripts/track.py order <goal> <story> ...`, and `track.py order <story> <task> ...` within a story.
+   `track.py --next-up` prints, for each open story in that order, its first open sub-issue, else the story itself: the next
+   pick-ups. It is computed each time, never stored.
 2. **Plan the waves.** Within a story, group tasks into waves by their `depends on` links. Put two tasks in one wave only when their
-   `Touches` are disjoint files. Record the waves in the epic's waves table.
+   `Touches` are disjoint files. Record the waves in the story issue's `Tasks` section.
 3. **Respect the current limits** of the orchestrator (slice 3):
    - per feature, tasks run as one batch at a time;
    - one batch per repo;

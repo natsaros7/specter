@@ -9,7 +9,9 @@ A planned trust-layer task is built by hand on deep, never by the factory, inspe
 Board, and named first under the final PR's "Where to look". An unplanned one is a tripwire: a hard stop to the maintainer.
 
 0. "Pick up and continue", "resume" or "continue" means this playbook: read the `▶ Resume here` block, and the pinned
-   plan issue when the project has a tracker, then run the next task below.
+   plan issue when the project has a tracker, then run the next task below. At that plan-issue checkpoint run
+   `python3 .specs/kit/scripts/track.py --audit` (`--no-board` without a board) and fix what it lists before you start:
+   a board mismatch with `track.py N STATUS`, a structure finding with `track.py edit N --kind K --body-file F`.
 1. Open `.specs/features/<feature>/tasks.md`. Read the `▶ Resume here` block if there is one, then
    `requirements.md` and `design.md`.
 2. Take the **first unchecked** task whose prerequisites are done. If it is a `DECISION` gate that is still open, stop and
@@ -34,8 +36,9 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
    PASS at the head, `pr_body.py check` clean, then a merge on that head sha. Never an agent checking by hand. The repo
    must allow merge commits. Exit 1 means refused, nothing merged; exit 3 means merged with something left to clear:
    never retry it, clear what it printed, and run `merge_bar.py --audit --repo <owner/name>` to 0 before the next merge.
-   A project without a board adds `--skip-track` to both commands, or every landing exits 3 on the board check; one
-   with a board config outside the default passes `--config <file>`.
+   A project without a board adds `--skip-track` to both commands, or every landing exits 3 on the board check; the bar
+   then runs `track.py --audit --no-board`, so the structure check still runs when `tracker.goal` is set. One with a
+   board config outside the default passes `--config <file>`.
 9. If this was the last task, run the close-out in `.specs/kit/playbooks/sync.md` before you say the feature is finished.
 
 Never tick a task because the code "looks right". Never commit on behalf of the user unless they asked you to.
