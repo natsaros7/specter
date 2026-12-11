@@ -1,6 +1,6 @@
 # v230 Visual spec review: one local page per feature to pick options and check tasks — Requirements
 
-Status: Proposed 2026-12-10 (spec only; no code yet; Q1 to Q3 decided by the maintainer 2026-12-10, design.md "Decisions")
+Status: Done 2026-12-11 (story PR #537 to main; 7 task PRs merged at the bar; Q1 to Q8 decided by the maintainer)
 Tracker: #513 (story), part of #343 (goal); task issues filed on approval (`track.py file --kind task`). Branch
 `spec/v230-visual-spec-review`; story branch `story/visual-spec-review/integration`. Size M: one library, one script, a
 few lint lines, its test, two gate lines, the playbook, the planner card and the templates.
