@@ -141,6 +141,7 @@ the check twice (#547, #585) and was reworded by hand.
 - b: `### Notes` is out of the blocker rule — one line; any open blocker a reviewer puts under Notes passes, and the VERDICT line is then the only guard.
 - c: A closed form: a blocker item whose words after its id start with fixed, closed or resolved passes, anywhere; every other form fails, headings included — about 3 lines and four planted cases; it trusts a reviewer's "fixed" as it already trusts "VERDICT: CLEAN", and an open blocker still fails under any heading.
 - recommended: c
+- decided: c 2026-12-12 maintainer (#587)
 
 ### Q2 Must the reviewed sha be the head for fill and check?
 Provenance, which the bar runs first, accepts a review followed by clean merges of the base; `fill` and `check` want
@@ -149,6 +150,7 @@ the head, so a merge of the story branch costs a whole re-review (#580).
 - b: `fill` and `check` test the line's form only; provenance decides the relation — about 4 lines, the same answer the bar already gets from provenance, at 0 s; run alone, `check` no longer catches a stale review, so it says so in its doc.
 - c: `fill` and `check` repeat provenance's walk — the same answer even when run alone; needs a clone with the PR's commits and the base wherever `fill` runs, and about 20 lines moved out of `provenance.py`.
 - recommended: b
+- decided: b 2026-12-12 maintainer (#587)
 
 ### Q3 What does a gate run do when no Docker answers?
 The factory profile is up only while runs need it (#438). Starting it costs about 30 to 60 s; stopping it under a
@@ -157,6 +159,7 @@ sibling run breaks that run.
 - b: `gates.sh` starts the factory profile and leaves it up — no stop; a VM starts behind the maintainer's back and stays.
 - c: Start it and stop it after the run — no VM left; 30 to 60 s per run, and a stop kills a parallel run.
 - recommended: a
+- decided: a 2026-12-12 controller (#587)
 
 ## Choices made here
 

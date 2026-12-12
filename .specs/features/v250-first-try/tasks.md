@@ -13,8 +13,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   standard build, deep review. Shell is the controller's: all of task 2 (`tests/gates.sh`), and one line each from
   tasks 1 and 4 into `tests/sections/lint.sh` and `tests/sections/track.sh`. Waves: 1; then 2 and 3 in parallel (disjoint
   files); then 4, 5 and 6.
-- **Decisions.** Q1 to Q3 in design.md are open. The tasks build the recommended options (Q1 c, Q2 b, Q3 a) unless the
-  maintainer picks another.
+- **Decisions.** Settled 2026-12-12: Q1 c and Q2 b (the maintainer), Q3 a (the controller). The tasks build these.
 - **Gates.** Every task: its own check below, then the full gates at the task head, each rc captured, output under
   `$TMPDIR`. Before task 1 lands: the detached worktree by hand (working rule 19). From task 1 on:
   `python3 kit/scripts/gates.py --head <sha> --base origin/story/first-try/integration`. From task 4 on, every task PR

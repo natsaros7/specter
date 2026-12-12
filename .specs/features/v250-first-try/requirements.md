@@ -1,6 +1,6 @@
 # v250 First try: one gate entry point at an exact head, and a handover that passes the bar the first time — Requirements
 
-Status: Proposed 2026-12-12 (Q1 to Q3 in design.md wait for the maintainer; the tasks build the recommended options)
+Status: Approved 2026-12-12 (Q1 c and Q2 b by the maintainer; Q3 a by the controller; see design.md Decisions)
 Tracker: #556 (one gate entry point) and #557 (first-try handover), part of #343 (goal). Branch `spec/v250-first-try`;
 story branch `story/first-try/integration`. Size S: one kit script gains a mode, one kit script gains a subcommand and
 two rule changes, one new kit script, one shell change by the controller, cards and playbooks.
