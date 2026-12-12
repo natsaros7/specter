@@ -59,6 +59,14 @@ Who may decide is policy, not code: the Board seat clears a board-rung hold, and
 
 ## 4. Run a task
 
+The organizer's hand driver is `tests/live/dogfood/line.py` (v210). It runs `orchestrator/organize.py` for the card the maintainer
+labelled `specter:pick` and, each time a task PR waits, runs the unchanged `merge_bar.py` on it as the caller's gh login. Start it from a
+clean `--clone` of the mirror at its default branch's tip, once per wait point (the pick, the spec merge, a cleared hold):
+`python3 tests/live/dogfood/line.py --config <run>/config.json --sandbox <src> --clone <clone>`. Its exit code is organize's, except 1 for
+a refused merge (the task PR is labelled `specter:escalated`) and 2 for a bad clone or config, or a PR of another feature or not into its integration branch. It never retries a hold; the maintainer
+or the session clears it. The rest of this section is the manual path, for one task without a story: use it to rerun one task or
+to debug.
+
 One task per call, serial. The GitHub token comes from the config's `platform.token_cmd`; the driver only exports `CLAUDE_CODE_OAUTH_TOKEN` (the
 runtime container needs it), never in this repo. The driver is a short script:
 check the STOP file; fetch `<src>` and check out `origin/orch/<feature>/integration` detached when the mirror has it, else `origin/main`

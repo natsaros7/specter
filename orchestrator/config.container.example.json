@@ -5,6 +5,7 @@
   "box_memory": "4g",
   "box_cpus": 2,
   "egress_allow": ["api.anthropic.com"],
+  "organize": {"story_usd": 15},
   "platform": {
     "repo": "<owner>/<sandbox repo>",
     "token_cmd": [

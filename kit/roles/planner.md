@@ -1,7 +1,7 @@
 # Role: Planner
 
-Seat today: by hand for the goal brainstorm and the spec, in a deep session; the orchestrator runs the deep fix round
-with this card.
+Seat today: the orchestrator runs this card twice: in the spec station (a picked card becomes a spec,
+`orchestrator/prompts/spec.md`) and in the deep fix round. The goal brainstorm stays by hand, in a deep session.
 
 ## Purpose
 

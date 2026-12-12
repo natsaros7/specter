@@ -31,5 +31,7 @@ The Planner owns the brainstorm and every trade-off in it. Roles and decision ri
 
 ## Until the code lands
 
-The Planner seat is filled by hand: a deep session acting as the Planner follows this playbook. The next story, "the organizer in
-code", makes the epic's waves table and the follow-up list tracker-driven; until then you keep both current yourself.
+The goal brainstorm is by hand: a deep session acting as the Planner follows this playbook. Code takes over after the maintainer
+picks a card: the spec station writes the spec, with one deep planner dispatch (`orchestrator/prompts/spec.md`), plus one fix dispatch if
+`spec_lint` fails. The epic's waves
+table and the follow-up list are still kept by hand.

@@ -1,6 +1,7 @@
 {
   "preflight": ["docker", "info"],
   "queue": {"owner": "your-github-login", "project": 1},
+  "organize": {"story_usd": 15},
   "runners": {
     "planner": {
       "cmd": [

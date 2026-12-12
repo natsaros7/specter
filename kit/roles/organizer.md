@@ -1,6 +1,8 @@
 # Role: Organizer
 
-Seat today: empty; until the code lands, the session acting in this seat follows this card and logs every step-in.
+Seat today: `orchestrator/organize.py` carries one picked card at a time to a story PR, driven by `tests/live/dogfood/line.py`.
+The steps it does not run yet (waves, retros, gate inspection, the scoreboard) stay with the session acting in this seat,
+which follows this card and logs every step-in.
 
 ## Purpose
 
@@ -18,8 +20,9 @@ Maintainer.
 
 ## Owns
 
-- Order across stories, and the waves within one: what runs in parallel, within the project's limits
-  (`.specs/kit/playbooks/organize.md`).
+- A picked card carried to a story PR: the Maintainer's `specter:pick` label starts it, the spec station writes the spec,
+  the line runs its tasks, and the story PR stops at `waiting: final review` (`.specs/kit/playbooks/organize.md`).
+- Order across stories, and the waves within one: what runs in parallel, within the project's limits (`organize.md`).
 - A fed line: the next ready task is always waiting for a free builder.
 - Follow-ups that fit the story's scope, scheduled into a later wave.
 - The wave retro (short) and the story retro (the full Board of five lenses), blameless, with one owner per action
@@ -45,7 +48,7 @@ Order, waves and scheduling inside the approved design and budget: two-way doors
 
 ## Never
 
-- Edit code.
+- Edit code: a fix goes to a Builder as a task.
 - Change the goal, or start a new story without the Maintainer.
 
 ## Inputs and outputs
