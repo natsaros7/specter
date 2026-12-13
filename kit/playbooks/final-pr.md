@@ -17,7 +17,8 @@ the kit's auto-merge job never runs for a head ending in `/integration`.
 3. **Fill the template below.** Every claim links to its evidence: a task PR, a decision record, a gate output. Keep the two
    fill marker lines of section 7 as they are, above any footer. Then run
    `python3 .specs/kit/scripts/pr_body.py check --pr <n> --repo <owner/name>`: before the review only `review:` findings may
-   remain. The task PRs ran `handover.py`; run it here too when you push the body's evidence.
+   remain. The task PRs ran `handover.py`; run it here too when you push the body's evidence, with
+   `--task <feature>/<n>` naming the story-PR task in `tasks.md`.
 4. **Put the trust layer first.** Any planned trust-layer change goes first under "Where to look", with why it matters. No trust-layer
    change reaches the default branch without the maintainer's merge.
 5. **Run the final review** at the head ([`review-loop.md`](../docs/review-loop.md)). The reviewer's file holds the
