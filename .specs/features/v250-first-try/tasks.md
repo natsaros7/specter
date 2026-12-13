@@ -16,7 +16,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
 - **Decisions.** Settled 2026-12-12: Q1 c and Q2 b (the maintainer), Q3 a (the controller). The tasks build these.
 - **Gates.** Every task: its own check below, then the full gates at the task head, each rc captured, output under
   `$TMPDIR`. Before task 1 lands: the detached worktree by hand (working rule 19). From task 1 on:
-  `python3 kit/scripts/gates.py --head <sha> --base origin/story/first-try/integration`. From task 4 on, every task PR
+  `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/story/first-try/integration`. From task 4 on, every task PR
   runs `handover.py` before its handover comment, and the bar's first try is recorded for the story PR.
 
 - [x] 1 **Gate an exact head.** `gates.py --head SHA --base REF`: merge-tree first, the copy, the table in it, cleanup on every exit; `- started at:` — [REQ-V250-01] [REQ-V250-02]
@@ -36,7 +36,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   Read: design.md The container path; Q3
   Do: red first: from `git worktree add --detach $TMPDIR/g <sha>`, `sh tests/gates.sh --docker --only G1` on the
   factory profile exits 2 with `/src is empty` (keep the transcript); then the change
-  Verify: the three transcripts of REQ-V250-03, each with its rc; `python3 kit/scripts/gates.py --head <sha> --base
+  Verify: the three transcripts of REQ-V250-03, each with its rc; `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/first-try/integration` exits 0 with the factory profile up; then the full gates through that command
 - [x] 3 **The bar's body check, first-try edition.** `pr_body.py skeleton`; the closed-blocker form (Q1); the reviewed sha left to provenance (Q2) · after: 1 — [REQ-V250-04] [REQ-V250-06] [REQ-V250-07]
   Touches: `kit/scripts/pr_body.py` (docstring, `skeleton`, `blocker()`, `review_rules`, `fill_body`),
