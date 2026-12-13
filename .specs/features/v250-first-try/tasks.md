@@ -19,7 +19,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   `python3 kit/scripts/gates.py --head <sha> --base origin/story/first-try/integration`. From task 4 on, every task PR
   runs `handover.py` before its handover comment, and the bar's first try is recorded for the story PR.
 
-- [ ] 1 **Gate an exact head.** `gates.py --head SHA --base REF`: merge-tree first, the copy, the table in it, cleanup on every exit; `- started at:` — [REQ-V250-01] [REQ-V250-02]
+- [x] 1 **Gate an exact head.** `gates.py --head SHA --base REF`: merge-tree first, the copy, the table in it, cleanup on every exit; `- started at:` — [REQ-V250-01] [REQ-V250-02]
   Touches: `kit/scripts/gates.py` (docstring, `main`, a SIGTERM handler), new `tests/gates_head_test.py`;
   `tests/sections/lint.sh` (one line running the test: shell, handed to the controller).
   Goal: one command gates a sha in a copy nobody writes to, and refuses a head that cannot merge before a row runs
