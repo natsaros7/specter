@@ -136,6 +136,13 @@ def alive(pid):
         return False
 
 
+def as_terminal():
+    """A child as a terminal starts it: a non-interactive sh starts background jobs (G3's lanes) with INT ignored, and
+    gates.py rightly keeps an ignored signal ignored, so the stop cases reset all three to the default first."""
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
+        signal.signal(s, signal.SIG_DFL)
+
+
 def stopped(sigs, rows, names, par=None, head=True, trapped=True):
     """Start gates.py, wait until every row in `names` started, send `sigs` one second apart; gates.py must exit
     within 5 s of the last one, not 0, with each row's trap run (when `trapped`), each row's sleep gone, no later row
@@ -144,7 +151,7 @@ def stopped(sigs, rows, names, par=None, head=True, trapped=True):
         src, tmpdir, out = repo(rows, par)
         mode = ["--head", "HEAD", "--base", "HEAD"] if head else []
         p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs")] + mode, stdout=subprocess.PIPE,
-                             stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL)
+                             stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL, preexec_fn=as_terminal)
         end = time.time() + 15
         while not all((out / ("pid-" + n)).exists() and (out / ("started-" + n)).exists() for n in names) \
                 and time.time() < end and p.poll() is None:
@@ -209,7 +216,8 @@ def stopped_in_checkout():
     git(src, "commit", "-qm", "attrs")
     git(src, "config", "filter.slow.smudge", "sleep 3; cat")
     p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
-                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL)
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL,
+                         preexec_fn=as_terminal)
     time.sleep(1.2)
     p.send_signal(signal.SIGTERM)
     try:
