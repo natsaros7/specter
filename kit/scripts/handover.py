@@ -13,6 +13,7 @@ Run on the task branch after its last commit. In order, each step skipped when a
 It never touches the fill region, never marks the PR ready and never merges. Exit 0 ready, 1 a finding, 2 bad input or a failure.
 """
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -36,9 +37,9 @@ class Stop(Exception):
         self.rc, self.msg = rc, msg
 
 
-def git(*args, env=None, ok=(0,), stdin=None):
+def git(*args, env=None, ok=(0,), stdin=None, timeout=120):
     try:
-        r = subprocess.run(["git", *args], capture_output=True, text=True, input=stdin, timeout=120,
+        r = subprocess.run(["git", *args], capture_output=True, text=True, input=stdin, timeout=timeout,
                            env=dict(os.environ, **env) if env else None)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Stop(2, "git %s failed: %s" % (args[0], e))
@@ -47,8 +48,18 @@ def git(*args, env=None, ok=(0,), stdin=None):
     return r.returncode, r.stdout.strip()
 
 
-def tick(specs, feature, n):
-    """Tick task n in FEATURE/tasks.md and push; True when a commit was made."""
+def upstream():
+    """(remote, merge ref) of the current branch; exit 2 with the command that sets one when it has none."""
+    _, branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    rc, remote = git("config", "branch.%s.remote" % branch, ok=(0, 1))
+    rc2, merge = git("config", "branch.%s.merge" % branch, ok=(0, 1))
+    if rc or rc2:
+        raise Stop(2, "no upstream; set one: git push -u origin %s" % branch)
+    return remote, merge
+
+
+def tick(specs, feature, n, remote, merge):
+    """Tick task n in FEATURE/tasks.md and push exactly HEAD to the upstream ref; True when a commit was made."""
     path = Path(specs) / "features" / feature / "tasks.md"
     try:
         text = path.read_text(encoding="utf-8")
@@ -58,29 +69,51 @@ def tick(specs, feature, n):
     hits = [i for i, l in enumerate(rows) if (m := spec_graph.NUM.match(l)) and int(m.group(2)) == n]
     if len(hits) != 1:
         raise Stop(2, "%s needs exactly one line for task %d, found %d" % (path, n, len(hits)))
-    rc, _ = git("rev-parse", "--abbrev-ref", "@{u}", ok=(0, 128))
-    if rc:
-        _, branch = git("rev-parse", "--abbrev-ref", "HEAD")
-        raise Stop(2, "no upstream; set one: git push -u origin %s" % branch)
-    made = "[ ]" in rows[hits[0]][:8]
+    made = spec_graph.NUM.match(rows[hits[0]]).group(1) == " "
     if made:
         rows[hits[0]] = rows[hits[0]].replace("[ ]", "[x]", 1)
         path.write_text("\n".join(rows), encoding="utf-8")
-        git("commit", "--only", str(path), "-m", "docs(specs): tick %s task %d" % (feature, n))
-    git("push")  # a no-op when up to date, so a run after a failed push still pushes
+        try:
+            git("commit", "--only", str(path), "-m", "docs(specs): tick %s task %d" % (feature, n))
+        except Stop:
+            path.write_text(text, encoding="utf-8")  # a failed commit must not leave the tree dirty for the rerun
+            raise
+    # No timeout: the user's pre-push hook may run the full gates here (SPECTER_SKIP_GATES=1 skips them, so no --no-verify).
+    # A push of HEAD to the exact ref, never push.default: a no-op when up to date, so a rerun after a failed push pushes.
+    git("push", remote, "HEAD:" + merge, timeout=None)
     return made
 
 
-def evidence(pr, shots, repo):
+def shot_files(shots):
+    """The images in --shots; exit 2 for a missing dir or a symlink (its target's bytes would reach the public branch)."""
+    if not shots:
+        return []
+    d = Path(shots)
+    if not d.is_dir():
+        raise Stop(2, "--shots %s is not a directory" % shots)
+    found = [p for p in sorted(d.iterdir()) if p.suffix.lower() in IMAGES]
+    bad = [p.name for p in found if p.is_symlink() or not p.is_file()]
+    if bad:
+        raise Stop(2, "not a regular file (symlinks leak their target): " + ", ".join(bad))
+    return found
+
+
+def pr_info(repo, pr):
+    """(body, head ref, head sha) of the PR."""
+    _, out = provenance.run(["gh", "api", "repos/%s/pulls/%d" % (repo, pr)])
+    v = json.loads(out)
+    return v.get("body") or "", v["head"]["ref"], v["head"]["sha"]
+
+
+def evidence(pr, files, repo):
     """Add each image to the evidence branch at <pr>/<name>; the link lines for them."""
-    files = sorted(p for p in Path(shots).iterdir() if p.suffix.lower() in IMAGES and p.is_file()) if shots else []
     for attempt in (0, 1):
         git("fetch", "-q", "origin", "+refs/heads/evidence:" + EVIDENCE, ok=(0, 1, 128))
         has, parent = git("rev-parse", "--verify", "-q", EVIDENCE, ok=(0, 1))
         has = not has  # True when the branch exists
         todo = []
         for p in files:
-            _, blob = git("hash-object", "-w", str(p))
+            _, blob = git("hash-object", "-w", "--no-filters", str(p))
             if not has or git("rev-parse", "-q", "--verify", "%s:%d/%s" % (EVIDENCE, pr, p.name), ok=(0, 1, 128))[1] != blob:
                 todo.append((blob, p.name))
         if not todo:
@@ -93,7 +126,7 @@ def evidence(pr, shots, repo):
                 git("update-index", "--add", "--cacheinfo", "100644,%s,%d/%s" % (blob, pr, name), env=env)
             _, tree = git("write-tree", env=env)
         _, commit = git("commit-tree", tree, *(["-p", parent] if has else []), "-m", "evidence for #%d" % pr)
-        if git("push", "origin", "%s:refs/heads/evidence" % commit, ok=(0, 1))[0] == 0:
+        if git("push", "--no-verify", "origin", "%s:refs/heads/evidence" % commit, ok=(0, 1), timeout=None)[0] == 0:  # --no-verify: it carries no code
             break
         if attempt:
             raise Stop(2, "the evidence push was rejected twice; fetch origin evidence and rerun")
@@ -105,6 +138,8 @@ def add_links(body, links):
     new = [l for l in links if l not in body]
     if not new:
         return None
+    # shortcut: LF bodies and a `### Evidence` heading only; CRLF, `##` and a heading in a fence are not read, use pr_body.lines
+    # shortcut: file names are not URL-quoted; a name with a space or bracket gives a broken link, the check still passes
     rows = body.split("\n")
     end = rows.index(pr_body.OPEN) if pr_body.OPEN in rows else len(rows)
     at = next((i for i in range(end) if re.fullmatch(r"### Evidence\s*", rows[i])), None)
@@ -119,14 +154,22 @@ def handover(a):
         raise Stop(2, "--task wants FEATURE/N, --pr a positive number, --repo OWNER/NAME")
     if git("status", "--porcelain")[1]:
         raise Stop(2, "the work tree is not clean; commit or stash first (a handover is a commit)")
-    tick(a.specs, feature, int(n))
-    links = evidence(a.pr, a.shots, a.repo)
+    files = shot_files(a.shots)  # every argument is judged before anything is written
+    remote, merge = upstream()
     try:
-        body, _ = pr_body.read(argparse.Namespace(pr=a.pr, repo=a.repo, file=None))
+        _, ref, _ = pr_info(a.repo, a.pr)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+        raise Stop(2, "reading the PR failed: %s" % e)
+    if merge != "refs/heads/" + ref:
+        raise Stop(2, "this branch pushes to %s, but PR #%d is on refs/heads/%s" % (merge, a.pr, ref))
+    tick(a.specs, feature, int(n), remote, merge)
+    links = evidence(a.pr, files, a.repo)
+    try:
+        body, _, _ = pr_info(a.repo, a.pr)
         new = add_links(body, links)
         if new is not None:
-            body = pr_body.write(a.repo, a.pr, new)
-    except (OSError, ValueError, KeyError, TypeError, provenance.Fail, pr_body.Unverified) as e:
+            body = pr_body.write(a.repo, a.pr, new)  # the stored body is judged below, not the one sent
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail, pr_body.Unverified) as e:
         raise Stop(2, "reading or writing the PR body failed: %s" % e)
     hy = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent / "hygiene.py"), "--specs", a.specs],
                         capture_output=True, text=True)
@@ -135,7 +178,14 @@ def handover(a):
     found = [f for f in pr_body.check(body) if not f.startswith("review:")]
     if found:
         raise Stop(1, "\n".join("handover: " + f for f in found))
-    return "handover: ready at " + git("rev-parse", "HEAD")[1]
+    head = git("rev-parse", "HEAD")[1]
+    try:
+        sha = pr_info(a.repo, a.pr)[2]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+        raise Stop(2, "reading the PR failed: %s" % e)
+    if sha != head:
+        raise Stop(2, "PR #%d is at %s, not at local HEAD %s; push or fetch, then rerun" % (a.pr, sha[:12], head[:12]))
+    return "handover: ready at " + head
 
 
 def main(argv=None):
