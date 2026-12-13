@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, first try (v250, #556, #557)
+- `gates.py --specs .specs --head SHA --base REF` gates an exact head in a detached copy (merge-tree check first, cleanup
+  on every exit) and prints a `- started at:` line; `gates.sh` streams its output and uses the factory socket.
+- `pr_body.py skeleton` prints a body with the five summary parts; closed blockers (a heading that does not start with the
+  word) no longer count; the reviewed sha is left to `provenance.py` at the merge.
+- `handover.py` ticks and pushes the task, puts evidence on the `evidence` branch, runs hygiene and the body check.
+- The builder and inspector cards, next-task, final-pr and review-loop call these commands; final-pr step 5 runs
+  `provenance.py` on the story PR.
+
 ### Changed, one specter look (v240, #539)
 - The spec report, the roadmap, trust-layer and workflow pictures, the logo, the operating-model and org-chart pages, the
   board's constellation renderer (`board_sky.py`) and the overview deck and screenshots wear palette C, light and dark.

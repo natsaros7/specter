@@ -79,7 +79,7 @@ The rules retros produced for the agent. #76 "How to work" links here, so every 
 18. Colima (Docker) runs only while our gates, runs, probes or agents need it, and stops right after; #327 makes it code,
     on a profile of our own. Until then, stop only what we started. (Retro 3; Retro 4)
 19. Gates run only in a detached worktree of the exact head (`git worktree add --detach <tmp> <sha>`), never in a worktree
-    an agent may write to. #556 makes it the one gate entry point. (Retro 4; Retro 5, third occurrence)
+    an agent may write to. `gates.py --specs .specs --head <sha>` is the one gate entry point (#556). (Retro 4; Retro 5, third occurrence)
 20. Before deleting a merged branch, list the worktrees and running agents based on it. A stacked builder rebases onto the
     integration branch once its base has merged. #340 moves this into `parallel.md`. (Retro 4)
 21. A hand fix of a review finding names the finding it closes, in the commit and in the `### Review` block. (Retro 4 board)

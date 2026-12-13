@@ -59,7 +59,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   handover comment. Kit, standard build; deep review
   Verify: `python3 tests/handover_test.py` exits 0; this task's PR passes `merge_bar.py` on the first run; then the full
   gates through `gates.py --head`
-- [ ] 5 **Cards and playbooks call the two commands.** Builders start from the skeleton and run handover; reviewers cite the gate line; one gate command · after: 1, 2, 3, 4 — [REQ-V250-08]
+- [x] 5 **Cards and playbooks call the two commands.** Builders start from the skeleton and run handover; reviewers cite the gate line; one gate command · after: 1, 2, 3, 4 — [REQ-V250-08]
   Touches: `kit/roles/builder.md`, `kit/roles/inspector.md`, `kit/playbooks/next-task.md` (steps 4 and 8),
   `kit/playbooks/final-pr.md` (steps 2, 3 and 5), `kit/docs/review-loop.md`, `CHANGELOG.md`, `docs/retro/ledger.md`
   (working rule 19 points to `gates.py --head`).

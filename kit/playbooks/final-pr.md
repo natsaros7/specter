@@ -8,21 +8,25 @@ Roles: [`../roles/README.md`](../roles/README.md). A factory story's integration
 the kit's auto-merge job never runs for a head ending in `/integration`.
 
 1. **Check the story is done.** Every task PR is merged into the integration branch, the epic's end state is met, and the gates pass
-   at the integration branch's head.
-2. **Start from the draft** of section 1 that [`goal.md`](goal.md) wrote first, and update it to what was built. Section 1
+   at the integration branch's head, run as `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base
+   origin/<default>`.
+2. **Start from the draft** of section 1 that [`goal.md`](goal.md) wrote first (or from `pr_body.py skeleton`), and
+   update it to what was built. Section 1
    holds the five parts the merge bar's check reads: "In one line", "For you", a before and after table, "See it in
    action" and "Not in this PR". A part with no text fails, and `n/a` counts as no text: write "None".
 3. **Fill the template below.** Every claim links to its evidence: a task PR, a decision record, a gate output. Keep the two
    fill marker lines of section 7 as they are, above any footer. Then run
    `python3 .specs/kit/scripts/pr_body.py check --pr <n> --repo <owner/name>`: before the review only `review:` findings may
-   remain.
+   remain. The task PRs ran `handover.py`; run it here too when you push the body's evidence.
 4. **Put the trust layer first.** Any planned trust-layer change goes first under "Where to look", with why it matters. No trust-layer
    change reaches the default branch without the maintainer's merge.
 5. **Run the final review** at the head ([`review-loop.md`](../docs/review-loop.md)). The reviewer's file holds the
    `VERDICT:` line, `- reviewed at: <full sha>` and `- gates at <sha>: rc <n> (run by <who>)`. Write both blocks in with
    `python3 .specs/kit/scripts/pr_body.py fill --pr <n> --repo <owner/name> --gates <gates file> --review <review file>`,
-   which replaces everything between the fill markers, then run the check again: it exits 0. When the story holds a
-   planned trust-layer change, the final review is deep and adversarial.
+   which replaces everything between the fill markers, then run the check again: it exits 0. The body check no longer binds the
+   review to the head, so before the maintainer merges, run `python3 .specs/kit/scripts/provenance.py <n> --repo
+   <owner/name>` on the story PR: it checks the head is the reviewed commit (or that plus clean merges of the base) and
+   that the Gates passed there. When the story holds a planned trust-layer change, the final review is deep and adversarial.
 6. **Open the PR**, then stop. The maintainer reads it, may ask for changes, and merges it. Never merge it yourself.
 7. **After the merge,** the maintainer deletes the integration branch; close the epic and hold the story retro ([`retro.md`](retro.md)).
 
