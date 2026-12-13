@@ -1,6 +1,7 @@
 """gates.py --head SHA --base REF and the `- started at:` line (v250 REQ-V250-01, REQ-V250-02), run by G3 section 11.
 Each case builds a temporary repo with a one- or two-row Gates table (never specter's own gates) and runs gates.py on it.
 One `ok <name>` or `FAIL <name>: <why>` line per case; exit 1 if any fails. Stdlib only."""
+import json
 import os
 import signal
 import subprocess
@@ -37,7 +38,7 @@ def git(cwd, *args):
                           env=dict(os.environ, **GENV)).stdout.strip()
 
 
-def repo(rows):
+def repo(rows, par=None):
     """A fresh repo whose .specs/steering/spec-rules.md holds `rows` ([(label, command)]), committed; and its own
     TMPDIR for gates.py's copy. Returns (src, tmpdir, out); out is a folder outside both for marker files, and OUT and SRC
     in a command stand for out and src."""
@@ -49,6 +50,8 @@ def repo(rows):
     git(src, "init", "-q", "-b", "main")
     (src / "x").write_text("one\n")
     table(src, [(label, cmd.replace("OUT", str(out)).replace("SRC", str(src))) for label, cmd in rows])
+    if par:
+        (src / ".specs/spec-kit.json").write_text('{"gates_parallel": %s}\n' % json.dumps(par))
     git(src, "add", "-A")
     git(src, "commit", "-qm", "init")
     return src, tmpdir, out
@@ -120,27 +123,60 @@ def red():
     return cleaned(src, tmpdir)
 
 
-def stopped(sig):
+def slow(name, trap="touch OUT/trapped-NAME; exit 143"):
+    """A row that sleeps 30 s in a child (its pid in OUT/pid-NAME) and runs `trap` on TERM."""
+    return ("trap '%s' TERM; sleep 30 & echo $! > OUT/pid-NAME; touch OUT/started-NAME; wait" % trap).replace("NAME", name)
+
+
+def alive(pid):
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+
+
+def stopped(sigs, rows, names, par=None, head=True, trapped=True):
+    """Start gates.py, wait until every row in `names` started, send `sigs` one second apart; gates.py must exit
+    within 5 s of the last one, not 0, with each row's trap run (when `trapped`), each row's sleep gone, no later row
+    run, and the copy gone."""
     def run():
-        src, tmpdir, out = repo([("G1 slow", "touch OUT/started && sleep 20"), ("G2 never", "touch OUT/ran")])
-        p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
-                             stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL)
+        src, tmpdir, out = repo(rows, par)
+        mode = ["--head", "HEAD", "--base", "HEAD"] if head else []
+        p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs")] + mode, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL)
         end = time.time() + 15
-        while not (out / "started").exists() and time.time() < end and p.poll() is None:
+        while not all((out / ("pid-" + n)).exists() and (out / ("started-" + n)).exists() for n in names) \
+                and time.time() < end and p.poll() is None:
             time.sleep(0.05)
-        if not (out / "started").exists():
+        if p.poll() is not None or time.time() >= end:
             p.kill()
-            return "the row never started: %s" % (p.communicate()[1],)
-        t0 = time.time()
-        p.send_signal(sig)
+            return "the rows never started: %s" % (p.communicate()[1],)
+        pids = [int((out / ("pid-" + n)).read_text()) for n in names]
+        for k, sig in enumerate(sigs):
+            if k:
+                time.sleep(1)
+                if p.poll() is not None:
+                    return "gates.py exited on the first signal although its row ignores it"
+            p.send_signal(sig)
+            t0 = time.time()
         try:
             p.communicate(timeout=10)
         except subprocess.TimeoutExpired:
             p.kill()
             return "gates.py did not stop within 10 s of the signal"
-        if p.returncode == 0 or (out / "ran").exists() or time.time() - t0 > 5:
-            return "rc %s, G2 ran %s, took %.1f s" % (p.returncode, (out / "ran").exists(), time.time() - t0)
-        return cleaned(src, tmpdir)
+        took = time.time() - t0
+        end = time.time() + 3
+        while any(alive(x) for x in pids) and time.time() < end:
+            time.sleep(0.05)
+        left = [x for x in pids if alive(x)]
+        for x in left:
+            os.kill(x, signal.SIGKILL)
+        traps = [n for n in names if not (out / ("trapped-" + n)).exists()] if trapped else []
+        if p.returncode == 0 or (out / "ran").exists() or took > 5 or left or traps:
+            return "rc %s, later row ran %s, took %.1f s, rows alive %s, traps not run %s" % (
+                p.returncode, (out / "ran").exists(), took, left, traps)
+        return cleaned(src, tmpdir) if head else None
     return run
 
 
@@ -195,8 +231,17 @@ def check_gates_same():
 case("--head: a row writing into the source leaves the copy at the head; commit and started at name the sha", source_edit)
 case("--head: a head that conflicts with the base exits 2 with rebase first, no row run", conflict)
 case("--head: a red run exits 1 and removes the copy", red)
-case("--head: SIGTERM mid-run stops it and removes the copy", stopped(signal.SIGTERM))
-case("--head: Ctrl-C (SIGINT) mid-run stops it and removes the copy", stopped(signal.SIGINT))
+NEVER = ("G9 never", "touch OUT/ran")
+T, I = signal.SIGTERM, signal.SIGINT
+case("--head: SIGTERM mid-run reaches the row (its trap runs, its child dies), stops it and removes the copy",
+     stopped([T], [("G1 slow", slow("a")), NEVER], ["a"]))
+case("--head: Ctrl-C (SIGINT) mid-run reaches the row as TERM, stops it and removes the copy",
+     stopped([I], [("G1 slow", slow("a")), NEVER], ["a"]))
+case("--head: SIGTERM during parallel lanes reaches both rows at once and removes the copy",
+     stopped([T], [("G1 slow", slow("a")), ("G2 slow", slow("b")), NEVER], ["a", "b"], par=["G1", "G2"]))
+case("--head: a row that ignores TERM survives one, and a second SIGTERM kills it; the copy is removed",
+     stopped([T, T], [("G1 deaf", slow("a", "")), NEVER], ["a"], trapped=False))
+case("plain: SIGTERM mid-run reaches the row and stops gates.py", stopped([T], [("G1 slow", slow("a")), NEVER], ["a"], head=False))
 case("--head without --base exits 2, nothing run", refused("--head", "HEAD"))
 case("--base without --head exits 2, nothing run", refused("--base", "HEAD"))
 case("--head with a sha git cannot resolve exits 2, nothing run", refused("--head", "deadbeef" * 5, "--base", "HEAD"))

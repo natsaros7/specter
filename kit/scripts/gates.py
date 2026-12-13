@@ -10,6 +10,8 @@ Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head S
         run` and exits 2. Otherwise a detached worktree of SHA is added under $TMPDIR (`gates-<sha7>-*`), the table at
         DIR and PATH's place in that copy (the head's own table) runs there with the copy as root, and the copy is
         removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C (not SIGKILL).
+TERM or Ctrl-C (either mode) sends TERM to every running row's process group; gates.py exits 128+N once the rows
+        end, and a second TERM or Ctrl-C kills them.
 
 It executes, with `sh -c` from the project root, every command in that Gates table and nothing else: whoever can edit
 the table decides what runs. Treat the table like code, and read it before running gates.py on a branch you didn't write.
@@ -34,6 +36,7 @@ Exit 2: no file, no table, a row without exactly one code span, or a template pl
 """
 import importlib.util
 import json
+import os
 import re
 import shutil
 import signal
@@ -110,11 +113,38 @@ def commit(root):
     return sha.stdout.strip() + ("+dirty" if dirty else "")
 
 
+LIVE, STOPPING = set(), []  # the rows running now; the signals stop() got. stop() takes no lock: set add, discard and
+# list() are atomic under the GIL, and a lock held by the main thread it interrupts would deadlock it
+
+
 def execute(root, label, cmd):
     print(">> " + label + ": " + cmd, file=sys.stderr)
-    # stdin closed: a gate that prompts fails instead of hanging. shortcut: no timeout, add one if a gate can hang
-    return subprocess.run(["sh", "-c", cmd], cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                          stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
+    # stdin closed: a gate that prompts fails instead of hanging. Its own session, so stop() can signal the row's whole
+    # process group. shortcut: no timeout, add one if a gate can hang
+    p = None
+    try:  # shortcut: a stop that lands inside Popen itself leaves that one row unsignalled; close it if it ever bites
+        p = subprocess.Popen(["sh", "-c", cmd], cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", start_new_session=True)
+        LIVE.add(p)
+        if STOPPING:  # stop() ran between this row's start and its registration
+            signal_row(p, signal.SIGTERM)
+        out = p.communicate()[0]
+    except BaseException:  # a stop: drain and wait, so the row's own TERM trap (a container's removal) finishes first
+        if p is not None:
+            if p not in LIVE:  # stop() ran before the registration, so it did not reach this row
+                signal_row(p, signal.SIGTERM)
+            p.communicate()
+        raise
+    finally:
+        LIVE.discard(p)
+    return subprocess.CompletedProcess(cmd, p.returncode, stdout=out)
+
+
+def signal_row(p, sig):
+    try:
+        os.killpg(p.pid, sig)
+    except OSError:  # the row is gone already
+        pass
 
 
 def lane(root, label, cmd):
@@ -150,8 +180,12 @@ def git(top, *args):
 
 
 def stop(signum, frame):
-    # so the copy's `finally` runs on SIGTERM too (Ctrl-C raises KeyboardInterrupt). shortcut: a row's own children
-    # outlive it and a TERM during parallel lanes waits for them; kill process groups if a stop must be instant
+    """TERM or Ctrl-C: send TERM to every running row's process group (TERM, as a shell's background jobs ignore INT),
+    then exit, so the copy's `finally` runs once the rows end. A second one kills the rows, for a row that ignores TERM."""
+    sig = signal.SIGKILL if STOPPING else signal.SIGTERM
+    STOPPING.append(signum)
+    for p in list(LIVE):
+        signal_row(p, sig)
     raise SystemExit(128 + signum)
 
 
@@ -174,6 +208,8 @@ def main(argv):
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
     rules = rules or specs / "steering" / "spec-rules.md"
+    for s in (signal.SIGTERM, signal.SIGINT):  # rows run in their own sessions: a stop reaches them only through stop()
+        signal.signal(s, stop)
     if head is None and base is None:
         return gate_table(specs, rules, specs.parent)
     if head is None or base is None:
@@ -196,7 +232,6 @@ def main(argv):
         where = [p.relative_to(top) for p in (specs, rules, specs.parent)]
     except ValueError:
         return refuse("--head needs the project (the folder holding --specs) and --file inside " + str(top))
-    signal.signal(signal.SIGTERM, stop)
     copy = None
     try:
         copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-")).resolve()
