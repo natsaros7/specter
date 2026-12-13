@@ -30,7 +30,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   built on deep; deep adversarial review
   Verify: `python3 tests/gates_head_test.py` exits 0 and prints one line per case; `python3 kit/scripts/gates.py
   --head HEAD --base HEAD` in a scratch clone with a one-row table prints both commit lines; then the full gates
-- [ ] 2 **Container runs from any copy.** `git archive` over stdin, the factory socket, a no-Docker exit, a named container · after: 1 — [REQ-V250-03]
+- [x] 2 **Container runs from any copy.** `git archive` over stdin, the factory socket, a no-Docker exit, a named container · after: 1 — [REQ-V250-03]
   Touches: `tests/gates.sh` (the `--docker` branch only). Shell: the controller edits it by hand.
   Goal: `gates.py --head` runs specter's container rows from `$TMPDIR` on the factory profile
   Read: design.md The container path; Q3
