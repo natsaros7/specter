@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
 """Run the project's gates in order and print a summary block for the PR description. Python 3.8+, stdlib only.
 
-Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] | --help
+Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] | --help
        default DIR = the .specs/ this script is installed in; default PATH = DIR/steering/spec-rules.md
+
+--head SHA --base REF gates an exact commit, never the working tree. The caller fetches REF first (no network call
+        here). Both must resolve to commits, and --head needs --base: else exit 2, nothing run. `git merge-tree
+        --write-tree REF SHA` runs first: a conflict prints `gates: <sha> conflicts with <REF>: rebase first. Nothing
+        run` and exits 2. Otherwise a detached worktree of SHA is added under $TMPDIR (`gates-<sha7>-*`), the table at
+        DIR and PATH's place in that copy (the head's own table) runs there with the copy as root, and the copy is
+        removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C (not SIGKILL).
 
 It executes, with `sh -c` from the project root, every command in that Gates table and nothing else: whoever can edit
 the table decides what runs. Treat the table like code, and read it before running gates.py on a branch you didn't write.
@@ -12,7 +19,8 @@ Each row's Command cell holds exactly one `code span`: that is the command, with
 `sh -c` from the folder holding .specs/, in table order.
 Exit 0: all green; stdout gets a `### Gates` block: one line per gate (`pass (<last meaningful output line>)`), then
         `tree changed during gates` when a gate changed git status or the diff against HEAD, then
-        `commit: <sha>[+dirty]`, taken after the gates ran (`none` outside git), then `verdict: ready (N passed)`.
+        `started at: <sha>[+dirty]`, taken before the first row, then `commit: <sha>[+dirty]`, taken after the gates ran
+        (`none` outside git), then `verdict: ready (N passed)`.
         ready.py refuses a block whose gates changed the tree: the commit is not what they checked. Stdin is closed.
 Exit 1: a gate failed; later gates don't run. stdout gets the same block with `FAIL (exit N)` and `not run` rows and
         `verdict: not ready (F failed, R not run)`; the failing output and `GATE FAILED: <gate> (exit N)` go to stderr.
@@ -27,8 +35,11 @@ Exit 2: no file, no table, a row without exactly one code span, or a template pl
 import importlib.util
 import json
 import re
+import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -126,7 +137,7 @@ def parallel_ids(specs):
     return set(ids)
 
 
-USAGE = "usage: gates.py [--specs DIR] [--file PATH] | --help"
+USAGE = "usage: gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] | --help"
 
 
 def refuse(msg):
@@ -134,22 +145,76 @@ def refuse(msg):
     return 2
 
 
+def git(top, *args):
+    return subprocess.run(["git", "-C", str(top)] + list(args), stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+
+def stop(signum, frame):
+    # so the copy's `finally` runs on SIGTERM too (Ctrl-C raises KeyboardInterrupt). shortcut: a row's own children
+    # outlive it and a TERM during parallel lanes waits for them; kill process groups if a stop must be instant
+    raise SystemExit(128 + signum)
+
+
 def main(argv):
     if "-h" in argv or "--help" in argv:
         print(__doc__.strip())
         return 0
     specs = Path(__file__).resolve().parents[2]
-    rules = None
-    for flag in ("--specs", "--file"):
+    rules, head, base = None, None, None
+    for flag in ("--specs", "--file", "--head", "--base"):
         if flag in argv:
             i = argv.index(flag)
             if i + 1 >= len(argv):
                 return refuse(USAGE)
-            value, argv = Path(argv[i + 1]).resolve(), argv[:i] + argv[i + 2:]
-            specs, rules = (value, rules) if flag == "--specs" else (specs, value)
+            value, argv = argv[i + 1], argv[:i] + argv[i + 2:]
+            if flag == "--head" or flag == "--base":
+                head, base = (value, base) if flag == "--head" else (head, value)
+            else:
+                specs, rules = (Path(value).resolve(), rules) if flag == "--specs" else (specs, Path(value).resolve())
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
     rules = rules or specs / "steering" / "spec-rules.md"
+    if head is None and base is None:
+        return gate_table(specs, rules, specs.parent)
+    if head is None or base is None:
+        return refuse("--head and --base go together; " + USAGE)
+    top = git(specs, "rev-parse", "--show-toplevel")
+    if top.returncode:
+        return refuse(str(specs) + " is not in a git repository: --head needs one")
+    top = Path(top.stdout.strip()).resolve()
+    shas = [git(top, "rev-parse", "--verify", "--quiet", "--end-of-options", x + "^{commit}") for x in (head, base)]
+    for name, x, r in zip(("--head", "--base"), (head, base), shas):
+        if r.returncode:
+            return refuse(name + " " + x + " is not a commit here (fetch it first)")
+    sha, base_sha = (r.stdout.strip() for r in shas)
+    merge = git(top, "merge-tree", "--write-tree", base_sha, sha)
+    if merge.returncode == 1:
+        return refuse(sha + " conflicts with " + base + ": rebase first")
+    if merge.returncode:
+        return refuse("git merge-tree " + base + " " + sha + " failed: " + (merge.stderr.strip() or str(merge.returncode)))
+    try:  # the table's place in the copy; a table outside the repository is not the head's own
+        where = [p.relative_to(top) for p in (specs, rules, specs.parent)]
+    except ValueError:
+        return refuse("--head needs the project (the folder holding --specs) and --file inside " + str(top))
+    signal.signal(signal.SIGTERM, stop)
+    copy = None
+    try:
+        copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-")).resolve()
+        add = git(top, "worktree", "add", "--detach", str(copy), sha)
+        if add.returncode:
+            return refuse("git worktree add failed: " + add.stderr.strip())
+        return gate_table(*(copy / p for p in where))
+    finally:
+        for s in (signal.SIGTERM, signal.SIGINT):  # a second stop must not cut the cleanup short
+            signal.signal(s, signal.SIG_IGN)
+        if copy:
+            git(top, "worktree", "remove", "--force", str(copy))
+            shutil.rmtree(str(copy), ignore_errors=True)
+        git(top, "worktree", "prune")
+
+
+def gate_table(specs, rules, root):
+    """Run the Gates table at `rules` from `root` and print the block; the exit code."""
     try:
         rows = gate_rows(rules.read_text())
     except OSError:
@@ -162,10 +227,10 @@ def main(argv):
         par = parallel_ids(specs)
     except ValueError as err:
         return refuse(str(specs / "spec-kit.json") + ": " + str(err))
-    root, summary, failed, nfail, done = specs.parent, [], 0, 0, {}
+    summary, failed, nfail, done = [], 0, 0, {}
     if not root.is_dir():
         return refuse("no project folder " + str(root))
-    before = tree(root)
+    before, started = tree(root), commit(root)
     for label, cmd in rows:
         if failed and label not in done:  # a group lane that already ran reports its own result
             summary.append("- " + label + ": not run")
@@ -185,7 +250,8 @@ def main(argv):
     skipped = sum(l.endswith(": not run") for l in summary)  # a gate's output sits inside "pass (...)", so it can't end so
     verdict = "not ready (%d failed, %d not run)" % (nfail, skipped) if failed else "ready (%d passed)" % len(summary)
     changed = "\n- tree changed during gates" if tree(root) != before else ""
-    print("### Gates\n" + "\n".join(summary) + changed + "\n- commit: " + commit(root) + "\n- verdict: " + verdict)
+    print("### Gates\n" + "\n".join(summary) + changed + "\n- started at: " + started + "\n- commit: " + commit(root)
+          + "\n- verdict: " + verdict)
     return 1 if failed else 0
 
 
