@@ -49,7 +49,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   existing case whose expected finding changes, and why, in the PR. Trust layer: built on deep; deep adversarial review
   Verify: `python3 tests/merge_bar_test.py` exits 0; `python3 kit/scripts/pr_body.py skeleton | python3
   kit/scripts/pr_body.py check -` exits 1 with placeholder findings only; then the full gates
-- [ ] 4 **One pre-handover command.** `handover.py`: clean tree, tick and push, evidence on the `evidence` branch with links, hygiene, the body check · after: 2, 3 — [REQ-V250-05]
+- [x] 4 **One pre-handover command.** `handover.py`: clean tree, tick and push, evidence on the `evidence` branch with links, hygiene, the body check · after: 2, 3 — [REQ-V250-05]
   Touches: new `kit/scripts/handover.py`, new `tests/handover_test.py`; `tests/sections/track.sh` (one line next to
   section 33b: shell, handed to the controller); `docs/reference.md` (one line).
   Goal: one command, run before the handover comment, leaves a PR that the bar's body check passes

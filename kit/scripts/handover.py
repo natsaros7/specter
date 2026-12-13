@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""One command before a task PR is handed over. Python 3.8+, stdlib, git and the gh CLI.
+
+Usage: python3 .specs/kit/scripts/handover.py --pr N --repo OWNER/NAME --task FEATURE/N [--shots DIR] [--specs .specs]
+Run on the task branch after its last commit. In order, each step skipped when already done:
+  1 a dirty tree (git status --porcelain) exits 2: what is handed over is a commit, never a work tree
+  2 task N's line in FEATURE/tasks.md is ticked (exactly one line must match), committed on its own and pushed to the
+    upstream; no upstream exits 2 and prints the command that sets one
+  3 each PNG, JPEG or GIF in --shots lands on the `evidence` branch at <pr>/<name> (no force; a rejected push fetches
+    and redoes once), and a link to it goes under the body's `### Evidence` heading, once
+  4 hygiene.py --specs: a red run exits 1
+  5 pr_body.check(body) with no head; findings other than review: ones exit 1; else `handover: ready at <sha>`, exit 0
+It never touches the fill region, never marks the PR ready and never merges. Exit 0 ready, 1 a finding, 2 bad input or a failure.
+"""
+import argparse
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pr_body  # noqa: E402
+import provenance  # noqa: E402
+import spec_graph  # noqa: E402
+
+IMAGES = {".png", ".jpg", ".jpeg", ".gif"}
+EVIDENCE = "refs/remotes/origin/evidence"
+
+
+class Stop(Exception):
+    def __init__(self, rc, msg):
+        super().__init__(msg)
+        self.rc, self.msg = rc, msg
+
+
+def git(*args, env=None, ok=(0,), stdin=None):
+    try:
+        r = subprocess.run(["git", *args], capture_output=True, text=True, input=stdin, timeout=120,
+                           env=dict(os.environ, **env) if env else None)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Stop(2, "git %s failed: %s" % (args[0], e))
+    if r.returncode not in ok:
+        raise Stop(2, "git %s exited %d: %s" % (" ".join(args[:2]), r.returncode, r.stderr.strip()[-300:]))
+    return r.returncode, r.stdout.strip()
+
+
+def tick(specs, feature, n):
+    """Tick task n in FEATURE/tasks.md and push; True when a commit was made."""
+    path = Path(specs) / "features" / feature / "tasks.md"
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as e:
+        raise Stop(2, "cannot read %s: %s" % (path, e))
+    rows = text.split("\n")
+    hits = [i for i, l in enumerate(rows) if (m := spec_graph.NUM.match(l)) and int(m.group(2)) == n]
+    if len(hits) != 1:
+        raise Stop(2, "%s needs exactly one line for task %d, found %d" % (path, n, len(hits)))
+    rc, _ = git("rev-parse", "--abbrev-ref", "@{u}", ok=(0, 128))
+    if rc:
+        _, branch = git("rev-parse", "--abbrev-ref", "HEAD")
+        raise Stop(2, "no upstream; set one: git push -u origin %s" % branch)
+    made = "[ ]" in rows[hits[0]][:8]
+    if made:
+        rows[hits[0]] = rows[hits[0]].replace("[ ]", "[x]", 1)
+        path.write_text("\n".join(rows), encoding="utf-8")
+        git("commit", "--only", str(path), "-m", "docs(specs): tick %s task %d" % (feature, n))
+    git("push")  # a no-op when up to date, so a run after a failed push still pushes
+    return made
+
+
+def evidence(pr, shots, repo):
+    """Add each image to the evidence branch at <pr>/<name>; the link lines for them."""
+    files = sorted(p for p in Path(shots).iterdir() if p.suffix.lower() in IMAGES and p.is_file()) if shots else []
+    for attempt in (0, 1):
+        git("fetch", "-q", "origin", "+refs/heads/evidence:" + EVIDENCE, ok=(0, 1, 128))
+        has, parent = git("rev-parse", "--verify", "-q", EVIDENCE, ok=(0, 1))
+        has = not has  # True when the branch exists
+        todo = []
+        for p in files:
+            _, blob = git("hash-object", "-w", str(p))
+            if not has or git("rev-parse", "-q", "--verify", "%s:%d/%s" % (EVIDENCE, pr, p.name), ok=(0, 1, 128))[1] != blob:
+                todo.append((blob, p.name))
+        if not todo:
+            break
+        with tempfile.TemporaryDirectory() as d:
+            env = {"GIT_INDEX_FILE": os.path.join(d, "index")}
+            if has:
+                git("read-tree", EVIDENCE, env=env)
+            for blob, name in todo:
+                git("update-index", "--add", "--cacheinfo", "100644,%s,%d/%s" % (blob, pr, name), env=env)
+            _, tree = git("write-tree", env=env)
+        _, commit = git("commit-tree", tree, *(["-p", parent] if has else []), "-m", "evidence for #%d" % pr)
+        if git("push", "origin", "%s:refs/heads/evidence" % commit, ok=(0, 1))[0] == 0:
+            break
+        if attempt:
+            raise Stop(2, "the evidence push was rejected twice; fetch origin evidence and rerun")
+    return ["![%s](https://raw.githubusercontent.com/%s/evidence/%d/%s)" % (p.name, repo, pr, p.name) for p in files]
+
+
+def add_links(body, links):
+    """body with each missing link under `### Evidence` (the heading added above the opening fill marker); None if no change."""
+    new = [l for l in links if l not in body]
+    if not new:
+        return None
+    rows = body.split("\n")
+    end = rows.index(pr_body.OPEN) if pr_body.OPEN in rows else len(rows)
+    at = next((i for i in range(end) if re.fullmatch(r"### Evidence\s*", rows[i])), None)
+    if at is None:
+        return "\n".join(rows[:end] + ["### Evidence"] + new + [""] + rows[end:])
+    return "\n".join(rows[:at + 1] + new + rows[at + 1:])
+
+
+def handover(a):
+    feature, _, n = a.task.rpartition("/")
+    if not feature or not n.isdigit() or a.pr <= 0 or not provenance.REPO.fullmatch(a.repo):
+        raise Stop(2, "--task wants FEATURE/N, --pr a positive number, --repo OWNER/NAME")
+    if git("status", "--porcelain")[1]:
+        raise Stop(2, "the work tree is not clean; commit or stash first (a handover is a commit)")
+    tick(a.specs, feature, int(n))
+    links = evidence(a.pr, a.shots, a.repo)
+    try:
+        body, _ = pr_body.read(argparse.Namespace(pr=a.pr, repo=a.repo, file=None))
+        new = add_links(body, links)
+        if new is not None:
+            body = pr_body.write(a.repo, a.pr, new)
+    except (OSError, ValueError, KeyError, TypeError, provenance.Fail, pr_body.Unverified) as e:
+        raise Stop(2, "reading or writing the PR body failed: %s" % e)
+    hy = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent / "hygiene.py"), "--specs", a.specs],
+                        capture_output=True, text=True)
+    if hy.returncode:
+        raise Stop(1, ("hygiene.py exited %d:\n" % hy.returncode + hy.stdout + hy.stderr).rstrip())
+    found = [f for f in pr_body.check(body) if not f.startswith("review:")]
+    if found:
+        raise Stop(1, "\n".join("handover: " + f for f in found))
+    return "handover: ready at " + git("rev-parse", "HEAD")[1]
+
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="handover.py", description="Tick, push, evidence, hygiene and the body check in one command.")
+    p.add_argument("--pr", type=int, required=True)
+    p.add_argument("--repo", required=True)
+    p.add_argument("--task", required=True, help="FEATURE/N")
+    p.add_argument("--shots")
+    p.add_argument("--specs", default=".specs")
+    a = p.parse_args(argv)
+    try:
+        print(handover(a))
+    except Stop as e:
+        print(e.msg, file=sys.stderr if e.rc == 2 else sys.stdout)
+        return e.rc
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
