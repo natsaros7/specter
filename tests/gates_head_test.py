@@ -180,6 +180,48 @@ def stopped(sigs, rows, names, par=None, head=True, trapped=True):
     return run
 
 
+def group_killed():
+    """As orchestrator/gaterun.py gates_host does on a timeout: gates.py in its own session, then SIGKILL to its whole
+    group. The row's child is in that group, so it dies with it."""
+    src, tmpdir, out = repo([("G1 slow", slow("a"))])
+    p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs")], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, env=env(tmpdir), stdin=subprocess.DEVNULL, start_new_session=True)
+    end = time.time() + 15
+    while not (out / "started-a").exists() and time.time() < end:
+        time.sleep(0.05)
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    if not (out / "pid-a").exists():
+        return "the row never started"
+    pid, end = int((out / "pid-a").read_text()), time.time() + 3
+    while alive(pid) and time.time() < end:
+        time.sleep(0.05)
+    if alive(pid):
+        os.kill(pid, signal.SIGKILL)
+        return "the row's child %d outlived a SIGKILL of gates.py's process group" % pid
+
+
+def stopped_in_checkout():
+    """TERM while `git worktree add` checks out (a smudge filter that sleeps): no registration is left behind."""
+    src, tmpdir, out = repo([("G1 mark", "touch OUT/ran")])
+    (src / ".gitattributes").write_text("x filter=slow\n")
+    git(src, "add", ".gitattributes")
+    git(src, "commit", "-qm", "attrs")
+    git(src, "config", "filter.slow.smudge", "sleep 3; cat")
+    p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL)
+    time.sleep(1.2)
+    p.send_signal(signal.SIGTERM)
+    try:
+        p.communicate(timeout=10)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        return "gates.py did not stop within 10 s of the signal"
+    if p.returncode == 0 or (out / "ran").exists():
+        return "rc %s, row ran %s" % (p.returncode, (out / "ran").exists())
+    return cleaned(src, tmpdir)
+
+
 def refused(*args):
     def run():
         src, tmpdir, out = repo([("G1 mark", "touch OUT/ran")])
@@ -241,6 +283,10 @@ case("--head: SIGTERM during parallel lanes reaches both rows at once and remove
      stopped([T], [("G1 slow", slow("a")), ("G2 slow", slow("b")), NEVER], ["a", "b"], par=["G1", "G2"]))
 case("--head: a row that ignores TERM survives one, and a second SIGTERM kills it; the copy is removed",
      stopped([T, T], [("G1 deaf", slow("a", "")), NEVER], ["a"], trapped=False))
+case("--head: SIGHUP (terminal closed) mid-run reaches the row as TERM, stops it and removes the copy",
+     stopped([signal.SIGHUP], [("G1 slow", slow("a")), NEVER], ["a"]))
+case("plain: SIGKILL of gates.py's process group (gaterun's timeout) kills the row's child too", group_killed)
+case("--head: SIGTERM during the copy's checkout leaves no worktree registration", stopped_in_checkout)
 case("plain: SIGTERM mid-run reaches the row and stops gates.py", stopped([T], [("G1 slow", slow("a")), NEVER], ["a"], head=False))
 case("--head without --base exits 2, nothing run", refused("--head", "HEAD"))
 case("--base without --head exits 2, nothing run", refused("--base", "HEAD"))

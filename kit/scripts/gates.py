@@ -10,8 +10,8 @@ Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head S
         run` and exits 2. Otherwise a detached worktree of SHA is added under $TMPDIR (`gates-<sha7>-*`), the table at
         DIR and PATH's place in that copy (the head's own table) runs there with the copy as root, and the copy is
         removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C (not SIGKILL).
-TERM or Ctrl-C (either mode) sends TERM to every running row's process group; gates.py exits 128+N once the rows
-        end, and a second TERM or Ctrl-C kills them.
+TERM, Ctrl-C or HUP (either mode) sends TERM to every running row's process tree; gates.py exits 128+N once the
+        rows end, and a second one kills them. Rows stay in gates.py's process group, so a group kill reaches them too.
 
 It executes, with `sh -c` from the project root, every command in that Gates table and nothing else: whoever can edit
 the table decides what runs. Treat the table like code, and read it before running gates.py on a branch you didn't write.
@@ -119,20 +119,19 @@ LIVE, STOPPING = set(), []  # the rows running now; the signals stop() got. stop
 
 def execute(root, label, cmd):
     print(">> " + label + ": " + cmd, file=sys.stderr)
-    # stdin closed: a gate that prompts fails instead of hanging. Its own session, so stop() can signal the row's whole
-    # process group. shortcut: no timeout, add one if a gate can hang
+    # stdin closed: a gate that prompts fails instead of hanging. shortcut: no timeout, add one if a gate can hang
     p = None
     try:  # shortcut: a stop that lands inside Popen itself leaves that one row unsignalled; close it if it ever bites
         p = subprocess.Popen(["sh", "-c", cmd], cwd=str(root), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", start_new_session=True)
+                             stderr=subprocess.STDOUT, encoding="utf-8", errors="replace")
         LIVE.add(p)
         if STOPPING:  # stop() ran between this row's start and its registration
-            signal_row(p, signal.SIGTERM)
+            signal_rows([p], signal.SIGTERM)
         out = p.communicate()[0]
     except BaseException:  # a stop: drain and wait, so the row's own TERM trap (a container's removal) finishes first
         if p is not None:
             if p not in LIVE:  # stop() ran before the registration, so it did not reach this row
-                signal_row(p, signal.SIGTERM)
+                signal_rows([p], signal.SIGTERM)
             p.communicate()
         raise
     finally:
@@ -140,11 +139,26 @@ def execute(root, label, cmd):
     return subprocess.CompletedProcess(cmd, p.returncode, stdout=out)
 
 
-def signal_row(p, sig):
+def signal_rows(rows, sig):
+    """Send sig to each row's shell and every process below it, from one `ps` snapshot: the shell runs its own trap (a
+    container's removal) and its children stop too. Not the process group: the caller of gates.py may share it."""
     try:
-        os.killpg(p.pid, sig)
-    except OSError:  # the row is gone already
-        pass
+        ps = subprocess.run(["ps", "-A", "-o", "pid=,ppid="], capture_output=True, text=True).stdout
+    except OSError:  # no ps (a slim container): the shells still get it, and a group kill still reaches the rest
+        ps = ""
+    kids = {}
+    for line in ps.splitlines():
+        pair = line.split()
+        if len(pair) == 2 and all(x.isdigit() for x in pair):
+            kids.setdefault(int(pair[1]), []).append(int(pair[0]))
+    tree = [p.pid for p in rows]
+    for pid in tree:  # grows while it walks: breadth first down the snapshot
+        tree += kids.get(pid, [])
+    for pid in tree:
+        try:
+            os.kill(pid, sig)
+        except OSError:  # gone already
+            pass
 
 
 def lane(root, label, cmd):
@@ -180,12 +194,11 @@ def git(top, *args):
 
 
 def stop(signum, frame):
-    """TERM or Ctrl-C: send TERM to every running row's process group (TERM, as a shell's background jobs ignore INT),
+    """TERM, Ctrl-C or HUP: send TERM to every running row's process tree (TERM, as a shell's background jobs ignore INT),
     then exit, so the copy's `finally` runs once the rows end. A second one kills the rows, for a row that ignores TERM."""
     sig = signal.SIGKILL if STOPPING else signal.SIGTERM
     STOPPING.append(signum)
-    for p in list(LIVE):
-        signal_row(p, sig)
+    signal_rows(list(LIVE), sig)
     raise SystemExit(128 + signum)
 
 
@@ -208,7 +221,7 @@ def main(argv):
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
     rules = rules or specs / "steering" / "spec-rules.md"
-    for s in (signal.SIGTERM, signal.SIGINT):  # rows run in their own sessions: a stop reaches them only through stop()
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(s, stop)
     if head is None and base is None:
         return gate_table(specs, rules, specs.parent)
@@ -240,10 +253,10 @@ def main(argv):
             return refuse("git worktree add failed: " + add.stderr.strip())
         return gate_table(*(copy / p for p in where))
     finally:
-        for s in (signal.SIGTERM, signal.SIGINT):  # a second stop must not cut the cleanup short
+        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a second stop must not cut the cleanup short
             signal.signal(s, signal.SIG_IGN)
         if copy:
-            git(top, "worktree", "remove", "--force", str(copy))
+            git(top, "worktree", "remove", "--force", "--force", str(copy))  # twice: a stopped `add` leaves it locked
             shutil.rmtree(str(copy), ignore_errors=True)
         git(top, "worktree", "prune")
 
