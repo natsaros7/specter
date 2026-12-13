@@ -144,6 +144,7 @@ restart alone (a two-way door).
 - b: Build the default image from `orchestrator/container` when missing, refuse anything else — 2 to 4 min once per profile, about 10 lines; the step-in disappears; a custom image is never built behind anyone's back.
 - c: b, and start the factory Colima profile when no Docker answers — no step-in for a down profile either; a VM starts behind the maintainer's back, and reverses v250 Q3 a.
 - recommended: b
+- decided: b 2026-12-13 maintainer (#598)
 
 ### Q2 Where is a card on guarded paths caught?
 #584: dogfood#33 cost a spec cycle and a maintainer merge before its guarded path showed.
@@ -151,6 +152,7 @@ restart alone (a two-way door).
 - b: In the spec station, from each task's Touches, before the spec PR — exact; still spends the spec dispatch (about 0.6 USD) on a card that names its paths plainly.
 - c: Both — the pick refuses the plain cases at 0 USD, the spec station catches the rest before any push or merge; about 30 lines over two places.
 - recommended: c
+- decided: c 2026-12-13 maintainer (#598)
 
 ### Q3 Who gates the story PR's head?
 The `### Gates` block at the integration tip is the session's today, at the final review. If a: task 4 drops and the
@@ -159,6 +161,7 @@ story is 5 tasks.
 - b: The seat at `close`, in the gate container on a fresh export of the tip, as task runs are gated, after v250's merge-tree check; the block posted on the story PR — about 40 lines reusing `gatebox`, a trust-layer task; the story PR arrives gated at its head; 9 min inside `close`.
 - c: The seat calls `gates.py --head` on the host — the least code; runs the tip's own Gates table and scripts, which agents wrote, on the host, which the gate container exists to prevent.
 - recommended: b
+- decided: b 2026-12-13 maintainer (#598)
 
 ## Choices made here
 

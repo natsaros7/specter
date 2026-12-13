@@ -1,6 +1,6 @@
 # v260 Operations manager: a story starts on a working floor and ends with the floor clean — Requirements
 
-Status: Proposed 2026-12-13 (Q1 to Q3 in design.md wait for the maintainer; the tasks build the recommended options)
+Status: Approved 2026-12-13 (Q1 b, Q2 c and Q3 b by the maintainer; see design.md Decisions)
 Tracker: #597 (fill the org chart's seats), seat 1 of 6; folds in #583 (box image preflight), #584 (guarded card found
 late), #554 (stale work) and #555 (status digest); part of #343, milestone 0.15.0. Related: #327 (Colima lifecycle),
 #438 (the factory Colima profile). Branch `spec/v260-operations-manager`; story branch

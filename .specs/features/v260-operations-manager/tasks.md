@@ -14,9 +14,8 @@ the operations manager's story start and story end in `orchestrator/operations.p
   maintainer's machine: built on deep, reviewed deep. Task 1: standard build, deep review. Task 2: standard. Shell is
   the controller's: each builder writes the exact lines into its PR, the controller pastes them. Waves: 1 and 2 in
   parallel (disjoint files); then 3; then 4; then 5 and 6.
-- **Decisions.** Q1 to Q3 in design.md wait for the maintainer; the tasks build the recommended options (Q1 b, Q2 c,
-  Q3 b). Q3 a drops task 4.
-- **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --head <sha> --base
+- **Decisions.** Settled 2026-12-13 by the maintainer: Q1 b, Q2 c, Q3 b. The tasks build these.
+- **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/operations-manager/integration`, rc captured, output under `$TMPDIR`; the PR handed over with v250's
   handover script.
 
