@@ -42,7 +42,7 @@ f = os.environ["GH_BODY"]
 if "PATCH" in a:
     open(f, "w").write(json.loads(data)["body"])
 sha = os.environ.get("GH_SHA") or __import__("subprocess").check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-print(json.dumps({"body": open(f).read(), "head": {"sha": sha, "ref": os.environ.get("GH_REF", "task")}, "number": 7}))
+print(json.dumps({"body": open(f).read(), "head": {"sha": sha, "ref": os.environ.get("GH_REF", "task"), "repo": None if os.environ.get("GH_REPO") == "null" else {"full_name": os.environ.get("GH_REPO", "o/r")}}, "number": 7}))
 """ % sys.executable
 
 
@@ -59,6 +59,9 @@ class Fix:
         self.origin, self.work = self.d / "origin.git", self.d / "work"
         sh("git", "init", "-q", "--bare", "-b", "main", str(self.origin))
         sh("git", "clone", "-q", str(self.origin), str(self.work))
+        # the remote reads as a GitHub URL, as it does in a real clone; insteadOf sends the traffic to the bare repo
+        sh("git", "config", "remote.origin.url", "git@github.com:o/r.git", cwd=self.work)
+        sh("git", "config", "url.%s.insteadOf" % self.origin, "git@github.com:o/r.git", cwd=self.work)
         for k, v in (("user.name", "t"), ("user.email", "t@example.com"), ("commit.gpgsign", "false")):
             sh("git", "config", k, v, cwd=self.work)
         feat = self.work / ".specs/features/f"
@@ -229,6 +232,23 @@ def wrong_pr():
         return "a PR head that is not local HEAD: rc %s: %s" % (rc, out)
 
 
+def wrong_repo():
+    for name, extra, setup in (("fork", {"GH_REPO": "someone/r"}, None), ("deleted", {"GH_REPO": "null"}, None),
+                               ("dot", {}, ("git", "config", "branch.task.remote", "."))):
+        f = Fix("repo-" + name)
+        if setup:
+            sh(*setup, cwd=f.work)
+        rc, out = f.run(extra=extra)
+        local = sh("git", "rev-list", "--count", "HEAD", cwd=f.work)[1].strip()
+        if rc != 2 or f.remote("rev-list", "--count", "task") != "1" or local != "1" or f.patches() or "evidence" in f.remote("branch"):
+            return "%s: rc %s, something was written: %s" % (name, rc, out)
+    f = Fix("detached")
+    sh("git", "checkout", "-q", "--detach", cwd=f.work)
+    rc, out = f.run()
+    if rc != 2 or "check out" not in out or "push -u origin HEAD" in out:
+        return "detached HEAD hint: rc %s: %s" % (rc, out)
+
+
 def symlink_shot():
     f = Fix("link")
     secret = f.d / "secret.txt"
@@ -281,6 +301,7 @@ case("an absent task line or no upstream exits 2", bad_task_line)
 case("a rejected evidence push retries once, then exits 2", rejected_push)
 case("a push never carries another branch, whatever push.default says", other_branch_pushed)
 case("a branch that is not the PR's, or a PR head that is not HEAD, exits 2", wrong_pr)
+case("a fork, a deleted fork or an upstream of . exits 2 with nothing written; a detached HEAD says to check out", wrong_repo)
 case("a symlinked shot exits 2 before anything is pushed", symlink_shot)
 case("the evidence push skips the pre-push hook", hook_refuses)
 case("a missing --shots dir exits 2 with nothing written; an indented task line is ticked", bad_args_write_nothing)

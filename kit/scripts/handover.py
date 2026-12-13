@@ -19,6 +19,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
@@ -51,11 +52,20 @@ def git(*args, env=None, ok=(0,), stdin=None, timeout=120):
 def upstream():
     """(remote, merge ref) of the current branch; exit 2 with the command that sets one when it has none."""
     _, branch = git("rev-parse", "--abbrev-ref", "HEAD")
+    if branch == "HEAD":
+        raise Stop(2, "HEAD is detached; check out the task branch")
     rc, remote = git("config", "branch.%s.remote" % branch, ok=(0, 1))
     rc2, merge = git("config", "branch.%s.merge" % branch, ok=(0, 1))
     if rc or rc2:
         raise Stop(2, "no upstream; set one: git push -u origin %s" % branch)
     return remote, merge
+
+
+def remote_repo(remote):
+    """owner/name of a remote's URL (https or ssh, with or without .git); None for a path, `.` or no URL."""
+    rc, url = git("config", "remote.%s.url" % remote, ok=(0, 1))
+    m = None if rc or url.startswith(("/", ".")) else re.search(r"(?:^|[/:])([^/:]+/[^/:]+?)(?:\.git)?/?$", url)
+    return m.group(1) if m else None
 
 
 def tick(specs, feature, n, remote, merge):
@@ -99,10 +109,10 @@ def shot_files(shots):
 
 
 def pr_info(repo, pr):
-    """(body, head ref, head sha) of the PR."""
+    """(body, head ref, head sha, head repo full name or None for a deleted fork) of the PR."""
     _, out = provenance.run(["gh", "api", "repos/%s/pulls/%d" % (repo, pr)])
     v = json.loads(out)
-    return v.get("body") or "", v["head"]["ref"], v["head"]["sha"]
+    return v.get("body") or "", v["head"]["ref"], v["head"]["sha"], (v["head"].get("repo") or {}).get("full_name")
 
 
 def evidence(pr, files, repo):
@@ -157,15 +167,18 @@ def handover(a):
     files = shot_files(a.shots)  # every argument is judged before anything is written
     remote, merge = upstream()
     try:
-        _, ref, _ = pr_info(a.repo, a.pr)
+        _, ref, _, full = pr_info(a.repo, a.pr)
     except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
         raise Stop(2, "reading the PR failed: %s" % e)
+    mine = remote_repo(remote)
+    if not full or not mine or mine.lower() != full.lower():
+        raise Stop(2, "remote %s is %s, but PR #%d's head is in %s" % (remote, mine or "not a GitHub URL", a.pr, full or "a deleted fork"))
     if merge != "refs/heads/" + ref:
         raise Stop(2, "this branch pushes to %s, but PR #%d is on refs/heads/%s" % (merge, a.pr, ref))
     tick(a.specs, feature, int(n), remote, merge)
     links = evidence(a.pr, files, a.repo)
     try:
-        body, _, _ = pr_info(a.repo, a.pr)
+        body = pr_info(a.repo, a.pr)[0]
         new = add_links(body, links)
         if new is not None:
             body = pr_body.write(a.repo, a.pr, new)  # the stored body is judged below, not the one sent
@@ -179,10 +192,14 @@ def handover(a):
     if found:
         raise Stop(1, "\n".join("handover: " + f for f in found))
     head = git("rev-parse", "HEAD")[1]
-    try:
-        sha = pr_info(a.repo, a.pr)[2]
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
-        raise Stop(2, "reading the PR failed: %s" % e)
+    for tries in (2, 1, 0):  # a gh reply right after the push can still show the old head
+        try:
+            sha = pr_info(a.repo, a.pr)[2]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+            raise Stop(2, "reading the PR failed: %s" % e)
+        if sha == head or not tries:
+            break
+        time.sleep(1)
     if sha != head:
         raise Stop(2, "PR #%d is at %s, not at local HEAD %s; push or fetch, then rerun" % (a.pr, sha[:12], head[:12]))
     return "handover: ready at " + head
