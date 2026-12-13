@@ -40,8 +40,9 @@ The Review scope, `### Review` to the closing marker or the end of the body: one
 line and no other verdict line (gates.py's `verdict: ready (N passed)` or `not ready (F failed, R not run)` is none); no heading (ATX or
 setext), list item or bold lead starting with BLOCKER or BLOCKERS, behind any markup, a [tag] or a checkbox, unless it
 says only none or 0 (a heading: its section, up to the next heading of the same or a higher level, is that one line), or
-unless it is a list item or bold lead whose words after an optional id and (...) start with fixed, closed or resolved
-(a closed blocker, trusted as VERDICT: CLEAN is; a heading is never closed); no
+unless it is a list item or bold lead whose words after an optional id (holding a digit or #) and (...) start with
+fixed, closed or resolved, and that names no other BLOCKER after that word (a closed blocker, trusted as VERDICT: CLEAN
+is; a heading is never closed); no
 table row whose first cell is blocker or blockers; no list item or table row naming a must-fix item; one `- gates at
 <sha>: rc 0 (run by <who>)` line, nothing after it and no other gates line in any bullet form, whose sha and the Gates
 block's `- commit:` are a prefix of each other. Given the head (--pr, or check(body, head)), the Gates commit and the
@@ -86,8 +87,10 @@ GATES_VERDICT = re.compile(r"\W*verdict: (?:ready \(\w+ passed\)|not ready \(\w+
 GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
 REVIEW_HEADING = re.compile(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", re.I)  # with markup or (round N)
 SETEXT = re.compile(r" {0,3}(=+|-+)\s*")
-# a closed blocker's words after BLOCKER(S): an optional id, an optional (...), then fixed, closed or resolved (design Q1 c)
-CLOSED = re.compile(r"[\s*_]*[\w#./-]*[\s*_]*(?:\([^()]*\))?[\s*_]*[:,.\-\u2013\u2014]?[\s*_]*(?:fixed|closed|resolved)(?![\w-])", re.I)
+# a closed blocker's words after BLOCKER(S): an optional id holding a digit or #, an optional (...), then fixed, closed or
+# resolved as a whole word (design Q1 c); "not fixed", "unresolved" or "partially-fixed" stay open
+CLOSED = re.compile(r"[\s*_]*(?:[\w#./-]*[\d#][\w#./-]*)?[\s*_]*(?:\([^()]*\))?[\s*_]*[:,.\-\u2013\u2014]?[\s*_]*"
+                    r"(?<![\w-])(?:fixed|closed|resolved)(?![\w-])", re.I)
 
 
 def lines(text):
@@ -212,7 +215,7 @@ def level(rows, i):
 
 def blocker(scope, i):
     """True when scope[i] is a heading, list item or bold lead starting with BLOCKER(S), behind any markup, a [tag] or a
-    checkbox, that says more than none or 0 and, unless a heading, is not closed (CLOSED). Only a heading at the line start
+    checkbox, that says more than none or 0 and, unless a heading, is not closed (CLOSED, no BLOCKER after it). Only a heading at the line start
     owns a section; a quoted or listed one is read by its line alone."""
     l, lv = scope[i][1], level(scope, i)
     h = HEADING.match(l)
@@ -222,7 +225,8 @@ def blocker(scope, i):
         return False
     said = [m.group(1)] if re.search(r"\w", m.group(1)) else []
     if not lv:
-        return not (said and NONE.fullmatch(said[0]) or CLOSED.match(m.group(1)))
+        c = CLOSED.match(m.group(1))  # closed, and naming no second blocker after the closing word
+        return not (said and NONE.fullmatch(said[0]) or c and not re.search(r"BLOCKERS?\b", m.group(1)[c.end():], re.I))
     for j in range(i + (1 if h else 2), len(scope)):
         if 0 < level(scope, j) <= lv:
             break

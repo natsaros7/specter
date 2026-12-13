@@ -1381,6 +1381,11 @@ expect("Q1: - Blocker fixed-later: ... fails (fixed must be a whole word)", body
 expect("Q1: - Blocker 1 closed-form parser crashes fails", body(review=NOTES + "- Blocker 1 closed-form parser crashes\n"), ["names a blocker"])
 expect("Q1: ### Blocker 1: fixed is a heading and still fails", body(review=B + "### Blocker 1: fixed\n"), ["names a blocker"])
 expect("Q1: a bold lead **Blocker 3:** closed in 1a2b3c4 passes", body(review=NOTES + "**Blocker 3:** closed in 1a2b3c4\n"))
+# review at 2b74d5f, blocker 1: the id slot must be a real id (a digit or #, or none), and a closed item names no other blocker
+for line in ("- Blocker not fixed", "- Blocker unresolved", "- Blocker unfixed: a.py:3 crashes", "- **Blocker** not fixed",
+             "- **Blocker** never resolved", "- **Blocker** unresolved: the null case", "- Blocker partially-fixed: still crashes",
+             "- Blocker 1: fixed; Blocker 2: crashes"):
+    expect("Q1: %s fails" % line, body(review=NOTES + line + "\n"), ["names a blocker"])
 # the trust Q1 c takes: the reviewer's leading word is read as VERDICT: CLEAN is, so what follows it is not parsed
 expect("Q1: - Blocker 1: fixed? no, still crashes passes (the leading word is trusted)",
        body(review=NOTES + "- Blocker 1: fixed? no, still crashes\n"))
