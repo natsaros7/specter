@@ -38,7 +38,7 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   factory profile exits 2 with `/src is empty` (keep the transcript); then the change
   Verify: the three transcripts of REQ-V250-03, each with its rc; `python3 kit/scripts/gates.py --head <sha> --base
   origin/story/first-try/integration` exits 0 with the factory profile up; then the full gates through that command
-- [ ] 3 **The bar's body check, first-try edition.** `pr_body.py skeleton`; the closed-blocker form (Q1); the reviewed sha left to provenance (Q2) · after: 1 — [REQ-V250-04] [REQ-V250-06] [REQ-V250-07]
+- [x] 3 **The bar's body check, first-try edition.** `pr_body.py skeleton`; the closed-blocker form (Q1); the reviewed sha left to provenance (Q2) · after: 1 — [REQ-V250-04] [REQ-V250-06] [REQ-V250-07]
   Touches: `kit/scripts/pr_body.py` (docstring, `skeleton`, `blocker()`, `review_rules`, `fill_body`),
   `tests/merge_bar_test.py`, `docs/reference.md` (the skeleton line; check's head binding).
   Goal: a body built from the skeleton and a re-verify review that lists its closed findings pass the bar; a merge of
