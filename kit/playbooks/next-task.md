@@ -17,7 +17,9 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
 3. Implement only that task. Follow the design. Where the design is silent, don't decide: record an open question
    in `requirements.md` and ask.
 4. Run the gate from `.specs/steering/spec-rules.md` (Definition of Done): the narrowest command that covers the change
-   now, and the full gate before a push.
+   now, and the full gate before a push. An agent gates a head one way:
+   `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>` (on specter itself
+   `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`).
    - On failure, fix it and run once more with the full error output in front of you.
    - A second failure goes to the deep fix round (planner-fix) with the spec, the diff and both error outputs (see
      `.specs/kit/docs/review-loop.md`). If that fails too, the task goes to the Build manager, who decides or convenes the Board.
@@ -25,8 +27,10 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
 6. Tick `- [x]` only when code and tests are in and the gate is green. Update `▶ Resume here`.
 7. If the task changed an interface, config, schema or dependency, do the matching part of `sync.md` now, in the
    same commit.
-8. Open the task PR from `<prefix>/<story>/task-<n>` into `<prefix>/<story>/integration`, its body written summary
-   first as the template in `final-pr.md` section 1 shows: "In one line", "For you", a before and after table, "See it
+8. Open the task PR from `<prefix>/<story>/task-<n>` into `<prefix>/<story>/integration`, its body started from
+   `python3 .specs/kit/scripts/pr_body.py skeleton` and written summary first as the template in `final-pr.md`
+   section 1 shows. Before the handover comment run `python3 .specs/kit/scripts/handover.py --pr <n> --repo
+   <owner/name> --task <feature>/<n>`: tick, push, evidence, hygiene and the body check in one go. The body holds: "In one line", "For you", a before and after table, "See it
    in action" (an image or a link, or an Evidence section) and "Not in this PR" ("None", never `n/a`), then the two fill
    marker lines from section 7, above any footer. After the review, write the Gates block and the reviewer's file
    (its `VERDICT:` line and `- gates at <sha>: rc <n> (run by <who>)`) in with `pr_body.py fill`. It merges at the bar

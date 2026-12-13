@@ -22,7 +22,8 @@ flowchart LR
 ## Steps
 
 1. **Builder** implements one task and runs the gate. It reports the exit code and any failing output verbatim. It
-   never reports success without a green gate. **Builders never commit.**
+   never reports success without a green gate. **Builders commit only when the brief has them push the task branch**,
+   and then hand over with `handover.py`.
 2. **Freeze the diff:** save it to a patch file (`git diff > /tmp/<feature>-task-N.patch`) so later edits don't blur
    what was reviewed.
 3. **Inspector** starts in a **fresh context** (a new session or sub-agent) with only the patch, the feature spec and
@@ -174,6 +175,11 @@ relies on and who ran it, and the table. A blocker needs all four of Location (`
 Trigger (the input or state that fails) and Consequence (what goes wrong). A blocker missing any of them is advisory.
 No style nits the linter already covers. Do not edit files.
 ```
+
+The reviewer cites the Organizer's gates line and never re-runs G3 or G6; the Organizer gated the head with
+`python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`. A reviewer may run one named test
+to check a claim. Probe inputs that name blockers go inside a code fence: a list item that names a blocker counts as an
+open blocker at the bar.
 
 Verdict table (the reviewer's file; `pr_body.py fill` puts it in the PR as the `### Review` block; `ready.py` and
 `pr_body.py check` read it):

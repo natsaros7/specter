@@ -33,7 +33,7 @@ the two that refuse honest bodies.
 ### The head run ([REQ-V250-01] [REQ-V250-02])
 
 ```
-python3 kit/scripts/gates.py --head <sha> --base origin/<base branch> > $TMPDIR/gates-<sha7>.out
+python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base branch> > $TMPDIR/gates-<sha7>.out
 ```
 
 1. Resolve both with `git rev-parse --verify --end-of-options <x>^{commit}`; either missing: exit 2, nothing run.
@@ -111,7 +111,7 @@ the controller re-gates at the new head (`gates.py --head`) and the review file'
 ### AGENTS.md (proposed text, the maintainer's edit)
 
 The story PR proposes replacing the "Normal way to run them" sentence with: "Agents gate a head with
-`python3 kit/scripts/gates.py --head <sha> --base origin/<base>`: it refuses a head that conflicts with its base, runs
+`python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`: it refuses a head that conflicts with its base, runs
 the table in a detached copy under `$TMPDIR` (each row in the container, on the factory Colima profile when it is up)
 and removes the copy. By hand: `sh tests/gates.sh --docker`; the bare command runs on the host." The G1 to G6 rows stay.
 
