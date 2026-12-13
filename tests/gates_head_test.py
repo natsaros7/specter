@@ -297,6 +297,22 @@ case("plain: a row that commits makes started at and commit differ, tree changed
 case("plain: started at sits on the line above commit", plain_green)
 case("ready.check_gates reads a block with started at as one without it", check_gates_same)
 
+
+def nohup_kept():
+    """A caller's ignored HUP (nohup) stays ignored: a hangup mid-run changes nothing and the run finishes green."""
+    src, tmpdir, out = repo([("G1 slow", "sleep 1; echo fine")])
+    p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs")], stdout=subprocess.PIPE,
+                         stderr=subprocess.PIPE, text=True, env=env(tmpdir), stdin=subprocess.DEVNULL,
+                         preexec_fn=lambda: signal.signal(signal.SIGHUP, signal.SIG_IGN))
+    time.sleep(0.4)
+    p.send_signal(signal.SIGHUP)
+    so, se = p.communicate(timeout=30)
+    if p.returncode or "- verdict: ready (1 passed)" not in so:
+        return "rc %s: %s %s" % (p.returncode, so, se[-300:])
+
+
+case("plain: under nohup (HUP ignored) a hangup mid-run leaves the run to finish green", nohup_kept)
+
 print("gates_head_test: %d failed" % len(failed) if failed else "gates_head_test: all passed", flush=True)
 TMP.cleanup()
 sys.exit(1 if failed else 0)

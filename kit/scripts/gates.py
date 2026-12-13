@@ -221,8 +221,9 @@ def main(argv):
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
     rules = rules or specs / "steering" / "spec-rules.md"
-    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
-        signal.signal(s, stop)
+    for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a signal the caller ignores (nohup) stays ignored
+        if signal.getsignal(s) is not signal.SIG_IGN:
+            signal.signal(s, stop)
     if head is None and base is None:
         return gate_table(specs, rules, specs.parent)
     if head is None or base is None:
