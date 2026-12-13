@@ -42,7 +42,8 @@ f = os.environ["GH_BODY"]
 if "PATCH" in a:
     open(f, "w").write(json.loads(data)["body"])
 sha = os.environ.get("GH_SHA") or __import__("subprocess").check_output(["git", "rev-parse", "HEAD"], text=True).strip()
-print(json.dumps({"body": open(f).read(), "head": {"sha": sha, "ref": os.environ.get("GH_REF", "task"), "repo": None if os.environ.get("GH_REPO") == "null" else {"full_name": os.environ.get("GH_REPO", "o/r")}}, "number": 7}))
+repo = None if os.environ.get("GH_REPO") == "null" else {"full_name": os.environ.get("GH_REPO", "o/r")}
+print(json.dumps({"body": open(f).read(), "head": {"sha": sha, "ref": os.environ.get("GH_REF", "task"), "repo": repo}, "number": 7}))
 """ % sys.executable
 
 
