@@ -26,23 +26,44 @@ fi
 export GUARDS="${GUARDS:-}"
 
 if [ "$docker" = 1 ]; then
-  # Host security scanners inspect every write on the bind mount, so copy to the VM's own /tmp first.
-  # Colima and similar runtimes share only $HOME: a clone elsewhere mounts empty, which the first command catches.
+  # Host security scanners inspect every write on the bind mount, so the files go to the VM's own /tmp first.
   # shortcut: the image tag is not pinned by digest, pin it when CI uses this.
   here=$(cd "$(dirname "$0")/.." && pwd)
   git -C "$here" rev-parse --git-dir >/dev/null 2>&1 || { echo "gates: --docker needs a git checkout" >&2; exit 2; }
+  # Docker before any gate: the caller's DOCKER_HOST wins, then the factory Colima profile (#438), then the current context.
+  f=$HOME/.colima/factory/docker.sock
+  if [ -z "${DOCKER_HOST:-}" ] && [ -S "$f" ] && docker -H "unix://$f" info >/dev/null 2>&1; then export DOCKER_HOST="unix://$f"; fi
+  docker info >/dev/null 2>&1 || { echo "gates: no Docker (colima start factory), or run the bare sh tests/gates.sh on the host" >&2; exit 2; }
   # The gate image has no node, so G3 in it prints "SKIP node missing" for the page's logic cases: run them here first when node exists.
   # shortcut: no node in the python:3.12 image, so the logic cases run on the host only; add node to the image when it is pinned.
   if { [ -z "$only" ] || [ "$only" = G3 ]; } && command -v node >/dev/null 2>&1; then
     o=$(SPEC_VIEW_REQUIRE_NODE=1 PYTHONDONTWRITEBYTECODE=1 python3 "$here/tests/spec_view_test.py" 2>&1) ||
       { echo "$o"; echo "gates: tests/spec_view_test.py failed on the host" >&2; exit 1; }
   fi
-  # Only tracked and unignored files go in (a stray __pycache__ must not reach G3). The list is made on the host because a
-  # worktree's .git file points outside the mount; -z keeps odd names whole, --ignore-failed-read skips a tracked file
-  # deleted in the work tree. .git stays out: no gate reads it in the container (BASE_VERSION is passed in).
-  git -C "$here" ls-files -z --cached --others --exclude-standard | docker run --rm -i --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}" -e BASE_VERSION="$BASE_VERSION" -e GATES_PAR=1 -e GUARDS="$GUARDS" -v "$here":/src:ro python:3.12 sh -c \
-    '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
-     mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh ${only:+--only "$only"}
+  # .git stays out: no gate reads it in the container (BASE_VERSION is passed in). The container is named so a stop removes it.
+  name=specter-gates-$$
+  set -- --rm -i --name "$name" --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}"
+  set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e GATES_PAR=1 -e GUARDS="$GUARDS"
+  if [ -z "$(git -C "$here" status --porcelain)" ]; then
+    # A clean tree streams HEAD over stdin: no mount, so a copy under $TMPDIR works on a runtime that shares only some folders.
+    feed() { git -C "$here" archive --format=tar HEAD; }
+    set -- "$@" python:3.12 sh -c 'mkdir /tmp/s && tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
+  else
+    # A dirty tree keeps the mount so a hand run sees its edits; Colima and similar runtimes share only some folders, so a
+    # tree elsewhere mounts empty, which the first command catches. Only tracked and unignored files go in (no stray
+    # __pycache__); the list is made on the host because a worktree's .git file points outside the mount; -z keeps odd
+    # names whole, --ignore-failed-read skips a tracked file deleted in the work tree.
+    feed() { git -C "$here" ls-files -z --cached --others --exclude-standard; }
+    set -- "$@" -v "$here":/src:ro python:3.12 sh -c \
+      '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
+       mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
+  fi
+  [ -z "$only" ] || set -- "$@" --only "$only"
+  # In the background so a trapped INT or TERM interrupts the wait at once and removes the container.
+  trap 'docker rm -f "$name" >/dev/null 2>&1; exit 130' INT
+  trap 'docker rm -f "$name" >/dev/null 2>&1; exit 143' TERM
+  feed | docker run "$@" &
+  wait $!
   exit $?
 fi
 
