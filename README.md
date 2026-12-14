@@ -105,7 +105,7 @@ task PR there at the bar (gates and a clean review at the head, an Evidence bloc
 one story PR into `main`. `orchestrator/` itself merges nothing. STOP halts it. One real R2 task took 299 s.
 
 Ten roles run it, and a problem climbs one rung at a time to the Maintainer: the org chart, the ladder and every station
-are in [`docs/how-it-works.md`](docs/how-it-works.md), the roster in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370).
+are in [`docs/how-it-works.md`](docs/how-it-works.md), the roster in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; you start it at each wait point and merge the story PR.
 
 ## Where it is going
 
@@ -114,8 +114,8 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 | Stage | Who coordinates | Status |
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
-| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.13.0; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime (0.13.0) | slice 1 and the operating model in 0.13.0; R1 and R2 passed; R3 at 14 of 20, run 3 delivered 7 of 7 tasks (2026-12-09) |
+| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.14.0; Human `none` stays off until it is verified live |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14.0; R1 and R2 passed; R3 at 14 of 20, run 3 delivered 7 of 7 tasks (2026-12-09) |
 
 The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3).
 

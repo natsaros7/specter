@@ -1,6 +1,6 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pages, the deck and the screenshots use the one specter look (palette C, light and dark) from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output, only coloured. Releases 0.6.0 to 0.13.0 are shipped (0.13.0 is the operating model in the kit, the v180 manager seats, the pass-list citation check and R3 run 3). Stage 4 is built but off: the `none` human setting stays off until it is verified live. R3 run 3 delivered 7 of 7 tasks on 2026-12-09, with the manager seats answering halts on platform runs in the container runtime. Next, in 0.14.0: #368 (task PRs into the story branch) and the Organizer (#331), then #330 and #333; 0.15.0 follows with #370 and #371.
+Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pages, the deck and the screenshots use the one specter look (palette C, light and dark) from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output, only coloured. Releases 0.6.0 to 0.14.0 are shipped (0.14.0 takes a picked card to a story PR: task PRs merge into the story's integration branch at the bar, `organize.py` carries the card from spec to a filled draft story PR, plus visual spec review, the one look and first-try handover). Stage 4 is built but off: the `none` human setting stays off until it is verified live. R3 stands at 14 of 20. Next, in 0.15.0: the org runs itself (#597), every seat of the org chart in code, the operations manager (v260) first, then parallel builders (#332).
 
 ## Diagrams
 
@@ -20,9 +20,9 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pa
 
 `trust-layer.svg`: how a change is judged, and how merged history reports which tier earned more autonomy. Drawn at 0.8.0; it does not yet show the 0.9.0 human values `required`, `spot` and `none`.
 
-![Specter on the Kiro stage ladder, 2026-12-09: stage 3 shipped, stage 4 built but off, stage 5 begun; releases 0.6.0 to 0.13.0, review scaling, orchestrator slice 1, R1, R2, R3 runs 1 to 3, the operating model and the manager seats landed; #368 and #331 next](roadmap.svg)
+![Specter on the Kiro stage ladder, 2026-12-14: stage 3 shipped, stage 4 built but off, stage 5 begun; releases 0.6.0 to 0.14.0, review scaling, orchestrator slice 1, R1, R2, R3 runs 1 to 3, the operating model, the manager seats and 0.14.0 (card to story PR) landed; 0.15.0, the org runs itself, now](roadmap.svg)
 
-`roadmap.svg`: what has landed against the Kiro five-stage ladder, as of 2026-12-09 (0.13.0). Drawn by `docs/design/docs_diagrams.py`; redrawn at each release or milestone.
+`roadmap.svg`: what has landed against the Kiro five-stage ladder, as of 2026-12-14 (0.14.0). Drawn by `docs/design/docs_diagrams.py`; redrawn at each release or milestone.
 
 ![The factory's company: ten roles and who reports to whom](../img/org-chart.svg)
 
@@ -60,7 +60,7 @@ Sandbox changes you should know about, since the screenshots depend on them:
 
 ## Deck
 
-[`deck/specter-overview.html`](deck/specter-overview.html) is the one deck, hand-built: 16 slides at 1920 by 1080 on desktop, one column of cards on a phone (nothing scrolls sideways at 390 px), light or dark by the reader's setting. [`deck/specter-overview.pdf`](deck/specter-overview.pdf) is exported from it (2026-12-11, 16 pages, cream light look). The colours come from `kit/scripts/tokens.json` through `python3 docs/design/docs_diagrams.py`; the rest of the HTML is edited by hand.
+[`deck/specter-overview.html`](deck/specter-overview.html) is the one deck, hand-built: 16 slides at 1920 by 1080 on desktop, one column of cards on a phone (nothing scrolls sideways at 390 px), light or dark by the reader's setting. [`deck/specter-overview.pdf`](deck/specter-overview.pdf) is exported from it (2026-12-11, 16 pages, cream light look; not re-exported for 0.14.0, so its cover and roadmap still say 0.13.0). The colours come from `kit/scripts/tokens.json` through `python3 docs/design/docs_diagrams.py`; the rest of the HTML is edited by hand.
 
 Open the deck: `open docs/overview/deck/specter-overview.html`. Export the PDF (needs Playwright for Python; the page's print rule sets one slide per page):
 
