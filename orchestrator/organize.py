@@ -25,6 +25,7 @@ from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
 from story_pr import FILLED, StoryPR
 from task_loop import BOARD, MAINTAINER, RELEASE, Held, TaskLoop, names, story_task
+from workspace import lock, repo_key
 
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
@@ -296,6 +297,7 @@ class Organizer(TaskLoop, StoryPR):
 
 
 def main(argv=None):
+    sr._term_to_exit()  # a polite kill unwinds: the task child is stopped (TaskLoop.child) and plat.close() removes the temp dir
     p = argparse.ArgumentParser(prog="organize.py", description=__doc__)
     p.add_argument("--config", type=Path, default=sr.STATE / "config.json")
     p.add_argument("--sandbox", type=Path, required=True, help="the checkout the story's tasks run in (the task loop, v210 task 3)")
@@ -306,6 +308,11 @@ def main(argv=None):
     cfg["story_usd"] = org.get("story_usd", 15) if isinstance(org, dict) else None
     if type(cfg["story_usd"]) not in (int, float) or not 1 <= cfg["story_usd"] <= 200:
         sr.die("organize.story_usd", "must be a number from 1 to 200 (USD per story)")
+    sandbox = args.sandbox.resolve()
+    why = lock(f"organize-{repo_key(sandbox)}", f"the organizer of {sandbox}")[1]  # not the sandbox lock: its task children take that
+    if why:
+        print(f"organize: {why}", file=sys.stderr)
+        return 2
     journal = sr.Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
     try:
         plat = Platform(cfg, None, journal)  # refuses a config without a platform section or runtime container
@@ -313,7 +320,7 @@ def main(argv=None):
         print(f"platform: {e}", file=sys.stderr)
         return 2
     try:
-        return Organizer(plat, journal, args.dry_run, cfg, args.sandbox.resolve()).run()
+        return Organizer(plat, journal, args.dry_run, cfg, sandbox).run()
     except Stop as e:
         journal.write("stopped", reason=str(e), round=0)
         print(f"stopped: {e}")

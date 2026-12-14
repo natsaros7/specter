@@ -29,7 +29,8 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
             if run.reported else "unknown"
 
     def brief(tail, **routed):
-        return escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost(), sandbox, src, tail, report=run.last_report, **routed)
+        return escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost(), sandbox, src, tail, report=run.last_report,
+                                     plan=plat and plat.issue, **routed)
     (run.work / "escalation.md").write_text(brief(tail))
     call, routed, released = None, {}, False
     if run.routable(h):  # after escalation.md and the escalated line: the original escalation is on disk before the seat runs
@@ -77,7 +78,7 @@ class Escalate:
     def post_body(self, h, cost, src, **routed):
         """The escalation as the platform gets it (no Paths), screened: the held post's body and the release comment's."""
         return self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost, self.sandbox, src,
-                                              self.outputs, report=self.last_report, **routed))
+                                              self.outputs, report=self.last_report, plan=self.plat.issue, **routed))
 
     def publish(self, run_id, body, category):
         """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""
