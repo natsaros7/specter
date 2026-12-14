@@ -19,6 +19,7 @@ import ready  # noqa: E402
 TMP = tempfile.TemporaryDirectory()
 GENV = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
         "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+AMBIENT = {"SELFTEST_ONLY", "ORCH_SELFTEST_ONLY", "GUARDS", "BASE_VERSION", "PROP_SEED", "GATES_PAR"}
 failed = []
 n = [0]
 
@@ -63,7 +64,8 @@ def table(src, rows):
 
 
 def env(tmpdir, **extra):
-    return dict(os.environ, PYTHONDONTWRITEBYTECODE="1", TMPDIR=str(tmpdir), **dict(GENV, **extra))
+    ambient = {k: v for k, v in os.environ.items() if k not in AMBIENT}  # a gate container exports these into G3
+    return dict(ambient, PYTHONDONTWRITEBYTECODE="1", TMPDIR=str(tmpdir), **dict(GENV, **extra))
 
 
 def gates(src, tmpdir, *args, **extra):
