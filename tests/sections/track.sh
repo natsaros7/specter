@@ -89,6 +89,7 @@ PATH=$_p; unset GH_DIR GH_LOG
 
 fi; if sect 33b "pr_body.py: the PR-body check, filler and merge bar (tests/merge_bar_test.py, one line per case)"; then
 python3 "$KIT/tests/merge_bar_test.py" || fail "33b: a merge bar case failed (FAIL lines above)"
+python3 "$KIT/tests/lib_test.py" || fail "33b: a _lib case failed (FAIL lines above)"
 fi; if sect 33c "handover.py: tick, evidence links, hygiene and the body check (tests/handover_test.py, one line per case)"; then
 python3 "$KIT/tests/handover_test.py" || fail "33c: a handover case failed (FAIL lines above)"
 fi
