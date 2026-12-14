@@ -13,7 +13,7 @@
     "budgets": {"orchestrator/*.py": 400, "kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
-      "kit/scripts/install.py": 675,
+      "kit/scripts/install.py": 732,
       "kit/scripts/spec_lint.py": 982,
       "kit/scripts/tiers.py": 795,
       "orchestrator/specter_run.py": 448,
@@ -71,7 +71,7 @@
       "tests/sections/tiers_guardrails.sh": 60,
       "tests/sections/tiers_label.sh": 19,
       "tests/sections/track.sh": 11,
-      "tests/sections/uninstall.sh": 20,
+      "tests/sections/uninstall.sh": 19,
       "tests/sections/upgrade.sh": 20,
       "tests/selftest.sh": 1
     },

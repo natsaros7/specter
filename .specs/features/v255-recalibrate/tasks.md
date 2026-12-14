@@ -45,7 +45,7 @@ new dependency.
   it). Then the fixes, each a few lines. Standard build; deep review
   Verify: `python3 tests/merge_bar_test.py` and `python3 tests/handover_test.py` exit 0; `sh tests/gates.sh --docker
   --only G3` exits 0 with the controller's lines in; then the full gates through `gates.py --head`
-- [ ] 2 **The installer.** One marker pair or none, upgrade by build-then-swap, uninstall through the MANIFEST check, the same output whoever installs — [REQ-V255-05] [REQ-V255-06] [REQ-V255-07] [REQ-V255-08]
+- [x] 2 **The installer.** One marker pair or none, upgrade by build-then-swap, uninstall through the MANIFEST check, the same output whoever installs — [REQ-V255-05] [REQ-V255-06] [REQ-V255-07] [REQ-V255-08]
   Touches: `kit/scripts/install.py` (`put_block`, `drop_block`, `install`, `install_skill`, `uninstall`),
   `tests/prop.py` (property 2: the `stray` skip removed; the two-blocks draw kept).
   Shell, the controller: `tests/sections/upgrade.sh` 15 (the read-only folder, then a second upgrade with it writable
