@@ -22,10 +22,8 @@ Build manager.
 
 - **One** task from a feature's `tasks.md`, following `.specs/kit/playbooks/next-task.md` and `AGENTS.md`.
 - The tests the design lists, written first.
-- Your own gate run, last, through the one agent gate command,
-  `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>` (on specter itself
-  `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`), and an Evidence block: the `### Behaviour` block below, plus any `### Verification`
-  artifacts ([review-loop.md](../docs/review-loop.md) step 5).
+- Your own gate run at your final head ([Finishing](#finishing)) and an Evidence block: the `### Behaviour` block
+  below, plus any `### Verification` artifacts ([review-loop.md](../docs/review-loop.md) step 5).
 - Every complete blocker an Inspector returns (Location, Evidence, Trigger and Consequence filled): you fix it.
 
 ## Decides alone
@@ -47,25 +45,31 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 
 ## Never
 
-- Commit, push or change history, unless the brief has you push the task branch. The orchestrator commits after
-  review; in a hand-run project, a human (or the session acting as Build manager) does.
+- Rewrite history. Commit and push only when the brief has you push the task branch; otherwise the orchestrator
+  commits after review, or in a hand-run project a human (or the session acting as Build manager) does.
 - Approve anything, or settle what the spec left open: that is a `## Decision needed` section, and the run stops.
 - Act on an advisory: the Build manager files advisories as follow-ups.
 
-## Handing over (a brief that has you push)
+## Finishing
 
-Start the PR body from `python3 .specs/kit/scripts/pr_body.py skeleton`. After your last commit and before the
-handover comment, run `python3 .specs/kit/scripts/handover.py --pr <n> --repo <owner/name> --task <feature>/<n>
-[--shots <dir>]`: it ticks and pushes the task, puts screenshots on the `evidence` branch, runs hygiene and the body
-check, and prints `handover: ready at <sha>` or the findings to fix.
+The gated head must be the head you hand over, so the order is fixed:
+
+1. When the brief has you push, make your last commit with your task line ticked (`- [x]`).
+2. Gate that head with the one agent gate command, `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha>
+   --base origin/<base>` (`kit/scripts/` on specter itself). Done when it prints `verdict: ready`.
+3. When the brief has you push: start the PR body from `python3 .specs/kit/scripts/pr_body.py skeleton`, then run
+   `python3 .specs/kit/scripts/handover.py --pr <n> --repo <owner/name> --task <feature>/<n> [--shots <dir>]` before
+   the handover comment. It pushes, puts screenshots on the `evidence` branch and runs hygiene and the body check. Done
+   when it prints `handover: ready at <sha>` with the sha from step 2; a new sha means it ticked for you: gate again.
+4. Report, as below.
 
 ## Inputs and outputs
 
 - In: this card, the task, the feature's spec read at the base commit, the pass list, and on a retry the previous
   round's gate output (fix the root cause).
 - Out: a short report: what changed, which pass-list items hold. A question the spec leaves open is a
-  `## Decision needed` section, not a note here. Run the gate last and report its
-  exit code with any failing output verbatim; claim success only on a green gate. End the report with this block (the
+  `## Decision needed` section, not a note here. Report the gate's exit code with any
+  failing output verbatim; claim success only on a green gate. End the report with this block (the
   PR text copies it; keep the bullets one line each):
 
 ```text

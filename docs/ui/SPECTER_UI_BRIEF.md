@@ -21,7 +21,8 @@ the operator's machine, outside any repo.
   never a GitHub PR (`orchestrator/task.py#TaskRun.push`).
 - The orchestrator records append-only JSONL plus files under `~/.specter-run/`. There is no database, server, API, auth or
   multi-user model.
-- Two local HTML pages exist: the **factory board** (renderer in the repo) and the **quest map** (outside the repo). Section 7.
+- Two local HTML pages existed at this snapshot: the **factory board** (renderer in the repo) and the **quest map** (outside the
+  repo). Section 7. The quest map has since been retired for a local status page, also outside the repo (2026-12-14).
 - Issue #210 describes a future team service: label and /command triggers, per-task sandboxes, a state store, `.specter/`
   overrides, team budgets, dashboards. **None of it exists.**
 
@@ -247,7 +248,7 @@ auto-merge test (`tests/live/github/README.md`).
 | Surface | Status | Stack |
 |---|---|---|
 | Factory board `~/.specter-run/board.html` | **exists**; renderer in the repo, tested by G6 (`o8`) | Python string templates, one self-contained page, no framework or build, inline CSS, two hashed inline scripts under a CSP (`default-src 'none'`), meta refresh, works without JS (`orchestrator/board_view.py#render`) |
-| Quest map `~/.specter-run/quest-map.html` | **exists**; outside the repo, untested | Python string template, inline CSS and one script, no CSP, meta refresh, embedded woff2 font (`~/.specter-run/questmap.py#TEMPLATE`) |
+| Quest map `~/.specter-run/quest-map.html` | **existed** at this snapshot, since retired; outside the repo, untested | Python string template, inline CSS and one script, no CSP, meta refresh, embedded woff2 font (`~/.specter-run/questmap.py#TEMPLATE`) |
 | Spec report `report.html` | **exists** per project | Python, self-contained (`kit/scripts/spec_report.py`) |
 | Overview explainer, deck | **exists** | static HTML + `factory.css` (`docs/overview/factory.html`); hand-built HTML deck (`docs/overview/deck/specter-overview.html`) and its PDF |
 | React / Next / component library | **does not exist** | |

@@ -5,7 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-### Added, first try (v250, #556, #557)
+## [0.14.0] - 2026-12-14
+
+Five stories take the factory from single tasks to whole stories. Task PRs now merge into a story's integration branch
+at the bar and the maintainer merges one story PR (v200), and the organizer carries a card the maintainer picked from
+spec to a filled draft story PR, one step per call (v210). Each feature gets a local review page (v230), every page and
+picture wears one look (v240), and `gates.py --head` with `handover.py` aim a task PR at the bar's first try (v250's
+own tasks 4 and 5 passed on the first call). R3 still stands at 14 of 20. The orchestrator is not installed into projects; an upgrade brings the new kit
+scripts, playbooks, cards and templates, see `kit/docs/upgrading.md`.
+
+### Added, first try (v250, #556, #557, #611)
 - `gates.py --specs .specs --head SHA --base REF` gates an exact head in a detached copy (merge-tree check first, cleanup
   on every exit) and prints a `- started at:` line; `gates.sh --docker` streams `git archive HEAD` into the container
   and uses the factory socket.
@@ -14,8 +23,42 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - `handover.py` ticks and pushes the task, puts evidence on the `evidence` branch, runs hygiene and the body check.
 - The builder and inspector cards, next-task, final-pr and review-loop call these commands; final-pr step 5 runs
   `provenance.py` on the story PR.
+- The builder card finishes in one order: tick in the last commit, gate that head, then `handover.py`, done when it
+  names the gated sha; the inspector card states its review-file rules as what to do (#616).
 
-### Changed, one specter look (v240, #539)
+### Added, visual spec review (v230, #513, #537)
+- `spec_view.py FEATURE` writes one local page per feature from its spec files, no AI: what changes (an optional
+  `what-changes.svg` or `.png`), each open decision as option cards to pick, dismiss and discuss (picks are remembered in
+  the browser and come back as one copied block), the task graph from `after:`, and the requirements. `--adr` prints an ADR
+  stub per decided entry; `--all --out-dir D` writes every feature.
+- design.md takes a `## Decisions` block (`### Q1 <question>`, `- a: <label> — <trade-off>`, `- recommended:`, `- decided:`,
+  `- reverses:`, `- discussion:`), and a requirement or task may open with a bold lead. `spec_lint` FAILs a malformed entry
+  and WARNs on a missing or over-long lead in a `Proposed` feature only; no existing spec gains a FAIL.
+- The new-feature playbook, the planner card and the feature templates ask for the block, the leads, the page and a
+  screenshot of it in the spec PR's Evidence.
+- The page wears the one specter look (cream paper by day, plum night by dark): the style module, tokens and the Hand font move
+  into `kit/scripts/` so installed projects get them; pen edges, task states as stars plus a word, pastel decision cards.
+
+### Added, the organizer in code (v210, #331, #586)
+- `orchestrator/organize.py` carries one card the maintainer labelled `specter:pick` (oldest first, one story at a time
+  unless one is held) to a filled draft story PR. Each call reads the story's stage from the platform and the repo, prints
+  `story #<n>: stage <s>; next: <step>`, takes that one step and exits. Its state is the bot's marker comment on the
+  picked issue and its journal; there is no daemon.
+- The spec station dispatches the planner, lints the spec and opens `orch/<feature>/spec` as a PR; the maintainer's merge
+  approves it (a `Spec:` line in the issue skips the station). `task_loop.py` runs one `specter_run.py task` at a time at
+  the integration tip, within `organize.story_usd` (default 15 USD), and holds an escalated task while the others go on.
+  `story_pr.py` opens the draft story PR once the integration branch is ahead of the default branch, fills sections 3, 4,
+  6 and 8 once every task but the story-PR task is merged, and posts one retro input comment on the card.
+- Exit 0 waiting on a person or nothing picked, 1 held, 2 bad input, 3 stopped, 4 a task PR waits for the bar.
+  `organize.py` merges nothing: `tests/live/dogfood/line.py` runs it and, on exit 4, runs `merge_bar.py` on the task PR.
+  Manual still: the pick, the spec PR merge, starting `line.py` at each wait point, clearing holds, and marking the story
+  PR ready and merging it.
+- Kit, installed on upgrade: the organize, goal and final-pr playbooks, the organizer and planner cards, the roles README
+  and the org chart say which steps the code runs and which stay manual.
+- Live proof: `docs/evals/2026-12-11-v210-organizer-live.md` (#585), one card on the dogfood mirror from pick to a filled
+  draft story PR for 1.84 USD, with 5 step-ins (the pick and the spec merge among them, delegated to the session).
+
+### Changed, one specter look (v240, #539, #579)
 - The spec report, the roadmap, trust-layer and workflow pictures, the logo, the operating-model and org-chart pages, the
   board's constellation renderer (`board_sky.py`) and the overview deck and screenshots wear palette C, light and dark.
   `docs/design/docs_diagrams.py` draws the static pictures and pages from `kit/scripts/tokens.json`; `check` names each stale one.
@@ -32,20 +75,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   deck is deleted. The terminal screenshots and the spec report picture are redrawn in the new look from the acme-shop example;
   `docs/overview/README.md` lists the commands.
 
-### Added, visual spec review (v230)
-- `spec_view.py FEATURE` writes one local page per feature from its spec files, no AI: what changes (an optional
-  `what-changes.svg` or `.png`), each open decision as option cards to pick, dismiss and discuss (picks are remembered in
-  the browser and come back as one copied block), the task graph from `after:`, and the requirements. `--adr` prints an ADR
-  stub per decided entry; `--all --out-dir D` writes every feature.
-- design.md takes a `## Decisions` block (`### Q1 <question>`, `- a: <label> — <trade-off>`, `- recommended:`, `- decided:`,
-  `- reverses:`, `- discussion:`), and a requirement or task may open with a bold lead. `spec_lint` FAILs a malformed entry
-  and WARNs on a missing or over-long lead in a `Proposed` feature only; no existing spec gains a FAIL.
-- The new-feature playbook, the planner card and the feature templates ask for the block, the leads, the page and a
-  screenshot of it in the spec PR's Evidence.
-- The page wears the one specter look (cream paper by day, plum night by dark): the style module, tokens and the Hand font move
-  into `kit/scripts/` so installed projects get them; pen edges, task states as stars plus a word, pastel decision cards.
-
-### Changed, integration-branch publishing (v200, #368)
+### Changed, integration-branch publishing (v200, #368, #545)
 - With `--plan`, every factory PR, ready or draft, targets the story's integration branch `orch/<feature>/integration`. The
   sandbox's HEAD must be that branch's tip when the remote has it, else `main`'s tip; the first task's run creates the branch
   at its base (one more no-force refspec, journaled `integration_created`). The driver merges each ready task PR there with
@@ -63,8 +93,22 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   mirror's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on the mirror, and ports each story
   as one PR into a specter `story/<slug>/integration` branch.
 
-### Fixed, dogfood line (#582)
+### Changed, docs and retro
+- The README is rewritten in funnel order, with its stale claims fixed (#552).
+- Retro 5 in `docs/retro/ledger.md` (#559) adds working rules 23 to 25: each ask to the maintainer carries a command and a
+  default, one story at a time to its story PR, and every check names the stop it removes.
+- Specs merged for v220 tracker structure (#499), v230 (#514), v240 (#553), v250 (#587) and v260 operations manager
+  (#598). v220 and v260 are not built in this release.
+
+### Fixed, dogfood line (#582, #615)
 - `tests/live/dogfood/line.py` passes its `--config` to the merge bar when the config has a `queue`, so the track audit reads that board, not the default one; no more exit 3 and a `specter:escalated` hold on a merged task PR.
+
+### Known limits
+- R3 is at 14 of 20 (#329 open); per #343 the rest comes from a story on a repo the maintainer knows, not more specter runs.
+- The organizer has no schedule: someone starts `line.py` at each wait point, and the pick, the spec merge, holds and the
+  story PR merge stay with the maintainer. Waves, retros, gate inspection and the scoreboard stay with the Organizer seat's session.
+- Not built: v220 tracker structure (tasks 4, 5 and 5b are open PRs #530, #531, #533) and the operations manager seat
+  (v260, milestone 0.15.0). The overview deck's PDF is the 0.13.0 export; the HTML deck is current.
 
 ## [0.13.0] - 2026-12-09
 
