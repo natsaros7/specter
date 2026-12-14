@@ -113,7 +113,7 @@ new dependency.
   `sh tests/gates.sh --docker --only G6` exits 0 with four shard lines and a time per section, wall time in the PR,
   plus the planted-red-shard transcript; one push of a gated head skips the hook (transcript); then the full gates
   through `gates.py --head`
-- [ ] 5 **Kit plumbing in one module.** `kit/scripts/_lib.py` with `Fail`, `REPO`, `run`, `git`, `gh_json`, `pr_facts`; five scripts drop their copies · after: 1 — [REQ-V255-20]
+- [x] 5 **Kit plumbing in one module.** `kit/scripts/_lib.py` with `Fail`, `REPO`, `run`, `git`, `gh_json`, `pr_facts`; five scripts drop their copies · after: 1 — [REQ-V255-20]
   Touches: new `kit/scripts/_lib.py`, `kit/scripts/provenance.py`, `kit/scripts/track.py`, `kit/scripts/handover.py`,
   `kit/scripts/merge_bar.py`, `kit/scripts/pr_body.py`, new `tests/lib_test.py`, and any `.specs/` `path#symbol`
   citation of a moved symbol.

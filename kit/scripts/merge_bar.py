@@ -55,7 +55,6 @@ lines go to their owner and do not stop the line. --audit alone: exit 0 clean, 1
 finding, 2 a bad argument or a git or gh failure.
 """
 import argparse
-import json
 import os
 import re
 import subprocess
@@ -71,8 +70,7 @@ KIT = Path(".specs/kit") if HERE.parent.parent.name == ".specs" else Path(HERE.p
 LANDED = []  # [ref, head sha] once this run has confirmed its merge: the audit tells this landing's leftovers from the rest
 sys.path.insert(0, str(HERE))
 import pr_body  # noqa: E402
-import provenance  # noqa: E402
-from provenance import Fail, git, run  # noqa: E402
+from _lib import REPO, Fail, gh_json, git, pr_facts, run  # noqa: E402
 
 # shortcut: per_page=100 and one page; a branch with more than 100 open PRs based on it keeps unlisted ones on GitHub's
 # own retarget, and a PR opened between the list call and the DELETE gets it too; upgrade if either is ever seen
@@ -92,27 +90,6 @@ def emit(text):
 
 def say(msg):
     emit("merge_bar: " + msg + "\n")
-
-
-def api_json(path):
-    try:
-        return json.loads(run(["gh", "api", path])[1])
-    except ValueError as e:
-        raise Fail("unexpected gh output for %s: %s" % (path, e))
-
-
-def facts(repo, pr):
-    """The PR's state, merged, draft, base, head ref, head sha, head repo (None when gone) and body, from one REST read."""
-    try:
-        v = api_json("repos/%s/pulls/%d" % (repo, pr))
-        h = v["head"]
-        f = {"state": v["state"], "merged": v["merged"] is True, "draft": v["draft"] is True, "base": v["base"]["ref"],
-             "ref": h["ref"], "sha": h["sha"], "repo": (h["repo"] or {}).get("full_name"), "body": v["body"] or ""}
-    except (KeyError, TypeError, AttributeError) as e:
-        raise Fail("unexpected gh output for #%d: no %s" % (pr, e))
-    if not (re.fullmatch(r"[0-9a-f]{40}", str(f["sha"])) and all(isinstance(f[k], str) and f[k] for k in ("state", "base", "ref"))):
-        raise Fail("unexpected gh output for #%d: no head sha, state, base or head ref" % pr)
-    return f
 
 
 def provenance_head(repo, pr, specs):
@@ -164,7 +141,7 @@ def audit(repo, config, skip_track, landing=None):
     for i, w in enumerate(wts):
         if w["branch"] and i:  # the first row is the main worktree: the clone the bar runs in is no leftover
             who = quote(repo.split("/")[0] + ":" + w["branch"][len("refs/heads/"):], safe="")
-            for p in api_json("repos/%s/pulls?state=closed&head=%s&per_page=100" % (repo, who)):
+            for p in gh_json("repos/%s/pulls?state=closed&head=%s&per_page=100" % (repo, who)):
                 if p["merged_at"] and p["head"]["sha"] == w["head"]:
                     ours = landing and (w["branch"] == "refs/heads/" + landing[0] or w["head"] == landing[1])
                     (mine if ours else rest).append("the worktree %s is at #%d's merged head: remove it" % (w["path"], int(p["number"])))
@@ -220,7 +197,7 @@ def audited(repo, config, skip_track, landing=None):
 
 def merge(repo, pr, specs):
     specs = specs or Path(git("rev-parse", "--show-toplevel")[1]) / ".specs"  # never the kit's own folder (#421)
-    f = facts(repo, pr)
+    f = pr_facts(repo, pr)
     if f["state"] != "open":
         say("refused #%d: %s" % (pr, "already merged" if f["merged"] else "it is %s, nothing merged" % f["state"]))
         return 1
@@ -228,7 +205,7 @@ def merge(repo, pr, specs):
         say("refused #%d: a draft is its author's 'not done'; mark it ready first" % pr)
         return 1
     try:
-        default = api_json("repos/%s" % repo)["default_branch"]
+        default = gh_json("repos/%s" % repo)["default_branch"]
     except (KeyError, TypeError) as e:
         raise Fail("unexpected gh output for %s: no %s" % (repo, e))
     head, base = f["sha"], f["base"]
@@ -249,7 +226,7 @@ def merge(repo, pr, specs):
         emit("".join("pr_body: %s\n" % x for x in found))
         say("refused #%d: the PR body has %d finding(s), nothing merged" % (pr, len(found)))
         return 1
-    g = facts(repo, pr)
+    g = pr_facts(repo, pr)
     moved = [k for k in PINNED if g[k] != f[k]]
     if moved:
         say("refused #%d: its %s changed since the check; nothing merged" % (pr, ", ".join(moved)))
@@ -276,7 +253,7 @@ def land(repo, pr, f, base_sha, default):
             say("hint: the repo must allow merge commits (merge_method=merge)")
         code = 3
     try:
-        g = facts(repo, pr)
+        g = pr_facts(repo, pr)
     except Fail as e:
         say("#%d may be merged: the re-read failed (%s); read it before anything else, no cleanup" % (pr, e))
         return 3
@@ -301,7 +278,7 @@ def listed(repo, by, value, mine):
     """The numbers of the open PRs GitHub lists for by=value that mine(PR) confirms; any other is printed and skipped,
     so a filter GitHub ignored never retargets or keeps for a PR off the branch."""
     out = []
-    for p in api_json(LIST % (repo, by, value)):
+    for p in gh_json(LIST % (repo, by, value)):
         if mine(p):
             out.append(int(p["number"]))
         else:
@@ -329,7 +306,7 @@ def cleanup(repo, f, base_sha, default):
         say("kept %s: %s still use(s) it as the head" % (ref, ", ".join("#%d" % m for m in users)))
         return True
     try:
-        b = api_json("repos/%s/branches/%s" % (repo, enc))
+        b = gh_json("repos/%s/branches/%s" % (repo, enc))
         protected, tip = b["protected"] is True, b["commit"]["sha"]
     except Fail as e:
         if "HTTP 404" not in str(e):
@@ -385,7 +362,7 @@ def main(argv=None):
     p.add_argument("--skip-track", action="store_true")
     a = p.parse_args(argv)
     LANDED[:] = []
-    if (a.pr is None) != a.audit or (a.pr is not None and a.pr <= 0) or not provenance.REPO.fullmatch(a.repo):
+    if (a.pr is None) != a.audit or (a.pr is not None and a.pr <= 0) or not REPO.fullmatch(a.repo):
         p.error("give PR (a positive number) or --audit, and --repo OWNER/NAME")
     if a.audit:
         return audited(a.repo, a.config, a.skip_track)
