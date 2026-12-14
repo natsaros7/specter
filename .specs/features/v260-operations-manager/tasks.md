@@ -32,7 +32,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   line carries its `# guard: ORCH_SELFTEST_ONLY=o30` or `o31` tag. Standard build; deep review
   Verify: `python3 -B orchestrator/tests/operations_test.py` exits 0 with one line per case; `sh tests/gates.sh --docker
   --only G6` exits 0 with the controller's lines in; then the full gates through `gates.py --head`
-- [ ] 2 **Stale work and the status digest in the kit.** `track.py --stale DURATION` and `--status [--since ISO]`, REST only — [REQ-V260-05] [REQ-V260-06]
+- [x] 2 **Stale work and the status digest in the kit.** `track.py --stale DURATION` and `--status [--since ISO]`, REST only — [REQ-V260-05] [REQ-V260-06]
   Touches: `kit/scripts/track.py` (docstring, `main`, two read functions), `tests/track_test.py`, `docs/reference.md`
   (two lines). No shell: G3 section 32 already runs `tests/track_test.py`.
   Goal: one command each answers "what has gone quiet" and "where are we", in any repo, under an App token too
