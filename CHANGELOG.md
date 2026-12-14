@@ -23,6 +23,8 @@ scripts, playbooks, cards and templates, see `kit/docs/upgrading.md`.
 - `handover.py` ticks and pushes the task, puts evidence on the `evidence` branch, runs hygiene and the body check.
 - The builder and inspector cards, next-task, final-pr and review-loop call these commands; final-pr step 5 runs
   `provenance.py` on the story PR.
+- The builder card finishes in one order: tick in the last commit, gate that head, then `handover.py`, done when it
+  names the gated sha; the inspector card states its review-file rules as what to do (#616).
 
 ### Added, visual spec review (v230, #513, #537)
 - `spec_view.py FEATURE` writes one local page per feature from its spec files, no AI: what changes (an optional

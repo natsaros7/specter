@@ -398,7 +398,7 @@ def factory_cast():
     for i, n in enumerate(["Builder", "Inspector", "Planner", "Board"]):
         b += role(i + 1, 72 + 272 * i, 256, n)
     b += lane(360, 140, "EMPTY AND PARTLY FILLED SEATS",
-                "Organizer: no code. Managers: code for routed halts only. A session acts in the rest by its card")
+                "Organizer: one card to a story PR in code, step-ins by hand. Managers: routed halts only. A session acts in the rest")
     for i, n in enumerate(["Organizer", "Build manager", "Inspection manager", "Operations manager"]):
         b += role(i + 5, 72 + 262 * i, 412, n)
     b += lane(516, 200, "SCRIPTS", "Gates & tools (script tier): deterministic, no AI")
