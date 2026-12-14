@@ -374,6 +374,22 @@ case("--head: a green run with a gates_partial_env variable set writes no marker
 case("--head: a green run with gates_partial_env listed and none set writes it", marked(OK, True, partial=["GUARDS"]))
 case("--head: a green run on another --file table writes no marker", marked(OK, False, file=True))
 case("plain: a green run writes no marker", marked(OK, False, args=()))
+case("--head: unlisted variables set (BASE_VERSION, FOO) beside a gates_partial_env of PROP_SEED still write the marker",
+     marked(OK, True, partial=["PROP_SEED"], BASE_VERSION="0.14.0", FOO="1"))
+
+
+def own_list():
+    """The head's own spec-kit.json lists nothing, the invoking checkout's lists GUARDS: a head cannot narrow its own list."""
+    src, tmpdir, out = repo(OK)
+    (src / ".specs/spec-kit.json").write_text('{"gates_partial_env": ["GUARDS"]}\n')  # uncommitted: the invoking specs only
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main", GUARDS="")
+    got = list(marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
+    if rc != 0 or got:
+        return "rc %s, markers %s: %s %s" % (rc, got, so, se[-300:])
+
+
+case("--head: gates_partial_env is the union of the invoking specs and the head's, so a head cannot narrow it", own_list)
+case("--head: a green run whose row changed the tree writes no marker", marked([("G1 edit", "echo more >> x")], False))
 case("a table row with an empty label exits 2 naming the table", label_exit(HEADED + "| | | `echo a` |\n"))
 case("a table with two rows of one label exits 2 naming the table", label_exit(HEADED + "| G1 | Lint | `echo a` |\n| G1 | Lint | `echo b` |\n"))
 case("plain: under nohup (HUP ignored) a hangup mid-run leaves the run to finish green", nohup_kept)

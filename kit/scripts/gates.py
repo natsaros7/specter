@@ -32,7 +32,8 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         yields no result counts as FAIL. List only gates that share no writable path (temp dirs, caches, ports). Default:
         every row runs in order.
 --head also writes an empty marker `<git common dir>/specter/green/<tree>-<merge base>-<Gates table blob>` after a full
-        default run: no --file, every row exit 0, none of the spec-kit.json `gates_partial_env` variables set. The pre-push
+        default run: no --file, every row exit 0, the copy unchanged, none of the `gates_partial_env` variables set
+        (spec-kit.json, the invoking checkout's list and the head's together). The pre-push
         hook skips a tree it names.
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
@@ -263,9 +264,10 @@ def main(argv):
         add = git(top, "worktree", "add", "--detach", str(copy), sha)
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())
+        before = tree(copy / where[2])
         rc = gate_table(*(copy / p for p in where))
-        if rc == 0 and full:
-            mark_green(top, sha, base_sha, where[1], copy / where[0])
+        if rc == 0 and full and tree(copy / where[2]) == before:  # a row that changed the tree did not test the tree it names
+            mark_green(top, sha, base_sha, where[1], (specs, copy / where[0]))
         return rc
     finally:
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a second stop must not cut the cleanup short
@@ -276,12 +278,13 @@ def main(argv):
         git(top, "worktree", "prune")
 
 
-def mark_green(top, sha, base_sha, rules, specs):
+def mark_green(top, sha, base_sha, rules, specs_dirs):
     """Write the empty marker .githooks/pre-push looks for: `<tree>-<merge base>-<Gates table blob>` of a head that passed a
     full default run, so a tree is gated once. Nothing is written when a variable gates_partial_env lists is set (that run
     gated less than the table says) or when any git lookup fails: the hook then runs the gates."""
     try:
-        if any(v in os.environ for v in listed(specs, "gates_partial_env", '["GUARDS"]')):
+        # the union of the invoking checkout's list and the head's, so a head cannot narrow its own
+        if any(v in os.environ for d in specs_dirs for v in listed(d, "gates_partial_env", '["GUARDS"]')):
             return
     except ValueError:
         return
