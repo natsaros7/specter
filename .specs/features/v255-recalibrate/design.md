@@ -69,8 +69,8 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   any other shape prints the "markers are broken" line and returns without writing. `put_block` returns False then,
   so the caller prints nothing more; `drop_block` returns False, so uninstall does not list the block as removed.
 - **Atomic upgrade.** In order: (1) best effort, remove a leftover `.specs/kit.bak-new/` and every
-  `.specs/kit.bak-old-*/`, a warning per one that stays; if there is no `kit` but a `kit.bak-old-*`, rename the newest
-  back first. (2) Backups (`keep`) as today. (3) Copy every part into `kit.bak-new/` (the same `copytree` with
+  `.specs/kit.bak-old-*/`, a warning per one that stays; if there is no `kit` but a `kit.bak-old-*`, rename the one with
+  the latest mtime back first, before the install mode is read (so the run is an upgrade, not a fresh install). (2) Backups (`keep`) as today. (3) Copy every part into `kit.bak-new/` (the same `copytree` with
   `ignore_patterns("install.py", "__pycache__")`), write VERSION and a kit-only MANIFEST into it; an error here removes
   it and exits 1. (4) `os.rename(kit, kit.bak-old-<pid>)`, `os.rename(kit.bak-new, kit)`: the pid makes the name new, so
   a leftover never blocks the rename. (5) Remove `kit.bak-old-<pid>`; a failure is one warning naming it and the run
@@ -82,7 +82,8 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   pass). Then `drop()` for each `kit_files(kit)`, then VERSION and MANIFEST, then `os.rmdir` bottom-up on the folders
   left (only empty ones go). With no MANIFEST, `drop()` moves every kit file (about 100) to `.specter-uninstalled/`
   where today they are deleted: on purpose, since edits cannot be told apart. `shutil.rmtree(kit, ignore_errors=True)` is deleted. An `OSError` on a delete is a
-  `Kept (could not remove)` line and exit 1.
+  `Kept (could not remove)` line and exit 1. The `(your backup)` list in `uninstall` skips `kit.bak-new` and
+  `kit.bak-old-*`: those are removed with step (1)'s helper, never shown as the user's.
 - **Who runs it.** `install_skill` takes the URL for a project install and `kit_home` for `--user`. The URL is README's
   clone URL without `.git`; the SKILL.md row that names `{{KIT_HOME}}/GO.md` reads `<url>/blob/main/GO.md` for a
   project install, so the link resolves. The agent skip
@@ -136,7 +137,7 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
 - **Seed.** `tests/gates.sh` sets `PROP_SEED` from `HEAD^{tree}` on the host (beside `BASE_VERSION`) and passes `-e
   PROP_SEED` into the container. The tree, not the commit: the marker below is keyed by the tree, so the verdict is a
   function of the key.
-- **Green marker.** Written only by a full default run: `--specs` and `--file` not given, `gate_table` returned 0
+- **Green marker.** Written only by a full default run: `--file` not given (`--specs` may be: specter always passes `--specs .specs`, and the table blob in the name ties the marker to the table that ran), `gate_table` returned 0
   (every row ran and passed), and none of the `gates_partial_env` variables set in gates.py's environment. That key is
   new in `spec-kit.json`, read like `gates_parallel` (a list of names, default `[]`, `ValueError` on another shape) and
   documented in `kit/docs/upgrading.md` at the release, as `gates_parallel` was; specter's own config lists the five
@@ -153,8 +154,8 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   runs one row per gate and is the run of record.
 - **Labels.** Two checks in `gate_rows`: an empty label, a label in a set of seen ones. `tests/prop.py` property 3
   labels every drawn row `lbl`, so its compare floor fails with the check in (reproduced: 72 of 300 cases). Its `gen3`
-  draws `"lbl%d" % i` instead: one line in property 3, while task 2 edits property 2 of the same file. That line is the
-  controller's paste, as shell is, so the builders' Touches stay disjoint and the two edits sit about 30 lines apart.
+  draws `"lbl%d" % i` instead: two lines in property 3 (`row` takes the index, the comprehension passes it), while
+  task 2 edits property 2 of the same file. Those lines are the controller's paste, as shell is, so the builders' Touches stay disjoint and the two edits sit about 30 lines apart.
 - **Dead and duplicate.** Sections 1 and 35 and their `tests/sections.order` lines go; the new section 34g takes 35's
   place. The selftest's header comment drops "example specs lint clean". `tests/sections/track.sh` lines 3 to 53 and
   the `PATH`/`GH_*` restore go; the `track_test.py` line stays.
@@ -269,7 +270,7 @@ The report (#620) has 10 must-fix and 10 should-fix findings, 19 smaller ones, a
 | Three of the 19 smaller findings are in: the evidence remote ([REQ-V255-04]), the organizer's SIGTERM ([REQ-V255-13]), gate labels ([REQ-V255-18]) | The controller's brief asked for them: each sits in a file its task already changes (`handover.py`, `organize.py`, `gates.py`), so each costs a few lines and no extra review; the other 16 wait for the follow-up issue |
 | Task 5 split into 5 (kit) and 7 (orchestrator) | One reviewer cannot judge a kit library and a 13-module orchestrator refactor in one diff; numbered 7 because task numbers are integers for the ready rule |
 | Task 7 after 2, 3 and 4, not only 3 | It edits `config.sh` (task 4), `tests/prop.py`'s imports (task 2) and every orchestrator file task 3 touches |
-| `tests/prop.py` property 3's one line is a controller paste | Task 2 owns property 2 of the same file; the line keeps task 4's head green under the label check without an `after:` edge between two wave-1 tasks |
+| `tests/prop.py` property 3's two lines are a controller paste | Task 2 owns property 2 of the same file; the line keeps task 4's head green under the label check without an `after:` edge between two wave-1 tasks |
 | The empty or repeated gate label in task 4, not task 1 | `gates.py` and `tests/gates_head_test.py` are task 4's files (the green marker); in task 1 they would overlap |
 | G6 shards inside `orchestrator/selftest.sh` | The section list is there; the G6 row in `tests/gates.sh` stays untouched beside task 6's G4 edit |
 | Marker keyed by tree plus merge base, under the git common dir | Shared by worktrees, gone with the clone, no write to the home folder; the hook needs no base argument |
@@ -304,7 +305,7 @@ for 5 to 8.
 - Five files take controller-pasted blocks from two tasks, in parts far apart: `tests/sections/install.sh` (task 1
   section 3, task 4 deletes section 1), `tests/sections/quality.sh` (task 1 in 34d, task 4 replaces 35 with 34g),
   `tests/gates.sh` (task 4 near the top, task 6 the G4 row), `tests/sections/track.sh` (task 4 deletes lines 3 to 53,
-  task 5 adds one line in 33b), `tests/prop.py` (task 2 builds property 2; task 4's one line in property 3). The
+  task 5 adds one line in 33b), `tests/prop.py` (task 2 builds property 2; task 4's two lines in property 3). The
   controller lands them one at a time.
 - `tests/prop.py` runs only in G6 (Python 3.12) once section 35 goes, so the 3.8 lane never runs it, property 2 (the
   installer's markers) included. Accepted: G3's install sections exercise the same code on 3.8.

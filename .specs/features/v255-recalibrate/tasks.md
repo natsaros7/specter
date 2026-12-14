@@ -20,7 +20,7 @@ new dependency.
   (`*.sh`, `.githooks/pre-push`, fakes) and `.specs/spec-kit.json` pin lines are the controller's: each builder writes
   the exact blocks into its PR, the controller pastes them. `AGENTS.md` lines are proposed in the PR and collected in
   task 8 for the maintainer.
-- **Waves.** 1, 2, 3, 4 and 6 in parallel (disjoint Python and Markdown files; the three shared shell files take
+- **Waves.** 1, 2, 3, 4 and 6 in parallel (disjoint Python and Markdown files; the five shared files take
   blocks in parts far apart, design.md Tests); then 5 and 7; then 8. The ready rule makes a task with no `after:` wait
   for every lower open task: that rule is the factory's, and these tasks are started by the controller.
 - **Decisions.** Q1 b, decided by the maintainer on 2026-12-14 (#620). The tasks build it.
@@ -93,7 +93,8 @@ new dependency.
   file), `tests/sections/quality.sh` (section 35 out, new 34g), `tests/sections/install.sh` (section 1 out),
   `tests/sections/track.sh` (lines 3 to 53 out), `tests/sections.order`, `tests/selftest.sh` (header comment). Two
   lines in files other tasks own, pasted by the controller in place of an `after:` edge so wave 1 stays parallel:
-  `tests/prop.py` property 3's label draw (`"lbl%d" % i`; task 2 owns the file for property 2, far from this line),
+  `tests/prop.py` property 3's label draw, two lines (`row` takes the index, the comprehension passes it, the label is
+  `"lbl%d" % i`; task 2 owns the file for property 2, far from this line),
   and the `.specs/spec-kit.json` row `"gates_partial_env": ["SELFTEST_ONLY", "ORCH_SELFTEST_ONLY", "GUARDS",
   "BASE_VERSION", "PROP_SEED"]` (the v240 precedent: the row is in the task's PR, the controller resolves meets).
   Proposed for `AGENTS.md`: one sentence that the pre-push hook skips a tree `gates.py --head` already passed in full.
@@ -101,7 +102,7 @@ new dependency.
   Read: design.md Task 4; the report's findings 10, 11, 12, 18, 19 and the tests area report's findings 1, 3, 4, 6 to 10;
   `kit/scripts/gates.py#main`; `kit/scripts/gates.py#gate_rows`; `tests/gates.sh`; `.githooks/pre-push`
   Do: red first: the 34g cases (#491, the hook, the seed) and the `gates_head_test.py` marker cases (a full green run
-  writes it; a red run, a `GUARDS=` run and a `--file` run of another table write none) and label cases fail on
+  writes it, also with `--specs .specs`; a red run, a `GUARDS=` run and a `--file` run of another table write none) and label cases fail on
   `main`, and `PROP_SEED=1 python3 tests/prop.py` fails with the label check in and today's property 3; the two hollow
   cases shown passing with their path slowed; the G3 lane's first line reads 3.12. Then the
   changes. A Python 3.8 break in a file another wave-1 task owns (for example `tests/merge_bar_test.py`, task 1) is
@@ -160,13 +161,14 @@ new dependency.
   sections (a) to (c) and findings 5 to 9; `orchestrator/platform_gh.py#token`; `orchestrator/ratchet.py#check`;
   `orchestrator/route.py#parse_call`; `orchestrator/resume.py#decide`
   Do: red first: the unit files fail where they name a not-yet-moved object (`kit_test.py`), the two srclint rules
-  flag 12 and 5 sites, the o1 case exits 2; the rest of the unit cases are the characterisation net, committed green on
+  flag 12 and 6 sites, the o1 case exits 2; the rest of the unit cases are the characterisation net, committed green on
   the unchanged code first. Then the moves. The PR has a table: each deleted shell case next to its unit case; each of
   the 12 env sites with its old and new keys. Rewriting the mixins into explicit handoffs is out of scope. Guarded
   paths, built by hand. Standard build; deep review
   Verify: each new unit file exits 0 in under 1 s; `sh tests/gates.sh --docker --only G6` exits 0 and G6's wall time is
-  in the PR; `python3 kit/scripts/guards.py --specs .specs --all` exits 0 with its `guards: N run, 0 FAIL` line quoted in the
-  PR (every guard still bites after the cuts); `python3 kit/scripts/spec_lint.py --specs .specs --cites` exits 0;
+  in the PR; every guard, run in Docker (64 today, too many for the host's scanners): `GUARDS="$(python3 kit/scripts/guards.py
+  --specs .specs --list --all)" sh tests/gates.sh --docker --only G6` exits 0 with its `guards: N run, 0 FAIL` line
+  quoted in the PR (every guard still bites after the cuts); `python3 kit/scripts/spec_lint.py --specs .specs --cites` exits 0;
   then the full gates through `gates.py --head`
 - [ ] 8 **The story PR to `main`, summary first.** The tasks' transcripts as Evidence, the proposed `AGENTS.md` lines flagged as the maintainer's edit, the CHANGELOG entry, the follow-up issue for what was left out; the maintainer merges it · after: 1, 2, 3, 4, 5, 6, 7 — [REQ-V255-25]
   Touches: `CHANGELOG.md` (Unreleased), this feature's Status line.
