@@ -262,6 +262,9 @@ class UnmergedTest(Case):
         self.assertEqual(resume.unmerged(self.prs([{"state": "OPEN", "number": 12}, {"state": "MERGED", "number": 11}]), "f", 2, self.TASKS), [])
         self.assertEqual(resume.unmerged(self.prs([]), "f", 2, self.TASKS), [])
 
+    def test_should_count_the_tick_when_the_only_pr_was_closed_unmerged(self):  # #407: a ported mirror PR
+        self.assertEqual(resume.unmerged(self.prs([{"state": "CLOSED", "number": 12}]), "f", 2, self.TASKS), [])
+
 
 class EventsTest(unittest.TestCase):
     def test_should_return_events_oldest_first_when_the_pages_arrive_out_of_order(self):  # guard platform_gh.py:174, o17 e
