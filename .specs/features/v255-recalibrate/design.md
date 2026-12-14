@@ -149,7 +149,9 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   HEAD; anything it cannot compute runs the gates. `shortcut:` GUARDS and BASE_VERSION are computed against
   `origin/main` while the base half is the merge base with the PR's base, so a push after `origin/main` moved can skip
   a run whose guard list would differ; the bar's provenance check at the head still applies.
-- **Python 3.8.** In the `--docker` block the image is `python:3.8` when `--only G3`, else `python:3.12`. A full
+- **Python 3.8.** In the `--docker` block the image is `specter-g3:py38` when `--only G3` (`python:3.8` plus git 2.47 from Debian
+  trixie: the base is bookworm, whose git 2.39 lacks the `check-attr --source` that `tiers.py` needs, and backports has no git;
+  built once from a heredoc Dockerfile, a build failure exits 2, the first run needs network), else `python:3.12`. A full
   `--docker` run (the pre-push path) stays one `python:3.12` container, with a `shortcut:` comment: `gates.py --head`
   runs one row per gate and is the run of record.
 - **Labels.** Two checks in `gate_rows`: an empty label, a label in a set of seen ones. `tests/prop.py` property 3
