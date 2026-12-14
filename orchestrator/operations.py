@@ -159,10 +159,10 @@ class Operations:
         return True
 
     def story_runs(self, s, f):
-        """(ended run ids, live run ids, task numbers of the live runs) of this story. A run id is the stem of a journal journals(s, f)
+        """(ended run ids, live run ids, task numbers of the live runs) of this story. A run id is the stem of a journal story_journals(s, f)
         picks, so another story's runs are out of reach; a stem not shaped like core.Journal's names nothing and is skipped."""
         ended, live, busy = [], [], set()
-        for path, ev in self.journals(s, f, paths=True):
+        for path, ev in self.story_journals(s, f):
             m = RUN_ID.fullmatch(path.stem)
             if not m:
                 continue
