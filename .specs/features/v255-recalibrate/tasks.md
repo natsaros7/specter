@@ -28,7 +28,7 @@ new dependency.
   origin/story/recalibrate/integration`, rc captured, output under `$TMPDIR`; the PR handed over with
   `kit/scripts/handover.py`.
 
-- [ ] 1 **Kit safety.** The guard diff pinned, the bar's audit scoped to this landing, spec-sync on every file name, evidence on the right remote — [REQ-V255-01] [REQ-V255-02] [REQ-V255-03] [REQ-V255-04]
+- [x] 1 **Kit safety.** The guard diff pinned, the bar's audit scoped to this landing, spec-sync on every file name, evidence on the right remote — [REQ-V255-01] [REQ-V255-02] [REQ-V255-03] [REQ-V255-04]
   Touches: `kit/scripts/guards.py` (`changed`), `kit/scripts/merge_bar.py` (`audit`, `audited`, `main`, docstring),
   `kit/scripts/spec_sync_check.py`, `kit/scripts/handover.py` (`evidence`, its call in `handover`, `EVIDENCE`),
   `kit/playbooks/next-task.md`, `kit/playbooks/parallel.md` (the exit-3 sentence), `tests/merge_bar_test.py`,
