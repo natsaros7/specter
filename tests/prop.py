@@ -151,8 +151,8 @@ def gen3(r):
     head = r.choice([["#", "Gate", "Command"], ["Gate", "Command"], ["Command", "Gate"], ["GATE", "COMMAND", "Notes"]] if valid else
                     [["Gate", "Cmd"], ["#", "Gate", "Command"], ["Name", "Run"], ["Gate", "Command"]])
     sep = "|" + "---|" * len(head) if valid else r.choice(["|---|---|", "| - | : |", "|"])
-    row = lambda: "|" + "|".join(" " + (cell() if h.lower() == "command" else "lbl") + " " for h in head) + "|"
-    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep] + [row() for _ in range(r.randrange(4))]
+    row = lambda i: "|" + "|".join(" " + (cell() if h.lower() == "command" else "lbl%d" % i) + " " for h in head) + "|"
+    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep] + [row(i) for i in range(r.randrange(4))]
     second = ["", "| Gate | Command |", "|---|---|", "| two | `second table` |"]  # a later table is not the first: both readers stop at the blank line
     out = [r.choice(["", "intro"]) for _ in range(r.randrange(2))] + rows + r.choice([[], [], ["tail"], second])
     return "\n".join(out) + r.choice(["", "\n"])

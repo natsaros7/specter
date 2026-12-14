@@ -201,6 +201,8 @@ res=$(drive no-report.sh 5) || fail "o3: no-report.sh"
 res=$(drive hang.sh 1) || fail "o3: hang.sh"
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" || fail "o3: hang.sh must time out and be gone (SIGTERM ignored): $res"
 res=$(drive fork-and-hang.sh 2) || fail "o3: fork-and-hang.sh"
+i=0; while [ ! -s "$D/report.md.child" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done  # a slow start is not a pass: wait, then fail
+[ -s "$D/report.md.child" ] || fail "o3: fork-and-hang.sh never wrote its child pid"
 child=$(cat "$D/report.md.child")
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" && gone "$child" || fail "o3: fork-and-hang.sh: parent and child must be gone: $res child=$child"
 # an interrupted or terminated orchestrator must not leave the agent alive in its own session

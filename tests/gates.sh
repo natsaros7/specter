@@ -13,10 +13,19 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-# A release (VERSION differs from origin/main) must refresh docs/overview; empty when origin/main is unavailable (skip).
+# A release (VERSION differs from the merge base with origin/main) must refresh docs/overview; empty when there is no merge base
+# (skip). The merge base, not origin/main: a release landing there must not fail a task PR cut before it (#491).
 # Computed here because the container copy may not carry a usable .git.
-[ -n "${BASE_VERSION+x}" ] || { BASE_VERSION=$(git -C "$(dirname "$0")/.." show origin/main:VERSION 2>/dev/null) || BASE_VERSION=; }
+# shortcut: a shallow clone has no merge base, so a release there skips the overview check; deepen the fetch if gates ever run in CI.
+top=$(cd "$(dirname "$0")/.." && pwd)
+if [ -z "${BASE_VERSION+x}" ]; then
+  mb=$(git -C "$top" merge-base HEAD origin/main 2>/dev/null) && BASE_VERSION=$(git -C "$top" show "$mb:VERSION" 2>/dev/null) || BASE_VERSION=
+fi
 export BASE_VERSION
+# G3's property tests (tests/prop.py) draw from PROP_SEED: the first 8 hex of the tree, as a decimal, so the verdict is a function
+# of the tree a marker names (kit/scripts/gates.py), not of the commit or the clock. An empty one lets prop.py draw its own.
+[ -n "${PROP_SEED+x}" ] || PROP_SEED=$(printf %d "0x$(git -C "$top" rev-parse 'HEAD^{tree}' 2>/dev/null | cut -c1-8)" 2>/dev/null) || PROP_SEED=
+export PROP_SEED
 # G6 then runs the guards (kit/scripts/guards.py) on lines changed against origin/main: listed here for the same reason, and
 # all of them when there is no merge base (fail closed).
 if [ -z "${GUARDS+x}" ] && { [ -z "$only" ] || [ "$only" = G6 ]; }; then
@@ -42,19 +51,22 @@ if [ "$docker" = 1 ]; then
   fi
   # .git stays out: no gate reads it in the container (BASE_VERSION is passed in). The container is named so a stop removes it.
   name=specter-gates-$$
+  # G3 alone runs on the oldest Python the kit supports (3.8); every other gate, and a full run, on 3.12.
+  # shortcut: a full --docker run (the pre-push path) stays on 3.12; `gates.py --head` runs one row per gate and is the run of record.
+  img=python:3.12; [ "$only" != G3 ] || img=python:3.8
   set -- --rm -i --name "$name" --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}"
-  set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e GATES_PAR=1 -e GUARDS="$GUARDS"
+  set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e PROP_SEED="$PROP_SEED" -e GATES_PAR=1 -e GUARDS="$GUARDS"
   if [ -z "$(git -C "$here" status --porcelain)" ]; then
     # A clean tree streams HEAD over stdin: no mount, so a copy under $TMPDIR works on a runtime that shares only some folders.
     feed() { git -C "$here" archive --format=tar HEAD; }
-    set -- "$@" python:3.12 sh -c 'mkdir /tmp/s && tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
+    set -- "$@" $img sh -c 'mkdir /tmp/s && tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
   else
     # A dirty tree keeps the mount so a hand run sees its edits; Colima and similar runtimes share only some folders, so a
     # tree elsewhere mounts empty, which the first command catches. Only tracked and unignored files go in (no stray
     # __pycache__); the list is made on the host because a worktree's .git file points outside the mount; -z keeps odd
     # names whole, --ignore-failed-read skips a tracked file deleted in the work tree.
     feed() { git -C "$here" ls-files -z --cached --others --exclude-standard; }
-    set -- "$@" -v "$here":/src:ro python:3.12 sh -c \
+    set -- "$@" -v "$here":/src:ro $img sh -c \
       '[ -f /src/tests/gates.sh ] || { echo "gates: /src is empty (does your container runtime share this path?)" >&2; exit 2; }
        mkdir /tmp/s && cd /src && tar --null --ignore-failed-read -T - -cf - | tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
   fi

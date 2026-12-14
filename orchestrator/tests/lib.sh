@@ -7,8 +7,12 @@ mkdir -p "$TMP/home"; export HOME="$TMP/home" PYTHONDONTWRITEBYTECODE=1
 # sections export a switch, call, then unset it.
 unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG CLAUDE_CODE_OAUTH_TOKEN FAKE_DOCKER_LOG FAKE_DOCKER_LIVE FAKE_DOCKER_KILLFAIL FAKE_DOCKER_HANG
 fail() { echo "FAIL: $*"; exit 1; }
-ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0
-sect() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac; ran=$((ran + 1)); echo "$1. $2"; }
+ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0; t_id=; t_at=$(date +%s)
+sect() { # id title: 0 if the section runs; prints the previous section's seconds, as tests/lib.sh does
+  [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac
+  ran=$((ran + 1)); now=$(date +%s); [ -z "$t_id" ] || echo "   [$t_id: $((now - t_at))s]"; t_id=$1; t_at=$now; echo "$1. $2"
+}
+sect_end() { [ -z "$t_id" ] || echo "   [$t_id: $(( $(date +%s) - t_at ))s]"; }
 # The closing secret sweep reads $SW: the argv of every child a Python process here starts (fakes/rec), and each run's
 # stdout, stderr and journal, kept before a section deletes them. A run's stdout comes back before its stderr.
 SW="$TMP/sweep"; mkdir "$SW"; export PYTHONPATH="$O/fakes/rec" SWEEP_ARGV="$SW/argv"

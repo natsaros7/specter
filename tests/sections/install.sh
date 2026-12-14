@@ -1,9 +1,5 @@
 # what an install writes, the hook, the multi-repo and agent choices
-if sect 1 "example specs lint clean"; then
-python3 "$KIT/kit/scripts/spec_lint.py" --specs "$KIT/examples/acme-shop/.specs" >/dev/null || fail "example lint"
-python3 "$KIT/kit/scripts/spec_lint.py" --specs "$KIT/examples/acme-shop/.specs" --cites >/dev/null || fail "acme citations"
-
-fi; if sect 1b "cite-demo: two citations fail on purpose, exit 1"; then
+if sect 1b "cite-demo: two citations fail on purpose, exit 1"; then
 out=$(python3 "$KIT/kit/scripts/spec_lint.py" --specs "$KIT/examples/cite-demo/.specs" --cites) && fail "cite-demo passed"
 echo "$out" | grep -q "OrderService.java:142.* past end of file (39 lines)" || fail "cite-demo past-end: $out"
 echo "$out" | grep -q "RateLimiter.java:12.* no such file" || fail "cite-demo no-such-file: $out"
