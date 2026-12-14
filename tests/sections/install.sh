@@ -38,12 +38,12 @@ gitq -C "$P" commit -m "code only"
 # REQ-V255-03: block mode through the real hook, on a non-ASCII name; a .specs/ change and SPEC_SYNC_SKIP pass; --range alone is usage
 sed -i.bak 's/"spec_sync": "warn"/"spec_sync": "block"/' "$P/.specs/spec-kit.json"
 echo "x" > "$P/src/Café.java"; gitq -C "$P" add src/Café.java
-out=$(cd "$P" && git commit -m "block me" 2>&1) && rc=0 || rc=$?
+out=$(cd "$P" && git -c user.name=t -c user.email=t@t commit -m "block me" 2>&1) && rc=0 || rc=$?
 [ "$rc" != 0 ] && echo "$out" | grep -q "spec-sync BLOCK" || fail "3: block mode must stop a non-ASCII code file (rc=$rc): $out"
 echo "n" > "$P/.specs/note.md"; gitq -C "$P" add .specs/note.md
-( cd "$P" && git commit -qm "with a spec change" >/dev/null 2>&1 ) || fail "3: a .specs/ change must pass block mode"
+( cd "$P" && git -c user.name=t -c user.email=t@t commit -qm "with a spec change" >/dev/null 2>&1 ) || fail "3: a .specs/ change must pass block mode"
 echo "y" > "$P/src/Café.java"; gitq -C "$P" add src/Café.java
-( cd "$P" && SPEC_SYNC_SKIP=1 git commit -qm "skipped" >/dev/null 2>&1 ) || fail "3: SPEC_SYNC_SKIP=1 must pass block mode"
+( cd "$P" && SPEC_SYNC_SKIP=1 git -c user.name=t -c user.email=t@t commit -qm "skipped" >/dev/null 2>&1 ) || fail "3: SPEC_SYNC_SKIP=1 must pass block mode"
 out=$(cd "$P" && python3 .specs/kit/scripts/spec_sync_check.py --range 2>&1) && rc=0 || rc=$?
 [ "$rc" = 2 ] && echo "$out" | grep -q "^usage: spec_sync_check.py" || fail "3: --range alone wants the usage and exit 2 (rc=$rc): $out"
 mv "$P/.specs/spec-kit.json.bak" "$P/.specs/spec-kit.json"; gitq -C "$P" commit -qam "restore warn mode" || true
