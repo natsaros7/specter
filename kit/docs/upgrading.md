@@ -12,6 +12,24 @@ Two line forms are machine-read; everything else is prose:
 - ``- key: `name` = `<JSON default>` `` a `spec-kit.json` key you may add. A missing key already acts as this default,
   so adding it is optional.
 
+## 0.14.0
+
+No new `spec-kit.json` key. The upgrade adds `spec_view.py` (one local review page per feature), `handover.py` (tick the
+task, push evidence to the `evidence` branch, run hygiene and the body check before a task PR is handed over),
+`specter_style.py` with `tokens.json` and the Hand font, and two helpers they import (`spec_format.py`, `spec_graph.py`).
+`gates.py --head SHA --base REF` gates an exact commit in a detached copy; it needs a git with `merge-tree --write-tree`
+(2.38 or later). `pr_body.py skeleton` prints a body to start from. The builder and inspector cards, the next-task and
+final-pr playbooks and `review-loop.md` call these commands, and final-pr runs `provenance.py` on the story PR. The
+new-feature playbook and the feature templates ask for a `## Decisions` block, bold leads and the `spec_view.py` page.
+
+`spec_lint` FAILs a malformed `## Decisions` entry in a design.md. It WARNs when a `Proposed` feature's requirement or
+task has no bold lead or one that is too long. A missing block is never a FAIL, and a feature not marked `Proposed` gains
+no lead WARN.
+
+- action: if you copied `.specs/kit/templates/github/specter-auto-merge.yml` into `.github/workflows/`, copy it again: its
+  job no longer runs for a head ending in `/integration`, so it cannot approve or squash a final story PR. The installer
+  never rewrites your workflows.
+
 ## 0.13.0
 
 `sort_diff.py` sorts a change into hot spot, logic and mechanical; its two keys are optional and read as committed at

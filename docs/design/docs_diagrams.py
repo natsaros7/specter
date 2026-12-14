@@ -208,8 +208,8 @@ def note(x, y, name, lines, name_fill="ink", anchor="start", step=16):
 
 ROSTER = [  # role, tier, seat today, column, row, reports to (parent role)
     ("Maintainer", "human", "filled", 1, 0, None),
-    ("Planner", "deep", "by hand; fix round in code", 0, 1, "Maintainer"),
-    ("Organizer", "deep", "empty", 1, 1, "Maintainer"),
+    ("Planner", "deep", "spec, fix round in code", 0, 1, "Maintainer"),
+    ("Organizer", "deep", "card to story PR in code", 1, 1, "Maintainer"),
     ("Board", "deep", "retros only", 2, 1, "Maintainer"),
     ("Build manager", "deep", "routed halts only", 0, 2, "Organizer"),
     ("Inspection manager", "deep", "routed halts only", 1, 2, "Organizer"),
@@ -266,7 +266,7 @@ def org_chart():
     legend = [(f'<circle cx="0" cy="0" r="6" fill="{T["now"]}"/>', "the human who holds the last word"),
               (f'<circle cx="0" cy="0" r="6" fill="{T["done"]}"/>', "filled: an agent, script or person holds it"),
               (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{rev}" stroke-width="1.5" stroke-dasharray="3 3"/>'
-               f'<circle cx="0" cy="0" r="2.5" fill="{rev}"/>', "by hand, retros only, or routed halts in code"),
+               f'<circle cx="0" cy="0" r="2.5" fill="{rev}"/>', "partly in code, by hand or retros only"),
               (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{faint}" stroke-width="1.5" stroke-dasharray="3 3"/>',
                "empty: a session acts in it today")]
     for i, (mark, text) in enumerate(legend):
@@ -426,8 +426,9 @@ def factory_cast():
         b += tx(32, 858 + 18 * i, line, "sans", 12, "faint")
     return svg("fc", "Who is who in the specter factory",
                "The Maintainer, the human. Four agent roles with a filled or partly filled seat: Builder, Inspector, Planner and Board. "
-               "Four seats with little or no code: the Organizer, empty, and the Build, Inspection and Operations managers, "
-               "which have code only for routed halts; a session acts in the rest today. The Gates and "
+               "Four seats with part of their work in code: the Organizer, which carries one picked card to a story PR, and the "
+               "Build, Inspection and Operations managers, "
+               "which answer routed halts; a session acts in the rest today. The Gates and "
                "tools scripts: six gates and four trust-layer scripts. Three bot identities that are not agents.", W, H, b)
 
 
@@ -486,21 +487,21 @@ def factory_flow():
                "guarded task is a hard stop straight to the Maintainer.", W, H, b)
 
 MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger.md
-    ("Releases", "0.6.0 to 0.13.0", "done"), ("Review scaling", "on main", "done"),
+    ("Releases", "0.6.0 to 0.14.0", "done"), ("Review scaling", "on main", "done"),
     ("Orchestrator", "slice 1", "done"), ("R1, R2 passed", "11-30, 12-02", "done"),
     ("R3 runs 1 to 3", "12-03 to 12-09", "done"), ("Operating model", "v150, 12-04", "done"),
-    ("Manager seats", "v180, 0.13.0", "done"), ("0.14.0", "card to story PR", "now"),
-    ("0.15.0", "scale and see", "todo"), ("1.0", "any repo", "todo")]
+    ("Manager seats", "v180, 0.13.0", "done"), ("0.14.0", "card to story PR", "done"),
+    ("0.15.0", "the org runs itself", "now"), ("1.0", "any repo", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
-          ("4", "Agent pipeline", ["built 0.9 to 0.13;", "human check by tier,", "the none setting is off"], "now"),
+          ("4", "Agent pipeline", ["built 0.9 to 0.14;", "human check by tier,", "the none setting is off"], "now"),
           ("5", "Coordinating agent", ["begun: the orchestrator,", "one task, in a box; seats", "answer halts on platform runs"], "review")]
 
 
 def roadmap():
     W, H = 1260, 560
     version = (ROOT / "VERSION").read_text().strip()
-    b = head("Specter on the ladder, 2026-12-11", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
+    b = head("Specter on the ladder, 2026-12-14", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; lilac marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
         x, y = 32 + 244 * i, 120
@@ -521,16 +522,17 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.14.0, now: v200, v210, v220, v230 and v240 (one look). The path: the organizer (#331) and its live proof, then the release (#540)."),
-                 (514, "0.15.0: scale and see, #491 first. 1.0: any repo. Stage 5 live is a later, separate step.")):
+    for y, t in ((494, "0.15.0, now: the org runs itself (#597), every seat of the org chart in code, "
+                       "the operations manager (v260) first; then parallel builders (#332)."),
+                 (514, "1.0: any repo, a code story on the maintainer's own repo. Stage 5 live is a later, separate step.")):
         b += tx(110, y, t, "sans", 13, "muted")
-    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-11",
-               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.13.0 with the no-human setting off, "
+    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-14",
+               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.14.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
-               "and the manager seats (v180), released in 0.13.0 on 2026-12-09. Now, in 0.14.0 (card to story PR): v200, v210, "
-               "v220, v230 and v240, on the path of the organizer (#331) and its live proof, then the release #540. "
-               "0.15.0 is scale and see; 1.0 is any repo.", W, H, b)
+               "the manager seats (v180), released in 0.13.0 on 2026-12-09, and 0.14.0 on 2026-12-14 (card to story PR): v200, v210, "
+               "v230, v240 and v250. Now, in 0.15.0: the org runs itself (#597), the operations manager (v260) first. "
+               "1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
