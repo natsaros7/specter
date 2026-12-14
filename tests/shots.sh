@@ -1,17 +1,19 @@
 #!/bin/sh
 # Evidence screenshots at 1280 px and 390 px (tests/shots.py). Not a gate; see docs/design/style.md "Evidence".
-#   sh tests/shots.sh [--docker] FILE OUTDIR        FILE: an .html page or an .svg, inside this repo
-#   sh tests/shots.sh [--docker] --md FILE OUTDIR   FILE: Markdown, rendered by GitHub's own API (gh, on the host) first
+#   sh tests/shots.sh [--docker] [--allow-local-paths] FILE OUTDIR   FILE: an .html page or an .svg, inside this repo
+#   sh tests/shots.sh [--docker] [--allow-local-paths] --md FILE OUTDIR   FILE: Markdown, rendered by GitHub's API first
+# A page that shows a local path (a home folder, /private/var/, .specter-run) writes no PNG unless --allow-local-paths.
 # Runs in the pinned Playwright image (repo read-only, no network) unless a host Playwright is set up:
 # SPECTER_PLAYWRIGHT_PY=<python with playwright>, else ~/.specter-run/venv-playwright. --docker forces the image.
 set -u
 BASE=mcr.microsoft.com/playwright/python:v1.52.0-noble
 IMAGE=specter-shots:v1.52.0 # BASE ships the browsers but not the Python package; built once, then offline
-docker=0 md=0
+docker=0 md=0 allow=
 while [ $# -gt 0 ]; do
   case $1 in
     --docker) docker=1 ;;
     --md) md=1 ;;
+    --allow-local-paths) allow=--allow-local-paths ;;
     -*) echo "shots: unknown option $1" >&2; exit 2 ;;
     *) break ;;
   esac
@@ -53,12 +55,12 @@ fi
 first=$out/$(basename "${rel%.*}")$([ "$md" = 1 ] && echo -md)-1280.png
 rm -f "$first"
 if [ -n "$py" ]; then
-  # shellcheck disable=SC2086 # $extra is two words or none
-  "$py" "$root/tests/shots.py" "$target" "$in_out" $extra; rc=$?
+  # shellcheck disable=SC2086 # $extra is two words or none, $allow one or none
+  "$py" "$root/tests/shots.py" "$target" "$in_out" $extra $allow; rc=$?
 else
   # shellcheck disable=SC2086
   docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp --shm-size=1g \
-    -v "$root:/repo:ro" -v "$out:/out" "$IMAGE" python3 /repo/tests/shots.py "$target" /out $extra; rc=$?
+    -v "$root:/repo:ro" -v "$out:/out" "$IMAGE" python3 /repo/tests/shots.py "$target" /out $extra $allow; rc=$?
 fi
 [ "$md" = 1 ] && rm -f "$out/$stem.html"
 if [ -z "$py" ] && [ ! -f "$first" ]; then

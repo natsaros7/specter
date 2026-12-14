@@ -53,6 +53,8 @@ w("items.json", {"items": items, "totalCount": len(items)})
 PY
 python3 "$KIT/tests/track_test.py" || fail "32: a track.py case failed (FAIL lines above)"
 PATH=$_p; unset GH_DIR GH_LOG
+fi; if sect 32a "shots.py: a page showing a local path writes no PNG (tests/shots_privacy_test.py, no browser)"; then
+python3 "$KIT/tests/shots_privacy_test.py" || fail "32a: a shots.py local-path guard case failed (FAIL lines above)"
 fi; if sect 33 "provenance.py: the PR body's Gates and Review blocks agree with git at the head, or only clean merges of the base follow (fake gh)"; then
 PV="$KIT/kit/scripts/provenance.py"; S="$TMP/prov"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
 sha() { git -C "$S" rev-parse HEAD; }
