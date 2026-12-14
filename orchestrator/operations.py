@@ -264,7 +264,8 @@ class Operations:
                  f"- removed: {done['container']} containers, {done['network']} networks, {done['work dir']} work dirs, "
                  f"{done['branch']} local branches", *[f"- kept: {k}" for k in kept], *[f"- failed: {x}" for x in failed], ""]
         if status is None or stale is None:  # guard: ORCH_SELFTEST_ONLY=o32
-            lines.append(f"- the digest failed: track.py exited non-zero; by hand: python3 kit/scripts/track.py --status --repo {repo}")
+            hand = " ".join(["python3", ".specs/kit/scripts/track.py", "--status", *since, "--repo", repo])
+            lines.append(f"- the digest failed: track.py exited non-zero; by hand: {hand}")
         else:
             lines += [f"Digest (`track.py --status {' '.join(since)}`):", escalation._fence(status), "",
                       "Quiet past 45 minutes (`track.py --stale 45m`):", escalation._fence(stale or "none")]

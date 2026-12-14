@@ -137,7 +137,9 @@ class TaskLoop:
         return [ev for _, ev in self.story_journals(s, f)]
 
     def story_journals(self, s, f):
-        """(journal path, events) of each journal journals() reads: the one story filter; a path's stem is its run id."""
+        """(journal path, events) of each journal journals() reads: the one story filter; a path's stem is its run id. ~/.specter-run is
+        shared by every repo on the machine, so the event must name this platform repo: one that names none counts for no story."""
+        repo = self.plat.repo
         out = []
         for j in sorted((self.journal.root / "journal").glob("*.jsonl")):
             ev = []
@@ -147,7 +149,8 @@ class TaskLoop:
                 except ValueError:
                     continue
             ev = [e for e in ev if isinstance(e, dict)]
-            if any(e.get("event") == "task_start" and e.get("feature") == f or e.get("event") == "organize_stage" and e.get("issue") == s.n for e in ev):
+            if any(e.get("repo") == repo and (e.get("event") == "task_start" and e.get("feature") == f
+                                              or e.get("event") == "organize_stage" and e.get("issue") == s.n) for e in ev):
                 out.append((j, ev))
         return out
 

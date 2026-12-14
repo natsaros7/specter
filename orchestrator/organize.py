@@ -276,7 +276,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
             self.plat.check()
             st, step = self.stage(s)
             self.save(s)
-            self.journal.write("organize_stage", issue=s.n, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
+            self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
             print(f"story #{s.n}: stage {st}; next: {step}")
             if self.dry:
                 return 0
@@ -303,7 +303,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
             elif st == "spec":
                 self.budget(s, "")
                 st, step = self.spec_step(s)
-                self.journal.write("organize_stage", issue=s.n, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
+                self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
             self.hold(h)

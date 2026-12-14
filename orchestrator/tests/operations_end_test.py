@@ -44,8 +44,9 @@ class StoryEndTest(Base):
         root, gone, me = self.tmp / "state", dead_pid(), os.getpid()
         self.runs = {"a": f"20261213T100000-{gone}", "b": f"20261213T100100-{gone}", "live": f"20261213T100200-{me}",
                      "other": f"20261213T100300-{gone}"}
-        evs = {"a": '{"event": "task_start", "feature": "f", "n": 1}', "b": '{"event": "organize_stage", "issue": 7}',
-               "live": '{"event": "task_start", "feature": "f", "n": 3}', "other": '{"event": "task_start", "feature": "g", "n": 1}'}
+        evs = {"a": '{"event": "task_start", "feature": "f", "n": 1, "repo": "o/r"}', "b": '{"event": "organize_stage", "issue": 7, "repo": "o/r"}',
+               "live": '{"event": "task_start", "feature": "f", "n": 3, "repo": "o/r"}',
+               "other": '{"event": "task_start", "feature": "g", "n": 1, "repo": "o/r"}'}
         (root / "journal").mkdir(parents=True)
         for k, run in self.runs.items():
             (root / "journal" / f"{run}.jsonl").write_text(evs[k] + "\n")
@@ -89,6 +90,20 @@ class StoryEndTest(Base):
         self.assertEqual(sorted(p.name for p in work.iterdir()), sorted([live, other]))
         self.assertEqual(len(list((self.tmp / "state" / "journal").glob("2026*.jsonl"))), 4)  # the journals stay
 
+    def test_should_keep_another_repos_runs_and_a_journal_that_names_no_repo(self):
+        root, gone = self.tmp / "state", dead_pid()
+        foreign = {f"20261213T110000-{gone}": '{"event": "organize_stage", "issue": 7, "repo": "x/y"}',
+                   f"20261213T110100-{gone}": '{"event": "task_start", "feature": "f", "n": 1, "repo": "other/repo"}',
+                   f"20261213T110200-{gone}": '{"event": "organize_stage", "issue": 7}'}
+        for run, ev in foreign.items():
+            (root / "journal" / f"{run}.jsonl").write_text(ev + "\n")
+            (root / "work" / run / "task").mkdir(parents=True)
+            (root / "work" / run / "task" / "evidence.txt").write_text("x")
+        self.end()
+        for run in foreign:
+            self.assertTrue((root / "work" / run / "task" / "evidence.txt").exists(), run)
+        self.assertIn("2 work dirs", self.digest()[0][3])
+
     def test_should_delete_local_branches_but_integration_a_live_runs_and_other_features(self):
         self.end()
         left = self.git(self.sb, "branch", "--list", "orch/*", "--format=%(refname:short)").split()
@@ -127,7 +142,8 @@ class StoryEndTest(Base):
         self.end()
         text = self.digest()[0][3]
         self.assertIn("removed: 2 containers", text)
-        self.assertIn("the digest failed", text)
+        self.assertIn("the digest failed: track.py exited non-zero; by hand: python3 .specs/kit/scripts/track.py --status --since "
+                      "2026-12-13T09:00:00Z --repo o/r", text)
         self.assertNotIn("Merged since", text)
 
     def test_should_name_a_failed_removal_in_the_digest_and_not_hold(self):
