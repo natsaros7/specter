@@ -6,7 +6,7 @@ NEWV=$(cat "$KIT/VERSION")
 # kh <version> [kit paths to drop...]: commit $KIT's install.sh, VERSION and kit/ into $KH with the paths removed, tag v<version>
 kh() {
   v=$1; shift
-  rm -rf "$KH/kit"; cp -R "$KIT/kit" "$KH/kit"; cp "$KIT/install.sh" "$KH/install.sh"; echo "$v" > "$KH/VERSION"
+  rm -rf "$KH/kit"; cp -R "$KIT/kit" "$KH/kit"; cp "$KIT/install.sh" "$KIT/README.md" "$KH/"; echo "$v" > "$KH/VERSION"
   for p; do rm -rf "$KH/kit/$p"; done
   [ "$v" != 0.4.1 ] || echo "old line" >> "$KH/kit/playbooks/sync.md"
   gitq -C "$KH" add -A; gitq -C "$KH" commit -qm "v$v"; gitq -C "$KH" tag -f "v$v"
@@ -35,7 +35,7 @@ for n in playbooks/setup.md scripts/mine.py .claude/agents/inspector.md; do
 B15B="$A15"
 
 A15="$TMP/t15/c"; cp -R "$B15" "$A15"; edit15 "$A15"
-NG="$TMP/t15/nogit"; mkdir -p "$NG"; cp -R "$KH/kit" "$KH/install.sh" "$KH/VERSION" "$NG/"  # a tarball: no .git, so no tag
+NG="$TMP/t15/nogit"; mkdir -p "$NG"; cp -R "$KH/kit" "$KH/install.sh" "$KH/VERSION" "$KH/README.md" "$NG/"  # a tarball: no .git, so no tag
 out=$("$NG/install.sh" "$A15" --agents=claude 2>&1); BK="$A15/.specs/kit.bak-0.4.1"
 echo "$out" | grep -q "could not verify" || fail "15c: output does not say could not verify: $out"
 for f in playbooks/setup.md scripts/mine.py playbooks/sync.md project/.claude/agents/inspector.md; do [ -f "$BK/$f" ] || fail "15c: unverified backup lacks $f"; done
@@ -54,6 +54,22 @@ P="$TMP/t15e"; mkdir -p "$P/.specs/kit.bak-0.1.0" "$P/.specs/steering"; printf '
 L15="$KIT/kit/scripts/spec_lint.py"; before=$(python3 "$L15" --specs "$P/.specs" 2>&1; python3 "$L15" --specs "$P/.specs" --cites 2>&1)
 printf '[x](nope.md) REQ-FOO-01 `nope.txt:3`\n' > "$P/.specs/kit.bak-0.1.0/a.md"
 [ "$before" = "$(python3 "$L15" --specs "$P/.specs" 2>&1; python3 "$L15" --specs "$P/.specs" --cites 2>&1)" ] || fail "15e: a kit.bak-* .md changed the lint result"
+# REQ-V255-06: an old kit that cannot be removed: the new kit lands whole, one warning names the leftover, commits pass
+RO="$TMP/t15/ro"; cp -R "$B15" "$RO"; mkdir "$RO/.specs/kit/scripts/ro"; : > "$RO/.specs/kit/scripts/ro/f"; chmod 555 "$RO/.specs/kit/scripts/ro"
+# as15 <cmd...>: under root (the gate container), whom a read-only folder does not stop, run as nobody
+as15() { if [ "$(id -u)" = 0 ]; then chmod 711 "$TMP"; chown -R 65534 "$RO"
+  setpriv --reuid=65534 --regid=65534 --clear-groups env GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory GIT_CONFIG_VALUE_0='*' "$@"
+  else "$@"; fi; }
+rc=0; out=$(as15 "$KH/install.sh" "$RO" --agents=claude 2>&1) || rc=$?
+(cd "$KH/kit/scripts" && find . -type f ! -name install.py ! -path '*__pycache__*' | sort) > "$TMP/t15/ro.want"
+(cd "$RO/.specs/kit/scripts" && find . -type f | sort) | cmp -s - "$TMP/t15/ro.want" && cmp -s "$KH/VERSION" "$RO/.specs/kit/VERSION" &&
+  grep -q " .specs/kit/scripts/spec_lint.py$" "$RO/.specs/kit/MANIFEST" && [ "$rc" = 0 ] || fail "15j: a read-only folder left a broken kit: rc=$rc $out"
+[ "$(echo "$out" | grep -c 'kit\.bak-old-')" = 1 ] || fail "15j: not one warning naming the leftover: $out"
+as15 git -C "$RO" add -A; as15 git -c user.name=t -c user.email=t@t -C "$RO" commit -qm up >/dev/null 2>&1 || fail "15j: git commit through the hook failed"
+chmod -R u+w "$RO/.specs"; out=$(as15 "$KH/install.sh" "$RO" --agents=claude 2>&1) || fail "15j: the second upgrade failed: $out"
+[ -z "$(find "$RO/.specs" -maxdepth 1 -name 'kit.bak-old-*')" ] || fail "15j: the second upgrade left the leftover: $out"
+mkdir -p "$RO/.specs/kit.bak-new/x"; as15 "$KH/install.sh" "$RO" --agents=claude >/dev/null 2>&1
+[ ! -e "$RO/.specs/kit.bak-new" ] || fail "15j: a planted kit.bak-new/ survived a run"
 fi; if sect 15b "upgrading.md: a block per CHANGELOG release above 0.4.1, and each key default equals the script's"; then
 UG="$KIT/kit/docs/upgrading.md"
 for v in $(awk '/^## \[0\.4\.1\]/{exit} /^## \[[0-9]/{gsub(/[][]/,"",$2); print $2}' "$KIT/CHANGELOG.md"); do
@@ -106,7 +122,7 @@ fi; if sect 15c "upgrade repeats: one step equals stepping, a re-run is a no-op,
 kh 0.7.0 scripts/readme_check.py templates/steering/autonomy.md templates/steering/decisions.md templates/steering/lessons.md templates/SECURITY.md templates/ONBOARDING.md templates/github docs/chores.md docs/pipeline.md docs/upgrading.md playbooks/parallel.md
 S15="$TMP/t15c"; mkdir -p "$S15"
 h15() { (cd "$1" && find . -path ./.git -prune -o -type f -print | sort | xargs shasum; shasum .git/hooks/pre-commit) | shasum; }
-act15() { grep -i "action" | sort; }
+act15() { grep -i "action" | grep -v "^Done\." | sort; }
 SB="$S15/b"; cp -R "$B15" "$SB"; outb1=$("$KH/install.sh" "$SB" --agents=claude 2>&1)
 kh "$NEWV"
 outb2=$(up15 "$SB")
@@ -155,9 +171,27 @@ cmp -s "$S15/g-rev" "$SG/.specs/kit.bak-fresh/project/.claude/agents/inspector.m
 SH="$S15/h"; cp -R "$B15" "$SH"; mkdir "$S15/h-tgt"; echo keep > "$S15/h-tgt/f"; rm -rf "$SH/.specs/kit/docs"; ln -s "$S15/h-tgt" "$SH/.specs/kit/docs"
 out=$(up15 "$SH") || fail "15c h: symlinked kit part crashed the upgrade: $out"
 [ "$(cat "$S15/h-tgt/f")" = keep ] && [ ! -L "$SH/.specs/kit/docs" ] || fail "15c h: link target touched or link kept"
+# REQ-V255-05 (#208): broken markers are left byte for byte and named, on two upgrades in a row and on uninstall
+SM="$S15/m"; cp -R "$SA" "$SM"; { grep -v "specter:end" "$SA/AGENTS.md"; printf '## Our own notes\nkeep me\n'; } > "$S15/m-a"; cp "$S15/m-a" "$SM/AGENTS.md"
+out=$(up15 "$SM"; up15 "$SM"); cmp -s "$S15/m-a" "$SM/AGENTS.md" || fail "15c m: two upgrades changed an AGENTS.md with no end marker: $out"
+[ "$(echo "$out" | grep -cF "AGENTS.md: specter markers are broken (1 begin, 0 end): fix them by hand; left as is")" = 2 ] || fail "15c m: not named: $out"
+SN="$S15/n"; cp -R "$SA" "$SN"; cat "$SA/AGENTS.md" "$SA/AGENTS.md" > "$S15/n-a"; cp "$S15/n-a" "$SN/AGENTS.md"
+out=$(up15 "$SN"; "$KH/install.sh" "$SN" --uninstall 2>&1); cmp -s "$S15/n-a" "$SN/AGENTS.md" || fail "15c n: two blocks merged or removed: $out"
+[ "$(echo "$out" | grep -cF "AGENTS.md: specter markers are broken (2 begin, 2 end)")" = 2 ] || fail "15c n: two blocks not named twice: $out"
+# REQ-V255-06: an upgrade killed between its two renames: the next run puts the old kit back, then upgrades it
+SK="$S15/k"; cp -R "$B15" "$SK"; mv "$SK/.specs/kit" "$SK/.specs/kit.bak-old-1"; out=$(up15 "$SK")
+grep -qx "$NEWV" "$SK/.specs/kit/VERSION" && [ -z "$(baks "$SK")" ] && echo "$out" | grep -q "upgrade 0.4.1 -> $NEWV" || fail "15c k: not restored: $out"
+# REQ-V255-08: a teammate's clone at another path writes the same bytes, and SKILL.md links the public repository
+K2="$S15/clone2"; cp -R "$KH" "$K2"; SQ="$S15/q"; cp -R "$SA" "$SQ"; Q=.claude/skills/spec-first/SKILL.md
+cp "$SQ/$Q" "$S15/q-skill"; cp "$SQ/.specs/kit/MANIFEST" "$S15/q-man"; "$K2/install.sh" "$SQ" --agents=claude >/dev/null
+cmp -s "$S15/q-skill" "$SQ/$Q" && cmp -s "$S15/q-man" "$SQ/.specs/kit/MANIFEST" || fail "15c q: a second clone path changed SKILL.md or MANIFEST"
+! grep -qF "$(basename "$TMP")" "$SQ/$Q" && grep -qF "/blob/main/GO.md" "$SQ/$Q" || fail "15c q: SKILL.md: $(grep -n 'Kit source\|GO.md' "$SQ/$Q")"
+[ "$(echo "$outa" | tail -n 1)" = "Done. Walk the action lines above and any .specs/kit.bak-*/ backup." ] || fail "15c r: upgrade's last line: $outa"
+grep -qxF 'kit.bak-*/' "$SA/.specs/.gitignore" || fail "15c r: .specs/.gitignore lacks kit.bak-*/"
 
 out=$("$KH/install.sh" "$SA" --uninstall 2>&1)
 [ ! -e "$SA/.specs/kit" ] && [ ! -e "$SA/AGENTS.md" ] && [ ! -e "$SA/.claude/agents/inspector.md" ] && [ ! -e "$SA/.git/hooks/pre-commit" ] || fail "15c f: uninstall left kit files: $out"
+[ ! -e "$SA/.specs/.gitignore" ] || fail "15c f: uninstall left .specs/.gitignore: $(cat "$SA/.specs/.gitignore")"
 "$KH/install.sh" "$SD" --uninstall >/dev/null
 [ -f "$SD/.specs/kit.bak-0.4.1/scripts/mine.py" ] && [ -f "$SD/.specs/features/f-1/requirements.md" ] && [ -f "$SD/.specs/steering/extra.md" ] || fail "15c f: uninstall removed a backup or a project file"
 ! grep -q "specter" "$SD/AGENTS.md" || fail "15c f: uninstall left the block"; grep -q "^TOP of mine" "$SD/AGENTS.md" || fail "15c f: uninstall lost user text"
