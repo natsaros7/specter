@@ -125,7 +125,7 @@ new dependency.
   before and after (the safety net, in its own commit). Standard build; deep review
   Verify: `python3 tests/lib_test.py`, `tests/merge_bar_test.py`, `tests/handover_test.py`, `tests/track_test.py` exit 0;
   `git diff --stat` shows the kit's net line count down; then the full gates through `gates.py --head`
-- [ ] 6 **The kit boundary.** `org_check.py` moves to `tests/`; kit cards say which files are in the specter repo and not installed — [REQ-V255-21]
+- [x] 6 **The kit boundary.** `org_check.py` moves to `tests/`; kit cards say which files are in the specter repo and not installed — [REQ-V255-21]
   Touches: `git mv kit/scripts/org_check.py tests/org_check.py` (its `--root` default; the paragraph rule),
   `kit/roles/organizer.md`, `kit/roles/planner.md`, `kit/playbooks/organize.md`, `kit/playbooks/final-pr.md`,
   `kit/playbooks/goal.md`, `kit/docs/review-loop.md`, `docs/reference.md` (the org_check line out),
