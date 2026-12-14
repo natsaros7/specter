@@ -23,7 +23,7 @@ def integration(feature):
 
 
 def precheck(sandbox, feature, n, plat):
-    """Exit 2 on bad input, 1 on failed preconditions, before anything is created; None when the task may start."""
+    """Exit 2 on bad input, failed preconditions included (one stderr line), before anything is created; None when the task may start."""
     def bad(msg):
         print(f"task: {msg}", file=sys.stderr)
         return 2
@@ -33,8 +33,7 @@ def precheck(sandbox, feature, n, plat):
         return bad("sandbox: the working tree must be clean")
     fails = preconditions(sandbox, feature)
     if fails:
-        print("preconditions: FAIL\n" + "\n".join(f"  - {f}" for f in fails))
-        return 1
+        return bad("preconditions failed: " + "; ".join(fails))
     if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
         return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
     if plat:

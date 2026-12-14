@@ -2,6 +2,8 @@
 the trusted git and kit calls, the local remote check, and the gates' child env. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -12,7 +14,7 @@ from pathlib import Path
 
 from halt import Halt
 from stream import _open_regular, read_result
-from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, _git, _prune_state
+from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _prune_state
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 # The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
@@ -112,10 +114,36 @@ def _cleanup(sandbox, work):
     _prune_state()
 
 
+def repo_key(repo):
+    """The first 16 hex of the sha256 of repo's resolved git common dir, which every worktree of one clone shares (its path when
+    git cannot say)."""
+    r = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    where = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else repo
+    return hashlib.sha256(str(Path(where).resolve()).encode()).hexdigest()[:16]
+
+
+def lock(name, what):
+    """(fd, None) once STATE/locks/<name> is held exclusively, until the fd closes or the process ends (the OS frees it, even
+    after kill -9); (None, why) when another process holds it or it cannot be taken: the caller refuses, never runs unlocked."""
+    path = STATE / "locks" / name
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as e:
+        return None, f"cannot lock {what} ({path}): {e.strerror or e}"
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd, None
+    except OSError as e:
+        os.close(fd)
+        held = e.errno in (errno.EWOULDBLOCK, errno.EAGAIN)
+        return None, f"another run holds {what} ({path})" if held else f"cannot lock {what} ({path}): {e.strerror or e}"
+
+
 class Workspace:
     """Worktrees, invariants and trusted calls; every station reaches them through the carrier."""
 
-    def git(self, *args, errors=None):
+    def git(self, *args, errors="replace"):
         r = _git(self.task_wt, *args, adm=self.adm["task"], errors=errors)
         if r.returncode:
             raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}", kind="infra")

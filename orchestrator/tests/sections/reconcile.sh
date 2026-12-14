@@ -289,6 +289,42 @@ printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pr
 [ "$rc" = 1 ] && [ -f "$W"/work/*/escalation.md ] && printf '%s\n' "$jr" | grep -q '"event": "escalation_post_failed"' && printf '%s\n' "$jr" | grep -q '"event": "plan_row_failed"' \
   && ! printf '%s\n' "$out" | grep -q Traceback || fail "o17t: both writes failing wanted exit 1, escalation.md, both journal lines (rc=$rc): $out"
 fi
+if c17 u; then clean17  # [REQ-V255-09] one run per sandbox (every worktree of its clone) and one per task; a killed run's lock is free
+# wait17.sh <marker> <fake>: says it started (<marker>.started), waits for <marker>.go, then runs <fake>
+printf '#!/bin/sh\ntouch "$1.started"; i=0; while [ ! -e "$1.go" ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done\nshift; exec /bin/sh "$@"\n' \
+  > "$TMP/wait17.sh"
+up17() { i=0; while [ ! -e "$1.started" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done; [ -e "$1.started" ] || fail "o17u: no builder started ($1)"; }
+held17() { [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^task: another run holds $1 (.*/locks/$2" || fail "o17u: wanted exit 2 naming $1 (rc=$rc): $out"; }
+fx "$S/u" 'test -f edited.txt'; git -C "$S/u" worktree add -q --detach "$S/u2" HEAD; M="$S/u.m"
+cfg4 "/bin/sh $TMP/wait17.sh $M $F/gen.sh" edit.sh "/bin/sh $F/rv.sh clean"; cp "$C.4" "$S/u.hold.json"
+cfg4 fail.sh edit.sh "/bin/sh $F/rv.sh clean"; cp "$C.4" "$S/u.fail.json"
+(cd "$S/u" && exec python3 "$O/specter_run.py" --config "$S/u.hold.json" task f 1 --sandbox "$S/u" > "$S/u.a" 2>&1) & ap=$!; up17 "$M"
+for sb in "$S/u" "$S/u2"; do
+  rc=0; out=$(cd "$sb" && run --config "$S/u.fail.json" task f 1 --sandbox "$sb" 2>&1) || rc=$?; held17 "the sandbox .*/$(basename "$sb")" sandbox-
+done
+touch "$M.go"; arc=0; wait "$ap" || arc=$?
+[ "$arc" = 0 ] && ! grep -q '"kind": "tripwire"' "$W"/journal/*-"$ap".jsonl || fail "o17u: the held run wanted exit 0, no tripwire (rc=$arc): $(cat "$S/u.a")"
+mkdir -p "$W"; rm -rf "$W/locks"; : > "$W/locks"  # a locks folder that cannot be made: refused, never a run without the lock
+rc=0; out=$(cd "$S/u" && run --config "$S/u.fail.json" task f 1 --sandbox "$S/u" 2>&1) || rc=$?; rm -f "$W/locks"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -q "^task: cannot lock the sandbox .*/u (.*/locks/sandbox-" \
+  || fail "o17u: an unwritable locks folder wanted exit 2 (rc=$rc): $out"
+# two --plan runs of one task on two clones of one remote: the second exits 2 naming the task lock and writes nothing
+fx "$S/up" 'test -f edited.txt'; mkremote "$S/up"; git clone -q "$RMT" "$S/uq"; M="$S/up.m"
+cfg6 "/bin/sh $TMP/wait17.sh $M $F/gen.sh" edit.sh "/bin/sh $F/rv.sh clean"; plat13; cp "$C.4" "$S/up.hold.json"
+cfg6 fail.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13
+(cd "$S/up" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret \
+  exec python3 "$O/specter_run.py" --config "$S/up.hold.json" task f 1 --sandbox "$S/up" --plan 7 > "$S/up.a" 2>&1) & ap=$!; up17 "$M"
+nd17() { grep -l '"event": "dispatch"' "$W"/journal/*.jsonl | wc -l; }; n0=$(nd17)  # journals with a dispatch: B adds none
+rerun17 "$S/uq"; held17 "task f/1" "task-o_r-f-1"
+[ "$(nd17)" = "$n0" ] && nowrite17 || fail "o17u: the refused run wanted no dispatch, no write ($n0 $(nd17)): $(cat "$GL" "$HOME/git.log")"
+touch "$M.go"; wait "$ap" || true
+# kill -9 frees the lock: the next run on the sandbox starts
+rm -f "$S/u.m.started" "$S/u.m.go"; M="$S/u.m"
+(cd "$S/u" && exec python3 "$O/specter_run.py" --config "$S/u.hold.json" task f 1 --sandbox "$S/u" > /dev/null 2>&1) & ap=$!; up17 "$M"
+kill -9 "$ap"; wait "$ap" 2>/dev/null || true; touch "$M.go"
+rc=0; out=$(cd "$S/u" && run --config "$S/u.fail.json" task f 1 --sandbox "$S/u" 2>&1) || rc=$?
+[ "$rc" = 1 ] && ! printf '%s\n' "$out" | grep -q "another run holds" || fail "o17u: after kill -9 a run on the sandbox wanted to start (rc=$rc): $out"
+fi
 if c17 k; then clean17  # the api allow-list: issue events are read-only, and only for a numbered item
 PRE17='import json, os, sys
 sys.dont_write_bytecode = True

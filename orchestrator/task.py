@@ -21,7 +21,7 @@ from resume import Reconcile, resume
 from review import Review
 from route import Route
 from specter_run import STATE
-from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident
+from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident, lock, repo_key
 # re-exported for the selftest (o4, o8, o10, o11) and tests/prop.py, which import them from here
 from assemble import gates_text
 from gaterun import env_fault
@@ -91,6 +91,15 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
     rc = precheck(sandbox, feature, n, plat)
     if rc is not None:
         return rc
+    # one run per sandbox (a second one's worktrees trip the first's gitdir check) and per task (two would both pay): held to exit
+    locks = [(f"sandbox-{repo_key(sandbox)}", f"the sandbox {sandbox}")]
+    if plat:
+        locks.append((f"task-{plat.repo.replace('/', '_')}-{feature}-{n}", f"task {feature}/{n}"))
+    for name, what in locks:
+        why = lock(name, what)[1]  # the fd stays open: the lock lives until this process ends
+        if why:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=u
+            print(f"task: {why}", file=sys.stderr)
+            return 2
     run = TaskRun(cfg, sandbox, feature, n, journal, plat)
     try:
         if cfg["runtime"] == "container":

@@ -61,7 +61,7 @@ new dependency.
   Verify: `python3 tests/prop.py` exits 0 with property 2 at 300 cases; `sh tests/gates.sh --docker --only G3` exits 0;
   one hand run each of upgrade and uninstall in a `mktemp -d` project (transcripts in the PR); then the full gates
   through `gates.py --head`
-- [ ] 3 **Orchestrator fixes.** A lock per sandbox and task, a tolerant decoder, the rerun hint with `--plan`, precheck exit 2, the organizer's SIGTERM cleanup — [REQ-V255-09] [REQ-V255-10] [REQ-V255-11] [REQ-V255-12] [REQ-V255-13]
+- [x] 3 **Orchestrator fixes.** A lock per sandbox and task, a tolerant decoder, the rerun hint with `--plan`, precheck exit 2, the organizer's SIGTERM cleanup — [REQ-V255-09] [REQ-V255-10] [REQ-V255-11] [REQ-V255-12] [REQ-V255-13]
   Touches: `orchestrator/workspace.py` (`lock`, `Workspace.git`), `orchestrator/task.py` (`run_task`),
   `orchestrator/specter_run.py` (`_git`'s default, same line count), `orchestrator/review.py` (the scan-allow read),
   `orchestrator/story_pr.py` (`close`'s diff call), `orchestrator/escalation.py` (`brief`, `post_text`, `RUN`),

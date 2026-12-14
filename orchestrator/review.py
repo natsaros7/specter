@@ -79,7 +79,7 @@ class Review:
         scan, rel = load(), ".specs/steering/scan-allow.txt"
         if scan is None:
             raise Halt(1, NOSCAN, kind="decision")
-        r = _git(self.sandbox, "show", f"{self.base}:{rel}")  # a non-UTF-8 file raises in _git: an "internal error" halt, fails closed
+        r = _git(self.sandbox, "show", f"{self.base}:{rel}", errors=None)  # strict: a non-UTF-8 file raises, an "internal error" halt, fails closed
         try:
             allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
         except re.error as e:
