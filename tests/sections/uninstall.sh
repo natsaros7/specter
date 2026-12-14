@@ -64,6 +64,7 @@ done
   cmp -s "$TMP/t6/ke" "$D/$G" && echo "$out" | grep "^Kept (edited):" | grep -qF "$G" || fail "6 (7): the edited playbook not kept and listed: $out"
   [ "$(cd "$D/.specs/kit" && find . | sort | tr '\n' ' ')" = ". ./playbooks ./playbooks/goal.md " ] || fail "6 (7): more left: $(find "$D/.specs/kit")"
   ! echo "$out" | grep -qE '^Removed:.* \.specs/kit/(,|$)' || fail "6 (7): .specs/kit/ reported removed with a file in it: $out"
+  echo "$out" | grep "^Removed:" | grep -qE "[0-9]+ files under \.specs/kit/ \(the folder stays" || fail "6 (7): no kept-folder wording: $out"
 ) || r6=1
 [ "$r6" = 0 ] || fail "6: a case above failed"
 

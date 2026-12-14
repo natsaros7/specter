@@ -70,6 +70,12 @@ chmod -R u+w "$RO/.specs"; out=$(as15 "$KH/install.sh" "$RO" --agents=claude 2>&
 [ -z "$(find "$RO/.specs" -maxdepth 1 -name 'kit.bak-old-*')" ] || fail "15j: the second upgrade left the leftover: $out"
 mkdir -p "$RO/.specs/kit.bak-new/x"; as15 "$KH/install.sh" "$RO" --agents=claude >/dev/null 2>&1
 [ ! -e "$RO/.specs/kit.bak-new" ] || fail "15j: a planted kit.bak-new/ survived a run"
+# leftovers the sweep cannot remove, named as this run's pid would name them (a fresh container reuses pids): it still lands
+for n in 4242 4242-0; do mkdir -p "$RO/.specs/kit.bak-old-$n/ro"; : > "$RO/.specs/kit.bak-old-$n/ro/f"; chmod 555 "$RO/.specs/kit.bak-old-$n/ro"; done
+rc=0; out=$(as15 python3 -c 'import os, runpy, sys; os.getpid = lambda: 4242; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' \
+  "$KH/kit/scripts/install.py" "$KH" "$RO" --agents=claude 2>&1) || rc=$?
+[ "$rc" = 0 ] && cmp -s "$KH/VERSION" "$RO/.specs/kit/VERSION" && echo "$out" | grep -qF "kit.bak-old-4242/" || fail "15j: a pid clash: rc=$rc $out"
+chmod -R u+w "$RO/.specs"
 fi; if sect 15b "upgrading.md: a block per CHANGELOG release above 0.4.1, and each key default equals the script's"; then
 UG="$KIT/kit/docs/upgrading.md"
 for v in $(awk '/^## \[0\.4\.1\]/{exit} /^## \[[0-9]/{gsub(/[][]/,"",$2); print $2}' "$KIT/CHANGELOG.md"); do
@@ -177,9 +183,12 @@ out=$(up15 "$SM"; up15 "$SM"); cmp -s "$S15/m-a" "$SM/AGENTS.md" || fail "15c m:
 [ "$(echo "$out" | grep -cF "AGENTS.md: specter markers are broken (1 begin, 0 end): fix them by hand; left as is")" = 2 ] || fail "15c m: not named: $out"
 SN="$S15/n"; cp -R "$SA" "$SN"; cat "$SA/AGENTS.md" "$SA/AGENTS.md" > "$S15/n-a"; cp "$S15/n-a" "$SN/AGENTS.md"
 out=$(up15 "$SN"; "$KH/install.sh" "$SN" --uninstall 2>&1); cmp -s "$S15/n-a" "$SN/AGENTS.md" || fail "15c n: two blocks merged or removed: $out"
-[ "$(echo "$out" | grep -cF "AGENTS.md: specter markers are broken (2 begin, 2 end)")" = 2 ] || fail "15c n: two blocks not named twice: $out"
+[ "$(echo "$out" | grep -cxF "  AGENTS.md: specter markers are broken (2 begin, 2 end): fix them by hand; left as is")" = 2 ] || fail "15c n: $out"
 # REQ-V255-06: an upgrade killed between its two renames: the next run puts the old kit back, then upgrades it
-SK="$S15/k"; cp -R "$B15" "$SK"; mv "$SK/.specs/kit" "$SK/.specs/kit.bak-old-1"; out=$(up15 "$SK")
+SK="$S15/k"; cp -R "$B15" "$SK"; mv "$SK/.specs/kit" "$SK/.specs/kit.bak-old-1"
+# a newer, partly deleted leftover beside it (a removal that failed earlier) is never the one put back
+mkdir -p "$SK/.specs/kit.bak-old-0/scripts"; : > "$SK/.specs/kit.bak-old-0/scripts/x"; touch -t 203001010000 "$SK/.specs/kit.bak-old-0"
+rc=0; out=$(up15 "$SK") || rc=$?; [ "$rc" = 0 ] || fail "15c k: rc=$rc: $out"
 grep -qx "$NEWV" "$SK/.specs/kit/VERSION" && [ -z "$(baks "$SK")" ] && echo "$out" | grep -q "upgrade 0.4.1 -> $NEWV" || fail "15c k: not restored: $out"
 # REQ-V255-08: a teammate's clone at another path writes the same bytes, and SKILL.md links the public repository
 K2="$S15/clone2"; cp -R "$KH" "$K2"; SQ="$S15/q"; cp -R "$SA" "$SQ"; Q=.claude/skills/spec-first/SKILL.md
