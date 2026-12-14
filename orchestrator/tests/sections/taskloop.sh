@@ -116,7 +116,7 @@ root = Path(tempfile.mkdtemp())
 (root / "journal").mkdir()
 TASKS = "- [x] 1 a — [REQ-F-01]\n- [ ] 2 b · after: 1 — [REQ-F-01]\n- [ ] 3 c · after: 1 — [REQ-F-01]\n"
 class Plat:
-    issue = None
+    issue, repo = None, "o/r"  # story_journals reads the platform repo (v260 task 3 fix)
     def __init__(self, stops):
         self.posted, self.checks, self.stops = [], 0, stops
     def check(self):
