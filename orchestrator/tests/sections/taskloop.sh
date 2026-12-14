@@ -17,6 +17,8 @@ clean32() { for f in prs issues comments events labels; do rm -f "$HOME/gh.$f"; 
 # org32 <sandbox> <platform>: one organize run, a fresh journal unless keepj=1; sets rc, out (stdout), err, last (the last stdout line), kids
 org32() { [ -n "${keepj:-}" ] || rm -rf "$W/journal" "$W/runs" "$W/work"
   PLAT=$2; cfg6 "/usr/bin/env python3 $F/taskgen.py" edit.sh "/bin/sh $F/rv.sh clean"; plat13
+  [ -z "${si32:-}" ] || python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c.setdefault("organize", {})["status_issue"]=int(sys.argv[2])
+json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$si32"
   _p=$PATH; export PATH="$FB:$PATH" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret FAKE_DOCKER_LOG="$LOG"
   rc=0; out=$(runpy "$O/organize.py" --config "$C.4" --sandbox "$1" 2> "$S/err") || rc=$?; PATH=$_p; unset CLAUDE_CODE_OAUTH_TOKEN FAKE_DOCKER_LOG
   err=$(cat "$S/err"); last=$(printf '%s\n' "$out" | tail -n 1); kids=$(cat "$W"/journal/*.jsonl 2>/dev/null | grep -c '"event": "organize_task"' || true); }
@@ -79,7 +81,7 @@ fx32 "$S/j" '- [ ] 1 do it — [REQ-F-99]\n'; clean32 "$RMT"; org32 "$S/j" "$PLA
   || fail "o32j: a spec_lint failure wanted a hold at board naming it (rc=$rc): $out $(body32 organize 100)"
 # k: [REQ-V255-09] another run holds the sandbox lock: held at operations, no child, the sandbox not moved; a live organizer of the
 #    sandbox (its organize lock) makes a second one exit 2 with nothing written
-hold32() { python3 - "$O" "$1" "$S/t" "$S/k.m" <<'PY' &
+hold32() { python3 - "$O" "$1" "${2:-$S/t}" "$S/k.m" <<'PY' &
 import os, sys, time
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
@@ -219,6 +221,54 @@ assert all(env.get(k) for k in ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"
 assert "GH_TOKEN" not in env and "GITHUB_TOKEN" not in env, env
 assert os.path.isdir(env["GH_CONFIG_DIR"]) and not os.listdir(env["GH_CONFIG_DIR"]), env
 PY
+# l: (v260 REQ-V260-08, -09) story end at stage review in sandbox c: two ended runs of this story (A32: task 1, its worktree in its
+#    work dir; B32: an organizer run), a live one (L32: this shell's pid) and another feature's ended run (X32). A32's and B32's
+#    containers, A32's network and both work dirs go, L32's and X32's stay, every journal stays, local orch/f/* but integration
+#    goes; one digest comment on the card (four sections, counts, the ask), the marker's cleaned names the tip; a second run
+#    removes and posts nothing. status_issue set: the comment goes there. A held sandbox lock keeps the branches. A failing
+#    track.py: the cleanup part and one failed line. Wrappers in front of the fakes list the containers and networks and answer
+#    track.py's REST reads (`gh api repos/...`, never -X: the platform's own calls all pass -X).
+end32() { clean32 "$RC"; dead=$(sh -c 'echo $$'); A32=20260101T000001-$dead; B32=20260101T000002-$dead; L32=20260101T000003-$$
+  X32=20260101T000004-$dead; python3 "$F/seed.py" pr '{"headRefName":"orch/f/integration","headRefOid":"x","body":"s\n\n<!-- specter:story-filled -->\n"}'
+  python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.comments"; d=json.load(open(f))
+for c in d: c["body"]=c["body"].replace("- feature: f\n","- feature: f\n- story_pr: 1\n")
+json.dump(d,open(f,"w"))'
+  python3 "$F/seed.py" journal "$A32" '[{"event":"task_start","n":1}]'; python3 "$F/seed.py" journal "$B32" '[{"event":"organize_stage","issue":100}]'
+  python3 "$F/seed.py" journal "$L32" '[{"event":"task_start","n":3}]'; python3 "$F/seed.py" journal "$X32" '[{"event":"task_start","feature":"other"}]'
+  git -C "$S/c" worktree prune; git -C "$S/c" for-each-ref --format='%(refname)' refs/heads/orch | while read -r r; do git -C "$S/c" update-ref -d "$r"; done
+  for r in "$A32" "$B32" "$L32" "$X32"; do mkdir -p "$W/work/$r"; done; git -C "$S/c" worktree add -q -b orch/f/task-1 "$W/work/$A32/task"
+  git -C "$S/c" branch orch/f/task-2; git -C "$S/c" branch orch/f/integration; rm -f "$LOG"
+  printf 'specter-%s-builder-1\nspecter-%s-planner-1\nspecter-%s-builder-1\nspecter-%s-builder-1\nunrelated\n' "$A32" "$B32" "$L32" "$X32" > "$S/ps"
+  printf 'specter-%s-net\nspecter-%s-net\nbridge\n' "$A32" "$L32" > "$S/nets"; }
+wrap32() { mv "$FB/docker" "$FB/docker.ok"; mv "$FB/gh" "$FB/gh.ok"
+  printf '#!/bin/sh\ncase "$1 $2" in "ps -a") cat "%s/ps";; "network ls") cat "%s/nets";; *) exec "%s/docker.ok" "$@";; esac\n' "$S" "$S" "$FB" > "$FB/docker"
+  printf '#!/bin/sh\ncase "$1 $2" in "api repos/o/r/"*) [ ! -e "%s/trackfail" ] || exit 1; echo "[]";; *) exec "%s/gh.ok" "$@";; esac\n' "$S" "$FB" > "$FB/gh"
+  chmod +x "$FB/docker" "$FB/gh"; }
+on100() { jq15 comments 'sum(c["issue"] == '"$1"' and "key=100-digest -->" in c["body"] for c in d)'; }
+wrap32; end32; keepj=1; org32 "$S/c" "$PC"; keepj=; d32=$(body32 organize 100-digest); tip=$(git --git-dir="$RC" rev-parse main)
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^story #100: stage review; ' \
+  && [ "$(grep -x 'specter-20260101T.*' "$LOG" | LC_ALL=C sort | tr '\n' ' ')" = "specter-$A32-builder-1 specter-$A32-net specter-$B32-planner-1 " ] \
+  && [ ! -e "$W/work/$A32" ] && [ ! -e "$W/work/$B32" ] && [ -d "$W/work/$L32" ] && [ -d "$W/work/$X32" ] \
+  && [ "$(ls "$W/journal" | grep -c '^20260101T00000[1-4]-')" = 4 ] \
+  && [ "$(git -C "$S/c" branch --list 'orch/f/*' --format='%(refname:short)')" = orch/f/integration ] \
+  || fail "o32l: story end wanted the ended runs' things gone, the live run's and X32's kept (rc=$rc): $out $err $(cat "$LOG")"
+for w32 in 'Merged since' 'In flight' 'Waiting on you' 'Milestones' '- removed: 2 containers, 1 networks, 2 work dirs, 2 local branches'; do
+  printf '%s\n' "$d32" | grep -qF -- "$w32" || fail "o32l: the digest wanted '$w32': $d32"; done
+printf '%s\n' "$d32" | grep -q '^- next: final review of #1; command: ' && body32 story 100 | grep -qx -- "- cleaned: $tip" && [ "$(on100 100)" = 1 ] \
+  || fail "o32l: wanted one digest on the card with the ask, and the marker's cleaned: $d32 / $(body32 story 100)"
+rm -f "$LOG" "$GL"; keepj=1; org32 "$S/c" "$PC"; keepj=
+[ "$rc" = 0 ] && ! grep -qxE -- '--- (rm|network)' "$LOG" && ! grep -qE -- '^--- api -X (POST|PATCH)' "$GL" \
+  || fail "o32l: a second run wanted no removal and no post (rc=$rc): $out $(cat "$LOG")"
+end32; si32=101; keepj=1; org32 "$S/c" "$PC"; keepj=; si32=
+[ "$rc" = 0 ] && [ "$(on100 101)" = 1 ] && [ "$(on100 100)" = 0 ] || fail "o32l: status_issue 101 wanted the digest there, not on the card (rc=$rc): $out $err"
+end32; hold32 sandbox "$S/c"; keepj=1; org32 "$S/c" "$PC"; keepj=; free32
+[ "$rc" = 0 ] && [ -n "$(git -C "$S/c" branch --list orch/f/task-2)" ] \
+  && body32 organize 100-digest | grep -q -- '^- kept: local branches and worktree registrations, another run holds the sandbox ' \
+  || fail "o32l: a held sandbox lock wanted the branches kept and named (rc=$rc): $out $(body32 organize 100-digest)"
+end32; touch "$S/trackfail"; keepj=1; org32 "$S/c" "$PC"; keepj=; rm -f "$S/trackfail"; d32=$(body32 organize 100-digest)
+[ "$rc" = 0 ] && printf '%s\n' "$d32" | grep -q '^- removed: 2 containers' && printf '%s\n' "$d32" | grep -q '^- the digest failed' \
+  && ! printf '%s\n' "$d32" | grep -q 'Merged since' || fail "o32l: a failing track.py wanted the cleanup part and one failed line (rc=$rc): $d32"
+mv -f "$FB/docker.ok" "$FB/docker"; mv -f "$FB/gh.ok" "$FB/gh"
 clean32 "$RT"; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
 if sect o33 "story PR and retro input (v210 task 4): one draft story PR once ahead of main, section 1, the close fill, the retro comment"; then
