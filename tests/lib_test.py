@@ -48,6 +48,19 @@ class Gh(unittest.TestCase):
         with self.assertRaisesRegex(_lib.Fail, "unexpected gh output"):
             self.facts({k: v for k, v in PR.items() if k != "base"})
 
+    def test_should_refuse_a_body_that_is_not_a_string(self):
+        for body in (5, {"x": 1}, True):
+            with self.assertRaisesRegex(_lib.Fail, "unexpected gh output"):
+                self.facts(dict(PR, body=body))
+
+    def test_should_read_a_null_body_as_empty(self):
+        self.assertEqual(self.facts(dict(PR, body=None))["body"], "")
+
+    def test_should_refuse_an_empty_ref_state_or_base(self):
+        for pr in (dict(PR, head=dict(PR["head"], ref="")), dict(PR, state=""), dict(PR, base={"ref": ""})):
+            with self.assertRaisesRegex(_lib.Fail, "unexpected gh output"):
+                self.facts(pr)
+
     def test_should_refuse_a_reply_that_is_not_json(self):
         os.environ["FAKE_GH"] = "not json"
         with self.assertRaisesRegex(_lib.Fail, "unexpected gh output"):

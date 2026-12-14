@@ -48,6 +48,7 @@ def pr_facts(repo, pr):
              "ref": h["ref"], "sha": h["sha"], "repo": (h["repo"] or {}).get("full_name"), "body": v["body"] or ""}
     except (KeyError, TypeError, AttributeError) as e:
         raise Fail("unexpected gh output for #%d: no %s" % (pr, e))
-    if not (re.fullmatch(r"[0-9a-f]{40}", str(f["sha"])) and all(isinstance(f[k], str) and f[k] for k in ("state", "base", "ref"))):
-        raise Fail("unexpected gh output for #%d: no head sha, state, base or head ref" % pr)
+    if not (re.fullmatch(r"[0-9a-f]{40}", str(f["sha"])) and isinstance(f["body"], str)
+            and all(isinstance(f[k], str) and f[k] for k in ("state", "base", "ref"))):
+        raise Fail("unexpected gh output for #%d: no head sha, state, base, head ref or string body" % pr)
     return f
