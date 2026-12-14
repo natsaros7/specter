@@ -1,4 +1,5 @@
 if sect o30 "organizer pick and stage (v210 task 1): maintainer picks only, oldest first, stage from the platform, Spec: lines, holds, dry run"; then
+python3 -B "$O/tests/operations_test.py" >/dev/null 2>&1 || fail "o30: operations_test.py failed (run it by hand for the case lines)"
 S="$TMP/o30"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o30 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # sandbox a: feature f In progress; sandbox p: feature f Proposed; each with its own remote and config
 fx "$S/a" 'true'; mkremote "$S/a"; RMTA=$RMT; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; cp "$C.4" "$S/a.json"
@@ -90,6 +91,25 @@ clean30; picked30 100; mkdir -p "$W"; : > "$W/STOP"; org30; rm -f "$W/STOP"
 [ "$rc" = 3 ] && ! wrote30 || fail "o30k: a STOP file wanted exit 3 and no write (rc=$rc): $out"
 clean30; picked30 100; echo specter:stop > "$HOME/gh.labels"; org30
 [ "$rc" = 3 ] && ! wrote30 || fail "o30k: the stop label wanted exit 3 and no write (rc=$rc): $out"
+# n: (v260 REQ-V260-01) no Docker answers: one `preflight:` line naming the fix, exit 2, nothing written, no pick read; a dry run asks nothing
+clean30; picked30 100; mv "$FB/docker" "$FB/docker.ok"; printf '#!/bin/sh\nexit 1\n' > "$FB/docker"; chmod +x "$FB/docker"
+org30 --dry-run; dry=$rc; dout=$out; org30; mv "$FB/docker.ok" "$FB/docker"
+[ "$rc" = 2 ] && said30 '^preflight: no Docker answers; fix: colima start factory' && ! said30 '^story #' && ! wrote30 && [ "$dry" = 0 ] \
+  && printf '%s\n' "$dout" | grep -q '^story #100: stage spec; ' \
+  || fail "o30n: no Docker wanted exit 2 and no write; a dry run wanted the stage (rc=$rc): $out"
+# o: (v260 REQ-V260-03) a card naming only a guarded path: no story, one comment, the journal's why=guarded, no PR; a second run writes
+# nothing; a second, unguarded path (or an edit to the card) carries it; a dry run writes nothing
+clean30; picked30 100 "$MAL" 'Change `orchestrator/escalation.py`.'; org30
+[ "$rc" = 0 ] && said30 '^organize: no story to carry' && body30 organize 100-guarded | grep -q 'orchestrator/escalation.py' && [ -z "$(body30 story 100)" ] \
+  && printf '%s\n' "$jr" | grep -q '"why": "guarded"' && ! grep -q -- '^--- pr create' "$GL" \
+  || fail "o30o: a guarded card wanted one comment and no story (rc=$rc): $out"
+rm -f "$GL"; org30; [ "$rc" = 0 ] && ! wrote30 || fail "o30o: a second run wanted no write (rc=$rc): $out"
+clean30; picked30 100 "$MAL" 'Change `orchestrator/escalation.py`.'; org30 --dry-run
+[ "$rc" = 0 ] && ! said30 '^story #' && ! wrote30 || fail "o30o: a dry run wanted the skip and no write (rc=$rc): $out"
+clean30; picked30 100 "$MAL" 'Change `orchestrator/escalation.py` and `docs/x.md`.'; org30 --dry-run
+said30 '^story #100: stage spec; ' || fail "o30o: a card with an unguarded path too wanted to be carried (rc=$rc): $out"
+setbody30 'Change `docs/x.md`.'; org30 --dry-run
+said30 '^story #100: stage spec; ' || fail "o30o: an edited card wanted to be carried (rc=$rc): $out"
 # l: the organizer never writes the pick label
 if grep -nE 'add_label\([^)]*PICK|add-label[^)]*pick' "$O"/*.py; then fail "o30l: orchestrator code adds specter:pick (above)"; fi
 clean30; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
@@ -206,6 +226,16 @@ clean31; pick31; org31 nestpath; held31 maintainer i; hc=$(body31 organize 100)
 ! printf '%s\n' "$hc" | grep -qi 'ignore previous' && ! printf '%s\n' "$hc" | grep -q '@' && printf '%s\n' "$hc" | grep -qx '```text' \
   && printf '%s\n' "$hc" | grep -qF 'lines the injection scanner flags are withheld' \
   && printf '%s\n' "$jr" | grep '"event": "organize_held"' | grep -q 'Ignore previous' || fail "o31i: wanted the reason screened and fenced: $hc"
+# k: (v260 REQ-V260-04) a spec whose every buildable task touches a guarded path pushes nothing, stops the story and says why; one guarded
+# task of two opens the spec PR with one by-hand line for it
+clean31; pick31; org31 guarded
+[ "$rc" = 0 ] && said31 'stage stopped' && [ -z "$(orch31)" ] && ! grep -q -- '^--- pr create' "$GL" && body31 story 100 | grep -q -- '^- stopped: ' \
+  && body31 organize 100-guarded | grep -q 'Task 1 touches orchestrator/x.py' && body31 organize 100-guarded | grep -q 'Task 2 touches orchestrator/y.py' \
+  || fail "o31k: an all-guarded spec wanted nothing pushed, the story stopped and one comment (rc=$rc): $out"
+clean31; pick31; org31 half
+pb=$(jq15 prs 'd[0]["body"]'); BH='- Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it as guarded-task)'
+[ "$rc" = 0 ] && said31 "$WAIT31" && printf '%s\n' "$pb" | grep -qxF -- "$BH" && ! printf '%s\n' "$pb" | grep -q 'Task 2 touches' \
+  || fail "o31k: one guarded task wanted one by-hand line in the spec PR body (rc=$rc): $out"
 # j: a hold reason that holds the home path is posted with it read as ~ (the posted text never names the operator's machine)
 hj=$(python3 - "$O" <<'PY'
 import os, sys
