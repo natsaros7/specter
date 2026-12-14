@@ -30,12 +30,13 @@ Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR
    remote-tracking ref, then the local one, only when its tip is the merged head and no other local branch unmerged
    into the fetched base contains it (a stacked branch still needs it for git rebase --onto: the audit lists it once
    nothing keeps it). Branch names are URL-encoded in REST paths.
-8. The landing audit below; a finding makes the exit code 3.
+8. The landing audit below; a finding of this landing (a worktree on the merged branch or at its head) or a step that could
+   not run makes the exit code 3; any other finding prints as "audit (not this landing)" and leaves the code alone.
 
 The landing audit (--audit alone, and after every merge), read-only. Findings:
 - track.py --audit [--config FILE] exiting 1 (its lines printed) or anything else but 0 ("track: could not run");
   --skip-track prints "track: skipped" for a project without a board.
-- A registered worktree on a branch whose HEAD is the head sha of a merged PR from that branch (one REST read each;
+- A registered worktree (not the main one) on a branch whose HEAD is the head sha of a merged PR from that branch (one REST read each;
   a reused branch with new commits is no finding).
 - A __pycache__ folder under the kit folder this script runs from, as a path from a repo root read from the script's
   own path (.specs/kit/ when installed, else kit/), in any registered worktree of the working directory's repo: a .pyc
@@ -48,8 +49,9 @@ A refusal writes nothing to GitHub: no ready flip, no PATCH, no DELETE; the bar 
 (a caller piping into head) loses the output, never the rest of the landing.
 Exit 0 merged and cleaned; 1 refused, nothing merged; 2 a bad argument or a tool failure before the merge call;
 3 merged, or possibly merged, with a merge-call error, a re-read that does not confirm the merge at the head into the
-checked base, a cleanup failure, an unexpected error or Ctrl-C at or after the merge call, or an audit finding. Never
-retry an exit 3: clear what it printed and run --audit to 0 before the next merge. --audit alone: exit 0 clean, 1 a
+checked base, a cleanup failure, an unexpected error or Ctrl-C at or after the merge call, or an audit finding of this
+landing or an audit step that could not run. Never retry an exit 3: clear what it printed; "audit (not this landing)"
+lines go to their owner and do not stop the line. --audit alone: exit 0 clean, 1 a
 finding, 2 a bad argument or a git or gh failure.
 """
 import argparse
@@ -65,6 +67,7 @@ sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__
 HERE = Path(__file__).resolve().parent
 # the kit folder as a path from a repo root, read from this script's own path with no git call (G3 runs a copy without
 # .git): .specs/kit when installed, else the folder's own name (kit/ in the kit's source); the cwd only picks the repo
+LANDED = []  # [ref, head sha] once this run has confirmed its merge: the audit tells this landing's leftovers from the rest
 KIT = Path(".specs/kit") if HERE.parent.parent.name == ".specs" else Path(HERE.parent.name)
 sys.path.insert(0, str(HERE))
 import pr_body  # noqa: E402
@@ -148,21 +151,26 @@ def track_findings(repo, config):
     return ["track: %s" % ("mismatches, listed above" if p.returncode == 1 else "could not run (exit %d) %s" % (p.returncode, last))]
 
 
-def audit(repo, config, skip_track):
-    """[finding] of the landing audit; Fail (or a gh output error) when the audit itself cannot run."""
-    found = [] if skip_track else track_findings(repo, config)
+def audit(repo, config, skip_track, landing=None):
+    """(mine, stuck, rest) of the landing audit; Fail (or a gh output error) when the audit itself cannot run.
+    mine: a worktree on the merged branch or at the merged head (`landing` = (ref, head)); stuck: a step that could not
+    run; rest: every other finding, someone else's leftover."""
+    mine, stuck, rest = [], [], []
+    for f in [] if skip_track else track_findings(repo, config):
+        (stuck if f.startswith("track: could not run") else rest).append(f)
     if skip_track:
         say("track: skipped")
     wts = worktrees()
-    for w in wts:
-        if w["branch"]:
+    for i, w in enumerate(wts):
+        if w["branch"] and i:  # the first row is the main worktree: the clone the bar runs in is no leftover
             who = quote(repo.split("/")[0] + ":" + w["branch"][len("refs/heads/"):], safe="")
-            found += ["the worktree %s is at #%d's merged head: remove it" % (w["path"], int(p["number"]))
-                      for p in api_json("repos/%s/pulls?state=closed&head=%s&per_page=100" % (repo, who))
-                      if p["merged_at"] and p["head"]["sha"] == w["head"]]
-        found += ["%s: a __pycache__ in the kit folder (the trust check trips on a .pyc there)" % os.path.join(d, "__pycache__")
-                  for d, dirs, _ in os.walk(str(Path(w["path"]) / KIT)) if "__pycache__" in dirs]
-    return found + gone_branches({w["branch"] for w in wts})
+            for p in api_json("repos/%s/pulls?state=closed&head=%s&per_page=100" % (repo, who)):
+                if p["merged_at"] and p["head"]["sha"] == w["head"]:
+                    ours = landing and (w["branch"] == "refs/heads/" + landing[0] or w["head"] == landing[1])
+                    (mine if ours else rest).append("the worktree %s is at #%d's merged head: remove it" % (w["path"], int(p["number"])))
+        rest += ["%s: a __pycache__ in the kit folder (the trust check trips on a .pyc there)" % os.path.join(d, "__pycache__")
+                 for d, dirs, _ in os.walk(str(Path(w["path"]) / KIT)) if "__pycache__" in dirs]
+    return mine, stuck, rest + gone_branches({w["branch"] for w in wts})
 
 
 def origin_holders(ref):
@@ -195,14 +203,17 @@ def gone_branches(used):
     return found
 
 
-def audited(repo, config, skip_track):
-    """The audit's exit code: 0 clean, 1 a finding, 2 the audit could not run."""
+def audited(repo, config, skip_track, landing=None):
+    """The audit's exit code: 0 clean, 1 a finding, 2 the audit could not run. After a merge (`landing` given) only this
+    landing's findings and a step that could not run count; the rest print as someone else's and leave the code alone."""
     try:
-        found = audit(repo, config, skip_track)
+        mine, stuck, rest = audit(repo, config, skip_track, landing)
     except (Fail, ValueError, KeyError, TypeError, AttributeError) as e:
         say("audit failed: %s" % e)
         return 2
-    emit("".join("merge_bar: audit: %s\n" % f for f in found))
+    emit("".join("merge_bar: audit: %s\n" % f for f in mine + stuck))
+    emit("".join("merge_bar: audit%s: %s\n" % (" (not this landing)" if landing else "", f) for f in rest))
+    found = mine + stuck + ([] if landing else rest)
     say("audit clean" if not found else "audit: %d finding(s)" % len(found))
     return 1 if found else 0
 
@@ -277,6 +288,7 @@ def land(repo, pr, f, base_sha, default):
         say("merged #%d, but at %s into %s where the bar checked %s into %s; no cleanup" % (pr, g["sha"], g["base"], head, base))
         return 3
     say("merged #%d at %s into %s" % (pr, head, base))
+    LANDED[:] = [f["ref"], head]
     try:
         ok = cleanup(repo, f, base_sha, default)
     except (Fail, ValueError, KeyError, TypeError) as e:
@@ -384,7 +396,7 @@ def main(argv=None):
     if rc not in (0, 3):
         return rc
     try:
-        return 3 if audited(a.repo, a.config, a.skip_track) else rc
+        return 3 if audited(a.repo, a.config, a.skip_track, LANDED or None) else rc
     except (Exception, KeyboardInterrupt) as e:  # after a merge: exit 3, as in merge()
         return unexpected(a.pr, e)
 

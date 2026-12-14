@@ -17,10 +17,10 @@ from pathlib import Path
 
 def changed_files(argv):
     if argv[:1] == ["--range"]:
-        cmd = ["git", "diff", "--name-only", argv[1]]
+        cmd = ["git", "diff", "--name-only", "-z", argv[1]]
     else:
-        cmd = ["git", "diff", "--cached", "--name-only", "--diff-filter=ACMRD"]
-    return [line for line in subprocess.check_output(cmd, text=True).splitlines() if line]
+        cmd = ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRD"]
+    return [f for f in subprocess.check_output(cmd, text=True).split("\0") if f]  # -z: git quotes a non-ASCII name otherwise
 
 
 def matches(path, globs):
@@ -28,6 +28,9 @@ def matches(path, globs):
 
 
 def main(argv):
+    if argv[:1] == ["--range"] and len(argv) < 2:
+        print("usage: spec_sync_check.py [--range A...B]")
+        return 2
     specs = Path(__file__).resolve().parents[2]
     config = {"spec_sync": "warn", "code_globs": [], "ignore_globs": []}
     path = specs / "spec-kit.json"

@@ -1038,6 +1038,11 @@ audited("track.py exit 2 is a finding (could not run), not an audit error", 1, [
         more={"project-ctx": [[1, "", "HTTP 401"]]})
 audited("--skip-track prints track: skipped and runs no track", 0, ["track: skipped"], ["#5"], args=AUDIT + ("--skip-track",), more=ISSUE5)
 audited("a worktree at a merged PR's head", 1, ["#7"], setup=wt_branch, more={"closed": MERGED_AT_H})
+def main_at_head(clone, d):
+    git_(clone, "checkout", "-q", HEAD_REF)
+
+
+audited("the main clone checked out at a merged PR's head is no finding", 0, setup=main_at_head, more={"closed": MERGED_AT_H})
 audited("a worktree on a reused branch with a new commit is no finding", 0, setup=wt_new_commit, more={"closed": MERGED_AT_H})
 audited("a __pycache__ in the kit folder of a worktree", 1, ["__pycache__"], setup=pycache_kit)
 audited("a __pycache__ in a source folder is no finding", 0, absent=["__pycache__"], setup=pycache_src)
@@ -1057,13 +1062,22 @@ audited("--audit with a PR is a bad argument", 2, args=("7",) + AUDIT)
 audited("neither a PR nor --audit is a bad argument", 2, args=("--repo", "o/r"))
 
 
-def merge_then_finding():
-    rc, out, calls, clone = run_bar(more=ISSUE5)
-    if rc != 3 or writes(calls) != [put_of(), DELETE] or "#5 open, but not on the board" not in out:
-        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+def landing_audit(name, rc_want, why=(), absent=(), setup=None, **kw):
+    """A merge followed by the audit: the exit code and the lines (REQ-V255-02)."""
+    def run():
+        rc, out, calls, _ = run_bar(setup=setup, **kw)
+        miss = [w for w in why if w not in out] + ["no " + a for a in absent if a in out]
+        if rc != rc_want or writes(calls)[:1] != [put_of()] or miss:
+            return "want rc %s; got rc %s, writes %s, missing %s: %s" % (rc_want, rc, writes(calls), miss, out.strip()[-400:])
+    case("bar: " + name, run)
 
 
-case("bar: a merge followed by an audit finding exits 3", merge_then_finding)
+NOT_MINE = "audit (not this landing): "
+landing_audit("a merge followed by someone else's track finding exits 0 and says whose it is", 0,
+              [NOT_MINE + "track: mismatches", "#5 open, but not on the board"], more=ISSUE5)
+landing_audit("a merge while track could not run exits 3", 3, ["audit: track: could not run"], more={"project-ctx": [[1, "", "HTTP 401"]]})
+landing_audit("a merge while a worktree sits at the merged head exits 3", 3, ["audit: the worktree", "merged head"], setup=wt_branch,
+              more={"closed": MERGED_AT_H})
 
 
 def tracked(clone):

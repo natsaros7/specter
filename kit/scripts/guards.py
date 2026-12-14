@@ -66,9 +66,11 @@ def changed(root, base):
     if mb.returncode:
         raise Bad("no merge base with %s (%s): pass --all, or --only with keys" % (base, mb.stderr.strip() or "not a git repo"))
     lines, path = set(), None
-    for l in git("diff", "-U0", "--no-color", "--no-ext-diff", mb.stdout.strip()).stdout.splitlines():
+    # shortcut: a name with " or a control character stays quoted by git and is not read; upgrade if a guarded file needs one
+    pinned = ("-c", "core.quotePath=false", "diff", "--src-prefix=a/", "--dst-prefix=b/")
+    for l in git(*pinned, "-U0", "--no-color", "--no-ext-diff", mb.stdout.strip()).stdout.splitlines():
         if l.startswith("+++ "):
-            path = l[6:] if l.startswith("+++ b/") else None
+            path = l[6:].rstrip("\t") if l.startswith("+++ b/") else None  # git ends a path that holds a space with a tab
         m = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", l)
         if m and path:
             start = int(m.group(1))

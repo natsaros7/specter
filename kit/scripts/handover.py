@@ -29,7 +29,6 @@ import provenance  # noqa: E402
 import spec_graph  # noqa: E402
 
 IMAGES = {".png", ".jpg", ".jpeg", ".gif"}
-EVIDENCE = "refs/remotes/origin/evidence"
 
 
 class Stop(Exception):
@@ -115,32 +114,33 @@ def pr_info(repo, pr):
     return v.get("body") or "", v["head"]["ref"], v["head"]["sha"], (v["head"].get("repo") or {}).get("full_name")
 
 
-def evidence(pr, files, repo):
-    """Add each image to the evidence branch at <pr>/<name>; the link lines for them."""
+def evidence(pr, files, remote, full):
+    """Add each image to the evidence branch of `remote` (the PR's head repo `full`) at <pr>/<name>; the link lines for them."""
+    ev = "refs/remotes/%s/evidence" % remote
     for attempt in (0, 1):
-        git("fetch", "-q", "origin", "+refs/heads/evidence:" + EVIDENCE, ok=(0, 1, 128))
-        has, parent = git("rev-parse", "--verify", "-q", EVIDENCE, ok=(0, 1))
+        git("fetch", "-q", remote, "+refs/heads/evidence:" + ev, ok=(0, 1, 128))
+        has, parent = git("rev-parse", "--verify", "-q", ev, ok=(0, 1))
         has = not has  # True when the branch exists
         todo = []
         for p in files:
             _, blob = git("hash-object", "-w", "--no-filters", str(p))
-            if not has or git("rev-parse", "-q", "--verify", "%s:%d/%s" % (EVIDENCE, pr, p.name), ok=(0, 1, 128))[1] != blob:
+            if not has or git("rev-parse", "-q", "--verify", "%s:%d/%s" % (ev, pr, p.name), ok=(0, 1, 128))[1] != blob:
                 todo.append((blob, p.name))
         if not todo:
             break
         with tempfile.TemporaryDirectory() as d:
             env = {"GIT_INDEX_FILE": os.path.join(d, "index")}
             if has:
-                git("read-tree", EVIDENCE, env=env)
+                git("read-tree", ev, env=env)
             for blob, name in todo:
                 git("update-index", "--add", "--cacheinfo", "100644,%s,%d/%s" % (blob, pr, name), env=env)
             _, tree = git("write-tree", env=env)
         _, commit = git("commit-tree", tree, *(["-p", parent] if has else []), "-m", "evidence for #%d" % pr)
-        if git("push", "--no-verify", "origin", "%s:refs/heads/evidence" % commit, ok=(0, 1), timeout=None)[0] == 0:  # --no-verify: it carries no code
+        if git("push", "--no-verify", remote, "%s:refs/heads/evidence" % commit, ok=(0, 1), timeout=None)[0] == 0:  # --no-verify: it carries no code
             break
         if attempt:
-            raise Stop(2, "the evidence push was rejected twice; fetch origin evidence and rerun")
-    return ["![%s](https://raw.githubusercontent.com/%s/evidence/%d/%s)" % (p.name, repo, pr, p.name) for p in files]
+            raise Stop(2, "the evidence push was rejected twice; fetch %s evidence and rerun" % remote)
+    return ["![%s](https://raw.githubusercontent.com/%s/evidence/%d/%s)" % (p.name, full, pr, p.name) for p in files]
 
 
 def add_links(body, links):
@@ -176,7 +176,7 @@ def handover(a):
     if merge != "refs/heads/" + ref:
         raise Stop(2, "this branch pushes to %s, but PR #%d is on refs/heads/%s" % (merge, a.pr, ref))
     tick(a.specs, feature, int(n), remote, merge)
-    links = evidence(a.pr, files, a.repo)
+    links = evidence(a.pr, files, remote, full)
     try:
         body = pr_info(a.repo, a.pr)[0]
         new = add_links(body, links)
