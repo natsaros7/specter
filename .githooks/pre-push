@@ -34,6 +34,7 @@ if [ -n "$t" ] && [ -n "$b" ]; then
   for m in "$g/$t"-*-"$b"; do
     [ -e "$m" ] || continue
     mb=${m#"$g/$t-"}; mb=${mb%"-$b"}
+    case $mb in *[!0-9a-f]*) continue;; esac  # a base half that is not a full sha (a planted HEAD) is no marker
     if git merge-base --is-ancestor "$mb" HEAD 2>/dev/null; then echo "pre-push: tree $t already passed the gates (marker), skipping them" >&2; exit 0; fi
   done
 fi

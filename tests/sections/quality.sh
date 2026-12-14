@@ -229,6 +229,7 @@ hk; echo "$out" | grep -q RAN || fail "34g: no marker, so the gates run: $out"
 touch "$G/$tr_-$me-$bl"; hk; [ "$rc" = 0 ] && ! echo "$out" | grep -q RAN || fail "34g: a matching marker skips the gates (rc=$rc): $out"
 rm "$G"/*; touch "$G/$tr_-$me-0000000000000000000000000000000000000000"; hk; echo "$out" | grep -q RAN || fail "34g: another table blob runs the gates: $out"
 rm "$G"/*; touch "$G/0000000000000000000000000000000000000000-$me-$bl"; hk; echo "$out" | grep -q RAN || fail "34g: another tree runs the gates: $out"
+rm "$G"/*; touch "$G/$tr_-HEAD-$bl"; hk; echo "$out" | grep -q RAN || fail "34g: a base half that is not hex runs the gates: $out"
 gitq -C "$X" checkout -q --detach "$(git -C "$X" rev-parse main)"; off=$(git -C "$X" rev-parse HEAD); gitq -C "$X" checkout -q topic
 rm "$G"/*; touch "$G/$tr_-$off-$bl"; hk; echo "$out" | grep -q RAN || fail "34g: a base that is not an ancestor runs the gates: $out"
 fi

@@ -44,7 +44,7 @@
       "orchestrator/task.py": 2,
       "orchestrator/tests/lib.sh": 4,
       "orchestrator/tests/sections/board.sh": 18,
-      "orchestrator/tests/sections/config.sh": 13,
+      "orchestrator/tests/sections/config.sh": 12,
       "orchestrator/tests/sections/container.sh": 8,
       "orchestrator/tests/sections/escalate.sh": 1,
       "orchestrator/tests/sections/gates.sh": 11,
