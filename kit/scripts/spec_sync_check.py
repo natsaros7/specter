@@ -20,7 +20,7 @@ def changed_files(argv):
         cmd = ["git", "diff", "--name-only", "-z", argv[1]]
     else:
         cmd = ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRD"]
-    return [os.fsdecode(f) for f in subprocess.check_output(cmd).split(b"\0") if f]  # -z: git quotes a non-ASCII name otherwise; bytes: a Latin-1 name must not crash the hook
+    return [os.fsdecode(f) for f in subprocess.check_output(cmd).split(b"\0") if f]  # -z, as bytes: git quotes a non-ASCII name otherwise
 
 
 def matches(path, globs):
