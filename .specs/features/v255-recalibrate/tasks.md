@@ -170,7 +170,7 @@ new dependency.
   --specs .specs --list --all)" sh tests/gates.sh --docker --only G6` exits 0 with its `guards: N run, 0 FAIL` line
   quoted in the PR (every guard still bites after the cuts); `python3 kit/scripts/spec_lint.py --specs .specs --cites` exits 0;
   then the full gates through `gates.py --head`
-- [ ] 8 **The story PR to `main`, summary first.** The tasks' transcripts as Evidence, the proposed `AGENTS.md` lines flagged as the maintainer's edit, the CHANGELOG entry, the follow-up issue for what was left out; the maintainer merges it · after: 1, 2, 3, 4, 5, 6, 7 — [REQ-V255-25]
+- [x] 8 **The story PR to `main`, summary first.** The tasks' transcripts as Evidence, the proposed `AGENTS.md` lines flagged as the maintainer's edit, the CHANGELOG entry, the follow-up issue for what was left out; the maintainer merges it · after: 1, 2, 3, 4, 5, 6, 7 — [REQ-V255-25]
   Touches: `CHANGELOG.md` (Unreleased), this feature's Status line.
   Goal: the maintainer reads one PR and merges a recalibrated factory
   Read: `kit/playbooks/final-pr.md`; requirements.md "Not in this story"

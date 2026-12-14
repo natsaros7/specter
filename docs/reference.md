@@ -260,7 +260,7 @@ When `.specs/` already holds `features/`, `domains/`, `system/` or `steering/` a
 - `AGENTS.md`, `CLAUDE.md` and the other instruction files only get the marker block appended; your text stays byte for byte.
 - No git hook is installed (adopting never changes how commits behave). Add `--hook` to enable the spec-sync check.
 - An existing `spec-kit.json` is never rewritten, in any mode; the installed version is in `.specs/kit/VERSION`.
-- A role agent is not written into `.claude/agents/` when `~/.claude/agents/<role>.md` exists (any mode), so your user-level pins keep applying. A skill, Cursor rule or project agent that specter didn't write is kept, and uninstall leaves it too.
+- A role agent is written into `.claude/agents/` even when `~/.claude/agents/<role>.md` exists: the project copy takes precedence in that project, and the install says so. A skill, Cursor rule or project agent that specter didn't write is kept, and uninstall leaves it too.
 - A `.specs/kit/` that isn't specter's stops the install with exit 2 before anything is written.
 - Features marked `Done` or `Dropped` are history: their structural lint FAILs show as `WARN history: ...` and don't fail the run. Broken links and citations still fail.
 

@@ -1,6 +1,6 @@
 # v255 Recalibrate: fix what the 0.14.0 audit found before the next seat is built (Requirements)
 
-Status: Approved 2026-12-14 by the maintainer (plan on #620)
+Status: Done 2026-12-14 (story PR to main from story/recalibrate/integration; task PRs #630 to #636 merged at the bar)
 Tracker: #620 (recalibrate the factory). Closes #208 (a stray marker deletes user text) and #491 (G4 fails task PRs
 after a release); advances #281 (G6 section times). Branch `spec/v255-recalibrate`; story branch
 `story/recalibrate/integration`; task branches `story/recalibrate/task-<n>`. Size L: 20 audit findings in 8 tasks.
