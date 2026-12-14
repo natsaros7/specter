@@ -13,7 +13,7 @@
     "budgets": {"orchestrator/*.py": 400, "kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
-      "kit/scripts/install.py": 675,
+      "kit/scripts/install.py": 728,
       "kit/scripts/spec_lint.py": 982,
       "kit/scripts/tiers.py": 795,
       "orchestrator/specter_run.py": 448,
