@@ -31,7 +31,10 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         table order. A failure in the group lets the rest of the group finish; later rows read `not run`. A lane that
         yields no result counts as FAIL. List only gates that share no writable path (temp dirs, caches, ports). Default:
         every row runs in order.
-Exit 2: no file, no table, a row without exactly one code span, or a template placeholder (`<...>`) left in. Nothing
+--head also writes an empty marker `<git common dir>/specter/green/<tree>-<merge base>-<Gates table blob>` after a full
+        default run: no --file, every row exit 0, none of the spec-kit.json `gates_partial_env` variables set. The pre-push
+        hook skips a tree it names.
+Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
 import importlib.util
@@ -71,7 +74,7 @@ def split_row(line):
 
 def gate_rows(text):
     """[(label, command)] from the first Gate/Command table, or None when there is none. Raises ValueError on a row
-    whose Command cell doesn't hold exactly one code span."""
+    whose Command cell doesn't hold exactly one code span, or whose label is empty or already used."""
     head, rows = None, []
     for line in text.splitlines():
         if not line.lstrip().startswith("|"):
@@ -94,6 +97,8 @@ def gate_rows(text):
             raise ValueError("gate '" + label + "' needs exactly one `command` in its Command cell, found " + str(len(spans)))
         if re.fullmatch(r"<[^<>]*>", spans[0].strip()):
             raise ValueError("gate '" + label + "' still holds the template placeholder " + spans[0])
+        if not label or label in [l for l, _ in rows]:
+            raise ValueError("gate label '" + label + "' is " + ("already used by an earlier row" if label else "empty") + ": each row needs its own")
         rows.append((label, spans[0]))
     return rows or None
 
@@ -169,16 +174,21 @@ def lane(root, label, cmd):
         return subprocess.CompletedProcess(cmd, 1, stdout="gates: lane did not run: " + str(err) + "\n")
 
 
-def parallel_ids(specs):
-    """The gate ids spec-kit.json lists under gates_parallel (none when the file is absent); ValueError when it is not
-    a list of strings."""
+def listed(specs, key, example):
+    """The strings spec-kit.json lists under `key` (none when the file is absent); ValueError when it is not a list of
+    strings."""
     try:
-        ids = json.loads((specs / "spec-kit.json").read_text()).get("gates_parallel", [])
+        ids = json.loads((specs / "spec-kit.json").read_text()).get(key, [])
     except (OSError, ValueError, AttributeError):
         return set()
     if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
-        raise ValueError('gates_parallel must be a list of gate ids such as ["G3", "G6"]')
+        raise ValueError(key + " must be a list of strings such as " + example)
     return set(ids)
+
+
+def parallel_ids(specs):
+    """The gate ids spec-kit.json lists under gates_parallel."""
+    return listed(specs, "gates_parallel", '["G3", "G6"]')
 
 
 USAGE = "usage: gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] | --help"
@@ -220,6 +230,7 @@ def main(argv):
                 specs, rules = (Path(value).resolve(), rules) if flag == "--specs" else (specs, Path(value).resolve())
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
+    full = rules is None  # only the project's own table makes a run the one a marker may vouch for
     rules = rules or specs / "steering" / "spec-rules.md"
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a signal the caller ignores (nohup) stays ignored
         if signal.getsignal(s) is not signal.SIG_IGN:
@@ -252,7 +263,10 @@ def main(argv):
         add = git(top, "worktree", "add", "--detach", str(copy), sha)
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())
-        return gate_table(*(copy / p for p in where))
+        rc = gate_table(*(copy / p for p in where))
+        if rc == 0 and full:
+            mark_green(top, sha, base_sha, where[1], copy / where[0])
+        return rc
     finally:
         for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a second stop must not cut the cleanup short
             signal.signal(s, signal.SIG_IGN)
@@ -260,6 +274,27 @@ def main(argv):
             git(top, "worktree", "remove", "--force", "--force", str(copy))  # twice: a stopped `add` leaves it locked
             shutil.rmtree(str(copy), ignore_errors=True)
         git(top, "worktree", "prune")
+
+
+def mark_green(top, sha, base_sha, rules, specs):
+    """Write the empty marker .githooks/pre-push looks for: `<tree>-<merge base>-<Gates table blob>` of a head that passed a
+    full default run, so a tree is gated once. Nothing is written when a variable gates_partial_env lists is set (that run
+    gated less than the table says) or when any git lookup fails: the hook then runs the gates."""
+    try:
+        if any(v in os.environ for v in listed(specs, "gates_partial_env", '["GUARDS"]')):
+            return
+    except ValueError:
+        return
+    name = [git(top, *a) for a in (("rev-parse", sha + "^{tree}"), ("merge-base", sha, base_sha), ("rev-parse", sha + ":" + rules.as_posix()))]
+    common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if common.returncode or any(r.returncode or not r.stdout.strip() for r in name):
+        return
+    try:
+        green = Path(common.stdout.strip()) / "specter" / "green"
+        green.mkdir(parents=True, exist_ok=True)
+        (green / "-".join(r.stdout.strip() for r in name)).touch()
+    except OSError:  # no marker, so the hook gates again: slower, never wrong
+        pass
 
 
 def gate_table(specs, rules, root):

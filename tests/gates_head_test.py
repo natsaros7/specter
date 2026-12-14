@@ -38,7 +38,7 @@ def git(cwd, *args):
                           env=dict(os.environ, **GENV)).stdout.strip()
 
 
-def repo(rows, par=None):
+def repo(rows, par=None, partial=None):
     """A fresh repo whose .specs/steering/spec-rules.md holds `rows` ([(label, command)]), committed; and its own
     TMPDIR for gates.py's copy. Returns (src, tmpdir, out); out is a folder outside both for marker files, and OUT and SRC
     in a command stand for out and src."""
@@ -50,8 +50,8 @@ def repo(rows, par=None):
     git(src, "init", "-q", "-b", "main")
     (src / "x").write_text("one\n")
     table(src, [(label, cmd.replace("OUT", str(out)).replace("SRC", str(src))) for label, cmd in rows])
-    if par:
-        (src / ".specs/spec-kit.json").write_text('{"gates_parallel": %s}\n' % json.dumps(par))
+    if par or partial:
+        (src / ".specs/spec-kit.json").write_text(json.dumps({"gates_parallel": par or [], "gates_partial_env": partial or []}) + "\n")
     git(src, "add", "-A")
     git(src, "commit", "-qm", "init")
     return src, tmpdir, out
@@ -62,13 +62,13 @@ def table(src, rows):
         "| %s | %s | `%s` |\n" % (tuple(label.split(" ", 1)) + (cmd.replace("|", "\\|"),)) for label, cmd in rows))
 
 
-def env(tmpdir):
-    return dict(os.environ, PYTHONDONTWRITEBYTECODE="1", TMPDIR=str(tmpdir), **GENV)
+def env(tmpdir, **extra):
+    return dict(os.environ, PYTHONDONTWRITEBYTECODE="1", TMPDIR=str(tmpdir), **dict(GENV, **extra))
 
 
-def gates(src, tmpdir, *args):
+def gates(src, tmpdir, *args, **extra):
     r = subprocess.run([sys.executable, str(GATES), "--specs", str(src / ".specs")] + list(args), capture_output=True,
-                       text=True, env=env(tmpdir), timeout=60, stdin=subprocess.DEVNULL)
+                       text=True, env=env(tmpdir, **extra), timeout=60, stdin=subprocess.DEVNULL)
     return r.returncode, r.stdout, r.stderr
 
 
@@ -214,11 +214,17 @@ def stopped_in_checkout():
     (src / ".gitattributes").write_text("x filter=slow\n")
     git(src, "add", ".gitattributes")
     git(src, "commit", "-qm", "attrs")
-    git(src, "config", "filter.slow.smudge", "sleep 3; cat")
+    git(src, "config", "filter.slow.smudge", "touch %s/smudging; sleep 3; cat" % out)
     p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
                          stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env(tmpdir), stdin=subprocess.DEVNULL,
                          preexec_fn=as_terminal)
-    time.sleep(1.2)
+    for _ in range(200):  # the checkout has begun once the filter has run; never reached = a failed case, not a pass
+        if (out / "smudging").exists():
+            break
+        time.sleep(0.05)
+    else:
+        p.kill()
+        return "the checkout never started (the smudge filter never ran)"
     p.send_signal(signal.SIGTERM)
     try:
         p.communicate(timeout=10)
@@ -228,6 +234,34 @@ def stopped_in_checkout():
     if p.returncode == 0 or (out / "ran").exists():
         return "rc %s, row ran %s" % (p.returncode, (out / "ran").exists())
     return cleaned(src, tmpdir)
+
+
+def marker_dir(src):
+    return Path(git(src, "rev-parse", "--path-format=absolute", "--git-common-dir")) / "specter" / "green"
+
+
+def marker_name(src, head="HEAD", base="main"):
+    tree, mb = git(src, "rev-parse", head + "^{tree}"), git(src, "merge-base", head, base)
+    return "%s-%s-%s" % (tree, mb, git(src, "rev-parse", head + ":.specs/steering/spec-rules.md"))
+
+
+def marked(rows, want, partial=None, args=("--head", "HEAD", "--base", "main"), cwd=None, file=None, **extra):
+    """A full green run writes the marker named by tree, merge base and table blob; every narrower one writes none."""
+    def run():
+        src, tmpdir, out = repo(rows, partial=partial)
+        if file:
+            (src / "other.md").write_text((src / ".specs/steering/spec-rules.md").read_text())
+        a = list(args) + (["--file", str(src / "other.md")] if file else [])
+        if cwd:
+            r = subprocess.run([sys.executable, str(GATES), "--specs", ".specs"] + a, capture_output=True, text=True,
+                               env=env(tmpdir, **extra), cwd=str(src), stdin=subprocess.DEVNULL)
+            rc, so, se = r.returncode, r.stdout, r.stderr
+        else:
+            rc, so, se = gates(src, tmpdir, *a, **extra)
+        got = sorted(p.name for p in marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
+        if got != ([marker_name(src)] if want else []):
+            return "rc %s, markers %s, want %s: %s %s" % (rc, got, want, so, se[-300:])
+    return run
 
 
 def refused(*args):
@@ -319,6 +353,27 @@ def nohup_kept():
         return "rc %s: %s %s" % (p.returncode, so, se[-300:])
 
 
+def label_exit(table_text):
+    def run():
+        src, tmpdir, out = repo([("G1 ok", "echo fine")])
+        (src / ".specs/steering/spec-rules.md").write_text(table_text)
+        rc, so, se = gates(src, tmpdir)
+        if rc != 2 or "Nothing run" not in se or "steering/spec-rules.md" not in se or "Traceback" in se or so:
+            return "rc %s: %s %s" % (rc, so, se[-300:])
+    return run
+
+
+OK = [("G1 ok", "echo fine")]
+HEADED = "## Gates\n\n| # | Gate | Command |\n|---|---|---|\n"
+case("--head: a full green run writes the marker named by tree, merge base and table blob", marked(OK, True))
+case("--head: a full green run under --specs .specs (specter's own call) writes it", marked(OK, True, cwd=True))
+case("--head: a red run writes no marker", marked([("G1 bad", "exit 3")], False))
+case("--head: a green run with a gates_partial_env variable set writes no marker", marked(OK, False, partial=["GUARDS"], GUARDS=""))
+case("--head: a green run with gates_partial_env listed and none set writes it", marked(OK, True, partial=["GUARDS"]))
+case("--head: a green run on another --file table writes no marker", marked(OK, False, file=True))
+case("plain: a green run writes no marker", marked(OK, False, args=()))
+case("a table row with an empty label exits 2 naming the table", label_exit(HEADED + "| | | `echo a` |\n"))
+case("a table with two rows of one label exits 2 naming the table", label_exit(HEADED + "| G1 | Lint | `echo a` |\n| G1 | Lint | `echo b` |\n"))
 case("plain: under nohup (HUP ignored) a hangup mid-run leaves the run to finish green", nohup_kept)
 
 print("gates_head_test: %d failed" % len(failed) if failed else "gates_head_test: all passed", flush=True)
