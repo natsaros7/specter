@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 import escalation
-import specter_run as sr
+import core
 from platform_gh import Stop
 from resume import ESCALATED
 from workspace import lock, repo_key
@@ -35,7 +35,7 @@ def story_task(items):
     if not items:
         return None
     n, _, item = max(items)
-    a = sr.AFTER.search(item)
+    a = core.after(item)
     return n if "story PR" in item and a and {int(i) for i in re.findall(r"\d+", a.group(1))} >= {m for m, _, _ in items} - {n} else None
 
 
@@ -64,8 +64,8 @@ class TaskLoop:
             self.budget(s, f)
             ref, sha, text = self.tip(s, f)
             held.update((n, p) for n, p in self.task_prs(f).items() if p.get("isDraft") or ESCALATED in names(p))
-            last = story_task(sr.task_items(text))
-            ready = [n for n in sr.ready_tasks(text) if n not in held and n != last]
+            last = story_task(core.task_items(text))
+            ready = [n for n in core.ready_tasks(text) if n not in held and n != last]
             if not ready:
                 if not held:
                     print(f"story #{s.n}: waiting: no task is ready (each waits on its after: tasks)")
@@ -102,7 +102,7 @@ class TaskLoop:
             raise Held(s.n, why, escalation.OPERATIONS, f"let that run end (or stop it), {RELEASE}")
         try:
             for args in (("fetch", "-q", "--no-tags", str(self.plat.owned()), f"refs/specter/{ref}"), ("checkout", "-q", "--detach", sha)):
-                r = sr._git(self.sandbox, *args)
+                r = core._git(self.sandbox, *args)
                 if r.returncode:
                     raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", escalation.rung("infra"), f"clean the sandbox, {RELEASE}")
         finally:
@@ -110,7 +110,7 @@ class TaskLoop:
 
     def child(self, s, f, n):
         """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr."""
-        argv = [sys.executable, str(Path(sr.__file__).resolve()), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox),
+        argv = [sys.executable, str(Path(core.__file__).resolve()), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox),
                 "--plan", str(s.n)]
         t0 = time.monotonic()
         p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists

@@ -10,8 +10,8 @@ Verified on `main` 2026-12-03 (`3486713`; the cited files are unchanged at `1ec6
 
 - R3 runs the factory on specter itself (v090 design, "Earning trust", R3 row). The run needs a feature whose Status is
   `In progress`, with integer task ids and a `### Task N` section per task in design.md carrying `- **Touches:**`:
-  `orchestrator/specter_run.py#preconditions` refuses any other Status and any unticked `DECISION` task,
-  `orchestrator/specter_run.py#ready_tasks` reads `after:` from tasks.md, and `orchestrator/specter_run.py#touches`
+  `orchestrator/core.py#preconditions` refuses any other Status and any unticked `DECISION` task,
+  `orchestrator/core.py#ready_tasks` reads `after:` from tasks.md, and `orchestrator/core.py#touches`
   reads design.md, not tasks.md. Sub-numbered task ids such as `11.1` are refused (#297, fixed in #298).
 - The maintainer picked the workload on #299 (D2): #221 part A (docs, spot), #200 (kit fix, required), v110 task 8
   (tests, required) and #228 (orchestrator code).

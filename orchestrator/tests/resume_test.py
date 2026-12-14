@@ -46,7 +46,8 @@ class FakePlat:
     def events(self, number):
         return self.ev.get(number, [])
 
-    is_our_bot = platform_gh.Platform.is_our_bot if hasattr(platform_gh.Platform, "is_our_bot") else None
+    login = staticmethod(platform_gh.Platform.login)  # the real bot rule, on this fake's `bot`
+    is_our_bot = platform_gh.Platform.is_our_bot
 
 
 def mark(head, task="f/1"):

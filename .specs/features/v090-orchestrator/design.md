@@ -432,7 +432,7 @@ Platform mode requires `runtime: container` (O11). In host mode the agents run a
 files outside their worktree (under `~/.specter-run/` too: orchestrator/README.md, the 2026-11-29 probe), and the README's
 host threat model leaves `git push` with the operator's credentials to the container runtime. The container runtime
 mounts only the run's own folders and passes the box nothing but the model credential
-(`orchestrator/specter_run.py#box_cmd`). `load_config` also refuses a runner whose `env_pass` names `GH_TOKEN`,
+(`orchestrator/core.py#box_cmd`). `load_config` also refuses a runner whose `env_pass` names `GH_TOKEN`,
 `GITHUB_TOKEN` or their enterprise forms.
 
 **The pushed diff is a channel out too.** The PR's diff reaches a public repository as surely as its text does. Before
@@ -614,7 +614,7 @@ to O21 on 2026-12-03, each as recommended (below, and Decisions rows 24 to 32). 
 REQ-V090-05, 06 and 07 as written, and pattern overlap is stricter than the REQ.
 
 Today `plan` prints the ready set and each task's declared Touches (`orchestrator/specter_run.py#plan`, reading
-`orchestrator/specter_run.py#touches`), and nothing groups them. `run_task` (`orchestrator/task.py#run_task`) runs one task
+`orchestrator/core.py#touches`), and nothing groups them. `run_task` (`orchestrator/task.py#run_task`) runs one task
 in one process, against a sandbox it assumes no one else uses: `verify` (`orchestrator/workspace.py#verify`) halts on any
 change to the sandbox's refs or to the git common dir, worktree entries included. The plan comment is a read, then a write
 (`orchestrator/record.py#plan_row`). The egress relay attributes log lines to a dispatch by file offset, which holds only
@@ -631,7 +631,7 @@ PRs built on one base and merged in sequence. That is what the repo-wide rules b
 repository, the batch's merge order gated before any merge, and one ready bot PR per repository, every other open bot PR
 a draft until it is gated on the tip it would merge into.
 
-**How a batch is formed.** From the ready set at the tip (`orchestrator/specter_run.py#ready_tasks`, unchanged) minus the
+**How a batch is formed.** From the ready set at the tip (`orchestrator/core.py#ready_tasks`, unchanged) minus the
 tasks that already have an open or merged `orch/` PR, an open item labelled `specter:escalated`, or a live run, the batch takes
 tasks in number order while they fit, up to `max_agents`. That is a new run configuration key (integer, 1 to 3, default
 1, so a config that does not set it stays serial). A task fits when its `### Task N` section in design.md has a

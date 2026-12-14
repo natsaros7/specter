@@ -7,7 +7,8 @@ import escalation
 from dispatch import ROUNDS
 from halt import Halt
 import ratchet
-from specter_run import ENV_ALLOW, NOCONF, SAFE, TASK
+from core import SAFE, child_env
+from kitload import kit
 from stream import _open_regular
 from workspace import _git, tail_text
 
@@ -19,17 +20,18 @@ def tick(text, n):
     """text with task n's checkbox line (as task_items reads it) turned from [ ] to [x] and nothing else; None when that line
     is missing, ticked or not the only one for n."""
     lines = text.splitlines(keepends=True)
-    hits = [i for i, line in enumerate(lines) if (t := TASK.match(line)) and int(t.group(2)) == n]
-    if len(hits) != 1 or TASK.match(lines[hits[0]]).group(1) != " ":
+    num = kit("spec_graph").NUM.match
+    found = [(i, m) for i, line in enumerate(lines) if (m := num(line.rstrip("\r\n"))) and int(m.group(2)) == n]
+    if len(found) != 1 or found[0][1].group(1) != " ":
         return None
-    lines[hits[0]] = lines[hits[0]].replace("[ ]", "[x]", 1)  # TASK anchors the line on its checkbox: the first [ ] is it
+    lines[found[0][0]] = lines[found[0][0]].replace("[ ]", "[x]", 1)  # NUM anchors the line on its checkbox: the first [ ] is it
     return "".join(lines)
 
 
 def blob(repo, rev, path):
     """path's exact bytes at rev, or None when it is missing there (_git decodes and turns CRLF into LF: too loose for a byte match)."""
     r = subprocess.run(["git", *SAFE, "-C", str(repo), "cat-file", "blob", f"{rev}:{path}"], capture_output=True, timeout=600,
-                       env={**{k: os.environ[k] for k in ENV_ALLOW if k in os.environ}, **NOCONF})
+                       env=child_env(git=True))
     return r.stdout if r.returncode == 0 else None
 
 

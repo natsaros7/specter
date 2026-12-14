@@ -9,7 +9,7 @@ from halt import Halt
 from platform_gh import Stop
 from record import _keep, _stopped
 from resume import ESCALATED
-from specter_run import STATE
+from core import STATE
 
 
 def escalate(run, h, journal, sandbox, feature, n, plat):
