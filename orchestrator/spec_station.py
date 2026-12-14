@@ -13,6 +13,7 @@ import egress
 import escalation
 from dispatch import Dispatch
 from halt import Halt
+from operations import by_hand
 from platform_gh import PlatformError
 from prepare import run_setup
 from publish import Publish
@@ -24,6 +25,13 @@ from workspace import Workspace, _cleanup, _manifest
 FILES = ("design.md", "requirements.md", "tasks.md")  # in git's order
 FIX_HEAD = "## Fix: spec_lint failed"  # opens the fix dispatch's block; fakes/specwrite.py keys its second answer on it
 SECTION = "<!-- story:section1 -->"  # around the section 1 draft in the spec PR body: the story PR (task 4) copies what lies between
+
+
+class AllGuarded(Exception):
+    """Every buildable task of the new spec edits a guarded path: nothing was pushed. `lines` name each task and its paths."""
+    def __init__(self, lines):
+        super().__init__("; ".join(lines))
+        self.lines = lines
 
 
 class SpecRun(Workspace, Dispatch):
@@ -57,13 +65,22 @@ class SpecRun(Workspace, Dispatch):
             f, sec = self.write(issue)
             self.commit(f"docs(specs): {f}, the spec for #{self.n}", self.ident)
             self.tripwire()
-            num = self.open_pr(f, sec)
+            num = self.open_pr(f, sec, self.guard_check(f))
         finally:
             if self.egress:
                 self.egress.stop(self.journal)
             self.keep()
         _cleanup(self.sandbox, self.work)
         return f, num
+
+    def guard_check(self, f):
+        """[REQ-V260-04] The by-hand lines for the spec PR; AllGuarded when every buildable task touches a guarded path (before any push)."""
+        dirp = self.task_wt / ".specs/features" / f
+        lines, buildable = by_hand((dirp / "tasks.md").read_text(), (dirp / "design.md").read_text(), self.guarded)
+        if lines and len(lines) == buildable:  # guard: ORCH_SELFTEST_ONLY=o31
+            self.journal.write("spec_guarded", feature=f, tasks=len(lines))
+            raise AllGuarded(lines)
+        return lines
 
     def setup(self):
         """The default branch's tip fetched into the platform's clone, two worktrees detached at it, the invariants recorded."""
@@ -128,7 +145,7 @@ class SpecRun(Workspace, Dispatch):
             raise Halt(1, "the remote already has an orch/<feature>/ branch for the planner's feature name", kind="tripwire")
         return f
 
-    def open_pr(self, f, sec):
+    def open_pr(self, f, sec, by_hand_lines=()):
         """[REQ-V210-05] orch/<f>/integration at the base when the remote lacks it, orch/<f>/spec at the head, then the spec PR into
         the integration branch, its section 1 draft between SECTION lines: the PR's number."""
         integ, spec = f"orch/{f}/integration", f"orch/{f}/spec"
@@ -148,7 +165,8 @@ class SpecRun(Workspace, Dispatch):
                           f"- `.specs/features/{f}/` with `requirements.md`, `design.md` and `tasks.md`\n\n"
                           "## Final PR section 1 (the planner's draft of the definition of done)")
                 + f"\n\n{SECTION}\n{self.body(draft)}\n{SECTION}\n\n"  # the lines are screened; the markers are added after the screen
-                + self.body("Waiting for the maintainer's merge: merging this PR approves the spec and starts the tasks; closing it "
+                + self.body("".join(f"- {line}\n" for line in by_hand_lines) + ("\n" if by_hand_lines else "")
+                            + "Waiting for the maintainer's merge: merging this PR approves the spec and starts the tasks; closing it "
                             "unmerged stops the story."))
         file = self.plat._body(text, "spec", f"key={f} issue={self.n} head={self.head}")
         r = self.plat.gh("pr", "create", "--head", spec, "--base", integ, "--title", pr_text(f"spec: {f} (#{self.n})")[0], "--body-file", str(file))

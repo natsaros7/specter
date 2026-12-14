@@ -19,7 +19,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   origin/story/operations-manager/integration`, rc captured, output under `$TMPDIR`; the PR handed over with v250's
   handover script.
 
-- [ ] 1 **Story start.** Floor preflight, card guard, spec guard: one line, never a hold — [REQ-V260-01] [REQ-V260-02] [REQ-V260-03] [REQ-V260-04]
+- [x] 1 **Story start.** Floor preflight, card guard, spec guard: one line, never a hold — [REQ-V260-01] [REQ-V260-02] [REQ-V260-03] [REQ-V260-04]
   Touches: new `orchestrator/operations.py` (`preflight`, `card_guarded`), `orchestrator/organize.py` (`run`, `choose`,
   `spec_step`), `orchestrator/spec_station.py` (`run`, `open_pr`, `AllGuarded`), new `orchestrator/tests/operations_test.py`.
   Shell, the controller: `orchestrator/tests/sections/organize.sh`, one line at o30's head running
