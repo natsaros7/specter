@@ -169,6 +169,16 @@ grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-pu
 gitq -C "$D" init; gitq -C "$D" add -A; gitq -C "$D" commit -m base; sed -i.bak 's/x > 3/x >= 4/' "$D/lib.py"
 ( gd --list --base main; [ "$rc" = 0 ] && [ "$out" = "lib.py:9" ] || fail "34d: --list wants the one changed guard (rc=$rc): $out"
   gd --base main; [ "$rc" = 0 ] && saw "CASE=b: bites" && ! saw "CASE=a" || fail "34d: the default runs changed guards only (rc=$rc): $out" ) || r=1
+# REQ-V255-01: the changed guards are the same under any diff.mnemonicPrefix / diff.noprefix and for a non-ASCII or spaced name
+( Q="$TMP/gnames"; mkdir -p "$Q/.specs"; printf '{"guards": {"CASE": "true"}}\n' > "$Q/.specs/spec-kit.json"
+  for n in "café.py" "sp ace.py"; do printf 'if x:  # guard: CASE=a\n    pass\n' > "$Q/$n"; done
+  gitq -C "$Q" init; gitq -C "$Q" add -A; gitq -C "$Q" commit -m base
+  for n in "café.py" "sp ace.py"; do printf 'if y:  # guard: CASE=a\n    pass\n' > "$Q/$n"; done; gitq -C "$Q" commit -am change
+  for cfg in diff.mnemonicPrefix diff.noprefix; do
+    git -C "$Q" config "$cfg" true; out=$(cd "$Q" && python3 "$KIT/kit/scripts/guards.py" --specs "$Q/.specs" --list --base HEAD~1 2>&1) && rc=0 || rc=$?
+    [ "$rc" = 0 ] && saw "café.py:1" && saw "sp ace.py:1" || fail "34d: $cfg: --list names both changed guards (rc=$rc): $out"
+    git -C "$Q" config --unset "$cfg"
+  done ) || r=1
 [ "$r" = 0 ] || fail "34d: see the FAIL lines above"
 fi; if sect 34e "gates.sh: a gate that leaves no result is red, never green (parallel lane killed, mktemp fails)"; then
 X="$TMP/g34e"; mkdir -p "$X/tests" "$X/bin"; sed "s|^gate G3 .*|gate G3 'kill -9 \$PPID'|" "$KIT/tests/gates.sh" > "$X/tests/gates.sh"

@@ -217,11 +217,12 @@ def _what(kind, category, at, note):
     return [f"- category: {category}", RUNG.format(r, "" if r == MAINTAINER else SEAT)] + ([note] if note else [])
 
 
-def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report="", *, at=None, note=None, decision=()):
+def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report="", *, at=None, note=None, decision=(), plan=None):
     """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines; report the last
     Builder or Planner report, whose Proposed fix a red gate after the cap carries. at, note and decision come from a seat's
-    answer (route.Route.route): the rung it names, a fixed note, its quoted record."""
-    rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox)))
+    answer (route.Route.route): the rung it names, a fixed note, its quoted record. plan: the run's plan issue, so the rerun
+    command stays in platform mode."""
+    rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox))) + (f" --plan {plan}" if plan else "")
     ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
     category, do = action(kind, ev[1] if ev else "", reason)
     out = [f"# Escalation: {feature} task {n}", "", "## What happened", ""] + _what(kind, category, at, note) + [f"- round: {rnd}",

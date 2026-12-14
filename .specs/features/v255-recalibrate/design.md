@@ -69,11 +69,11 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   any other shape prints the "markers are broken" line and returns without writing. `put_block` returns False then,
   so the caller prints nothing more; `drop_block` returns False, so uninstall does not list the block as removed.
 - **Atomic upgrade.** In order: (1) best effort, remove a leftover `.specs/kit.bak-new/` and every
-  `.specs/kit.bak-old-*/`, a warning per one that stays; if there is no `kit` but a `kit.bak-old-*`, rename the one with
-  the latest mtime back first, before the install mode is read (so the run is an upgrade, not a fresh install). (2) Backups (`keep`) as today. (3) Copy every part into `kit.bak-new/` (the same `copytree` with
+  `.specs/kit.bak-old-*/`, a warning per one that stays; if there is no `kit` but a `kit.bak-old-*`, rename the newest whole one
+  (`ours()` accepts it; a partly deleted one is only removed) back first, before the install mode is read (so the run is an upgrade, not a fresh install). (2) Backups (`keep`) as today. (3) Copy every part into `kit.bak-new/` (the same `copytree` with
   `ignore_patterns("install.py", "__pycache__")`), write VERSION and a kit-only MANIFEST into it; an error here removes
-  it and exits 1. (4) `os.rename(kit, kit.bak-old-<pid>)`, `os.rename(kit.bak-new, kit)`: the pid makes the name new, so
-  a leftover never blocks the rename. (5) Remove `kit.bak-old-<pid>`; a failure is one warning naming it and the run
+  it and exits 1. (4) `os.rename(kit, kit.bak-old-<pid>-<n>)` (the first free `n`), `os.rename(kit.bak-new, kit)`: a leftover,
+  even one with a reused pid, never blocks the rename. (5) Remove `kit.bak-old-<pid>-<n>`; a failure is one warning naming it and the run
   goes on. (6) The retired-card restore, the hook, and the full MANIFEST (kit plus owned files) as today. A fresh
   install takes steps 3 and 4 with nothing to move. The `kit.bak-` prefix is already skipped by `spec_lint` and, with
   `kit.bak-*/` in `.specs/.gitignore`, by git. A user's own file at the kit root goes with the old kit: `keep()`

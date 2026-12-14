@@ -31,7 +31,7 @@ Deploy impact: kit and specter-run.
 
 - [x] 1 Write the roster (with the Aliases and decision-rights tables), the ten role cards, the charter and the org chart
   page into the kit (#344) — [REQ-V150-01] [REQ-V150-11]
-- [x] 2 Add `kit/scripts/org_check.py`, test first in a new G3 section `org`, one fixture per finding (#345). Kit; deep
+- [x] 2 Add `tests/org_check.py`, test first in a new G3 section `org`, one fixture per finding (#345). Kit; deep
   review · after: 1 — [REQ-V150-02] [REQ-V150-11]
 - [x] 3 Write the playbooks `goal`, `organize`, `escalate` and `final-pr` (#346) · after: 1 — [REQ-V150-03] [REQ-V150-11]
 - [x] 4 Write the playbooks `retro`, `rule-to-gate` and `gate-inspection`; fold the board brief; update the ledger's

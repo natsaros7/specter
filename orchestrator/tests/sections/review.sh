@@ -133,6 +133,11 @@ fx "$S/inj" 'test -f edited.txt'; cfg5 genx.sh "/bin/sh $F/rv.sh clean"; task5 "
 fx "$S/nosort" 'test -f edited.txt'; git -C "$S/nosort" rm -q .specs/kit/scripts/sort_diff.py; git -C "$S/nosort" -c user.name=t -c user.email=t@t commit -qm nosort
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/nosort"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx "sort_diff.py not at base" || fail "o5: nosort wanted exit 0 and the fallback line (rc=$rc): $out"
+# [REQ-V255-10] a Latin-1 file in the diff (normal in Java resource bundles) is data: the run reaches its PR text, no internal error
+fx "$S/latin1" 'test -f edited.txt'; cfg5 latin1.sh "/bin/sh $F/rv.sh clean"; task5 "$S/latin1"
+[ "$rc" = 0 ] && [ -n "$pr" ] && ! printf '%s\n' "$out$esc" | grep -qF "internal error" \
+  || fail "o5: latin1 wanted exit 0 and pr.md, no internal error (rc=$rc): $out
+$esc"
 # the local remote: never an existing repo specter did not make, never a remote of the sandbox, no receive hooks, no tags
 MARK="specter-run local remote"
 fx "$S/coll" 'test -f edited.txt'; git init -q --bare "$S/coll.git"; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/coll"

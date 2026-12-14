@@ -1,5 +1,16 @@
 # every halt reason in the orchestrator maps to a category: an unmapped one would escalate as "unexpected state" by accident
 if sect o9 "escalation: every Halt(1) names a valid kind"; then
+# [REQ-V255-11] the rerun hint reruns the same way: a platform run's escalation.md and its posted body end the command with --plan
+S="$TMP/o9"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o9 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
+fx "$S/p" 'test -f edited.txt'; mkremote "$S/p"; cfg6 fail.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/p"
+esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true); bd=$(jq15 issues 'd[0]["body"]' 2>/dev/null || true)
+for t in "$esc" "$bd"; do
+  printf '%s\n' "$t" | grep -q 'specter_run.py.* task f 1 --sandbox [^ ]* --plan 7`;' || fail "o9: a platform run's rerun wanted --plan 7 (rc=$rc): $t"
+done
+fx "$S/o" 'test -f edited.txt'; cfg4 fail.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/o"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -q 'specter_run.py.* task f 1 --sandbox [^ ]*`;' \
+  || fail "o9: an offline run's rerun wanted no --plan (rc=$rc): $esc"
+for f in prs issues comments remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$GL"; rm -rf "$W"
 python3 -I - "$O" <<'PY' || fail "o9: a Halt(1, ...) lacks a valid kind (listed above), or the brief is not safe"
 import ast, sys, tempfile
 from pathlib import Path

@@ -107,9 +107,11 @@ class StoryPR:
         records = [f"- {m[1]}: {link(c)}" for c in self.plat._list(f"issues/{s.n}/comments?per_page=100") if bot(c.get("user"))
                    for m in rec.finditer(c.get("body") or "")]
         cut, file = [], None
-        for line in sr._git(self.plat.owned(), "diff", "--no-color", "-U0", main, tip).stdout.splitlines():
+        # the pinned diff format of guards.py: a user's diff.noprefix or diff.mnemonicPrefix, or a quoted non-ASCII name, hides no line
+        diff = sr._git(self.plat.owned(), "-c", "core.quotePath=false", "diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "-U0", main, tip)
+        for line in diff.stdout.splitlines():
             if line.startswith("+++ "):
-                file = line[6:] if line.startswith("+++ b/") else None
+                file = line[6:].removesuffix("\t") if line.startswith("+++ b/") else None  # git appends a tab to a name with a space
             elif line.startswith("+") and "shortcut:" in line and file:
                 cut.append(f"- {line[line.index('shortcut:'):].strip()} ({file})")
         spent = sum(map(self.cost, self.journals(s, f)))

@@ -28,7 +28,7 @@ new dependency.
   origin/story/recalibrate/integration`, rc captured, output under `$TMPDIR`; the PR handed over with
   `kit/scripts/handover.py`.
 
-- [ ] 1 **Kit safety.** The guard diff pinned, the bar's audit scoped to this landing, spec-sync on every file name, evidence on the right remote — [REQ-V255-01] [REQ-V255-02] [REQ-V255-03] [REQ-V255-04]
+- [x] 1 **Kit safety.** The guard diff pinned, the bar's audit scoped to this landing, spec-sync on every file name, evidence on the right remote — [REQ-V255-01] [REQ-V255-02] [REQ-V255-03] [REQ-V255-04]
   Touches: `kit/scripts/guards.py` (`changed`), `kit/scripts/merge_bar.py` (`audit`, `audited`, `main`, docstring),
   `kit/scripts/spec_sync_check.py`, `kit/scripts/handover.py` (`evidence`, its call in `handover`, `EVIDENCE`),
   `kit/playbooks/next-task.md`, `kit/playbooks/parallel.md` (the exit-3 sentence), `tests/merge_bar_test.py`,
@@ -45,7 +45,7 @@ new dependency.
   it). Then the fixes, each a few lines. Standard build; deep review
   Verify: `python3 tests/merge_bar_test.py` and `python3 tests/handover_test.py` exit 0; `sh tests/gates.sh --docker
   --only G3` exits 0 with the controller's lines in; then the full gates through `gates.py --head`
-- [ ] 2 **The installer.** One marker pair or none, upgrade by build-then-swap, uninstall through the MANIFEST check, the same output whoever installs — [REQ-V255-05] [REQ-V255-06] [REQ-V255-07] [REQ-V255-08]
+- [x] 2 **The installer.** One marker pair or none, upgrade by build-then-swap, uninstall through the MANIFEST check, the same output whoever installs — [REQ-V255-05] [REQ-V255-06] [REQ-V255-07] [REQ-V255-08]
   Touches: `kit/scripts/install.py` (`put_block`, `drop_block`, `install`, `install_skill`, `uninstall`),
   `tests/prop.py` (property 2: the `stray` skip removed; the two-blocks draw kept).
   Shell, the controller: `tests/sections/upgrade.sh` 15 (the read-only folder, then a second upgrade with it writable
@@ -61,7 +61,7 @@ new dependency.
   Verify: `python3 tests/prop.py` exits 0 with property 2 at 300 cases; `sh tests/gates.sh --docker --only G3` exits 0;
   one hand run each of upgrade and uninstall in a `mktemp -d` project (transcripts in the PR); then the full gates
   through `gates.py --head`
-- [ ] 3 **Orchestrator fixes.** A lock per sandbox and task, a tolerant decoder, the rerun hint with `--plan`, precheck exit 2, the organizer's SIGTERM cleanup — [REQ-V255-09] [REQ-V255-10] [REQ-V255-11] [REQ-V255-12] [REQ-V255-13]
+- [x] 3 **Orchestrator fixes.** A lock per sandbox and task, a tolerant decoder, the rerun hint with `--plan`, precheck exit 2, the organizer's SIGTERM cleanup — [REQ-V255-09] [REQ-V255-10] [REQ-V255-11] [REQ-V255-12] [REQ-V255-13]
   Touches: `orchestrator/workspace.py` (`lock`, `Workspace.git`), `orchestrator/task.py` (`run_task`),
   `orchestrator/specter_run.py` (`_git`'s default, same line count), `orchestrator/review.py` (the scan-allow read),
   `orchestrator/story_pr.py` (`close`'s diff call), `orchestrator/escalation.py` (`brief`, `post_text`, `RUN`),
@@ -125,7 +125,7 @@ new dependency.
   before and after (the safety net, in its own commit). Standard build; deep review
   Verify: `python3 tests/lib_test.py`, `tests/merge_bar_test.py`, `tests/handover_test.py`, `tests/track_test.py` exit 0;
   `git diff --stat` shows the kit's net line count down; then the full gates through `gates.py --head`
-- [ ] 6 **The kit boundary.** `org_check.py` moves to `tests/`; kit cards say which files are in the specter repo and not installed — [REQ-V255-21]
+- [x] 6 **The kit boundary.** `org_check.py` moves to `tests/`; kit cards say which files are in the specter repo and not installed — [REQ-V255-21]
   Touches: `git mv kit/scripts/org_check.py tests/org_check.py` (its `--root` default; the paragraph rule),
   `kit/roles/organizer.md`, `kit/roles/planner.md`, `kit/playbooks/organize.md`, `kit/playbooks/final-pr.md`,
   `kit/playbooks/goal.md`, `kit/docs/review-loop.md`, `docs/reference.md` (the org_check line out),
