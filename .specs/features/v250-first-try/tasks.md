@@ -69,4 +69,4 @@ specter, `tests/gates.sh --docker` streams the tree and prefers the factory Coli
   and docs; standard review
   Verify: the greps of REQ-V250-08; `sh tests/gates.sh --only G4` exits 0; this task's PR passes `merge_bar.py` on the
   first run; then the full gates through `gates.py --head`
-- [ ] 6 **The story PR to `main`, summary first.** The `--head` transcripts and the first-try bar runs of tasks 4 and 5 as Evidence; the proposed AGENTS.md paragraph flagged as the maintainer's edit; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V250-09]
+- [x] 6 **The story PR to `main`, summary first.** The `--head` transcripts and the first-try bar runs of tasks 4 and 5 as Evidence; the proposed AGENTS.md paragraph flagged as the maintainer's edit; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V250-09]
