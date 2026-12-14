@@ -138,7 +138,7 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   PROP_SEED` into the container. The tree, not the commit: the marker below is keyed by the tree, so the verdict is a
   function of the key.
 - **Green marker.** Written only by a full default run: `--file` not given (`--specs` may be: specter always passes `--specs .specs`, and the table blob in the name ties the marker to the table that ran), `gate_table` returned 0
-  (every row ran and passed), and none of the `gates_partial_env` variables set in gates.py's environment. That key is
+  (every row ran and passed), none of the `gates_partial_env` variables (the invoking checkout's list and the head's together, so a head cannot narrow its own) set in gates.py's environment, and the head's copy unchanged by the rows. That key is
   new in `spec-kit.json`, read like `gates_parallel` (a list of names, default `[]`, `ValueError` on another shape) and
   documented in `kit/docs/upgrading.md` at the release, as `gates_parallel` was; specter's own config lists the five
   variables its gates read (`SELFTEST_ONLY ORCH_SELFTEST_ONLY GUARDS BASE_VERSION PROP_SEED`), so a builder shell with
@@ -149,7 +149,9 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
   HEAD; anything it cannot compute runs the gates. `shortcut:` GUARDS and BASE_VERSION are computed against
   `origin/main` while the base half is the merge base with the PR's base, so a push after `origin/main` moved can skip
   a run whose guard list would differ; the bar's provenance check at the head still applies.
-- **Python 3.8.** In the `--docker` block the image is `python:3.8` when `--only G3`, else `python:3.12`. A full
+- **Python 3.8.** In the `--docker` block the image is `python:3.8` when `--only G3`, else `python:3.12`. That image is Debian 12,
+  whose git 2.39 has no `check-attr --source`: `tiers.py#attrs` falls back to a temporary index (`read-tree`, then
+  `check-attr --cached`), which also keeps a none change from falling to spot on such a git outside the lane. A full
   `--docker` run (the pre-push path) stays one `python:3.12` container, with a `shortcut:` comment: `gates.py --head`
   runs one row per gate and is the run of record.
 - **Labels.** Two checks in `gate_rows`: an empty label, a label in a set of seen ones. `tests/prop.py` property 3

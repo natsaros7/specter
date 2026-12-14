@@ -201,6 +201,8 @@ res=$(drive no-report.sh 5) || fail "o3: no-report.sh"
 res=$(drive hang.sh 1) || fail "o3: hang.sh"
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" || fail "o3: hang.sh must time out and be gone (SIGTERM ignored): $res"
 res=$(drive fork-and-hang.sh 2) || fail "o3: fork-and-hang.sh"
+i=0; while [ ! -s "$D/report.md.child" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done  # a slow start is not a pass: wait, then fail
+[ -s "$D/report.md.child" ] || fail "o3: fork-and-hang.sh never wrote its child pid"
 child=$(cat "$D/report.md.child")
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" && gone "$child" || fail "o3: fork-and-hang.sh: parent and child must be gone: $res child=$child"
 # an interrupted or terminated orchestrator must not leave the agent alive in its own session
@@ -224,7 +226,7 @@ s.run_role("builder", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}
   gone "$child" && gone "$lead" || { kill -9 "$child" "$lead" 2>/dev/null; fail "o3: SIG$sig left the agent alive (leader $lead, child $child)"; }
 done
 # a SIGTERM landing once the child exists, before Popen() returns, must still kill the agent (one-bytecode window after the fork stays, see run_role)
-rm -f "$D/report.md.child"; rc=0
+rm -f "$D/report.md.child" "$D/racy.pid"; rc=0
 (cd "$O"; python3 -c '
 import os, signal, subprocess, sys
 sys.dont_write_bytecode = True
@@ -234,13 +236,15 @@ s._term_to_exit()
 class Racy(subprocess.Popen):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
+        open(sys.argv[3], "w").write(str(self.pid))  # the leader pid, written before the signal so the shell can check it
         os.kill(os.getpid(), signal.SIGTERM)  # lands once the child exists, before Popen() returns
 subprocess.Popen = Racy
 d = Path(sys.argv[1])
 s.run_role("builder", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3r", d / "state"), grace_s=0.5)
-' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1) || rc=$?
-sleep 0.5; child=$(cat "$D/report.md.child" 2>/dev/null || true)
-[ "$rc" = 143 ] && { [ -z "$child" ] || gone "$child"; } || { [ -z "$child" ] || kill -9 "$child" 2>/dev/null; fail "o3: SIGTERM after Popen left the agent alive (rc=$rc, child=$child)"; }
+' "$D" "$F/fork-and-hang.sh" "$D/racy.pid" >/dev/null 2>&1) || rc=$?
+[ -s "$D/racy.pid" ] || fail "o3: the racy case never started its agent (no leader pid), so it tested nothing"
+lead=$(cat "$D/racy.pid"); i=0; while ! gone "$lead" && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+[ "$rc" = 143 ] && gone "$lead" || { kill -9 "$lead" 2>/dev/null; fail "o3: SIGTERM after Popen left the agent alive (rc=$rc, leader=$lead)"; }
 # a runner that cannot start is journaled as dispatch_failed and the error propagates
 rc=0; (cd "$O" && python3 -c '
 import sys

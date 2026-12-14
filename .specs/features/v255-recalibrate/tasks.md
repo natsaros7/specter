@@ -81,7 +81,7 @@ new dependency.
   `_git(` and `.git(` caller and says which keep strict decoding. Guarded paths, built by hand. Deep build; deep review
   Verify: `sh tests/gates.sh --docker --only G6` exits 0 with the controller's lines in; then the full gates through
   `gates.py --head`
-- [ ] 4 **Gate speed and test hygiene.** BASE_VERSION from the merge base, G6 in 4 shards with section times, a green marker the hook honours, a seed from the tree, G3 on Python 3.8, gate labels checked, dead tests gone — [REQ-V255-14] [REQ-V255-15] [REQ-V255-16] [REQ-V255-17] [REQ-V255-18] [REQ-V255-19]
+- [x] 4 **Gate speed and test hygiene.** BASE_VERSION from the merge base, G6 in 4 shards with section times, a green marker the hook honours, a seed from the tree, G3 on Python 3.8, gate labels checked, dead tests gone — [REQ-V255-14] [REQ-V255-15] [REQ-V255-16] [REQ-V255-17] [REQ-V255-18] [REQ-V255-19]
   Touches: `kit/scripts/gates.py` (`gate_rows`; `main`: the marker, written only after a full default run, named
   by tree, merge base and Gates table blob; the `gates_partial_env` read, like `gates_parallel`; docstring),
   `kit/docs/upgrading.md` (the `gates_partial_env` key, next to `gates_parallel`), `tests/gates_head_test.py`

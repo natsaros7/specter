@@ -70,6 +70,7 @@ import posixpath
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -453,6 +454,21 @@ def earned(root, rel, specs, profile, tier, base, head, staged=False):
     return None if staged or base == rep_["head"] else "base %s is behind %s: update the branch" % (base[:7], ref)
 
 
+def attrs(top, base, paths):
+    """`check-attr -z filter` output for `paths` (bytes) as of `base`, or None. git 2.40+ takes --source; older git (Debian 12's
+    2.39) reads base into a temporary index and asks --cached. None only when both fail, so the caller fails closed."""
+    inp, git = b"\0".join(paths), ["git", "-C", str(top)]
+    att = subprocess.run(git + ["check-attr", "--stdin", "-z", "--source=" + base, "filter"], capture_output=True, input=inp)
+    if not att.returncode:
+        return att.stdout
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=os.path.join(tmp, "index"))
+        if subprocess.run(git + ["read-tree", base], capture_output=True, env=env).returncode:
+            return None
+        att = subprocess.run(git + ["check-attr", "--cached", "--stdin", "-z", "filter"], capture_output=True, input=inp, env=env)
+    return None if att.returncode else att.stdout
+
+
 def small(root, rel, tier, base, head, staged):
     """[why] when a change in Human none's tier is over the size cap or edits a test other than by adding lines, else [].
     One `git diff --numstat`, one `--raw` and one `-U0` patch (the index against base when staged; SUBS, so every gitlink shows)
@@ -503,11 +519,11 @@ def small(root, rel, tier, base, head, staged):
     if lfs is not None:
         why.append("LFS pointer: " + ent[lfs][2])
     # A filter (LFS, git-annex, git-fat) stores content the diff never shows; attributes as of base, .gitattributes is guarded.
-    # shortcut: --source needs git 2.40+; older git fails closed (every none change is spot), upgrade git on such a runner
-    att = subprocess.run(["git", "-C", str(top), "check-attr", "--stdin", "-z", "--source=" + base, "filter"], capture_output=True,
-                         input=b"\0".join(p.encode("utf-8", "surrogateescape") for _, _, p in ent))
-    av = att.stdout.split(b"\0")[:-1]
-    if att.returncode or len(av) != 3 * len(ent):
+    # shortcut: git older than 2.40 reads the base's attributes through a temporary index (attrs); only when that fails too does a
+    # none change fall to spot. Drop the fallback when no supported git predates 2.40.
+    att = attrs(top, base, [p.encode("utf-8", "surrogateescape") for _, _, p in ent])
+    av = att.split(b"\0")[:-1] if att is not None else []
+    if att is None or len(av) != 3 * len(ent):
         return why + ["size: cannot read the filter attribute"]
     why += ["filter %s on %s" % (v.decode("utf-8", "surrogateescape"), p.decode("utf-8", "surrogateescape"))
             for p, v in zip(av[::3], av[2::3]) if v not in (b"unspecified", b"unset")][:1]

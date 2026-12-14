@@ -8,6 +8,7 @@
   "upstream_req_pattern": null,
   "required_sections": {"requirements": [], "design": []},
   "gates_parallel": ["G3", "G6"],
+  "gates_partial_env": ["SELFTEST_ONLY", "ORCH_SELFTEST_ONLY", "GUARDS", "BASE_VERSION", "PROP_SEED"],
   "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh"},
   "hygiene": {
     "budgets": {"orchestrator/*.py": 400, "kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
@@ -15,7 +16,7 @@
     "pins": {
       "kit/scripts/install.py": 732,
       "kit/scripts/spec_lint.py": 982,
-      "kit/scripts/tiers.py": 795,
+      "kit/scripts/tiers.py": 811,
       "orchestrator/specter_run.py": 448,
       "tests/live/github/sandbox.sh": 180
     },
@@ -43,7 +44,7 @@
       "orchestrator/task.py": 2,
       "orchestrator/tests/lib.sh": 4,
       "orchestrator/tests/sections/board.sh": 18,
-      "orchestrator/tests/sections/config.sh": 13,
+      "orchestrator/tests/sections/config.sh": 12,
       "orchestrator/tests/sections/container.sh": 8,
       "orchestrator/tests/sections/escalate.sh": 1,
       "orchestrator/tests/sections/gates.sh": 11,
