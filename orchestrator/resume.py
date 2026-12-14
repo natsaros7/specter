@@ -3,7 +3,6 @@ Resume.decide only reads (the journals of earlier runs, the branch, the PRs, the
 The first matching row wins. A human-only signal (a close, a branch delete, a label removal) counts only when its newest event's actor
 is in platform.maintainers and is not the bot; no actor fails closed. Anything no row explains escalates `unexpected` and writes nothing."""
 import json
-import os
 import re
 import subprocess
 

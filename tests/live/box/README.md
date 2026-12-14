@@ -11,7 +11,7 @@ export CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-facto
 sh tests/live/box/permissions.sh > ~/permissions-$(date -u +%Y%m%d).txt 2>&1; echo "rc=$?"
 ```
 
-It uses the egress probe's token and image handling, the orchestrator's own `egress.start` and `specter_run.box_cmd`, and the
+It uses the egress probe's token and image handling, the orchestrator's own `egress.start` and `core.box_cmd`, and the
 generator's flags (`--allowedTools Read Edit Write Glob Grep Bash`). It never asks for `bypassPermissions` or
 `--dangerously-skip-permissions`, and never prints the token. Each case costs one short `claude -p` call; scratch files
 stay in `~/.specter-run/permprobe.*/`.

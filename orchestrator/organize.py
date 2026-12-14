@@ -11,7 +11,6 @@ Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an
 import sys
 sys.dont_write_bytecode = True
 import argparse
-import json
 import os
 import re
 from datetime import datetime, timezone

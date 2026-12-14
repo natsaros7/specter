@@ -110,7 +110,7 @@ class TaskLoop:
 
     def child(self, s, f, n):
         """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr."""
-        argv = [sys.executable, str(Path(core.__file__).resolve()), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox),
+        argv = [sys.executable, str(Path(__file__).with_name("specter_run.py").resolve()), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox),
                 "--plan", str(s.n)]
         t0 = time.monotonic()
         p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists

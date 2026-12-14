@@ -2,7 +2,6 @@
 The token is minted on the host by `platform.token_cmd` and lives in this object's memory: never in os.environ, argv, a file,
 the journal or a box. A child gets an env of core.child_env plus the token alone. No call here approves, merges, closes or deletes."""
 import json
-import os
 import re
 import shutil
 import subprocess

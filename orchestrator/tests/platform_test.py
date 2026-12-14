@@ -1,5 +1,6 @@
 """platform_gh.Platform: the token re-mint after REMINT_S on a patched clock, and the bot's own-item lookup (o13). Pure: no gh, no
 git, no token command runs. Run: python3 platform_test.py"""
+import os
 import subprocess
 import sys
 import unittest
@@ -51,7 +52,7 @@ class TokenTest(unittest.TestCase):
         self.plat, _, _, patches = made(["t1"])
         with patches[0], patches[1]:
             self.assertEqual(self.plat._env()["GH_TOKEN"], "t1")
-            self.assertNotIn("GH_TOKEN", platform_gh.os.environ)
+            self.assertNotIn("GH_TOKEN", os.environ)
 
 
 def item(login, kind, marker="<!-- specter:bot obj=story key=5 -->"):
