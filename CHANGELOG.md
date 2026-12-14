@@ -5,9 +5,6 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-### Fixed, dogfood line (#582)
-- `tests/live/dogfood/line.py` passes its `--config` to the merge bar when the config has a `queue`, so the track audit reads that board, not the default one; no more exit 3 and a `specter:escalated` hold on a merged task PR.
-
 ### Changed, one specter look (v240, #539)
 - The spec report, the roadmap, trust-layer and workflow pictures, the logo, the operating-model and org-chart pages, the
   board's constellation renderer (`board_sky.py`) and the overview deck and screenshots wear palette C, light and dark.
@@ -55,6 +52,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - Spec: v090's Slice 3 is amended to queue, lock and gate per integration branch, with no tick PR. The R3 recipe deletes the
   mirror's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on the mirror, and ports each story
   as one PR into a specter `story/<slug>/integration` branch.
+
+### Fixed, dogfood line (#582)
+- `tests/live/dogfood/line.py` passes its `--config` to the merge bar when the config has a `queue`, so the track audit reads that board, not the default one; no more exit 3 and a `specter:escalated` hold on a merged task PR.
 
 ## [0.13.0] - 2026-12-09
 
