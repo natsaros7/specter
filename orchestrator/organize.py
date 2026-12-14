@@ -20,6 +20,7 @@ from pathlib import Path
 import escalation
 import specter_run as sr
 from halt import Halt
+from operations import Operations, Refuse, screened
 from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
@@ -39,7 +40,7 @@ class Story:
         self.at, self.issue, self.n, self.ev, self.found, self.m = at, issue, issue["number"], ev, found, fields
 
 
-class Organizer(TaskLoop, StoryPR):
+class Organizer(TaskLoop, StoryPR, Operations):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
     def __init__(self, plat, journal, dry, cfg, sandbox=None):
@@ -100,6 +101,8 @@ class Organizer(TaskLoop, StoryPR):
             if m.get("story_pr") and (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED":
                 self.journal.write("organize_skip", issue=n, why="done")
                 continue
+            if not m.get("feature") and not SPEC_LINE.search(i.get("body") or "") and self.card_guarded(i):  # guard: ORCH_SELFTEST_ONLY=o30
+                continue  # a card naming only guarded paths: no spec dispatch (REQ-V260-03)
             return Story(at, i, ev, found, m)
         return None
 
@@ -111,16 +114,8 @@ class Organizer(TaskLoop, StoryPR):
 
     def at_main(self, f):
         """preconditions() of feature f at the default branch's tip, read in a detached worktree of the owned clone."""
-        sha, owned, wt = self.plat.fetch("HEAD"), self.plat.owned(), self.plat.dir / "main"
-        if not sha:
-            raise PlatformError("the platform remote has no default branch")
-        r = sr._git(owned, "worktree", "add", "-q", "--detach", str(wt), sha)
-        if r.returncode:
-            raise PlatformError(f"git worktree add failed: {r.stderr.strip()}")
-        try:
+        with self.main_tree() as (wt, _):
             return sr.preconditions(wt, f)
-        finally:
-            sr._git(owned, "worktree", "remove", "--force", str(wt))
 
     def feature(self, s):
         """The marker's feature (frozen), else the one a maintainer's `Spec:` line names, frozen into the marker on this first read."""
@@ -218,9 +213,18 @@ class Organizer(TaskLoop, StoryPR):
     def spec_step(self, s):
         """The spec station (task 2): the spec PR, then the marker names the feature and the PR. A station Halt holds the story at its
         kind's rung (a containment failure: maintainer; spec_lint after the fix: board); a STOP stops."""
-        from spec_station import SpecRun
+        from spec_station import AllGuarded, SpecRun
         try:
             f, num = SpecRun(self.cfg, self.plat, self.journal, s.n).run(s.issue)
+        except AllGuarded as g:  # every task is by hand: nothing was pushed (REQ-V260-04)
+            s.m["stopped"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # a pick newer than this restarts the story
+            self.save(s)
+            key = f"key={s.n}-guarded"
+            text = ("The spec's tasks all edit guarded paths, so the factory cannot build any of them and no spec PR was opened:\n\n"
+                    + "\n".join(f"- {screened(line)}" for line in g.lines)
+                    + "\n\nDeliver the work by hand, or change the card so its tasks are outside the guarded paths, then pick it again.")
+            self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
+            return "stopped", "pick the issue again after changing the card"
         except Halt as h:
             if h.code == 3:
                 raise Stop(h.reason)
@@ -253,6 +257,13 @@ class Organizer(TaskLoop, StoryPR):
         if miss:
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
             return 2
+        if not self.dry:  # the floor, before any pick: a refusal writes nothing and exits 2 (REQ-V260-01)
+            try:
+                self.preflight()
+            except Refuse as r:
+                self.journal.write("preflight_refused", what=r.what, fix=r.fix)
+                print(f"preflight: {r.what}; fix: {r.fix}")
+                return 2
         try:
             s = self.choose()
             if s is None:
