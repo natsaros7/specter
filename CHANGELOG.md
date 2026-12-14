@@ -10,6 +10,15 @@ to waste a paid run and a gate run that cost about 15 minutes. v255 fixes them i
 upgrade brings the new `kit/scripts/_lib.py` and the changed kit scripts; `org_check.py` is no longer installed (it
 moved to `tests/`); nothing to do by hand.
 
+### Added, the operations manager's story end (v260, #599, #602)
+- At story end the organizer's operations seat removes what the story's ended runs left on the floor: their containers and
+  networks, their work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
+  registrations. A live run keeps everything; the journals stay; remote branches are listed. Once per integration tip.
+- Then one digest comment (`track.py --status` and `--stale 45m`, the cleanup counts, the final-review ask with its command)
+  on the new optional `organize.status_issue`, else on the picked card.
+- The Operations manager's seat reads "story start and story end in code, routed halts as before" in the roster, its card,
+  the organize and escalate playbooks and the org chart.
+
 ### Fixed, the installer keeps user bytes (v255, #620, #208, #633)
 - An `AGENTS.md` or `CLAUDE.md` with a broken marker (a lost end, or two complete blocks) is left byte for byte and
   named, on install and uninstall; it no longer appends or replaces the text between.

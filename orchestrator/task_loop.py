@@ -132,8 +132,9 @@ class TaskLoop:
         self.journal.write("organize_task", issue=s.n, n=n, rc=p.returncode, wall_s=round(time.monotonic() - t0), run=run and run.stem)
         return p.returncode, run, (err.strip().splitlines() or [""])[-1]
 
-    def journals(self, s, f):
-        """The events of each local journal of a task run of feature f or of an organizer run of this story (bad lines skipped)."""
+    def journals(self, s, f, paths=False):
+        """The events of each local journal of a task run of feature f or of an organizer run of this story (bad lines skipped);
+        paths=True: (journal path, events), whose stem is the run id (operations.story_end)."""
         out = []
         for j in sorted((self.journal.root / "journal").glob("*.jsonl")):
             ev = []
@@ -144,7 +145,7 @@ class TaskLoop:
                     continue
             ev = [e for e in ev if isinstance(e, dict)]
             if any(e.get("event") == "task_start" and e.get("feature") == f or e.get("event") == "organize_stage" and e.get("issue") == s.n for e in ev):
-                out.append(ev)
+                out.append((j, ev) if paths else ev)
         return out
 
     @staticmethod

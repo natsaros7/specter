@@ -1,25 +1,31 @@
-"""operations (v260 task 1): the operations manager's story start, mixed into Organizer like StoryPR and TaskLoop. One floor
-preflight per invocation (Docker answers, the box image exists or is built, the gate image exists) and the card guard: a card
-that names only guarded paths is refused at the pick, for 0 USD. The spec guard's task check, `by_hand`, lives here too."""
+"""operations (v260 tasks 1 and 3): the operations manager's story start and story end, mixed into Organizer like StoryPR and
+TaskLoop. Story start: one floor preflight per invocation (Docker answers, the box image exists or is built, the gate image exists)
+and the card guard: a card that names only guarded paths is refused at the pick, for 0 USD. The spec guard's task check, `by_hand`,
+lives here too. Story end, once per integration tip: this story's ended runs leave nothing on the floor, then one digest comment."""
 import sys
 sys.dont_write_bytecode = True
 import os
 import re
+import shutil
 import subprocess
 import time
+from collections import Counter
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
 import core
+import escalation
 from halt import Halt
 from platform_gh import PlatformError
 from scan import pr_text, tilde
 from task_loop import story_task
-from workspace import Workspace
+from workspace import Workspace, lock, repo_key
 
 DEFAULT_BOX = "specter-box:0.2"  # specter_run.load_config's default box_image; operations_test.py pins the two equal
 CONTAINER = Path(__file__).resolve().parent / "container"
+TRACK = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "track.py"  # the orchestrator's own copy, never the project's
+RUN_ID = re.compile(r"\d{8}T\d{6}-(\d+)")  # core.Journal's run id as organize.py and specter_run.py name it: <UTC time>-<pid>
 EXT = re.compile(r"[A-Za-z0-9_-]\.[A-Za-z][A-Za-z0-9]+$")  # a file extension of 2+ characters: not `e.g`, `v2.5` or `3.5`
 
 
@@ -65,6 +71,17 @@ def by_hand(tasks_md, design_md, guarded):
     hits = set(guarded(sorted({p for ps in want.values() for p in ps}))) if any(want.values()) else set()
     return ([f"Task {n} touches {', '.join(h)}: a by-hand task (the factory halts it as guarded-task)"
              for n, ps in sorted(want.items()) for h in [[p for p in ps if p in hits]] if h], len(want))
+
+
+def alive(pid):
+    """False only when no process has this pid: a reused pid keeps more, never less."""
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except OSError:  # EPERM: a process runs under that pid
+        return True
+    return True
 
 
 class Operations:
@@ -140,3 +157,122 @@ class Operations:
             if not (found and found["body"].startswith(text + "\n\n<!--")):  # guard: ORCH_SELFTEST_ONLY=o30
                 self.plat.post_comment(n, "organize", key, text, found)
         return True
+
+    def story_runs(self, s, f):
+        """(ended run ids, live run ids, task numbers of the live runs) of this story. A run id is the stem of a journal journals(s, f)
+        picks, so another story's runs are out of reach; a stem not shaped like core.Journal's names nothing and is skipped."""
+        ended, live, busy = [], [], set()
+        for path, ev in self.journals(s, f, paths=True):
+            m = RUN_ID.fullmatch(path.stem)
+            if not m:
+                continue
+            if alive(int(m[1])):  # guard: ORCH_SELFTEST_ONLY=o32
+                live.append(path.stem)
+                busy.update(e.get("n") for e in ev if e.get("event") == "task_start" and e.get("feature") == f)
+            else:
+                ended.append(path.stem)
+        return ended, live, busy
+
+    def cleanup(self, s, f):
+        """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes only what is named after an ended run of this story: its
+        containers and networks, its work dir (and the sandbox worktrees in it); then the sandbox's orch/<f>/* branches but integration
+        and a live run's, and its stale worktree registrations, under the sandbox lock. The journals stay. A failure is a line."""
+        ended, live, busy = self.story_runs(s, f)
+        done, kept, failed = Counter(), [], []
+
+        def gone(what, name, r):
+            if r is not None and r.returncode == 0:
+                done[what] += 1
+                self.journal.write("cleanup", what=what, name=name)
+            else:
+                failed.append(f"{what} {name}: {(r.stderr.strip()[-200:] or 'exit %d' % r.returncode) if r else 'docker did not answer'}")
+                self.journal.write("cleanup_failed", what=what, name=name)
+
+        ours = tuple(f"specter-{run}-" for run in ended)  # the dash: run 1-12 never reaches run 1-123
+        for what, ls, rm in (("container", ("ps", "-a", "--format", "{{.Names}}"), ("rm", "-f")),
+                             ("network", ("network", "ls", "--format", "{{.Name}}"), ("network", "rm"))):
+            if not ours:
+                break
+            r = self.docker(*ls)
+            if r is None or r.returncode:
+                failed.append(f"{what}s: docker did not list them")
+                continue
+            for name in r.stdout.split():
+                if name.startswith(ours):  # guard: ORCH_SELFTEST_ONLY=o32
+                    gone(what, name, self.docker(*rm, name, timeout=60))
+        listed = [Path(x[len("worktree "):]).resolve() for x in core._git(self.sandbox, "worktree", "list", "--porcelain").stdout.splitlines()
+                  if x.startswith("worktree ")]
+        for run in ended:
+            d = self.journal.root / "work" / run
+            if not os.path.lexists(d):
+                continue
+            if d.is_symlink() or not d.is_dir():  # resolved, a link could reach another run's worktrees
+                failed.append(f"work dir {run}: not a directory, left")
+                continue
+            for wt in (w for w in listed if d.resolve() in w.parents):
+                r = core._git(self.sandbox, "worktree", "remove", "--force", str(wt))
+                if r.returncode:
+                    failed.append(f"worktree {wt}: {r.stderr.strip()[-200:]}")
+            try:
+                shutil.rmtree(d)
+                done["work dir"] += 1
+                self.journal.write("cleanup", what="work dir", name=run)
+            except OSError as e:
+                failed.append(f"work dir {run}: {e.strerror or e}")
+        fd, why = lock(f"sandbox-{repo_key(self.sandbox)}", f"the sandbox {self.sandbox}")
+        if why:  # guard: ORCH_SELFTEST_ONLY=o32
+            kept.append(f"local branches and worktree registrations, {why}")
+        else:
+            try:
+                keep = {f"orch/{f}/integration", *(f"orch/{f}/task-{n}" for n in busy)}
+                for b in core._git(self.sandbox, "branch", "--list", f"orch/{f}/*", "--format=%(refname:short)").stdout.split():
+                    if b not in keep:  # guard: ORCH_SELFTEST_ONLY=o32
+                        gone("branch", b, core._git(self.sandbox, "branch", "-D", b))
+                core._git(self.sandbox, "worktree", "prune")
+            finally:
+                os.close(fd)
+        if live:
+            kept.append(f"everything of the live runs {', '.join(live)}")
+        try:
+            heads = [h[len("refs/heads/"):] for h in self.plat.heads(f"refs/heads/orch/{f}/")]
+            kept.append(f"remote branches (listed, not deleted): {', '.join(heads) or 'none'}")
+        except PlatformError as e:
+            failed.append(f"remote branches: {e}")
+        return done, kept + ["the journals"], failed
+
+    def track(self, *args):
+        """The stdout of the orchestrator's own track.py with the platform's token, or None when it fails."""
+        try:
+            r = subprocess.run([sys.executable, "-I", "-B", str(TRACK), *args, "--repo", self.plat.repo], cwd=self.plat.dir, env=self.plat._env(),
+                               capture_output=True, text=True, timeout=300)
+        except (OSError, subprocess.TimeoutExpired, PlatformError):
+            return None
+        return r.stdout.strip() if r.returncode == 0 else None
+
+    def story_end(self, s, f):
+        """[REQ-V260-08] [REQ-V260-09] Once per integration tip, after the fill: cleanup, then one comment with the digest, the counts
+        and the final-review ask, on organize.status_issue when set, else on the card. The marker's `cleaned` then names the tip,
+        so a rerun removes and posts nothing; a failed post leaves it unset, so the next run tries again."""
+        tip = self.tip(s, f)[1]
+        if s.m.get("cleaned") == tip:  # guard: ORCH_SELFTEST_ONLY=o32
+            return
+        done, kept, failed = self.cleanup(s, f)
+        since = ("--since", s.at) if s.at else ()
+        status, stale = self.track("--status", *since), self.track("--stale", "45m")
+        pr, repo = s.m.get("story_pr"), self.plat.repo
+        lines = [f"Story end at {tip[:12]}: this story's ended runs are cleaned up, and where things stand.", "",
+                 f"- removed: {done['container']} containers, {done['network']} networks, {done['work dir']} work dirs, "
+                 f"{done['branch']} local branches", *[f"- kept: {k}" for k in kept], *[f"- failed: {x}" for x in failed], ""]
+        if status is None or stale is None:  # guard: ORCH_SELFTEST_ONLY=o32
+            lines.append(f"- the digest failed: track.py exited non-zero; by hand: python3 kit/scripts/track.py --status --repo {repo}")
+        else:
+            lines += [f"Digest (`track.py --status {' '.join(since)}`):", escalation._fence(status), "",
+                      "Quiet past 45 minutes (`track.py --stale 45m`):", escalation._fence(stale or "none")]
+        lines += ["", f"- next: final review of #{pr}; command: python3 .specs/kit/scripts/pr_body.py fill --pr {pr} --repo {repo} "
+                      "--gates <the posted block, saved> --review <file>; default: it waits, nothing merges without you"]
+        text = tilde(self.screen(s, "\n".join(lines)), os.environ.get("HOME", ""))
+        where, key = self.cfg.get("status_issue") or s.n, f"key={s.n}-digest"
+        self.plat.post_comment(where, "organize", key, text, self.plat.find_comment(where, "organize", key))
+        self.journal.write("story_end", issue=s.n, tip=tip, removed=dict(done), kept=len(kept), failed=len(failed), posted_on=where)
+        s.m["cleaned"] = tip
+        self.save(s)
