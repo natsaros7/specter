@@ -67,8 +67,8 @@ sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__
 HERE = Path(__file__).resolve().parent
 # the kit folder as a path from a repo root, read from this script's own path with no git call (G3 runs a copy without
 # .git): .specs/kit when installed, else the folder's own name (kit/ in the kit's source); the cwd only picks the repo
-LANDED = []  # [ref, head sha] once this run has confirmed its merge: the audit tells this landing's leftovers from the rest
 KIT = Path(".specs/kit") if HERE.parent.parent.name == ".specs" else Path(HERE.parent.name)
+LANDED = []  # [ref, head sha] once this run has confirmed its merge: the audit tells this landing's leftovers from the rest
 sys.path.insert(0, str(HERE))
 import pr_body  # noqa: E402
 import provenance  # noqa: E402
@@ -384,6 +384,7 @@ def main(argv=None):
     p.add_argument("--config")
     p.add_argument("--skip-track", action="store_true")
     a = p.parse_args(argv)
+    LANDED[:] = []
     if (a.pr is None) != a.audit or (a.pr is not None and a.pr <= 0) or not provenance.REPO.fullmatch(a.repo):
         p.error("give PR (a positive number) or --audit, and --repo OWNER/NAME")
     if a.audit:

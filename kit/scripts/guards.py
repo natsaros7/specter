@@ -61,12 +61,12 @@ def guards(root):
 
 def changed(root, base):
     """{(path, line)} the working tree adds or changes against the merge base of base."""
-    git = lambda *a: subprocess.run(["git", "-C", str(root)] + list(a), capture_output=True, text=True)
+    git = lambda *a: subprocess.run(["git", "-C", str(root)] + list(a), capture_output=True, text=True, errors="surrogateescape")
     mb = git("merge-base", base, "HEAD")
     if mb.returncode:
         raise Bad("no merge base with %s (%s): pass --all, or --only with keys" % (base, mb.stderr.strip() or "not a git repo"))
     lines, path = set(), None
-    # shortcut: a name with " or a control character stays quoted by git and is not read; upgrade if a guarded file needs one
+    # shortcut: a name with ", \\ or a control character stays quoted by git and is not read; upgrade if a guarded file needs one
     pinned = ("-c", "core.quotePath=false", "diff", "--src-prefix=a/", "--dst-prefix=b/")
     for l in git(*pinned, "-U0", "--no-color", "--no-ext-diff", mb.stdout.strip()).stdout.splitlines():
         if l.startswith("+++ "):

@@ -20,7 +20,7 @@ def changed_files(argv):
         cmd = ["git", "diff", "--name-only", "-z", argv[1]]
     else:
         cmd = ["git", "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRD"]
-    return [f for f in subprocess.check_output(cmd, text=True).split("\0") if f]  # -z: git quotes a non-ASCII name otherwise
+    return [os.fsdecode(f) for f in subprocess.check_output(cmd).split(b"\0") if f]  # -z: git quotes a non-ASCII name otherwise; bytes: a Latin-1 name must not crash the hook
 
 
 def matches(path, globs):
@@ -55,7 +55,7 @@ def main(argv):
     if not code or spec_touched:
         return 0
     label = "BLOCK" if mode == "block" else "WARN"
-    print("spec-sync " + label + ": " + str(len(code)) + " code file(s) changed, no " + prefix + " change, e.g. " + code[0])
+    print("spec-sync " + label + ": " + str(len(code)) + " code file(s) changed, no " + prefix + " change, e.g. " + code[0].encode("utf-8", "replace").decode())
     print("  Update the matching .specs/domains/<domain>/ docs (see .specs/kit/playbooks/sync.md),")
     print("  or SPEC_SYNC_SKIP=1 if the change has no spec impact, and say why in the commit message.")
     return 1 if mode == "block" else 0

@@ -1062,19 +1062,19 @@ audited("--audit with a PR is a bad argument", 2, args=("7",) + AUDIT)
 audited("neither a PR nor --audit is a bad argument", 2, args=("--repo", "o/r"))
 
 
-def landing_audit(name, rc_want, why=(), absent=(), setup=None, **kw):
+def landing_audit(name, rc_want, why=(), absent=(), setup=None, want=None, **kw):
     """A merge followed by the audit: the exit code and the lines (REQ-V255-02)."""
     def run():
         rc, out, calls, _ = run_bar(setup=setup, **kw)
         miss = [w for w in why if w not in out] + ["no " + a for a in absent if a in out]
-        if rc != rc_want or writes(calls)[:1] != [put_of()] or miss:
+        if rc != rc_want or writes(calls)[:len(want or [0])] != (want or [put_of()]) or miss:
             return "want rc %s; got rc %s, writes %s, missing %s: %s" % (rc_want, rc, writes(calls), miss, out.strip()[-400:])
     case("bar: " + name, run)
 
 
 NOT_MINE = "audit (not this landing): "
 landing_audit("a merge followed by someone else's track finding exits 0 and says whose it is", 0,
-              [NOT_MINE + "track: mismatches", "#5 open, but not on the board"], more=ISSUE5)
+              [NOT_MINE + "track: mismatches", "#5 open, but not on the board"], want=[put_of(), DELETE], more=ISSUE5)
 landing_audit("a merge while track could not run exits 3", 3, ["audit: track: could not run"], more={"project-ctx": [[1, "", "HTTP 401"]]})
 landing_audit("a merge while a worktree sits at the merged head exits 3", 3, ["audit: the worktree", "merged head"], setup=wt_branch,
               more={"closed": MERGED_AT_H})
