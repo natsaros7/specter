@@ -46,7 +46,14 @@ echo "y" > "$P/src/Café.java"; gitq -C "$P" add src/Café.java
 ( cd "$P" && SPEC_SYNC_SKIP=1 git -c user.name=t -c user.email=t@t commit -qm "skipped" >/dev/null 2>&1 ) || fail "3: SPEC_SYNC_SKIP=1 must pass block mode"
 out=$(cd "$P" && python3 .specs/kit/scripts/spec_sync_check.py --range 2>&1) && rc=0 || rc=$?
 [ "$rc" = 2 ] && echo "$out" | grep -q "^usage: spec_sync_check.py" || fail "3: --range alone wants the usage and exit 2 (rc=$rc): $out"
-mv "$P/.specs/spec-kit.json.bak" "$P/.specs/spec-kit.json"; gitq -C "$P" commit -qam "restore warn mode" || true
+# a staged name that is not UTF-8 (a Latin-1 name): never a traceback, WARN in warn mode, BLOCK in block mode
+H1=$(printf 'x\n' | git -C "$P" hash-object -w --stdin); git -C "$P" update-index --add --cacheinfo "100644,$H1,$(printf 'src/caf\351.java')"
+out=$(cd "$P" && python3 .specs/kit/scripts/spec_sync_check.py 2>&1) && rc=0 || rc=$?
+[ "$rc" = 1 ] && echo "$out" | grep -q "spec-sync BLOCK" && ! echo "$out" | grep -q Traceback || fail "3: a non-UTF-8 name in block mode (rc=$rc): $out"
+mv "$P/.specs/spec-kit.json.bak" "$P/.specs/spec-kit.json"
+out=$(cd "$P" && git -c user.name=t -c user.email=t@t commit -m "latin-1 name" 2>&1) && rc=0 || rc=$?
+[ "$rc" = 0 ] && echo "$out" | grep -q "spec-sync WARN" && ! echo "$out" | grep -q Traceback || fail "3: a non-UTF-8 name in warn mode must warn and commit (rc=$rc): $out"
+gitq -C "$P" commit -qam "restore warn mode" || true
 
 fi; if sect 4 "lint in a fresh install: setup-incomplete warning, exit 0"; then
 out=$(python3 "$P/.specs/kit/scripts/spec_lint.py"); echo "$out" | grep -q "setup incomplete" || fail "no setup warning"
