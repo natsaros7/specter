@@ -1,4 +1,5 @@
 if sect o5 "task: tier, review, readiness, PR text, push"; then
+ut=$(python3 -B "$O/tests/review_test.py" 2>&1) || fail "o5: review_test.py failed: $ut"
 cfg5() { cfg4 "$1" edit.sh "$2"; }  # <builder fake> <reviewer fake and mode>: the planner is never the point here
 task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
 rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }

@@ -134,9 +134,9 @@ for f in prs issues comments; do rm -f "$HOME/gh.$f"; done; rm -f "$GL"
 (cd "$O" && PATH="$FB:$PATH" python3 - "$F" <<'PY') || fail "o15: adapter: api, find-then-create"
 import os, sys
 sys.dont_write_bytecode = True
-import specter_run, platform_gh
+import core, platform_gh
 cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", sys.argv[1] + "/token.sh"], "bot": "factory", "maintainers": []}}
-p = platform_gh.Platform(cfg, 7, specter_run.Journal("o15"))
+p = platform_gh.Platform(cfg, 7, core.Journal("o15"))
 for bad in ("/repos/x/y/issues", "issues/../../x/y", "repos/o/r/issues"):
     try:
         p.api("GET", bad, write=False)
@@ -165,9 +165,9 @@ clean16() { for f in prs issues comments nolabels failcreate failpatch gate.n; d
 # ad16 <python>: the adapter against the fake gh, with p the Platform and log() the gh log
 PRE16='import json, os, sys
 sys.dont_write_bytecode = True
-import specter_run, platform_gh
+import core, platform_gh
 cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", sys.argv[1] + "/token.sh"], "bot": "factory", "maintainers": []}}
-p = platform_gh.Platform(cfg, 7, specter_run.Journal("o16"))
+p = platform_gh.Platform(cfg, 7, core.Journal("o16"))
 log = lambda: open(os.path.expanduser("~/gh.log")).read() if os.path.exists(os.path.expanduser("~/gh.log")) else ""'
 ad16() { (cd "$O" && PATH="$FB:$PATH" python3 -c "$PRE16
 $1" "$F"); }
@@ -194,7 +194,7 @@ p.close()' || fail "o16b: a foreign or non-bot marker must lead to a POST, never
 fi
 if c16 c; then clean16  # follow_up twice on one run: one issue, one link
 ad16 'import pathlib, task, tempfile
-tr = task.TaskRun({}, pathlib.Path("/nonexistent"), "f", 1, specter_run.Journal("o16c"), p)
+tr = task.TaskRun({}, pathlib.Path("/nonexistent"), "f", 1, core.Journal("o16c"), p)
 tr.runs = pathlib.Path(tempfile.mkdtemp()); (tr.runs / "advisories.md").write_text("## Review at fix round 0\n\nrow\n")
 tr.head, tr.pr_number = "abc", 11
 a, b = tr.follow_up(), tr.follow_up()

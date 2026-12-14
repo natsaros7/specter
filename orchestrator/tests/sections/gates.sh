@@ -1,4 +1,5 @@
 if sect o7 "gates: guarded scripts, host allowlist, clean export, no planted files or symlinks"; then
+ut=$(python3 -B "$O/tests/gates_test.py" 2>&1) || fail "o7: gates_test.py failed: $ut"
 S="$TMP/o7"
 # the scripts a Gates row runs are trust files: editing one halts before any gate runs (both runtimes' dispatch path)
 for edit in scripts/check.sh mvnw .mvn/wrapper.properties scripts/sub/x.sh; do
@@ -33,14 +34,12 @@ PY
 }
 nodisp() { [ "$(disp inspector)" = 0 ] && [ "$(disp builder)" = 0 ]; }
 # host: a row that runs a repo-relative script nobody guards is refused before any dispatch
-for cmd in 'sh tools/check.sh' 'bash tools/check.sh' 'python3 tools/check.py' 'sh scripts/check.sh && sh tools/other.sh'; do
+for cmd in 'sh tools/check.sh'; do
   rm -rf "$S/u"; fxrow "$S/u" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/u"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "tools/" && printf '%s\n' "$esc" | grep -qiF "not guarded" && nodisp || fail "o7: row '$cmd' wanted a halt naming the unguarded script, no dispatch (rc=$rc): $esc"
 done
-# host: allowlist only, so build tools and interpreters of worker files never run on the host
-for cmd in './mvnw -q test' 'make test' 'npm test' 'env sh scripts/check.sh' 'timeout 60 sh scripts/check.sh' '. scripts/check.sh' \
-           'sh -c "sh scripts/check.sh"' 'python3 -m pytest' 'FOO=1 sh scripts/check.sh' 'sh scripts/check.sh $(cat x)' \
-           'sh scripts/check.sh & make' './tools/check.sh' 'sh -e scripts/check.sh'; do
+# host: allowlist only, so build tools and interpreters of worker files never run on the host (gates_test.py: every row shape)
+for cmd in './mvnw -q test'; do
   rm -rf "$S/a"; fxrow "$S/a" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/a"
   [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "runtime host runs only" && nodisp || fail "o7: host row '$cmd' wanted an allowlist halt, no dispatch (rc=$rc): $esc"
 done
@@ -91,7 +90,7 @@ mkdir -p "$S/x/target"; ln -s "$HOME/victim" "$S/x/target/build.log"; echo x > "
 (cd "$O" && python3 -c '
 import sys
 from pathlib import Path
-import gatebox, specter_run as s
+import gatebox, core as s
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 head = s._git(src, "rev-parse", "HEAD").stdout.strip()
 gatebox.export(src, head, dst)
@@ -112,6 +111,7 @@ rm -rf "$W"
 fi
 
 if sect o20 "trust: spec-kit.json edits pass only when they tighten pins, long_lines or functions (D7)"; then
+ut=$(python3 -B "$O/tests/gates_test.py" 2>&1) || fail "o20: gates_test.py failed: $ut"
 S="$TMP/o20"
 # ratchet <name> <python statements editing the config text t, run in the worktree> <pass | the trust path the halt must name>
 #   [text the halt reason must also hold]
@@ -149,51 +149,8 @@ decl_ratchet() {
 }
 decl_ratchet
 ratchet lowered   't = t.replace("\"old.py\": 500", "\"old.py\": 450")' pass
-ratchet newfile   'open("new.py", "w").write("x\n" * 5); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"new.py\": 5")' pass
 ratchet raised    't = t.replace("\"old.py\": 500", "\"old.py\": 501")' $K 'ratchet: pin raised: old.py 500 -> 501'
-ratchet other     't = t.replace("\"b\"", "\"c\"")' $K
-ratchet budorder  't = t.replace("{\"p*.sh\": 300, \"*.sh\": 400}", "{\"*.sh\": 400, \"p*.sh\": 300}")' $K
-ratchet budfloat  't = t.replace("\"*.sh\": 400", "\"*.sh\": 400.0")' $K
-ratchet malformed 't = "{nope"' $K
-ratchet deleted   't = None' $K
-ratchet dupkey    't = t.replace("\"old.py\": 500", "\"old.py\": 500, \"old.py\": 400")' $K
-ratchet boolpin   't = t.replace("\"old.py\": 500", "\"old.py\": true")' $K
-ratchet unpinold  't = t.replace("\"old.py\": 500, ", "")' $K
-ratchet unpindel  'os.remove("old.py"); t = t.replace("\"old.py\": 500, ", "")' pass
-ratchet unpinbud  'open("p.sh", "w").write("x\n" * 3); t = t.replace(", \"p.sh\": 500", "")' pass
-# still over budget: the ratchet lets the unpin through because hygiene (G1) fails the unpinned file; the ratchet never reads sizes
-ratchet unpinover 't = t.replace(", \"p.sh\": 500", "")' pass
-ratchet subpin    'os.makedirs("sub"); open("sub/n.sh", "w").write("x\n" * 600); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"sub/n.sh\": 600")' $K
-ratchet b1grown   'open("mid.py", "w").write("x\n" * 900); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"mid.py\": 900")' $K
-ratchet b2budget  'open("n.sh", "w").write("x\n" * 600); t = t.replace("\"old.py\": 500", "\"old.py\": 500, \"n.sh\": 600")' $K
-ratchet b2rename  'os.remove("old.py"); open("huge.py", "w").write("x\n" * 2000); t = t.replace("\"old.py\": 500", "\"huge.py\": 2000")' $K
-ratchet ghost     't = t.replace("\"old.py\": 500", "\"old.py\": 500, \"ghost.py\": 3")' $K
 ratchet mixed     'open("AGENTS.md", "w").write("y\n"); t = t.replace("\"old.py\": 500", "\"old.py\": 450")' AGENTS.md
-# R3 P1 (#299): lowering or dropping a long_lines entry and dropping a functions entry tighten; adding, raising or any garble halts
-ratchet lllower   't = t.replace("\"old.py\": 3", "\"old.py\": 1")' pass
-ratchet lldrop    't = t.replace("\"old.py\": 3, ", "")' pass
-ratchet lldropdel 'os.remove("p.sh"); t = t.replace(", \"p.sh\": 2", "").replace(", \"p.sh\": 500", "")' pass
-ratchet fndrop    't = t.replace(", \"m.g\"", "")' pass
-ratchet tighten3  't = t.replace("\"old.py\": 500", "\"old.py\": 450").replace("\"old.py\": 3", "\"old.py\": 2").replace("\"m.f\", ", "")' pass
-ratchet llraise   't = t.replace("\"old.py\": 3", "\"old.py\": 4")' $K
-ratchet lladd     't = t.replace("\"old.py\": 3", "\"old.py\": 3, \"mid.py\": 1")' $K
-ratchet lladdnew  'open("new.py", "w").write("x" * 200 + "\n"); t = t.replace("\"old.py\": 3", "\"old.py\": 3, \"new.py\": 1")' $K
-ratchet fnadd     't = t.replace("\"m.g\"", "\"m.g\", \"m.h\"")' $K
-ratchet fnswap    't = t.replace("\"m.g\"", "\"m.h\"")' $K
-ratchet budget    't = t.replace("400", "300")' $K
-ratchet tightrse  't = t.replace("\"old.py\": 3", "\"old.py\": 1").replace("\"p.sh\": 2", "\"p.sh\": 5")' $K
-ratchet llnotmap  't = t.replace("{\"old.py\": 3, \"p.sh\": 2}", "[\"old.py\"]")' $K
-ratchet llbool    't = t.replace("\"old.py\": 3", "\"old.py\": true")' $K
-ratchet llneg     't = t.replace("\"old.py\": 3", "\"old.py\": -1")' $K
-ratchet fnnotlst  't = t.replace("[\"m.f\", \"m.g\"]", "{\"m.f\": 1}")' $K
-ratchet fnnotstr  't = t.replace("\"m.g\"", "7")' $K
-ratchet newkey    't = t.replace("\"budgets\"", "\"function_lines\": 90, \"budgets\"")' $K
-# the verdict names every raised long_lines entry, not the first (a direct call: no task run)
-two=$(cd "$O" && python3 -c '
-import ratchet
-c = lambda a, b: "{\"hygiene\": {\"long_lines\": {\"a\": %d, \"b\": %d}}}" % (a, b)
-print(ratchet.check(c(3, 7), c(6, 8), set(), set()))')
-[ "$two" = "long_lines added or raised: a 3 -> 6, b 7 -> 8" ] || fail "o20 verdict must name both raised entries: $two"
 rm -rf "$W"
 fi
 

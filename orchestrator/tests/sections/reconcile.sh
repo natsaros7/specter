@@ -1,4 +1,5 @@
 if sect o17 "resume: the journal and the platform decide the start (design.md Slice 2 rows, #157)"; then
+ut=$(python3 -B "$O/tests/resume_test.py" 2>&1) || fail "o17: resume_test.py failed: $ut"
 S="$TMP/o17"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o17; printf '%s\n' "$TK" > "$HOME/tok.out";
   rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 c17() { [ -z "${O17_CASE:-}" ] || [ "$O17_CASE" = "$1" ]; }  # O17_CASE=<letter> runs one case
@@ -34,9 +35,7 @@ kept17() { mkdir -p "$W/work/$1";
   printf '# Escalation: f task 1\n\n## What happened\n\n- reason: leak %s/x\n\n## Do this\n\nfix it\n\n## Evidence\n\nnone\n\n## Paths\n\n- run: %s\nworktree: /secret/wt\n' "$HOME" "$1" > "$W/work/$1/escalation.md"; }
 EV='"created_at":"2026-01-02T00:00:0'
 CN='{"event":"closed",'$EV'0Z","actor":{"login":"nik"}}'; DN='{"event":"head_ref_deleted",'$EV'1Z","actor":{"login":"nik"}}'
-CB='{"event":"closed",'$EV'5Z","actor":{"login":"factory[bot]"}}'; DB='{"event":"head_ref_deleted",'$EV'6Z","actor":{"login":"factory[bot]"}}'
-CM='{"event":"closed",'$EV'0Z","actor":{"login":"mallory"}}'; CNL='{"event":"closed",'$EV'8Z","actor":{"login":"nik"}}'
-LAB='{"event":"labeled","label":{"name":"specter:escalated"},'$EV'0Z","actor":{"login":"factory[bot]"}}'
+CB='{"event":"closed",'$EV'5Z","actor":{"login":"factory[bot]"}}'
 unl() { printf '{"event":"unlabeled","label":{"name":"specter:escalated"},"created_at":"2026-01-02T00:00:09Z","actor":%s}' "$1"; }
 
 if c17 a; then clean17  # row 3: killed after the journaled push, before the PR create: the rerun creates the PR from the kept pr.md
@@ -80,11 +79,7 @@ rm -f "$HOME/gh.killafter"; rerun17 "$S/c"
   || fail "o17c: the rerun wanted one label and one escalation comment, exit 1 (rc=$rc): $out"
 rerun17 "$S/c"; [ "$rc" = 1 ] && nodisp17 && nowrite17 || fail "o17c: a third run wanted exit 1 and no write (rc=$rc): $out"
 fi
-if c17 d; then  # rows 9, 10 and 12: a closed PR whose branch remains, a branch nothing explains, a dead PID: each escalates and writes nothing
-hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR";
-  python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); d[0]["state"]="CLOSED"; json.dump(d,open(f,"w"))'
-hbranch17; rerun17 "$HM"; gone17 decision d-closed
-hm17; hbranch17; rerun17 "$HM"; gone17 unexpected d-branch
+if c17 d; then  # row 12: a dead PID, a reused one, a live one (resume_test.py: rows 9 and 10)
 hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$(sh -c 'echo $$'),\"lstart\":\"Mon Jan  1 00:00:00 2026\"}]"; rerun17 "$HM";
   gone17 interrupted d-dead
 printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF 'delete' \
@@ -95,33 +90,11 @@ hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"ls
 [ "$rc" = 0 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -q 'running' \
   || fail "o17d-alive: a live PID with its start time wanted exit 0, running, no write (rc=$rc): $out"
 fi
-if c17 e; then  # rows 8 and 8a: a closed PR with its branch gone starts afresh only when a listed maintainer, never the bot, did both and cleared any label
-HE='{"login":"nik"}'; HB='{"login":"factory[bot]"}'
+if c17 e; then  # rows 8 and 8a: a maintainer's close and delete resets, the bot's does not (resume_test.py: every other actor)
 e17() { hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR";
   python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); d[0]["state"]="CLOSED"; json.dump(d,open(f,"w"))'; ev17 1 "$1"; }
 e17 "[[$CN,$DN]]"; reset17 e-maintainer
 e17 "[[$CB,$DN]]"; gone17 unexpected e-bot-closed
-e17 "[[$CN,$DB]]"; gone17 unexpected e-bot-deleted
-PLATX=$(printf '%s' "$HMP" | sed 's/"nik"\]/"nik", "factory[bot]"]/')  # the bot listed among the maintainers still never counts as one
-e17 "[[$CB,$DN]]"; gone17 unexpected e-bot-listed-closed
-e17 "[[$CN,$DB]]"; gone17 unexpected e-bot-listed-deleted
-PLATX=
-e17 "[[$CM,$DN]]"; gone17 unexpected e-unlisted
-e17 "[[$CN]]"; gone17 unexpected e-no-delete-event
-e17 "[[{\"event\":\"closed\",\"created_at\":\"2026-01-02T00:00:00Z\",\"actor\":null},$DN]]"; gone17 unexpected e-no-actor
-e17 "[[$CN,$DN],[$CB]]"; gone17 unexpected e-two-pages-newest-bot
-e17 "[[$CB,$DN],[$CNL]]"; reset17 e-two-pages-newest-maintainer
-e17 "[[$CNL],[$CB,$DN]]"; reset17 e-out-of-order-by-time
-e17 "[[$LAB,$CN,$DN]]"; gone17 unexpected e-labelled-never-cleared
-e17 "[[$LAB,$CN,$DN,$(unl "$HE")]]"; reset17 e-label-cleared-by-maintainer
-e17 "[[$LAB,$CN,$DN,$(unl "$HB")]]"; gone17 unexpected e-label-cleared-by-bot
-# after the reset the old closed PR no longer counts: a later run starts fresh (row 15) instead of reading it as a closure again
-hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR";
-  python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); d[0]["state"]="CLOSED"; json.dump(d,open(f,"w"))'
-sd17 journal 20260102T000000-2 '[{"event":"reset","feature":"f","n":1,"repo":"o/r","ts":"2026-01-02T00:00:00Z"},{"event":"task_start","pid":1,"lstart":"x"},{"event":"stopped","reason":"x"}]'
-sd17 events 1 "[[$CB,$DN]]"; rerun17 "$HM"
-printf '%s\n' "$jr" | grep -q '"row": 15' && printf '%s\n' "$jr" | grep -q '"event": "dispatch"' \
-  || fail "o17e: a PR from before the reset must not count (rc=$rc): $out"
 fi
 if c17 f; then  # row 13: the escalation never reached the platform: posted from the kept escalation.md (no Paths), exit 1, no dispatch, once
 hm17; sd17 journal 20260101T000000-7 "$JESC"; kept17 20260101T000000-7; rerun17 "$HM"
@@ -137,8 +110,6 @@ ITEM='{"body":"x\n\n<!-- specter:bot obj=escalation task=f/1 run=20260101T000000
 g17() { hm17; sd17 journal 20260101T000000-7 "$JESC"; sd17 issue "$ITEM"; [ -z "${1:-}" ] || sd17 events 100 "$1"; rerun17 "$HM"; }
 g17 "[[$(unl '{"login":"nik"}')]]"; reset17 g-maintainer
 g17 "[[$(unl '{"login":"factory[bot]"}')]]"; gone17 unexpected g-bot
-g17 "[[$(unl '{"login":"mallory"}')]]"; gone17 unexpected g-unlisted
-g17; gone17 unexpected g-no-event
 hm17; sd17 journal 20260101T000000-7 "$JESC"; sd17 journal 20260102T000000-8 "$JESC"; sd17 issue "$ITEM";
   sd17 events 100 "[[$(unl '{"login":"nik"}')]]"; kept17 20260102T000000-8; rerun17 "$HM"
 [ "$rc" = 1 ] && nodisp17 && [ "$(jq15 issues 'len(d)')" = 2 ] && jq15 issues 'd[1]["body"]' | grep -qF 'run=20260102T000000-8' \
@@ -147,22 +118,13 @@ fi
 if c17 h; then  # row 2 and STOP: an escalated item, open or closed, issue or PR, holds the task; STOP wins over it
 IT='{"labels":["specter:escalated"],"body":"x\n\n<!-- specter:bot obj=escalation task=f/1 run=zz -->\n"}'
 hm17; sd17 issue "$IT"; rerun17 "$HM"; gone17 decision h-open
-hm17; sd17 issue "$IT";
-  python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.issues"; d=json.load(open(f)); d[0]["state"]="closed"; json.dump(d,open(f,"w"))';
-  rerun17 "$HM"; gone17 decision h-closed
-hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr '{"headRefOid":"'$H'","state":"CLOSED","labels":[{"name":"specter:escalated"}]}'; rerun17 "$HM";
-  gone17 decision h-pr
 hm17; sd17 issue "$IT"; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR"; hbranch17; mkdir -p "$W"; : > "$W/STOP"; keepstop=1; rerun17 "$HM"; keepstop=
 [ "$rc" = 3 ] && nowrite17 && nodisp17 || fail "o17h: STOP must win over an escalated item and a PR (rc=$rc): $out"
 fi
-if c17 i; then  # rows 5, 6, 7, 10 and the last: a bot PR with no journal; merged; a journaled push whose branch is gone; a state nothing explains
+if c17 i; then  # rows 5 and 7: a bot PR with no journal; merged (resume_test.py: rows 6, 10 and the last)
 hm17; sd17 pr "$HMPR"; hbranch17; rerun17 "$HM"; gone17 unexpected i-no-journal
 hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr '{"headRefOid":"'$H'","state":"MERGED"}'; rerun17 "$HM"
 [ "$rc" = 0 ] && nodisp17 && nowrite17 || fail "o17i: a merged PR wanted exit 0, no write (rc=$rc): $out"
-hm17; sd17 journal 20260101T000000-1 "$JPR"; rerun17 "$HM"; gone17 unexpected i-push-gone
-hm17; sd17 journal 20260101T000000-1 '[{"event":"task_start","pid":1,"lstart":"x"},{"event":"pr_opened"}]'; rerun17 "$HM";
-  gone17 unexpected i-interrupted-after-pr-opened
-hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR"; sd17 pr "$HMPR"; hbranch17; rerun17 "$HM"; gone17 unexpected i-two-prs
 fi
 if c17 l; then clean17  # a run that escalates after the claim but before its setup is still the reconciler's: a non-maintainer clearing its label never restarts it
 fx "$S/l" 'test -f edited.txt'; mkremote "$S/l"; ok17; mkdir "$S/l.git"; task14 "$S/l"
@@ -198,15 +160,13 @@ fx "$S/j" 'test -f edited.txt';
   printf '# F-1 — Tasks\n\n- [x] 1 first — [REQ-F-01]\n- [ ] 2 second · after: 1 — [REQ-F-01]\n' > "$S/j/.specs/features/f/tasks.md"
 git -C "$S/j" -c user.name=t -c user.email=t@t commit -qam tick; mkremote "$S/j"; cfg6 gen.sh edit.sh "/bin/sh $F/fail.sh"; plat13; tn=2
 pr17() { sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"'$1'"}'; }
-# open: exit 2 naming the task and its open PR; an open one beside a closed one too
-for sts in OPEN "CLOSED OPEN"; do
+# open: exit 2 naming the task and its open PR (resume_test.py: an open one beside a closed one too)
+for sts in OPEN; do
   clean17; for st in $sts; do pr17 "$st"; done; task14 "$S/j" keep; o=$(jq15 prs '[p["number"] for p in d if p["state"] == "OPEN"][0]')
   [ "$rc" = 2 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -qF "task 1 (open PR #$o)" \
   || fail "o17j: prerequisite PRs '$sts' wanted exit 2 naming task 1 and open PR #$o (rc=$rc): $out"
 done
-# #407: closed unmerged (a ported mirror PR) no longer blocks: the tick at the base is the record
-clean17; pr17 CLOSED; task14 "$S/j" keep
-printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a CLOSED prerequisite PR wanted the run to go on (rc=$rc): $out"
+# #407: closed unmerged (a ported mirror PR) no longer blocks: resume_test.py
 clean17; sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"MERGED"}'; task14 "$S/j" keep
 printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a merged prerequisite wanted the run to go on (rc=$rc): $out"
 # a prerequisite's PR is looked up by its own head, one call each, never as a page of everything
@@ -328,9 +288,9 @@ fi
 if c17 k; then clean17  # the api allow-list: issue events are read-only, and only for a numbered item
 PRE17='import json, os, sys
 sys.dont_write_bytecode = True
-import specter_run, platform_gh
+import core, platform_gh
 cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", sys.argv[1] + "/token.sh"], "bot": "factory", "maintainers": []}}
-p = platform_gh.Platform(cfg, 7, specter_run.Journal("o17"))'
+p = platform_gh.Platform(cfg, 7, core.Journal("o17"))'
 (cd "$O" && PATH="$FB:$PATH" python3 -c "$PRE17
 for m, path in (('POST', 'issues/5/events'), ('PATCH', 'issues/5/events'), ('GET', 'issues/x/events'), ('GET', 'issues/5/events/6')):
     try:

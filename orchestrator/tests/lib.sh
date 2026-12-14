@@ -151,8 +151,9 @@ plat13() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["platf
 # keepj=1 keeps the earlier runs' journals, work and runs (a rerun), keepstop=1 the STOP file, tn=<n> runs another task
 task13() {
   [ -n "${keepj:-}" ] || rm -rf "$W/work" "$W/journal" "$W/runs"; [ -n "${keepstop:-}" ] || rm -rf "$W/STOP"; rm -rf "$GL" "$LOG"; _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret
+  ls "$W"/journal > "$TMP/jr.before" 2>/dev/null || :  # journals are named <time>-<pid>: the pid sorts as text, so the run's own is the one that is new
   rc=0; out=$(cd "$1" && run --config "$C.4" task f "${tn:-1}" --sandbox "$1" --plan 7 2>&1) || rc=$?; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN
-  jr=$(cat "$(ls "$W"/journal/*.jsonl 2>/dev/null | sort | tail -n 1)" 2>/dev/null || true)
+  jr=$(cat "$W/journal/$(ls "$W"/journal 2>/dev/null | grep -vxFf "$TMP/jr.before" | tail -n 1)" 2>/dev/null || true)
 }
 # task14 <dir> [keep]: (o14 to o16) a --plan run through the fakes; without keep the fake platform starts empty. Sets rc, out, jr
 task14() { [ -n "${2:-}" ] || rm -f "$HOME/gh.prs" "$HOME/gh.failcreate" "$HOME/gh.issues" "$HOME/gh.comments" "$HOME/gh.nolabels" "$HOME/gh.failpatch"; rm -f "$HOME/git.log"; task13 "$1"; }
