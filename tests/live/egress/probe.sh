@@ -16,7 +16,7 @@ exec python3 -I - "$root/orchestrator" "$work" "$image" <<'PY'
 import json, os, re, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
-import egress, specter_run as s
+import egress, core as s
 from halt import Halt
 work, image = Path(sys.argv[2]), sys.argv[3]
 boxdir = work / "box"  # the only mount: boxes never see the relay log or the journal, as in production

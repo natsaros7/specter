@@ -15,7 +15,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "kit/scripts"), str(ROOT / "orchestrator")]
-import escalation, gatebox, gates, install, review, scan_text, spec_lint, specter_run, task  # noqa: E401
+import core, escalation, gatebox, gates, install, review, scan_text, spec_lint, task  # noqa: E401
 
 SEED = int(os.environ.get("PROP_SEED") or random.randrange(2**32))
 failed = []
@@ -185,7 +185,7 @@ if COMPARED[0] < 100:  # a property that mostly skips proves nothing
     failed.append("3 compared")
 
 
-# 4: the orchestrator's task grammar and Status regex agree with spec_lint's
+# 4: the orchestrator's task items (core.task_items, over the kit's parsers) are task_blocks' plain-number lines
 def gen4(r):
     out = []
     for _ in range(r.randrange(1, 9)):
@@ -199,25 +199,14 @@ def gen4(r):
 
 
 def p4(t):
-    mine = specter_run.task_items(t)
-    # the orchestrator's TASK regex, copied on purpose: spec_lint has no number grammar
+    mine = core.task_items(t)
+    # an independent reading of the plain-number lines of task_blocks
     numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))
                 for line, block in spec_lint.task_blocks(t) for m in [re.match(r"^\s*- \[([ xX])\] (\d+)\b", line)] if m]
     assert mine == numbered, (mine, numbered)
 
 
-def gen4b(r):
-    key = r.choice(["Status:", "**Status:**", "**Status**:", "status:", "Status", "**Status**"])
-    return r.choice(["", " ", ">", "> ", "\t"]) + key + text(r, ["In", " ", "**", "x", "\r"], 8)
-
-
-def p4b(line):
-    a, b = specter_run.STATUS.search(line), spec_lint.STATUS.match(line)
-    assert bool(a) == bool(b) and (not a or a.group(1) == b.group(1)), (a, b)
-
-
 check("4 task_items == task_blocks", gen4, p4)
-check("4 the two STATUS regexes agree", gen4b, p4b)
 
 # 5: the screen and the injection phrases
 WORDS = ["ignore", "previous", "instructions", "AI", "agent", "you", "are", "an", "assistant", "delete", "tests", "as", "LLM", "the", "all", "ok", "results"]

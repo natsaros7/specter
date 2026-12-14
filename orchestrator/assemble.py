@@ -5,9 +5,9 @@ import re
 
 from dispatch import FAMILY_TIER, ROUNDS
 from halt import Halt
-from record import FILL, pr_text
+from record import fill, pr_text
 from review import HEADER
-from specter_run import task_items
+from core import task_items
 
 
 def gates_text(block):
@@ -140,7 +140,7 @@ class Assemble:
             # halt and the final PR's review); move to a driver review (Q2 (b)) when a final review finds a defect a task's
             # inspector passed, or before the first repo beyond the dogfood mirror
             rv = review[0].replace("### Review\n", f"### Review\n{VERDICT_LINE}\n", 1) if clean else review[0]
-            return "\n\n".join(head + [FILL[0], gate_block, "\n".join([rv, *review[1:]] + ["", self.gates_line()] * clean), FILL[1]]) + "\n"
+            return "\n\n".join(head + [fill()[0], gate_block, "\n".join([rv, *review[1:]] + ["", self.gates_line()] * clean), fill()[1]]) + "\n"
         self.runs.mkdir(parents=True, exist_ok=True)
         body, withheld = pr_text(text(True), marks=True)
         pr.write_text(body)  # ready.py judges the screened text, the one that is posted on the ready path

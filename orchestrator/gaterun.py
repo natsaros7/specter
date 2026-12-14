@@ -10,7 +10,7 @@ import subprocess
 import escalation
 import gatebox
 from halt import Halt
-from specter_run import _killpg
+from core import _killpg
 
 ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found", "docker: not found",
               "command not found: docker", "permission denied while trying to connect to the Docker daemon",

@@ -4,7 +4,9 @@ Usage: python3 orchestrator/srclint.py [FILE...]   (default: every orchestrator/
    re-raises both, or its body ends in a bare raise, or its except line says why: `# noqa: BLE001 - <reason>` (#249).
 2. A child env is never os.environ or a copy of it: built from an allow-list (#241). A subprocess call with no env= inherits
    the whole environment, so it needs `# noqa: env - <reason>` on its first line.
-3. write=False (a platform call that skips the STOP check and the journal) only inside READS of platform_gh.py (#241)."""
+3. write=False (a platform call that skips the STOP check and the journal) only inside READS of platform_gh.py (#241).
+4. ENV_ALLOW is read only in core.child_env: every child env comes from that one builder (REQ-V255-24).
+5. The `[bot]` login strip (removesuffix("[bot]"), re.sub of \\[bot\\]) lives only in platform_gh.py's `login`, which Platform.is_our_bot uses."""
 import ast
 import re
 import sys
@@ -45,6 +47,22 @@ def _copy(n):
     return isinstance(n, ast.BinOp) and (_whole(n.left) or _whole(n.right))
 
 
+def _in(n, parent, names):
+    """True when n sits inside a function named one of names."""
+    while n is not None:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in names:
+            return True
+        n = parent.get(n)
+    return False
+
+
+def _bot_strip(c):
+    """A call that removes the `[bot]` suffix from a login."""
+    f, a = c.func, c.args[:1]
+    lit = a[0].value if a and isinstance(a[0], ast.Constant) and isinstance(a[0].value, str) else ""
+    return (getattr(f, "attr", "") == "removesuffix" and lit == "[bot]") or (getattr(f, "attr", getattr(f, "id", "")) in ("sub", "subn") and "\\[bot\\]" in lit)
+
+
 def check(name, text):
     """[(line, message)] for one file; name is its basename (rule 3 reads it)."""
     tree, lines, out = ast.parse(text), text.splitlines(), []
@@ -60,6 +78,12 @@ def check(name, text):
                 out.append((h.lineno, "broad except: re-raise (Halt, Stop) in a handler before it, or say why: # noqa: BLE001 - <reason>"))
     # shortcut: a name counts as a copy if it is assigned one anywhere in the file, not per scope; scope it if that misfires
     copies = {t.id for a in ast.walk(tree) if isinstance(a, ast.Assign) and _copy(a.value) for t in a.targets if isinstance(t, ast.Name)}
+    for n in ast.walk(tree):  # rule 4: reads only (the definition in core.py stores)
+        if (getattr(n, "id", None) == "ENV_ALLOW" or getattr(n, "attr", None) == "ENV_ALLOW") and isinstance(getattr(n, "ctx", None), ast.Load) \
+                and not (name == "core.py" and _in(n, parent, {"child_env"})):
+            out.append((n.lineno, "ENV_ALLOW read outside core.child_env: build the child env with child_env(...)"))
+        if isinstance(n, ast.Call) and _bot_strip(n) and not (name == "platform_gh.py" and _in(n, parent, {"login"})):
+            out.append((n.lineno, "[bot] login strip outside Platform.login: use plat.is_our_bot(user) or Platform.login(name)"))
     for c in (n for n in ast.walk(tree) if isinstance(n, ast.Call)):
         f = c.func
         spawns = (isinstance(f, ast.Attribute) and f.attr in RUNS and getattr(f.value, "id", "") == "subprocess") or getattr(f, "id", "") == "Popen"

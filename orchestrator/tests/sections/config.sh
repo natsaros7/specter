@@ -42,6 +42,15 @@ bad container_allowed 'c["container_allowed"]=1'
 bad container_allowed 'c["container_allowed"]=["x"]'
 bad container_allowed 'c["container_allowed"]="yes"'
 bad container_allowed 'c["container_allowed"]="2026-99-99 x"'
+bad organize.story_usd 'c["organize"]={"story_usd":0}'
+bad organize.story_usd 'c["organize"]={"story_usd":"15"}'
+bad queue 'c["queue"]={"owner":"a b","project":6}'
+# REQ-V255-24: a --config file's queue section reaches the board (it read only the state folder's config.json)
+mkdir -p "$TMP/o1q/bin"; printf '#!/bin/sh\necho "{\\"items\\":[],\\"totalCount\\":0}"\n' > "$TMP/o1q/bin/gh"; chmod +x "$TMP/o1q/bin/gh"
+cp "$C" "$C.good"; mk 'c["queue"]={"owner":"o","project":6}'; cp "$C" "$TMP/o1q/x.json"; mv "$C.good" "$C"
+rc=0; out=$( (PATH="$TMP/o1q/bin:$PATH"; export PATH; run --config "$TMP/o1q/x.json" board --refresh-queue) 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -s "$W/queue.json" ] || fail "o1: board --refresh-queue wanted the queue section of --config (rc=$rc): $out"
+rm -f "$W/queue.json"
 for v in '"api.anthropic.com"' 'None' '[]' '["a.test"]*11' '[1]' '[True]' '[""]' '["*.anthropic.com"]' '["api.anthropic.com:443"]' \
          '["https://api.anthropic.com"]' '["160.79.104.10"]' '["[::1]"]' '["localhost"]' '["API.anthropic.com"]' '["api.anthropic.com."]' \
          '["a_b.test"]' '["-a.test"]' '["a.test","b.1"]' '["a.test\n"]' '["a"*64+".test"]' '["a."+"b"*64]'; do
@@ -79,7 +88,7 @@ run --help | grep -q "plan" || fail "o1: --help"
 (cd "$O" && python3 -c '
 import json, sys
 from pathlib import Path
-import specter_run as s
+import core as s
 root = Path(sys.argv[1]); j = s.Journal("r1", root); j.write("start", feature="f"); j.write("end", n=2, ts="x")
 lines = (root / "journal" / "r1.jsonl").read_text().splitlines()
 assert len(lines) == 2, lines
@@ -174,7 +183,7 @@ drive() {
 import json, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 fake, t, env_pass, d = sys.argv[1], int(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
 runner = {"cmd": ["sh", fake], "model": "claude-sonnet-5-5", "report": "file"}
 if env_pass: runner["env_pass"] = [env_pass]
@@ -212,7 +221,7 @@ for sig in INT TERM; do
 import signal, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 signal.signal(signal.SIGINT, signal.default_int_handler)  # a backgrounded sh starts python with SIGINT ignored
 s._term_to_exit()
 d = Path(sys.argv[1])
@@ -231,7 +240,7 @@ rm -f "$D/report.md.child" "$D/racy.pid"; rc=0
 import os, signal, subprocess, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 s._term_to_exit()
 class Racy(subprocess.Popen):
     def __init__(self, *a, **k):
@@ -250,7 +259,7 @@ rc=0; (cd "$O" && python3 -c '
 import sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 d = Path(sys.argv[1])
 s.run_role("builder", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 5, s.Journal("o3f", d / "state"))
 ' "$D" >/dev/null 2>&1) || rc=$?

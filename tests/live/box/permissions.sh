@@ -19,7 +19,7 @@ exec python3 -I - "$root/orchestrator" "$work" "$image" <<'PY'
 import collections, json, os, subprocess, sys, time
 from pathlib import Path
 sys.path.insert(0, sys.argv[1]); sys.dont_write_bytecode = True
-import egress, specter_run as s
+import egress, core as s
 from halt import Halt
 work, image = Path(sys.argv[2]), sys.argv[3]
 run = f"permprobe-{time.strftime('%Y%m%dT%H%M%S', time.gmtime())}-{os.getpid()}"

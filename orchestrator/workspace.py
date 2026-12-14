@@ -14,7 +14,7 @@ from pathlib import Path
 
 from halt import Halt
 from stream import _open_regular, read_result
-from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, STATE, _git, _prune_state
+from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 # The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
@@ -239,8 +239,7 @@ class Workspace:
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
-        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
+        env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
         stdin = json.dumps({"files": files, "rel": rel, "extra": GUARD_EXTRA, "profile": profile.stdout if profile.returncode == 0 else ""})
         try:  # the base's own program (the same globs the tier label uses) in an isolated child: it can exit or crash freely
             r = subprocess.run([sys.executable, "-I", "-B", "-c", TIERS_CHILD, str(scripts)], input=stdin, capture_output=True, text=True,
@@ -260,9 +259,7 @@ class Workspace:
         path = self.base_wt / ".specs/kit/scripts" / script
         if not path.is_file():
             return None
-        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1", GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.fsmonitor",
-                   GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="core.hooksPath", GIT_CONFIG_VALUE_1=os.devnull)
+        env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
             r = subprocess.run([sys.executable, "-I", "-B", str(path), *args], cwd=self.base_wt, capture_output=True, text=True, env=env, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -287,6 +284,4 @@ class Workspace:
         return remote
 
     def gates_env(self):
-        env = {k: os.environ[k] for k in ENV_ALLOW + GATES_ENV_EXTRA if k in os.environ}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"  # git config stays: builds may need insteadOf or credential helpers
-        return env
+        return {**child_env(*GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}  # git config stays: builds may need insteadOf or credential helpers

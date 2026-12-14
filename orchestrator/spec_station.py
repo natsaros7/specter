@@ -17,7 +17,7 @@ from platform_gh import PlatformError
 from prepare import run_setup
 from publish import Publish
 from record import Record, pr_text
-from specter_run import FEATURE, STATE, _git
+from core import FEATURE, STATE, _git
 from task import TaskRun
 from workspace import Workspace, _cleanup, _manifest
 

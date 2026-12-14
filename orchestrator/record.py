@@ -8,22 +8,29 @@ import re
 from halt import Halt
 from platform_gh import PlatformError
 from resume import proc_start
-from specter_run import _git
+from core import _git
+from kitload import kit
 from stream import KEEP_MAX, _open_regular
 from workspace import _cleanup
 
 NOSCAN = "the injection scanner did not load (kit/scripts/scan_text.py): report withheld"  # REQ-V110-04's fixed reason
 FOLLOW_UP, BODY_MAX = "specter:follow-up", 65_000  # BODY_MAX: the platform's 65,536 less the marker
-FILL = ("<!-- pr_body:fill -->", "<!-- /pr_body:fill -->")  # kit/scripts/pr_body.py's region: Gates and Review, which the bar reads
+
+
+def fill():
+    """The PR body's fill markers, kit/scripts/pr_body.py's own: the region of Gates and Review, which the bar reads."""
+    pb = kit("pr_body")
+    return pb.OPEN, pb.CLOSE
 
 
 def pr_text(text, marks=False):
     """scan.pr_text, halting as a decision when the scanner does not load: no screen, no PR text. marks: a line that is exactly a
-    FILL marker is blanked for the scan and put back after (the screen withholds HTML comments); a forged one only unpairs them,
+    fill marker is blanked for the scan and put back after (the screen withholds HTML comments); a forged one only unpairs them,
     and pr_body.check refuses unpaired markers."""
     from scan import pr_text as screen
     lines = text.split("\n")
-    keep = {i for i, line in enumerate(lines) if marks and line in FILL}
+    mark = fill() if marks else ()
+    keep = {i for i, line in enumerate(lines) if line in mark}
     out = screen("\n".join("" if i in keep else line for i, line in enumerate(lines)))
     if out is None:
         raise Halt(1, NOSCAN, kind="decision")

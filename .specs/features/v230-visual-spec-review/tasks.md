@@ -34,7 +34,7 @@ change. On specter, G2 and G4 render every feature's page.
 - [x] 3 **The task graph.** Edges, reduction, layers, bend points, orthogonal routes, states, legend, tip · after: 2 — [REQ-V230-08]
   Touches: `kit/scripts/spec_view.py`, `tests/spec_view_test.py`.
   Goal: the tasks section draws the real order from `after:` with no edge across a node
-  Read: design.md Task graph; `orchestrator/specter_run.py#ready_tasks`
+  Read: design.md Task graph; `orchestrator/core.py#ready_tasks`
   Do: cases red (v200's shape, a chain, unknown id, self edge, unreadable `after:`, `11.1`, cycle, the geometry check,
   legend classes), then the layout; past 450 lines in `spec_view.py`, move it to `kit/scripts/spec_graph.py`
   Gate: `SPEC_VIEW_REQUIRE_NODE=1 python3 tests/spec_view_test.py` exits 0, then `sh tests/gates.sh --docker` exits 0

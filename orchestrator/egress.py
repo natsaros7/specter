@@ -18,7 +18,7 @@ from pathlib import Path
 
 from container.egress_relay import name_ok  # the relay's own rule, so the config accepts exactly what the relay can match
 from halt import Halt
-from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, _box_kill, die
+from core import GATES_ENV_EXTRA, _box_kill, child_env, die
 
 DEFAULT = ["api.anthropic.com"]
 RELAY = Path(__file__).parent / "container" / "egress_relay.py"  # the orchestrator's own copy, never one from a sandbox or worktree
@@ -68,7 +68,7 @@ class Egress:
     def __init__(self, run_id, eg_dir):
         self.net, self.relay = f"specter-{run_id}-net", f"specter-{run_id}-egress"  # the relay's name is the proxy host boxes use
         self.eg_dir, self.log, self.off = eg_dir, eg_dir / "egress.jsonl", 0
-        self.env = {k: os.environ[k] for k in ENV_ALLOW + GATES_ENV_EXTRA if k in os.environ}  # the docker client's endpoint, no token
+        self.env = child_env(*GATES_ENV_EXTRA)  # the docker client's endpoint, no token
 
     def docker(self, *args):
         r = subprocess.run(["docker", *args], env=self.env, capture_output=True, text=True, timeout=60)

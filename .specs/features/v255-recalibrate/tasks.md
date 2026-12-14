@@ -142,7 +142,7 @@ new dependency.
   ':!docs/retro' ':!docs/superpowers' ':!tests/pr_bodies' ':!AGENTS.md' ':!.specs/features/v255-recalibrate'` prints
   nothing. `AGENTS.md:47` (the G4 row) is the maintainer's edit: the PR lists it and task 8 collects it. This spec
   names the old path on purpose. Then the full gates through `gates.py --head`
-- [ ] 7 **Orchestrator structure.** Unit tests for the pure rules first, then one sibling-kit loader, `core.py` out of `specter_run.py`, one `child_env`, `Platform.is_our_bot` under `Resume.human`, config validated once, the README made true · after: 2, 3, 4 — [REQ-V255-22] [REQ-V255-23] [REQ-V255-24]
+- [x] 7 **Orchestrator structure.** Unit tests for the pure rules first, then one sibling-kit loader, `core.py` out of `specter_run.py`, one `child_env`, `Platform.is_our_bot` under `Resume.human`, config validated once, the README made true · after: 2, 3, 4 — [REQ-V255-22] [REQ-V255-23] [REQ-V255-24]
   Touches: new `orchestrator/tests/gates_test.py`, `resume_test.py`, `review_test.py`, `route_test.py`,
   `platform_test.py`, `kit_test.py`; new `orchestrator/kitload.py` and `orchestrator/core.py`;
   `orchestrator/specter_run.py`, `scan.py`, `gatebox.py`, `review.py` (its review-table parse stays: it fails closed

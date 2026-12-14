@@ -11,7 +11,7 @@ from assemble import VERDICT_LINE
 from halt import Halt
 from platform_gh import PlatformError
 from record import FOLLOW_UP
-from specter_run import BOX_TOKEN, ENV_ALLOW, NOCONF, _git
+from core import BOX_TOKEN, _git, child_env
 from workspace import REMOTE_MARK
 
 # Run in an isolated child: the base's pr_body.check (the merge bar's own rules) on the text to post, JSON on stdin.
@@ -108,8 +108,7 @@ class Publish:
         """The base's pr_body.check(text, head) on the text a ready PR would post, as guarded() runs tiers.py. A finding, or a check
         that cannot run, makes the PR a draft quoting it: a ready PR the bar refuses would sit with no escalation."""
         scripts, r = self.base_wt / ".specs/kit/scripts", None
-        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
+        env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
             r = subprocess.run([sys.executable, "-I", "-B", "-c", PR_BODY_CHILD, str(scripts)], capture_output=True, text=True, cwd=scripts,
                                input=json.dumps({"body": self.post_text(), "head": self.head}), env=env, timeout=60)

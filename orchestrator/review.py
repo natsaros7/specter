@@ -7,7 +7,7 @@ import re
 from dispatch import FAMILY_TIER, ROUNDS, TIER_RANK
 from halt import Halt
 from record import NOSCAN
-from specter_run import _git
+from core import _git
 
 MASK = "[withheld: scan_text flagged this line]"
 MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it

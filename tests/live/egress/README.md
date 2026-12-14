@@ -14,7 +14,7 @@ sh tests/live/egress/probe.sh > ~/probe-$(date -u +%Y%m%d).txt 2>&1; echo "rc=$?
 
 It takes about 10 seconds. Exit 0 means every check passed. Exit 1 means a check failed, or the probe crashed (read the
 traceback). Exit 2 means a precondition is missing: the token, the docker CLI or the image. It builds the network, relay and box argv with the orchestrator's own
-`egress.start` and `specter_run.box_cmd`, so it tests the production argv. Each check runs in a fresh box that mounts only an empty folder (as in
+`egress.start` and `core.box_cmd`, so it tests the production argv. Each check runs in a fresh box that mounts only an empty folder (as in
 production, a box never sees the relay log), and prints one dated `PASS` or `FAIL` line. The first line names the probe's git revision (`-dirty` if the tree had changes). The run's relay log and journal stay in `~/.specter-run/probe.*/` as evidence. Its relay,
 network and boxes are removed by name at the end, SIGTERM included.
 
