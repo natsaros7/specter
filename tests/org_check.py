@@ -134,6 +134,18 @@ def check_aliases(root, aliases, out):
                     out.append('%s:%d: retired name "%s": use %s' % (rel, n, m.group(0), a["new"]))
 
 
+def check_installed(root, out):
+    """A kit paragraph naming a specter-only path must say the file is not installed (REQ-V255-21)."""
+    for g in ("kit/roles/*.md", "kit/playbooks/*.md", "kit/docs/*.md"):
+        for p in sorted(root.glob(g)):
+            rel, n = p.relative_to(root).as_posix(), 0
+            for para in re.split(r"\n\s*\n", read(p, root)):
+                first = n + 1 + (len(para) - len(para.lstrip("\n")))
+                n += para.count("\n") + 2
+                if re.search(r"orchestrator/|tests/live/", para) and "not installed" not in para.lower().replace("\n", " "):
+                    out.append('%s:%d: names orchestrator/ or tests/live/ without "not installed"' % (rel, first))
+
+
 def check_config(path, roster, aliases, out):
     try:
         runners = json.loads(Path(path).read_text(encoding="utf-8")).get("runners", {})
@@ -159,7 +171,7 @@ def check_config(path, roster, aliases, out):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent.parent))
+    ap.add_argument("--root", default=str(Path(__file__).resolve().parent.parent))
     ap.add_argument("--config", action="append", default=[])
     a = ap.parse_args(argv)
     root, out = Path(a.root), []
@@ -169,6 +181,7 @@ def main(argv=None):
         books = check_playbooks(root, roster, aliases, out)
         check_chart(root, roster, out)
         check_aliases(root, aliases, out)
+        check_installed(root, out)
         for c in a.config:
             check_config(c, roster, aliases, out)
     except (Bad, OSError) as e:
