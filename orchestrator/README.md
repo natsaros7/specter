@@ -368,6 +368,16 @@ branch, fills sections 3, 4, 6 and 8 once every task but the story-PR task is me
 Exit: 0 waiting on a person or nothing picked, 1 held, 2 bad input, 3 stopped, 4 a task PR waits for the bar.
 `--dry-run` writes nothing to the platform or the remote.
 
+Story end (v260, `operations.py`): after the fill, and at stage `review` until it is done once per integration tip (the marker's
+`cleaned: <sha>`), the operations seat removes what this story's ended runs left: their `specter-<run id>-*` containers and
+networks, their work dirs under `~/.specter-run/work/`, the sandbox's local `orch/<feature>/*` branches but `integration`, and
+stale worktree registrations. A run id is the stem of a journal that names the feature or the story and this platform repo
+(a journal naming no repo counts for no story, so it is kept); a run whose pid still runs keeps everything. While a run holds the
+sandbox lock the local branches are kept and named in the digest: `cleaned` is set anyway, so they are not retried at this tip. The journals stay; remote branches are listed, not deleted. Then
+it posts one digest comment: the orchestrator's own `kit/scripts/track.py --status --since <pick time>` and `--stale 45m` with the
+bot's token, the cleanup counts and the final-review ask. It goes on `organize.status_issue` (an issue number, optional) when the
+config sets it, else on the picked card. A failed removal or a failed `track.py` is a line in that comment, never a hold.
+
 `organize.py` merges nothing. `tests/live/dogfood/line.py` runs it, and on exit 4 runs the unchanged `merge_bar.py` on the task PR
 as the caller's gh login, from a clean `--clone`. A hold (`specter:escalated` on the picked issue or a task PR) stays until a
 maintainer removes the label. Manual: the pick, the spec PR merge, starting `line.py` at each wait point, clearing holds, marking

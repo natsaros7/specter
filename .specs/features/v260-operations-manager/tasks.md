@@ -41,7 +41,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   Python 3.8. Kit, standard build; standard review
   Verify: `python3 tests/track_test.py` exits 0; `python3 kit/scripts/track.py --status --repo natsaros7/specter` run
   once by hand prints the four sections (transcript in the PR); then the full gates through `gates.py --head`
-- [ ] 3 **Story end.** Cleanup, the digest, the seat on paper · after: 1, 2 — [REQ-V260-08] [REQ-V260-09] [REQ-V260-10]
+- [x] 3 **Story end.** Cleanup, the digest, the seat on paper · after: 1, 2 — [REQ-V260-08] [REQ-V260-09] [REQ-V260-10]
   Touches: `orchestrator/operations.py` (`story_end`), `orchestrator/organize.py` (`FIELD` gains `cleaned`, `marker`,
   stage `review`, `main` reads `organize.status_issue`), `orchestrator/story_pr.py` (`close`: the call after the fill),
   `orchestrator/tests/operations_test.py`, `orchestrator/README.md`, `orchestrator/config.example.json`,

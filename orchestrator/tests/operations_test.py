@@ -1,4 +1,5 @@
-"""operations (v260 task 1): the floor preflight, the card's path reader and guard, the spec guard's task check.
+"""operations (v260 task 1): the floor preflight, the card's path reader and guard, the spec guard's task check; story end's cases
+are in operations_end_test.py, run from here too.
 Run: python3 -B operations_test.py (one line per case)."""
 import os
 import re
@@ -25,27 +26,39 @@ case $1 in
   info) [ ! -e "{d}/nodocker" ] || exit 1;;
   image) for n; do :; done; grep -qx "$n" "{d}/images" 2>/dev/null || exit 1;;
   build) [ ! -e "{d}/buildfail" ] || exit 1; echo "$3" >> "{d}/images";;
+  ps) cat "{d}/containers" 2>/dev/null;;
+  network) [ "$2" = ls ] && cat "{d}/networks" 2>/dev/null; [ "$2" != rm ] || [ ! -e "{d}/rmfail" ] || exit 1;;
+  rm) [ ! -e "{d}/rmfail" ] || exit 1;;
 esac
 """
 
 
 class Plat:
-    """The platform calls the seat makes, recorded."""
-    def __init__(self, root, repo=None, sha=None):
-        self.dir, self.repo, self.sha, self.posts, self.comment = root, repo, sha, [], None
+    """The platform calls the seat makes, recorded. repo is the slug; clone stands for the owned clone."""
+    def __init__(self, root, clone=None, sha=None):
+        self.dir, self.repo, self.clone, self.sha, self.posts, self.comments = root, "o/r", clone, sha, [], {}
 
     def fetch(self, ref):
         return self.sha
 
     def owned(self):
-        return self.repo
+        return self.clone
+
+    def heads(self, prefix):
+        return [prefix + "task-1"]
+
+    def _env(self):
+        return {"PATH": os.environ["PATH"], "GH_TOKEN": "tok"}
+
+    def check(self):
+        pass
 
     def find_comment(self, n, obj, key):
-        return self.comment
+        return self.comments.get((n, obj, key))
 
     def post_comment(self, n, obj, key, text, found=None):
         self.posts.append((n, obj, key, text, found))
-        self.comment = {"id": 1, "body": text + "\n\n<!-- specter:bot obj=" + obj + " " + key + " -->\n"}
+        self.comments[(n, obj, key)] = {"id": 1, "body": text + "\n\n<!-- specter:bot obj=" + obj + " " + key + " -->\n"}
 
     def missing_labels(self, labels):
         return []
@@ -201,9 +214,9 @@ class CardGuardTest(Base):
         self.assertFalse((self.tmp / "main").exists())
 
     def test_should_go_on_and_journal_when_the_trust_check_cannot_run(self):
-        shutil.rmtree(self.plat.repo / ".specs")  # the working tree only: the default tip still has tiers.py, so break the tip instead
-        subprocess.run(["git", "-C", str(self.plat.repo), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "rm"], check=True)
-        sha = subprocess.run(["git", "-C", str(self.plat.repo), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        shutil.rmtree(self.plat.clone / ".specs")  # the working tree only: the default tip still has tiers.py, so break the tip instead
+        subprocess.run(["git", "-C", str(self.plat.clone), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "rm"], check=True)
+        sha = subprocess.run(["git", "-C", str(self.plat.clone), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         self.plat.sha = sha
         self.assertFalse(self.seat().card_guarded(self.card("`orchestrator/x.py`")))
         self.assertIn("card_guard_error", self.events())
@@ -255,5 +268,7 @@ class ByHandTest(unittest.TestCase):
         self.assertEqual(len(spec_station.SpecRun.guard_check(run, "g")), 1)  # one of two: the line goes in the PR body, no raise
 
 
+
 if __name__ == "__main__":
+    from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
     unittest.main(verbosity=2)

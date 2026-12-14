@@ -51,7 +51,9 @@ Needed by: <when the line runs dry>
 
 ## Until the code lands
 
-The on-demand Board is empty, and the manager seats have code for one case only. In a specter-run with the platform on and the container
+The on-demand Board is empty, and the manager seats have code for routed halts. The operations manager also has story start and
+story end in code (`orchestrator/organize.py`, in the specter repo, not installed: the floor preflight, the card and spec
+guards, cleanup and the digest); routed halts as before. In a specter-run with the platform on and the container
 runtime, after the claim and with nothing pushed, the build, inspection or operations manager seat answers a halt of its own rung: one
 dispatch on `runners.planner`, which ends in `release`, `board` or `maintainer` and a decision record. A `release` (two-way door only) posts
 the record on the plan issue and lets the next run start fresh, once per task; a second halt goes to the Board. `board` and `maintainer`

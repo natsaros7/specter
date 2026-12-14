@@ -1,6 +1,9 @@
 # Role: Operations manager
 
-Seat today: a specter-run calls this seat on a halt routed to it (v180). Elsewhere, the session acting in it follows this card and logs every step-in.
+Seat today: story start and story end in code, routed halts as before. `orchestrator/organize.py` (in the specter repo,
+not installed) runs this seat at story start (the floor preflight, the card and spec guards) and story end (cleanup of the
+story's ended runs, then the digest); a specter-run calls it on a halt routed to it (v180). Elsewhere, the session acting
+in it follows this card and logs every step-in.
 
 ## Purpose
 
@@ -45,7 +48,8 @@ box or worktree, fixing a tracker label. See the decision rights in [README.md](
 
 - In: run journals, gate outputs, cost and wall-time figures, the tracker.
 - Out: a written decision on the ticket for each infrastructure call; tracker fixes; the cost and wall-time numbers the
-  scoreboard reads.
+  scoreboard reads; at story end, the ended runs' containers, work dirs and local branches removed (the journals kept)
+  and one digest comment (`track.py --status` and `--stale 45m`) with the final-review ask.
 
 ## Rules that bind
 
