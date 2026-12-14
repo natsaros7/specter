@@ -114,11 +114,11 @@ def p2(case):
     if (b or e) and not held:  # #208: a lone, doubled or reversed marker leaves the file byte for byte, both ways
         p.write_bytes(x.encode())
         with contextlib.redirect_stdout(io.StringIO()) as said:
-            skipped = install.put_block(CTX, p, body) is False and install.drop_block(p) is False
+            skipped = install.put_block(CTX, p, body) is False and install.drop_block(CTX, p) is False
         assert skipped and p.read_bytes() == x.encode(), f"broken markers touched: {x!r}"
         assert said.getvalue().count(f"specter markers are broken ({b} begin, {e} end)") == 2, said.getvalue()
     # block leg: only x with no marker (put_block replaces a well-formed block, by design; a broken one is left above)
-    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), b or e),
+    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(CTX, p), b or e),
             # line leg: skip x that already has the line (ensure_line leaves it alone)
             ("line", lambda: install.ensure_line(CTX, p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
     for name, add, drop, skip in legs:
@@ -134,7 +134,7 @@ def p2(case):
     if held:  # put replaces, drop removes, either way
         rd = lambda: p.read_bytes().decode() if p.exists() else None
         p.write_bytes(x.encode())
-        install.drop_block(p)
+        install.drop_block(CTX, p)
         want = rd()
         p.write_bytes(x.encode())
         install.put_block(CTX, p, body)
@@ -142,7 +142,7 @@ def p2(case):
         install.put_block(CTX, p, body)
         assert rd() == once, f"put_block not idempotent on {x!r}"
         assert once.count(install.BEGIN) == 1 and all(w in once for w in body.split()), f"put_block lost the body or kept two blocks: {once!r}"
-        install.drop_block(p)
+        install.drop_block(CTX, p)
         assert rd() == want, f"drop(put(x)) != drop(x): {x!r}"
 
 

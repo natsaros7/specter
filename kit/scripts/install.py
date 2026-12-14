@@ -249,13 +249,13 @@ def put_block(c, path, body, create=True):
     return True
 
 
-def drop_block(path):
+def drop_block(c, path):
     """Remove the marker block and the separator newline put_block added; every other byte stays. A file is deleted only
     when it held nothing but a block that ends in a newline, which is how put_block writes a file it created."""
     if not path.exists():
         return False
     raw = read_raw(path)
-    if not markers_ok(raw, str(path)):
+    if not markers_ok(raw, shown(c, path)):
         return False
     m = re.search(r"(?:\r?\n)?" + re.escape(BEGIN) + ".*?" + re.escape(END) + r"(\r?\n)?", raw, re.S)
     if not m:
@@ -388,10 +388,13 @@ def hook_ours(target):
 
 
 def sweep(c, specs):
-    """Best effort, before the kit is read: clear what a stopped upgrade left; with no kit, the newest kit.bak-old-* comes back."""
+    """Best effort, before the kit is read: clear what a stopped upgrade left; with no kit, the newest whole kit.bak-old-* comes
+    back (never a partly deleted one)."""
     olds = sorted(specs.glob("kit.bak-old-*"), key=lambda p: p.stat().st_mtime)
-    if olds and not (specs / "kit").exists():
-        write(c, specs / "kit", "restore", lambda last=olds.pop(): os.rename(last, specs / "kit"))
+    whole = [d for d in olds if ours(d)] if not (specs / "kit").exists() else []
+    if whole:
+        olds.remove(whole[-1])
+        write(c, specs / "kit", "restore", lambda: os.rename(whole[-1], specs / "kit"))
     for d in [d for d in olds + [specs / "kit.bak-new"] if d.exists()]:
         write(c, d, "remove", lambda d=d: shutil.rmtree(d, ignore_errors=True))
         if d.exists() and not dry(c):
@@ -408,7 +411,7 @@ ADOPT_DIRS = ("features", "domains", "system", "steering")
 
 
 def install(c, kit_home):
-    # shortcut: 137 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 162 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     target, specs, kit = c.root, c.root / ".specs", c.root / ".specs/kit"
     sweep(c, specs)
     if kit.exists() and not ours(kit):
@@ -432,7 +435,8 @@ def install(c, kit_home):
         if c.up["rec"] is None:
             say(c, "could not verify what " + old_version + " shipped (no MANIFEST, no v" + old_version + " tag): "
                 "backed up every file that differs from the new kit", True)
-    version, new, old = (kit_home / "VERSION").read_text().strip(), specs / "kit.bak-new", specs / ("kit.bak-old-%d" % os.getpid())
+    version, new = (kit_home / "VERSION").read_text().strip(), specs / "kit.bak-new"
+    old = next(d for d in (specs / ("kit.bak-old-%d-%d" % (os.getpid(), n)) for n in range(10000)) if not d.exists())  # a reused pid never clashes
     report = upgrade_report(kit, src_kit, specs, old_version, version) if how == "upgrade" else []
     stale = {r: (target / r).read_bytes() for r in RETIRED if how == "upgrade" and (target / r).is_file()}
     def build():  # the whole new kit beside the old one, then two renames: a failure leaves one whole kit
@@ -640,7 +644,7 @@ def uninstall(c):
             for f in [kit / "VERSION", kit / "MANIFEST"] + sorted((d for d in kit.rglob("*") if d.is_dir()), reverse=True) + [kit]:
                 with suppress(OSError):
                     f.rmdir() if f.is_dir() else f.unlink()  # a folder goes only when empty
-            removed[n:] = [".specs/kit/" + (" (%d files; what stays is listed below)" % (len(removed) - n) if kit.exists() else "")]
+            removed[n:] = ["%d files under .specs/kit/ (the folder stays: see Kept)" % (len(removed) - n) if kit.exists() else ".specs/kit/"]
             for f in seeds:
                 f.unlink()
                 removed.append(shown(c, f))
@@ -649,7 +653,7 @@ def uninstall(c):
     if sum(drop_line(specs / ".gitignore", line) for line in ("report.html", "kit.bak-*/")):
         removed.append(".specs/.gitignore line")
     for f in ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md"):
-        if drop_block(target / f):
+        if drop_block(c, target / f):
             removed.append(f + " block")
     rule = target / ".cursor/rules/spec-first.mdc"
     if rule.exists():
