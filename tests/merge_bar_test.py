@@ -206,7 +206,10 @@ expect("gates sha not the Gates commit", body(review=rv("abc1234de:", "fff1234:"
 expect("the Gates commit is not the head", body(review=rv("abc1234de:", "abc1234:"), gates=GATES.replace("abc1234", "abc1234e")),
        ["review: Gates commit abc1234e"], head=HEAD)
 expect("the gates line sha is not the head", body(review=rv("abc1234de:", "abc1234e:")), ["review: gates line sha abc1234e"], head=HEAD)
-expect("reviewed at is not the head", body(review=rv("abc1234def5678", "abc1234e")), ["review: reviewed at abc1234e"], head=HEAD)
+# v250 (REQ-V250-07, Q2 b): this case wanted "reviewed at ... is not a prefix of the head"; provenance, which the bar
+# runs first, now owns the relation, so check(body, head) reads the line's form only and the older sha passes
+expect("reviewed at an older sha passes check with the head (provenance owns the relation)",
+       body(review=rv("abc1234def5678", "fff0000aaa1111")), head=HEAD)
 expect("### BLOCKER then None. passes", body(review=REVIEW + "\n### BLOCKER\n\nNone.\n\n### ADVISORY\n1. a long line\n"))
 expect("**Blockers:** none and - BLOCKERS: 0 pass", body(review=REVIEW + "\n**Blockers:** none\n- BLOCKERS: 0\n"))
 expect("#### Round-1 blocker: closed passes", body(review=REVIEW + "\n#### Round-1 blocker: closed\n- a.py:3 fixed in round 2\n"))
@@ -407,7 +410,7 @@ def rfile(old, new):
     return REVIEWFILE.replace(old, new)
 
 
-refused("a stale review", review=rfile("abc1234def5678", "abc1234e"), why="reviewed at")
+# v250 (REQ-V250-07): "a stale review" (reviewed at abc1234e) was refused here; it is written now, see the v250 section
 refused("a review with no reviewed at", review=rfile("- reviewed at: abc1234def5678\n", ""), why="reviewed at")
 refused("a review with two reviewed at", review=rfile("- reviewed at: abc1234def5678\n", "- reviewed at: abc1234def5678\n" * 2),
         why="reviewed at")
@@ -1311,6 +1314,106 @@ def clean_template():
 
 
 case("a clean template body with no HTML passes check and provenance, and the bar merges it", clean_template)
+
+# --- v250 task 3: the skeleton (REQ-V250-04), the closed blocker (REQ-V250-06, Q1 c), the reviewed sha (REQ-V250-07, Q2 b) ---
+SLOT = re.compile(r"<[A-Za-z][^<>]*>")  # a skeleton slot; the fill markers start with `<!`, so they are no slot
+
+
+def skel():
+    return pr_body.skeleton()
+
+
+def skeleton_labels():
+    text = skel()
+    rows = pr_body.lines(text)
+    bold = [l for _, l in rows if re.match(r"\s*(?:[-*+]\s+)?(?:\*\*|__)", l)]
+    stray_ = [l for l in bold if not (pr_body.LABEL.match(l) or pr_body.EVIDENCE.match(l))]
+    missing = [name for name, *keys in pr_body.PARTS if not pr_body.labelled(rows, keys)]
+    lines_ = text.splitlines()
+    shape = [w for w in ("| Area | Before | After |", "### Evidence", OPEN, CLOSE) if lines_.count(w) != 1]
+    if stray_ or missing or shape or lines_.index(OPEN) + 1 != lines_.index(CLOSE):
+        return "labels outside the check's pattern %s, parts the check cannot find %s, lines not there once %s" % (stray_, missing, shape)
+
+
+def skeleton_raw():
+    text, got = skel(), pr_body.check(skel())
+    slots = [n for n, l in enumerate(text.splitlines(), 1) if SLOT.search(l)]
+    base = [g for g in got if not g.startswith("review: ")]
+    want = ["placeholder: line %d:" % n for n in slots]
+    if not slots or len(base) != len(slots) or any(not any(g.startswith(w) for g in base) for w in want):
+        return "want one placeholder finding per slot line %s, got %s" % (slots, got)
+    if [g for g in got if g.startswith("review: ")] != ["review: needs exactly one ### Review line, found 0"]:
+        return "the region should be empty (the filler writes it): %s" % got
+
+
+def skeleton_filled():
+    got = [g for g in pr_body.check(SLOT.sub("word", skel())) if not g.startswith("review: ")]
+    if got:
+        return "base findings with every slot filled: %s" % got
+
+
+def skeleton_cli():
+    rc, out, err = cli("skeleton")
+    rc2, out2, _ = cli("check", "-", stdin=out)
+    found = out2.splitlines()
+    if rc != 0 or out != skel() or rc2 != 1 or not found or not all(re.match(r"pr_body: (placeholder|review): ", l) for l in found):
+        return "skeleton rc %s, check rc %s: %s %s" % (rc, rc2, out2, err)
+
+
+case("skeleton: every bold label is one the check reads, the four parts, the table, Evidence and the marker pair", skeleton_labels)
+case("skeleton: the raw skeleton fails with one placeholder finding per slot and the empty region's Review finding", skeleton_raw)
+case("skeleton: every slot replaced by a word gives no base finding", skeleton_filled)
+case("skeleton: the CLI prints it, and `skeleton | check -` exits 1 with placeholder and Review findings only", skeleton_cli)
+
+NOTES = REVIEW + "\n### Notes\n"
+expect("Q1: - Blocker 1 (dogfood#40 attribution): fixed. under ### Notes passes",
+       body(review=NOTES + "- Blocker 1 (dogfood#40 attribution): fixed. The line now names the author.\n"))
+expect("Q1: - **Blocker 2** resolved at 9ee9c89 under ### Notes passes", body(review=NOTES + "- **Blocker 2** resolved at 9ee9c89\n"))
+expect("Q1: - Blocker 1: the null case still crashes under ### Notes fails",
+       body(review=NOTES + "- Blocker 1: the null case still crashes\n"), ["names a blocker"])
+expect("Q1: ### Blockers then - Blocker 1: fixed fails on the heading, as today", body(review=B + "### Blockers\n- Blocker 1: fixed\n"),
+       ["line 30 names a blocker: ### Blockers"])
+expect("Q1: a parenthesis holding 'fixed' does not count, only the words after it",
+       body(review=NOTES + "- Blocker 1 (fixed in a later PR): the null case crashes\n"), ["names a blocker"])
+expect("Q1: - Blocker: not fixed fails", body(review=NOTES + "- Blocker: not fixed\n"), ["names a blocker"])
+expect("Q1: - Blocker fixed-later: ... fails (fixed must be a whole word)", body(review=NOTES + "- Blocker fixed-later: a.py:3 crashes\n"),
+       ["names a blocker"])
+expect("Q1: - Blocker 1 closed-form parser crashes fails", body(review=NOTES + "- Blocker 1 closed-form parser crashes\n"), ["names a blocker"])
+expect("Q1: ### Blocker 1: fixed is a heading and still fails", body(review=B + "### Blocker 1: fixed\n"), ["names a blocker"])
+expect("Q1: a bold lead **Blocker 3:** closed in 1a2b3c4 passes", body(review=NOTES + "**Blocker 3:** closed in 1a2b3c4\n"))
+# review at 2b74d5f, blocker 1: the id slot must be a real id (a digit or #, or none), and a closed item names no other blocker
+for line in ("- Blocker not fixed", "- Blocker unresolved", "- Blocker unfixed: a.py:3 crashes", "- **Blocker** not fixed",
+             "- **Blocker** never resolved", "- **Blocker** unresolved: the null case", "- Blocker partially-fixed: still crashes",
+             "- Blocker 1: fixed; Blocker 2: crashes"):
+    expect("Q1: %s fails" % line, body(review=NOTES + line + "\n"), ["names a blocker"])
+# the trust Q1 c takes: the reviewer's leading word is read as VERDICT: CLEAN is, so what follows it is not parsed
+expect("Q1: - Blocker 1: fixed? no, still crashes passes (the leading word is trusted)",
+       body(review=NOTES + "- Blocker 1: fixed? no, still crashes\n"))
+
+REV_FORM = "review: needs one - reviewed at: line holding a 7 to 40 hex sha"
+expect("Q2: a non-hex reviewed at fails with the head", body(review=rv("- reviewed at: abc1234def5678", "- reviewed at: the head")),
+       [REV_FORM], head=HEAD)
+expect("Q2: a 6-hex reviewed at fails with the head", body(review=rv("abc1234def5678", "abc123")), [REV_FORM], head=HEAD)
+expect("Q2: two reviewed at lines fail with the head", body(review=REVIEW + "- reviewed at: fff0000\n"), ["reviewed at"], head=HEAD)
+expect("Q2: no reviewed at fails with the head", body(review=rv("- reviewed at: abc1234def5678\n", "")), ["reviewed at"], head=HEAD)
+expect("Q2: the Gates commit and gates line stay bound to the head", body(review=rv("abc1234de:", "fff0000:"),
+       gates=GATES.replace("abc1234", "fff0000")), ["review: Gates commit fff0000", "review: gates line sha fff0000"], head=HEAD)
+written("a review at an older sha (Q2 b)", rfile("abc1234def5678", "fff0000aaa1111"))
+refused("a non-hex reviewed at", review=rfile("- reviewed at: abc1234def5678", "- reviewed at: the head"), why="reviewed at")
+refused("a 6-hex reviewed at", review=rfile("abc1234def5678", "abc123"), why="reviewed at")
+
+
+def stale_review_bar():
+    """An older reviewed sha passes check alone; provenance, run first, refuses it (a commit after the review)."""
+    t = bound(body(), H).replace("- reviewed at: " + H[:14], "- reviewed at: " + H1[:14])
+    if H1[:14] not in t or pr_body.check(t, H):
+        return "check(body, head) should pass the older reviewed sha: %s" % pr_body.check(t, H)
+    rc, out, calls, _ = run_bar(reads=[[0, pr(text=t), ""]], view_=view(t))
+    if rc != 1 or writes(calls) or "provenance.py exited 1" not in out or "never reviewed" not in out:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-300:])
+
+
+case("Q2: bar refuses a review at an older non-merge commit through provenance, nothing written", stale_review_bar)
 
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()

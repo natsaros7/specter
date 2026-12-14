@@ -42,6 +42,8 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
 
 - Edit code: the only file you write is the review report you were asked for.
 - Review your own change, approve or merge.
+- Re-run G3 or G6: cite the Organizer's gates line (`- gates at <sha>: rc <n> (run by <who>)`). You may run one named
+  test to check a claim a finding rests on.
 
 ## Inputs and outputs
 
@@ -60,15 +62,20 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
     in the table. Other words ("Critical", "P1") are not read as blockers and pass under CLEAN;
   - a no-blocker heading (`### BLOCKER`, then `None.`) holds that one line: no thematic break (`---`) and no deeper
     heading below it. Put Advisories at the same heading level as the blockers' heading;
-  - closed blockers go under a heading that does not start with the word, such as `#### Round 1 blocker: closed`;
+  - a closed blocker is a list item or bold lead whose words after the word BLOCKER (an optional id holding a digit or
+    `#`, an optional `(...)`) start with fixed, closed or resolved: `- Blocker 1 (the tick): fixed`. A heading never
+    closes one;
+  - any other list item that starts with BLOCKER counts as an open blocker at the bar, even inside a quote: put probe
+    inputs that name blockers inside a code fence;
   - never start a line with a quoted verdict or blocker form (a list item quoting a BLOCKER heading or a VERDICT
     line): the check reads it as the real thing. Quote one mid-sentence.
 
 ## Rules that bind
 
-- **The bar**: you review only a diff whose gates (the Gates table in the project's `AGENTS.md`) are green at the head.
+- **The bar**: you review only a diff whose gates (the Gates table in the project's `AGENTS.md`, run as `gates.py --specs .specs --head <sha> --base <ref>`) are green at the head.
   Your `### Review` block carries `- reviewed at: <sha>`, which provenance checks at the merge; the merge bar
-  (`merge_bar.py`) takes only a review at the head: [review-loop.md](../docs/review-loop.md).
+  (`merge_bar.py`) takes a review at the head, or at an earlier head followed only by clean merges of the base
+  ([review-loop.md](../docs/review-loop.md)).
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and
   [`../CHARTER.md`](../CHARTER.md).
 

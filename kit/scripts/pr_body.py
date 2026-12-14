@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
-"""Check a PR body before the merge: the summary-first parts, no placeholder, evidence, and a clean Review at the head;
-and fill its Gates and Review region. Python 3.8+, stdlib and the gh CLI.
+"""Check a PR body before the merge: the summary-first parts, no placeholder, evidence, and a clean Review gated at the
+head; print a body skeleton; and fill its Gates and Review region. Python 3.8+, stdlib and the gh CLI.
 
 Usage: python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo OWNER/NAME]
+       python3 .specs/kit/scripts/pr_body.py skeleton
        python3 .specs/kit/scripts/pr_body.py fill --pr N --repo OWNER/NAME --gates FILE --review FILE
        check: FILE, else stdin; --pr reads the body and the head with one REST read (gh api repos/OWNER/NAME/pulls/N).
 
+skeleton prints a base built from the labels check reads (PARTS), a before and after table, `### Evidence` and an empty
+marker pair, every slot a `<...>` placeholder: unfilled, it fails the check.
+
 fill reads the body and the head with that one REST read, then refuses (exit 1, nothing written) when the review file
-(read as the check reads a body) has no single `- reviewed at:` line at the head, no single `- gates at <sha>: rc <n>
+(read as the check reads a body) has no single `- reviewed at:` line holding a 7 to 40 hex sha, no single `- gates at <sha>: rc <n>
 (run by <who>)` line with the sha at the head, visible text above its `### Review` line, or a `### Gates` line or a second
 Review heading; when the gate file has no `### Gates` block (the last one, through its `- verdict:` line) or its
 `- commit:` is not a 7 to 40 hex prefix of the head (`+dirty` is not); when either file or the body ends inside an open
@@ -35,11 +39,16 @@ The base:
 The Review scope, `### Review` to the closing marker or the end of the body: one `### Review` line; one `VERDICT: CLEAN`
 line and no other verdict line (gates.py's `verdict: ready (N passed)` or `not ready (F failed, R not run)` is none); no heading (ATX or
 setext), list item or bold lead starting with BLOCKER or BLOCKERS, behind any markup, a [tag] or a checkbox, unless it
-says only none or 0 (a heading: its section, up to the next heading of the same or a higher level, is that one line); no
+says only none or 0 (a heading: its section, up to the next heading of the same or a higher level, is that one line), or
+unless it is a list item or bold lead whose words after an optional id (holding a digit or #) and (...) start with
+fixed, closed or resolved, and that names no other BLOCKER after that word (a closed blocker, trusted as VERDICT: CLEAN
+is; a heading is never closed); no
 table row whose first cell is blocker or blockers; no list item or table row naming a must-fix item; one `- gates at
 <sha>: rc 0 (run by <who>)` line, nothing after it and no other gates line in any bullet form, whose sha and the Gates
-block's `- commit:` are a prefix of each other. Given the head (--pr, or check(body, head)), the Gates commit, the gates
-line's sha and `- reviewed at:` must each be a 7 to 40 hex prefix of it.
+block's `- commit:` are a prefix of each other. Given the head (--pr, or check(body, head)), the Gates commit and the
+gates line's sha must each be a 7 to 40 hex prefix of it, and one `- reviewed at:` line must hold a 7 to 40 hex sha.
+Whether the reviewed sha reaches the head (itself, or through clean merges of the base only) is provenance.py's to prove,
+and merge_bar.py runs it before this check: run alone, check does not catch a stale review.
 The body is untrusted: it is parsed, never run. One `pr_body: <rule>: <detail>` line per finding.
 Exit 0 clean, 1 a finding, 2 bad input or a gh failure.
 """
@@ -78,6 +87,10 @@ GATES_VERDICT = re.compile(r"\W*verdict: (?:ready \(\w+ passed\)|not ready \(\w+
 GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
 REVIEW_HEADING = re.compile(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", re.I)  # with markup or (round N)
 SETEXT = re.compile(r" {0,3}(=+|-+)\s*")
+# a closed blocker's words after BLOCKER(S): an optional id holding a digit or #, an optional (...), then fixed, closed or
+# resolved as a whole word (design Q1 c); "not fixed", "unresolved" or "partially-fixed" stay open
+CLOSED = re.compile(r"[\s*_]*(?:[\w#./-]*[\d#][\w#./-]*)?[\s*_]*(?:\([^()]*\))?[\s*_]*[:,.\-\u2013\u2014]?[\s*_]*"
+                    r"(?<![\w-])(?:fixed|closed|resolved)(?![\w-])", re.I)
 
 
 def lines(text):
@@ -202,8 +215,8 @@ def level(rows, i):
 
 def blocker(scope, i):
     """True when scope[i] is a heading, list item or bold lead starting with BLOCKER(S), behind any markup, a [tag] or a
-    checkbox, that says more than none or 0. Only a heading at the line start owns a section; a quoted or listed one is
-    read by its line alone."""
+    checkbox, that says more than none or 0 and, unless a heading, is not closed (CLOSED, no BLOCKER after it). Only a heading at the line start
+    owns a section; a quoted or listed one is read by its line alone."""
     l, lv = scope[i][1], level(scope, i)
     h = HEADING.match(l)
     lead = h or LEAD.match(l) or re.match(r"\s*(?:\*\*|__)", l) or (re.match(r"\s*", l) if lv else None)
@@ -212,7 +225,8 @@ def blocker(scope, i):
         return False
     said = [m.group(1)] if re.search(r"\w", m.group(1)) else []
     if not lv:
-        return not (said and NONE.fullmatch(said[0]))
+        c = CLOSED.match(m.group(1))  # closed, and naming no second blocker after the closing word
+        return not (said and NONE.fullmatch(said[0]) or c and not re.search(r"BLOCKERS?\b", m.group(1)[c.end():], re.I))
     for j in range(i + (1 if h else 2), len(scope)):
         if 0 < level(scope, j) <= lv:
             break
@@ -257,7 +271,9 @@ def review_rules(region, head):
             out.append("review: gates line sha %s does not agree with the Gates commit %s" % (sha, commits[0]))
     if head:
         rev = [m.group(1) for _, l in scope for m in [re.match(r"- reviewed at: *(\S*)", l)] if m]
-        for what, v in (("Gates commit", commits), ("gates line sha", [sha] if sha else []), ("reviewed at", rev)):
+        if len(rev) != 1 or not re.fullmatch(r"[0-9a-f]{7,40}", rev[0]):  # its relation to the head is provenance's
+            out.append("review: needs one - reviewed at: line holding a 7 to 40 hex sha, found %s" % (", ".join(rev) or "none"))
+        for what, v in (("Gates commit", commits), ("gates line sha", [sha] if sha else [])):
             if len(v) == 1 and not (re.fullmatch(r"[0-9a-f]{7,40}", v[0]) and head.startswith(v[0])):
                 out.append("review: %s %s is not a prefix of the head %s" % (what, v[0], head[:12]))
             elif len(v) != 1 and what != "gates line sha":  # a missing gates line is reported above
@@ -274,6 +290,16 @@ def check(body, head=None):
     if why:
         return ["part: fill markers unpaired (%s)" % why]
     return base_rules(base) + review_rules(region, head)
+
+
+def skeleton():
+    """A base for a PR body: the labels from PARTS, so they read as check reads them; each slot a placeholder check flags."""
+    say = {"In one line": "the change a user will see, in one plain sentence", "For you": "what the maintainer can now do, or must decide",
+           "See it in action": "the command and its real output, or a screenshot link", "Not in this PR": "what a reader might expect that is left out"}
+    part = ["%s**%s:** <%s>" % ("- " if name == "For you" else "", name, say[name]) for name, *_ in PARTS]
+    rows = ["| Area | Before | After |", "|---|---|---|", "| <the area> | <how it works today> | <how it works after this PR> |"]
+    return "\n\n".join(part[:2] + ["\n".join(rows)] + part[2:] + ["### Evidence\n<the transcripts, screenshots and repro commands>",
+                                                                  OPEN + "\n" + CLOSE]) + "\n"
 
 
 def at_head(sha, head):
@@ -305,8 +331,8 @@ def fill_body(body, head, gate_text, review_text):
     if len([l for _, l in rl if l.strip() == "### Gates" or REVIEW_HEADING.match(l)]) + (0 if has else 1) > 1:
         why.append("the review file holds a ### Gates or a second Review heading")
     rev = [m.group(1) for _, l in rl for m in [re.match(r"- reviewed at: *(\S*)", l)] if m]
-    if len(rev) != 1 or not at_head(rev[0], head):
-        why.append("the review needs exactly one - reviewed at: line at the head %s, found %s" % (head[:12], ", ".join(rev) or "none"))
+    if len(rev) != 1 or not re.fullmatch(r"[0-9a-f]{7,40}", rev[0]):  # provenance proves it reaches the head
+        why.append("the review needs exactly one - reviewed at: line holding a 7 to 40 hex sha, found %s" % (", ".join(rev) or "none"))
     gl = gates_lines(rl)
     m = len(gl) == 1 and GATES_LINE.fullmatch(gl[0][1])
     if not m or not at_head(m.group(1), head):
@@ -387,11 +413,15 @@ def main(argv=None):
     c.add_argument("file", nargs="?")
     c.add_argument("--pr", type=int)
     c.add_argument("--repo")
+    sub.add_parser("skeleton", help="print a body skeleton with the labels check reads, every slot a placeholder")
     f = sub.add_parser("fill", help="rebuild a PR body's Gates and Review region from a gate file and a review file")
     for name in ("--repo", "--gates", "--review"):
         f.add_argument(name, required=True)
     f.add_argument("--pr", type=int, required=True)
     a = p.parse_args(argv)
+    if a.cmd == "skeleton":
+        sys.stdout.write(skeleton())
+        return 0
     if a.cmd == "fill":
         if a.pr <= 0 or not provenance.REPO.fullmatch(a.repo):
             f.error("--pr wants a positive number, --repo OWNER/NAME")
