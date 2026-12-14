@@ -24,7 +24,7 @@ Deploy impact: none (one hand-run doc under `tests/live/`; no code, config, inst
   Do: `sh tests/gates.sh --docker`, then `python3 kit/scripts/spec_lint.py --specs .specs v241-dogfood-box-image-step`; confirm the
   story diff names only `tests/live/dogfood/README.md` and this `tasks.md`
   Verify: `gates.sh` exits 0 with G1, G2, G3, G4 and G6 each rc 0; spec_lint prints 0 FAIL
-- [ ] 3 **Story PR.** The story PR from `story/dogfood-box-image-step/integration` to `main`, per final-pr.md · after: 1, 2 — [REQ-V241-05]
+- [x] 3 **Story PR.** The story PR from `story/dogfood-box-image-step/integration` to `main`, per final-pr.md · after: 1, 2 — [REQ-V241-05]
   Touches: the PR body; this feature's `requirements.md` Status set to `Done <date> (<PR>)` per sync.md.
   Do: open the story PR with sections per `kit/playbooks/final-pr.md` and `Deploy impact: none`; tick tasks 1 and 2
   Verify: `python3 kit/scripts/pr_body.py check --pr <n> --repo <owner/name>` clean; gates green at the head

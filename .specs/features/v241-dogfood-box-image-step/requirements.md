@@ -1,6 +1,6 @@
 # V241 Dogfood recipe: build the box image on the run's Docker profile — Requirements
 
-Status: In progress
+Status: Done 2026-12-14 (ported from the mirror per the dogfood recipe section 5; task PR #640 merged at the bar)
 
 Tracker: specter#583 (retro of the v210 live proof; seen in specter#475, run 1). Branch `story/dogfood-box-image-step/integration`. Size S.
 
