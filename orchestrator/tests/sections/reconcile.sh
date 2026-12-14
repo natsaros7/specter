@@ -90,7 +90,8 @@ hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"ls
 [ "$rc" = 0 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -q 'running' \
   || fail "o17d-alive: a live PID with its start time wanted exit 0, running, no write (rc=$rc): $out"
 fi
-if c17 e; then  # rows 8 and 8a: a maintainer's close and delete resets, the bot's does not (resume_test.py: every other actor)
+if c17 e; then  # rows 8 and 8a: a maintainer's close and delete resets, the bot's does not
+# resume_test.py: the closer, deleter and label's clearer each a non-maintainer, a missing delete event, two closes, a closed PR still labelled
 e17() { hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR";
   python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); d[0]["state"]="CLOSED"; json.dump(d,open(f,"w"))'; ev17 1 "$1"; }
 e17 "[[$CN,$DN]]"; reset17 e-maintainer
@@ -121,7 +122,7 @@ hm17; sd17 issue "$IT"; rerun17 "$HM"; gone17 decision h-open
 hm17; sd17 issue "$IT"; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR"; hbranch17; mkdir -p "$W"; : > "$W/STOP"; keepstop=1; rerun17 "$HM"; keepstop=
 [ "$rc" = 3 ] && nowrite17 && nodisp17 || fail "o17h: STOP must win over an escalated item and a PR (rc=$rc): $out"
 fi
-if c17 i; then  # rows 5 and 7: a bot PR with no journal; merged (resume_test.py: rows 6, 10 and the last)
+if c17 i; then  # rows 5 and 7: a bot PR with no journal; merged (resume_test.py: rows 6 and 10, and the last, a pr_opened with no push)
 hm17; sd17 pr "$HMPR"; hbranch17; rerun17 "$HM"; gone17 unexpected i-no-journal
 hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr '{"headRefOid":"'$H'","state":"MERGED"}'; rerun17 "$HM"
 [ "$rc" = 0 ] && nodisp17 && nowrite17 || fail "o17i: a merged PR wanted exit 0, no write (rc=$rc): $out"
