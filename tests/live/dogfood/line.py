@@ -76,10 +76,12 @@ def refuse(gh, repo, pr, story, why):
     return 1
 
 
-def drive(organize, merge, gh, clone, raw, sandbox, sleep=time.sleep):
+def drive(organize, merge, gh, clone, raw, sandbox, sleep=time.sleep, config=None):
     """organize, then on its exit 4 the merge bar, until organize exits with anything else (its code) or a merge is refused (1)."""
     plat, env = raw["platform"], organize_env(raw)
-    repo, track = plat["repo"], [] if "queue" in raw else ["--skip-track"]
+    repo = plat["repo"]
+    # track.py reads the board from its --config's "queue" key; without it, its default config names another board
+    track = ["--config", str(config)] if "queue" in raw and config else ["--skip-track"]
     while True:
         why = check_clone(clone, plat, sandbox)
         if why:
@@ -135,7 +137,7 @@ def main(argv=None):
         return 2
     organize = [sys.executable, str(ORCH / "organize.py"), "--config", str(a.config.resolve()), "--sandbox", str(a.sandbox.resolve())]
     merge = [sys.executable, str(a.clone.resolve() / "kit/scripts/merge_bar.py")]
-    return drive(organize, merge, ["gh"], a.clone.resolve(), raw, a.sandbox.resolve())
+    return drive(organize, merge, ["gh"], a.clone.resolve(), raw, a.sandbox.resolve(), config=a.config.resolve())
 
 
 if __name__ == "__main__":

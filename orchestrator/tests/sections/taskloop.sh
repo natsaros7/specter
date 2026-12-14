@@ -158,6 +158,10 @@ def go(org, merge, gh, sandbox=S / "t"):
     return line.drive(stub("org", org), stub("merge", merge), stub("gh", gh), clone, RAW, sandbox, sleep=lambda s: None)
 assert go([FOUR, [0, ["waiting"]]], [[0, []]], [VIEW]) == 0
 assert log("merge") == f"{os.path.realpath(clone)} 5 --repo o/r --skip-track\n", log("merge")
+cfg = S / "cfg.json"  # a queue in the config: merge_bar gets it as --config, not --skip-track
+RQ = {**RAW, "queue": {"owner": "o", "project": 1}}
+line.drive(stub("org", [FOUR, [0, []]]), stub("merge", [[0, []]]), stub("gh", [VIEW]), clone, RQ, S / "t", config=cfg)
+assert log("merge") == f"{os.path.realpath(clone)} 5 --repo o/r --config {cfg}\n", log("merge")
 assert go([FOUR], [[1, []]], [VIEW, [0, []], [0, []], [0, []]]) == 1
 g = log("gh")
 assert "pr comment 5 --repo o/r" in g and "pr edit 5 --repo o/r --add-label specter:escalated" in g and "issue comment 100 --repo o/r" in g, g
