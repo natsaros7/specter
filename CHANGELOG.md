@@ -8,7 +8,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 The whole-code audit after 0.14.0 (#620) found four ways to lose data or pass a check that checked nothing, four ways
 to waste a paid run and a gate run that cost about 15 minutes. v255 fixes them in seven task PRs (#630 to #636). An
 upgrade brings the new `kit/scripts/_lib.py` and the changed kit scripts; `org_check.py` is no longer installed (it
-moved to `tests/`), see `kit/docs/upgrading.md`.
+moved to `tests/`); nothing to do by hand.
 
 ### Fixed, the installer keeps user bytes (v255, #620, #208, #633)
 - An `AGENTS.md` or `CLAUDE.md` with a broken marker (a lost end, or two complete blocks) is left byte for byte and
