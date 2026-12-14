@@ -257,7 +257,8 @@ class Organizer(TaskLoop, StoryPR, Operations):
         if miss:
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
             return 2
-        if not self.dry:  # the floor, before any pick: a refusal writes nothing and exits 2 (REQ-V260-01)
+        if not self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
+            # the floor, before any pick: a refusal writes nothing and exits 2 (REQ-V260-01)
             try:
                 self.preflight()
             except Refuse as r:

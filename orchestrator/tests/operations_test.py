@@ -182,6 +182,16 @@ class CardGuardTest(Base):
     def test_should_go_on_when_the_card_names_no_path(self):
         self.assertFalse(self.seat().card_guarded(self.card("Make it faster.")))
 
+    def test_should_skip_when_the_card_names_only_a_guarded_name_with_no_extension(self):
+        self.assertTrue(self.seat().card_guarded(self.card("Add the bot to `CODEOWNERS`")))
+        self.assertIn("CODEOWNERS", self.plat.posts[0][3])
+
+    def test_should_go_on_when_a_symbol_is_named_next_to_an_unguarded_path(self):
+        self.assertFalse(self.seat().card_guarded(self.card("Rename `run` in `docs/x.md`")))
+
+    def test_should_go_on_when_only_symbols_are_named(self):
+        self.assertFalse(self.seat().card_guarded(self.card("Rename `run` and `choose`")))
+
     def test_should_skip_without_a_comment_when_dry(self):
         self.assertTrue(self.seat(dry=True).card_guarded(self.card("`orchestrator/x.py`")))
         self.assertEqual(self.plat.posts, [])
@@ -216,6 +226,13 @@ class ByHandTest(unittest.TestCase):
         lines, buildable = operations.by_hand(TASKS, DESIGN, GUARD)
         self.assertEqual(lines, ["Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it as guarded-task)"])
         self.assertEqual(buildable, 1)
+
+    def test_should_name_a_task_that_touches_only_guarded_names_with_no_extension(self):
+        guard = lambda files: [f for f in files if f in (".gitattributes", "CODEOWNERS", "mvnw")]  # noqa: E731
+        tasks = "- [ ] 1 a — [R-1]\n- [ ] 2 b — [R-2]\n- [ ] 3 the story PR · after: 1, 2 — [R-3]\n"
+        design = "### Task 1\n- **Touches:** `CODEOWNERS`, `run`\n### Task 2\n- **Touches:** `.gitattributes`, `mvnw`\n"
+        lines, buildable = operations.by_hand(tasks, design, guard)
+        self.assertEqual((lines[0].split(": ")[0], len(lines), buildable), ("Task 1 touches CODEOWNERS", 2, 2))
 
     def test_should_count_a_task_without_paths_as_buildable_and_not_guarded(self):
         tasks = "- [ ] 1 a — [R-1]\n- [ ] 2 b — [R-2]\n- [ ] 3 the story PR · after: 1, 2 — [R-3]\n"

@@ -44,6 +44,11 @@ def paths_named(text):
     return sorted({p for p in map(path_of, re.split(r"[\s`]+", text)) if p})
 
 
+def backticked(text):
+    """Every backticked token of text, as written: a symbol or a name with no extension (`CODEOWNERS`, `mvnw`) is one too."""
+    return {t for t in re.findall(r"`([^`\s]+)`", text) if "://" not in t}
+
+
 def screened(text):
     """text after the post screen, home read as ~; an agent's or an author's words are never posted raw."""
     out = pr_text(text)
@@ -52,10 +57,10 @@ def screened(text):
 
 def by_hand(tasks_md, design_md, guarded):
     """([one line per buildable task that touches a guarded path], buildable task count). The story-PR task and decision tasks
-    are not buildable. A task's paths are the path-like backticked tokens of its design Touches; guarded(paths) is Workspace.guarded."""
+    are not buildable. A task's paths are the backticked tokens of its design Touches; guarded(paths) is Workspace.guarded."""
     items = sr.task_items(tasks_md)
     last = story_task(items)
-    want = {n: [p for p in map(path_of, re.findall(r"`([^`]+)`", sr.touches(design_md, n) or "")) if p]
+    want = {n: re.findall(r"`([^`]+)`", sr.touches(design_md, n) or "")  # every token: a symbol is never a guard hit
             for n, _, item in items if n != last and "DECISION" not in item}
     hits = set(guarded(sorted({p for ps in want.values() for p in ps}))) if any(want.values()) else set()
     return ([f"Task {n} touches {', '.join(h)}: a by-hand task (the factory halts it as guarded-task)"
@@ -113,23 +118,25 @@ class Operations:
         place, and the journal's organize_skip why=guarded; the caller moves on to the next pick. Trust check not runnable: False
         (the spec station's own guard catches the rest)."""
         n = issue["number"]
-        paths = paths_named(f"{issue.get('title') or ''}\n{issue.get('body') or ''}")
-        if not paths:
+        text = f"{issue.get('title') or ''}\n{issue.get('body') or ''}"
+        paths, ticked = set(paths_named(text)), backticked(text)  # a backticked name with no `/` or extension counts only when guarded
+        if not paths | ticked:
             return False
         try:
             with self.main_tree() as (wt, sha):
-                hits = Workspace.guarded(SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal), paths)
+                hits = Workspace.guarded(SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal), sorted(paths | ticked))
         except (Halt, PlatformError) as e:
             self.journal.write("card_guard_error", issue=n, error=str(getattr(e, "reason", e)))
             return False
-        if set(hits) != set(paths):  # guard: ORCH_SELFTEST_ONLY=o30
+        named = paths | (ticked & set(hits))
+        if not named or not named <= set(hits):  # guard: ORCH_SELFTEST_ONLY=o30
             return False
-        self.journal.write("organize_skip", issue=n, why="guarded", paths=paths)
-        if not self.dry:
-            text = (f"This card names only guarded paths ({screened(', '.join(paths))}): the factory cannot build it. Deliver it by "
+        self.journal.write("organize_skip", issue=n, why="guarded", paths=sorted(named))
+        if not self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
+            text = (f"This card names only guarded paths ({screened(', '.join(sorted(named)))}): the factory cannot build it. Deliver it by "
                     "hand, or edit the card so the change is outside them; the next run re-reads it.")
             key = f"key={n}-guarded"
             found = self.plat.find_comment(n, "organize", key)
-            if not (found and found["body"].startswith(text + "\n\n<!--")):  # an unchanged comment is not written again
+            if not (found and found["body"].startswith(text + "\n\n<!--")):  # guard: ORCH_SELFTEST_ONLY=o30
                 self.plat.post_comment(n, "organize", key, text, found)
         return True

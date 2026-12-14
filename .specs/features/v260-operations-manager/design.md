@@ -65,6 +65,9 @@ with `GUARD_EXTRA`. Every named path guarded: one bot comment, key `<n>-guarded`
 `This card names only guarded paths (<paths>): the factory cannot build it. Deliver it by hand, or edit the card so the
 change is outside them; the next run re-reads it.` The journal gets `organize_skip why=guarded`; `choose()` goes on. The
 trust check itself (`orchestrator/build.py#trust_check`) is not touched: this only refuses earlier.
+A backticked token with no `/` and no extension counts as named only when the guard reports it guarded (`CODEOWNERS`, `mvnw`);
+an unguarded one such as `Makefile` or `run` is not named. So `Makefile` plus one guarded path is refused: counting every
+backticked token literally would let symbols carry every card. The spec guard sends every backticked Touches token to the guard.
 
 **Spec guard** ([REQ-V260-04]). In `SpecRun.run`, after `tripwire()` and before `open_pr()`: for each task in the new
 `tasks.md` that is neither the story-PR task (`task_loop.story_task`) nor a decision task, the backticked paths of
