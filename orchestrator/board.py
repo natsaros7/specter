@@ -9,9 +9,9 @@ import board_queue
 import board_view
 
 
-def render(state_dir, now=None):
+def render(state_dir, now=None, config=None):
     b = board_model.collect(state_dir, now or time.time())
-    return board_view.render({**b, **board_queue.parts(board_queue.load(state_dir), bool(b["runs"]))})
+    return board_view.render({**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"]))})
 
 
 def write_file(path, text):
@@ -25,8 +25,9 @@ def write_file(path, text):
         tmp.unlink(missing_ok=True)
 
 
-def write(state_dir):
-    write_file(Path(state_dir) / "board.html", render(state_dir))
+def write(state_dir, config=None):
+    """config: the --config file the queue section is read from; None (the journal's own renders) reads state_dir/config.json."""
+    write_file(Path(state_dir) / "board.html", render(state_dir, config=config))
 
 
 # --- board --demo: a synthetic run in progress, so the design can be reviewed without spending on a real run ----------

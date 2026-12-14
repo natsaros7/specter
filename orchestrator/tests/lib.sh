@@ -7,8 +7,12 @@ mkdir -p "$TMP/home"; export HOME="$TMP/home" PYTHONDONTWRITEBYTECODE=1
 # sections export a switch, call, then unset it.
 unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG CLAUDE_CODE_OAUTH_TOKEN FAKE_DOCKER_LOG FAKE_DOCKER_LIVE FAKE_DOCKER_KILLFAIL FAKE_DOCKER_HANG
 fail() { echo "FAIL: $*"; exit 1; }
-ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0
-sect() { [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac; ran=$((ran + 1)); echo "$1. $2"; }
+ONLY=" ${ORCH_SELFTEST_ONLY:-} "; ran=0; t_id=; t_at=$(date +%s)
+sect() { # id title: 0 if the section runs; prints the previous section's seconds, as tests/lib.sh does
+  [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac
+  ran=$((ran + 1)); now=$(date +%s); [ -z "$t_id" ] || echo "   [$t_id: $((now - t_at))s]"; t_id=$1; t_at=$now; echo "$1. $2"
+}
+sect_end() { [ -z "$t_id" ] || echo "   [$t_id: $(( $(date +%s) - t_at ))s]"; }
 # The closing secret sweep reads $SW: the argv of every child a Python process here starts (fakes/rec), and each run's
 # stdout, stderr and journal, kept before a section deletes them. A run's stdout comes back before its stderr.
 SW="$TMP/sweep"; mkdir "$SW"; export PYTHONPATH="$O/fakes/rec" SWEEP_ARGV="$SW/argv"
@@ -147,8 +151,9 @@ plat13() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["platf
 # keepj=1 keeps the earlier runs' journals, work and runs (a rerun), keepstop=1 the STOP file, tn=<n> runs another task
 task13() {
   [ -n "${keepj:-}" ] || rm -rf "$W/work" "$W/journal" "$W/runs"; [ -n "${keepstop:-}" ] || rm -rf "$W/STOP"; rm -rf "$GL" "$LOG"; _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret
+  ls "$W"/journal > "$TMP/jr.before" 2>/dev/null || :  # journals are named <time>-<pid>: the pid sorts as text, so the run's own is the one that is new
   rc=0; out=$(cd "$1" && run --config "$C.4" task f "${tn:-1}" --sandbox "$1" --plan 7 2>&1) || rc=$?; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN
-  jr=$(cat "$(ls "$W"/journal/*.jsonl 2>/dev/null | sort | tail -n 1)" 2>/dev/null || true)
+  jr=$(cat "$W/journal/$(ls "$W"/journal 2>/dev/null | grep -vxFf "$TMP/jr.before" | tail -n 1)" 2>/dev/null || true)
 }
 # task14 <dir> [keep]: (o14 to o16) a --plan run through the fakes; without keep the fake platform starts empty. Sets rc, out, jr
 task14() { [ -n "${2:-}" ] || rm -f "$HOME/gh.prs" "$HOME/gh.failcreate" "$HOME/gh.issues" "$HOME/gh.comments" "$HOME/gh.nolabels" "$HOME/gh.failpatch"; rm -f "$HOME/git.log"; task13 "$1"; }

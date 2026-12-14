@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "orchestrator"))
 import platform_gh  # noqa: E402
-import specter_run as sr  # noqa: E402
+import core as sr  # noqa: E402
 
 TODAY = date.today().isoformat()
 # reasons only: a bare 404/405/409/422 or a local "! [rejected]" is a bad request (no sha, not mergeable, tag exists), not a refusal

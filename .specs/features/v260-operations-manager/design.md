@@ -19,7 +19,7 @@ story PR.
 | From | What this story calls | Used by |
 |---|---|---|
 | `orchestrator/workspace.py#guarded` and `GUARD_EXTRA` (unchanged) | The base's `tiers.py` globs plus the orchestrator's own, in an isolated child | tasks 1 (spec guard; the card guard reuses `TIERS_CHILD`) |
-| `orchestrator/specter_run.py#touches` (unchanged) | A task's `- **Touches:**` bullet in design.md | task 1 |
+| `orchestrator/core.py#touches` (unchanged) | A task's `- **Touches:**` bullet in design.md | task 1 |
 | `orchestrator/gatebox.py` `rows`, `refusal`, `export`, `argv`, `run`, `disk_use` (unchanged) | The gate container on a fresh export of an exact sha, network none | task 4 |
 | `orchestrator/gaterun.py#env_fault` and the checks in `Gates.gates` | A Docker fault is not a red gate; the output cap; exactly one block | task 4 |
 | v250's merge-tree refusal (its head-run requirement) | `git merge-tree --write-tree BASE SHA` before any run; the same call, not a copy of `gates.py` | task 4 |

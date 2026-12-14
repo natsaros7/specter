@@ -26,7 +26,8 @@ r6=0
   out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
   (cd "$U" && find .claude .agents .cursor -type f | sort | xargs shasum) | cmp -s - "$TMP/t6/n.before" || fail "6 (2): agent, skill or rule not moved byte for byte: $out"
   cmp -s "$TMP/t6/n.hook" "$U/git-hooks/pre-commit" || fail "6 (2): hook not moved to git-hooks/pre-commit: $out"
-  [ "$(find "$U" -type f | wc -l)" -eq $(($(wc -l < "$TMP/t6/n.before") + 1)) ] || fail "6 (2): more under .specter-uninstalled than the recognised files: $(find "$U" -type f)"
+  [ "$(find "$U" -type f -not -path "$U/.specs/*" | wc -l)" -eq $(($(wc -l < "$TMP/t6/n.before") + 1)) ] || fail "6 (2): more moved than specter's files"
+  [ -f "$U/.specs/kit/CHARTER.md" ] && [ ! -e "$D/.specs/kit" ] || fail "6 (2): with no MANIFEST the kit files were not moved aside: $out"
   [ -z "$(find "$U" -iname .git)" ] || fail "6 (2): a .git entry under .specter-uninstalled"
   for f in .claude/agents/inspector.md git-hooks/pre-commit; do echo "$out" | grep "^Moved" | grep -qF ".specter-uninstalled/$f" || fail "6 (2): move of $f not listed: $out"; done
 ) || r6=1
@@ -57,6 +58,14 @@ done
   out=$("$KIT/install.sh" "$D" --agents=claude,codex,cursor 2>&1)
   [ -z "$(find "$D/.specs" -maxdepth 1 -name 'kit.bak-*')" ] || fail "6 (6): upgrade backed up a hook with no row that equals the old kit's copy: $out"
 ) || r6=1
+( D="$TMP/t6/kitedit"; cp -R "$B6" "$D"; G=.specs/kit/playbooks/goal.md; echo "# ours" >> "$D/$G"; cp "$D/$G" "$TMP/t6/ke"
+  mkdir -p "$D/.specs/kit/scripts/__pycache__"; : > "$D/.specs/kit/scripts/__pycache__/x.pyc"
+  out=$("$KIT/install.sh" "$D" --uninstall 2>&1)
+  cmp -s "$TMP/t6/ke" "$D/$G" && echo "$out" | grep "^Kept (edited):" | grep -qF "$G" || fail "6 (7): the edited playbook not kept and listed: $out"
+  [ "$(cd "$D/.specs/kit" && find . | sort | tr '\n' ' ')" = ". ./playbooks ./playbooks/goal.md " ] || fail "6 (7): more left: $(find "$D/.specs/kit")"
+  ! echo "$out" | grep -qE '^Removed:.* \.specs/kit/(,|$)' || fail "6 (7): .specs/kit/ reported removed with a file in it: $out"
+  echo "$out" | grep "^Removed:" | grep -qE "[0-9]+ files under \.specs/kit/ \(the folder stays" || fail "6 (7): no kept-folder wording: $out"
+) || r6=1
 [ "$r6" = 0 ] || fail "6: a case above failed"
 
 fi; if sect 7 "adopt: existing .specs untouched, dry run writes nothing, user-level agent kept, foreign kit refused, history demoted"; then
@@ -71,13 +80,14 @@ out=$("$KIT/install.sh" "$X" --dry-run) || fail "dry run failed"
 [ "$before" = "$(xsnap)" ] || fail "dry run wrote a file"
 [ ! -e "$X/.specs/kit" ] && [ ! -e "$X/.git/hooks/pre-commit" ] && [ ! -e "$X/.claude/skills" ] && [ ! -e "$X/.specs/.gitignore" ] || fail "dry run created paths"
 echo "$out" | grep -q "mode: adopt" && echo "$out" | grep -q "create .specs/kit" && echo "$out" | grep -q "modify .*AGENTS.md" || fail "dry run list: $out"
-echo "$out" | grep -q "user-level planner agent found: kept yours, project copy skipped" || fail "dry run silent on user-level agent"
+echo "$out" | grep -q "user-level planner agent found: the project copy takes precedence in this project" || fail "dry run silent on user-level agent"
 out=$("$KIT/install.sh" "$X") || fail "adopt install failed"
 echo "$out" | grep -q "mode: adopt" || fail "adopt not announced"
 (cd "$X" && sort "$TMP/x.before" | while read -r sum file; do printf '%s  %s\n' "$sum" "$file"; done | grep -v 'AGENTS.md' | shasum -c - >/dev/null) || fail "an existing file changed"
 head -c 19 "$X/AGENTS.md" | grep -q "no trailing newline" && grep -q "specter:begin" "$X/AGENTS.md" || fail "AGENTS.md not append-only"
 grep -q "^status: active" "$X/.specs/steering/project-profile.md" && grep -q "^adopted: " "$X/.specs/steering/project-profile.md" || fail "adopt profile"
-[ ! -e "$X/.claude/agents/planner.md" ] && [ -e "$X/.claude/agents/inspector.md" ] || fail "user-level agent shadowed or reviewer missing"
+cmp -s "$KIT/kit/adapters/claude/agents/planner.md" "$X/.claude/agents/planner.md" && [ -e "$X/.claude/agents/inspector.md" ] || fail "no planner or inspector"
+grep -qx mine "$HOME/.claude/agents/planner.md" || fail "the user-level planner changed"
 [ "$(cd "$X" && find .specs -type f -not -path '.specs/kit/*' | sort | tr '\n' ' ')" = ".specs/.gitignore .specs/README.md .specs/features/a-1/requirements.md .specs/spec-kit.json .specs/steering/project-profile.md .specs/steering/spec-rules.md " ] || fail "unexpected files under .specs"
 rc=0; python3 "$X/.specs/kit/scripts/spec_lint.py" --specs "$X/.specs" >/dev/null || rc=$?; [ "$rc" = 1 ] || fail "incomplete live feature should FAIL"
 printf '# Mine\n\nStatus: Done 2026-01-01 (x)\n\n[REQ-A-01] x\n' > "$X/.specs/features/a-1/requirements.md"
@@ -117,7 +127,7 @@ out=$("$KIT/install.sh" "$Z" --agents=claude,cursor)
 for f in .claude/skills/spec-first/SKILL.md .cursor/rules/spec-first.mdc .claude/agents/builder.md; do
   [ "$(cat "$Z/$f")" = mine ] && echo "$out" | grep -q "$f exists and is yours: kept it" || fail "user-owned $f not kept"
 done
-echo "$out" | grep -q "agents: inspector (sub" || fail "summary lists agents it did not write: $out"
+echo "$out" | grep -q "agents: inspector / planner (sub" || fail "summary lists agents it did not write: $out"
 echo "$out" | grep -q "skill spec-first -> .claude" && fail "summary claims a skill it did not write" || true
 "$KIT/install.sh" "$Z" --uninstall >/dev/null
 for f in .claude/skills/spec-first/SKILL.md .cursor/rules/spec-first.mdc .claude/agents/builder.md; do

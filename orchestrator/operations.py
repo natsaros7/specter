@@ -11,7 +11,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
-import specter_run as sr
+import core
 from halt import Halt
 from platform_gh import PlatformError
 from scan import pr_text, tilde
@@ -58,9 +58,9 @@ def screened(text):
 def by_hand(tasks_md, design_md, guarded):
     """([one line per buildable task that touches a guarded path], buildable task count). The story-PR task and decision tasks
     are not buildable. A task's paths are the backticked tokens of its design Touches; guarded(paths) is Workspace.guarded."""
-    items = sr.task_items(tasks_md)
+    items = core.task_items(tasks_md)
     last = story_task(items)
-    want = {n: re.findall(r"`([^`]+)`", sr.touches(design_md, n) or "")  # every token: a symbol is never a guard hit
+    want = {n: re.findall(r"`([^`]+)`", core.touches(design_md, n) or "")  # every token: a symbol is never a guard hit
             for n, _, item in items if n != last and "DECISION" not in item}
     hits = set(guarded(sorted({p for ps in want.values() for p in ps}))) if any(want.values()) else set()
     return ([f"Task {n} touches {', '.join(h)}: a by-hand task (the factory halts it as guarded-task)"
@@ -71,7 +71,7 @@ class Operations:
     """Needs the organizer's plat, journal, cfg and dry."""
     def docker(self, *args, timeout=15):
         """The CompletedProcess of `docker <args>` in the environment the runs get (line.py's DOCKER_*), None when it cannot run."""
-        env = {k: os.environ[k] for k in sr.ENV_ALLOW + sr.GATES_ENV_EXTRA if k in os.environ}
+        env = core.child_env(*core.GATES_ENV_EXTRA)
         try:
             return subprocess.run(["docker", *args], capture_output=True, text=True, env=env, timeout=timeout)
         except (OSError, subprocess.TimeoutExpired):
@@ -105,13 +105,13 @@ class Operations:
         sha, owned, wt = self.plat.fetch("HEAD"), self.plat.owned(), self.plat.dir / "main"
         if not sha:
             raise PlatformError("the platform remote has no default branch")
-        r = sr._git(owned, "worktree", "add", "-q", "--detach", str(wt), sha)
+        r = core._git(owned, "worktree", "add", "-q", "--detach", str(wt), sha)
         if r.returncode:
             raise PlatformError(f"git worktree add failed: {r.stderr.strip()}")
         try:
             yield wt, sha
         finally:
-            sr._git(owned, "worktree", "remove", "--force", str(wt))
+            core._git(owned, "worktree", "remove", "--force", str(wt))
 
     def card_guarded(self, issue):
         """[REQ-V260-03] True when the card names at least one path and every named path is guarded: one bot comment, edited in

@@ -110,6 +110,21 @@ clean30; picked30 100 "$MAL" 'Change `orchestrator/escalation.py` and `docs/x.md
 said30 '^story #100: stage spec; ' || fail "o30o: a card with an unguarded path too wanted to be carried (rc=$rc): $out"
 setbody30 'Change `docs/x.md`.'; org30 --dry-run
 said30 '^story #100: stage spec; ' || fail "o30o: an edited card wanted to be carried (rc=$rc): $out"
+# p: [REQ-V255-13] a TERM to the organizer while its task child waits at a marker: exit 143, no specter-gh-* temp dir left, the child gone
+clean30; picked30 100; sd30 comments "$MARK_F"; M="$S/n.m"; mkdir -p "$S/n.tmp"
+printf '#!/bin/sh\ntouch "$1.started"; i=0; while [ ! -e "$1.go" ] && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done\nshift; exec /bin/sh "$@"\n' \
+  > "$S/n.sh"
+python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["runners"]["builder"]["cmd"]=sys.argv[3:]; json.dump(c,open(sys.argv[2],"w"))' \
+  "$S/a.json" "$S/n.json" /bin/sh "$S/n.sh" "$M" "$F/gen.sh"
+(cd "$S/a" && PATH="$FB:$PATH" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret TMPDIR="$S/n.tmp" \
+  exec python3 "$O/organize.py" --config "$S/n.json" --sandbox "$S/a" > "$S/n.out" 2>&1) & op=$!
+i=0; while [ ! -e "$M.started" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done
+[ -e "$M.started" ] || fail "o30p: the task child never reached its builder: $(cat "$S/n.out")"
+cp=$(grep -l '"event": "task_start"' "$W"/journal/*.jsonl | sed 's/.*-\([0-9]*\)\.jsonl$/\1/')
+kill -TERM "$op"; i=0; while kill -0 "$op" 2>/dev/null && [ "$i" -lt 400 ]; do sleep 0.1; i=$((i + 1)); done; orc=0; wait "$op" || orc=$?
+left=$(ls "$S/n.tmp" | grep -c '^specter-gh-' || true); alive=0; kill -0 "$cp" 2>/dev/null && alive=1; touch "$M.go"
+[ "$orc" = 143 ] && [ "$left" = 0 ] && [ "$alive" = 0 ] \
+  || fail "o30p: TERM wanted exit 143, no temp dir, no child (rc=$orc left=$left child=$alive): $(cat "$S/n.out")"
 # l: the organizer never writes the pick label
 if grep -nE 'add_label\([^)]*PICK|add-label[^)]*pick' "$O"/*.py; then fail "o30l: orchestrator code adds specter:pick (above)"; fi
 clean30; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"

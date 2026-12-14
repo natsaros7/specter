@@ -28,6 +28,17 @@ miss += [k for k, src in good.items() if srclint.check("task.py", src)]
 rd = "class P:\n    def %s(self):\n        return self.gh('x', write=False)\n"
 miss += ["platform_gh read helper flagged"] * bool(srclint.check("platform_gh.py", rd % "stopped"))
 miss += ["platform_gh other method passed"] * (len(srclint.check("platform_gh.py", rd % "post")) != 1)
+# REQ-V255-24: ENV_ALLOW is read only in core.child_env; the [bot] strip lives only in platform_gh.py's login
+ce = "def %s(*extra):\n    return {k: 1 for k in ENV_ALLOW + extra}\n"
+miss += ["core child_env flagged"] * bool(srclint.check("core.py", ce % "child_env"))
+miss += ["ENV_ALLOW in another core function passed"] * (len(srclint.check("core.py", ce % "other")) != 1)
+miss += ["ENV_ALLOW in task.py passed"] * (len(srclint.check("task.py", ce % "child_env")) != 1)
+miss += ["ENV_ALLOW attribute passed"] * (len(srclint.check("task.py", "e = sr.ENV_ALLOW\n")) != 1)
+bs = "def %s(name):\n    return name.removesuffix('[bot]')\n"
+miss += ["platform_gh login flagged"] * bool(srclint.check("platform_gh.py", bs % "login"))
+miss += ["platform_gh other function passed"] * (len(srclint.check("platform_gh.py", bs % "other")) != 1)
+miss += ["removesuffix elsewhere passed"] * (len(srclint.check("resume.py", bs % "login")) != 1)
+miss += ["re.sub of [bot] passed"] * (len(srclint.check("task.py", 're.sub(r"\\[bot\\]$", "", login)\n')) != 1)
 sys.exit("\n".join(miss) or None)
 PY
 python3 -I "$O/srclint.py" || fail "lint: orchestrator/*.py breaks a rule above"

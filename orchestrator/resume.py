@@ -3,14 +3,13 @@ Resume.decide only reads (the journals of earlier runs, the branch, the PRs, the
 The first matching row wins. A human-only signal (a close, a branch delete, a label removal) counts only when its newest event's actor
 is in platform.maintainers and is not the bot; no actor fails closed. Anything no row explains escalates `unexpected` and writes nothing."""
 import json
-import os
 import re
 import subprocess
 
-import specter_run as sr
+import core
 from halt import Halt
 from platform_gh import PlatformError
-from specter_run import STATE
+from core import STATE
 
 ESCALATED = "specter:escalated"
 END = ("escalated", "stopped", "pushed", "pr_opened", "pr_adopted")  # how a run's journal can end, most telling first
@@ -19,8 +18,7 @@ END = ("escalated", "stopped", "pushed", "pr_opened", "pr_adopted")  # how a run
 def proc_start(pid):
     """`ps -o lstart=` of a process, or "" when it is gone: with the recorded start time it tells a reused PID from the run."""
     try:
-        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=10,
-                           env={k: os.environ[k] for k in sr.ENV_ALLOW if k in os.environ})
+        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=10, env=core.child_env())
         return r.stdout.strip()
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
         return ""
@@ -92,9 +90,7 @@ class Resume:
 
     def ours(self, p):
         """Authored by the bot (an app login, or `[bot]`) and carrying the marker for its own head."""
-        a, bot = p.get("author") or {}, self.plat.bot
-        login = (a.get("login") or "").removeprefix("app/").removesuffix("[bot]")
-        return bool(a.get("is_bot")) and login == bot and self.mark(p) == p.get("headRefOid")
+        return self.plat.is_our_bot(p.get("author")) and self.mark(p) == p.get("headRefOid")
 
     def human(self, e):
         """The event's actor is a listed maintainer and neither the bot nor a bot account; a missing event or actor is not."""
@@ -102,7 +98,8 @@ class Resume:
         login = a.get("login")
         if login not in self.plat.maintainers:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
             return False
-        if login.removesuffix("[bot]") == self.plat.bot or a.get("type") == "Bot":  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+        # the bot's login is the bot whatever the actor's type says (a user named like it is no maintainer), hence the type forced to Bot
+        if self.plat.is_our_bot({**a, "type": "Bot"}) or a.get("type") == "Bot":  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
             return False
         return True
 
@@ -202,8 +199,8 @@ def unmerged(plat, feature, n, tasks_md):
     later, so the tick does not count yet (#157). A tick with no open PR counts (#407): on an integration branch a tick reaches the
     base only with its task PR's merge or through another reviewed merge (a port, whose mirror PR is closed unmerged); with no orch/
     PR at all it is a DECISION task's or a maintainer's (O9)."""
-    items = sr.task_items(tasks_md)
-    after = sr.AFTER.search(next((i for m, _, i in items if m == n), ""))
+    items = core.task_items(tasks_md)
+    after = core.after(next((i for m, _, i in items if m == n), ""))
     pre = {int(i) for i in re.findall(r"\d+", after.group(1))} if after else {m for m, _, _ in items if m < n}
     bad = []
     for m in sorted(m for m, ticked, _ in items if ticked and m in pre):

@@ -15,7 +15,7 @@ O = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(O))
 import operations  # noqa: E402
 import organize  # noqa: E402
-import specter_run as sr  # noqa: E402
+import core  # noqa: E402
 import spec_station  # noqa: E402
 
 BOX = "specter-box:0.2"
@@ -63,7 +63,7 @@ class Base(unittest.TestCase):
         old = os.environ["PATH"]
         os.environ["PATH"] = f"{self.d}{os.pathsep}{old}"
         self.addCleanup(os.environ.__setitem__, "PATH", old)
-        self.journal = sr.Journal("t", root=self.tmp / "state")
+        self.journal = core.Journal("t", root=self.tmp / "state")
         self.plat = Plat(self.tmp)
 
     def seat(self, **cfg):
@@ -123,7 +123,7 @@ class PreflightTest(Base):
         self.assertEqual([c for c in self.calls() if c.startswith("build")], [])
 
     def test_should_default_to_the_name_load_config_defaults_to(self):
-        self.assertIn(f'("box_image", "{operations.DEFAULT_BOX}")', (O / "specter_run.py").read_text())
+        self.assertIn(f'("box_image", "{operations.DEFAULT_BOX}")', (O / "core.py").read_text())
 
     def test_should_exit_2_before_choosing_and_write_nothing_when_run_is_refused(self):
         (self.d / "nodocker").write_text("")
@@ -247,7 +247,7 @@ class ByHandTest(unittest.TestCase):
         (f / ".specs/features/g").mkdir(parents=True)
         (f / ".specs/features/g/tasks.md").write_text(tasks)
         (f / ".specs/features/g/design.md").write_text(design)
-        run = SimpleNamespace(task_wt=f, guarded=GUARD, journal=sr.Journal("g", root=f / "state"))
+        run = SimpleNamespace(task_wt=f, guarded=GUARD, journal=core.Journal("g", root=f / "state"))
         with self.assertRaises(spec_station.AllGuarded) as r:
             spec_station.SpecRun.guard_check(run, "g")
         self.assertEqual(len(r.exception.lines), 2)

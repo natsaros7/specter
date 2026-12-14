@@ -1,6 +1,6 @@
 # org_check.py: the operating-model drift check (REQ-V150-02), on fixture trees only
 if sect 37 "org_check.py: roster, cards, playbooks, org chart, aliases, runner tiers (REQ-V150-02)"; then
-O="$TMP/org"; OC="$KIT/kit/scripts/org_check.py"
+O="$TMP/org"; OC="$KIT/tests/org_check.py"
 mk() { # fresh clean tree at $O/t: 2 roles, 2 cards, 1 playbook, an org chart, one alias
   d="$O/t"; rm -rf "$d"; mkdir -p "$d/kit/roles" "$d/kit/playbooks" "$d/kit/docs"
   cat > "$d/kit/roles/README.md" <<'MD'
@@ -58,6 +58,10 @@ mk; sed -i.b 's/`\[`\]generator\[`\]`/`(unclosed`/' "$T/roles/README.md"; oc
 mk; sed -i.b '9s/.*/| `generator` | `Builder` | `x*` |/' "$T/roles/README.md"; oc; want 2 "$K:9: pattern matches the empty string" "empty-matching pattern"
 mk; sed -i.b '9s/.*/| `generator` | `Builder` |  |/' "$T/roles/README.md"; oc; want 2 "$K:9: pattern matches the empty string" "empty pattern cell"
 mk; rm "$T/roles/README.md"; oc; want 2 "org: kit/roles/README.md not found" "no README"
+mk; printf 'Owner: Planner\n\nThe seat runs `orchestrator/organize.py` today.\n' > "$T/playbooks/goal.md"; oc
+want 1 "$P:3: names orchestrator/ or tests/live/ without \"not installed\"" "specter-only path without 'not installed'"
+mk; printf 'Owner: Planner\n\nThe seat runs `orchestrator/organize.py` (in the specter repo, not installed).\n' > "$T/playbooks/goal.md"
+oc; want 0 "$OK" "'not installed' paragraph"
 mk; printf 'Owner: Planner\ncaf\351\n' > "$T/playbooks/goal.md"; oc; want 2 "$P: not UTF-8" "non-UTF-8 playbook"
 mk; sed -i.b '4s/.*/| Builder |/' "$T/roles/README.md"; oc; want 2 "$K:4: row has 1 cells, header has 8" "short roster row"
 mk; sed -i.b '9s/.*/| `generator` |/' "$T/roles/README.md"; oc; want 2 "$K:9: row has 1 cells, header has 3" "short alias row"

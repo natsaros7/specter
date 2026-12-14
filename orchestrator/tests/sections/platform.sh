@@ -1,4 +1,5 @@
 if sect o13 "platform adapter: token, gh and git children, refusals, write guard, grep"; then
+ut=$(python3 -B "$O/tests/platform_test.py" 2>&1) || fail "o13: platform_test.py failed: $ut"
 S="$TMP/o13"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o13
 cfg13() { cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; }
 rm -f "$HOME/tok.rc" "$HOME/gh.labels"
@@ -50,14 +51,14 @@ rm -f "$HOME/helper-ran" "$GL"
 (cd "$O" && PATH="$FB:$PATH" python3 - "$S/gitrepo" "$S/credin" "$F" "$TK" <<'PY') || fail "o13: write guard or git helper"
 import json, os, sys
 sys.dont_write_bytecode = True
-import specter_run, platform_gh
+import core, platform_gh
 repo, credin, fakes, tok = sys.argv[1:]
 cfg = {"runtime": "container", "platform": {"repo": "o/r", "token_cmd": ["sh", fakes + "/token.sh"], "bot": "b", "maintainers": []}}
-j = specter_run.Journal("o13")
+j = core.Journal("o13")
 p = platform_gh.Platform(cfg, 7, j)
 cwd = open(os.path.expanduser("~/tok.cwd")).read().strip()
 assert cwd.endswith("/cwd") and "specter-gh-" in cwd, f"token_cmd must run from the empty dir, ran in {cwd}"
-stop, log = specter_run.STATE / "STOP", os.path.expanduser("~/gh.log")
+stop, log = core.STATE / "STOP", os.path.expanduser("~/gh.log")
 labels = os.path.expanduser("~/gh.labels")
 def writes():
     return open(log).read().count("--- pr create") if os.path.exists(log) else 0

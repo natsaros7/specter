@@ -217,6 +217,7 @@ fx "$S/decplant" 'test -f edited.txt'; cfg4 "/bin/sh $F/decide.sh plant" edit.sh
 # REQ-V110-04: an orchestrator with no kit/scripts/scan_text.py beside it halts as a decision before the reviewer and pushes
 # nothing; PR gate lines and a proposal are withheld; the board still fails open; escalation.UNSAFE is scan_text.UNSAFE
 mkdir -p "$S/noscan"; NS="$(cd "$S/noscan" && pwd -P)/orchestrator"; cp -R "$O" "$NS"; rm -rf "$NS/__pycache__"
+cp -R "$O/../kit" "$S/noscan/kit"; rm -rf "$S/noscan/kit/scripts/scan_text.py" "$S/noscan/kit/scripts/__pycache__"  # every sibling parser but the scanner
 fx "$S/ns" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
 run() { runpy "$NS/specter_run.py" "$@"; }; task4 "$S/ns"; run() { runpy "$O/specter_run.py" "$@"; }
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qxF "the injection scanner did not load (kit/scripts/scan_text.py): report withheld" \

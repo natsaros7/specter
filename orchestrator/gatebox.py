@@ -2,7 +2,8 @@
 export of the committed head, never on the host in the worktree an agent wrote; the orchestrator reads only the container's
 output. In runtime host they run on the host, so only an allowlist of row shapes may run there.
 
-    rows(text)                         the Gates table's commands
+    rows(text)                         the Gates table's commands (the kit's reading)
+    gates(text, container, guarded)    (commands, refusal): rows and refusal together, a refused table as the reason
     refusal(cmds, container, guarded)  why the rows may not run in this runtime, or None
     export(sandbox, head, dest)        dest gets exactly head's tracked tree
     argv(...) / run(...)               the gate container's docker command, and running it
@@ -17,7 +18,8 @@ import shlex
 import signal
 import subprocess
 
-from specter_run import _box_kill, _git, _killpg
+from core import _box_kill, _git, _killpg
+from kitload import kit
 
 GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
 OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads from it
@@ -37,21 +39,19 @@ PREP = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ 
 
 
 def rows(text):
-    """The commands of the first Gate/Command table (gates.py's reading, mirrored: the base's copy is not importable here)."""
-    head, cmds = None, []
-    for line in text.splitlines():
-        if not line.lstrip().startswith("|"):
-            if cmds:
-                break
-            head = None
-            continue
-        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-        if head is None:
-            head = [c.lower() for c in cells]
-            head = head if "gate" in head and "command" in head else False
-        elif head and not set("".join(cells)) <= set("-: ") and head.index("command") < len(cells):
-            cmds += [c.replace("\\|", "|") for c in re.findall(r"`([^`]+)`", cells[head.index("command")])]
-    return cmds
+    """The commands of the first Gate/Command table: the kit's reading (gates.gate_rows, the one the gate container runs).
+    ValueError on a row that reading refuses; [] when there is no table."""
+    return [cmd for _, cmd in kit("gates").gate_rows(text) or []]
+
+
+def gates(text, container, guarded):
+    """(commands, why): the Gates table's commands and refusal's verdict on them; a row the kit refuses (a repeated label, a Command
+    cell without exactly one code span) is the refusal, never an internal error."""
+    try:
+        cmds = rows(text)
+    except ValueError as e:
+        return [], f"gates: {e}"
+    return cmds, cmds and refusal(cmds, container, guarded) or None
 
 
 def _segments(cmd):

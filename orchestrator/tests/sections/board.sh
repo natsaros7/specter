@@ -18,7 +18,7 @@ printf '{"event":"task_start","ts":"%s","feature":"g","n":2}\n' "$(date -u +%Y-%
 b6 | grep -qF 'http-equiv="refresh"' || fail "o8: refresh while a run is unfinished"
 # round 1: Journal.write drives the board; real escalation.md; garbage state; hostile prs.json
 HB="$TMP/o8b"; JB="$HB/.specter-run"; mkdir -p "$HB"
-jw() { HOME="$HB" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import specter_run as s
+jw() { HOME="$HB" python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import core as s
 j = s.Journal("20261129T120000-9", sys.argv[2]); exec(sys.argv[3])' "$O" "$JB" "$1"; }
 jw 'j.write("task_start", feature="f", n=1, work="/nope"); j.write("dispatch", role="planner"); j.write("dispatched", role="planner", rc=0, report_exists=True); j.write("dispatch_failed", role="builder", reason="x")'
 pb=$(cat "$JB/board.html" 2>/dev/null || true)
@@ -53,13 +53,13 @@ python3 - "$O" "$TMP/o8n" <<'PY' || fail "o8: collect must slice to MAX_RUNS, an
 import sys
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
-import board, board_model, specter_run
+import board, board_model, core
 st = Path(sys.argv[2]); (st / "journal").mkdir(parents=True)
 for i in range(60):
     (st / "journal" / f"20261129T{i:06d}-1.jsonl").write_text('{"event":"task_start","ts":"2026-11-29T10:00:00Z","feature":"f","n":1}\n')
 runs = board_model.collect(st, 1764410000)["runs"]
 assert [r["id"] for r in runs] == [f"20261129T{i:06d}-1" for i in range(59, 9, -1)], [r["id"] for r in runs]
-specter_run.Journal("20261129T999998-1", st).write("task_start", feature="f", n=1)
+core.Journal("20261129T999998-1", st).write("task_start", feature="f", n=1)
 assert 'id="run-20261129T999998-1"' in (st / "board.html").read_text(), "a started run must be on the board"
 renders = []
 board.write = renders.append
@@ -69,7 +69,7 @@ events = [silent[i % len(silent)] for i in range(32)]
 for i, e in enumerate(render):
     events.insert(i * 5 + 2, e)
 assert len(events) == 40
-j = specter_run.Journal("20261129T999999-1", st)
+j = core.Journal("20261129T999999-1", st)
 for e in events:
     j.write(e)
 assert len(renders) == 8, (len(renders), events)

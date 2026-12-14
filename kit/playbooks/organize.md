@@ -35,11 +35,11 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
 
 ## Until the code lands
 
-Code covers part of this playbook. `orchestrator/organize.py` carries one card at a time, the one the maintainer labelled
+Code covers part of this playbook. `orchestrator/organize.py` (in the specter repo, not installed) carries one card at a time, the one the maintainer labelled
 `specter:pick`: the spec station writes the spec PR, the maintainer merges it, each task runs and its PR is merged into
 `orch/<feature>/integration` at the bar, and a draft story PR is opened and filled (sections 3, 4, 6 and the cost) with the
 retro numbers posted as one comment. It stops there: the session acting in the seat runs the final review and marks the PR ready, and the
-maintainer merges it. `tests/live/dogfood/line.py`
+maintainer merges it. `tests/live/dogfood/line.py` (also in the specter repo, not installed)
 is the driver; the session or the maintainer starts it at each wait point (the pick, the spec merge, a cleared hold).
 
 Still by hand, by the session acting in the seat, who logs every step-in on the epic: steps 1 and 2 (the order and the waves

@@ -43,7 +43,8 @@ if "PATCH" in a:
     open(f, "w").write(json.loads(data)["body"])
 sha = os.environ.get("GH_SHA") or __import__("subprocess").check_output(["git", "rev-parse", "HEAD"], text=True).strip()
 repo = None if os.environ.get("GH_REPO") == "null" else {"full_name": os.environ.get("GH_REPO", "o/r")}
-print(json.dumps({"body": open(f).read(), "head": {"sha": sha, "ref": os.environ.get("GH_REF", "task"), "repo": repo}, "number": 7}))
+print(json.dumps({"state": "open", "merged": False, "draft": False, "base": {"ref": "main"}, "body": open(f).read(),
+                  "head": {"sha": sha, "ref": os.environ.get("GH_REF", "task"), "repo": repo}, "number": 7}))
 """ % sys.executable
 
 
@@ -125,6 +126,22 @@ def tick_once():
     rc, out = f.run()
     if rc != 0 or f.remote("rev-list", "--count", "task") != "2":
         return "a second run: rc %s, %s commits: %s" % (rc, f.remote("rev-list", "--count", "task"), out)
+
+
+def evidence_fork():
+    f = Fix("evfork")
+    bare = f.d / "fork.git"
+    sh("git", "init", "-q", "--bare", "-b", "main", str(bare))
+    sh("git", "remote", "add", "fork", "git@github.com:f/r.git", cwd=f.work)
+    sh("git", "config", "url.%s.insteadOf" % bare, "git@github.com:f/r.git", cwd=f.work)
+    sh("git", "push", "-qu", "fork", "task", cwd=f.work)
+    (f.shots / "run.png").write_bytes(b"PNG fork")
+    rc, out = f.run(extra={"GH_REPO": "f/r"})
+    head = lambda *a: sh("git", "--git-dir", str(bare), *a)[1].strip()
+    if rc != 0 or head("show", "evidence:7/run.png") != "PNG fork" or "evidence" in f.remote("branch"):
+        return "rc %s, fork has %r, origin branches %r: %s" % (rc, head("branch"), f.remote("branch"), out)
+    if "raw.githubusercontent.com/f/r/evidence/7/run.png" not in f.body() or "/o/r/evidence" in f.body():
+        return "the link does not name the head repo: " + f.body()
 
 
 def evidence():
@@ -293,6 +310,7 @@ def red_hygiene():
 
 
 case("the tick lands as one commit on the remote; a second run makes none", tick_once)
+case("evidence goes to the upstream remote and links the head repo (REQ-V255-04)", evidence_fork)
 case("a shot lands on evidence at <pr>/<name>; its link is written exactly once over two runs", evidence)
 case("a missing Evidence heading is added above the opening fill marker", no_heading)
 case("a body without In one line exits 1 naming it", missing_part)

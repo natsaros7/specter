@@ -11,14 +11,13 @@ Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an
 import sys
 sys.dont_write_bytecode = True
 import argparse
-import json
 import os
 import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 import escalation
-import specter_run as sr
+import core
 from halt import Halt
 from operations import Operations, Refuse, screened
 from scan import pr_text, tilde
@@ -26,6 +25,7 @@ from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
 from story_pr import FILLED, StoryPR
 from task_loop import BOARD, MAINTAINER, RELEASE, Held, TaskLoop, names, story_task
+from workspace import lock, repo_key
 
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
@@ -73,14 +73,13 @@ class Organizer(TaskLoop, StoryPR, Operations):
         marker's content in the journal when the ruleset narrows"""
         c = self.plat.find_comment(n, "story", f"key={n}")
         m = dict(FIELD.findall(c["body"])) if c else {}
-        bad = m.get("feature") and not sr.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
+        bad = m.get("feature") and not core.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
         if bad or ("spec_pr" in m or "story_pr" in m) and "feature" not in m:
             raise Held(n, "the story marker is not as the bot wrote it", MAINTAINER, f"restore the marker comment or close the issue, {RELEASE}")
         return c, m
 
     def ours(self, p):
-        a = p.get("author") or {}
-        return bool(a.get("is_bot")) and (a.get("login") or "").removeprefix("app/").removesuffix("[bot]") == self.plat.bot
+        return self.plat.is_our_bot(p.get("author"))
 
     def pr(self, head, num, fields="number,state"):
         return next((p for p in self.plat.prs(fields, "--head", head) if str(p["number"]) == num), None)
@@ -115,7 +114,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
     def at_main(self, f):
         """preconditions() of feature f at the default branch's tip, read in a detached worktree of the owned clone."""
         with self.main_tree() as (wt, _):
-            return sr.preconditions(wt, f)
+            return core.preconditions(wt, f)
 
     def feature(self, s):
         """The marker's feature (frozen), else the one a maintainer's `Spec:` line names, frozen into the marker on this first read."""
@@ -142,7 +141,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         if s.found is None and prs:  # guard: ORCH_SELFTEST_ONLY=o30
             raise Held(s.n, "the story marker is gone while a bot PR names this issue", MAINTAINER, f"close those PRs or ask for a diagnosis, {RELEASE}")
         f = self.feature(s)
-        mine = next(((k, p) for o, k, p in prs if o == "spec" and p.get("state") == "OPEN" and sr.FEATURE.fullmatch(k)), None)
+        mine = next(((k, p) for o, k, p in prs if o == "spec" and p.get("state") == "OPEN" and core.FEATURE.fullmatch(k)), None)
         if not f and mine:  # the spec PR opened but the marker write failed: that PR is the story's, and no second one opens
             f, s.m["spec_pr"] = mine[0], str(mine[1]["number"])
             s.m["feature"] = f
@@ -166,7 +165,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
             return "stopped", "pick the issue again to restart at the spec step"
         lab, unl, merged = latest(s.ev, "labeled", ESCALATED), latest(s.ev, "unlabeled", ESCALATED), pr.get("mergedAt") or ""
         at, actor = (lambda e: (e or {}).get("created_at") or ""), (lambda e: (e or {}).get("actor") or {})
-        bots = actor(lab).get("type") == "Bot" and (actor(lab).get("login") or "").removesuffix("[bot]") == self.plat.bot  # the hold's own label
+        bots = self.plat.is_our_bot(actor(lab))  # the hold's own label
         if self.human({"actor": pr.get("mergedBy")}):  # guard: ORCH_SELFTEST_ONLY=o31
             return None
         if merged and bots and self.human(unl) and merged < at(lab) < at(unl):  # guard: ORCH_SELFTEST_ONLY=o31
@@ -181,14 +180,14 @@ class Organizer(TaskLoop, StoryPR, Operations):
         sha = self.plat.fetch(ref)
         if not sha:
             ref, sha = "HEAD", self.plat.fetch("HEAD")
-        r = sr._git(self.plat.owned(), "show", f"{sha}:.specs/features/{f}/tasks.md")
+        r = core._git(self.plat.owned(), "show", f"{sha}:.specs/features/{f}/tasks.md")
         if not sha or r.returncode:
             raise Held(s.n, f".specs/features/{f}/tasks.md is missing at the integration tip", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
         return ref, sha, r.stdout
 
     def tip_stage(self, s, f):
         """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip."""
-        items = sr.task_items(self.tip(s, f)[2])
+        items = core.task_items(self.tip(s, f)[2])
         last = story_task(items)
         if items and all(t for n, t, _ in items if n != last):
             done = s.m.get("story_pr") and FILLED in ((self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body") or {}).get("body") or "")
@@ -308,24 +307,26 @@ class Organizer(TaskLoop, StoryPR, Operations):
 
 
 def main(argv=None):
+    core._term_to_exit()  # a polite kill unwinds: the task child is stopped (TaskLoop.child) and plat.close() removes the temp dir
     p = argparse.ArgumentParser(prog="organize.py", description=__doc__)
-    p.add_argument("--config", type=Path, default=sr.STATE / "config.json")
+    p.add_argument("--config", type=Path, default=core.STATE / "config.json")
     p.add_argument("--sandbox", type=Path, required=True, help="the checkout the story's tasks run in (the task loop, v210 task 3)")
     p.add_argument("--dry-run", action="store_true", help="print the stage and the next step; write nothing to the platform or the remote")
     args = p.parse_args(argv)
-    cfg = sr.load_config(args.config)
-    org = json.loads(Path(cfg["path"]).read_text()).get("organize") or {}
-    cfg["story_usd"] = org.get("story_usd", 15) if isinstance(org, dict) else None
-    if type(cfg["story_usd"]) not in (int, float) or not 1 <= cfg["story_usd"] <= 200:
-        sr.die("organize.story_usd", "must be a number from 1 to 200 (USD per story)")
-    journal = sr.Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
+    cfg = core.load_config(args.config)
+    sandbox = args.sandbox.resolve()
+    why = lock(f"organize-{repo_key(sandbox)}", f"the organizer of {sandbox}")[1]  # not the sandbox lock: its task children take that
+    if why:
+        print(f"organize: {why}", file=sys.stderr)
+        return 2
+    journal = core.Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
     try:
         plat = Platform(cfg, None, journal)  # refuses a config without a platform section or runtime container
     except PlatformError as e:
         print(f"platform: {e}", file=sys.stderr)
         return 2
     try:
-        return Organizer(plat, journal, args.dry_run, cfg, args.sandbox.resolve()).run()
+        return Organizer(plat, journal, args.dry_run, cfg, sandbox).run()
     except Stop as e:
         journal.write("stopped", reason=str(e), round=0)
         print(f"stopped: {e}")

@@ -7,7 +7,7 @@ Tracker: #131 (one issue per task, filed as each starts). Branch `spec/box-egres
 
 Verified on `main` 2026-12-02 (`85b52fa`):
 
-- `orchestrator/specter_run.py#box_cmd` starts every agent box with `--network bridge`, Docker's default network, under the
+- `orchestrator/core.py#box_cmd` starts every agent box with `--network bridge`, Docker's default network, under the
   comment `shortcut: open egress on the default bridge network, upgrade to an allowlist proxy before any non-sandbox repo`.
   The orchestrator README ("Container runtime", the "Not isolated" paragraph) says the same: the agent can reach the
   internet and the Mac's loopback services through the VM's host gateway, and the model token lives in its environment.

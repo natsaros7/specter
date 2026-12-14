@@ -152,7 +152,7 @@ tested under `node`, the clicks in task 7's browser proof):
 ## Task graph ([REQ-V230-08])
 
 1. **Tasks.** `spec_lint.task_blocks` on tasks.md; number from the checkbox line, `after:` with the ready rule's
-   pattern (`orchestrator/specter_run.py:27`, copied: the kit cannot import the orchestrator), REQs with the
+   pattern (`kit/scripts/spec_graph.py:19`, the one the orchestrator reads through `orchestrator/core.py#after`), REQs with the
    feature's `req_id_pattern`, issue `#N` as the first `#N` after the checkbox line's first ` — ` (none without one),
    ticked from the checkbox. The number is `^\s*- \[[ xX]\] (\d+)\s`; a checkbox without one (`11.1`) and a repeated
    number are listed under the graph and skipped.

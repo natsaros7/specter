@@ -21,7 +21,7 @@ from pathlib import Path
 
 ORCH = Path(__file__).resolve().parents[3] / "orchestrator"
 sys.path.insert(0, str(ORCH))
-from specter_run import BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA  # noqa: E402
+from core import BOX_TOKEN, ENV_ALLOW, GATES_ENV_EXTRA  # noqa: E402
 from platform_gh import TOKEN_VARS  # noqa: E402
 
 LAST = re.compile(r"bar-merge: #(\d+) feature=([a-z0-9][a-z0-9-]*)")

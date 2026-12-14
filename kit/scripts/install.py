@@ -2,6 +2,7 @@
 import datetime
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -213,11 +214,22 @@ def read_raw(path):
         return f.read()
 
 
+def markers_ok(text, name):
+    """No marker, or one begin then one end: the only shapes put_block and drop_block act on (#208)."""
+    b, e = text.count(BEGIN), text.count(END)
+    if (b, e) == (0, 0) or (b == e == 1 and text.index(BEGIN) < text.index(END)):
+        return True
+    print("  %s: specter markers are broken (%d begin, %d end): fix them by hand; left as is" % (name, b, e))
+    return False
+
+
 def put_block(c, path, body, create=True):
     """Insert or replace the marker block in path. Appending never touches existing bytes. Returns False if skipped."""
     if not path.exists() and not create:
         return False
     text = read_raw(path) if path.exists() else ""
+    if not markers_ok(text, shown(c, path)):
+        return False
     nl = "\r\n" if "\r\n" in text else "\n"
     block = (BEGIN + "\n" + body.strip() + "\n" + END).replace("\n", nl)
     pattern = re.compile(re.escape(BEGIN) + ".*?" + re.escape(END), re.S)
@@ -237,12 +249,14 @@ def put_block(c, path, body, create=True):
     return True
 
 
-def drop_block(path):
+def drop_block(c, path):
     """Remove the marker block and the separator newline put_block added; every other byte stays. A file is deleted only
     when it held nothing but a block that ends in a newline, which is how put_block writes a file it created."""
     if not path.exists():
         return False
     raw = read_raw(path)
+    if not markers_ok(raw, shown(c, path)):
+        return False
     m = re.search(r"(?:\r?\n)?" + re.escape(BEGIN) + ".*?" + re.escape(END) + r"(\r?\n)?", raw, re.S)
     if not m:
         return False
@@ -340,7 +354,11 @@ def install_skill(c, kit_home, dest_dir):
     dst = dest_dir / "spec-first" / "SKILL.md"
     if not writable(c, dst):
         return False
-    put_owned(c, dst, (kit_home / "kit/skill/spec-first/SKILL.md").read_text().replace("{{KIT_HOME}}", str(kit_home)))
+    text, readme = (kit_home / "kit/skill/spec-first/SKILL.md").read_text(), kit_home / "README.md"
+    m = c.root is not None and readme.is_file() and re.search(r"git clone (\S+?)(?:\.git)?\s", readme.read_text())
+    if m:  # a project install names the public repository, so every teammate's install writes the same bytes
+        text = text.replace("{{KIT_HOME}}/GO.md", m.group(1) + "/blob/main/GO.md").replace("{{KIT_HOME}}", m.group(1))
+    put_owned(c, dst, text.replace("{{KIT_HOME}}", str(kit_home)))
     return True
 
 
@@ -369,6 +387,20 @@ def hook_ours(target):
     return bool(hooks) and (Path(hooks) / "pre-commit").is_file() and HOOK_TAG in (Path(hooks) / "pre-commit").read_text()
 
 
+def sweep(c, specs):
+    """Best effort, before the kit is read: clear what a stopped upgrade left; with no kit, the newest whole kit.bak-old-* comes
+    back (never a partly deleted one)."""
+    olds = sorted(specs.glob("kit.bak-old-*"), key=lambda p: p.stat().st_mtime)
+    whole = [d for d in olds if ours(d)] if not (specs / "kit").exists() else []
+    if whole:
+        olds.remove(whole[-1])
+        write(c, specs / "kit", "restore", lambda: os.rename(whole[-1], specs / "kit"))
+    for d in [d for d in olds + [specs / "kit.bak-new"] if d.exists()]:
+        write(c, d, "remove", lambda d=d: shutil.rmtree(d, ignore_errors=True))
+        if d.exists() and not dry(c):
+            say(c, "could not remove " + shown(c, d) + "/: remove it by hand", True)
+
+
 def mode(c):
     """upgrade (kit installed), adopt (a spec system exists, no kit) or fresh. --fresh forces fresh unless upgrading."""
     specs = c.root / ".specs"
@@ -379,8 +411,9 @@ ADOPT_DIRS = ("features", "domains", "system", "steering")
 
 
 def install(c, kit_home):
-    # shortcut: 137 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
+    # shortcut: 162 lines, over hygiene's 80 (missed by the v110 audit); #203 splits it
     target, specs, kit = c.root, c.root / ".specs", c.root / ".specs/kit"
+    sweep(c, specs)
     if kit.exists() and not ours(kit):
         print(".specs/kit/ exists and isn't specter's: move it, then re-run")
         return 2
@@ -402,24 +435,36 @@ def install(c, kit_home):
         if c.up["rec"] is None:
             say(c, "could not verify what " + old_version + " shipped (no MANIFEST, no v" + old_version + " tag): "
                 "backed up every file that differs from the new kit", True)
-    report = upgrade_report(kit, src_kit, specs, old_version, (kit_home / "VERSION").read_text().strip()) if how == "upgrade" else []
+    version, new = (kit_home / "VERSION").read_text().strip(), specs / "kit.bak-new"
+    old = next(d for d in (specs / ("kit.bak-old-%d-%d" % (os.getpid(), n)) for n in range(10000)) if not d.exists())  # a reused pid never clashes
+    report = upgrade_report(kit, src_kit, specs, old_version, version) if how == "upgrade" else []
     stale = {r: (target / r).read_bytes() for r in RETIRED if how == "upgrade" and (target / r).is_file()}
-    for part in KIT_PARTS:
-        src, dst = src_kit / part, kit / part
-        def go(src=src, dst=dst):
-            if dst.exists():
-                dst.unlink() if dst.is_symlink() or not dst.is_dir() else shutil.rmtree(dst)
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("install.py", "__pycache__")) if src.is_dir() else shutil.copy(src, dst)
-        write(c, dst, "replace" if dst.exists() else "create", go)
+    def build():  # the whole new kit beside the old one, then two renames: a failure leaves one whole kit
+        new.mkdir(parents=True)
+        for src in (src_kit / part for part in KIT_PARTS):
+            shutil.copytree(src, new / src.name, ignore=shutil.ignore_patterns("install.py", "__pycache__")) if src.is_dir() else shutil.copy(src, new)
+        (new / "VERSION").write_text(version + "\n")
+        (new / "MANIFEST").write_text("".join(blob_id(f.read_bytes()) + " .specs/kit/" + f.relative_to(new).as_posix() + "\n" for f in kit_files(new)))
+        if kit.exists():
+            os.rename(kit, old)
+        os.rename(new, kit)
+    try:
+        write(c, kit, "replace" if kit.exists() else "create", build)
+    except OSError as err:  # before the swap, or in it: put the old kit back, whole
+        shutil.rmtree(new, ignore_errors=True)
+        if old.exists() and not kit.exists():
+            os.rename(old, kit)
+        print("install: could not build the new kit (%s): .specs/kit/ is as it was" % err)
+        return 1
+    shutil.rmtree(old, ignore_errors=True)
+    if old.exists():
+        say(c, "could not remove " + shown(c, old) + "/ (the old kit): the new one is in place; the next run removes it", True)
     for r, data in stale.items():
         if (c.up["rec"] or {}).get(r) == blob_id(data):
             write(c, target / r, "remove", lambda r=r: (target / r).unlink(missing_ok=True))  # a card is already gone with roles/
         else:
             say(c, "install: kept " + r + ": edited since install; the role is now " + RETIRED[r], True)
             if r.startswith(".specs/"): write(c, target / r, "restore", lambda r=r, d=data: (target / r).write_bytes(d))  # roles/ was replaced
-    version = (kit_home / "VERSION").read_text().strip()
-    put_file(c, kit / "VERSION", version + "\n")
     say(c, ".specs/kit/ " + version + ": rules, playbooks, templates, roles, scripts, docs")
 
     config_path = specs / "spec-kit.json"
@@ -446,7 +491,8 @@ def install(c, kit_home):
                 say(c, line, True)
         else:
             say(c, "kit " + version + " is current: nothing to change", True)
-    ensure_line(c, specs / ".gitignore", "report.html")
+    for line in ("report.html", "kit.bak-*/"):
+        ensure_line(c, specs / ".gitignore", line)
     profile = specs / "steering" / "project-profile.md"
     if how == "upgrade" and not profile.exists():
         say(c, ".specs/steering/project-profile.md is missing: not recreated on an upgrade; run setup (.specs/kit/playbooks/setup.md) to write it", True)
@@ -458,8 +504,8 @@ def install(c, kit_home):
         put_file(c, profile, text)
         say(c, ".specs/steering/project-profile.md (status: " + ("active, adopted" if how == "adopt" else "setup-incomplete") + ")")
     rules = (src_kit / "AGENT_RULES.md").read_text()
-    put_block(c, target / "AGENTS.md", rules)
-    say(c, "AGENTS.md: spec rules block (Codex, Cursor, Copilot, Gemini and others read this)")
+    if put_block(c, target / "AGENTS.md", rules):
+        say(c, "AGENTS.md: spec rules block (Codex, Cursor, Copilot, Gemini and others read this)")
 
     agents, source, on_machine = detect_agents(target, c.args)
     if agents:
@@ -472,13 +518,12 @@ def install(c, kit_home):
         if install_skill(c, kit_home, target / AGENTS[name][3]):
             say(c, "skill spec-first -> " + AGENTS[name][3] + "/spec-first/")
     if "claude" in agents:
-        put_block(c, target / "CLAUDE.md", rules)
-        say(c, "CLAUDE.md: spec rules block")
+        if put_block(c, target / "CLAUDE.md", rules):
+            say(c, "CLAUDE.md: spec rules block")
         wrote = []
         for agent in sorted((kit_home / "kit/adapters/claude/agents").glob("*.md")):
             if (HOME / ".claude/agents" / agent.name).exists():
-                say(c, "user-level " + agent.stem + " agent found: kept yours, project copy skipped", True)
-                continue
+                say(c, "user-level " + agent.stem + " agent found: the project copy takes precedence in this project", True)
             dst = target / ".claude/agents" / agent.name
             if writable(c, dst):
                 put_owned(c, dst, agent.read_text())
@@ -514,6 +559,8 @@ def install(c, kit_home):
         put_file(c, kit / "MANIFEST", "".join(blob + " " + path + "\n" for path, blob in rows))
     if dry(c):
         print("\nDry run done (mode: " + how + "). Nothing was written.")
+    elif how == "upgrade":
+        print("\nDone. Walk the action lines above and any .specs/kit.bak-*/ backup.")
     elif "--from-go" in c.args and how == "adopt":
         print("\nDone. Setup interview skipped: your specs were kept. Next: read the README section on adding specter to a "
               "project that already has specs (tracker_pattern, merged_ref).")
@@ -558,6 +605,7 @@ def untouched_seed(target):
 def uninstall(c):
     target, specs = c.root, c.root / ".specs"
     kit = specs / "kit"
+    sweep(c, specs)  # a stopped upgrade's folders are the installer's, never the user's backup
     rec = manifest(kit) if ours(kit) else None  # None: edits cannot be told apart, so what specter wrote moves aside
     kit_hook = kit / "hooks/pre-commit"
     hook_blob = blob_id(kit_hook.read_bytes()) if rec is not None and kit_hook.is_file() else None  # read before the kit goes
@@ -577,26 +625,35 @@ def uninstall(c):
             moved.append(key + " -> " + shown(c, dst))
             return
         want = rec.get(key, fallback)
-        if want == blob_id(path.read_bytes()):
+        if want != blob_id(path.read_bytes()):
+            held.setdefault("edited" if want else "no MANIFEST row", []).append(key)
+            return
+        try:
             path.unlink()
             removed.append(key)
-        else:
-            held.setdefault("edited" if want else "no MANIFEST row", []).append(key)
+        except OSError:
+            held.setdefault("could not remove", []).append(key)
 
     if kit.exists():
         if ours(kit):
-            seeds = untouched_seed(target)
-            shutil.rmtree(kit, ignore_errors=True)
-            removed.append(".specs/kit/")
+            seeds, n = untouched_seed(target), len(removed)
+            for d in list(kit.rglob("__pycache__")):  # generated, never user text
+                shutil.rmtree(d, ignore_errors=True)
+            for f in kit_files(kit):
+                drop(f)
+            for f in [kit / "VERSION", kit / "MANIFEST"] + sorted((d for d in kit.rglob("*") if d.is_dir()), reverse=True) + [kit]:
+                with suppress(OSError):
+                    f.rmdir() if f.is_dir() else f.unlink()  # a folder goes only when empty
+            removed[n:] = ["%d files under .specs/kit/ (the folder stays: see Kept)" % (len(removed) - n) if kit.exists() else ".specs/kit/"]
             for f in seeds:
                 f.unlink()
                 removed.append(shown(c, f))
         else:
             kept.append(".specs/kit/ (not specter's)")
-    if drop_line(specs / ".gitignore", "report.html"):
+    if sum(drop_line(specs / ".gitignore", line) for line in ("report.html", "kit.bak-*/")):
         removed.append(".specs/.gitignore line")
     for f in ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md"):
-        if drop_block(target / f):
+        if drop_block(c, target / f):
             removed.append(f + " block")
     rule = target / ".cursor/rules/spec-first.mdc"
     if rule.exists():
@@ -625,7 +682,7 @@ def uninstall(c):
     for d in (".claude/agents", ".claude/skills", ".claude", ".specs/steering"):
         with suppress(OSError):
             (target / d).rmdir()  # only when empty
-    kept += [shown(c, d) + " (your backup)" for d in sorted(specs.glob("kit.bak-*"))]
+    kept += [shown(c, d) + " (your backup)" for d in sorted(specs.glob("kit.bak-*")) if not d.name.startswith(("kit.bak-new", "kit.bak-old-"))]
     print("Removed: " + (", ".join(removed) or "nothing"))
     if moved:
         print("Moved (no .specs/kit/MANIFEST to tell your edits apart): " + ", ".join(moved))
@@ -634,6 +691,7 @@ def uninstall(c):
     if kept:
         print("Kept (not specter's): " + ", ".join(kept))
     print("Your specs in .specs/ are kept.")
+    return 1 if "could not remove" in held else 0
 
 
 def main(argv):
@@ -666,8 +724,7 @@ def main(argv):
         if "--dry-run" in args:
             print("--dry-run works with install only; uninstall was not run.")
             return 2
-        uninstall(Ctx(target, args))
-        return 0
+        return uninstall(Ctx(target, args))
     return install(Ctx(target, args), kit_home)
 
 

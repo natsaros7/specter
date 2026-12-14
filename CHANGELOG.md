@@ -5,6 +5,50 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+The whole-code audit after 0.14.0 (#620) found four ways to lose data or pass a check that checked nothing, four ways
+to waste a paid run and a gate run that cost about 15 minutes. v255 fixes them in seven task PRs (#630 to #636). An
+upgrade brings the new `kit/scripts/_lib.py` and the changed kit scripts; `org_check.py` is no longer installed (it
+moved to `tests/`); nothing to do by hand.
+
+### Fixed, the installer keeps user bytes (v255, #620, #208, #633)
+- An `AGENTS.md` or `CLAUDE.md` with a broken marker (a lost end, or two complete blocks) is left byte for byte and
+  named, on install and uninstall; it no longer appends or replaces the text between.
+- An upgrade builds the new kit in `.specs/kit.bak-new/` and swaps it in with two renames. A failure before the swap
+  leaves the old kit as it was; a run killed between the renames is repaired by the next one from the newest
+  `kit.bak-old-*`. `kit.bak-*/` is gitignored.
+- `--uninstall` removes kit files through the MANIFEST check: an edited playbook is kept and listed, and `.specs/kit/`
+  is reported removed only when it is, with exit 1 on a failed delete.
+- The project `SKILL.md` carries the repository URL, not the installer's clone path, so teammates write the same bytes
+  (`--user` keeps the local path). A user-level `~/.claude/agents/<role>.md` no longer stops the project copy.
+
+### Fixed, kit safety (v255, #620, #631)
+- `guards.py` lists the same guards under `diff.mnemonicPrefix`, `diff.noprefix` and non-ASCII or spaced names (the
+  guard gate printed `0 run, 0 FAIL`); `spec_sync_check.py` reads git's `-z` output, so a non-UTF-8 staged name no longer
+  crashes the pre-commit hook; the merge bar exits 3 only for its own landing; `handover.py` pushes evidence to the
+  upstream remote and links the PR's head repo.
+
+### Fixed, orchestrator runs (v255, #620, #634)
+- A run locks its sandbox and its task (a second one exits 2 naming the lock), reads a Latin-1 file as data, keeps
+  `--plan` in the rerun hint, reports a failed precondition as exit 2 with its reason, and stops its child and removes
+  its temp dirs on `kill -TERM`.
+
+### Changed, gate speed and trust (v255, #620, #491, #281, #632)
+- `gates.py --head` writes a green marker for a full default run, and the pre-push hook skips a tree that has one (no
+  marker for a red run, `--file`, a set `gates_partial_env` variable or a run that changed the tree).
+- G6 runs in four shards and prints a time per section; the G3 lane is Python 3.8 (the kit already claims it); the base
+  version is read from the merge base with `origin/main`, so a release no longer fails task PRs (#491).
+- `tiers.py` reads base attributes on git 2.39 (`check-attr --source` needs 2.40) through a temporary index.
+- Two gate-table label mistakes (empty, repeated) exit 2 naming the table.
+
+### Changed, shared plumbing and structure (v255, #620, #630, #635, #636)
+- The kit's subprocess, git, `gh` and PR-read helpers live once in `kit/scripts/_lib.py`; `handover.py` and `pr_body.py`
+  refuse a malformed PR read as the merge bar does (exit 2).
+- `org_check.py` moved to `tests/` (G4 only); a kit paragraph naming `orchestrator/` or `tests/live/` must say it is not
+  installed, and the check finds the ones that do not.
+- `orchestrator/specter_run.py` is the CLI (77 lines) over `core.py` and `kitload.py`; the orchestrator reads the
+  kit's own parsers, keeps one child-env allowlist and one bot-login rule, and validates its config once. About 60
+  shell cases became unit tests, with every guard kept or re-pointed.
+
 ## [0.14.0] - 2026-12-14
 
 Five stories take the factory from single tasks to whole stories. Task PRs now merge into a story's integration branch
