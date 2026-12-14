@@ -45,7 +45,7 @@ new dependency.
   it). Then the fixes, each a few lines. Standard build; deep review
   Verify: `python3 tests/merge_bar_test.py` and `python3 tests/handover_test.py` exit 0; `sh tests/gates.sh --docker
   --only G3` exits 0 with the controller's lines in; then the full gates through `gates.py --head`
-- [ ] 2 **The installer.** One marker pair or none, upgrade by build-then-swap, uninstall through the MANIFEST check, the same output whoever installs — [REQ-V255-05] [REQ-V255-06] [REQ-V255-07] [REQ-V255-08]
+- [x] 2 **The installer.** One marker pair or none, upgrade by build-then-swap, uninstall through the MANIFEST check, the same output whoever installs — [REQ-V255-05] [REQ-V255-06] [REQ-V255-07] [REQ-V255-08]
   Touches: `kit/scripts/install.py` (`put_block`, `drop_block`, `install`, `install_skill`, `uninstall`),
   `tests/prop.py` (property 2: the `stray` skip removed; the two-blocks draw kept).
   Shell, the controller: `tests/sections/upgrade.sh` 15 (the read-only folder, then a second upgrade with it writable
@@ -81,7 +81,7 @@ new dependency.
   `_git(` and `.git(` caller and says which keep strict decoding. Guarded paths, built by hand. Deep build; deep review
   Verify: `sh tests/gates.sh --docker --only G6` exits 0 with the controller's lines in; then the full gates through
   `gates.py --head`
-- [ ] 4 **Gate speed and test hygiene.** BASE_VERSION from the merge base, G6 in 4 shards with section times, a green marker the hook honours, a seed from the tree, G3 on Python 3.8, gate labels checked, dead tests gone — [REQ-V255-14] [REQ-V255-15] [REQ-V255-16] [REQ-V255-17] [REQ-V255-18] [REQ-V255-19]
+- [x] 4 **Gate speed and test hygiene.** BASE_VERSION from the merge base, G6 in 4 shards with section times, a green marker the hook honours, a seed from the tree, G3 on Python 3.8, gate labels checked, dead tests gone — [REQ-V255-14] [REQ-V255-15] [REQ-V255-16] [REQ-V255-17] [REQ-V255-18] [REQ-V255-19]
   Touches: `kit/scripts/gates.py` (`gate_rows`; `main`: the marker, written only after a full default run, named
   by tree, merge base and Gates table blob; the `gates_partial_env` read, like `gates_parallel`; docstring),
   `kit/docs/upgrading.md` (the `gates_partial_env` key, next to `gates_parallel`), `tests/gates_head_test.py`
