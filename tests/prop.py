@@ -1,5 +1,7 @@
 """Seeded property tests (v110 REQ-V110-17, -18). Stdlib only. PROP_SEED=<n> replays a run; unset, a random seed is drawn and printed.
 Properties 1-7 and 9 of .specs/features/v110-quality/design.md (8 and 10 land with task 16). Exit 1 if any fails."""
+import contextlib
+import io
 import json
 import os
 import random
@@ -98,19 +100,25 @@ def gen2(r):
     if r.random() < .3:  # an empty file or no file is a case of its own
         return r.choice([None, ""]), text(r, ["a", "b c", " ", "\n"], 6) or "body", "*.log"  # a body never holds the markers
     x = text(r, pool if r.random() < .3 else plain, 12)
-    if r.random() < .3:  # one well-formed block among the user's text
-        x = text(r, plain, 5) + install.BEGIN + text(r, plain, 4) + install.END + text(r, plain, 5)
+    if r.random() < .3:  # one well-formed block among the user's text; one in four gets a second (a merge kept both)
+        blk = lambda: install.BEGIN + text(r, plain, 4) + install.END
+        x = text(r, plain, 5) + blk() + (text(r, plain, 3) + blk() if r.random() < .25 else "") + text(r, plain, 5)
     return x, text(r, ["b", " ", "\n", "z"], 6) or "body", r.choice(["*.log", ".specs/kit.bak-*", "out/"])
 
 
 def p2(case):
     x, body, line = case
     p = Path(TMP.name, "f")
-    held = x is not None and re.search(re.escape(install.BEGIN) + ".*?" + re.escape(install.END), x, re.S) is not None
-    # RED today, #208: a lone marker in the user's text; drop_block eats from it
-    stray = x is not None and not held and (install.BEGIN in x or install.END in x)
-    # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the red stray shape above
-    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), held or stray),
+    b, e = (x.count(install.BEGIN), x.count(install.END)) if x is not None else (0, 0)
+    held = b == e == 1 and x.index(install.BEGIN) < x.index(install.END)
+    if (b or e) and not held:  # #208: a lone, doubled or reversed marker leaves the file byte for byte, both ways
+        p.write_bytes(x.encode())
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            skipped = install.put_block(CTX, p, body) is False and install.drop_block(p) is False
+        assert skipped and p.read_bytes() == x.encode(), f"broken markers touched: {x!r}"
+        assert said.getvalue().count(f"specter markers are broken ({b} begin, {e} end)") == 2, said.getvalue()
+    # block leg: only x with no marker (put_block replaces a well-formed block, by design; a broken one is left above)
+    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), b or e),
             # line leg: skip x that already has the line (ensure_line leaves it alone)
             ("line", lambda: install.ensure_line(CTX, p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
     for name, add, drop, skip in legs:
@@ -123,7 +131,7 @@ def p2(case):
         drop()
         got = p.read_bytes().decode() if p.exists() else None
         assert got == x, f"{name} leg: {x!r} -> {got!r}"
-    if held and x.count(install.BEGIN) == x.count(install.END) == 1:  # put replaces, drop removes, either way
+    if held:  # put replaces, drop removes, either way
         rd = lambda: p.read_bytes().decode() if p.exists() else None
         p.write_bytes(x.encode())
         install.drop_block(p)
