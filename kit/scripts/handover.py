@@ -13,7 +13,6 @@ Run on the task branch after its last commit. In order, each step skipped when a
 It never touches the fill region, never marks the PR ready and never merges. Exit 0 ready, 1 a finding, 2 bad input or a failure.
 """
 import argparse
-import json
 import os
 import re
 import subprocess
@@ -25,7 +24,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import pr_body  # noqa: E402
-import provenance  # noqa: E402
+from _lib import REPO, Fail, git, pr_facts  # noqa: E402
 import spec_graph  # noqa: E402
 
 IMAGES = {".png", ".jpg", ".jpeg", ".gif"}
@@ -35,17 +34,6 @@ class Stop(Exception):
     def __init__(self, rc, msg):
         super().__init__(msg)
         self.rc, self.msg = rc, msg
-
-
-def git(*args, env=None, ok=(0,), stdin=None, timeout=120):
-    try:
-        r = subprocess.run(["git", *args], capture_output=True, text=True, input=stdin, timeout=timeout,
-                           env=dict(os.environ, **env) if env else None)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Stop(2, "git %s failed: %s" % (args[0], e))
-    if r.returncode not in ok:
-        raise Stop(2, "git %s exited %d: %s" % (" ".join(args[:2]), r.returncode, r.stderr.strip()[-300:]))
-    return r.returncode, r.stdout.strip()
 
 
 def upstream():
@@ -84,7 +72,7 @@ def tick(specs, feature, n, remote, merge):
         path.write_text("\n".join(rows), encoding="utf-8")
         try:
             git("commit", "--only", str(path), "-m", "docs(specs): tick %s task %d" % (feature, n))
-        except Stop:
+        except Fail:
             path.write_text(text, encoding="utf-8")  # a failed commit must not leave the tree dirty for the rerun
             raise
     # No timeout: the user's pre-push hook may run the full gates here (SPECTER_SKIP_GATES=1 skips them, so no --no-verify).
@@ -105,13 +93,6 @@ def shot_files(shots):
     if bad:
         raise Stop(2, "not a regular file (symlinks leak their target): " + ", ".join(bad))
     return found
-
-
-def pr_info(repo, pr):
-    """(body, head ref, head sha, head repo full name or None for a deleted fork) of the PR."""
-    _, out = provenance.run(["gh", "api", "repos/%s/pulls/%d" % (repo, pr)])
-    v = json.loads(out)
-    return v.get("body") or "", v["head"]["ref"], v["head"]["sha"], (v["head"].get("repo") or {}).get("full_name")
 
 
 def evidence(pr, files, remote, full):
@@ -160,15 +141,16 @@ def add_links(body, links):
 
 def handover(a):
     feature, _, n = a.task.rpartition("/")
-    if not feature or not n.isdigit() or a.pr <= 0 or not provenance.REPO.fullmatch(a.repo):
+    if not feature or not n.isdigit() or a.pr <= 0 or not REPO.fullmatch(a.repo):
         raise Stop(2, "--task wants FEATURE/N, --pr a positive number, --repo OWNER/NAME")
     if git("status", "--porcelain")[1]:
         raise Stop(2, "the work tree is not clean; commit or stash first (a handover is a commit)")
     files = shot_files(a.shots)  # every argument is judged before anything is written
     remote, merge = upstream()
     try:
-        _, ref, _, full = pr_info(a.repo, a.pr)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+        f = pr_facts(a.repo, a.pr)
+        ref, full = f["ref"], f["repo"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Fail) as e:
         raise Stop(2, "reading the PR failed: %s" % e)
     mine = remote_repo(remote)
     if not full or not mine or mine.lower() != full.lower():
@@ -178,11 +160,11 @@ def handover(a):
     tick(a.specs, feature, int(n), remote, merge)
     links = evidence(a.pr, files, remote, full)
     try:
-        body = pr_info(a.repo, a.pr)[0]
+        body = pr_facts(a.repo, a.pr)["body"]
         new = add_links(body, links)
         if new is not None:
             body = pr_body.write(a.repo, a.pr, new)  # the stored body is judged below, not the one sent
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail, pr_body.Unverified) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Fail, pr_body.Unverified) as e:
         raise Stop(2, "reading or writing the PR body failed: %s" % e)
     hy = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve().parent / "hygiene.py"), "--specs", a.specs],
                         capture_output=True, text=True)
@@ -194,8 +176,8 @@ def handover(a):
     head = git("rev-parse", "HEAD")[1]
     for tries in (2, 1, 0):  # a gh reply right after the push can still show the old head
         try:
-            sha = pr_info(a.repo, a.pr)[2]
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+            sha = pr_facts(a.repo, a.pr)["sha"]
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, Fail) as e:
             raise Stop(2, "reading the PR failed: %s" % e)
         if sha == head or not tries:
             break
@@ -218,6 +200,9 @@ def main(argv=None):
     except Stop as e:
         print(e.msg, file=sys.stderr if e.rc == 2 else sys.stdout)
         return e.rc
+    except Fail as e:  # a git failure: exit 2
+        print(e, file=sys.stderr)
+        return 2
     return 0
 
 

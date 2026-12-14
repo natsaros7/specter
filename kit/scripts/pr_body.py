@@ -55,14 +55,13 @@ Exit 0 clean, 1 a finding, 2 bad input or a gh failure.
 import argparse
 import json
 import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
-import provenance  # noqa: E402
+from _lib import REPO, Fail, pr_facts, run  # noqa: E402
 import ready  # noqa: E402
 import tiers  # noqa: E402
 
@@ -359,15 +358,9 @@ class Unverified(Exception):
 
 def write(repo, pr, body):
     """PATCH the body over REST (JSON on stdin: no argv size limit); the body GitHub stored."""
+    r = run(["gh", "api", "-X", "PATCH", "repos/%s/pulls/%d" % (repo, pr), "--input", "-"], stdin=json.dumps({"body": body}))[1]
     try:
-        r = subprocess.run(["gh", "api", "-X", "PATCH", "repos/%s/pulls/%d" % (repo, pr), "--input", "-"],
-                           input=json.dumps({"body": body}), capture_output=True, text=True, timeout=120)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise provenance.Fail("gh failed: %s" % e)
-    if r.returncode:
-        raise provenance.Fail("gh api -X PATCH exited %d: %s" % (r.returncode, r.stderr.strip()[-300:]))
-    try:
-        return json.loads(r.stdout)["body"]
+        return json.loads(r)["body"]
     except (ValueError, KeyError, TypeError) as e:
         raise Unverified("written, reply unreadable (%s)" % e)
 
@@ -385,7 +378,7 @@ def fill(a):
     except Unverified as e:
         print("pr_body: fill: %s; read the PR before a refill" % e, file=sys.stderr)
         return 2
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Fail) as e:
         print("pr_body: fill failed: %s" % e, file=sys.stderr)
         return 2
     if stored != new:
@@ -396,14 +389,11 @@ def fill(a):
 
 
 def read(a):
-    """(body, head or None) from --pr, FILE or stdin; ValueError, OSError or provenance.Fail on bad input."""
+    """(body, head or None) from --pr, FILE or stdin; ValueError, OSError or Fail on bad input."""
     if a.pr is None:
         return (sys.stdin.buffer.read() if a.file in (None, "-") else Path(a.file).read_bytes()).decode("utf-8"), None
-    _, out = provenance.run(["gh", "api", "repos/%s/pulls/%d" % (a.repo, a.pr)])
-    v = json.loads(out)
-    if not isinstance(v.get("body") or "", str) or not re.fullmatch(r"[0-9a-f]{40}", str(v["head"]["sha"])):
-        raise ValueError("unexpected gh output: no body or head sha")
-    return v["body"] or "", v["head"]["sha"]
+    f = pr_facts(a.repo, a.pr)
+    return f["body"], f["sha"]
 
 
 def main(argv=None):
@@ -423,14 +413,14 @@ def main(argv=None):
         sys.stdout.write(skeleton())
         return 0
     if a.cmd == "fill":
-        if a.pr <= 0 or not provenance.REPO.fullmatch(a.repo):
+        if a.pr <= 0 or not REPO.fullmatch(a.repo):
             f.error("--pr wants a positive number, --repo OWNER/NAME")
         return fill(a)
-    if a.pr is not None and (a.file or a.pr <= 0 or not provenance.REPO.fullmatch(a.repo or "")) or a.pr is None and a.repo:
+    if a.pr is not None and (a.file or a.pr <= 0 or not REPO.fullmatch(a.repo or "")) or a.pr is None and a.repo:
         c.error("give FILE, -, or --pr N (positive) with --repo OWNER/NAME")
     try:
         body, head = read(a)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError, provenance.Fail) as e:  # UnicodeDecodeError is a ValueError
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Fail) as e:  # UnicodeDecodeError is a ValueError
         print("pr_body: cannot read the body: %s" % e, file=sys.stderr)
         return 2
     found = check(body, head)

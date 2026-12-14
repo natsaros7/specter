@@ -120,6 +120,9 @@ def fake_gh(reply, rc=0, patch="echo"):
     d.mkdir(exist_ok=True)
     (d / "gh").write_text(FAKE_GH % sys.executable)
     (d / "gh").chmod(0o755)
+    if isinstance(reply, dict) and isinstance(reply.get("head"), dict):  # the strict PR read (_lib.pr_facts) wants a whole PR
+        whole = {"state": "open", "merged": False, "draft": False, "base": {"ref": "main"}}
+        reply = dict(whole, **dict(reply, head=dict({"ref": "t", "repo": None}, **reply["head"])))
     (Path(TMP.name) / "reply.json").write_text(json.dumps(reply))
     log = Path(TMP.name) / "gh.log"
     log.write_text("")
