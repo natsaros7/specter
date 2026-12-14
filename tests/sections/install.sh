@@ -52,7 +52,8 @@ out=$(cd "$P" && python3 .specs/kit/scripts/spec_sync_check.py 2>&1) && rc=0 || 
 [ "$rc" = 1 ] && echo "$out" | grep -q "spec-sync BLOCK" && ! echo "$out" | grep -q Traceback || fail "3: a non-UTF-8 name in block mode (rc=$rc): $out"
 mv "$P/.specs/spec-kit.json.bak" "$P/.specs/spec-kit.json"
 out=$(cd "$P" && git -c user.name=t -c user.email=t@t commit -m "latin-1 name" 2>&1) && rc=0 || rc=$?
-[ "$rc" = 0 ] && echo "$out" | grep -q "spec-sync WARN" && ! echo "$out" | grep -q Traceback || fail "3: a non-UTF-8 name in warn mode must warn and commit (rc=$rc): $out"
+[ "$rc" = 0 ] && echo "$out" | grep -q "spec-sync WARN" && ! echo "$out" | grep -q Traceback ||
+  fail "3: a non-UTF-8 name in warn mode must warn and commit (rc=$rc): $out"
 gitq -C "$P" commit -qam "restore warn mode" || true
 
 fi; if sect 4 "lint in a fresh install: setup-incomplete warning, exit 0"; then
