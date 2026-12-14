@@ -156,6 +156,38 @@ class RowsTest(Case):
                   actor("mallory", event="unlabeled", label=resume.ESCALATED)]}
         self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events=ev)["row"], "8a")
 
+    DEL = actor("alice", event="head_ref_deleted")
+
+    def test_should_halt_when_the_bot_deleted_the_branch_after_a_maintainer_closed_the_pr(self):  # row 8a, o17 e-bot-deleted
+        for deleter in (actor(BOT + "[bot]", "Bot", event="head_ref_deleted"), actor(BOT, "Bot", event="head_ref_deleted")):
+            self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events={7: [actor("alice"), deleter]})["row"], "8a")
+
+    def test_should_halt_when_nobody_is_recorded_deleting_the_branch(self):  # row 8a, o17 e-no-delete-event
+        self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events={7: [actor("alice")]})["row"], "8a")
+
+    def test_should_halt_when_the_escalation_label_was_never_cleared(self):  # row 8a, o17 e-labelled-never-cleared
+        ev = {7: [actor("alice", event="labeled", label=resume.ESCALATED), actor("alice"), self.DEL]}
+        self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events=ev)["row"], "8a")
+
+    def test_should_reset_when_a_maintainer_cleared_the_label_closed_the_pr_and_deleted_the_branch(self):  # row 8, o17 e-label-cleared-by-maintainer
+        ev = {7: [actor("alice", event="labeled", label=resume.ESCALATED), actor("alice", event="unlabeled", label=resume.ESCALATED),
+                  actor("alice"), self.DEL]}
+        self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events=ev)["row"], 8)
+
+    def test_should_follow_the_newest_event_when_a_pr_was_closed_twice(self):  # resume.latest, o33d
+        ok = {7: [actor("mallory", at="2026-01-03T00:00:00Z"), actor("alice", at="2026-01-04T00:00:00Z"), self.DEL]}
+        bad = {7: [actor("alice", at="2026-01-03T00:00:00Z"), actor("mallory", at="2026-01-04T00:00:00Z"), self.DEL]}
+        self.assertEqual((self.decide(prs=[pr(state="CLOSED")], events=ok)["row"], self.decide(prs=[pr(state="CLOSED")], events=bad)["row"]), (8, "8a"))
+
+    def test_should_hold_for_a_human_when_a_closed_pr_still_carries_the_escalated_label(self):  # row 2, o17 h-pr
+        d = self.decide(prs=[pr(state="CLOSED", labels=ESC)])
+        self.assertEqual((d["row"], d["kind"]), (2, "decision"))
+
+    def test_should_halt_with_the_safety_net_when_a_run_pushed_nothing_yet_opened_a_pr(self):  # row last, o17 i-interrupted-after-pr-opened
+        self.journal(("task_start", {}), ("pr_opened", {}))
+        d = self.decide()
+        self.assertEqual((d["row"], d["kind"]), ("last", "unexpected"))
+
     def test_should_halt_unexpected_when_an_open_pr_has_no_journal_here(self):  # row 5
         self.assertEqual(self.decide(prs=[pr()], sha=HEAD)["row"], 5)
 
@@ -261,6 +293,9 @@ class UnmergedTest(Case):
     def test_should_count_the_tick_when_a_merged_pr_exists_or_no_pr_does(self):
         self.assertEqual(resume.unmerged(self.prs([{"state": "OPEN", "number": 12}, {"state": "MERGED", "number": 11}]), "f", 2, self.TASKS), [])
         self.assertEqual(resume.unmerged(self.prs([]), "f", 2, self.TASKS), [])
+
+    def test_should_name_the_open_pr_when_a_closed_mirror_pr_sits_beside_it(self):  # guard resume.py:212, o17 j "CLOSED OPEN"
+        self.assertEqual(resume.unmerged(self.prs([{"state": "CLOSED", "number": 11}, {"state": "OPEN", "number": 12}]), "f", 2, self.TASKS), [(1, 12)])
 
     def test_should_count_the_tick_when_the_only_pr_was_closed_unmerged(self):  # #407: a ported mirror PR
         self.assertEqual(resume.unmerged(self.prs([{"state": "CLOSED", "number": 12}]), "f", 2, self.TASKS), [])
