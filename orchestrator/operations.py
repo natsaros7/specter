@@ -142,6 +142,7 @@ class Operations:
         n = issue["number"]
         text = f"{issue.get('title') or ''}\n{issue.get('body') or ''}"
         paths, ticked = set(paths_named(text)), backticked(text)  # a backticked name with no `/` or extension counts only when guarded
+        paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths)}  # `route.py` beside `x/route.py` names it
         if not paths | ticked:
             return False
         try:
