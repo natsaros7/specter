@@ -30,39 +30,18 @@ this clone does not have.
 """
 import argparse
 import json
-import re
-import subprocess
 import sys
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gates  # noqa: E402
+from _lib import REPO, Fail, git, run  # noqa: E402
 import ready  # noqa: E402
 import tiers  # noqa: E402
 
 # shortcut: the SHAs are self-reported in the PR body. Slice 2 takes the reviewed SHA from a GitHub review's commit_id
 # posted by the approver identity, and the gate SHA from a commit status the scripted line (Gates & tools) posts on the head.
-REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
-
-
-class Fail(Exception):
-    pass
-
-
-def run(cmd, ok=(0,)):
-    """(returncode, stdout) of cmd; Fail on a return code outside ok."""
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail("%s failed: %s" % (cmd[0], e))
-    if r.returncode not in ok:
-        raise Fail("%s exited %d: %s" % (" ".join(cmd[:3]), r.returncode, r.stderr.strip()[-300:]))
-    return r.returncode, r.stdout.strip()
-
-
-def git(*args, ok=(0,)):
-    return run(["git", *args], ok)
 
 
 def commit(rev, what, fetch="pull/<PR>/head"):

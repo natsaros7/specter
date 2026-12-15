@@ -34,8 +34,9 @@ follow `next-task.md`. Each rule exists because skipping it cost a session; see 
    with `git cherry-pick <sha>`, and check its exit code. A conflict is resolved by hand, not skipped. Nobody
    cherry-picks onto the integration branch (`<prefix>/<story>/integration`) itself: the batch reaches it as one task PR,
    merged at the bar by the merge bar, `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>` from a clone
-   of the base (the repo must allow merge commits), or by the Maintainer. Exit 3 means merged: never retry it, clear what
-   it printed, and run `merge_bar.py --audit --repo <owner/name>` to 0 before the next merge. Without a board, add
+   of the base (the repo must allow merge commits), or by the Maintainer. Exit 3 means merged with this landing's leftovers: never
+   retry it, clear what it printed, and run `merge_bar.py --audit --repo <owner/name>` before the next merge;
+   `audit (not this landing)` lines go to their owner and do not stop the line. Without a board, add
    `--skip-track` to both; with a board config elsewhere, `--config <file>`.
 2. After each landing, count the task lines in `tasks.md`: a conflict can drop one.
 3. Run the project's Gates (in a container where scanners slow the host) once on the batch tip, the PR head the bar

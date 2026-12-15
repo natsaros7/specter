@@ -169,6 +169,16 @@ grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-pu
 gitq -C "$D" init; gitq -C "$D" add -A; gitq -C "$D" commit -m base; sed -i.bak 's/x > 3/x >= 4/' "$D/lib.py"
 ( gd --list --base main; [ "$rc" = 0 ] && [ "$out" = "lib.py:9" ] || fail "34d: --list wants the one changed guard (rc=$rc): $out"
   gd --base main; [ "$rc" = 0 ] && saw "CASE=b: bites" && ! saw "CASE=a" || fail "34d: the default runs changed guards only (rc=$rc): $out" ) || r=1
+# REQ-V255-01: the changed guards are the same under any diff.mnemonicPrefix / diff.noprefix and for a non-ASCII or spaced name
+( Q="$TMP/gnames"; mkdir -p "$Q/.specs"; printf '{"guards": {"CASE": "true"}}\n' > "$Q/.specs/spec-kit.json"
+  for n in "café.py" "sp ace.py"; do printf 'if x:  # guard: CASE=a\n    pass\n' > "$Q/$n"; done
+  gitq -C "$Q" init; gitq -C "$Q" add -A; gitq -C "$Q" commit -m base
+  for n in "café.py" "sp ace.py"; do printf 'if y:  # guard: CASE=a\n    pass\n' > "$Q/$n"; done; gitq -C "$Q" commit -am change
+  for cfg in diff.mnemonicPrefix diff.noprefix; do
+    git -C "$Q" config "$cfg" true; out=$(cd "$Q" && python3 "$KIT/kit/scripts/guards.py" --specs "$Q/.specs" --list --base HEAD~1 2>&1) && rc=0 || rc=$?
+    [ "$rc" = 0 ] && saw "café.py:1" && saw "sp ace.py:1" || fail "34d: $cfg: --list names both changed guards (rc=$rc): $out"
+    git -C "$Q" config --unset "$cfg"
+  done ) || r=1
 [ "$r" = 0 ] || fail "34d: see the FAIL lines above"
 fi; if sect 34e "gates.sh: a gate that leaves no result is red, never green (parallel lane killed, mktemp fails)"; then
 X="$TMP/g34e"; mkdir -p "$X/tests" "$X/bin"; sed "s|^gate G3 .*|gate G3 'kill -9 \$PPID'|" "$KIT/tests/gates.sh" > "$X/tests/gates.sh"
@@ -201,6 +211,35 @@ tbl 'echo two' 'exit 4'; pg
 printf '{"gates_parallel": "G3"}\n' > "$PK"; pg; [ "$rc" = 2 ] || fail "34f: a non-list gates_parallel wants exit 2 (rc=$rc): $out"
 rm "$PK"; tbl 'echo two' 'echo three'; pg
 [ "$rc" = 1 ] || fail "34f: without gates_parallel the lanes run in order, so the handshake times out (rc=$rc): $out"
-fi; if sect 35 "seeded property tests (tests/prop.py; PROP_SEED=<seed> replays a red run)"; then
-python3 "$KIT/tests/prop.py" || fail "35: a property failed, replay with the PROP_SEED it printed"
+fi; if sect 34g "gates.sh: BASE_VERSION from the merge base (#491), PROP_SEED from the tree; pre-push skips a tree already gated"; then
+X="$TMP/g34g"; mkdir -p "$X/tests" "$X/.githooks" "$X/.specs/steering"
+cp "$KIT/.githooks/pre-push" "$X/.githooks/"; printf '## Gates\n' > "$X/.specs/steering/spec-rules.md"
+printf '#!/bin/sh\necho RAN\n' > "$X/ran.sh"
+sed "s|^gate G4 .*|gate G4 'echo BASE=\$BASE_VERSION V=\$(cat VERSION) SEED=\$PROP_SEED'|" "$KIT/tests/gates.sh" > "$X/tests/gates.sh"
+grep -q 'BASE=' "$X/tests/gates.sh" || fail "34g: the stub did not replace the G4 row"
+gitq -C "$X" init -b main; echo 0.1.0 > "$X/VERSION"; gitq -C "$X" add -A; gitq -C "$X" commit -m one
+gitq -C "$X" checkout -qb topic; gitq -C "$X" checkout -q main; echo 0.2.0 > "$X/VERSION"; gitq -C "$X" commit -am release
+gitq -C "$X" update-ref refs/remotes/origin/main HEAD; gitq -C "$X" checkout -q topic
+g4() { out=$(cd "$X" && env -u BASE_VERSION -u PROP_SEED "$@" sh tests/gates.sh --only G4 2>&1) && rc=0 || rc=$?; }
+g4; [ "$rc" = 0 ] && echo "$out" | grep -q "BASE=0.1.0 V=0.1.0" || fail "34g: BASE_VERSION is the merge base's VERSION, not origin/main's (rc=$rc): $out"
+echo 0.3.0 > "$X/VERSION"; gitq -C "$X" commit -am bump
+g4; echo "$out" | grep -q "BASE=0.1.0 V=0.3.0" || fail "34g: a branch that bumps VERSION still differs from its base (rc=$rc): $out"
+seed=$(g4; echo "$out" | sed -n 's/.*SEED=//p'); [ -n "$seed" ] || fail "34g: PROP_SEED must be set from the tree: $out"
+[ "$seed" = "$(printf %d "0x$(git -C "$X" rev-parse 'HEAD^{tree}' | cut -c1-8)")" ] || fail "34g: PROP_SEED is the first 8 hex of the tree as a decimal: $seed"
+gitq -C "$X" commit --amend -m same-tree-new-sha; seed2=$(g4; echo "$out" | sed -n 's/.*SEED=//p')
+[ "$seed2" = "$seed" ] || fail "34g: two commits of one tree get one PROP_SEED"
+g4 env PROP_SEED=5; echo "$out" | grep -q "SEED=5" || fail "34g: a set PROP_SEED is kept: $out"
+grep -q '^unset .*PROP_SEED' "$KIT/.githooks/pre-push" || fail "34g: pre-push must unset an inherited PROP_SEED"
+# the hook: a marker naming this tree, the table and an ancestor skips the gates; anything else runs them (the stub prints RAN)
+cp "$X/ran.sh" "$X/tests/gates.sh"; gitq -C "$X" add -A; gitq -C "$X" commit -m stub; G="$X/.git/specter/green"; mkdir -p "$G"
+hk() { p=$(git -C "$X" rev-parse HEAD); w="refs/heads/topic $p refs/heads/topic 0"
+  out=$(cd "$X" && echo "$w" | env -u SPECTER_SKIP_GATES sh .githooks/pre-push 2>&1) && rc=0 || rc=$?; }
+tr_=$(git -C "$X" rev-parse 'HEAD^{tree}'); bl=$(git -C "$X" rev-parse HEAD:.specs/steering/spec-rules.md); me=$(git -C "$X" rev-parse HEAD)
+hk; echo "$out" | grep -q RAN || fail "34g: no marker, so the gates run: $out"
+touch "$G/$tr_-$me-$bl"; hk; [ "$rc" = 0 ] && ! echo "$out" | grep -q RAN || fail "34g: a matching marker skips the gates (rc=$rc): $out"
+rm "$G"/*; touch "$G/$tr_-$me-0000000000000000000000000000000000000000"; hk; echo "$out" | grep -q RAN || fail "34g: another table blob runs the gates: $out"
+rm "$G"/*; touch "$G/0000000000000000000000000000000000000000-$me-$bl"; hk; echo "$out" | grep -q RAN || fail "34g: another tree runs the gates: $out"
+rm "$G"/*; touch "$G/$tr_-HEAD-$bl"; hk; echo "$out" | grep -q RAN || fail "34g: a base half that is not hex runs the gates: $out"
+gitq -C "$X" checkout -q --detach "$(git -C "$X" rev-parse main)"; off=$(git -C "$X" rev-parse HEAD); gitq -C "$X" checkout -q topic
+rm "$G"/*; touch "$G/$tr_-$off-$bl"; hk; echo "$out" | grep -q RAN || fail "34g: a base that is not an ancestor runs the gates: $out"
 fi

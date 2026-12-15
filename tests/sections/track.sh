@@ -1,62 +1,12 @@
 # track.py and provenance.py
 if sect 32 "track.py: status label and board column in one call, audit, fake gh"; then
-TK="$KIT/kit/scripts/track.py"; G="$TMP/fakegh"; mkdir -p "$G/bin" "$G/d"
-cat > "$G/bin/gh" <<'SH'
-#!/bin/sh
-# Fake gh: logs each call's argv on one line in $GH_LOG, answers reads from canned JSON in $GH_DIR; writes print nothing.
-printf '%s\n' "$*" >> "$GH_LOG"
-case "$1 $2" in
-  "pr view") cat "$GH_DIR/pr-$3.json";;
-  "issue view") cat "$GH_DIR/issue-$3.json";;
-  "issue list") cat "$GH_DIR/issues.json";;
-  "label list") cat "$GH_DIR/labels.json";;
-  "project field-list") cat "$GH_DIR/fields.json";;
-  "project view") echo '{"id":"PVT_p","number":6}';;
-  "project item-list") cat "$GH_DIR/items.json";;
-  "project item-add") echo '{"id":"PVTI_new"}';;
-  "issue edit") echo "https://github.com/o/r/issues/$3";;  # the real gh prints the URL, not JSON
-  "project item-edit") ;;
-  *) echo "fake gh: unexpected call: $*" >&2; exit 1;;
-esac
-SH
-chmod +x "$G/bin/gh"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
-python3 - "$G/d" <<'PY'
-import json, sys
-d = sys.argv[1]
-u = lambda n, r="o/r": "https://github.com/%s/issues/%d" % (r, n)
-w = lambda name, v: open("%s/%s" % (d, name), "w").write(json.dumps(v))
-lab = lambda *n: [{"name": x} for x in n]
-opts = {"Backlog": "o_back", "In progress": "o_prog", "In review": "o_rev", "Waiting on Nikos": "o_wait", "Blocked": "o_block", "Done": "o_done"}
-w("fields.json", {"fields": [{"id": "F_t", "name": "Title", "type": "ProjectV2Field"}, {"id": "F_s", "name": "Status",
-  "type": "ProjectV2SingleSelectField", "options": [{"id": i, "name": n} for n, i in opts.items()]}]})
-# 1 agrees; 2 column In progress, no label; 3 off the board; 4 closed, not Done; 5 Blocked by a closed issue; 6 closed, Done;
-# 7 blocked by an open and a closed one (named in a comment); 8 a project's own status label beside ours; 9 natively blocked
-# by closed #6 while its text names open #1; 10 text only: another repo's #1, "not blocked by #1", unknown #99999;
-# 11 natively blocked by open #1 while its text names closed #6; 12 closed, Done, still labelled
-issues = [(1, "OPEN", lab("status: in progress", "bug"), "In progress"), (2, "OPEN", [], "In progress"), (3, "OPEN", [], None),
-          (4, "CLOSED", [], "In review"), (5, "OPEN", lab("status: blocked"), "Blocked"), (6, "CLOSED", [], "Done"),
-          (7, "OPEN", lab("status: blocked"), "Blocked"), (8, "OPEN", lab("status: needs triage", "status: in review"), "In review"),
-          (9, "OPEN", lab("status: blocked"), "Blocked"), (10, "OPEN", lab("status: blocked"), "Blocked"),
-          (11, "OPEN", lab("status: blocked"), "Blocked"), (12, "CLOSED", lab("status: in review"), "Done")]
-w("issues.json", [{"number": n, "state": s, "labels": l, "url": u(n)} for n, s, l, _ in issues])
-body = {5: "Blocked by #6.", 9: "Blocked by #1.", 10: "Blocked by other/repo#1.\nNot blocked by #1 any more.\nblocked by #99999", 11: "Blocked by #6."}
-native = {9: [(6, "CLOSED")], 11: [(1, "OPEN")]}
-for n, s, l, _ in issues:
-    nodes = [{"number": b, "state": bs, "url": u(b)} for b, bs in native.get(n, [])]
-    w("issue-%d.json" % n, {"number": n, "state": s, "labels": l, "url": u(n), "body": body.get(n, "Waits."),
-                            "comments": [{"body": "Blocked by #1 and #6"}] if n == 7 else [],
-                            "blockedBy": {"nodes": nodes, "totalCount": len(nodes)}})
-w("labels.json", lab("bug", "status: in progress", "status: in review", "status: waiting on maintainer", "status: blocked"))
-items = [{"id": "PVTI_%d" % n, "status": c, "content": {"number": n, "type": "Issue", "url": u(n)}} for n, _, _, c in issues if c]
-items.append({"id": "PVTI_x", "status": "In progress", "content": {"number": 3, "type": "Issue", "url": u(3, "o/other")}})
-w("items.json", {"items": items, "totalCount": len(items)})
-PY
 python3 "$KIT/tests/track_test.py" || fail "32: a track.py case failed (FAIL lines above)"
-PATH=$_p; unset GH_DIR GH_LOG
 fi; if sect 32a "shots.py: a page showing a local path writes no PNG (tests/shots_privacy_test.py, no browser)"; then
 python3 "$KIT/tests/shots_privacy_test.py" || fail "32a: a shots.py local-path guard case failed (FAIL lines above)"
 fi; if sect 33 "provenance.py: the PR body's Gates and Review blocks agree with git at the head, or only clean merges of the base follow (fake gh)"; then
-PV="$KIT/kit/scripts/provenance.py"; S="$TMP/prov"; _p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
+PV="$KIT/kit/scripts/provenance.py"; S="$TMP/prov"; G="$TMP/fakegh"; mkdir -p "$G/bin" "$G/d"
+printf '#!/bin/sh\n# Fake gh: provenance.py reads only `pr view`, from canned JSON\ncat "$GH_DIR/pr-$3.json"\n' > "$G/bin/gh"; chmod +x "$G/bin/gh"
+_p=$PATH; export PATH="$G/bin:$PATH" GH_DIR="$G/d" GH_LOG="$G/log"
 sha() { git -C "$S" rev-parse HEAD; }
 gitq init -q "$S"; mkdir -p "$S/.specs/steering"; echo a > "$S/a.txt"; echo m > "$S/m.txt"
 printf '| # | Gate | Command |\n|---|---|---|\n| G1 | Lint | `true` |\n| G2 | Test | `true` |\n' > "$S/.specs/steering/spec-rules.md"
@@ -139,6 +89,7 @@ PATH=$_p; unset GH_DIR GH_LOG
 
 fi; if sect 33b "pr_body.py: the PR-body check, filler and merge bar (tests/merge_bar_test.py, one line per case)"; then
 python3 "$KIT/tests/merge_bar_test.py" || fail "33b: a merge bar case failed (FAIL lines above)"
+python3 "$KIT/tests/lib_test.py" || fail "33b: a _lib case failed (FAIL lines above)"
 fi; if sect 33c "handover.py: tick, evidence links, hygiene and the body check (tests/handover_test.py, one line per case)"; then
 python3 "$KIT/tests/handover_test.py" || fail "33c: a handover case failed (FAIL lines above)"
 fi

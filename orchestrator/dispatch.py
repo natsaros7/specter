@@ -12,11 +12,11 @@ from pathlib import Path
 from halt import Halt
 from platform_gh import Stop
 from route import SEATS
-from specter_run import run_role, stop_requested, task_items, touches
+from core import run_role, stop_requested, task_items, touches
 from stream import read_stdout
 from workspace import read_report, report_from_result, tail_text
 
-# shortcut: tier from the claude-<family> id (specter_run.MODEL, kit/docs/model-routing.md); add
+# shortcut: tier from the claude-<family> id (core.MODEL, kit/docs/model-routing.md); add
 # runners.<role>.tier when MODEL admits non-Claude runners
 FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}
 TIER_RANK = {"light": 0, "standard": 1, "deep": 2}

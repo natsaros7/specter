@@ -5,7 +5,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
-from specter_run import ALIASES
+from core import ALIASES
 from stream import USAGE, num
 
 END = ("pushed", "escalated", "stopped")

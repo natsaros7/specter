@@ -71,6 +71,37 @@ python3 "$F/seed.py" journal 20260101T000000-3 '[{"event":"task_start","feature"
 keepj=1; org32 "$S/t" "$PT"; keepj=
 [ "$rc" = 1 ] && [ "$kids" = 0 ] && body32 organize 100 | grep -q 'over budget: 15.00 of 15 USD' && body32 organize 100 | grep -q -- '^- rung: board' \
   || fail "o32g: a spent budget wanted a hold at board and no child (rc=$rc kids=$kids): $out $(body32 organize 100)"
+# j: [REQ-V255-12] a spec that fails spec_lint at the tip the child runs at: the child exits 2 naming the failed precondition, and
+#    the story is held at board with that line
+fx32 "$S/j" '- [ ] 1 do it — [REQ-F-99]\n'; clean32 "$RMT"; org32 "$S/j" "$PLAT"
+[ "$rc" = 1 ] && [ "$kids" = 1 ] && body32 organize 100 | grep -q 'task 1 exited 2: task: preconditions failed: spec_lint exit 1: ' \
+  && body32 organize 100 | grep -q -- '^- rung: board' \
+  || fail "o32j: a spec_lint failure wanted a hold at board naming it (rc=$rc): $out $(body32 organize 100)"
+# k: [REQ-V255-09] another run holds the sandbox lock: held at operations, no child, the sandbox not moved; a live organizer of the
+#    sandbox (its organize lock) makes a second one exit 2 with nothing written
+hold32() { python3 - "$O" "$1" "$S/t" "$S/k.m" <<'PY' &
+import os, sys, time
+sys.path.insert(0, sys.argv[1])
+from pathlib import Path
+from workspace import lock, repo_key
+fd, why = lock(f"{sys.argv[2]}-{repo_key(Path(sys.argv[3]))}", "x")
+assert fd is not None, why
+open(sys.argv[4] + ".started", "w").close()
+for _ in range(600):
+    if os.path.exists(sys.argv[4] + ".go"):
+        break
+    time.sleep(0.1)
+PY
+  kp=$!; i=0; while [ ! -e "$S/k.m.started" ] && [ "$i" -lt 300 ]; do sleep 0.1; i=$((i + 1)); done; [ -e "$S/k.m.started" ] || fail "o32k: no lock holder"; }
+free32() { touch "$S/k.m.go"; wait "$kp" || true; rm -f "$S/k.m.started" "$S/k.m.go"; }
+clean32 "$RT"; at=$(git -C "$S/t" rev-parse HEAD); hold32 sandbox; org32 "$S/t" "$PT"; free32
+[ "$rc" = 1 ] && [ "$kids" = 0 ] && body32 organize 100 | grep -q "another run holds the sandbox .*/o32/t (" \
+  && body32 organize 100 | grep -q -- '^- rung: operations manager' && [ "$(git -C "$S/t" rev-parse HEAD)" = "$at" ] \
+  || fail "o32k: a held sandbox lock wanted a hold at operations, no child (rc=$rc kids=$kids): $out $(body32 organize 100)"
+clean32 "$RT"; hold32 organize; org32 "$S/t" "$PT"; free32
+[ "$rc" = 2 ] && [ "$kids" = 0 ] && printf '%s\n' "$err" | grep -q "^organize: another run holds the organizer of .*/o32/t (" \
+  && ! grep -qE -- '^--- (api -X (POST|PATCH)|issue (create|edit)|pr create)' "$GL" \
+  || fail "o32k: a held organize lock wanted exit 2 and no write (rc=$rc): $err"
 # h: the loop's exits, children stubbed: a released halt reruns once and its second halt is held; exit 2 holds the story at board
 # with the child's last stderr line; exit 3 stops; a STOP between children stops before the next
 python3 - "$O" <<'PY' || fail "o32h: the loop's exit codes (above)"
@@ -209,6 +240,7 @@ clean33() { for f in prs issues comments events labels; do rm -f "$HOME/gh.$f"; 
 held33() { sd33 pr '{"headRefName":"orch/f/task-1","headRefOid":"x","isDraft":true,"labels":[{"name":"specter:escalated"}],"title":"do it"}'; }
 # integ33 [tick]: orch/f/integration one commit ahead of main, adding a shortcut: line (and ticking task 1 with "tick")
 integ33() { git -C "$S/t" checkout -q --detach "$M33"; printf '# shortcut: one story only, upgrade at two\n' > "$S/t/scripts/limit.sh"
+  printf 'greeting=Gr\374\337e\n' > "$S/t/messages_de.properties"; printf '# shortcut: one name, upgrade at two\n' > "$S/t/scripts/café.txt"
   [ -z "${1:-}" ] || python3 -c 'import sys; p=sys.argv[1]; s=open(p).read(); open(p,"w").write(s.replace("- [ ] 1 ","- [x] 1 "))' \
     "$S/t/.specs/features/f/tasks.md"
   git -C "$S/t" add -A; git -C "$S/t" -c user.name=t -c user.email=t@t commit -qm "task 1"; git -C "$S/t" push -qf "$RT" HEAD:refs/heads/orch/f/integration
@@ -254,6 +286,8 @@ org33; b=$(body33); r=$(com33 organize 100-retro)
   && has33 "$b" '- shortcut: one story only, upgrade at two (scripts/limit.sh)' && printf '%s\n' "$b" | grep -q '^- cost: 3.00 USD' \
   && has33 "$b" '<!-- specter:story-filled -->' && has33 "$b" '<!-- pr_body:fill -->' && has33 "$b" '<!-- specter:bot obj=story-pr key=f issue=100 -->' \
   || fail "o33c: the finished story wanted its PR opened and filled (rc=$rc creates=$creates edits=$edits): $out / $b"
+has33 "$b" '- shortcut: one name, upgrade at two (scripts/café.txt)' && ! grep -q Traceback "$S/err" \
+  || fail "o33c: the Latin-1 file and the non-ASCII name wanted no traceback and the shortcut line: $(cat "$S/err") / $b"
 has33 "$r" '| 1 | 1 | 1 | 1 | 2.50 | operations manager: 1 | 1 |' && printf '%s\n' "$r" | grep -q '^- total cost: 3.00 USD' \
   && printf '%s\n' "$r" | grep -q '^- maintainer touches: 1 ' && printf '%s\n' "$r" | grep -q '^- lead time, pick to story PR: ' \
   || fail "o33c: the retro input wanted the task row and the totals: $r"

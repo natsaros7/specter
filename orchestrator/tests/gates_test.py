@@ -1,0 +1,135 @@
+"""ratchet.check (the spec-kit.json trust check, o20) and gatebox.refusal (the Gates rows a runtime may run, o7). Pure: no task run.
+Run: python3 gates_test.py"""
+import sys
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import gatebox  # noqa: E402
+import ratchet  # noqa: E402
+
+# the base of the shell cases: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) pinned and in long_lines,
+# mid.py exists unpinned
+BASE = ('{"guards": {"A": "b"}, "hygiene": {"budgets": {"p*.sh": 300, "*.sh": 400}, "pins": {"old.py": 500, "p.sh": 500}, '
+        '"long_lines": {"old.py": 3, "p.sh": 2}, "functions": ["m.f", "m.g"]}}')
+FILES = {".specs/spec-kit.json", "old.py", "mid.py", "AGENTS.md", "p.sh"}
+OK = "ok"
+# name: (replacements of the base text, files added, files removed, verdict: OK or the start of the reason)
+CASES = {
+    "lowered": ([('"old.py": 500', '"old.py": 450')], [], [], OK),
+    "newfile": ([('"old.py": 500', '"old.py": 500, "new.py": 5')], ["new.py"], [], OK),
+    "raised": ([('"old.py": 500', '"old.py": 501')], [], [], "pin raised: old.py 500 -> 501"),
+    "other": ([('"b"', '"c"')], [], [], "an edit outside hygiene"),
+    "budorder": ([('{"p*.sh": 300, "*.sh": 400}', '{"*.sh": 400, "p*.sh": 300}')], [], [], "an edit outside hygiene"),
+    "budfloat": ([('"*.sh": 400', '"*.sh": 400.0')], [], [], "an edit outside hygiene"),
+    "dupkey": ([('"old.py": 500', '"old.py": 500, "old.py": 400')], [], [], "unreadable"),
+    "boolpin": ([('"old.py": 500', '"old.py": true')], [], [], "unreadable"),
+    "unpinold": ([('"old.py": 500, ', "")], [], [], "pin removed for a file with no budget: old.py"),
+    "unpindel": ([('"old.py": 500, ', "")], [], ["old.py"], OK),
+    "unpinbud": ([(', "p.sh": 500', "")], [], [], OK),  # still over budget: hygiene (G1) fails the file, the ratchet never reads sizes
+    "subpin": ([('"old.py": 500', '"old.py": 500, "sub/n.sh": 600')], ["sub/n.sh"], [], "pin added for a new file under a budget"),
+    "b1grown": ([('"old.py": 500', '"old.py": 500, "mid.py": 900')], [], [], "pin added for a file that is not new: mid.py"),
+    "b2budget": ([('"old.py": 500', '"old.py": 500, "n.sh": 600')], ["n.sh"], [], "pin added for a new file under a budget"),
+    "b2rename": ([('"old.py": 500', '"huge.py": 2000')], ["huge.py"], ["old.py"], "a pin removed and another added"),
+    "ghost": ([('"old.py": 500', '"old.py": 500, "ghost.py": 3')], [], [], "pin added for a file that is not new: ghost.py"),
+    "lllower": ([('"old.py": 3', '"old.py": 1')], [], [], OK),
+    "lldrop": ([('"old.py": 3, ', "")], [], [], OK),
+    "lldropdel": ([(', "p.sh": 2', ""), (', "p.sh": 500', "")], [], ["p.sh"], OK),
+    "fndrop": ([(', "m.g"', "")], [], [], OK),
+    "tighten3": ([('"old.py": 500', '"old.py": 450'), ('"old.py": 3', '"old.py": 2'), ('"m.f", ', "")], [], [], OK),
+    "llraise": ([('"old.py": 3', '"old.py": 4')], [], [], "long_lines added or raised: old.py 3 -> 4"),
+    "lladd": ([('"old.py": 3', '"old.py": 3, "mid.py": 1')], [], [], "long_lines added or raised: mid.py none -> 1"),
+    "lladdnew": ([('"old.py": 3', '"old.py": 3, "new.py": 1')], ["new.py"], [], "long_lines added or raised: new.py none -> 1"),
+    "fnadd": ([('"m.g"', '"m.g", "m.h"')], [], [], "functions entry added: m.h"),
+    "fnswap": ([('"m.g"', '"m.h"')], [], [], "functions entry added: m.h"),
+    "budget": ([("400", "300")], [], [], "an edit outside hygiene"),
+    "tightrse": ([('"old.py": 3', '"old.py": 1'), ('"p.sh": 2', '"p.sh": 5')], [], [], "long_lines added or raised: p.sh 2 -> 5"),
+    "llnotmap": ([('{"old.py": 3, "p.sh": 2}', '["old.py"]')], [], [], "unreadable"),
+    "llbool": ([('"old.py": 3', '"old.py": true')], [], [], "unreadable"),
+    "llneg": ([('"old.py": 3', '"old.py": -1')], [], [], "unreadable"),
+    "fnnotlst": ([('["m.f", "m.g"]', '{"m.f": 1}')], [], [], "unreadable"),
+    "fnnotstr": ([('"m.g"', "7")], [], [], "unreadable"),
+    "newkey": ([('"budgets"', '"function_lines": 90, "budgets"')], [], [], "an edit outside hygiene"),
+}
+
+
+def run(edits, add, drop, base=BASE):
+    head = base
+    for old, new in edits:
+        assert old in head, old  # a stale replacement would test nothing
+        head = head.replace(old, new)
+    return ratchet.check(base, head, FILES, (FILES | set(add)) - set(drop))
+
+
+class RatchetTest(unittest.TestCase):
+    def test_should_return_the_verdict_when_each_shell_case_edits_the_config(self):
+        for name, (edits, add, drop, want) in CASES.items():
+            with self.subTest(name):
+                got = run(edits, add, drop)
+                self.assertTrue(got == OK if want == OK else got.startswith(want), f"{name}: {got!r}")
+
+    def test_should_fail_closed_when_the_head_config_is_missing_or_malformed(self):
+        for name, head in (("deleted", ""), ("malformed", "{nope"), ("not an object", "[1]")):
+            with self.subTest(name):
+                self.assertTrue(ratchet.check(BASE, head, FILES, FILES).startswith("unreadable"))
+
+    def test_should_name_every_raised_long_lines_entry_when_two_rise(self):
+        c = lambda a, b: '{"hygiene": {"long_lines": {"a": %d, "b": %d}}}' % (a, b)
+        self.assertEqual(ratchet.check(c(3, 7), c(6, 8), set(), set()), "long_lines added or raised: a 3 -> 6, b 7 -> 8")
+
+
+ROWS = ("| Gate | Command |\n|---|---|\n| G1 | `%s` |\n")
+GUARDED = lambda paths: [p for p in paths if p.startswith(("scripts/", ".specs/kit/"))]
+
+
+def refused(cmd, container=False):
+    return gatebox.refusal([cmd], container, GUARDED)
+
+
+class RefusalTest(unittest.TestCase):
+    def test_should_refuse_when_a_host_row_runs_an_unguarded_script(self):
+        for cmd in ("sh tools/check.sh", "bash tools/check.sh", "python3 tools/check.py", "sh scripts/check.sh && sh tools/other.sh"):
+            with self.subTest(cmd):
+                why = refused(cmd)
+                self.assertIn("tools/", why)
+                self.assertIn("not guarded", why)
+
+    def test_should_refuse_when_a_host_row_is_not_on_the_allowlist(self):
+        for cmd in ("./mvnw -q test", "make test", "npm test", "env sh scripts/check.sh", "timeout 60 sh scripts/check.sh", ". scripts/check.sh",
+                    'sh -c "sh scripts/check.sh"', "python3 -m pytest", "FOO=1 sh scripts/check.sh", "sh scripts/check.sh $(cat x)",
+                    "sh scripts/check.sh & make", "./tools/check.sh", "sh -e scripts/check.sh"):
+            with self.subTest(cmd):
+                self.assertIn("runtime host runs only", refused(cmd))
+
+    def test_should_pass_when_a_host_row_is_a_guarded_script_or_mkdir(self):
+        self.assertIsNone(refused("python3 .specs/kit/scripts/gates.py --help > /dev/null && mkdir -p target && sh scripts/check.sh > target/build.log 2>&1"))
+
+    def test_should_refuse_when_a_host_path_leaves_the_tree(self):
+        for cmd in ("sh ../x.sh", "sh /abs.sh", "sh -x", "mkdir -p /tmp/x", "mkdir target"):
+            with self.subTest(cmd):
+                self.assertIn("runtime host runs only", refused(cmd))
+
+    def test_should_refuse_when_a_container_row_needs_docker(self):
+        why = refused("sh scripts/mvnw-docker.sh -B verify", container=True)
+        self.assertIn("mvnw-docker.sh -B verify", why)
+        self.assertIn("no docker", why)
+
+    def test_should_pass_when_a_container_row_has_any_other_shape(self):
+        self.assertIsNone(refused('sh -c "sh scripts/check.sh"', container=True))
+
+    def test_should_refuse_when_a_row_cannot_be_parsed(self):
+        self.assertIn("cannot parse", refused("sh 'scripts/x"))
+
+
+class RowsTest(unittest.TestCase):
+    def test_should_read_the_commands_when_the_table_has_gate_and_command_columns(self):
+        text = "intro\n\n| Gate | Command |\n|---|---|\n| G1 | `sh a.sh` |\n| G2 | `sh b.sh \\| cat` |\n\nafter\n"
+        self.assertEqual(gatebox.rows(text), ["sh a.sh", "sh b.sh | cat"])
+
+    def test_should_read_none_when_there_is_no_gates_table(self):
+        self.assertFalse(gatebox.rows("| Name | Value |\n|---|---|\n| a | `b` |\n"))
+
+
+if __name__ == "__main__":
+    unittest.main()

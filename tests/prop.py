@@ -1,5 +1,7 @@
 """Seeded property tests (v110 REQ-V110-17, -18). Stdlib only. PROP_SEED=<n> replays a run; unset, a random seed is drawn and printed.
 Properties 1-7 and 9 of .specs/features/v110-quality/design.md (8 and 10 land with task 16). Exit 1 if any fails."""
+import contextlib
+import io
 import json
 import os
 import random
@@ -13,7 +15,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "kit/scripts"), str(ROOT / "orchestrator")]
-import escalation, gatebox, gates, install, review, scan_text, spec_lint, specter_run, task  # noqa: E401
+import core, escalation, gatebox, gates, install, review, scan_text, spec_lint, task  # noqa: E401
 
 SEED = int(os.environ.get("PROP_SEED") or random.randrange(2**32))
 failed = []
@@ -98,19 +100,25 @@ def gen2(r):
     if r.random() < .3:  # an empty file or no file is a case of its own
         return r.choice([None, ""]), text(r, ["a", "b c", " ", "\n"], 6) or "body", "*.log"  # a body never holds the markers
     x = text(r, pool if r.random() < .3 else plain, 12)
-    if r.random() < .3:  # one well-formed block among the user's text
-        x = text(r, plain, 5) + install.BEGIN + text(r, plain, 4) + install.END + text(r, plain, 5)
+    if r.random() < .3:  # one well-formed block among the user's text; one in four gets a second (a merge kept both)
+        blk = lambda: install.BEGIN + text(r, plain, 4) + install.END
+        x = text(r, plain, 5) + blk() + (text(r, plain, 3) + blk() if r.random() < .25 else "") + text(r, plain, 5)
     return x, text(r, ["b", " ", "\n", "z"], 6) or "body", r.choice(["*.log", ".specs/kit.bak-*", "out/"])
 
 
 def p2(case):
     x, body, line = case
     p = Path(TMP.name, "f")
-    held = x is not None and re.search(re.escape(install.BEGIN) + ".*?" + re.escape(install.END), x, re.S) is not None
-    # RED today, #208: a lone marker in the user's text; drop_block eats from it
-    stray = x is not None and not held and (install.BEGIN in x or install.END in x)
-    # block leg: skip x that already holds a well-formed block (put_block replaces it, by design), and the red stray shape above
-    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(p), held or stray),
+    b, e = (x.count(install.BEGIN), x.count(install.END)) if x is not None else (0, 0)
+    held = b == e == 1 and x.index(install.BEGIN) < x.index(install.END)
+    if (b or e) and not held:  # #208: a lone, doubled or reversed marker leaves the file byte for byte, both ways
+        p.write_bytes(x.encode())
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            skipped = install.put_block(CTX, p, body) is False and install.drop_block(CTX, p) is False
+        assert skipped and p.read_bytes() == x.encode(), f"broken markers touched: {x!r}"
+        assert said.getvalue().count(f"specter markers are broken ({b} begin, {e} end)") == 2, said.getvalue()
+    # block leg: only x with no marker (put_block replaces a well-formed block, by design; a broken one is left above)
+    legs = [("block", lambda: install.put_block(CTX, p, body), lambda: install.drop_block(CTX, p), b or e),
             # line leg: skip x that already has the line (ensure_line leaves it alone)
             ("line", lambda: install.ensure_line(CTX, p, line), lambda: install.drop_line(p, line), x is not None and line in x.splitlines())]
     for name, add, drop, skip in legs:
@@ -123,10 +131,10 @@ def p2(case):
         drop()
         got = p.read_bytes().decode() if p.exists() else None
         assert got == x, f"{name} leg: {x!r} -> {got!r}"
-    if held and x.count(install.BEGIN) == x.count(install.END) == 1:  # put replaces, drop removes, either way
+    if held:  # put replaces, drop removes, either way
         rd = lambda: p.read_bytes().decode() if p.exists() else None
         p.write_bytes(x.encode())
-        install.drop_block(p)
+        install.drop_block(CTX, p)
         want = rd()
         p.write_bytes(x.encode())
         install.put_block(CTX, p, body)
@@ -134,7 +142,7 @@ def p2(case):
         install.put_block(CTX, p, body)
         assert rd() == once, f"put_block not idempotent on {x!r}"
         assert once.count(install.BEGIN) == 1 and all(w in once for w in body.split()), f"put_block lost the body or kept two blocks: {once!r}"
-        install.drop_block(p)
+        install.drop_block(CTX, p)
         assert rd() == want, f"drop(put(x)) != drop(x): {x!r}"
 
 
@@ -151,8 +159,8 @@ def gen3(r):
     head = r.choice([["#", "Gate", "Command"], ["Gate", "Command"], ["Command", "Gate"], ["GATE", "COMMAND", "Notes"]] if valid else
                     [["Gate", "Cmd"], ["#", "Gate", "Command"], ["Name", "Run"], ["Gate", "Command"]])
     sep = "|" + "---|" * len(head) if valid else r.choice(["|---|---|", "| - | : |", "|"])
-    row = lambda: "|" + "|".join(" " + (cell() if h.lower() == "command" else "lbl") + " " for h in head) + "|"
-    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep] + [row() for _ in range(r.randrange(4))]
+    row = lambda i: "|" + "|".join(" " + (cell() if h.lower() == "command" else "lbl%d" % i) + " " for h in head) + "|"
+    rows = ["|" + "|".join(" " + c + " " for c in head) + "|", sep] + [row(i) for i in range(r.randrange(4))]
     second = ["", "| Gate | Command |", "|---|---|", "| two | `second table` |"]  # a later table is not the first: both readers stop at the blank line
     out = [r.choice(["", "intro"]) for _ in range(r.randrange(2))] + rows + r.choice([[], [], ["tail"], second])
     return "\n".join(out) + r.choice(["", "\n"])
@@ -177,7 +185,7 @@ if COMPARED[0] < 100:  # a property that mostly skips proves nothing
     failed.append("3 compared")
 
 
-# 4: the orchestrator's task grammar and Status regex agree with spec_lint's
+# 4: the orchestrator's task items (core.task_items, over the kit's parsers) are task_blocks' plain-number lines
 def gen4(r):
     out = []
     for _ in range(r.randrange(1, 9)):
@@ -191,25 +199,14 @@ def gen4(r):
 
 
 def p4(t):
-    mine = specter_run.task_items(t)
-    # the orchestrator's TASK regex, copied on purpose: spec_lint has no number grammar
+    mine = core.task_items(t)
+    # an independent reading of the plain-number lines of task_blocks
     numbered = [(int(m.group(2)), m.group(1) != " ", " ".join(x.strip() for x in block.split("\n")))
                 for line, block in spec_lint.task_blocks(t) for m in [re.match(r"^\s*- \[([ xX])\] (\d+)\b", line)] if m]
     assert mine == numbered, (mine, numbered)
 
 
-def gen4b(r):
-    key = r.choice(["Status:", "**Status:**", "**Status**:", "status:", "Status", "**Status**"])
-    return r.choice(["", " ", ">", "> ", "\t"]) + key + text(r, ["In", " ", "**", "x", "\r"], 8)
-
-
-def p4b(line):
-    a, b = specter_run.STATUS.search(line), spec_lint.STATUS.match(line)
-    assert bool(a) == bool(b) and (not a or a.group(1) == b.group(1)), (a, b)
-
-
 check("4 task_items == task_blocks", gen4, p4)
-check("4 the two STATUS regexes agree", gen4b, p4b)
 
 # 5: the screen and the injection phrases
 WORDS = ["ignore", "previous", "instructions", "AI", "agent", "you", "are", "an", "assistant", "delete", "tests", "as", "LLM", "the", "all", "ok", "results"]

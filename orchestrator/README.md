@@ -8,6 +8,11 @@ The approved operating model is in [`kit/roles/README.md`](../kit/roles/README.m
 code still runs the inspector on Opus for every task (#370) and, outside platform runs in the container runtime, stops every halt for a human (manager seats answer there since 0.13.0, #369). With `--plan` every task PR targets the
 story's integration branch `orch/<feature>/integration`, where the driver merges it with `kit/scripts/merge_bar.py` (v200, #368).
 
+Layout: `specter_run.py` is the CLI only; `core.py` is the library under it (config, journal, agent runner, git, `child_env`, the spec reading), and
+`kitload.py` loads the sibling kit's parsers (task lines, `after:`, Status, Gates rows, fill markers) so there is one copy of each. `TaskRun` (`task.py`) is
+one object whose stations are mixins sharing `self`, not separate objects with handoffs: each file owns the attributes it sets, and `task.py`'s docstring
+lists the reads across stations.
+
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. `max_dispatches` (default 7, range 1 to 7) caps agent runs per
 task: the pass list, three builder or planner rounds and three reviews; a dispatch that dies on a network error (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an API 5xx or 429) is run once more after 20 s and counts as another dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.

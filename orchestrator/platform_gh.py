@@ -1,8 +1,7 @@
 """Platform adapter (v090 slice 2, task 5): the bot token and the only gh and git calls that carry it.
 The token is minted on the host by `platform.token_cmd` and lives in this object's memory: never in os.environ, argv, a file,
-the journal or a box. A child gets an env of ENV_ALLOW plus the token alone. No call here approves, merges, closes or deletes."""
+the journal or a box. A child gets an env of core.child_env plus the token alone. No call here approves, merges, closes or deletes."""
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -12,7 +11,7 @@ import time
 from pathlib import Path
 
 import escalation
-import specter_run as sr
+import core
 
 TOKEN_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
 REMINT_S = 50 * 60  # installation tokens last an hour
@@ -33,25 +32,25 @@ def parse(p, runners):
     if p is None:
         return None
     if not isinstance(p, dict):
-        sr.die("platform", "must be an object")
-    sr.warn_unknown(p, ("repo", "token_cmd", "bot", "maintainers", "remote", "bot_user_id"), "platform.")
+        core.die("platform", "must be an object")
+    core.warn_unknown(p, ("repo", "token_cmd", "bot", "maintainers", "remote", "bot_user_id"), "platform.")
     if not isinstance(p.get("repo"), str) or not re.fullmatch(r"\w[\w.-]*/\w[\w.-]*", p["repo"]):
-        sr.die("platform.repo", "must be a string like owner/name")
+        core.die("platform.repo", "must be a string like owner/name")
     cmd = p.get("token_cmd")
     if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
-        sr.die("platform.token_cmd", "must be a non-empty list of strings (a command, no shell)")
+        core.die("platform.token_cmd", "must be a non-empty list of strings (a command, no shell)")
     if not isinstance(p.get("bot"), str) or not re.fullmatch(r"\w[\w.\[\]-]*", p["bot"]):
-        sr.die("platform.bot", "must be the bot's login")
+        core.die("platform.bot", "must be the bot's login")
     m = p.get("maintainers")
     if not isinstance(m, list) or not all(isinstance(x, str) and re.fullmatch(r"\w[\w.\[\]-]*", x) for x in m):
-        sr.die("platform.maintainers", "must be a list of logins")
+        core.die("platform.maintainers", "must be a list of logins")
     if p.get("remote") is not None and (not isinstance(p["remote"], str) or not re.fullmatch(r"[^-\s]\S*", p["remote"])):
-        sr.die("platform.remote", "must be a URL or path (no leading dash)")
+        core.die("platform.remote", "must be a URL or path (no leading dash)")
     if p.get("bot_user_id") is not None and (type(p["bot_user_id"]) is not int or p["bot_user_id"] < 1):
-        sr.die("platform.bot_user_id", "must be the bot's GitHub user id (a positive integer)")
+        core.die("platform.bot_user_id", "must be the bot's GitHub user id (a positive integer)")
     for role, r in runners.items():
         if set(r["env_pass"]) & set(TOKEN_VARS):
-            sr.die(f"runners.{role}.env_pass", "must not name a platform token variable")
+            core.die(f"runners.{role}.env_pass", "must not name a platform token variable")
     return {k: p.get(k) for k in ("repo", "token_cmd", "bot", "maintainers", "remote", "bot_user_id")}
 
 
@@ -63,7 +62,7 @@ class Platform:
             raise PlatformError("--plan needs a platform section in the config")
         pl = cfg["platform"]
         self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
-        self.bot, self.maintainers = pl["bot"].removesuffix("[bot]"), pl["maintainers"]
+        self.bot, self.maintainers = self.login(pl["bot"]), pl["maintainers"]
         self.bot_user_id = pl.get("bot_user_id")
         m = re.match(r"https?://[^/]+", pl.get("remote") or "")
         self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
@@ -81,11 +80,21 @@ class Platform:
     def close(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
+    @staticmethod
+    def login(name):
+        """A login without GitHub's app marks: `app/x` (gh) and `x[bot]` (REST) are both `x`."""
+        return (name or "").removeprefix("app/").removesuffix("[bot]")
+
+    def is_our_bot(self, user):
+        """True for our own bot only: a Bot account (REST `type`, or gh's `is_bot`) whose login is ours. Either shape; a missing
+        field is False, and a human named like the bot is not it."""
+        u = user or {}
+        return bool(u.get("type") == "Bot" or u.get("is_bot")) and self.login(u.get("login")) == self.bot
+
     def token(self):
-        if self._tok is None or time.monotonic() - self._at > REMINT_S:
-            env = {k: os.environ[k] for k in sr.ENV_ALLOW if k in os.environ}
+        if self._tok is None or time.monotonic() - self._at > REMINT_S:  # guard: ORCH_SELFTEST_ONLY=o13
             try:
-                r = subprocess.run(self.cmd, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
+                r = subprocess.run(self.cmd, env=core.child_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
                                    cwd=self.dir / "cwd")  # not the checkout, so the command's path is absolute
             except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # never str(e): it may quote the output
                 raise PlatformError(f"token_cmd failed to run ({type(e).__name__})")
@@ -96,9 +105,7 @@ class Platform:
         return self._tok
 
     def _env(self, git=False):
-        env = {k: os.environ[k] for k in sr.ENV_ALLOW if k in os.environ}
-        env.update(GH_TOKEN=self.token(), GH_CONFIG_DIR=str(self.dir / "cfg"), GIT_TERMINAL_PROMPT="0")
-        return {**env, **sr.NOCONF} if git else env
+        return {**core.child_env(git=git), "GH_TOKEN": self.token(), "GH_CONFIG_DIR": str(self.dir / "cfg"), "GIT_TERMINAL_PROMPT": "0"}
 
     def _go(self, write, label, argv, cwd, env, **kw):
         if write:
@@ -143,8 +150,7 @@ class Platform:
         """The bot's own item whose body holds the marker line for obj and key, of any kind (v100 names the kinds later); tail: a
         regex for the fields after the key (the escalation lookup that spans runs)."""
         pat = re.compile(rf"^<!-- specter:\w+ obj={re.escape(obj)} {re.escape(key)}{tail} -->$", re.M)
-        mine = lambda u: u.get("type") == "Bot" and u["login"].removesuffix("[bot]") == self.bot  # a human named like the bot is not it
-        return next((i for i in items if mine(i["user"]) and pat.search(i.get("body") or "")), None)
+        return next((i for i in items if self.is_our_bot(i["user"]) and pat.search(i.get("body") or "")), None)
 
     def _body(self, text, obj, key):
         f = self.dir / "body.md"
@@ -199,14 +205,14 @@ class Platform:
         """git in repo, every inherited credential helper reset, then the bot's own for the platform host only. repo must be an
         orchestrator-owned clone, and a push names its URL explicitly: the sandbox's own remotes are never trusted."""
         h = f"credential.{self.host}.helper"
-        argv = ["git", *sr.SAFE, "-c", "credential.helper=", "-c", f"{h}=", "-c", f"{h}={HELPER}", "-C", str(repo), *args]
+        argv = ["git", *core.SAFE, "-c", "credential.helper=", "-c", f"{h}=", "-c", f"{h}={HELPER}", "-C", str(repo), *args]
         return self._go(write, f"git {args[0]}", argv, None, self._env(git=True), **kw)
 
     def owned(self):
         """The orchestrator's own empty bare repository: the only place a platform git call runs, so no sandbox config is read."""
         d = self.dir / "clone"
         if not d.exists():
-            r = sr._git(self.dir, "init", "--bare", "-q", d.name)
+            r = core._git(self.dir, "init", "--bare", "-q", d.name)
             if r.returncode:
                 raise PlatformError(f"git init failed: {r.stderr.strip()}")
         return d
@@ -233,13 +239,13 @@ class Platform:
         r = self.git(self.owned(), "fetch", "-q", "--no-tags", self.url, f"+{ref}:refs/specter/{ref}", write=False)
         if r.returncode:
             raise PlatformError(f"git fetch of {ref} failed: exit {r.returncode}")
-        return sr._git(self.owned(), "rev-parse", f"refs/specter/{ref}").stdout.strip()
+        return core._git(self.owned(), "rev-parse", f"refs/specter/{ref}").stdout.strip()
 
     def push(self, sandbox, branch):
         """Branch (already in the sandbox) to the platform remote: its objects are fetched into the owned clone without the token,
         then one refspec is pushed from there: no force, no tags, and the sandbox's own config and remotes are never read by a push."""
         ref = f"refs/heads/{branch}"
-        r = sr._git(self.owned(), "fetch", "-q", "--no-tags", str(sandbox), f"+{ref}:{ref}")
+        r = core._git(self.owned(), "fetch", "-q", "--no-tags", str(sandbox), f"+{ref}:{ref}")
         if r.returncode:
             raise PlatformError(f"git fetch from the sandbox failed: {r.stderr.strip()}")
         r = self.git(self.owned(), "push", "-q", "--no-follow-tags", self.url, f"{ref}:{ref}")
@@ -255,7 +261,7 @@ class Platform:
             raise PlatformError(f"cannot read the plan issue's labels (gh exit {r.returncode})")  # fail closed
 
     def check(self):
-        if sr.stop_requested(self.journal.root):
+        if core.stop_requested(self.journal.root):
             raise Stop("STOP file")
         if self.stopped():
             raise Stop("specter:stop label on the plan issue")

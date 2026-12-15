@@ -18,25 +18,31 @@ try:  # the view needs kit/scripts/specter_style.py; without the kit the queue s
 except (ImportError, OSError):  # rendering then raises, and Journal.write swallows board errors
     clock = esc = icon = None
 
+OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also never an option to gh
 ORDER = ("In progress", "In review", "Waiting on Nikos", "Blocked", "Backlog")  # Done is collapsed to a count
 ICON = {"In progress": "now", "In review": "review", "Waiting on Nikos": "review", "Blocked": "bad", "Backlog": "todo", "Done": "done"}  # state table keys
-OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also never an option to gh
 GITHUB = "https://github.com/"
 MAX_ITEMS, MAX_TEXT, MAX_FILE = 500, 300, 5_000_000
 
 
 # --- config, gh, queue.json -------------------------------------------------------------------------------------------
 
-def config(state):
-    """(owner, project) from config.json's "queue" key, or None: read leniently, so a bad key only hides the pane."""
-    try:
-        q = json.loads((Path(state) / "config.json").read_text()).get("queue")
-    except (OSError, ValueError, AttributeError, RecursionError):
-        return None
+def queue_of(q):
+    """(owner, project) of a valid `queue` section, else None: the one rule; core.load_config refuses a bad section, the board hides its pane."""
     if not isinstance(q, dict) or not isinstance(q.get("owner"), str) or not OWNER.fullmatch(q["owner"]):
         return None
     p = q.get("project")
     return (q["owner"], p) if type(p) is int and p > 0 else None
+
+
+def config(state, path=None):
+    """(owner, project) from the config file's "queue" key (path, else state/config.json), or None: read leniently, so a bad key
+    only hides the pane; core.load_config refuses it for a run."""
+    try:
+        q = json.loads((Path(path) if path else Path(state) / "config.json").read_text()).get("queue")
+    except (OSError, ValueError, AttributeError, RecursionError):
+        return None
+    return queue_of(q)
 
 
 def _text(v):
@@ -74,10 +80,10 @@ def sanitize(items):
             for it in _dicts(items)]
 
 
-def refresh(state, write_file):
+def refresh(state, write_file, path=None):
     """Run gh once and write queue.json with write_file (atomic); 0 on success, 1 when gh fails (the old file stays),
-    2 without config."""
-    cfg = config(state)
+    2 without config. path: the --config file."""
+    cfg = config(state, path)
     if cfg is None:
         print('queue: add "queue": {"owner": "<login>", "project": <number>} to config.json', file=sys.stderr)
         return 2
@@ -103,9 +109,9 @@ def refresh(state, write_file):
     return 0
 
 
-def load(state):
+def load(state, path=None):
     """The queue for the page: None without config (no pane), "items": None when queue.json is missing, huge or odd."""
-    cfg = config(state)
+    cfg = config(state, path)
     if cfg is None:
         return None
     items = fetched = total = None

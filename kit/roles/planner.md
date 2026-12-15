@@ -1,7 +1,7 @@
 # Role: Planner
 
 Seat today: the orchestrator runs this card twice: in the spec station (a picked card becomes a spec,
-`orchestrator/prompts/spec.md`) and in the deep fix round. The goal brainstorm stays by hand, in a deep session.
+`orchestrator/prompts/spec.md`, in the specter repo, not installed) and in the deep fix round. The goal brainstorm stays by hand, in a deep session.
 
 ## Purpose
 

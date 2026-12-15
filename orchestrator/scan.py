@@ -1,10 +1,9 @@
 """The kit's injection scanner, kit/scripts/scan_text.py, loaded once from beside this orchestrator. The orchestrator fails closed
 when it does not load (task.py halts, PR and escalation text is withheld); the board page fails open (board_queue.flagged)."""
-import importlib.util
 import re
-from pathlib import Path
 
-PATH = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "scan_text.py"
+from kitload import kit
+
 WITHHELD = "(agent-directed text withheld)"
 # shortcut: a few well-known token shapes (the box's own sk-ant- OAuth token among them), no entropy check; upgrade to a real
 # secret scanner when PR text leaves the sandbox repo
@@ -21,9 +20,7 @@ def load():
     global _mod, error
     if _mod is None and error is None:
         try:
-            spec = importlib.util.spec_from_file_location("specter_scan_text", PATH)
-            mod = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(mod)
+            mod = kit("scan_text")
             missing = [n for n in ("scan", "parse_allow", "redact", "UNSAFE") if not hasattr(mod, n)]
             if missing:  # an emptied or gutted scanner is no scanner
                 raise AttributeError("scan_text.py lacks " + ", ".join(missing))

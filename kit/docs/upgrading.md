@@ -44,7 +44,9 @@ the base.
 - action: optional, two new `spec-kit.json` keys: `hygiene` (default `{}`), an object read by `hygiene.py` (`budgets`,
   `pins`, `function_lines` 80, `functions`, `line_chars` 160, `long_lines`) that does nothing until you run
   `hygiene.py`, where an unknown key is an error; and `gates_parallel` (default `[]`), gate ids such as `["G3", "G6"]`
-  that `gates.py` runs side by side.
+  that `gates.py` runs side by side; and `gates_partial_env` (default `[]`), names of environment variables that narrow a gate
+  run (such as `["GUARDS"]`): `gates.py --head` writes its green marker, which lets the pre-push hook skip a tree already gated, only
+  when none of them is set.
 - action: optional, if you adopt `merge_bar.py`: in your steering `autonomy.md`, change the row "Agent credentials cannot approve or merge" to "Agent credentials cannot approve or merge into the default branch; a script (never an agent) may merge a task PR into a story's integration branch at the bar". The installer never rewrites steering.
 
 The v150 operating model has retired two roles (`generator`, `reviewer`) for `builder` and `inspector`, and adds an

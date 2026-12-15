@@ -26,8 +26,8 @@ Measured on `main` at `1308bab`, 2026-12-10:
   change is the maintainer's call. It lints 27 features with 0 FAIL today.
 - REQs are defined as table rows in some features and as headings or list items in ten others (v020 to v090); nine
   design.md files have a free-form `## Decisions` table. Only v220 is `Proposed`.
-- The ready rule for tasks: `after:` per `orchestrator/specter_run.py:27`; a task without `after:` waits for every
-  lower-numbered open task (`orchestrator/specter_run.py#ready_tasks`).
+- The ready rule for tasks: `after:` per `kit/scripts/spec_graph.py:19`; a task without `after:` waits for every
+  lower-numbered open task (`orchestrator/core.py#ready_tasks`).
 
 ## User story
 

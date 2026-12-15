@@ -1,5 +1,19 @@
 """The line of specter_run: run_task calls the stations in order (precheck, reconcile, prepare, pass list; then build, gates
-and review until green; assemble, publish; escalate on a Halt) and TaskRun carries what one hands the next (#259 step 1)."""
+and review until green; assemble, publish; escalate on a Halt) and TaskRun carries what one hands the next (#259 step 1).
+
+TaskRun is one object: the stations are mixins of it, not separate objects, and self is the only handoff. Each file owns the
+attributes it sets; the reads across stations are these (a rename or a new one is edited here too):
+  task.py (__init__)  cfg, sandbox, feature, n, journal, plat, branch, integration; the folders work, base_wt, task_wt, reports,
+                      outbox, inputs, gatesdir, review_wt and adm; round, outputs, templates, passlist, egress. Read by nearly every station.
+  prepare.py          base and head (head is moved by build, workspace and resume.recover), inv: read by assemble, build, publish, review,
+                      workspace, route
+  resume.py           claimed (escalate, route), runs (assemble, escalate, publish, record, review), reset_row (route)
+  passlist.py         done (build, review), round0 (build)
+  build.py            last_report (assemble, escalate, review)
+  dispatch.py         dispatches, reported (escalate)
+  review.py           complexity, rows, tier_reviewer, tier_text (assemble), feedback (build)
+  publish.py          follow, pr_url, pr_number (escalate)
+Mixins call each other's methods through self the same way (build.trust_check calls workspace.guarded); explicit handoffs are not done."""
 import sys
 sys.dont_write_bytecode = True
 import shutil
@@ -20,8 +34,8 @@ from record import Record, _keep, _stopped
 from resume import Reconcile, resume
 from review import Review
 from route import Route
-from specter_run import STATE
-from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident
+from core import STATE
+from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident, lock, repo_key
 # re-exported for the selftest (o4, o8, o10, o11) and tests/prop.py, which import them from here
 from assemble import gates_text
 from gaterun import env_fault
@@ -91,6 +105,15 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
     rc = precheck(sandbox, feature, n, plat)
     if rc is not None:
         return rc
+    # one run per sandbox (a second one's worktrees trip the first's gitdir check) and per task (two would both pay): held to exit
+    locks = [(f"sandbox-{repo_key(sandbox)}", f"the sandbox {sandbox}")]
+    if plat:
+        locks.append((f"task-{plat.repo.replace('/', '_')}-{feature}-{n}", f"task {feature}/{n}"))
+    for name, what in locks:
+        why = lock(name, what)[1]  # the fd stays open: the lock lives until this process ends
+        if why:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=u
+            print(f"task: {why}", file=sys.stderr)
+            return 2
     run = TaskRun(cfg, sandbox, feature, n, journal, plat)
     try:
         if cfg["runtime"] == "container":

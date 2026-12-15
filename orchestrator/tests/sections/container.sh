@@ -109,7 +109,7 @@ PY
 (cd "$O" && python3 - <<'PY') || fail "o6: box_cmd must raise KeyError without network or proxy"
 import sys
 sys.dont_write_bytecode = True
-import specter_run as s
+import core as s
 b = {"image": "i", "memory": "1g", "cpus": 1, "mounts": [], "name": "n", "network": "net", "proxy": "px"}
 cmd = s.box_cmd(b, ["x"], "/w", 1)
 assert cmd[cmd.index("--network") + 1] == "net" and "HTTPS_PROXY=http://px:3128" in cmd and "bridge" not in cmd, cmd
@@ -209,7 +209,7 @@ drivebox() { # <timeout_s> <log>: one boxed hanging dispatch; the driver's pid g
 import os, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 s._term_to_exit()
 d = Path(sys.argv[1])
 (d / "driver.pid").write_text(str(os.getpid()))

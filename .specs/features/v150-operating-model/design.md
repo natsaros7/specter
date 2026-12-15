@@ -19,7 +19,7 @@ How it is delivered, the model dogfooding itself:
 | Where | What |
 |---|---|
 | `kit/roles/`, `kit/CHARTER.md`, `kit/docs/org-chart.html` | The roster, ten cards, the charter, the org chart ([REQ-V150-01]) |
-| `kit/scripts/org_check.py`, `tests/sections/org.sh`, `tests/gates.sh` G4 | The drift check and its wiring ([REQ-V150-02]) |
+| `tests/org_check.py`, `tests/sections/org.sh`, `tests/gates.sh` G4 | The drift check and its wiring ([REQ-V150-02]) |
 | `kit/playbooks/` | Seven new playbooks, six updated ([REQ-V150-03]) |
 | `orchestrator/specter_run.py`, `dispatch.py`, `prompts/`, `board_view.py`, `board_model.py`, config examples | New names with aliases, the builder on Haiku ([REQ-V150-04]) |
 | `kit/scripts/install.py`, `kit/adapters/claude/agents/` | Install the new files, retire the old ones safely ([REQ-V150-05]) |
@@ -74,7 +74,7 @@ characters, and no `.specs/spec-kit.json` count or pin changes unless the task s
 
 ### Task 2: `org_check.py`
 
-- **Touches:** `kit/scripts/org_check.py` (new), `tests/sections/org.sh` (new), `tests/sections.order`,
+- **Touches:** `tests/org_check.py` (new), `tests/sections/org.sh` (new), `tests/sections.order`,
   `tests/selftest.sh` (`FILES`).
 - `main(argv) -> int`. Options: `--root <dir>` (default: the repo root above the script's `kit/`), and `--config <json>`,
   which can be given more than once.
@@ -192,7 +192,7 @@ characters, and no `.specs/spec-kit.json` count or pin changes unless the task s
 
 ### Task 11: `org_check` in G4
 
-- **Touches:** `tests/gates.sh` (G4 appends `&& python3 kit/scripts/org_check.py --config
+- **Touches:** `tests/gates.sh` (G4 appends `&& python3 tests/org_check.py --config
   orchestrator/config.example.json --config orchestrator/config.container.example.json`), `AGENTS.md` (the G4 row:
   "Specter's own specs, README, the org (roles, playbooks, names), and these rows"), plus whatever the check reports.
 

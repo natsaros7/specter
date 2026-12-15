@@ -2,6 +2,8 @@
 the trusted git and kit calls, the local remote check, and the gates' child env. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import errno
+import fcntl
 import hashlib
 import json
 import os
@@ -12,7 +14,7 @@ from pathlib import Path
 
 from halt import Halt
 from stream import _open_regular, read_result
-from specter_run import ENV_ALLOW, GATES_ENV_EXTRA, NOCONF, _git, _prune_state
+from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 # The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
@@ -112,10 +114,36 @@ def _cleanup(sandbox, work):
     _prune_state()
 
 
+def repo_key(repo):
+    """The first 16 hex of the sha256 of repo's resolved git common dir, which every worktree of one clone shares (its path when
+    git cannot say)."""
+    r = _git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    where = r.stdout.strip() if r.returncode == 0 and r.stdout.strip() else repo
+    return hashlib.sha256(str(Path(where).resolve()).encode()).hexdigest()[:16]
+
+
+def lock(name, what):
+    """(fd, None) once STATE/locks/<name> is held exclusively, until the fd closes or the process ends (the OS frees it, even
+    after kill -9); (None, why) when another process holds it or it cannot be taken: the caller refuses, never runs unlocked."""
+    path = STATE / "locks" / name
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    except OSError as e:
+        return None, f"cannot lock {what} ({path}): {e.strerror or e}"
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd, None
+    except OSError as e:
+        os.close(fd)
+        held = e.errno in (errno.EWOULDBLOCK, errno.EAGAIN)
+        return None, f"another run holds {what} ({path})" if held else f"cannot lock {what} ({path}): {e.strerror or e}"
+
+
 class Workspace:
     """Worktrees, invariants and trusted calls; every station reaches them through the carrier."""
 
-    def git(self, *args, errors=None):
+    def git(self, *args, errors="replace"):
         r = _git(self.task_wt, *args, adm=self.adm["task"], errors=errors)
         if r.returncode:
             raise Halt(1, f"git {args[0]} failed in the task worktree: {r.stderr.strip()}", kind="infra")
@@ -211,8 +239,7 @@ class Workspace:
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
-        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1")
+        env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
         stdin = json.dumps({"files": files, "rel": rel, "extra": GUARD_EXTRA, "profile": profile.stdout if profile.returncode == 0 else ""})
         try:  # the base's own program (the same globs the tier label uses) in an isolated child: it can exit or crash freely
             r = subprocess.run([sys.executable, "-I", "-B", "-c", TIERS_CHILD, str(scripts)], input=stdin, capture_output=True, text=True,
@@ -232,9 +259,7 @@ class Workspace:
         path = self.base_wt / ".specs/kit/scripts" / script
         if not path.is_file():
             return None
-        env = {k: os.environ[k] for k in ENV_ALLOW if k in os.environ}
-        env.update(NOCONF, PYTHONDONTWRITEBYTECODE="1", GIT_CONFIG_COUNT="2", GIT_CONFIG_KEY_0="core.fsmonitor",
-                   GIT_CONFIG_VALUE_0="false", GIT_CONFIG_KEY_1="core.hooksPath", GIT_CONFIG_VALUE_1=os.devnull)
+        env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
             r = subprocess.run([sys.executable, "-I", "-B", str(path), *args], cwd=self.base_wt, capture_output=True, text=True, env=env, timeout=120)
         except (OSError, subprocess.TimeoutExpired) as e:
@@ -259,6 +284,4 @@ class Workspace:
         return remote
 
     def gates_env(self):
-        env = {k: os.environ[k] for k in ENV_ALLOW + GATES_ENV_EXTRA if k in os.environ}
-        env["PYTHONDONTWRITEBYTECODE"] = "1"  # git config stays: builds may need insteadOf or credential helpers
-        return env
+        return {**child_env(*GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}  # git config stays: builds may need insteadOf or credential helpers

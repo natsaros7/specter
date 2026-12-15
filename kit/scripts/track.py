@@ -39,15 +39,18 @@ import json
 import os
 import re
 import shlex
-import subprocess
 import sys
+from pathlib import Path
 from urllib.parse import quote
+
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from _lib import REPO, Fail, run  # noqa: E402
 
 STATUSES = ("backlog", "progress", "review", "waiting", "blocked", "done")
 LABELS = {"progress": "status: in progress", "review": "status: in review", "waiting": "status: waiting on maintainer",
           "blocked": "status: blocked"}
 OWNER = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")  # a GitHub login: also never an option to gh
-REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9._-]{1,100}")
 BLOCKED = re.compile(r"^(?!.*\bnot blocked by\b).*\bblocked by\b.*$", re.I | re.M)
 REF = re.compile(r"(?<![\w/.-])#(\d+)")  # owner/name#5 is another repo's issue
 GQL_MIN = 100  # GraphQL points a run needs left; an audit of 262 issues costs about 10
@@ -60,24 +63,15 @@ ITEM = ('id number url labels(first:50){nodes{name}} projectItems(first:20){node
 ISSUE = ITEM + " state"  # a pull request's state is another enum, so a read that takes both types leaves it out
 
 
-class Fail(Exception):
-    pass
-
-
 def gh(*args, dry=False):
     """Run `gh api ...`; its JSON output parsed (None when empty). dry: print the command instead (writes only)."""
     cmd = ["gh", *map(str, args)]
     if dry:
         print(shlex.join(cmd))
         return None
+    out = run(cmd)[1]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired) as e:
-        raise Fail("gh failed: %s" % e)
-    if r.returncode:
-        raise Fail("%s exited %d: %s" % (shlex.join(cmd[:4]), r.returncode, r.stderr.strip()[-300:]))
-    try:
-        return json.loads(r.stdout) if r.stdout.strip() else None
+        return json.loads(out) if out else None
     except ValueError:
         raise Fail("%s printed no JSON" % shlex.join(cmd[:4]))
 

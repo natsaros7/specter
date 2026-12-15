@@ -10,14 +10,14 @@ from collections import Counter
 from datetime import datetime
 
 import escalation
-import specter_run as sr
+import core
+from record import fill
 from resume import ESCALATED
 from scan import pr_text
 from task_loop import MAINTAINER, RELEASE, Held
 
 FILLED = "<!-- specter:story-filled -->"  # added to the story PR body once its scripted sections are filled: the stage is then review
 SECTION = "<!-- story:section1 -->"  # spec_station.SECTION: around section 1's draft in the spec PR body
-FILL = ("<!-- pr_body:fill -->", "<!-- /pr_body:fill -->")  # kit/scripts/pr_body.py's markers: the final review fills between them
 DEFAULT = "main"  # shortcut: the story PR targets main, as v200's start check does; read the default branch's name when a repo has another
 LATER, SESSION = "- (filled once every task but the story-PR task is merged)", "- (the session writes this at the final review)"
 TITLES = {"3": "What changed, wave by wave", "4": "Decisions taken along the way", "6": "Risks and known limits", "8": "Cost and wall time"}
@@ -53,7 +53,7 @@ class StoryPR:
                   if p.get("state") == "OPEN" and p.get("baseRefName") == DEFAULT and self.ours(p)), None)
         if p is None:
             tip, main = self.plat.fetch(f"refs/heads/{integ}"), self.plat.fetch("HEAD")
-            ahead = sr._git(self.plat.owned(), "rev-list", "--count", f"{main}..{tip}").stdout.strip() if tip and main else ""
+            ahead = core._git(self.plat.owned(), "rev-list", "--count", f"{main}..{tip}").stdout.strip() if tip and main else ""
             if ahead in ("", "0"):  # guard: ORCH_SELFTEST_ONLY=o33
                 return
             file = self.plat._body(self.draft(s, f, tip), "story-pr", f"key={f} issue={s.n}")
@@ -75,14 +75,14 @@ class StoryPR:
             parts = ((self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,body") or {}).get("body") or "").split(SECTION)
             sec = parts[1].strip("\n").splitlines() if len(parts) == 3 else []
         else:
-            r = sr._git(self.plat.owned(), "show", f"{tip}:.specs/features/{f}/requirements.md")
+            r = core._git(self.plat.owned(), "show", f"{tip}:.specs/features/{f}/requirements.md")
             sec = escalation.section("" if r.returncode else r.stdout, "User story")
         one = "\n".join(sec) if sec else "Withheld: kit/scripts/scan_text.py flags it or did not load." if sec is None else SESSION
         text = "\n\n".join([f"Draft story PR for #{s.n}, opened by the organizer: the maintainer merges it after the final review.",
                             f"## 1. What it does and for whom\n{one}", f"## 2. Goal and end state\n{SESSION}", f"## 3. {TITLES['3']}\n{LATER}",
                             f"## 4. {TITLES['4']}\n{LATER}", f"## 5. Where to look\n{SESSION}", f"## 6. {TITLES['6']}\n{LATER}",
                             f"## 7. Evidence, gates and review\n### Evidence\n{SESSION}"])
-        return f"{self.screen(s, text)}\n\n{FILL[0]}\n### Gates\n{SESSION}\n{FILL[1]}\n\n## 8. {TITLES['8']}\n{LATER}"
+        return f"{self.screen(s, text)}\n\n{fill()[0]}\n### Gates\n{SESSION}\n{fill()[1]}\n\n## 8. {TITLES['8']}\n{LATER}"
 
     def merged(self, f):
         """[(n, PR)]: the bot's merged task PRs into orch/<f>/integration, in task order."""
@@ -101,15 +101,16 @@ class StoryPR:
             raise Held(s.n, f"every task is ticked but there is no story PR: orch/{f}/integration is not ahead of the default branch", MAINTAINER,
                        f"check where the tasks were merged, {RELEASE}")
         tip, main, landed = self.tip(s, f)[1], self.plat.fetch("HEAD"), self.merged(f)
-        bot = lambda u: (u or {}).get("type") == "Bot" and re.sub(r"\[bot\]$", "", (u or {}).get("login") or "") == self.plat.bot
         rec = re.compile(rf"^<!-- specter:\w+ obj=(escalation (?:task={re.escape(f)}/\d+ run=\S+)|organize key={s.n}(?:-holds)?) -->$", re.M)
         link = lambda c: c.get("html_url") or f"#{s.n}, comment {c.get('id')}"
-        records = [f"- {m[1]}: {link(c)}" for c in self.plat._list(f"issues/{s.n}/comments?per_page=100") if bot(c.get("user"))
+        records = [f"- {m[1]}: {link(c)}" for c in self.plat._list(f"issues/{s.n}/comments?per_page=100") if self.plat.is_our_bot(c.get("user"))
                    for m in rec.finditer(c.get("body") or "")]
         cut, file = [], None
-        for line in sr._git(self.plat.owned(), "diff", "--no-color", "-U0", main, tip).stdout.splitlines():
+        # the pinned diff format of guards.py: a user's diff.noprefix or diff.mnemonicPrefix, or a quoted non-ASCII name, hides no line
+        diff = core._git(self.plat.owned(), "-c", "core.quotePath=false", "diff", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "-U0", main, tip)
+        for line in diff.stdout.splitlines():
             if line.startswith("+++ "):
-                file = line[6:] if line.startswith("+++ b/") else None
+                file = line[6:].removesuffix("\t") if line.startswith("+++ b/") else None  # git appends a tab to a name with a space
             elif line.startswith("+") and "shortcut:" in line and file:
                 cut.append(f"- {line[line.index('shortcut:'):].strip()} ({file})")
         spent = sum(map(self.cost, self.journals(s, f)))

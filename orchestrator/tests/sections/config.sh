@@ -42,6 +42,15 @@ bad container_allowed 'c["container_allowed"]=1'
 bad container_allowed 'c["container_allowed"]=["x"]'
 bad container_allowed 'c["container_allowed"]="yes"'
 bad container_allowed 'c["container_allowed"]="2026-99-99 x"'
+bad organize.story_usd 'c["organize"]={"story_usd":0}'
+bad organize.story_usd 'c["organize"]={"story_usd":"15"}'
+bad queue 'c["queue"]={"owner":"a b","project":6}'
+# REQ-V255-24: a --config file's queue section reaches the board (it read only the state folder's config.json)
+mkdir -p "$TMP/o1q/bin"; printf '#!/bin/sh\necho "{\\"items\\":[],\\"totalCount\\":0}"\n' > "$TMP/o1q/bin/gh"; chmod +x "$TMP/o1q/bin/gh"
+cp "$C" "$C.good"; mk 'c["queue"]={"owner":"o","project":6}'; cp "$C" "$TMP/o1q/x.json"; mv "$C.good" "$C"
+rc=0; out=$( (PATH="$TMP/o1q/bin:$PATH"; export PATH; run --config "$TMP/o1q/x.json" board --refresh-queue) 2>&1) || rc=$?
+[ "$rc" = 0 ] && [ -s "$W/queue.json" ] || fail "o1: board --refresh-queue wanted the queue section of --config (rc=$rc): $out"
+rm -f "$W/queue.json"
 for v in '"api.anthropic.com"' 'None' '[]' '["a.test"]*11' '[1]' '[True]' '[""]' '["*.anthropic.com"]' '["api.anthropic.com:443"]' \
          '["https://api.anthropic.com"]' '["160.79.104.10"]' '["[::1]"]' '["localhost"]' '["API.anthropic.com"]' '["api.anthropic.com."]' \
          '["a_b.test"]' '["-a.test"]' '["a.test","b.1"]' '["a.test\n"]' '["a"*64+".test"]' '["a."+"b"*64]'; do
@@ -79,7 +88,7 @@ run --help | grep -q "plan" || fail "o1: --help"
 (cd "$O" && python3 -c '
 import json, sys
 from pathlib import Path
-import specter_run as s
+import core as s
 root = Path(sys.argv[1]); j = s.Journal("r1", root); j.write("start", feature="f"); j.write("end", n=2, ts="x")
 lines = (root / "journal" / "r1.jsonl").read_text().splitlines()
 assert len(lines) == 2, lines
@@ -174,7 +183,7 @@ drive() {
 import json, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 fake, t, env_pass, d = sys.argv[1], int(sys.argv[2]), sys.argv[3], Path(sys.argv[4])
 runner = {"cmd": ["sh", fake], "model": "claude-sonnet-5-5", "report": "file"}
 if env_pass: runner["env_pass"] = [env_pass]
@@ -201,6 +210,8 @@ res=$(drive no-report.sh 5) || fail "o3: no-report.sh"
 res=$(drive hang.sh 1) || fail "o3: hang.sh"
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" || fail "o3: hang.sh must time out and be gone (SIGTERM ignored): $res"
 res=$(drive fork-and-hang.sh 2) || fail "o3: fork-and-hang.sh"
+i=0; while [ ! -s "$D/report.md.child" ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i + 1)); done  # a slow start is not a pass: wait, then fail
+[ -s "$D/report.md.child" ] || fail "o3: fork-and-hang.sh never wrote its child pid"
 child=$(cat "$D/report.md.child")
 [ "$(jget "$res" timed_out)" = True ] && gone "$(jget "$res" pid)" && gone "$child" || fail "o3: fork-and-hang.sh: parent and child must be gone: $res child=$child"
 # an interrupted or terminated orchestrator must not leave the agent alive in its own session
@@ -210,7 +221,7 @@ for sig in INT TERM; do
 import signal, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 signal.signal(signal.SIGINT, signal.default_int_handler)  # a backgrounded sh starts python with SIGINT ignored
 s._term_to_exit()
 d = Path(sys.argv[1])
@@ -224,29 +235,31 @@ s.run_role("builder", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}
   gone "$child" && gone "$lead" || { kill -9 "$child" "$lead" 2>/dev/null; fail "o3: SIG$sig left the agent alive (leader $lead, child $child)"; }
 done
 # a SIGTERM landing once the child exists, before Popen() returns, must still kill the agent (one-bytecode window after the fork stays, see run_role)
-rm -f "$D/report.md.child"; rc=0
+rm -f "$D/report.md.child" "$D/racy.pid"; rc=0
 (cd "$O"; python3 -c '
 import os, signal, subprocess, sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 s._term_to_exit()
 class Racy(subprocess.Popen):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
+        open(sys.argv[3], "w").write(str(self.pid))  # the leader pid, written before the signal so the shell can check it
         os.kill(os.getpid(), signal.SIGTERM)  # lands once the child exists, before Popen() returns
 subprocess.Popen = Racy
 d = Path(sys.argv[1])
 s.run_role("builder", {"cmd": ["sh", sys.argv[2]], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 60, s.Journal("o3r", d / "state"), grace_s=0.5)
-' "$D" "$F/fork-and-hang.sh" >/dev/null 2>&1) || rc=$?
-sleep 0.5; child=$(cat "$D/report.md.child" 2>/dev/null || true)
-[ "$rc" = 143 ] && { [ -z "$child" ] || gone "$child"; } || { [ -z "$child" ] || kill -9 "$child" 2>/dev/null; fail "o3: SIGTERM after Popen left the agent alive (rc=$rc, child=$child)"; }
+' "$D" "$F/fork-and-hang.sh" "$D/racy.pid" >/dev/null 2>&1) || rc=$?
+[ -s "$D/racy.pid" ] || fail "o3: the racy case never started its agent (no leader pid), so it tested nothing"
+lead=$(cat "$D/racy.pid"); i=0; while ! gone "$lead" && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+[ "$rc" = 143 ] && gone "$lead" || { kill -9 "$lead" 2>/dev/null; fail "o3: SIGTERM after Popen left the agent alive (rc=$rc, leader=$lead)"; }
 # a runner that cannot start is journaled as dispatch_failed and the error propagates
 rc=0; (cd "$O" && python3 -c '
 import sys
 sys.dont_write_bytecode = True
 from pathlib import Path
-import specter_run as s
+import core as s
 d = Path(sys.argv[1])
 s.run_role("builder", {"cmd": ["/nonexistent/agent"], "model": "claude-sonnet-5-5"}, d / "prompt", d / "cwd", d / "report.md", 5, s.Journal("o3f", d / "state"))
 ' "$D" >/dev/null 2>&1) || rc=$?

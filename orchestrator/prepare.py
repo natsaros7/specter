@@ -13,7 +13,7 @@ from halt import Halt
 from platform_gh import PlatformError
 from record import FOLLOW_UP
 from resume import ESCALATED, unmerged
-from specter_run import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_tasks
+from core import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_tasks
 from workspace import _manifest
 
 
@@ -23,7 +23,7 @@ def integration(feature):
 
 
 def precheck(sandbox, feature, n, plat):
-    """Exit 2 on bad input, 1 on failed preconditions, before anything is created; None when the task may start."""
+    """Exit 2 on bad input, failed preconditions included (one stderr line), before anything is created; None when the task may start."""
     def bad(msg):
         print(f"task: {msg}", file=sys.stderr)
         return 2
@@ -33,8 +33,7 @@ def precheck(sandbox, feature, n, plat):
         return bad("sandbox: the working tree must be clean")
     fails = preconditions(sandbox, feature)
     if fails:
-        print("preconditions: FAIL\n" + "\n".join(f"  - {f}" for f in fails))
-        return 1
+        return bad("preconditions failed: " + "; ".join(fails))
     if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
         return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
     if plat:
@@ -124,9 +123,8 @@ class Prepare:
 
     def check_gates(self):
         """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
-        cmds = gatebox.rows(self.at_base(".specs/steering/spec-rules.md"))
-        if not cmds:
+        cmds, why = gatebox.gates(self.at_base(".specs/steering/spec-rules.md"), self.cfg["runtime"] == "container", self.guarded)
+        if not cmds and not why:
             raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision")
-        why = gatebox.refusal(cmds, self.cfg["runtime"] == "container", self.guarded)
         if why:
             raise Halt(1, why, kind="decision")
