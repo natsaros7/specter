@@ -14,7 +14,7 @@ Verified on `main` 2026-12-11 (the checkout handed to the spec station; it has n
 - `orchestrator/README.md:190` says "Build the image (once, and after a version bump): `docker build -t specter-box:0.2
   orchestrator/container`". "Once" holds per Docker image store: each Docker profile (a Colima profile, a `DOCKER_CONTEXT`, a
   `DOCKER_HOST`) has its own, so a run on a profile that never built the image finds none.
-- `orchestrator/specter_run.py:107` reads `box_image` from the config with the default `specter-box:0.2`, and
+- `orchestrator/core.py:103` reads `box_image` from the config with the default `specter-box:0.2`, and
   `orchestrator/dispatch.py:130` hands that image to every dispatch, so the tag to build is the config's, not a fixed one.
   `orchestrator/config.container.example.json:4` sets `"box_image": "specter-box:0.2"`.
 - `orchestrator/container/Dockerfile` exists: the build context the command above names.
