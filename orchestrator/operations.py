@@ -147,7 +147,7 @@ class Operations:
         try:
             with self.main_tree() as (wt, sha):
                 # `route.py` beside `x/route.py` names it, unless a root `route.py` exists (then the root file may be the target)
-                paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths) and not (wt / p).exists()}
+                paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths) and not os.path.exists(wt / p)}
                 hits = Workspace.guarded(SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal), sorted(paths | ticked))
         except (Halt, PlatformError) as e:
             self.journal.write("card_guard_error", issue=n, error=str(getattr(e, "reason", e)))

@@ -240,6 +240,10 @@ class CardGuardTest(Base):
         for body in ("Root `README.md`: link `orchestrator/README.md` from it.", "Root README.md: link orchestrator/README.md from it."):
             self.assertFalse(self.seat().card_guarded(self.card(body)), body)  # #644 review: the root file is the target, not a mention
 
+    def test_should_skip_when_a_bare_name_is_too_long_for_the_filesystem(self):
+        long = "a" * 300  # a basename over 255 bytes: the root check must not raise out of the organize run (#644 review)
+        self.assertTrue(self.seat().card_guarded(self.card(f"Fix `orchestrator/{long}.py` and `{long}.py`.")))
+
     def test_should_skip_without_a_comment_when_dry(self):
         self.assertTrue(self.seat(dry=True).card_guarded(self.card("`orchestrator/x.py`")))
         self.assertEqual(self.plat.posts, [])
