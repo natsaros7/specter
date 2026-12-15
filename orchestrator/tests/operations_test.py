@@ -1,5 +1,5 @@
 """operations (v260 task 1): the floor preflight, the card's path reader and guard, the spec guard's task check; story end's cases
-are in operations_end_test.py, run from here too.
+are in operations_end_test.py and the tip gate run's in operations_tip_test.py, run from here too.
 Run: python3 -B operations_test.py (one line per case)."""
 import os
 import re
@@ -271,4 +271,5 @@ class ByHandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
+    from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
     unittest.main(verbosity=2)

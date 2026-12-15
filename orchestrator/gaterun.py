@@ -22,6 +22,13 @@ def env_fault(text):
     return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in ENV_FAULTS)), None)
 
 
+def one_block(text):
+    """True when the output ends in exactly one Gates block, its verdict line last: a green gates.py prints no gate output, so a
+    second block or text after the verdict came from elsewhere. Gates.gates and the story's tip gate run (operations.py) both ask."""
+    lines = text.rstrip().splitlines()
+    return sum(l == "### Gates" for l in lines) == 1 and lines[-1].startswith("- verdict: ")
+
+
 class Gates:
     """Hands the line the gate rc and its output file."""
 
@@ -47,10 +54,8 @@ class Gates:
             raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
         if rc not in (0, 1):
             raise Halt(1, f"gates exited {rc} (neither green nor red)", kind="unexpected")
-        if rc == 0:  # a green gates.py prints no gate output, so a second block or text after the verdict came from elsewhere
-            lines = out.read_text(errors="replace").rstrip().splitlines()
-            if sum(l == "### Gates" for l in lines) != 1 or not lines[-1].startswith("- verdict: "):
-                raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="tripwire")
+        if rc == 0 and not one_block(out.read_text(errors="replace")):
+            raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="tripwire")
         return rc
 
     def gate_container(self, out, env):

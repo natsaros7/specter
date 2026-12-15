@@ -56,7 +56,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   then the docs. The maintainer runs `/writing-for-agents` on the card. Deep build (it removes things); deep review
   Verify: `python3 -B orchestrator/tests/operations_test.py` exits 0; the REQ-V260-10 greps; `sh tests/gates.sh --docker
   --only G4` and `--only G6` exit 0; then the full gates through `gates.py --head`
-- [ ] 4 **The story's tip gated at its exact head.** merge-tree first, then the gate container on a fresh export of the integration tip; the block on the story PR · after: 3 — [REQ-V260-07]
+- [x] 4 **The story's tip gated at its exact head.** merge-tree first, then the gate container on a fresh export of the integration tip; the block on the story PR · after: 3 — [REQ-V260-07]
   Touches: `orchestrator/operations.py` (`tip_gates`), `orchestrator/story_pr.py` (`close`: the first call),
   `orchestrator/gaterun.py` (the one-block check becomes a module function `Gates.gates` calls),
   `orchestrator/tests/operations_test.py`. Shell, the controller: `orchestrator/tests/sections/taskloop.sh`, one o32 case
