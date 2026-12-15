@@ -17,6 +17,7 @@ sys.path.insert(0, str(O))
 import operations  # noqa: E402
 import organize  # noqa: E402
 import core  # noqa: E402
+import platform_gh  # noqa: E402
 import spec_station  # noqa: E402
 
 BOX = "specter-box:0.2"
@@ -53,8 +54,16 @@ class Plat:
     def check(self):
         pass
 
+    def is_our_bot(self, user):
+        return (user or {}).get("login") == "factory[bot]"
+
+    def _list(self, path):
+        """The comments posted on the item the path names, the bot as author, oldest first."""
+        n = int(re.search(r"issues/(\d+)/comments", path)[1])
+        return [{"user": {"login": "factory[bot]"}, **c} for (k, _, _), c in self.comments.items() if k == n]
+
     def find_comment(self, n, obj, key):
-        return self.comments.get((n, obj, key))
+        return platform_gh.Platform._find(self, self._list(f"issues/{n}/comments"), obj, key)  # the real marker match, any line
 
     def post_comment(self, n, obj, key, text, found=None):
         self.posts.append((n, obj, key, text, found))

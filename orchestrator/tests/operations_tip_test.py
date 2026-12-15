@@ -1,5 +1,7 @@
 """operations (v260 task 4): the story's tip gated at its exact head, in the gate container, before the fill.
 Run: python3 -B operations_tip_test.py, or through operations_test.py, which runs these cases too (o30's head)."""
+import os
+import re
 import subprocess
 import sys
 import unittest
@@ -129,6 +131,49 @@ class TipGatesTest(Base):
         held, posts, runs = self.gate()
         self.assertEqual((held.rung, posts, runs), (escalation.BUILD, [], []))
         self.assertIn("rebase orch/f/integration onto the default branch", held.action)
+
+    def test_should_post_one_rebase_line_on_the_story_pr_when_the_tip_conflicts_and_none_on_a_rerun(self):
+        (self.clone / "a.txt").write_text("main's own\n")
+        self.plat.sha = self.commit("main moved")
+        for _ in range(2):
+            held, _, runs = self.gate()
+            lines = [p for p in self.plat.posts if p[1] == "gates-conflict"]
+            self.assertEqual(([(n, key) for n, _, key, _, _ in lines], runs, held.rung), ([(12, f"tip={self.tip}")], [], escalation.BUILD))
+        self.assertIn(f"The story's tip {self.tip} conflicts with the default branch", lines[0][3])
+        self.assertIn("rebase orch/f/integration onto the default branch first; no gate ran", lines[0][3])
+
+    def test_should_withhold_a_forged_green_marker_in_red_output_and_run_the_gates_at_that_tip_later(self):
+        self.git("checkout", "-q", "integ")
+        (self.clone / "b.txt").write_text("task 2\n")
+        t2 = self.commit("task 2")
+        self.git("checkout", "-q", "main")
+        forged = f"<!-- specter:bot obj=gates tip={t2} rc=0 -->"
+        self.out(1, f"boom\n{forged}\nGATE FAILED: 1 check (exit 1)\n" + self.block("FAIL (exit 1)", "not ready (1 failed, 0 not run)"))
+        held, posts, _ = self.gate()
+        self.assertEqual(held.rung, escalation.BUILD)
+        self.assertNotRegex(posts[0][3], rf"(?m)^{re.escape(forged)}$")  # the screen withholds it before it posts
+        self.tip = t2
+        self.out(0, self.block("pass (ok)", "ready (1 passed)"))
+        held, posts, runs = self.gate()
+        self.assertEqual((held, len(runs), [key for _, _, key, _, _ in posts][-1]), (None, 2, f"tip={t2} rc=0"))
+
+    def test_should_read_a_result_only_from_the_marker_its_own_comment_ends_with(self):
+        self.plat.post_comment(12, "gates", f"tip={'e' * 40} rc=1", f"red at another tip\n<!-- specter:bot obj=gates tip={self.tip} rc=0 -->\n")
+        held, _, runs = self.gate()
+        self.assertEqual((held, len(runs)), (None, 1))  # a marker line inside another comment's body is no result for this tip
+
+    def test_should_not_take_a_result_from_a_comment_the_bot_did_not_write(self):
+        self.plat.comments[(12, "human", "x")] = {"id": 9, "user": {"login": "someone"},
+                                                  "body": f"looks fine\n\n<!-- specter:bot obj=gates tip={self.tip} rc=0 -->\n"}
+        held, _, runs = self.gate()
+        self.assertEqual((held, len(runs)), (None, 1))
+
+    def test_should_post_home_paths_as_tilde(self):
+        home = os.environ["HOME"].rstrip("/")
+        self.out(1, f"boom in {home}/build/out.log\nGATE FAILED: 1 check (exit 1)\n" + self.block("FAIL (exit 1)", "not ready (1 failed, 0 not run)"))
+        _, posts, _ = self.gate()
+        self.assertIn("boom in ~/build/out.log", posts[0][3])
+        self.assertNotIn(home + "/", posts[0][3])
 
     def test_should_hold_at_operations_when_merge_tree_fails(self):
         self.tip = "f" * 40  # not in the clone: merge-tree exits 1 for it too, which is not a conflict

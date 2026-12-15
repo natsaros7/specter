@@ -167,11 +167,15 @@ class Operations:
         """[REQ-V260-07] The story's tip gated at its exact head, before the fill: git merge-tree against the default tip first (a
         conflict runs nothing), then the default branch's Gates on a fresh export of tip in the gate container, the block posted on
         story PR pr as one bot comment keyed by tip and the exit code. Returns on green, else Held; a result posted at tip is reused,
-        so the same tip never runs twice. Red is read first: a red tip is never taken for green."""
+        so the same tip never runs twice. Red is read first: a red tip is never taken for green. A conflict posts one line on pr."""
         key, red = f"tip={tip}", f"read the gate output on the story PR; fix in a task, {RELEASE}"
-        if self.plat.find_comment(pr, "gates", f"{key} rc=1"):  # guard: ORCH_SELFTEST_ONLY=o30
+        # a result is the marker our own comment ends with (Platform._body), never a marker line quoted inside a body
+        end = re.compile(rf"\n<!-- specter:bot obj=gates {key} rc=([01]) -->\n?\Z")
+        seen = {m[1] for c in self.plat._list(f"issues/{pr}/comments?per_page=100") if self.plat.is_our_bot(c.get("user"))
+                for m in [end.search(c.get("body") or "")] if m}
+        if "1" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
             raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", escalation.BUILD, red)
-        if self.plat.find_comment(pr, "gates", f"{key} rc=0"):  # guard: ORCH_SELFTEST_ONLY=o30
+        if "0" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
             return
         with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, main):
             # v250's gates.py --head order, in core._git (gates.git inherits the environment): both commits, then merge-tree, whose
@@ -180,6 +184,9 @@ class Operations:
             bad = [x for x in (main, tip) if core._git(owned, "rev-parse", "--verify", "--quiet", "--end-of-options", x + "^{commit}").returncode]
             m = None if bad else core._git(owned, "merge-tree", "--write-tree", main, tip)
             if m and m.returncode == 1:  # guard: ORCH_SELFTEST_ONLY=o30
+                if not self.plat.find_comment(pr, "gates-conflict", key):  # guard: ORCH_SELFTEST_ONLY=o30
+                    self.plat.post_comment(pr, "gates-conflict", key, f"The story's tip {tip} conflicts with the default branch ({main[:12]}): "
+                                           f"rebase orch/{f}/integration onto the default branch first; no gate ran.")
                 raise Held(s.n, f"the story's tip {tip[:12]} conflicts with the default branch ({main[:12]}): no gate ran", escalation.BUILD,
                            f"rebase orch/{f}/integration onto the default branch, {RELEASE}")
             if bad or m.returncode:  # guard: ORCH_SELFTEST_ONLY=o30
