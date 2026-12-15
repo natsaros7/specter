@@ -269,6 +269,38 @@ end32; touch "$S/trackfail"; keepj=1; org32 "$S/c" "$PC"; keepj=; rm -f "$S/trac
 [ "$rc" = 0 ] && printf '%s\n' "$d32" | grep -q '^- removed: 2 containers' && printf '%s\n' "$d32" | grep -q '^- the digest failed' \
   && ! printf '%s\n' "$d32" | grep -q 'Merged since' || fail "o32l: a failing track.py wanted the cleanup part and one failed line (rc=$rc): $d32"
 mv -f "$FB/docker.ok" "$FB/docker"; mv -f "$FB/gh.ok" "$FB/gh"
+# m: (v260 REQ-V260-07) the tip gated at its exact head at close, in sandbox c, the fake docker running the default tip's gates.py on
+#    the export: a green tip posts one gates comment on the story PR keyed by the tip, its block naming it, then the fill; the same
+#    tip again runs no gate container and posts nothing; a red tip posts its block and holds at the build manager, nothing filled;
+#    a tip that conflicts with main holds at the build manager with no gate run and no comment.
+tip32() { clean32 "$RC"; python3 "$F/seed.py" pr '{"headRefName":"orch/f/integration","headRefOid":"x","body":"s\n"}'
+  python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.comments"; d=json.load(open(f))
+for c in d: c["body"]=c["body"].replace("- feature: f\n","- feature: f\n- story_pr: 1\n")
+json.dump(d,open(f,"w"))'
+  m32=$(git --git-dir="$RC" rev-parse main); git -C "$S/c" checkout -q --detach "$m32"; printf '%s\n' "$1" > "$S/c/scripts/check.sh"
+  git -C "$S/c" -c user.name=t -c user.email=t@t commit -qam "tip: $1"; git -C "$S/c" push -qf "$RC" HEAD:refs/heads/orch/f/integration
+  tip=$(git -C "$S/c" rev-parse HEAD); git -C "$S/c" checkout -q --detach "$m32"; rm -f "$LOG"; }
+gates32() { jq15 comments 'sum(c["issue"] == 1 and "obj=gates tip='"$1"' rc='"$2"' -->" in c["body"] for c in d)'; }
+runs32() { grep -c -- '^--- run$' "$LOG" 2>/dev/null || true; }
+filled32() { jq15 prs 'd[0]["body"]' | grep -qF 'specter:story-filled'; }
+tip32 'exit 0'; org32 "$S/c" "$PC"; t32=$tip; g32=$(jq15 comments '"".join(c["body"] for c in d if "obj=gates tip='"$t32"' rc=0" in c["body"])')
+[ "$rc" = 0 ] && [ "$last" = "waiting: final review" ] && [ "$(gates32 "$t32" 0)" = 1 ] && [ "$(runs32)" = 1 ] && filled32 \
+  && printf '%s\n' "$g32" | grep -qF "Gates at the story tip $t32: green" && printf '%s\n' "$g32" | grep -qxF -- "- commit: $(printf %.7s "$t32")" \
+  || fail "o32m: a green tip wanted one gates comment whose block names it, then the fill (rc=$rc runs=$(runs32)): $out $err"
+python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); d[0]["body"]="s\n"; json.dump(d,open(f,"w"))'
+rm -f "$LOG"; org32 "$S/c" "$PC"
+[ "$rc" = 0 ] && [ "$(runs32)" = 0 ] && [ "$(gates32 "$t32" 0)" = 1 ] && filled32 \
+  || fail "o32m: the same tip again wanted no gate run and no second comment (rc=$rc runs=$(runs32)): $out $err"
+tip32 'exit 1'; org32 "$S/c" "$PC"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF '(rung build manager)' && [ "$(gates32 "$tip" 1)" = 1 ] && [ "$(gates32 "$tip" 0)" = 0 ] \
+  && [ "$(runs32)" = 1 ] && ! filled32 && ! grep -q -- '^--- pr edit' "$GL" \
+  || fail "o32m: a red tip wanted its block posted, a hold at the build manager and no fill (rc=$rc runs=$(runs32)): $out $err"
+tip32 'echo tip'; printf 'echo main\n' > "$S/c/scripts/check.sh"; git -C "$S/c" -c user.name=t -c user.email=t@t commit -qam "main moved"
+git -C "$S/c" push -q "$RC" HEAD:refs/heads/main; git -C "$S/c" checkout -q --detach "$m32"; org32 "$S/c" "$PC"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF 'next: rebase orch/f/integration onto the default branch' \
+  && printf '%s\n' "$out" | grep -qF '(rung build manager)' && [ "$(runs32)" = 0 ] && [ "$(jq15 comments 'sum("obj=gates " in c["body"] for c in d)')" = 0 ] \
+  || fail "o32m: a tip that conflicts with main wanted a hold and no gate run (rc=$rc runs=$(runs32)): $out $err"
+git --git-dir="$RC" update-ref refs/heads/main "$m32"
 clean32 "$RT"; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
 if sect o33 "story PR and retro input (v210 task 4): one draft story PR once ahead of main, section 1, the close fill, the retro comment"; then
