@@ -193,6 +193,7 @@ class CardGuardTest(Base):
         shutil.copytree(O.parent / "kit/scripts", repo / ".specs/kit/scripts", ignore=shutil.ignore_patterns("__pycache__"))
         git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
                                         capture_output=True, text=True, check=True).stdout.strip()
+        (repo / "README.md").write_text("root readme\n")  # a real root file: a bare name that exists at the root names it
         git("init", "-q")
         git("add", "-A")
         git("commit", "-q", "-m", "x")
@@ -234,6 +235,10 @@ class CardGuardTest(Base):
 
     def test_should_go_on_when_a_bare_root_name_is_named_next_to_an_unrelated_guarded_path(self):
         self.assertFalse(self.seat().card_guarded(self.card("Change `orchestrator/x.py` and `setup.py`")))
+
+    def test_should_go_on_when_a_bare_name_is_a_real_root_file_next_to_a_guarded_path_of_that_name(self):
+        for body in ("Root `README.md`: link `orchestrator/README.md` from it.", "Root README.md: link orchestrator/README.md from it."):
+            self.assertFalse(self.seat().card_guarded(self.card(body)), body)  # #644 review: the root file is the target, not a mention
 
     def test_should_skip_without_a_comment_when_dry(self):
         self.assertTrue(self.seat(dry=True).card_guarded(self.card("`orchestrator/x.py`")))

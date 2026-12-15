@@ -142,11 +142,12 @@ class Operations:
         n = issue["number"]
         text = f"{issue.get('title') or ''}\n{issue.get('body') or ''}"
         paths, ticked = set(paths_named(text)), backticked(text)  # a backticked name with no `/` or extension counts only when guarded
-        paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths)}  # `route.py` beside `x/route.py` names it
         if not paths | ticked:
             return False
         try:
             with self.main_tree() as (wt, sha):
+                # `route.py` beside `x/route.py` names it, unless a root `route.py` exists (then the root file may be the target)
+                paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths) and not (wt / p).exists()}
                 hits = Workspace.guarded(SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal), sorted(paths | ticked))
         except (Halt, PlatformError) as e:
             self.journal.write("card_guard_error", issue=n, error=str(getattr(e, "reason", e)))
