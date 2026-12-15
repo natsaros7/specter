@@ -172,6 +172,20 @@ class PathsTest(unittest.TestCase):
         self.assertEqual(operations.paths_named("Make the factory faster, i.e. soon."), [])
 
 
+CARD_43 = ("`orchestrator/escalation.py` still says routing does not exist. The comment above `KINDS` (line 15) reads "
+           '"rung that should decide it: #343\'s ladder, recorded only, no routing yet". Routing to the manager seats has '
+           'run since v180 (`orchestrator/route.py`, documented in `orchestrator/README.md` "Routing by rung").\n'
+           "\n"
+           "**Want:** the comment says what the rung is used for today: `route.py` dispatches the build, inspection or "
+           "operations manager seat for those rungs (platform runs in the container runtime), and the board and "
+           "maintainer rungs hold the halt for a person.\n"
+           "\n"
+           "**Done when:** the comment matches `route.py`; no behaviour change; G1 to G4 and G6 green.\n"
+           "\n"
+           "Source: specter#538 (item 1), found by the factory inventory on 2026-12-11. Re-filed from #33 (which carries "
+           "the v210 story marker) for the v260 live proof (specter#604).")
+
+
 class CardGuardTest(Base):
     def setUp(self):
         super().setUp()
@@ -179,6 +193,7 @@ class CardGuardTest(Base):
         shutil.copytree(O.parent / "kit/scripts", repo / ".specs/kit/scripts", ignore=shutil.ignore_patterns("__pycache__"))
         git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
                                         capture_output=True, text=True, check=True).stdout.strip()
+        (repo / "README.md").write_text("root readme\n")  # a real root file: a bare name that exists at the root names it
         git("init", "-q")
         git("add", "-A")
         git("commit", "-q", "-m", "x")
@@ -213,6 +228,21 @@ class CardGuardTest(Base):
 
     def test_should_go_on_when_only_symbols_are_named(self):
         self.assertFalse(self.seat().card_guarded(self.card("Rename `run` and `choose`")))
+
+    def test_should_skip_when_a_bare_name_is_the_basename_of_a_named_guarded_path(self):
+        card = {"number": 43, "title": "escalation.py: the KINDS comment still says there is no routing", "body": CARD_43}  # dogfood card #43 (#604)
+        self.assertTrue(self.seat().card_guarded(card))
+
+    def test_should_go_on_when_a_bare_root_name_is_named_next_to_an_unrelated_guarded_path(self):
+        self.assertFalse(self.seat().card_guarded(self.card("Change `orchestrator/x.py` and `setup.py`")))
+
+    def test_should_go_on_when_a_bare_name_is_a_real_root_file_next_to_a_guarded_path_of_that_name(self):
+        for body in ("Root `README.md`: link `orchestrator/README.md` from it.", "Root README.md: link orchestrator/README.md from it."):
+            self.assertFalse(self.seat().card_guarded(self.card(body)), body)  # #644 review: the root file is the target, not a mention
+
+    def test_should_skip_when_a_bare_name_is_too_long_for_the_filesystem(self):
+        long = "a" * 300  # a basename over 255 bytes: the root check must not raise out of the organize run (#644 review)
+        self.assertTrue(self.seat().card_guarded(self.card(f"Fix `orchestrator/{long}.py` and `{long}.py`.")))
 
     def test_should_skip_without_a_comment_when_dry(self):
         self.assertTrue(self.seat(dry=True).card_guarded(self.card("`orchestrator/x.py`")))
