@@ -1,5 +1,5 @@
 """operations (v260 task 1): the floor preflight, the card's path reader and guard, the spec guard's task check; story end's cases
-are in operations_end_test.py, run from here too.
+are in operations_end_test.py and the tip gate run's in operations_tip_test.py, run from here too.
 Run: python3 -B operations_test.py (one line per case)."""
 import os
 import re
@@ -17,6 +17,7 @@ sys.path.insert(0, str(O))
 import operations  # noqa: E402
 import organize  # noqa: E402
 import core  # noqa: E402
+import platform_gh  # noqa: E402
 import spec_station  # noqa: E402
 
 BOX = "specter-box:0.2"
@@ -53,8 +54,16 @@ class Plat:
     def check(self):
         pass
 
+    def is_our_bot(self, user):
+        return (user or {}).get("login") == "factory[bot]"
+
+    def _list(self, path):
+        """The comments posted on the item the path names, the bot as author, oldest first."""
+        n = int(re.search(r"issues/(\d+)/comments", path)[1])
+        return [{"user": {"login": "factory[bot]"}, **c} for (k, _, _), c in self.comments.items() if k == n]
+
     def find_comment(self, n, obj, key):
-        return self.comments.get((n, obj, key))
+        return platform_gh.Platform._find(self, self._list(f"issues/{n}/comments"), obj, key)  # the real marker match, any line
 
     def post_comment(self, n, obj, key, text, found=None):
         self.posts.append((n, obj, key, text, found))
@@ -271,4 +280,5 @@ class ByHandTest(unittest.TestCase):
 
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
+    from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
     unittest.main(verbosity=2)

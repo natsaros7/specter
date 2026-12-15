@@ -196,9 +196,9 @@ class StoryEndTest(Base):
         o.tip, o.merged, o.retro_input = (lambda s, f: ("r", sha, "")), (lambda f: []), (lambda *a: None)
         self.plat._list = lambda path: []
         self.plat.gh = lambda *a: order.append("fill") or SimpleNamespace(returncode=0)
-        o.story_end = lambda s, f: order.append("end")
+        o.story_end, o.tip_gates = (lambda s, f: order.append("end")), (lambda *a: order.append("gates"))
         o.close(self.story(), "f")
-        self.assertEqual(order, ["fill", "end"])
+        self.assertEqual(order, ["gates", "fill", "end"])
 
 
 
