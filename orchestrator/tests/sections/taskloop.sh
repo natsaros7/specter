@@ -272,7 +272,7 @@ mv -f "$FB/docker.ok" "$FB/docker"; mv -f "$FB/gh.ok" "$FB/gh"
 # m: (v260 REQ-V260-07) the tip gated at its exact head at close, in sandbox c, the fake docker running the default tip's gates.py on
 #    the export: a green tip posts one gates comment on the story PR keyed by the tip, its block naming it, then the fill; the same
 #    tip again runs no gate container and posts nothing; a red tip posts its block and holds at the build manager, nothing filled;
-#    a tip that conflicts with main holds at the build manager with no gate run and no comment.
+#    a tip that conflicts with main posts one rebase line on the story PR (no gates comment) and holds at the build manager, no gate run.
 tip32() { clean32 "$RC"; python3 "$F/seed.py" pr '{"headRefName":"orch/f/integration","headRefOid":"x","body":"s\n"}'
   python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.comments"; d=json.load(open(f))
 for c in d: c["body"]=c["body"].replace("- feature: f\n","- feature: f\n- story_pr: 1\n")
@@ -299,7 +299,8 @@ tip32 'echo tip'; printf 'echo main\n' > "$S/c/scripts/check.sh"; git -C "$S/c" 
 git -C "$S/c" push -q "$RC" HEAD:refs/heads/main; git -C "$S/c" checkout -q --detach "$m32"; org32 "$S/c" "$PC"
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF 'next: rebase orch/f/integration onto the default branch' \
   && printf '%s\n' "$out" | grep -qF '(rung build manager)' && [ "$(runs32)" = 0 ] && [ "$(jq15 comments 'sum("obj=gates " in c["body"] for c in d)')" = 0 ] \
-  || fail "o32m: a tip that conflicts with main wanted a hold and no gate run (rc=$rc runs=$(runs32)): $out $err"
+  && [ "$(jq15 comments 'sum(c["issue"] == 1 and "obj=gates-conflict tip='"$tip"' -->" in c["body"] for c in d)')" = 1 ] \
+  || fail "o32m: a conflicting tip wanted one rebase line on the story PR, a hold and no gate run (rc=$rc runs=$(runs32)): $out $err"
 git --git-dir="$RC" update-ref refs/heads/main "$m32"
 clean32 "$RT"; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
