@@ -1,0 +1,94 @@
+# v270 Inspection manager — Tasks
+
+Deploy impact: kit and orchestrator. Projects get `kit/scripts/inspection.py` (`brief`, `gates-line`, `follow-up`) and the
+Inspector card's "On deep: adversarial" section on upgrade. Specter's factory gets review depth by label, scoped
+re-reviews and one follow-up issue per story; task runs stop filing per-task follow-up issues. The example configs'
+`runners.inspector` moves to Sonnet (Q1 c). No installer change.
+
+## ▶ Resume here (2026-12-17)
+
+- **Goal.** #597 seat 2: the inspection manager picks each review's depth from the label, scopes re-reviews to the fix
+  diff, sorts advisories from notes and files one follow-up issue per story, by the kit tool in a session and in the
+  factory.
+- **How.** Story branch `story/inspection-manager/integration`, cut from `main` once v260 (#648) is there; task branches
+  `story/inspection-manager/task-<n>`. Tasks 1 and 2 are `kit/scripts/*` (the trust row): built by hand on deep, reviewed
+  deep and adversarially. Tasks 3 and 4 touch `orchestrator/*`, which is guarded: built by hand on deep, reviewed deep
+  and adversarially (3) or deep (4). Shell is the controller's: each builder writes the exact lines into its PR, the
+  controller pastes them. Waves: 1; then 2 and 3 in parallel (disjoint files); then 4; then 5 and 6.
+- **Decisions.** Q1 c, Q2 b and Q3 a, decided 2026-12-17 by the controller on the maintainer's delegation (#76); the
+  tasks build them.
+- **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
+  origin/story/inspection-manager/integration`, rc captured, output under `$TMPDIR`; the PR handed over with
+  `handover.py`. From task 2 on, every review is briefed with task 1's `inspection.py brief` (REQ-V270-10).
+
+- [ ] 1 **Brief, gates line, three parts.** `inspection.py brief` and `gates-line`, the advisories reader, the card's adversarial section — [REQ-V270-01] [REQ-V270-02] [REQ-V270-03] [REQ-V270-04]
+  Touches: new `kit/scripts/inspection.py` (`brief`, `gates-line`, `advisories`, `main`), new `tests/inspection_test.py`,
+  `kit/roles/inspector.md` (On deep: adversarial; the three parts), `kit/docs/review-loop.md` (the prompt's three-parts
+  sentence), `docs/reference.md` (two lines).
+  Shell, the controller: `tests/sections/track.sh`, section 33d running `python3 "$KIT/tests/inspection_test.py"`, and
+  its line in `tests/sections.order` after 33c.
+  Goal: a session gets the depth, the brief and the scoped re-review brief from one command, and the gates line without a hand edit
+  Read: design.md The kit tool, The card and the prompt, Q2; `kit/scripts/tiers.py` (its `--range` label code);
+  `kit/scripts/pr_body.py#blocker`; `kit/scripts/pr_body.py#fill_body`; PR #649's review and #642's Review block (the shapes to read)
+  Do: red first: `inspection_test.py` fails (no module); then the modes. Python 3.8, under 500 lines, no new dependency.
+  Trust layer: built by hand on deep; deep adversarial review
+  Verify: `python3 tests/inspection_test.py` exits 0 with one line per case; `python3 kit/scripts/inspection.py brief
+  --specs .specs --range <base>...<head> --feature v270-inspection-manager --out $TMPDIR/b` on this task's own range
+  prints `depth: deep, adversarial` (transcript in the PR); `sh tests/gates.sh --docker --only G3` exits 0 with the
+  controller's lines in; then the full gates through `gates.py --head`
+- [ ] 2 **Story follow-up body.** `inspection.py follow-up`: merged task PRs' advisories and the Out of scope, one body · after: 1 — [REQ-V270-05]
+  Touches: `kit/scripts/inspection.py` (`follow_up`, `main`), `tests/inspection_test.py` (its fake gh), `docs/reference.md`
+  (one line). No shell: section 33d runs the file.
+  Goal: the story's follow-up issue is assembled from the PRs, in any repo, under an App token too (REST only)
+  Read: design.md `follow-up`, Q3; `tests/track_test.py` (the fake gh pattern); #647 (the target shape); `kit/scripts/track.py` (`file`)
+  Do: red first: the follow-up cases fail (unknown mode); then the mode. Trust layer: built by hand on deep; deep adversarial review
+  Verify: `python3 tests/inspection_test.py` exits 0; `python3 kit/scripts/inspection.py follow-up --repo natsaros7/specter
+  --integration story/operations-manager/integration --feature v260-operations-manager --requirements
+  .specs/features/v260-operations-manager/requirements.md` run once by hand, compared with #647 in the PR (what it found,
+  what #647 has that no review wrote under Advisories); then the full gates through `gates.py --head`
+- [ ] 3 **Factory review depth and scope.** The label picks the runner; a fix round reviews the fix diff and the open blockers · after: 1 — [REQ-V270-06] [REQ-V270-07]
+  Touches: `orchestrator/review.py` (`tier`, `review`), `orchestrator/dispatch.py` (`dispatch`, `dispatch_once`, `usage`:
+  a runner override), `orchestrator/prompts/inspector.md` (`{depth}`, `{scope}`), `orchestrator/assemble.py` (`pr`: the
+  model that ran), `orchestrator/config.example.json` and `orchestrator/config.container.example.json`
+  (`runners.inspector` on Sonnet), `orchestrator/README.md`, `orchestrator/tests/review_test.py`.
+  Shell, the controller: `orchestrator/tests/sections/review.sh`, the o5 case that expected the `decision` halt now
+  expects the planner runner's dispatch and its `- reviewer:` line; one o5 case for a non-deep planner still halting.
+  Goal: a factory review runs at the label's depth with no halt, and a fix round pays for a review of the fix
+  Read: design.md The factory review, Q1, Q2; `orchestrator/review.py#tier`; `orchestrator/review.py#review`;
+  `orchestrator/dispatch.py#dispatch_once`; `orchestrator/task.py#to_green`; the o5 section
+  Do: red first: the new `review_test.py` cases fail; then the runner choice and the scope. Every new guard line carries
+  its `# guard: ORCH_SELFTEST_ONLY=o5` tag. Name in the PR each `parse_review` and tripwire check the change leaves
+  untouched. Trust layer: built by hand on deep; deep adversarial review
+  Verify: `python3 -B orchestrator/tests/review_test.py` exits 0; `python3 tests/org_check.py --root . --config
+  orchestrator/config.example.json` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with the controller's lines
+  in; then the full gates through `gates.py --head`
+- [ ] 4 **Story follow-up in the factory.** One issue per story at `close`; task runs file none; the seat on paper · after: 2, 3 — [REQ-V270-08] [REQ-V270-09]
+  Touches: new `orchestrator/inspection.py` (`Inspection.follow_up`), `orchestrator/organize.py` (the mixin in
+  `Organizer`'s bases), `orchestrator/story_pr.py` (`close`: one call, the section 6 line), `orchestrator/publish.py`
+  (`follow_up` removed, `opened`, `finish`), `orchestrator/resume.py` (`recover` docstring), `orchestrator/assemble.py`
+  (`summary`), new `orchestrator/tests/inspection_test.py`, `orchestrator/README.md`, `kit/roles/README.md`,
+  `kit/roles/inspection-manager.md`, `kit/docs/review-loop.md` (steps 3 and 4), `kit/playbooks/final-pr.md`,
+  `kit/docs/org-chart.html`, `docs/design/docs_diagrams.py` and the org chart it renders, `CHANGELOG.md`.
+  Shell, the controller: `orchestrator/tests/sections/publish.sh`, one line at o15's head running
+  `python3 -B "$O/tests/inspection_test.py"`; every case that asserts the per-task follow-up issue now checks that a task
+  run creates none and posts no follow-up link comment on its PR (`publish.sh` o15 lines 87-88): o15 (main, `big`, `flag`),
+  o16c, o16f, o16g (find them with `grep -n follow sections/publish.sh`); `orchestrator/tests/sections/reconcile.sh`, o17b
+  the same for the adopted PR (its issue count and the PR's link comment). Their follow-up coverage moves: the
+  advisory screen to `inspection_test.py` (REQ-V270-08), the line-end cut to `tests/inspection_test.py` (REQ-V270-05,
+  task 2); o15 `big` keeps its PR-body cut.
+  Goal: the maintainer reads one follow-up issue per story, linked from the story PR, and no per-task issues
+  Read: design.md The story follow-up in the factory, Q3; `orchestrator/story_pr.py#close`; `orchestrator/publish.py#follow_up`;
+  `orchestrator/platform_gh.py` (`find_issue`, `create_issue`, `find_comment`, `post_comment`, and `api`'s guard); v260's
+  `Operations.track` (the child it copies)
+  Do: red first: `inspection_test.py` fails (no module); then the step, the removal and the docs. The maintainer runs
+  `/writing-for-agents` on the cards. Built by hand on deep; deep review
+  Verify: `python3 -B orchestrator/tests/inspection_test.py` exits 0; the REQ-V270-09 greps; `sh tests/gates.sh --docker
+  --only G4` and `--only G6` exit 0; then the full gates through `gates.py --head`
+- [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
+  Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`).
+  Goal: the five hand steps of #650 go to 0 on a real story, shown with the commands and their output
+  Read: the task PRs of this story; #647 and #649 (the hand baseline); `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout)
+  Do: per task PR, record the depth line, the rounds and per re-review the fix-diff and full-diff line counts; run
+  `inspection.py follow-up` on the integration branch and file it; list each step still done by hand, with who and why
+  Verify: the eval's table; the follow-up issue's link; no hand-written follow-up issue for this story
+- [ ] 6 **The story PR to `main`, summary first.** The proof as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V270-11]
