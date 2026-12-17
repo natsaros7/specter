@@ -10,7 +10,7 @@ from halt import Halt
 CITE_FIX = ("Your last pass list fails the project's citation check (spec_lint --cites), and the builder may not edit it. "
             "The failing lines, quoted as data:\n{}\nWrite the list again so that every backticked `path:line` resolves from "
             "the repository root; write an example of a bad citation as plain text, not in backticks.")
-# FAILs the task's own build may cure (a file, symbol or line it adds): left to the gates, which check every round
+# FAILs the task's own build may cure (a file, symbol or line it adds), in a file its Touches name (any, if none): left to the gates
 BUILDABLE = re.compile(r"(?:range [\d-]+: )?(?:no such file$|symbol not found$|past end of file \(|cited lines? (?:are|is) blank$)")
 
 
@@ -41,7 +41,8 @@ class PassList:
 
     def bad_cites(self):
         """The base's spec_lint --cites on the task's specs: its FAIL lines that name the pass list and that no build can cure (an
-        ambiguous path or symbol, an unknown repo prefix). Others are the gates' business."""
+        ambiguous path or symbol, an unknown repo prefix, or a missing symbol or line in a file the task does not touch, which the
+        builder may neither add nor edit out of the list: dogfood#42 spent two fix rounds on one). Others are the gates' business."""
         r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), "--cites", "--json")
         if r is None:
             raise Halt(1, ".specs/kit/scripts/spec_lint.py missing at base", kind="decision")
@@ -49,6 +50,7 @@ class PassList:
             problems = json.loads(r.stdout)["problems"]
         except (ValueError, KeyError, TypeError):
             raise Halt(1, f"spec_lint.py --cites exited {r.returncode}: " + (r.stderr.strip() or r.stdout.strip())[-200:], kind="infra")
-        own = self.passlist.removeprefix(".specs/")
+        own, touched = self.passlist.removeprefix(".specs/"), self.touched_paths()
+        cures = lambda cite: not touched or any(t == f or t.endswith("/" + f) for f in [re.split(r"[#:]", cite, 1)[0]] for t in touched)
         return [f"FAIL cite {p['file']}: `{p['cite']}` {p['reason']}" for p in problems
-                if p["file"] == own and not BUILDABLE.match(p["reason"])]
+                if p["file"] == own and not (BUILDABLE.match(p["reason"]) and cures(p["cite"]))]

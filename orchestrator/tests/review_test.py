@@ -1,10 +1,13 @@
 """review.parse_review: the reviewer's verdict table, parsed fail closed (o5). Pure: no task run. Run: python3 review_test.py"""
+import json
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import passlist  # noqa: E402
 import review  # noqa: E402
 from halt import Halt  # noqa: E402
 
@@ -67,6 +70,30 @@ class ParseReviewTest(unittest.TestCase):
     def test_should_not_count_the_header_when_it_names_no_severity_word_alone(self):
         # the header holds "Severity", not "blocker" or "advisory": it must not read as a stray verdict row
         self.assertEqual(review.parse_review(report(ROW))[1][0][1][0], "blocker")
+
+
+class PassListCitesTest(unittest.TestCase):
+    """passlist.bad_cites: the pass list's citation FAILs the build cannot cure, so the inspector is asked once more (#477)."""
+    OWN = ".specs/features/f/done-2.md"
+
+    def bad(self, problems, touches):
+        out = json.dumps({"problems": [{"file": f.removeprefix(".specs/"), "cite": c, "reason": r} for f, c, r in problems]})
+        run = SimpleNamespace(passlist=self.OWN, task_wt=Path("/x"), touched_paths=lambda: touches,
+                              kit=lambda *a: SimpleNamespace(stdout=out, stderr="", returncode=1))
+        return passlist.PassList.bad_cites(run)
+
+    def test_should_report_a_missing_symbol_when_its_file_is_not_one_the_task_touches(self):  # dogfood#42, v260 live run 9
+        self.assertEqual(len(self.bad([(self.OWN, "specter_run.py#task_items", "symbol not found")], ["docs/ui/brief.md"])), 1)
+
+    def test_should_leave_a_missing_symbol_to_the_gates_when_the_task_touches_its_file(self):
+        for cite in ("orchestrator/new.py#run", "new.py#run"):  # the path as written, or the bare name of a touched file
+            self.assertEqual(self.bad([(self.OWN, cite, "symbol not found")], ["orchestrator/new.py"]), [], cite)
+
+    def test_should_leave_a_missing_file_to_the_gates_when_the_task_declares_no_touches(self):  # o11's newfile plant
+        self.assertEqual(self.bad([(self.OWN, "docs/new.md:3", "no such file")], []), [])
+
+    def test_should_ignore_a_fail_in_another_file(self):
+        self.assertEqual(self.bad([(".specs/features/f/design.md", "x.py#y", "ambiguous")], []), [])
 
 
 if __name__ == "__main__":
