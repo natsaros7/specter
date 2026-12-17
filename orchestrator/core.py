@@ -46,8 +46,9 @@ def _runner(runners, role):
     model = r.get("model")
     if not isinstance(model, str) or not MODEL.fullmatch(model):
         die(f"runners.{role}.model", "must be a full model id like claude-opus-5-5")
-    if r.get("report", "file") != "file":
-        die(f"runners.{role}.report", 'must be "file"')
+    runs = [cmd[i + 1] for i, a in enumerate(cmd[:-1]) if a == "--model"] + [a[8:] for a in cmd if a.startswith("--model=")]
+    if any(m != model for m in runs):  # the PR's reviewer line and the family check read model: it must be what cmd runs
+        die(f"runners.{role}.model", f"must match the --model in cmd ({', '.join(runs)})")
     env_pass = r.get("env_pass", [])
     if not isinstance(env_pass, list) or not all(isinstance(n, str) and ENV_NAME.fullmatch(n) for n in env_pass):
         die(f"runners.{role}.env_pass", "must be a list of environment variable names like API_KEY")
@@ -64,7 +65,7 @@ def load_config(path):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight",
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight", "gate_cpus",
                      "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))  # queue: board_queue.py; organize: organize.py
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
@@ -108,8 +109,9 @@ def load_config(path):
     if not isinstance(box_memory, str) or not re.fullmatch(r"[1-9]\d*[mg]", box_memory):
         die("box_memory", 'must be a string like "4g" or "512m"')
     box_cpus = raw.get("box_cpus", 2)
-    if type(box_cpus) not in (int, float) or not 0 < box_cpus <= 64:
-        die("box_cpus", "must be a number above 0 and up to 64")
+    gate_cpus = raw.get("gate_cpus", box_cpus)  # the gate box's own quota: G6 shards only at 4+ CPUs (tests/gates.sh)
+    for k, v in (("box_cpus", box_cpus), ("gate_cpus", gate_cpus)):
+        type(v) in (int, float) and 0 < v <= 64 or die(k, "must be a number above 0 and up to 64")
     md = raw.get("max_dispatches", 7)
     if type(md) is not int or not 1 <= md <= 7:
         die("max_dispatches", "must be an integer from 1 to 7")
@@ -128,7 +130,7 @@ def load_config(path):
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
             "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "queue": board_queue.queue_of(queue), "story_usd": story_usd,
             "runners": runners, "gate_image": images["gate_image"], "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus,
-            "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
+            "gate_cpus": gate_cpus, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
@@ -175,6 +177,7 @@ def box_cmd(box, cmd, cwd, timeout_s):
             "--sysctl", "net.ipv6.conf.all.disable_ipv6=1", "--sysctl", "net.ipv6.conf.default.disable_ipv6=1",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", BOX_TOKEN, "-e", "PYTHONDONTWRITEBYTECODE=1",
             "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}", "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+            "-e", "CLAUDE_CODE_PROMPT_CACHE_TTL=5m",  # a dispatch rereads its cache within minutes; a 1 h write costs 2x input
             *[a for d, mode in box["mounts"] for a in ("-v", f"{d}:{d}" + (":ro" if mode == "ro" else ""))],
             "-w", str(cwd), "-v", f"{BOX_M2}:/home/agent/.m2", box["image"], "timeout", "-k", "10", str(timeout_s + 30), *cmd]
 
