@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the project's gates in order and print a summary block for the PR description. Python 3.8+, stdlib only.
 
-Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] | --help
+Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] [--scope REF] | --help
        default DIR = the .specs/ this script is installed in; default PATH = DIR/steering/spec-rules.md
 
 --head SHA --base REF gates an exact commit, never the working tree. The caller fetches REF first (no network call
@@ -38,6 +38,13 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         default run: no --file, every row exit 0, the copy unchanged, none of the `gates_partial_env` variables set
         (spec-kit.json, the invoking checkout's list and the head's together). The pre-push
         hook skips a tree it names.
+--scope REF (either mode) runs only the rows the changed paths can affect: the paths of `git diff` from the merge base of
+        REF and HEAD (or REF itself when there is none) to the tree, plus untracked files, from the repo top. A row whose
+        optional `Runs on` cell holds no code span always runs; one with globs runs when a glob matches a path (tiers.py's
+        `hit`). Every row runs when there is no changed path, REF is not a commit, git fails, a path matches no glob of any
+        row, or a path is the table file or a kit `gates.py`, `tiers.py` or `spec_lint.py`. The scope is fixed before the
+        first row; other rows print `skipped (out of scope)`, a `- scope:` line goes above `started at`, a green verdict
+        reads `ready (K passed, S out of scope)` when it skipped any. A scoped run never writes the green marker.
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
@@ -62,14 +69,19 @@ def evidence(output):
     (so never a blank, `[INFO] ----` or `=====`), and not one scan_text.py flags (a test library's notice to agents often ends
     the output). If every such line is flagged, or there is none, `exit 0` (v100 section 29b): no flagged text is quoted."""
     lines = [l.strip() for l in output.splitlines() if re.search(r"[A-Za-z0-9]", re.sub(r"^\s*\[\w+\]", "", l))]
-    try:  # sibling script, by path: gates.py also runs with -I, which has no script directory on sys.path
-        spec = importlib.util.spec_from_file_location("scan_text", Path(__file__).with_name("scan_text.py"))
-        mod = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(mod)
-        clean = [l for l in lines if not mod.scan(l, [])]
+    try:
+        clean = [l for l in lines if not sibling("scan_text").scan(l, [])]
     except Exception:  # noqa: BLE001 - no scanner here: the PR text screen still runs on the line
         clean = lines
     return (clean or ["exit 0"])[-1]
+
+
+def sibling(name):
+    """A kit script beside this one, by path: gates.py also runs with -I, which has no script directory on sys.path."""
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).with_name(name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def split_row(line):
@@ -77,8 +89,9 @@ def split_row(line):
     return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
-def gate_rows(text):
-    """[(label, command)] from the first Gate/Command table, or None when there is none. Raises ValueError on a row
+def gate_rows(text, globs=False):
+    """[(label, command)] from the first Gate/Command table, or None when there is none; with globs, [(label, command,
+    globs)], the globs being the code spans of an optional `Runs on` cell (() without one). Raises ValueError on a row
     whose Command cell doesn't hold exactly one code span, or whose label is empty or already used."""
     head, rows = None, []
     for line in text.splitlines():
@@ -102,9 +115,9 @@ def gate_rows(text):
             raise ValueError("gate '" + label + "' needs exactly one `command` in its Command cell, found " + str(len(spans)))
         if re.fullmatch(r"<[^<>]*>", spans[0].strip()):
             raise ValueError("gate '" + label + "' still holds the template placeholder " + spans[0])
-        if not label or label in [l for l, _ in rows]:
+        if not label or label in [r[0] for r in rows]:
             raise ValueError("gate label '" + label + "' is " + ("already used by an earlier row" if label else "empty") + ": each row needs its own")
-        rows.append((label, spans[0]))
+        rows.append((label, spans[0]) + ((tuple(re.findall(r"`([^`]+)`", get("runs on"))),) if globs else ()))
     return rows or None
 
 
@@ -121,6 +134,66 @@ def commit(root):
         return "none"
     dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True, text=True).stdout.strip()
     return sha.stdout.strip() + ("+dirty" if dirty else "")
+
+
+def changed(root, ref):
+    """(paths, merge base) of the tree at root against REF, every path from the repo top; (None, why) when git fails."""
+    top = git(root, "rev-parse", "--show-toplevel")
+    sha = git(root, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
+    if top.returncode or sha.returncode:
+        return None, ref + " is not a commit here"
+    top, sha = top.stdout.strip(), sha.stdout.strip()  # only the 40-hex sha from here on, never REF
+    mb = git(top, "merge-base", sha, "HEAD")
+    if mb.returncode not in (0, 1):
+        return None, "git merge-base failed"
+    base = mb.stdout.strip() or sha  # no merge base: a shallow export holding the base and the head
+    diff = git(top, "diff", "--no-renames", "--no-relative", "--ignore-submodules=none", "--name-only", "-z", base, "--")
+    new = git(top, "ls-files", "--others", "--exclude-standard", "--full-name", "-z")
+    if diff.returncode or new.returncode:
+        return None, "git diff failed"
+    return sorted({p for p in (diff.stdout + new.stdout).split("\0") if p}), base
+
+
+RULES = tuple("/kit/scripts/" + n for n in ("gates.py", "tiers.py", "spec_lint.py"))
+
+
+def scope(rows, paths, rules):
+    """(labels, why) for rows [(label, command, globs)] and the changed paths: the always rows plus each row a path hits,
+    why None; or every label and why: no path, tiers.py not loading, a rules change (the table file `rules`, a path
+    from the top or None, or a kit script that reads it), or a path no glob claims."""
+    every = [r[0] for r in rows]
+    if not paths:
+        return every, "no changed path"
+    try:
+        tiers = sibling("tiers")
+    except Exception as err:  # noqa: BLE001 - no matcher: every row, never a skipped one
+        return every, "tiers.py did not load: " + str(err)
+    hit, key = tiers.hit, tiers.key  # folded as hit folds: KIT/Scripts/Gates.py is gates.py on APFS
+    for p in paths:
+        if (rules and key(p) == key(rules)) or key("/" + p).endswith(tuple(key(r) for r in RULES)):
+            return every, "rules change " + p
+    claimed = [g for r in rows for g in r[2]]
+    for p in paths:
+        if not hit(p, claimed):
+            return every, "unclaimed path " + p
+    return [l for l, _, g in rows if not g or any(hit(p, g) for p in paths)], None
+
+
+def scope_line(rows, root, rules, ref):
+    """(labels to run, the `- scope:` line) for --scope REF, taken before the first row runs; every label on any error."""
+    try:
+        paths, base = changed(root, ref)
+        if paths is None:
+            labels, why = [r[0] for r in rows], base
+        else:
+            top = Path(git(root, "rev-parse", "--show-toplevel").stdout.strip()).resolve()
+            rel = rules.relative_to(top).as_posix() if top in rules.parents else None
+            labels, why = scope(rows, paths, rel)
+    except Exception as err:  # noqa: BLE001 - undecodable git output and the like: every row
+        labels, why = [r[0] for r in rows], "scope failed: " + str(err)
+    if why:
+        return labels, "- scope: every row (" + why + ")"
+    return labels, "- scope: %d changed paths since %s; %d of %d rows" % (len(paths), base[:7], len(labels), len(rows))
 
 
 LIVE, STOPPING = set(), []  # the rows running now; the signals stop() got. stop() takes no lock: set add, discard and
@@ -198,7 +271,7 @@ def parallel_ids(specs):
     return listed(specs, "gates_parallel", '["G3", "G6"]')
 
 
-USAGE = "usage: gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] | --help"
+USAGE = "usage: gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] [--scope REF] | --help"
 
 
 def refuse(msg):
@@ -224,26 +297,28 @@ def main(argv):
         print(__doc__.strip())
         return 0
     specs = Path(__file__).resolve().parents[2]
-    rules, head, base = None, None, None
-    for flag in ("--specs", "--file", "--head", "--base"):
+    rules, head, base, ref = None, None, None, None
+    for flag in ("--specs", "--file", "--head", "--base", "--scope"):
         if flag in argv:
             i = argv.index(flag)
             if i + 1 >= len(argv):
                 return refuse(USAGE)
             value, argv = argv[i + 1], argv[:i] + argv[i + 2:]
-            if flag == "--head" or flag == "--base":
+            if flag == "--scope":
+                ref = value
+            elif flag == "--head" or flag == "--base":
                 head, base = (value, base) if flag == "--head" else (head, value)
             else:
                 specs, rules = (Path(value).resolve(), rules) if flag == "--specs" else (specs, Path(value).resolve())
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
-    full = rules is None  # only the project's own table makes a run the one a marker may vouch for
+    full = rules is None and ref is None  # only the project's whole table makes a run the one a marker may vouch for
     rules = rules or specs / "steering" / "spec-rules.md"
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a signal the caller ignores (nohup) stays ignored
         if signal.getsignal(s) is not signal.SIG_IGN:
             signal.signal(s, stop)
     if head is None and base is None:
-        return gate_table(specs, rules, specs.parent)
+        return gate_table(specs, rules, specs.parent, ref)
     if head is None or base is None:
         return refuse("--head and --base go together; " + USAGE)
     top = git(specs, "rev-parse", "--show-toplevel")
@@ -255,6 +330,9 @@ def main(argv):
         if r.returncode:
             return refuse(name + " " + x + " is not a commit here (fetch it first)")
     sha, base_sha = (r.stdout.strip() for r in shas)
+    if ref is not None:  # resolved here: HEAD or @{u} inside the copy would name the copy's own
+        r = git(top, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
+        ref = ref if r.returncode else r.stdout.strip()
     merge = git(top, "merge-tree", "--write-tree", base_sha, sha)
     if merge.returncode == 1:
         return refuse(sha + " conflicts with " + base + ": rebase first")
@@ -271,7 +349,7 @@ def main(argv):
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())
         before = tree(copy / where[2])
-        rc = gate_table(*(copy / p for p in where))
+        rc = gate_table(*[copy / p for p in where] + [ref])
         if rc == 0 and full and tree(copy / where[2]) == before:  # a row that changed the tree did not test the tree it names
             mark_green(top, sha, base_sha, where[1], (specs, copy / where[0]))
         return rc
@@ -306,15 +384,15 @@ def mark_green(top, sha, base_sha, rules, specs_dirs):
         pass
 
 
-def gate_table(specs, rules, root):
-    """Run the Gates table at `rules` from `root` and print the block; the exit code."""
+def gate_table(specs, rules, root, ref=None):
+    """Run the Gates table at `rules` from `root` and print the block; the exit code. With ref, only the --scope rows."""
     try:
-        rows = gate_rows(rules.read_text())
+        table = gate_rows(rules.read_text(), globs=True)
     except OSError:
         return refuse("no " + str(rules))
     except ValueError as err:
         return refuse(str(rules) + ": " + str(err))
-    if not rows:
+    if not table:
         return refuse("no Gates table (| # | Gate | Command |) in " + str(rules) + "; add one, see .specs/kit/templates/steering/spec-rules.md")
     try:
         par = parallel_ids(specs)
@@ -323,7 +401,10 @@ def gate_table(specs, rules, root):
     summary, failed, nfail = [], 0, 0
     if not root.is_dir():
         return refuse("no project folder " + str(root))
+    pairs = [r[:2] for r in table]
+    labels, line = scope_line(table, root, rules, ref) if ref is not None else ([l for l, _ in pairs], "")
     before, started = tree(root), commit(root)
+    rows, out = [r for r in pairs if r[0] in labels], len(pairs) - len(labels)
     group = [r for r in rows if r[0].split()[0] in par]
     runs = {}
     for label, cmd in [r for r in rows if r not in group]:  # the rows outside the lanes first: the lanes hold the slow ones (#658)
@@ -333,8 +414,11 @@ def gate_table(specs, rules, root):
     if group and not any(r.returncode for r in runs.values()):  # then the whole group at once
         with ThreadPoolExecutor(len(group)) as pool:
             runs.update(zip([l for l, _ in group], pool.map(lambda r: lane(root, *r), group)))
-    for label, _ in rows:  # the block keeps table order
+    for label, _ in pairs:  # the block keeps table order
         run = runs.get(label)
+        if label not in labels:
+            summary.append("- " + label + ": skipped (out of scope)")
+            continue
         if run is None:
             summary.append("- " + label + ": not run")
             continue
@@ -346,10 +430,11 @@ def gate_table(specs, rules, root):
             continue
         summary.append("- " + label + ": pass (" + evidence(run.stdout) + ")")
     skipped = sum(l.endswith(": not run") for l in summary)  # a gate's output sits inside "pass (...)", so it can't end so
-    verdict = "not ready (%d failed, %d not run)" % (nfail, skipped) if failed else "ready (%d passed)" % len(summary)
-    changed = "\n- tree changed during gates" if tree(root) != before else ""
-    print("### Gates\n" + "\n".join(summary) + changed + "\n- started at: " + started + "\n- commit: " + commit(root)
-          + "\n- verdict: " + verdict)
+    passed = "ready (%d passed%s)" % (len(summary) - out, ", %d out of scope" % out if out else "")
+    verdict = "not ready (%d failed, %d not run)" % (nfail, skipped) if failed else passed
+    moved = "\n- tree changed during gates" if tree(root) != before else ""
+    print("### Gates\n" + "\n".join(summary) + moved + ("\n" + line if line else "") + "\n- started at: " + started
+          + "\n- commit: " + commit(root) + "\n- verdict: " + verdict)
     return 1 if failed else 0
 
 
