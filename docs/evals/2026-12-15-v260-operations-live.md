@@ -1,24 +1,28 @@
 # Eval 2026-12-15: v260 live proof, the operations manager against the step-ins of 12-12 (#604)
 
-**Draft, in progress.** Runs 1 to 8 are recorded below. Run 5 stopped on the `factory` VM's DNS (Findings 4, root cause
-found and fixed 12-17); run 6 found Findings 5, fixed in #649; run 7 refused the guarded card with its comment at 0 USD; run 8
-wrote the buildable story's spec, merged after the maintainer's decision. The build and story end are still to run.
+Runs 1 to 12, 12-15 to 12-17. REQ-V260-11 asks for one run of the v210 card flow on the dogfood mirror, started with
+`line.py` only, that counts step-ins against the 5 of 2026-12-12 by name. Two faults are planted: the box image removed from
+the profile (built or refused in one line, never held) and a first pick naming only guarded paths (refused at 0 USD).
 
-REQ-V260-11 asks for one run of the v210 card flow on the dogfood mirror, started with `line.py` only, that counts step-ins
-against the 5 of 2026-12-12 by name. Two faults are planted: the box image removed from the profile (built or refused in one
-line, never held) and a first pick naming only guarded paths (refused at 0 USD). Verdict so far: partly met. The image plant
-passed both ways: run 2 rebuilt it with no step-in, and run 5, with the VM offline, refused in one line with the fix and wrote
-nothing; run 6 rebuilt it again with no step-in. The guarded plant failed on the first try: the card guard read bare file names
-as root paths and carried the card to a spec PR (0.58 USD), which the session then dropped (fixed in #644). At the fixed tip,
-run 6 refused dogfood#45 at the pick at 0 USD, but the refusal comment's write failed closed and the run exited 1 before the
-next pick (Findings 5, fixed in #649). Run 7, at the fixed tip, refused it with one comment, posted nothing else and ended with
-no story to carry; run 8 passed it over again without a second comment.
+**Verdict: met, with the operations manager's own step-ins at 0 of its 12-12 list.**
+- The image plant passed both ways: built with no step-in (runs 2, 6), and refused in one line with the fix when the VM was
+  offline (run 5).
+- The guarded plant failed on the first try. The guard read bare names as root paths (#644), then the refusal comment's
+  write failed closed (#649). At the fixed tip it refused dogfood#45 at the pick with one comment and 0 USD (run 7), and
+  passed it over with no second comment in runs 8 and 12.
+- The buildable story, dogfood#42, ran through the factory to its final review. Its end needed no step-in (run 12): the tip
+  gated at its exact head and green (REQ-V260-07), the ended runs' work dirs and branch removed with counts (REQ-V260-08),
+  and one digest comment with `track.py --status` and `--stale` and the final-review ask (REQ-V260-09).
+
+The step-ins left came from other seats, each found live and filed: the pass list's stale cites (#652, fixed in this story),
+a spec's Touches where the kit does not read them (#654), and a task no box can do (#661). The session also stepped in on
+the environment: the VM's DNS (Findings 4) and resources. The step-in tables below name each one.
 
 ## Setup
 
 | Item | Value |
 |---|---|
-| Orchestrator under test | the tip of `story/operations-manager/integration`: `bb6b728` for runs 1 to 4, `73ff4fc` (with #644) for run 5, `a895765` for run 6 (main merged in; the orchestrator is the same as at `73ff4fc`), `fbb7cbc` (with #649) from run 7. Deviation from recipe section 1 (run from `main`), as in v200 and v210: v260 is not on `main` yet. |
+| Orchestrator under test | the tip of `story/operations-manager/integration`: `bb6b728` for runs 1 to 4, `73ff4fc` (with #644) for run 5, `a895765` for run 6 (main merged in; the orchestrator is the same as at `73ff4fc`), `fbb7cbc` (with #649) for runs 7 to 9, `f0a0d55` (with #652) for runs 10 to 12. Deviation from recipe section 1 (run from `main`), as in v200 and v210: v260 is not on `main` yet. |
 | Mirror `main` | the sandbox from `bb6b728` (`027c927`), merged `-s ours` over the mirror's main (`be2a89b`) as `dd8c0b1`; pushed by the maintainer from his terminal (an admin fast-forward; the session's push was refused by its permission check) |
 | Cleared before the run | the v241 story: its port specter#641 merged by the maintainer, then mirror PR dogfood#38 closed unmerged, dogfood#36 and its follow-up #40 closed, `orch/v241-dogfood-box-image-step/{integration,spec}` deleted (recipe section 1 step 5, done after run 2, see Findings 1) |
 | Holds at start | dogfood#10, #11, #14, #15 (other features) |
@@ -40,12 +44,13 @@ no story to carry; run 8 passed it over again without a second comment.
 | line-9 | 1 | 3709 s | after the spec merge: the organizer staged #42's tasks and opened its story PR; task 2 ran the Inspector (round 0 pass list `done-2.md`), the Builder, two fix rounds (the last one a Planner) and stopped at the build manager's rung, hold [dogfood#48](https://github.com/natsaros7/specter-dogfood/issues/48): `gates still red after 2 fix rounds`, the same 8 G4 cite FAILs in each `gate-{0,1,2}.out`, 0.86 USD (Findings 6) |
 | line-10 | 1 | 1595 s | at `f0a0d55` (#652 merged), hold dogfood#48 cleared: task 2's Inspector and Builder ran; the Builder's brief edit passed the design's Tests check, but its own G4 run failed on 9 pass-list cites (#652's check saw no Touches, Findings 7), so it asked for a decision; held at the board rung, [dogfood#49](https://github.com/natsaros7/specter-dogfood/issues/49), 0.21 USD |
 | line-11 | 1 | 4849 s | at `f0a0d55`, after step-in e: task 2's Inspector got the #652 retry (its first list quoted stale cites), and the Builder and one gate round (799 s on 6 CPUs) passed. Merged by the bar as [dogfood#50](https://github.com/natsaros7/specter-dogfood/pull/50) with **0 fix rounds**. Task 3 ("record the gates in tasks.md") had green gates at 3402e77, then a review blocker for the missing record; the Builder may not edit tasks.md, so it asked for a decision; held, [dogfood#51](https://github.com/natsaros7/specter-dogfood/issues/51) (Findings 8). 1.28 USD |
+| line-12 | 0 | 859 s | at `f0a0d55`, after step-in h: #45 passed over again; the story's end with no step-in: the tip gate on a fresh export of `3245903` in the gate container, green, its block [on the story PR](https://github.com/natsaros7/specter-dogfood/pull/47#issuecomment-7823157789) (809 s); cleanup removed 3 work dirs and 1 local branch, kept the live run's, 0 failed; [one digest comment](https://github.com/natsaros7/specter-dogfood/issues/42#issuecomment-7823166275) with the status, stale list and final-review command; then `waiting: final review`. 0 USD |
 
 ## Step-ins
 
-The 5 of 2026-12-12 and what happened to each so far:
+The 5 of 2026-12-12 and what happened to each:
 
-| 12-12 step-in | Owner | 12-15 so far |
+| 12-12 step-in | Owner | 12-15 to 12-17 |
 |---|---|---|
 | 1. hold release and image build (image missing) | operations manager | **0.** Run 2 built it; run 5 refused in one line with the fix; run 6 built it again. No hold any time. |
 | 2. guarded story dropped by hand | operations manager | **1.** Story #43 dropped by the session (spec PR dogfood#44 closed, its two branches deleted, #43 unpicked and closed), caused by the card-guard bug fixed in #644. At the fixed tip, run 6 refused dogfood#45 at 0 USD but posted no comment and stopped (Findings 5); run 7 refused it with its comment, no step-in. |
@@ -72,7 +77,7 @@ Session actions outside the 12-12 list, each named:
 
 | Command | Count |
 |---|---|
-| `line.py` | 11 |
+| `line.py` | 12 |
 | `task` | 0 |
 | `organize` alone | 0 |
 | `merge_bar.py` (by the controller) | 0 |
@@ -130,15 +135,13 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
 
 ## Cost
 
-3.79 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
+3.79 USD in all (run 12 spent nothing on models): the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
 task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17), run 10's task 2 (0.21: Inspector and Builder), and run 11's tasks 2 and 3 (1.28).
 
 ## Still to run
 
-1. ~~Rerun with dogfood#45 picked~~: done in run 7.
-2. Pick dogfood#42 (the docs card); `line.py` writes the spec PR; the spec merge; `line.py` at each wait point to the story's
-   final review: the tip gate comment (REQ-V260-07), the cleanup counts and the digest (REQ-V260-08, -09) on that story.
-3. Fill the step-in table's last rows and the verdict.
+Nothing for v260. The mirror's story PR dogfood#47 waits on the maintainer's final review, as REQ-V260-09 designs; the
+recipe's port of that docs change to specter is a separate step, not part of this proof.
 
 ## Evidence
 
@@ -146,5 +149,5 @@ Journals in `~/.specter-run/journal/` on the maintainer's machine: `20261215T085
 organize_stage, the story end), `20261215T090015-34988` (run 3: organize_held), `20261215T090217-40815` (run 4: organize_stage,
 spec dispatch, usage), `20261215T210911-73492` (run 5: preflight_refused), `20261217T133639-77380` (run 6: preflight_built, organize_skip), `20261217T140637-19693` (run 7: organize_skip, the comment),
 `20261217T140725-20722` (run 8: the spec station, usage), `20261217T153923-98460` and `20261217T153948-98692` (run 9: organize_stage,
-story_pr_opened, task 2's dispatches, gates, escalated); run 9's gate output in `~/.specter-run/work/20261217T153948-98692/reports/`. Run summaries in `~/.specter-run/v260-live/summary.txt`;
+story_pr_opened, task 2's dispatches, gates, escalated); `20261217T201623-39780` (run 10), `20261217T204546-63801` and `20261217T211714-4493` (run 11), `20261217T221251-59132` (run 12: tip_gates, cleanup, story_end). Runs 9 to 11's work dirs (their gate outputs and reports) were removed by run 12's story end, as REQ-V260-08 designs; the journals stay. Run summaries in `~/.specter-run/v260-live/summary.txt`;
 the step-by-step log is on specter#604.

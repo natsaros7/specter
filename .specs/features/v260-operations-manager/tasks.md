@@ -67,7 +67,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   Do: red first: the o32 case fails (no gate comment); then `tip_gates`. Name in the PR each `Gates.gates` check the
   move touches and show o6 unchanged. Trust layer: built by hand on deep; deep adversarial review
   Verify: `sh tests/gates.sh --docker --only G6` exits 0 with o6 and o32 green; then the full gates through `gates.py --head`
-- [ ] 5 **Live proof against 12-12.** The v210 card flow on the dogfood mirror with `line.py` only; the image removed and a guarded card picked on purpose; step-ins counted by name · after: 4 — [REQ-V260-11]
+- [x] 5 **Live proof against 12-12.** The v210 card flow on the dogfood mirror with `line.py` only; the image removed and a guarded card picked on purpose; step-ins counted by name · after: 4 — [REQ-V260-11]
   Touches: new `docs/evals/<date>-v260-operations-live.md`; the dogfood mirror (rebuilt from the integration tip as in
   `tests/live/dogfood/README.md` section 1).
   Goal: the step-ins the operations manager owns go from 2 to 0, shown on the mirror
