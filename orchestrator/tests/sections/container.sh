@@ -185,10 +185,12 @@ task6 "$S/red"
 grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6: container prompts must allow Bash"
 ! grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt still says no shell"
 grep -q "Never run git commit" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt dropped the git rule"
-grep -qF 'copy without `.git`' "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt needs the git-gate advice (#396)"
+for want in "Don't run the project's Gates" "Never put a command in the background"; do  # v262: the round is the gate (#660)
+  grep -qF "$want" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt lacks '$want'"
+done
 fx "$S/host" 'echo RED; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/host"
 grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md && ! grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must keep 'no shell'"
-! grep -qF 'copy without `.git`' "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must not carry the box's git advice"
+! grep -qF "Don't run the project's Gates" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must not carry the box's rules"
 grep -q "not a finding" "$O/prompts/inspector.md" || fail "o6: the inspector prompt must say a red gate in the author's box run is not a finding (#396)"
 # report hygiene (both modes): a forged report left in a later dispatch's outbox, a symlinked report, an oversize report
 fx "$S/forge" 'test -f edited.txt'; cfg4 forge.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/forge"
