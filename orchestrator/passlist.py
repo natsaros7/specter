@@ -1,11 +1,13 @@
 """Station: the pass list, the inspector's numbered acceptance list committed as round 0. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import fnmatch
 import json
 import re
 
 import escalation
 from halt import Halt
+from kitload import kit
 
 CITE_FIX = ("Your last pass list fails the project's citation check (spec_lint --cites), and the builder may not edit it. "
             "The failing lines, quoted as data:\n{}\nWrite the list again so that every backticked `path:line` resolves from "
@@ -51,6 +53,14 @@ class PassList:
         except (ValueError, KeyError, TypeError):
             raise Halt(1, f"spec_lint.py --cites exited {r.returncode}: " + (r.stderr.strip() or r.stdout.strip())[-200:], kind="infra")
         own, touched = self.passlist.removeprefix(".specs/"), self.touched_paths()
-        cures = lambda cite: not touched or any(t == f or t.endswith("/" + f) for f in [re.split(r"[#:]", cite, 1)[0]] for t in touched)
         return [f"FAIL cite {p['file']}: `{p['cite']}` {p['reason']}" for p in problems
-                if p["file"] == own and not (BUILDABLE.match(p["reason"]) and cures(p["cite"]))]
+                if p["file"] == own and not (BUILDABLE.match(p["reason"]) and cures(p["cite"], touched))]
+
+
+def cures(cite, touched):
+    """True when the cite's file is one a Touches token names, read as spec_lint reads both (its CITE shape, so a repo prefix and a
+    leading `./` drop; fnmatch, a bare token in any folder; a token ending in `/` is a directory), or when the task names none."""
+    m = kit("spec_lint").CITE.fullmatch(f"`{cite}`")
+    f = re.sub(r"^(?:\./)+", "", m.group(2)) if m else cite
+    return not touched or any(fnmatch.fnmatch(f if "/" in t else f.split("/")[-1], t + "*" if t.endswith("/") else t)
+                              or t.endswith("/" + f) for t in touched)

@@ -89,6 +89,16 @@ class PassListCitesTest(unittest.TestCase):
         for cite in ("orchestrator/new.py#run", "new.py#run"):  # the path as written, or the bare name of a touched file
             self.assertEqual(self.bad([(self.OWN, cite, "symbol not found")], ["orchestrator/new.py"]), [], cite)
 
+    def test_should_leave_a_fail_to_the_gates_when_touches_name_its_file_as_designs_write_them(self):  # #652 review
+        for cite, reason, touch in (("kit/roles/new.md:3", "no such file", "kit/roles/*.md"),
+                                    ("orchestrator/tests/sections/new.sh#helper", "symbol not found", "orchestrator/tests/sections/*.sh"),
+                                    ("kit/scripts/gates.py#new_fn", "symbol not found", "gates.py"),
+                                    ("docs/ui/new.md:2", "no such file", "docs/ui/"),
+                                    ("api:src/Foo.java#bar", "symbol not found", "api/src/Foo.java"),
+                                    ("./orchestrator/new.py#run", "symbol not found", "orchestrator/new.py")):
+            self.assertEqual(self.bad([(self.OWN, cite, reason)], [touch]), [], cite)
+        self.assertEqual(len(self.bad([(self.OWN, "specter_run.py#task_items", "symbol not found")], ["docs/ui/*.md", "brief.md"])), 1)
+
     def test_should_leave_a_missing_file_to_the_gates_when_the_task_declares_no_touches(self):  # o11's newfile plant
         self.assertEqual(self.bad([(self.OWN, "docs/new.md:3", "no such file")], []), [])
 
