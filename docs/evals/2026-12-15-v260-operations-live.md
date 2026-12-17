@@ -37,6 +37,7 @@ no story to carry; run 8 passed it over again without a second comment.
 | line-6 | 1 | 18 s | 12-17, at `a895765`, after the VM's DNS fix: preflight rebuilt `specter-box:0.2` (journal `preflight_built`, 3.2 s); dogfood#45 refused at the pick (`organize_skip why=guarded`, paths `orchestrator/README.md`, `orchestrator/escalation.py`, `orchestrator/route.py`); then `organize: cannot read the plan issue's labels (gh exit 1)`, no comment on #45 (Findings 5) |
 | line-7 | 0 | 16 s | at `fbb7cbc`, dogfood#45 still picked: `organize_skip why=guarded`, then [one comment](https://github.com/natsaros7/specter-dogfood/issues/45#issuecomment-7808529634) naming the three paths and the next action; no dispatch, 0 USD; `organize: no story to carry` |
 | line-8 | 0 | 218 s | dogfood#42 picked; #45 passed over with no second comment; the spec station wrote `v260-ui-brief-citations` and spec PR [dogfood#46](https://github.com/natsaros7/specter-dogfood/pull/46) (0.86 USD); the story waits on spec approval. The spec's task 1 is a DECISION (Q1, the citation fix's scope) |
+| line-9 | 1 | 3709 s | after the spec merge: the organizer staged #42's tasks and opened its story PR; task 2 ran the Inspector (round 0 pass list `done-2.md`), the Builder, two fix rounds (the last one a Planner) and stopped at the build manager's rung, hold [dogfood#48](https://github.com/natsaros7/specter-dogfood/issues/48): `gates still red after 2 fix rounds`, the same 8 G4 cite FAILs in each `gate-{0,1,2}.out`, 0.86 USD (Findings 6) |
 
 ## Step-ins
 
@@ -63,7 +64,7 @@ Session actions outside the 12-12 list, each named:
 
 | Command | Count |
 |---|---|
-| `line.py` | 8 |
+| `line.py` | 9 |
 | `task` | 0 |
 | `organize` alone | 0 |
 | `merge_bar.py` (by the controller) | 0 |
@@ -98,10 +99,17 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
    for the labels of no issue, failed closed, and the run exited 1: no comment, and the next pick never read. The unit fake
    skipped the stop check on writes, so no case could see it; #649 sets the card as that issue before the comment and adds
    a case with a fake that keeps the real contract.
+6. **A pass-list cite the build cannot cure was left to the gates** (#652). The Inspector's `done-2.md` cited 8
+   `specter_run.py#...` symbols that no longer exist. The task touches only `docs/ui/brief.md`, and the Builder may neither edit
+   the pass list nor add symbols outside its Touches. The pass-list check left every `symbol not found` to the gates, as if the
+   build could add it, so two fix rounds and a Planner each failed G4 on the same 8 lines, after 62 min. #652 counts such a FAIL
+   as a bad cite, so the Inspector gets its one retry before round 0, unless the cited file is one the Touches name (read as
+   spec_lint reads them: globs, bare names, directories, repo prefixes).
 
 ## Cost
 
-1.44 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8).
+2.30 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
+task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17).
 
 ## Still to run
 
@@ -115,5 +123,6 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
 Journals in `~/.specter-run/journal/` on the maintainer's machine: `20261215T085548-28364` (run 2: preflight_built,
 organize_stage, the story end), `20261215T090015-34988` (run 3: organize_held), `20261215T090217-40815` (run 4: organize_stage,
 spec dispatch, usage), `20261215T210911-73492` (run 5: preflight_refused), `20261217T133639-77380` (run 6: preflight_built, organize_skip), `20261217T140637-19693` (run 7: organize_skip, the comment),
-`20261217T140725-20722` (run 8: the spec station, usage). Run summaries in `~/.specter-run/v260-live/summary.txt`;
+`20261217T140725-20722` (run 8: the spec station, usage), `20261217T153923-98460` and `20261217T153948-98692` (run 9: organize_stage,
+story_pr_opened, task 2's dispatches, gates, escalated); run 9's gate output in `~/.specter-run/work/20261217T153948-98692/reports/`. Run summaries in `~/.specter-run/v260-live/summary.txt`;
 the step-by-step log is on specter#604.
