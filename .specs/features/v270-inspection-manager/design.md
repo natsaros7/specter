@@ -167,7 +167,7 @@ runs every review on Opus, so a docs-only task pays deep rates.
 - decided: b 2026-12-17 controller (maintainer's delegation, #76)
 
 ### Q3 Where does a story's one follow-up issue come from?
-- a: At story end, from the merged task PRs' Review blocks plus the requirements' Out of scope; the factory's per-task issues stop — one writer and one durable source, which also holds the by-hand task PRs; `publish.py#follow_up` and its three shell cases go.
+- a: At story end, from the merged task PRs' Review blocks plus the requirements' Out of scope; the factory's per-task issues stop — one writer and one durable source, which also holds the by-hand task PRs; `publish.py#follow_up` goes, and the shell cases that assert its issue or its PR link comment change (o15 main, `big`, `flag`; o16c, o16f, o16g; o17b).
 - b: Each task run appends its advisories to one story issue (key `story=<f>`) when it publishes; story end adds the Out of scope — advisories visible while the story runs; two writers to one issue, and by-hand tasks need the session to append.
 - c: Keep the per-task issues and add a story issue that links them — the least code change; N+1 issues per story, and the maintainer still opens N.
 - recommended: a
@@ -207,8 +207,8 @@ with risk. Verdict: prio.
   advisory de-duplication.
 - `orchestrator/tests/inspection_test.py` (new, run by one line at o15's head): the story follow-up with a fake platform
   and a fake child (create, edit in place, none, failure).
-- Shell, the controller: o5 (a deep label with a Sonnet inspector dispatches on the planner runner), o15, o16c and o17b
-  (a task run files no issue). Each new `# guard:` line names its case.
+- Shell, the controller: o5 (a deep label with a Sonnet inspector dispatches on the planner runner); o15 (main, `big`,
+  `flag`), o16c, o16f, o16g and o17b (a task run files no issue and posts no follow-up link comment on its PR). Each new `# guard:` line names its case.
 
 ## Rollout / rollback
 

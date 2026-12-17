@@ -71,13 +71,15 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   `kit/docs/org-chart.html`, `docs/design/docs_diagrams.py` and the org chart it renders, `CHANGELOG.md`.
   Shell, the controller: `orchestrator/tests/sections/publish.sh`, one line at o15's head running
   `python3 -B "$O/tests/inspection_test.py"`; every case that asserts the per-task follow-up issue now checks that a task
-  run creates none: o15 (main, `big`, `flag`), o16c, o16f, o16g (find them with `grep -n follow sections/publish.sh`);
-  `orchestrator/tests/sections/reconcile.sh`, o17b the same for the adopted PR. Their follow-up coverage moves: the
+  run creates none and posts no follow-up link comment on its PR (`publish.sh` o15 lines 87-88): o15 (main, `big`, `flag`),
+  o16c, o16f, o16g (find them with `grep -n follow sections/publish.sh`); `orchestrator/tests/sections/reconcile.sh`, o17b
+  the same for the adopted PR (its issue count and the PR's link comment). Their follow-up coverage moves: the
   advisory screen to `inspection_test.py` (REQ-V270-08), the line-end cut to `tests/inspection_test.py` (REQ-V270-05,
   task 2); o15 `big` keeps its PR-body cut.
   Goal: the maintainer reads one follow-up issue per story, linked from the story PR, and no per-task issues
   Read: design.md The story follow-up in the factory, Q3; `orchestrator/story_pr.py#close`; `orchestrator/publish.py#follow_up`;
-  `orchestrator/platform_gh.py` (`find_issue`, `create_issue`, `api`); v260's `Operations.track` (the child it copies)
+  `orchestrator/platform_gh.py` (`find_issue`, `create_issue`, `find_comment`, `post_comment`, and `api`'s guard); v260's
+  `Operations.track` (the child it copies)
   Do: red first: `inspection_test.py` fails (no module); then the step, the removal and the docs. The maintainer runs
   `/writing-for-agents` on the cards. Built by hand on deep; deep review
   Verify: `python3 -B orchestrator/tests/inspection_test.py` exits 0; the REQ-V270-09 greps; `sh tests/gates.sh --docker
