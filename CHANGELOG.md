@@ -53,6 +53,18 @@ have the factory's Docker profile up before `organize` (it now refuses in one li
 - The Operations manager's seat reads "story start and story end in code, routed halts as before" in the roster, its card,
   the organize and escalate playbooks and the org chart.
 
+### Changed, the factory stops repeating gate work (v262, #656)
+Measured on #656: a docs-only factory task took 30 to 62 min, about 2 of them model time. The gate round ran every guard
+(the export had no `origin/main`), ran G6 unsharded and read its tree over the Mac bind mount, so 2 or 6 box CPUs gave
+the same 800 s; the builder ran the whole suite before handover too.
+- The factory's builder runs its task's tests and checks and leaves the Gates to the orchestrator's round (#660).
+- A task's gate round exports the task's commits with `origin/main` at the task base, so gates that diff against it see
+  the task's own change; the rows run on a copy inside the container and the export is mounted read-only (#657).
+- `gates.py` runs the rows outside `gates_parallel` first, so a cheap red row fails in seconds, and prints
+  `<< <label>: exit <rc> in <n>s` on stderr per row (#658, #338). On upgrade; the block is unchanged. A project with
+  `gates_parallel`: a row placed after a lane in the table now runs before it, so it may not read a lane's output.
+- Specter's `tests/gates.sh` shards G6 inside a container with 4 or more CPUs when `GATES_PAR` is unset (#659).
+
 ### Fixed, the installer keeps user bytes (v255, #620, #208, #633)
 - An `AGENTS.md` or `CLAUDE.md` with a broken marker (a lost end, or two complete blocks) is left byte for byte and
   named, on install and uninstall; it no longer appends or replaces the text between.

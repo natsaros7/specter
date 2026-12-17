@@ -93,13 +93,14 @@ name = g[g.index("--name") + 1]
 assert name == f"specter-{re.search(r'/work/([^/]+)$', work).group(1)}-gates-0", name
 base, exp = f"{work}/base", f"{work}/gates/0"
 prep = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
-        '&& ulimit -f "$lim" '
+        '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
+# v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
             "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
-            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}", "-v", "specter-acme-m2:/m2ro:ro", "-w", exp, "specter-box:0.2",
+            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-v", "specter-acme-m2:/m2ro:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",
-            "--specs", f"{exp}/.specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
+            "--specs", ".specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
 assert g == expected, f"gate container argv differs:\n got {g}\nwant {expected}"
 kills = [r[1:] for r in recs if r[0] == "kill"]
 assert ["kill", name] in kills, f"the gate container must be killed by name and confirmed gone: {kills}"
@@ -185,10 +186,12 @@ task6 "$S/red"
 grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6: container prompts must allow Bash"
 ! grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt still says no shell"
 grep -q "Never run git commit" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt dropped the git rule"
-grep -qF 'copy without `.git`' "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt needs the git-gate advice (#396)"
+for want in "Don't run the project's Gates" "Never put a command in the background"; do  # v262: the round is the gate (#660)
+  grep -qF "$want" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt lacks '$want'"
+done
 fx "$S/host" 'echo RED; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/host"
 grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md && ! grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must keep 'no shell'"
-! grep -qF 'copy without `.git`' "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must not carry the box's git advice"
+! grep -qF "Don't run the project's Gates" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must not carry the box's rules"
 grep -q "not a finding" "$O/prompts/inspector.md" || fail "o6: the inspector prompt must say a red gate in the author's box run is not a finding (#396)"
 # report hygiene (both modes): a forged report left in a later dispatch's outbox, a symlinked report, an oversize report
 fx "$S/forge" 'test -f edited.txt'; cfg4 forge.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/forge"
@@ -235,7 +238,8 @@ grep -qx "specter-o6-builder-1" "$LOG" && grep -q "^--- kill" "$LOG" || fail "o6
 # PREP copies the m2 cache (196 MB in the real gate container) and must survive run()'s 10 MB file-size limit, which only the
 # fake docker's children inherit; run()'s output cap (stdout past 10 MB) must still hold. /m2ro is swapped for a 12 MB temp dir:
 # the closest proof without Docker.
-PREPT="$S/prep"; mkdir -p "$PREPT/m2/repo" "$PREPT/home"; head -c 12000000 /dev/zero > "$PREPT/m2/repo/big.jar"
+PREPT="$S/prep"; mkdir -p "$PREPT/m2/repo" "$PREPT/home" "$PREPT/src"; head -c 12000000 /dev/zero > "$PREPT/m2/repo/big.jar"
+head -c 12000000 /dev/zero > "$PREPT/src/big.bin"  # v262: the export is copied in the same lifted window, then the rows run in the copy
 (cd "$O" && PATH="$FB:$PATH" python3 - "$PREPT" <<'PY') || fail "o6: PREP must survive a >10 MB m2 cache and the gate command must still be capped"
 import sys
 sys.dont_write_bytecode = True
@@ -246,9 +250,11 @@ t = Path(sys.argv[1])
 env = {**os.environ, "HOME": str(t / "home")}
 def go(name, gate):
     cmd = ["sh", "-c", gatebox.PREP.replace("/m2ro", str(t / "m2")), "sh", "sh", "-c", gate]
-    return gatebox.run(cmd, name, t / (name + ".out"), t, 60, env)
-assert go("ok", "echo fine") == 0, (t / "ok.out").read_text()
+    return gatebox.run(cmd, name, t / (name + ".out"), t / "src", 60, env)
+assert go("ok", "pwd; echo fine") == 0, (t / "ok.out").read_text()
 assert (t / "home/.m2/repo/big.jar").stat().st_size == 12_000_000
+assert (t / "home/gates-tree/big.bin").stat().st_size == 12_000_000, "the export copy must be made in the lifted window"
+assert (t / "ok.out").read_text().splitlines()[0].endswith("/home/gates-tree"), "the gate must run in the copy, not the export"
 rc = go("capped", "head -c 12000000 /dev/zero")  # stdout: the output cap real runs have
 assert rc != 0 and (t / "capped.out").stat().st_size <= gatebox.OUT_MAX, f"the output must stay capped: rc={rc}"
 # a Go client (real docker, gh) ignores SIGXFSZ: its capped write fails with EFBIG and it exits 1; gates() must still say gate-limit (#451)

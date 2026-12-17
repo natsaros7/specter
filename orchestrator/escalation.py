@@ -112,7 +112,7 @@ def evidence(out_text):
     error-looking lines, else its last 15, then the last GATE FAILED line. Without command output the summary block is shown."""
     lines = [clean(l, 200) for l in out_text.splitlines()]
     last = len(lines) - 1 - lines[::-1].index("### Gates") if "### Gates" in lines else len(lines)  # the last one: worker output comes first
-    body = [l for l in lines[:last] if l.strip() and not l.startswith((">> ", "GATE FAILED"))]
+    body = [l for l in lines[:last] if l.strip() and not l.startswith((">> ", "<< ", "GATE FAILED"))]
     failed = [l for l in lines if l.startswith("GATE FAILED")][-1:]
     if not body and not failed:
         return lines[-15:]
