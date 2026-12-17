@@ -18,17 +18,20 @@ the table decides what runs. Treat the table like code, and read it before runni
 
 Reads the first table whose header has a Gate and a Command column (a # column is optional and joins the label).
 Each row's Command cell holds exactly one `code span`: that is the command, with \\| read as |. Commands run with
-`sh -c` from the folder holding .specs/, in table order.
+`sh -c` from the folder holding .specs/, in table order (lanes aside, below). Each prints `<< <label>: exit <rc> in <n>s` on
+stderr when it ends.
 Exit 0: all green; stdout gets a `### Gates` block: one line per gate (`pass (<last meaningful output line>)`), then
         `tree changed during gates` when a gate changed git status or the diff against HEAD, then
         `started at: <sha>[+dirty]`, taken before the first row, then `commit: <sha>[+dirty]`, taken after the gates ran
         (`none` outside git), then `verdict: ready (N passed)`.
         ready.py refuses a block whose gates changed the tree: the commit is not what they checked. Stdin is closed.
-Exit 1: a gate failed; later gates don't run. stdout gets the same block with `FAIL (exit N)` and `not run` rows and
+Exit 1: a gate failed; gates not yet started don't run. stdout gets the same block with `FAIL (exit N)` and `not run` rows and
         `verdict: not ready (F failed, R not run)`; the failing output and `GATE FAILED: <gate> (exit N)` go to stderr.
 Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json (ids = the first word of the gate's label)
-        runs those rows together, as one step at the first one's place; rows around it stay in order and the block keeps
-        table order. A failure in the group lets the rest of the group finish; later rows read `not run`. A lane that
+        runs those rows together, as one step after every other row (which run first, in table order, so a cheap red row
+        stops the run before the slow ones start); the block keeps table order. A failure outside the group leaves the rest
+        and the group `not run`; one in the group lets the rest of the group finish. A row outside the group may not read a
+        lane's output. A lane that
         yields no result counts as FAIL. List only gates that share no writable path (temp dirs, caches, ports). Default:
         every row runs in order.
 --head also writes an empty marker `<git common dir>/specter/green/<tree>-<merge base>-<Gates table blob>` after a full
@@ -47,6 +50,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -124,7 +128,8 @@ LIVE, STOPPING = set(), []  # the rows running now; the signals stop() got. stop
 
 
 def execute(root, label, cmd):
-    print(">> " + label + ": " + cmd, file=sys.stderr)
+    sys.stderr.write(">> " + label + ": " + cmd + "\n")  # one write a line: lanes print from threads
+    t0 = time.monotonic()
     # stdin closed: a gate that prompts fails instead of hanging. shortcut: no timeout, add one if a gate can hang
     p = None
     try:  # shortcut: a stop that lands inside Popen itself leaves that one row unsignalled; close it if it ever bites
@@ -142,6 +147,7 @@ def execute(root, label, cmd):
         raise
     finally:
         LIVE.discard(p)
+    sys.stderr.write("<< %s: exit %d in %ds\n" % (label, p.returncode, round(time.monotonic() - t0)))  # what to work on next (#338)
     return subprocess.CompletedProcess(cmd, p.returncode, stdout=out)
 
 
@@ -314,19 +320,24 @@ def gate_table(specs, rules, root):
         par = parallel_ids(specs)
     except ValueError as err:
         return refuse(str(specs / "spec-kit.json") + ": " + str(err))
-    summary, failed, nfail, done = [], 0, 0, {}
+    summary, failed, nfail = [], 0, 0
     if not root.is_dir():
         return refuse("no project folder " + str(root))
     before, started = tree(root), commit(root)
-    for label, cmd in rows:
-        if failed and label not in done:  # a group lane that already ran reports its own result
+    group = [r for r in rows if r[0].split()[0] in par]
+    runs = {}
+    for label, cmd in [r for r in rows if r not in group]:  # the rows outside the lanes first: the lanes hold the slow ones (#658)
+        runs[label] = execute(root, label, cmd)
+        if runs[label].returncode:
+            break
+    if group and not any(r.returncode for r in runs.values()):  # then the whole group at once
+        with ThreadPoolExecutor(len(group)) as pool:
+            runs.update(zip([l for l, _ in group], pool.map(lambda r: lane(root, *r), group)))
+    for label, _ in rows:  # the block keeps table order
+        run = runs.get(label)
+        if run is None:
             summary.append("- " + label + ": not run")
             continue
-        if label.split()[0] in par and label not in done:  # the group starts at its first row; all of it runs now
-            group = [r for r in rows if r[0].split()[0] in par]
-            with ThreadPoolExecutor(len(group)) as pool:
-                done.update(zip([l for l, _ in group], pool.map(lambda r: lane(root, *r), group)))
-        run = done.pop(label, None) or execute(root, label, cmd)
         if run.returncode:
             sys.stderr.write(run.stdout)
             print("GATE FAILED: " + label + " (exit " + str(run.returncode) + ")", file=sys.stderr)

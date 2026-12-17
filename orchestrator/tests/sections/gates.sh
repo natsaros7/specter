@@ -107,6 +107,12 @@ try:
     raise SystemExit("export reused an existing dir")
 except FileExistsError:
     pass
+assert s._git(dst, "rev-parse", "--verify", "-q", "origin/main").returncode != 0  # no base: one commit, no origin/main
+base = s._git(src, "rev-parse", "HEAD~1").stdout.strip()  # v262 (#657): a task round exports with its base
+d2 = dst.parent / (dst.name + "-b")
+gatebox.export(src, head, d2, base=base)
+assert sorted(str(p.relative_to(d2)) for p in d2.rglob("*") if ".git" not in p.relative_to(d2).parts and not p.is_dir()) == want
+assert s._git(d2, "merge-base", "HEAD", "origin/main").stdout.strip() == base, "origin/main must name the base"
 ' "$S/x" "$S/xo") || fail "o7: export"
 rm -rf "$W"
 fi

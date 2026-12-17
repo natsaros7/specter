@@ -239,11 +239,13 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    own config); after it, it runs `git clean -ffdx` and halts if the committed diff adds or changes a symlink or gitlink
    (both runtimes). Its own git calls never recurse into submodules (`diff.ignoreSubmodules=all`) and time out after 10
    minutes. Then it exports exactly the head's tracked files (a fresh `gates/<n>/`, with a
-   one-commit `.git` so `gates.py` names the commit `ready.py` checks) and runs the base's `gates.py` and Gates table on it in
+   `.git` so `gates.py` names the commit `ready.py` checks; it holds the head's commits since the task base, plus the base, and `origin/main` names the task
+   base, so a gate that diffs against `origin/main` sees the task's own change) and runs the base's `gates.py` and Gates table on it in
    a throwaway container: `docker run --rm --init --name specter-<run>-gates-<n> --user <uid>:<gid> --memory .. --cpus ..
    --pids-limit 1024 --network none --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -v <base>:<base>:ro
-   -v <export>:<export> -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
-   socket, no network; the export is the only writable mount. The gates' Maven cache is mounted read-only and copied into the
+   -v <export>:<export>:ro -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
+   socket, no network, no writable mount: PREP copies the export into the container (the bind mount is 1.4x slower,
+   #656) and the rows run on that copy, so what a row writes goes with the container. The gates' Maven cache is mounted read-only and copied into the
    container per run, so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
    orchestrator reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block, so pull or
    build the gate image first: a docker hint printed after the output fails the run safe), and kills and confirms it gone like a box. Rows run directly:
