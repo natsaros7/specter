@@ -7,18 +7,23 @@ How a live R3 run (#329) goes, from the mirror to the report. `sandbox.sh` build
 ## 1. Build the mirror
 
 1. In a specter checkout on `main` (`git switch main && git pull --ff-only`), stay on `main` for the whole run: the driver runs that checkout.
-2. `sh tests/live/dogfood/sandbox.sh "$(mktemp -d "$HOME/specter-dogfood.XXXXXX")"` builds the sandbox from the committed HEAD. Call its directory `<src>`.
-3. Point `<src>` at the mirror and fetch: `git -C <src> remote add origin git@github.com:<mirror>.git && git -C <src> fetch -q origin`.
-4. The sandbox is a new tree, the mirror's `main` holds the old run's. Merge it with `-s ours` so the push fast-forwards:
+2. Check the box image on the Docker profile the run will use (the Colima profile, `DOCKER_CONTEXT` or `DOCKER_HOST` of the shell that
+   starts the driver): `docker image inspect specter-box:0.2 >/dev/null`. When it is missing, build it from this checkout:
+   `docker build -t specter-box:0.2 orchestrator/container`. A new profile needs this once: each profile has its own images. The tag
+   follows `box_image` in `<run>/config.json` (default `specter-box:0.2`); use that tag in both commands. Skipped, the first dispatch
+   fails (`Unable to find image 'specter-box:0.2' locally`) and the organizer holds the picked card (`specter:escalated`).
+3. `sh tests/live/dogfood/sandbox.sh "$(mktemp -d "$HOME/specter-dogfood.XXXXXX")"` builds the sandbox from the committed HEAD. Call its directory `<src>`.
+4. Point `<src>` at the mirror and fetch: `git -C <src> remote add origin git@github.com:<mirror>.git && git -C <src> fetch -q origin`.
+5. The sandbox is a new tree, the mirror's `main` holds the old run's. Merge it with `-s ours` so the push fast-forwards:
    `git -C <src> merge -q -s ours origin/main -m "chore: dogfood sandbox over the last run's main"`.
-5. Clear the last run's integration branches, from the maintainer's login. List them with `git -C <src> ls-remote origin 'refs/heads/orch/*/integration'`.
+6. Clear the last run's integration branches, from the maintainer's login. List them with `git -C <src> ls-remote origin 'refs/heads/orch/*/integration'`.
    Delete one with `git -C <src> push origin --delete <ref>` only once its story's port (section 5) has merged into specter; port any other first,
    or record it as dropped on its story issue, then delete it. A run that finds one builds on it, a tree without specter's later changes and ticks.
-6. Push `HEAD:main` with `git -C <src> push origin HEAD:main`: a fast-forward, never `--force`. The mirror's ruleset (O9, v090 design.md: only the
+7. Push `HEAD:main` with `git -C <src> push origin HEAD:main`: a fast-forward, never `--force`. The mirror's ruleset (O9, v090 design.md: only the
    maintainer is in the bypass list) makes it an admin push, done by the maintainer or the session on the maintainer's login, never by the factory.
    Then `git -C <src> fetch -q origin && git -C <src> branch -u origin/main`.
-7. Check the sandbox is the mirror: `HEAD` equals `origin/main` and `git status --porcelain` is empty. The driver refuses to run otherwise.
-8. Do not delete or move the last run's tree: its kept worktrees point into it.
+8. Check the sandbox is the mirror: `HEAD` equals `origin/main` and `git status --porcelain` is empty. The driver refuses to run otherwise.
+9. Do not delete or move the last run's tree: its kept worktrees point into it.
 
 ## 2. Plan checks
 
