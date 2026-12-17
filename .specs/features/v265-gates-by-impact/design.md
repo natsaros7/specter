@@ -1,0 +1,221 @@
+# v265 Gates by impact — Design
+
+One idea, three places. **The table** says which paths each row checks, in an optional `Runs on` column. **`gates.py
+--scope REF`** reads the changed paths since REF, runs the rows they can affect, and prints the others as skipped, with a
+scope line and a verdict that names the skipped count. **The bar** accepts such a block into a story branch only, and only
+when the rows the base's table needs for the PR's own diff all passed; into `main` nothing changes, and the story PR's tip
+is gated in full by v260. The factory passes `--scope <run base>` in each task run's gate rounds; the session passes it at
+each task PR head.
+
+Trust: `kit/scripts/*`, `tests/*` and `.specs/steering/*` are the trust row of `.specs/steering/autonomy.md`, so tasks 1
+to 3 are built by hand on deep and reviewed deep and adversarially; task 4 touches `orchestrator/*`, which is guarded:
+built by hand on deep, reviewed deep. The table edit (task 3) is a change to rules and gates, on the maintainer's reserved
+list (`kit/roles/README.md`, note 5): it ships in the story PR he merges. **Shell is the controller's, by hand**: the
+builders write the exact lines into their PR and the controller pastes them (listed per task in tasks.md). The AGENTS.md
+lines that describe the hook's new skip go in a separate PR for the maintainer, as #646 did for v255. Task PRs merge into
+`story/gates-by-impact/integration` at the bar; the maintainer merges the story PR.
+
+## Depends on (by name, not re-specified)
+
+| From | What this story calls | Used by |
+|---|---|---|
+| `kit/scripts/gates.py#gate_rows` | The table reading; gains `globs=True`, its default return unchanged | tasks 1, 2, 3 |
+| `kit/scripts/gates.py#gate_table` | Rows, lanes (`gates_parallel`), `not run` after a failure, the block | task 1 |
+| `kit/scripts/gates.py#mark_green` | The marker name `<tree>-<merge base>-<table blob>` and its conditions; gains the folder | task 1 |
+| `kit/scripts/tiers.py#hit` | Glob matching: `fnmatch`, `*` crosses `/`, the folded key too | task 1 |
+| `kit/scripts/ready.py#check_gates` | The block check the bar runs; gains `need` | task 2 |
+| `kit/scripts/provenance.py#check` | The base's table at `baseRefOid` (`tiers.profile_at`), the head, the block | task 2 |
+| `kit/scripts/merge_bar.py#merge` and `#provenance_head` | The default-branch refusal before provenance runs; the child's argv | task 2 |
+| `orchestrator/gatebox.py#export` and `#argv` | The gate container's export and command; each gains one optional argument | task 4 |
+| `orchestrator/gaterun.py#gate_container` and `#gates_host` | The two gate runs of a task round | task 4 |
+| v260's `tip_gates` (v260 requirement 07, the tip gate) | The story tip's full gate run, through `gatebox.argv` with no scope | tasks 4, 5 |
+| `.githooks/pre-push` | The marker skip; gains the scoped folder for non-default pushes (the controller's shell) | task 1 |
+
+## Approach ([REQ-V265-01] to [REQ-V265-09])
+
+| Piece | Where | When | REQs |
+|---|---|---|---|
+| The column | `gates.gate_rows(text, globs=True)`; the template and §7 say it | a table read | [REQ-V265-01] |
+| The scope and the scoped block | `gates.changed()`, `gates.scope()`, `gate_table(..., scope=)`, `--scope REF` | every scoped run | [REQ-V265-02] |
+| No green marker; the scoped marker; the hook | `mark_green(..., folder)`; `.githooks/pre-push` | a green `--head --scope` run; a push | [REQ-V265-03] |
+| Strict stays strict | `check_gates` with no `need`; `provenance.py` with no `--scoped`; v260's tip gate | every check into `main` | [REQ-V265-04] |
+| Scoped into a story branch | `check_gates(need=)`, `provenance.py --scoped`, `merge_bar.py` | each task PR at the bar | [REQ-V265-05] |
+| Factory rounds | `gatebox.export(base=)`, `gatebox.argv(scope=)`, `gaterun.py`, `board_model.py` | each task round | [REQ-V265-06] |
+| Specter's table | `.specs/steering/spec-rules.md` | task 3 | [REQ-V265-07] |
+| Proof; nothing else changed | `docs/evals/`, every task head | task 5; every task | [REQ-V265-08] [REQ-V265-09] |
+
+### The column ([REQ-V265-01], Q1 a)
+
+```
+| # | Gate | Command | Runs on |
+|---|---|---|---|
+| G1 | Shell syntax and hygiene | `sh tests/gates.sh --docker --only G1` | |
+| G2 | Example specs lint and citations | `sh tests/gates.sh --docker --only G2` | `examples/acme-shop/*` `kit/scripts/*` |
+```
+
+`gate_rows` already reads cells by header name, so a fourth column changes nothing for its current callers. With
+`globs=True` it also returns the code spans of the `runs on` cell (header matched case-blind, as `gate` and `command` are).
+Words without backticks in the cell (`always`) are no glob. The default return stays `(label, command)`: `gatebox.rows`,
+`spec_lint`, `ready`, `provenance` and `tests/prop.py` case 3 unpack pairs.
+
+### The scope ([REQ-V265-02], Q2 a, Q4 a)
+
+Two small functions in `gates.py`, under its 500-line budget (346 lines today):
+
+- `changed(root, ref)`: `git rev-parse --verify REF^{commit}`; `<B>` = `git merge-base REF HEAD`, or REF when that has
+  no answer (the factory's export holds the base and the head at depth 1, and the base is the task's fork point);
+  `git diff --no-renames --name-only -z <B>` (the working tree against `<B>`: equal to HEAD in an export and in `--head`'s
+  copy, the edits too in a hand run) plus `git ls-files --others --exclude-standard -z`. Returns `(paths, B)` or
+  `(None, why)` on any git failure. `--no-renames` lists both ends of a rename.
+- `scope(rows, paths)`: `(labels, why)`. Every label, with the reason, when `paths` is None or empty, or when a path
+  matches no glob of any row (the first such path is named); else the always rows plus each scoped row with a matching
+  glob. The matching is `tiers.hit`'s: `gates.py` loads `tiers.py` by path, as it loads `scan_text.py` in `evidence`,
+  only when `--scope` is given (`tiers` pulls in `spec_lint`, which a plain run does not need). A load failure is a
+  scope of every row, never a skipped row.
+
+`gate_table` gets the labels: a row outside them prints `skipped (out of scope)` and is not run; a lane runs only its rows
+inside them. The scope line goes before `- started at:`. A failure still turns the later in-scope rows to `not run`.
+
+```
+### Gates
+- G1 Shell syntax and hygiene: pass (G1: 412 shell files parse)
+- G2 Example specs lint and citations: skipped (out of scope)
+- G3 Selftest: skipped (out of scope)
+- G4 Specter's own specs and README: pass (look_check: ok)
+- G6 Orchestrator selftest: skipped (out of scope)
+- scope: 3 changed paths since 0f26ff7; 2 of 5 rows
+- started at: 1a2b3c4
+- commit: 1a2b3c4
+- verdict: ready (2 passed, 3 out of scope)
+```
+
+### The markers and the hook ([REQ-V265-03], Q5 b)
+
+`main` sets `full = False` when `--scope` is given, as it does for `--file`, so `mark_green` is not called for the green
+folder. A green `--head --scope` run calls it with the folder `scoped`: the same name, the same conditions (copy
+unchanged, no `gates_partial_env` variable set, every git lookup answered). The hook, after the green loop: when the
+default branch reads (`git symbolic-ref -q refs/remotes/origin/HEAD`, stripped to `refs/heads/<name>`) and no line of
+stdin pushes to it, the same loop runs over `specter/scoped/`. Anything unread runs the gates.
+
+### The bar ([REQ-V265-04] [REQ-V265-05], Q3 a)
+
+`check_gates(text, labels, head, ranged, staged=False, need=None)`. With `need` None nothing changes. With a set: `ROW`
+also reads `skipped (out of scope)`; a label outside `need` passes when it reads `pass (...)` or skipped; a label inside
+`need` must read `pass (...)`; the verdict may be `ready (N passed, S out of scope)`.
+
+`provenance.py --scoped`: after the base's rows are read, `B` = `git merge-base baseRefOid head`, the paths =
+`git diff --no-renames --name-only -z B head`, `need` = `gates.scope(rows_with_globs_at_the_base, paths)`. The base's
+table, never the head's: a head that narrows a row's globs cannot narrow its own check. The PASS line adds `scoped: <k> of
+<m> rows`. Everything else (the head, the review, the merge walk) is unchanged.
+
+`merge_bar.py#provenance_head` appends `--scoped`. Step 1 already refuses a base that is the default branch, so the flag
+never reaches a PR into `main`. Provenance run by hand stays strict.
+
+`pr_body.py`'s `GATES_VERDICT` gains the optional `, \w+ out of scope` so a scoped verdict inside a Review block is still
+refused as a gates verdict line.
+
+### The factory ([REQ-V265-06])
+
+`gatebox.export(sandbox, head, dest, base=None)`: with `base`, one more `git fetch -q --no-tags --depth 1` of it before the
+checkout. `gatebox.argv(..., scope=None)`: with `scope`, `--scope <sha>` appended after `--file`. `gaterun.py` passes
+`base=self.base` and `scope=self.base` in `gate_container`, and `--scope self.base` in `gates_host` (the task worktree
+has the history). v260's `tip_gates` calls both without them: the tip runs every row. `board_model.GATE_ROW` reads
+`skipped (out of scope)` and maps it to `todo`, so the board shows a skipped row grey, not red.
+
+The gate box's `--file <base table>` is the base's table, so the factory scopes with the base's globs, the same ones the
+bar checks.
+
+## What each step costs and saves
+
+Working rule 25: every check says what it removes. Times are estimates unless named as measured.
+
+| Step | Adds | Saves (Removes:) |
+|---|---|---|
+| `changed()` and `scope()` | two git calls, under 1 s | for a docs-only task, G2, G3 and G6 per round: most of the 13.5 min measured per round in run 9, an estimated 10 min or more of it |
+| Scoped verdict at the bar | one merge-base and one diff in provenance, under 1 s | the 5.5 min measured `gates.py --head` per task head shrinks to the scoped rows |
+| Scoped marker in the hook | one `symbolic-ref`, one loop | a second full run at push after a scoped `--head` run (without it the scoped head would cost more than today) |
+| Full tip gate (v260, unchanged) | none new | the risk a map misses a cross-path break: caught at the story tip, before `main` |
+
+## Decisions
+
+### Q1 Where does the path to row map live?
+- a: An optional `Runs on` column in the project's Gates table, backticked globs per row; an empty cell, or no column, runs the row always — one place to read what runs and on what; back-compat for free (no column = every row, as today); the table is already guarded and treated as code; any edit changes its blob, so the marker and `ready.py`'s table check see it.
+- b: A `gates_scope` map in `spec-kit.json` keyed by gate id — the table stays as it is; two places to keep in step, and a renamed gate silently drops its map.
+- c: A separate `## Gate scope` table in `spec-rules.md` — readable; a second table to parse and to keep in step with the first.
+- recommended: a
+
+### Q2 What is the scope computed from?
+- a: The diff of the gated tree against the merge base with REF (the story branch), plus untracked files — the truth of what changed; a worker that edits outside its Touches still gets the rows those files need; works in any repo and by hand.
+- b: The task's Touches (`orchestrator/dispatch.py#touched_paths`) — known before the build; misses what a worker changes outside them, and a session has no Touches to read.
+- c: The union of both — safe; adds a factory-only input for no gain over a, since the diff already holds every changed file.
+- recommended: a
+
+### Q3 How is a scoped run marked and judged?
+- a: Skipped rows print `skipped (out of scope)`, one `- scope:` line, a verdict naming the skipped count; the strict check stays as it is, so `main` refuses the block unchanged; `provenance.py --scoped`, passed only by the merge bar (which refuses default-branch bases), recomputes the needed rows from the base's table and the PR's diff — honest, and checked against git rather than the block's own claim.
+- b: Reuse `gates_partial_env`: a scoped run sets a listed variable — no marker, but the block looks full, so it lies about what ran, and the bar cannot tell.
+- c: A second heading, `### Gates (scoped)` — visible; every reader of `### Gates` (`pr_body.py`, `ready.py`, the factory's tripwire, the board) needs a second case.
+- recommended: a
+
+### Q4 Which rows always run, and what does an unclaimed path do?
+- a: A row with no globs always runs; a changed path no glob of any row matches makes the run every row — the safe default: a new folder nobody mapped is gated in full until someone claims it; the project chooses its cheap always rows (specter: G1).
+- b: A row with no globs always runs; an unclaimed path adds nothing — more skipping; a forgotten folder is checked only by the always rows until the story tip.
+- c: A fixed kit list of always rows — no project choice; the kit cannot know which rows are cheap.
+- recommended: a
+
+### Q5 What does a scoped run mean for the pre-push hook's skip?
+- a: Nothing: no marker, so the push runs every row — simplest; a session pays the full run at each task push, more than today.
+- b: A scoped marker under `specter/scoped/`, honoured only when no pushed ref is the default branch — the task push costs nothing extra; a push to `main` still needs the green marker or a full run; the bar checks the scope again at merge.
+- c: Sessions push scoped heads with `SPECTER_SKIP_GATES=1` — no code; turns the guardrail off by habit.
+- recommended: b
+
+### Q6 Do the gate box's CPUs and lanes belong in this story?
+- a: No: `box_cpus` stays config (already 4 on the live config since run 11, #653) and `gates_parallel` already runs G3 and G6 side by side — the story stays small, as the maintainer asked; the proof measures with the live config.
+- b: Raise the shipped default `box_cpus` here — one line; changes every project's box size, which is a host decision, not the kit's.
+- c: Run every row in its own lane in the box — faster on many cores; rows that share writable paths break, which `gates_parallel`'s opt-in exists to prevent.
+- recommended: a
+
+## Choices made here
+
+| Choice | Why |
+|---|---|
+| One flag, `--scope REF`, in both modes | The factory's box and a session's `--head` run compute the scope the same way, from the trusted gates.py and the table it runs |
+| The bar recomputes the scope, from the base's table | The block's own scope line is the head's claim; provenance's job is that claims agree with git |
+| `merge_bar.py` passes `--scoped`, provenance stays strict by default | The bar already refuses a default-branch base; a hand run of provenance on a story PR keeps today's verdict |
+| The export fetches the base commit | The trusted gates.py names the changed paths inside the box; the orchestrator does not pass a list the worker could shape |
+| No green marker for any scoped run, even one that ran every row | One rule, no special case; the scoped marker covers task pushes |
+
+## Trade-offs
+
+| Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
+|---|---|---|---|---|
+| **Scope by diff in gates.py, checked again at the bar, full at the tip** | Docs-only rounds in minutes; the block says what ran; `main` unchanged | One column, one flag through three scripts, one argument through the factory | The scope line in every block; skipped rows grey on the board; revert a task PR to drop a piece; delete the column to go back to every row | — |
+| Do nothing | No change | 40 of 62 min of gates on a docs task (run 9); 5.5 min per head | — | The maintainer asked for it next |
+| Pick tests inside rows (G3 sections, G6 cases) | Finer; even a kit change skips most of G3 | A map per section, in shell; the partial-run guard would need to change | Many more ways to be wrong | A row is the unit the table, the bar and the block know |
+
+**Fit:** milestone 0.15.0, the gate inspection seat of #597. Verdict: prio (the maintainer's order, before v270).
+
+**Reversibility and future look:** two-way doors. Without the column a project gets today's runs; removing `--scoped`
+from the bar restores the strict check. A later story can scope inside rows (section globs) on the same `scope()`.
+
+## Tests
+
+- `tests/gates_head_test.py` (existing, G3 section 11): the column, `changed()`, `scope()` and its fallbacks, the scoped
+  block and verdict, lanes, the markers; a `tiers` load failure gives every row; specter's own table (task 3).
+- `tests/merge_bar_test.py` (existing, G3 section 33b): `check_gates` with and without `need`; the bar's `--scoped`;
+  `pr_body`'s scoped verdict pattern.
+- `orchestrator/tests/gates_test.py` (existing, G6 o7): `argv` with and without a scope; `export` with a base;
+  `board_model.parse_gate_rows`.
+- Shell, the controller: G3 section 33 (`provenance.py --scoped` against the fake gh), section 34g (the hook's scoped
+  marker), G6 o7 (a task run's docker argv holds `--scope`).
+
+## Rollout / rollback
+
+Projects get the flag and the column on upgrade; nothing changes until a table has the column and a caller passes
+`--scope`. The factory passes it on the next release; specter's own table gets the column in task 3. Rollback: revert the
+task PR; deleting the column alone returns every run to every row.
+
+## Spec and doc impact
+
+`kit/templates/steering/spec-rules.md` (the column, commented), `.specs/steering/spec-rules.md` (§7 and the table),
+`kit/docs/upgrading.md` (the column, `--scope`), `docs/reference.md` (`gates.py --scope`, `provenance.py --scoped`),
+`orchestrator/README.md` (scoped rounds), `CHANGELOG.md`; AGENTS.md's hook paragraph in a separate maintainer PR.
