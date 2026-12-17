@@ -39,6 +39,7 @@ no story to carry; run 8 passed it over again without a second comment.
 | line-8 | 0 | 218 s | dogfood#42 picked; #45 passed over with no second comment; the spec station wrote `v260-ui-brief-citations` and spec PR [dogfood#46](https://github.com/natsaros7/specter-dogfood/pull/46) (0.86 USD); the story waits on spec approval. The spec's task 1 is a DECISION (Q1, the citation fix's scope) |
 | line-9 | 1 | 3709 s | after the spec merge: the organizer staged #42's tasks and opened its story PR; task 2 ran the Inspector (round 0 pass list `done-2.md`), the Builder, two fix rounds (the last one a Planner) and stopped at the build manager's rung, hold [dogfood#48](https://github.com/natsaros7/specter-dogfood/issues/48): `gates still red after 2 fix rounds`, the same 8 G4 cite FAILs in each `gate-{0,1,2}.out`, 0.86 USD (Findings 6) |
 | line-10 | 1 | 1595 s | at `f0a0d55` (#652 merged), hold dogfood#48 cleared: task 2's Inspector and Builder ran; the Builder's brief edit passed the design's Tests check, but its own G4 run failed on 9 pass-list cites (#652's check saw no Touches, Findings 7), so it asked for a decision; held at the board rung, [dogfood#49](https://github.com/natsaros7/specter-dogfood/issues/49), 0.21 USD |
+| line-11 | 1 | 4849 s | at `f0a0d55`, after step-in e: task 2's Inspector got the #652 retry (its first list quoted stale cites), and the Builder and one gate round (799 s on 6 CPUs) passed. Merged by the bar as [dogfood#50](https://github.com/natsaros7/specter-dogfood/pull/50) with **0 fix rounds**. Task 3 ("record the gates in tasks.md") had green gates at 3402e77, then a review blocker for the missing record; the Builder may not edit tasks.md, so it asked for a decision; held, [dogfood#51](https://github.com/natsaros7/specter-dogfood/issues/51) (Findings 8). 1.28 USD |
 
 ## Step-ins
 
@@ -63,12 +64,15 @@ Session actions outside the 12-12 list, each named:
 | e | added task 2's `- **Touches:**` bullet to dogfood#42's design.md on `orch/v260-ui-brief-citations/integration` (9bbc8e8) | Findings 7: the spec's shape, not the code | session at the board rung, on the maintainer's delegation |
 | f | cleared holds dogfood#48 and #49 with a comment each | #48 after the fix #652 merged; #49 after step-in e | session at the build manager's and board rungs |
 | g | `box_cpus` 2 → 6 and the `factory` VM 6 → 8 CPUs, from run 11 on | gate rounds took 13.5 min on 2 CPUs (specter#653); the maintainer: "give more power and cpus to collima if we need to" | session |
+| h | recorded task 3's gate line and Tests check in dogfood#42's tasks.md and ticked task 3 (3245903) | Findings 8: the task could not be done in a box | session at the board rung, on the maintainer's delegation |
+| i | cleared hold dogfood#51 | after step-in h | session at the board rung |
+| j | stopped Colima `default`; `factory` 8 → 10 CPUs, 12 → 18 GiB; boxes 8 CPUs, 8g, from run 12 on | the maintainer: "stop default profile as well. right now lean heavy on factory to get going" | session, at the maintainer's word |
 
 ## Controller commands, by name
 
 | Command | Count |
 |---|---|
-| `line.py` | 10 |
+| `line.py` | 11 |
 | `task` | 0 |
 | `organize` alone | 0 |
 | `merge_bar.py` (by the controller) | 0 |
@@ -114,11 +118,20 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
    design.md (`orchestrator/core.py#touches`, spec_lint's TOUCHES). With no Touches seen, #652's check fails open by design,
    so run 10 met the same stale cites. The session added the bullet to the card's design.md on the story branch (step-in e).
    Filed, not fixed in v260 (the 12-17 timebox): a spec lint rule or the spec station's brief closes it.
+8. **The spec station wrote a task no factory box can do** (specter#661). dogfood#42's task 3 asked the Builder to run
+   `sh tests/gates.sh --docker` and record the result in tasks.md. The box has no Docker, the run rules forbid edits to
+   tasks.md, and the trusted gate round runs after the Builder's commit. Round 0's gates were green; the review blocked the
+   missing record; the fix round asked for a decision. The session recorded the orchestrator's gate line and the design's
+   Tests check under task 3 and ticked it (step-in h). Every task PR already carries the orchestrator's Gates block, so a
+   "record the gates" task adds a round and nothing else.
+9. **More CPUs did not speed up the in-box gate round** (specter#656). Run 9 on `box_cpus` 2: 800 s; run 11 on 6: 799 s.
+   The host-side `gates.py --head` went from 330 s to 117 s on the same VM. The box is not CPU-bound; file I/O across the
+   VM boundary is the first suspect (the gate box bind-mounts the export from the macOS host).
 
 ## Cost
 
-2.51 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
-task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17), and run 10's task 2 (0.21: Inspector and Builder).
+3.79 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
+task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17), run 10's task 2 (0.21: Inspector and Builder), and run 11's tasks 2 and 3 (1.28).
 
 ## Still to run
 
