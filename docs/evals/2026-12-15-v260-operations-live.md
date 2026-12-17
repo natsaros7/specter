@@ -1,8 +1,8 @@
 # Eval 2026-12-15: v260 live proof, the operations manager against the step-ins of 12-12 (#604)
 
-**Draft, in progress.** Runs 1 to 6 are recorded below. Run 5 stopped on the `factory` VM's DNS (Findings 4, root cause
-found and fixed 12-17); run 6 found Findings 5, fixed in #649. The guarded card's refusal with its comment and the whole
-buildable story are still to run. This draft is updated in place.
+**Draft, in progress.** Runs 1 to 8 are recorded below. Run 5 stopped on the `factory` VM's DNS (Findings 4, root cause
+found and fixed 12-17); run 6 found Findings 5, fixed in #649; run 7 refused the guarded card with its comment at 0 USD; run 8
+wrote the buildable story's spec, merged after the maintainer's decision. The build and story end are still to run.
 
 REQ-V260-11 asks for one run of the v210 card flow on the dogfood mirror, started with `line.py` only, that counts step-ins
 against the 5 of 2026-12-12 by name. Two faults are planted: the box image removed from the profile (built or refused in one
@@ -11,13 +11,14 @@ passed both ways: run 2 rebuilt it with no step-in, and run 5, with the VM offli
 nothing; run 6 rebuilt it again with no step-in. The guarded plant failed on the first try: the card guard read bare file names
 as root paths and carried the card to a spec PR (0.58 USD), which the session then dropped (fixed in #644). At the fixed tip,
 run 6 refused dogfood#45 at the pick at 0 USD, but the refusal comment's write failed closed and the run exited 1 before the
-next pick (Findings 5, fixed in #649).
+next pick (Findings 5, fixed in #649). Run 7, at the fixed tip, refused it with one comment, posted nothing else and ended with
+no story to carry; run 8 passed it over again without a second comment.
 
 ## Setup
 
 | Item | Value |
 |---|---|
-| Orchestrator under test | the tip of `story/operations-manager/integration`: `bb6b728` for runs 1 to 4, `73ff4fc` (with #644) for run 5, `a895765` for run 6 (main merged in; the orchestrator is the same as at `73ff4fc`). Deviation from recipe section 1 (run from `main`), as in v200 and v210: v260 is not on `main` yet. |
+| Orchestrator under test | the tip of `story/operations-manager/integration`: `bb6b728` for runs 1 to 4, `73ff4fc` (with #644) for run 5, `a895765` for run 6 (main merged in; the orchestrator is the same as at `73ff4fc`), `fbb7cbc` (with #649) from run 7. Deviation from recipe section 1 (run from `main`), as in v200 and v210: v260 is not on `main` yet. |
 | Mirror `main` | the sandbox from `bb6b728` (`027c927`), merged `-s ours` over the mirror's main (`be2a89b`) as `dd8c0b1`; pushed by the maintainer from his terminal (an admin fast-forward; the session's push was refused by its permission check) |
 | Cleared before the run | the v241 story: its port specter#641 merged by the maintainer, then mirror PR dogfood#38 closed unmerged, dogfood#36 and its follow-up #40 closed, `orch/v241-dogfood-box-image-step/{integration,spec}` deleted (recipe section 1 step 5, done after run 2, see Findings 1) |
 | Holds at start | dogfood#10, #11, #14, #15 (other features) |
@@ -34,6 +35,8 @@ next pick (Findings 5, fixed in #649).
 | line-4 | 0 | 121 s | dogfood#43 (a fresh copy of #33's card) picked; the card guard did not refuse it; the spec station wrote spec PR dogfood#44 (0.58 USD) and the story waited on spec approval |
 | line-5 | 2 | 17 s | at `73ff4fc`, image removed again, dogfood#45 picked: preflight could not build the image and refused, `preflight: image specter-box:0.2 could not be built; fix: docker build -t specter-box:0.2 ~/.specter-run/wt/v260-int/orchestrator/container`; nothing written, the pick not read |
 | line-6 | 1 | 18 s | 12-17, at `a895765`, after the VM's DNS fix: preflight rebuilt `specter-box:0.2` (journal `preflight_built`, 3.2 s); dogfood#45 refused at the pick (`organize_skip why=guarded`, paths `orchestrator/README.md`, `orchestrator/escalation.py`, `orchestrator/route.py`); then `organize: cannot read the plan issue's labels (gh exit 1)`, no comment on #45 (Findings 5) |
+| line-7 | 0 | 16 s | at `fbb7cbc`, dogfood#45 still picked: `organize_skip why=guarded`, then [one comment](https://github.com/natsaros7/specter-dogfood/issues/45#issuecomment-7808529634) naming the three paths and the next action; no dispatch, 0 USD; `organize: no story to carry` |
+| line-8 | 0 | 218 s | dogfood#42 picked; #45 passed over with no second comment; the spec station wrote `v260-ui-brief-citations` and spec PR [dogfood#46](https://github.com/natsaros7/specter-dogfood/pull/46) (0.86 USD); the story waits on spec approval. The spec's task 1 is a DECISION (Q1, the citation fix's scope) |
 
 ## Step-ins
 
@@ -42,9 +45,9 @@ The 5 of 2026-12-12 and what happened to each so far:
 | 12-12 step-in | Owner | 12-15 so far |
 |---|---|---|
 | 1. hold release and image build (image missing) | operations manager | **0.** Run 2 built it; run 5 refused in one line with the fix; run 6 built it again. No hold any time. |
-| 2. guarded story dropped by hand | operations manager | **1.** Story #43 dropped by the session (spec PR dogfood#44 closed, its two branches deleted, #43 unpicked and closed), caused by the card-guard bug fixed in #644. At the fixed tip, run 6 refused dogfood#45 at 0 USD but posted no comment and stopped (Findings 5). |
-| 3. the pick | maintainer | done by the session on the maintainer's login at his instruction (#33 on 12-15 "do it"; #45 on "do those steps"); a deviation from REQ-V260-11, as in v210 |
-| 4. the spec merge | maintainer | not reached |
+| 2. guarded story dropped by hand | operations manager | **1.** Story #43 dropped by the session (spec PR dogfood#44 closed, its two branches deleted, #43 unpicked and closed), caused by the card-guard bug fixed in #644. At the fixed tip, run 6 refused dogfood#45 at 0 USD but posted no comment and stopped (Findings 5); run 7 refused it with its comment, no step-in. |
+| 3. the pick | maintainer | done by the session on the maintainer's login at his instruction (#33 on 12-15 "do it"; #45 on "do those steps"; #42 on 12-17 "go on"); a deviation from REQ-V260-11, as in v210 |
+| 4. the spec merge | maintainer | the maintainer decided the spec's Q1 (a, the card's own scope); the session recorded `- decided:` on the spec branch and merged dogfood#46 on his login (12-17); a deviation as the picks |
 | 5. config edit and hold release (`queue` key) | none (fixed in 0.14.0) | **0.** The config has no `queue` key; no hold. |
 
 Session actions outside the 12-12 list, each named:
@@ -60,7 +63,7 @@ Session actions outside the 12-12 list, each named:
 
 | Command | Count |
 |---|---|
-| `line.py` | 6 |
+| `line.py` | 8 |
 | `task` | 0 |
 | `organize` alone | 0 |
 | `merge_bar.py` (by the controller) | 0 |
@@ -98,12 +101,11 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
 
 ## Cost
 
-0.58 USD so far: the planner's spec dispatch for dogfood#43 (journal `usage`, run 4). No task ran.
+1.44 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8).
 
 ## Still to run
 
-1. After #649 merges: rerun at the story tip with dogfood#45 still picked: it must be refused with one comment, no story, 0 USD,
-   and the run must end with nothing else to carry.
+1. ~~Rerun with dogfood#45 picked~~: done in run 7.
 2. Pick dogfood#42 (the docs card); `line.py` writes the spec PR; the spec merge; `line.py` at each wait point to the story's
    final review: the tip gate comment (REQ-V260-07), the cleanup counts and the digest (REQ-V260-08, -09) on that story.
 3. Fill the step-in table's last rows and the verdict.
@@ -112,5 +114,6 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
 
 Journals in `~/.specter-run/journal/` on the maintainer's machine: `20261215T085548-28364` (run 2: preflight_built,
 organize_stage, the story end), `20261215T090015-34988` (run 3: organize_held), `20261215T090217-40815` (run 4: organize_stage,
-spec dispatch, usage), `20261215T210911-73492` (run 5: preflight_refused), `20261217T133639-77380` (run 6: preflight_built, organize_skip). Run summaries in `~/.specter-run/v260-live/summary.txt`;
+spec dispatch, usage), `20261215T210911-73492` (run 5: preflight_refused), `20261217T133639-77380` (run 6: preflight_built, organize_skip), `20261217T140637-19693` (run 7: organize_skip, the comment),
+`20261217T140725-20722` (run 8: the spec station, usage). Run summaries in `~/.specter-run/v260-live/summary.txt`;
 the step-by-step log is on specter#604.
