@@ -33,8 +33,10 @@ OPS = {"&&", "||", ";", "|", "&"}
 # Under the selftest's fake docker the container's processes inherit run()'s file-size limit (a real container does not; there
 # only the docker client's output cap applies). The copy lifts that limit (run() leaves the hard limit raisable) and puts it
 # back, hard and soft, before the gates start, unconditionally so a fake gate cannot lift it; the && chain fails closed.
+# The rows run on a copy of the export in the container's own home (v262): the bind mount crosses the VM boundary, and the same
+# selftest sections ran 1.4x slower on it (#656). The copy is made in the lifted window too; the export itself is mounted read-only.
 PREP = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
-        '&& ulimit -f "$lim" '
+        '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 
 
@@ -105,13 +107,17 @@ def refusal(cmds, container, guarded):
     return None
 
 
-def export(sandbox, head, dest):
-    """dest (new) gets head's tracked files and a one-commit .git, nothing else: an ignored or untracked file the agent
-    planted never reaches the gates. The .git lets gates.py name the commit it checked, which ready.py requires.
-    Raises RuntimeError when git fails."""
+def export(sandbox, head, dest, base=None):
+    """dest (new) gets head's tracked files and a .git, nothing else: an ignored or untracked file the agent planted never
+    reaches the gates. The .git lets gates.py name the commit it checked, which ready.py requires. Without base it holds one
+    commit. With base (a task's gate round) it holds head's history and origin/main names base, so a gate that diffs against
+    origin/main (specter's guards, the release check) sees the task's own change, not every file (#657): a local fetch,
+    0.8 s for specter. Raises RuntimeError when git fails."""
     dest.mkdir()  # fails if it exists: nothing left over may pose as the export
-    for args in (("init", "-q"), ("fetch", "-q", "--no-tags", "--depth", "1", f"file://{sandbox}", head),
-                 ("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)):
+    fetch = ("fetch", "-q", "--no-tags", f"file://{sandbox}", head, base) if base else \
+        ("fetch", "-q", "--no-tags", "--depth", "1", f"file://{sandbox}", head)
+    steps = [("init", "-q"), fetch, ("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)]
+    for args in steps + ([("update-ref", "refs/remotes/origin/main", base)] if base else []):
         r = _git(dest, *args)
         if r.returncode:
             raise RuntimeError(f"export: git {' '.join(a for a in args if not a.startswith(('-', 'file:')))} failed: {r.stderr.strip()[-200:]}")
@@ -130,14 +136,15 @@ def disk_use(root):
 
 
 def argv(name, image, memory, cpus, base, export_dir, timeout_s):
-    """docker run for one gate run: no network, no capabilities, the host's uid, the export the only writable mount, the
-    trusted gates.py and Gates table from the base read-only, and `timeout` inside so it ends even without the orchestrator."""
+    """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
+    container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
+    and `timeout` inside so it ends even without the orchestrator."""
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", "none",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
-            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}", "-v", f"{GATE_M2}:/m2ro:ro", "-w", str(export_dir),
+            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", "-v", f"{GATE_M2}:/m2ro:ro", "-w", str(export_dir),
             image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", PREP, "sh",
-            "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", f"{export_dir}/.specs",
+            "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
             "--file", f"{base}/.specs/steering/spec-rules.md"]
 
 
