@@ -10,4 +10,4 @@ Deploy impact: kit (`gates.py` on upgrade) and orchestrator (next run). No confi
   Touches: `tests/gates.sh`
 - [x] 4 **Cheap rows first, seconds per row.** `gates.py#gate_table`, `#execute` — [REQ-V262-05] #658
   Touches: `kit/scripts/gates.py`, `tests/sections/quality.sh`
-- [ ] 5 **Gate, review, evidence, PR.** `gates.py --head` green, deep review clean at the head, a timed gate-box round · after: 1, 2, 3, 4 — [REQ-V262-01] [REQ-V262-02] [REQ-V262-03] [REQ-V262-04] [REQ-V262-05]
+- [x] 5 **Gate, review, evidence, PR.** `gates.py --head` green, deep review clean at the head, a timed gate-box round · after: 1, 2, 3, 4 — [REQ-V262-01] [REQ-V262-02] [REQ-V262-03] [REQ-V262-04] [REQ-V262-05]

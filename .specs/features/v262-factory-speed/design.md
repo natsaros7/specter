@@ -5,8 +5,8 @@
 - **Builder rules** ([REQ-V262-01]): `SHELL_BOX` drops the "run a git gate on a copy without `.git`" advice and says:
   run your task's tests and checks; don't run the Gates (the table, `gates.py`, the scripts its rows call); the
   orchestrator runs them from a trusted copy and a red run comes back; never background a command, give it a timeout.
-- **Export with a base** ([REQ-V262-02]): `export(sandbox, head, dest, base=None)`. With a base: fetch head and base
-  with no depth limit (a local fetch: 0.8 s and 11 MB for specter against 0.6 s and 6 MB at depth 1) and
+- **Export with a base** ([REQ-V262-02]): `export(sandbox, head, dest, base=None)`. With a base: count `base..head` in
+  the sandbox and fetch head and base at that depth plus one (a local fetch, under a second for specter), then
   `update-ref refs/remotes/origin/main <base>`. v260's tip gate calls `export(owned, tip, dest)` and keeps today's
   export, so the story tip still proves every guard (`gates.sh` falls back to `--all` there).
 - **Copy in** ([REQ-V262-03]): PREP copies `.` (the export, the container's workdir) to `$HOME/gates-tree` while the file

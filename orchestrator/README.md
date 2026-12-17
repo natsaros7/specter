@@ -239,7 +239,7 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    own config); after it, it runs `git clean -ffdx` and halts if the committed diff adds or changes a symlink or gitlink
    (both runtimes). Its own git calls never recurse into submodules (`diff.ignoreSubmodules=all`) and time out after 10
    minutes. Then it exports exactly the head's tracked files (a fresh `gates/<n>/`, with a
-   `.git` so `gates.py` names the commit `ready.py` checks; it holds the head's history and `origin/main` names the task
+   `.git` so `gates.py` names the commit `ready.py` checks; it holds the head's commits since the task base, plus the base, and `origin/main` names the task
    base, so a gate that diffs against `origin/main` sees the task's own change) and runs the base's `gates.py` and Gates table on it in
    a throwaway container: `docker run --rm --init --name specter-<run>-gates-<n> --user <uid>:<gid> --memory .. --cpus ..
    --pids-limit 1024 --network none --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -v <base>:<base>:ro
