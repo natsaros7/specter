@@ -4,13 +4,15 @@ from the platform and the repo, prints `story #<n>: stage <s>; next: <step>`, ta
 only state is the bot's story marker comment on the picked issue and its journal (no daemon). Built steps: the spec station at stage
 `spec` (task 2: the spec PR, then `waiting: spec approval`) and the task loop (task 3: one `specter_run.py task` child at a time at
 the integration tip, until a task PR waits for the merge bar). From stage `tasks` on, task 4's draft story PR opens once the
-integration branch is ahead of the default branch; at `close` its scripted sections are filled and the retro input is posted.
+integration branch is ahead of the default branch; at `close` its scripted sections are filled and the retro input is posted,
+then the operations seat's story end (v260: cleanup and the digest), retried at `review` until the marker's `cleaned` names the tip.
 Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
 3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/dogfood/line.py merges it).
 --dry-run writes nothing to the platform or the remote."""
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import json
 import os
 import re
 from datetime import datetime, timezone
@@ -19,6 +21,7 @@ from pathlib import Path
 import escalation
 import core
 from halt import Halt
+from operations import Operations, Refuse, screened
 from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
@@ -29,7 +32,7 @@ from workspace import lock, repo_key
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
 SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
-FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped): (\S+)$", re.M)
+FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|cleaned): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
 
 
@@ -39,7 +42,7 @@ class Story:
         self.at, self.issue, self.n, self.ev, self.found, self.m = at, issue, issue["number"], ev, found, fields
 
 
-class Organizer(TaskLoop, StoryPR):
+class Organizer(TaskLoop, StoryPR, Operations):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
     def __init__(self, plat, journal, dry, cfg, sandbox=None):
@@ -73,6 +76,7 @@ class Organizer(TaskLoop, StoryPR):
         c = self.plat.find_comment(n, "story", f"key={n}")
         m = dict(FIELD.findall(c["body"])) if c else {}
         bad = m.get("feature") and not core.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
+        bad = bad or "cleaned" in m and not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", m["cleaned"])  # the tip story_end cleaned at
         if bad or ("spec_pr" in m or "story_pr" in m) and "feature" not in m:
             raise Held(n, "the story marker is not as the bot wrote it", MAINTAINER, f"restore the marker comment or close the issue, {RELEASE}")
         return c, m
@@ -99,6 +103,8 @@ class Organizer(TaskLoop, StoryPR):
             if m.get("story_pr") and (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED":
                 self.journal.write("organize_skip", issue=n, why="done")
                 continue
+            if not m.get("feature") and not SPEC_LINE.search(i.get("body") or "") and self.card_guarded(i):  # guard: ORCH_SELFTEST_ONLY=o30
+                continue  # a card naming only guarded paths: no spec dispatch (REQ-V260-03)
             return Story(at, i, ev, found, m)
         return None
 
@@ -110,16 +116,8 @@ class Organizer(TaskLoop, StoryPR):
 
     def at_main(self, f):
         """preconditions() of feature f at the default branch's tip, read in a detached worktree of the owned clone."""
-        sha, owned, wt = self.plat.fetch("HEAD"), self.plat.owned(), self.plat.dir / "main"
-        if not sha:
-            raise PlatformError("the platform remote has no default branch")
-        r = core._git(owned, "worktree", "add", "-q", "--detach", str(wt), sha)
-        if r.returncode:
-            raise PlatformError(f"git worktree add failed: {r.stderr.strip()}")
-        try:
+        with self.main_tree() as (wt, _):
             return core.preconditions(wt, f)
-        finally:
-            core._git(owned, "worktree", "remove", "--force", str(wt))
 
     def feature(self, s):
         """The marker's feature (frozen), else the one a maintainer's `Spec:` line names, frozen into the marker on this first read."""
@@ -217,9 +215,18 @@ class Organizer(TaskLoop, StoryPR):
     def spec_step(self, s):
         """The spec station (task 2): the spec PR, then the marker names the feature and the PR. A station Halt holds the story at its
         kind's rung (a containment failure: maintainer; spec_lint after the fix: board); a STOP stops."""
-        from spec_station import SpecRun
+        from spec_station import AllGuarded, SpecRun
         try:
             f, num = SpecRun(self.cfg, self.plat, self.journal, s.n).run(s.issue)
+        except AllGuarded as g:  # every task is by hand: nothing was pushed (REQ-V260-04)
+            s.m["stopped"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # a pick newer than this restarts the story
+            self.save(s)
+            key = f"key={s.n}-guarded"
+            text = ("The spec's tasks all edit guarded paths, so the factory cannot build any of them and no spec PR was opened:\n\n"
+                    + "\n".join(f"- {screened(line)}" for line in g.lines)
+                    + "\n\nDeliver the work by hand, or change the card so its tasks are outside the guarded paths, then pick it again.")
+            self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
+            return "stopped", "pick the issue again after changing the card"
         except Halt as h:
             if h.code == 3:
                 raise Stop(h.reason)
@@ -252,6 +259,14 @@ class Organizer(TaskLoop, StoryPR):
         if miss:
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
             return 2
+        if not self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
+            # the floor, before any pick: a refusal writes nothing and exits 2 (REQ-V260-01)
+            try:
+                self.preflight()
+            except Refuse as r:
+                self.journal.write("preflight_refused", what=r.what, fix=r.fix)
+                print(f"preflight: {r.what}; fix: {r.fix}")
+                return 2
         try:
             s = self.choose()
             if s is None:
@@ -261,7 +276,7 @@ class Organizer(TaskLoop, StoryPR):
             self.plat.check()
             st, step = self.stage(s)
             self.save(s)
-            self.journal.write("organize_stage", issue=s.n, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
+            self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
             print(f"story #{s.n}: stage {st}; next: {step}")
             if self.dry:
                 return 0
@@ -283,10 +298,12 @@ class Organizer(TaskLoop, StoryPR):
                 return self.run_tasks(s, s.m["feature"])
             elif st == "close":
                 self.close(s, s.m["feature"])
+            elif st == "review":
+                self.story_end(s, s.m["feature"])  # a no-op once the marker's cleaned is the tip (REQ-V260-08)
             elif st == "spec":
                 self.budget(s, "")
                 st, step = self.spec_step(s)
-                self.journal.write("organize_stage", issue=s.n, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
+                self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
             self.hold(h)
@@ -302,6 +319,11 @@ def main(argv=None):
     p.add_argument("--dry-run", action="store_true", help="print the stage and the next step; write nothing to the platform or the remote")
     args = p.parse_args(argv)
     cfg = core.load_config(args.config)
+    org = json.loads(Path(cfg["path"]).read_text()).get("organize")
+    cfg["status_issue"] = org.get("status_issue") if isinstance(org, dict) else None  # where story_end posts its digest (v260)
+    if cfg["status_issue"] is not None and (type(cfg["status_issue"]) is not int or cfg["status_issue"] < 1):
+        print("config: organize.status_issue must be an issue number", file=sys.stderr)
+        return 2
     sandbox = args.sandbox.resolve()
     why = lock(f"organize-{repo_key(sandbox)}", f"the organizer of {sandbox}")[1]  # not the sandbox lock: its task children take that
     if why:

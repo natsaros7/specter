@@ -59,6 +59,17 @@ if a[1] == "graphql":
                             "blockedBy": {"nodes": [{"number": b, "state": s} for b, s in S.get("native", {}).get(str(n), [])]}}
         out({"data": {"repository": r}})
     out({"data": {"repositoryOwner": owner}})
+if a[1].startswith("repos/o/r/") and not a[1].startswith("repos/o/r/labels") and a[1] != "-X":
+    if S.get("restfail"): sys.exit("rest refused")
+    from urllib.parse import unquote
+    path, _, qs = a[1].partition("?")
+    q = dict(x.split("=", 1) for x in qs.split("&") if "=" in x)
+    data = S["rest"].get(path + ("?closed" if q.get("state") == "closed" else ""), [])
+    if isinstance(data, list):
+        if path.endswith("/issues") and "labels" in q:
+            data = [i for i in data if unquote(q["labels"]) in [l["name"] for l in i.get("labels", [])]]
+        pg = int(q.get("page", 1)); data = data[(pg - 1) * 100:pg * 100]
+    out(data)
 if a[1].startswith("repos/o/r/labels"):
     p = int(re.search(r"&page=(\d+)", a[1]).group(1))
     out([{"name": n} for n in S["labels"][(p - 1) * 100:p * 100]])
@@ -309,7 +320,83 @@ def file_dry_run_creates_nothing():
     assert rc == 0 and not rest_writes(calls) and "repos/o/r/issues" in out, (rc, out)
 
 
+from datetime import datetime, timedelta, timezone
+NOW = datetime.now(timezone.utc)
+ago = lambda **k: (NOW - timedelta(**k)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def ri(n, title, ago_, labels=(), body="", pr=False, draft=False, user="Bot"):
+    d = {"number": n, "title": title, "body": body, "updated_at": ago_, "draft": draft, "labels": [{"name": x} for x in labels],
+         "user": {"type": user}}
+    if pr:
+        d["pull_request"] = {}
+    return d
+
+
+def rest_run(args, issues=(), prs=(), closed=(), milestones=(), extra=None, **state):
+    base = "repos/o/r/"
+    rest = {base + "issues": list(issues) + list(prs), base + "pulls": list(prs), base + "pulls?closed": list(closed),
+            base + "milestones": list(milestones)}
+    rest.update(extra or {})
+    return run(["--repo", "o/r"] + args, rest=rest, **state)
+
+
+def stale_lists_quiet_work():
+    issues = [ri(1, "quiet work", ago(hours=5), ["status: in progress"]), ri(2, "busy work", ago(hours=5), ["status: in progress"]),
+              ri(3, "no pr", ago(hours=3), ["status: in progress"])]
+    prs = [ri(10, "old pr for #1", ago(hours=2), body="x", pr=True), ri(11, "fresh pr", ago(minutes=10), body="Closes #2", pr=True),
+           ri(12, "clean three hours", ago(hours=3), pr=True), ri(13, "a draft", ago(hours=9), pr=True, draft=True),
+           ri(14, "escalated", ago(hours=9), ["specter:escalated"], pr=True)]
+    extra = {"repos/o/r/pulls/10": {"mergeable_state": "blocked"}, "repos/o/r/pulls/12": {"mergeable_state": "clean"}}
+    rc, out, calls = rest_run(["--stale", "45m"], issues=issues, prs=prs, extra=extra)
+    nums = [l.split()[0] for l in out.splitlines()]
+    assert rc == 0 and sorted(nums) == ["#1", "#10", "#12", "#3"], (rc, out)
+    assert "#2" not in nums and "#11" not in nums and "#13" not in nums and "#14" not in nums, out
+    line = {l.split()[0]: l for l in out.splitlines()}
+    assert "merge at the bar" in line["#12"] and "ping" in line["#10"] and "re-brief" in line["#3"] and "ping" in line["#1"], out
+    assert "3h00m" in line["#12"] or "3h" in line["#12"], out
+    assert not gql(calls) and not rest_writes(calls) and not [c for c in calls if c[0] != "api"], "stale read the board or wrote"
+    rc, out, _ = rest_run(["--stale", "6h"], issues=issues, prs=prs, extra=extra)
+    assert rc == 0 and [l.split()[0] for l in out.splitlines()] == [], out
+
+
+def stale_failure_and_bad_duration_exit_2():
+    rc, out, _ = rest_run(["--stale", "45m"], restfail=True)
+    assert rc == 2 and "track:" in out, (rc, out)
+    for bad in ("45", "0m", "x", "2w"):
+        rc, out, calls = rest_run(["--stale", bad])
+        assert rc == 2 and not calls, (bad, rc, out)
+
+
+def status_prints_four_sections():
+    issues = [ri(1, "quiet work", ago(hours=5), ["status: in progress"]),
+              ri(20, "needs you", ago(hours=1), ["status: waiting on maintainer"])]
+    prs = [ri(11, "fresh pr", ago(minutes=10), pr=True), ri(30, "stuck", ago(hours=2), ["specter:escalated"], pr=True)]
+    closed = [dict(ri(40, "merged now", ago(hours=1), pr=True), merged_at=ago(hours=1)),
+              dict(ri(41, "merged long ago", ago(days=3), pr=True), merged_at=ago(days=3)),
+              dict(ri(42, "closed unmerged", ago(hours=1), pr=True), merged_at=None)]
+    comments = {"repos/o/r/issues/20/comments": [{"user": {"type": "Bot"}, "body": "old\n- next: stale"},
+                                                 {"user": {"type": "User"}, "body": "- next: human"},
+                                                 {"user": {"type": "Bot"}, "body": "hold\n- next: say go"}],
+                "repos/o/r/issues/30/comments": [{"user": {"type": "Bot"}, "body": "no next line"}]}
+    ms = [{"title": "0.14", "open_issues": 3, "closed_issues": 5}]
+    rc, out, calls = rest_run(["--status"], issues=issues, prs=prs, closed=closed, milestones=ms, extra=comments)
+    heads = [l for l in out.splitlines() if not l.startswith(" ")]
+    assert rc == 0 and heads == ["Merged since " + heads[0][13:], "In flight", "Waiting on you", "Milestones"], out
+    assert "#40" in out and "#41" not in out and "#42" not in out, out
+    inflight = out.split("In flight")[1].split("Waiting on you")[0]
+    assert "#1 " in inflight and "(stale)" in inflight.split("#1 ")[1].splitlines()[0] and "(stale)" not in inflight.split("#11 ")[1].splitlines()[0], out
+    waiting = out.split("Waiting on you")[1].split("Milestones")[0]
+    assert "#20" in waiting and "- next: say go" in waiting and "human" not in waiting and "#30" in waiting, out
+    assert "0.14: 3 open, 5 closed" in out, out
+    assert not gql(calls) and not rest_writes(calls), "status read the board or wrote"
+    rc, out, _ = rest_run(["--status", "--since", ago(days=5)], closed=closed)
+    assert "#41" in out, out
+    rc, out, _ = rest_run(["--status"])
+    assert rc == 0 and out.count("none") == 4, out
+
+
 for name, fn in list(globals().items()):
-    if name.startswith(("audit_", "move_", "bad_", "preflight_", "file_")) and callable(fn):
+    if name.startswith(("audit_", "stale_", "status_", "move_", "bad_", "preflight_", "file_")) and callable(fn):
         case(name, fn)
 sys.exit(1 if failed else 0)

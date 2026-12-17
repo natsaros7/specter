@@ -34,7 +34,7 @@ def hours(a, b):
 
 
 class StoryPR:
-    """Needs the organizer's plat, journal, human(), ours(), pr(), save(), tip(), journals() and cost()."""
+    """Needs the organizer's plat, journal, human(), ours(), pr(), save(), tip(), journals(), cost(), tip_gates() and story_end()."""
 
     def screen(self, s, text):
         out = pr_text(text)  # agent text (titles, the spec's section 1) and anything edited on the platform since: screened before it posts
@@ -94,13 +94,16 @@ class StoryPR:
         return sorted(out, key=lambda x: (x[0], x[1]["number"]))
 
     def close(self, s, f):
-        """[REQ-V210-10] Every task but the story-PR task ticked: sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the
-        filled marker added, then the retro input. Sections 1, 2, 5 and 7, the gates, the review and `pr ready` stay with the session."""
+        """[REQ-V210-10] Every task but the story-PR task ticked: the tip gated at its head (tip_gates, REQ-V260-07; not green holds,
+        nothing filled), sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the filled marker added, then the retro input.
+        Sections 1, 2, 5 and 7, the review and `pr ready` stay with the session; the Gates block is the one tip_gates posted."""
         pr = s.m.get("story_pr") and self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body,createdAt")
         if not pr:
             raise Held(s.n, f"every task is ticked but there is no story PR: orch/{f}/integration is not ahead of the default branch", MAINTAINER,
                        f"check where the tasks were merged, {RELEASE}")
-        tip, main, landed = self.tip(s, f)[1], self.plat.fetch("HEAD"), self.merged(f)
+        tip = self.tip(s, f)[1]
+        self.tip_gates(s, f, pr["number"], tip)  # first: the fill below describes the tip that was gated
+        main, landed = self.plat.fetch("HEAD"), self.merged(f)
         rec = re.compile(rf"^<!-- specter:\w+ obj=(escalation (?:task={re.escape(f)}/\d+ run=\S+)|organize key={s.n}(?:-holds)?) -->$", re.M)
         link = lambda c: c.get("html_url") or f"#{s.n}, comment {c.get('id')}"
         records = [f"- {m[1]}: {link(c)}" for c in self.plat._list(f"issues/{s.n}/comments?per_page=100") if self.plat.is_our_bot(c.get("user"))
@@ -129,6 +132,7 @@ class StoryPR:
         r = self.plat.gh("pr", "edit", str(pr["number"]), "--body-file", str(out))
         if r.returncode:
             raise Held(s.n, f"gh pr edit of the story PR failed (exit {r.returncode})", escalation.rung("infra"), f"rerun, {RELEASE}")
+        self.story_end(s, f)  # after the fill: a failure here leaves stage review, which retries it (operations.py, REQ-V260-08)
         print("waiting: final review")
 
     def retro_input(self, s, f, pr, landed, spent):

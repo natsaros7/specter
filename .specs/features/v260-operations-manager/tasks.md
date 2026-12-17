@@ -19,7 +19,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   origin/story/operations-manager/integration`, rc captured, output under `$TMPDIR`; the PR handed over with v250's
   handover script.
 
-- [ ] 1 **Story start.** Floor preflight, card guard, spec guard: one line, never a hold — [REQ-V260-01] [REQ-V260-02] [REQ-V260-03] [REQ-V260-04]
+- [x] 1 **Story start.** Floor preflight, card guard, spec guard: one line, never a hold — [REQ-V260-01] [REQ-V260-02] [REQ-V260-03] [REQ-V260-04]
   Touches: new `orchestrator/operations.py` (`preflight`, `card_guarded`), `orchestrator/organize.py` (`run`, `choose`,
   `spec_step`), `orchestrator/spec_station.py` (`run`, `open_pr`, `AllGuarded`), new `orchestrator/tests/operations_test.py`.
   Shell, the controller: `orchestrator/tests/sections/organize.sh`, one line at o30's head running
@@ -32,7 +32,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   line carries its `# guard: ORCH_SELFTEST_ONLY=o30` or `o31` tag. Standard build; deep review
   Verify: `python3 -B orchestrator/tests/operations_test.py` exits 0 with one line per case; `sh tests/gates.sh --docker
   --only G6` exits 0 with the controller's lines in; then the full gates through `gates.py --head`
-- [ ] 2 **Stale work and the status digest in the kit.** `track.py --stale DURATION` and `--status [--since ISO]`, REST only — [REQ-V260-05] [REQ-V260-06]
+- [x] 2 **Stale work and the status digest in the kit.** `track.py --stale DURATION` and `--status [--since ISO]`, REST only — [REQ-V260-05] [REQ-V260-06]
   Touches: `kit/scripts/track.py` (docstring, `main`, two read functions), `tests/track_test.py`, `docs/reference.md`
   (two lines). No shell: G3 section 32 already runs `tests/track_test.py`.
   Goal: one command each answers "what has gone quiet" and "where are we", in any repo, under an App token too
@@ -41,7 +41,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   Python 3.8. Kit, standard build; standard review
   Verify: `python3 tests/track_test.py` exits 0; `python3 kit/scripts/track.py --status --repo natsaros7/specter` run
   once by hand prints the four sections (transcript in the PR); then the full gates through `gates.py --head`
-- [ ] 3 **Story end.** Cleanup, the digest, the seat on paper · after: 1, 2 — [REQ-V260-08] [REQ-V260-09] [REQ-V260-10]
+- [x] 3 **Story end.** Cleanup, the digest, the seat on paper · after: 1, 2 — [REQ-V260-08] [REQ-V260-09] [REQ-V260-10]
   Touches: `orchestrator/operations.py` (`story_end`), `orchestrator/organize.py` (`FIELD` gains `cleaned`, `marker`,
   stage `review`, `main` reads `organize.status_issue`), `orchestrator/story_pr.py` (`close`: the call after the fill),
   `orchestrator/tests/operations_test.py`, `orchestrator/README.md`, `orchestrator/config.example.json`,
@@ -56,7 +56,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   then the docs. The maintainer runs `/writing-for-agents` on the card. Deep build (it removes things); deep review
   Verify: `python3 -B orchestrator/tests/operations_test.py` exits 0; the REQ-V260-10 greps; `sh tests/gates.sh --docker
   --only G4` and `--only G6` exit 0; then the full gates through `gates.py --head`
-- [ ] 4 **The story's tip gated at its exact head.** merge-tree first, then the gate container on a fresh export of the integration tip; the block on the story PR · after: 3 — [REQ-V260-07]
+- [x] 4 **The story's tip gated at its exact head.** merge-tree first, then the gate container on a fresh export of the integration tip; the block on the story PR · after: 3 — [REQ-V260-07]
   Touches: `orchestrator/operations.py` (`tip_gates`), `orchestrator/story_pr.py` (`close`: the first call),
   `orchestrator/gaterun.py` (the one-block check becomes a module function `Gates.gates` calls),
   `orchestrator/tests/operations_test.py`. Shell, the controller: `orchestrator/tests/sections/taskloop.sh`, one o32 case
@@ -67,7 +67,7 @@ the operations manager's story start and story end in `orchestrator/operations.p
   Do: red first: the o32 case fails (no gate comment); then `tip_gates`. Name in the PR each `Gates.gates` check the
   move touches and show o6 unchanged. Trust layer: built by hand on deep; deep adversarial review
   Verify: `sh tests/gates.sh --docker --only G6` exits 0 with o6 and o32 green; then the full gates through `gates.py --head`
-- [ ] 5 **Live proof against 12-12.** The v210 card flow on the dogfood mirror with `line.py` only; the image removed and a guarded card picked on purpose; step-ins counted by name · after: 4 — [REQ-V260-11]
+- [x] 5 **Live proof against 12-12.** The v210 card flow on the dogfood mirror with `line.py` only; the image removed and a guarded card picked on purpose; step-ins counted by name · after: 4 — [REQ-V260-11]
   Touches: new `docs/evals/<date>-v260-operations-live.md`; the dogfood mirror (rebuilt from the integration tip as in
   `tests/live/dogfood/README.md` section 1).
   Goal: the step-ins the operations manager owns go from 2 to 0, shown on the mirror
@@ -77,4 +77,4 @@ the operations manager's story start and story end in `orchestrator/operations.p
   each step-in named with who and why. About 2.5 USD of runs
   Verify: the eval's step-in table; the preflight and card-guard transcripts; the gate comment, cleanup counts and digest
   linked from the mirror
-- [ ] 6 **The story PR to `main`, summary first.** The live eval as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V260-12]
+- [x] 6 **The story PR to `main`, summary first.** The live eval as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V260-12]
