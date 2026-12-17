@@ -25,7 +25,7 @@ Task PRs merge into `story/inspection-manager/integration` at the bar; the maint
 | `orchestrator/review.py#parse_review` (unchanged) | The verdict table rows, fail closed | task 3 |
 | `orchestrator/dispatch.py#dispatch_once` | One agent run; gains a runner override, the one change outside the review station | task 3 |
 | v260's `StoryPR.close` order (`tip_gates`, then the fill, then `story_end`) and `StoryPR.screen` | Where the follow-up step goes, and the screen on its text | task 4 |
-| `orchestrator/platform_gh.py` `find_issue`, `create_issue`, `api` (unchanged) | The marked issue, found or created, and the in-place edit | task 4 |
+| `orchestrator/platform_gh.py` `find_issue`, `create_issue`, `find_comment`, `post_comment` (unchanged) | The marked issue, found or created; a rerun's list as one bot comment on it, edited in place. `api` refuses a PATCH of an issue itself (guard o16 case a), so the issue body is never edited | task 4 |
 | `kit/scripts/track.py file` (unchanged) | How a session files the assembled issue onto the board | task 5 |
 
 ## Approach ([REQ-V270-01] to [REQ-V270-11])
@@ -79,8 +79,8 @@ other. Writes through a temporary file in the same folder and a rename, so a cra
 (`pr_body.lines`, then `pr_body.split`), then `advisories()`. The title is `<F> follow-ups: what the story left out`. The body opens with one
 line naming the integration branch and the PR count, then one `## <title> (#<n>)` section per PR with advisories, each
 item `- <text> [#<n>]`, then `## Out of scope (requirements.md)` from `--requirements` (top-level bullets, wrapped lines
-joined). The body is capped at 60,000 characters with a last line naming how many items were cut, under the platform's
-65,536.
+joined). The body is cut at a line end under 60,000 characters, with a last line naming how many items were cut, under
+the platform's 65,536 (the cut o16g checks today for the per-task issue).
 
 **`advisories(text)`** ([REQ-V270-04]). Table rows whose first cell is `advisory` (the cells joined as `Location:
 Evidence; Fix`), and the list items under an `### Advisories` heading up to the next heading; never Notes, never Blockers.
@@ -121,7 +121,9 @@ row whose Location and Evidence cells are already in it.
 2. Run the orchestrator's own `kit/scripts/inspection.py follow-up --json --repo <repo> --integration orch/<f>/integration
    --feature <f> --requirements <file>` as an isolated child (`-I -B`) with the platform's environment, timeout 60 s.
 3. Count 0: section 6 gets `- follow-up: none`. Else `find_issue(FOLLOW_UP, "follow-up", "story=<f>")`; found: one
-   `PATCH issues/<n>` with the new body; not found: `create_issue`. The title and body go through `StoryPR.screen`.
+   body stays as filed (`Platform.api` refuses a PATCH of an issue itself, guard o16 case a) and the current list goes in
+   one bot comment on it, key `follow-up-update story=<f>`, edited in place (`find_comment`, `post_comment`); not found:
+   `create_issue`. The title, body and comment go through `StoryPR.screen`.
    Section 6 gets `- follow-up: <url> (<count> items)`.
 4. A child exit other than 0, unreadable JSON or a platform error: section 6 gets `- follow-up: not filed (<why>); run
    python3 .specs/kit/scripts/inspection.py follow-up --repo <repo> --integration orch/<f>/integration --feature <f>

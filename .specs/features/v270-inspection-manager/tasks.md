@@ -70,8 +70,11 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   `kit/roles/inspection-manager.md`, `kit/docs/review-loop.md` (steps 3 and 4), `kit/playbooks/final-pr.md`,
   `kit/docs/org-chart.html`, `docs/design/docs_diagrams.py` and the org chart it renders, `CHANGELOG.md`.
   Shell, the controller: `orchestrator/tests/sections/publish.sh`, one line at o15's head running
-  `python3 -B "$O/tests/inspection_test.py"`, o15 and o16c now check that a task run creates no issue;
-  `orchestrator/tests/sections/reconcile.sh`, o17b the same for the adopted PR.
+  `python3 -B "$O/tests/inspection_test.py"`; every case that asserts the per-task follow-up issue now checks that a task
+  run creates none: o15 (main, `big`, `flag`), o16c, o16f, o16g (find them with `grep -n follow sections/publish.sh`);
+  `orchestrator/tests/sections/reconcile.sh`, o17b the same for the adopted PR. Their follow-up coverage moves: the
+  advisory screen to `inspection_test.py` (REQ-V270-08), the line-end cut to `tests/inspection_test.py` (REQ-V270-05,
+  task 2); o15 `big` keeps its PR-body cut.
   Goal: the maintainer reads one follow-up issue per story, linked from the story PR, and no per-task issues
   Read: design.md The story follow-up in the factory, Q3; `orchestrator/story_pr.py#close`; `orchestrator/publish.py#follow_up`;
   `orchestrator/platform_gh.py` (`find_issue`, `create_issue`, `api`); v260's `Operations.track` (the child it copies)
