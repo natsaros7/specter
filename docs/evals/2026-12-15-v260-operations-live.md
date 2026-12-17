@@ -4,7 +4,9 @@ Runs 1 to 12, 12-15 to 12-17. REQ-V260-11 asks for one run of the v210 card flow
 `line.py` only, that counts step-ins against the 5 of 2026-12-12 by name. Two faults are planted: the box image removed from
 the profile (built or refused in one line, never held) and a first pick naming only guarded paths (refused at 0 USD).
 
-**Verdict: met, with the operations manager's own step-ins at 0 of its 12-12 list.**
+**Verdict: met at the fixed tip.** From `fbb7cbc` on (runs 7, 8 and 12), both plants and the story's end needed 0
+operations-manager step-ins. Before it there was 1: the session dropped story #43 by hand, caused by the card-guard bug
+fixed in #644 (12-12 step-in 2 below).
 - The image plant passed both ways: built with no step-in (runs 2, 6), and refused in one line with the fix when the VM was
   offline (run 5).
 - The guarded plant failed on the first try. The guard read bare names as root paths (#644), then the refusal comment's
@@ -14,7 +16,8 @@ the profile (built or refused in one line, never held) and a first pick naming o
   gated at its exact head and green (REQ-V260-07), the ended runs' work dirs and branch removed with counts (REQ-V260-08),
   and one digest comment with `track.py --status` and `--stale` and the final-review ask (REQ-V260-09).
 
-The step-ins left came from other seats, each found live and filed: the pass list's stale cites (#652, fixed in this story),
+Not shown live: REQ-V260-07's conflict path and its same-tip reuse, and REQ-V260-08's stale worktree prune (the unit
+and selftest cases cover them). The step-ins left came from other seats, each found live and filed: the pass list's stale cites (#652, fixed in this story),
 a spec's Touches where the kit does not read them (#654), and a task no box can do (#661). The session also stepped in on
 the environment: the VM's DNS (Findings 4) and resources. The step-in tables below name each one.
 
@@ -82,10 +85,11 @@ Session actions outside the 12-12 list, each named:
 | `organize` alone | 0 |
 | `merge_bar.py` (by the controller) | 0 |
 
-Other commands the session ran, by kind: the sandbox build and mirror setup (`sandbox.sh`, a `-s ours` merge; the push was the
-maintainer's), two `docker image rm specter-box:0.2` (the plant), label edits (#33, #43, #45), the drop of story #43 (one PR
-close, two branch deletes), the v241 cleanup (setup row above), a by-hand `docker build` and `colima restart` to diagnose run 5, and on 12-17 two `colima stop`/`start --activate=false` and
-container `nslookup` probes to find and verify the DNS fix (Findings 4).
+Other commands the session ran, by kind: the sandbox build and mirror setup (`sandbox.sh`, a `-s ours` merge; the push
+was the maintainer's), two `docker image rm specter-box:0.2` (the plant), label edits (#33, #43, #45), the drop of story
+#43 (one PR close, two branch deletes), the v241 cleanup (setup row above), a by-hand `docker build` and `colima
+restart` to diagnose run 5, and on 12-17 two `colima stop`/`start --activate=false` and container `nslookup` probes to
+find and verify the DNS fix (Findings 4).
 
 ## Findings
 
@@ -105,7 +109,7 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
    left both untouched). After the reboot the VM got `.3`, dnsmasq could not bind and nothing answered; `ping` had misled the
    first diagnosis (ICMP is not routed on that network). The base image was not cached, so the build needed Docker Hub.
    Preflight handled it as designed (one line, exit 2, nothing written), but its line named the build, not the DNS. Fixed
-   12-17 by pointing the resolver at the network's gateway, which does not depend on the lease (specter#438); a DNS probe
+   12-17 by pointing the resolver at the network's gateway, which does not depend on the lease (tracked in specter#438); a DNS probe
    in the preflight is in specter#647.
 5. **The refusal comment was a write before the organizer knew its issue** (#649). The card guard runs inside the pick, and
    the organizer sets the issue whose stop label every write checks only after the pick returns. The comment's write asked
@@ -135,8 +139,9 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
 
 ## Cost
 
-3.79 USD in all (run 12 spent nothing on models): the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
-task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17), run 10's task 2 (0.21: Inspector and Builder), and run 11's tasks 2 and 3 (1.28).
+3.79 USD in all (run 12 spent nothing on models): the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped)
+and dogfood#42 (0.86, run 8), and run 9's task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46,
+build manager 0.17), run 10's task 2 (0.21: Inspector and Builder), and run 11's tasks 2 and 3 (1.28).
 
 ## Still to run
 
@@ -146,8 +151,11 @@ recipe's port of that docs change to specter is a separate step, not part of thi
 ## Evidence
 
 Journals in `~/.specter-run/journal/` on the maintainer's machine: `20261215T085548-28364` (run 2: preflight_built,
-organize_stage, the story end), `20261215T090015-34988` (run 3: organize_held), `20261215T090217-40815` (run 4: organize_stage,
-spec dispatch, usage), `20261215T210911-73492` (run 5: preflight_refused), `20261217T133639-77380` (run 6: preflight_built, organize_skip), `20261217T140637-19693` (run 7: organize_skip, the comment),
-`20261217T140725-20722` (run 8: the spec station, usage), `20261217T153923-98460` and `20261217T153948-98692` (run 9: organize_stage,
-story_pr_opened, task 2's dispatches, gates, escalated); `20261217T201623-39780` (run 10), `20261217T204546-63801` and `20261217T211714-4493` (run 11), `20261217T221251-59132` (run 12: tip_gates, cleanup, story_end). Runs 9 to 11's work dirs (their gate outputs and reports) were removed by run 12's story end, as REQ-V260-08 designs; the journals stay. Run summaries in `~/.specter-run/v260-live/summary.txt`;
-the step-by-step log is on specter#604.
+organize_stage, the story end), `20261215T090015-34988` (run 3: organize_held), `20261215T090217-40815` (run 4:
+organize_stage, spec dispatch, usage), `20261215T210911-73492` (run 5: preflight_refused), `20261217T133639-77380` (run
+6: preflight_built, organize_skip), `20261217T140637-19693` (run 7: organize_skip, the comment), `20261217T140725-20722`
+(run 8: the spec station, usage), `20261217T153923-98460` and `20261217T153948-98692` (run 9: organize_stage,
+story_pr_opened, task 2's dispatches, gates, escalated); `20261217T201623-39780` (run 10), `20261217T204546-63801` and
+`20261217T211714-4493` (run 11), `20261217T221251-59132` (run 12: tip_gates, cleanup, story_end). Runs 9 to 11's work
+dirs (their gate outputs and reports) were removed by run 12's story end, as REQ-V260-08 designs; the journals stay. Run
+summaries in `~/.specter-run/v260-live/summary.txt`; the step-by-step log is on specter#604.
