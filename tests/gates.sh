@@ -85,7 +85,11 @@ first=0
 # GATES_PAR=1 (set by --docker, where the VM has spare cores): G3 and G6 each work in their own mktemp dir, so they run in
 # the background beside G1, G2 and G4 and their output is printed whole after those. Without it, every gate runs in line.
 # Unset inside a container with 4+ CPUs (the factory's gate box, which passes no GATES_PAR): on, and exported so G6 shards (#659).
-if [ -z "${GATES_PAR:-}" ] && [ -f /.dockerenv ] && [ "$(nproc 2>/dev/null || echo 1)" -ge 4 ]; then export GATES_PAR=1; fi
+# The CPUs are the --cpus quota (cgroup v2 cpu.max), else nproc, which counts the VM's cores and ignores the quota.
+if [ -z "${GATES_PAR:-}" ] && [ -f /.dockerenv ]; then
+  c=$(awk '$1 != "max" { print int($1 / $2) }' /sys/fs/cgroup/cpu.max 2>/dev/null); [ -n "$c" ] || c=$(nproc 2>/dev/null || echo 1)
+  [ "$c" -lt 4 ] || export GATES_PAR=1
+fi
 par=${GATES_PAR:-0}; ran=; po=$(mktemp -d) || exit 2; trap 'rm -rf "$po"' EXIT
 gate() { # id command
   [ -z "$only" ] || [ "$only" = "$1" ] || return 0

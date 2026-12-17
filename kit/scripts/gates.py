@@ -128,7 +128,7 @@ LIVE, STOPPING = set(), []  # the rows running now; the signals stop() got. stop
 
 
 def execute(root, label, cmd):
-    print(">> " + label + ": " + cmd, file=sys.stderr)
+    sys.stderr.write(">> " + label + ": " + cmd + "\n")  # one write a line: lanes print from threads
     t0 = time.monotonic()
     # stdin closed: a gate that prompts fails instead of hanging. shortcut: no timeout, add one if a gate can hang
     p = None
@@ -147,7 +147,7 @@ def execute(root, label, cmd):
         raise
     finally:
         LIVE.discard(p)
-    print("<< %s: exit %d in %ds" % (label, p.returncode, round(time.monotonic() - t0)), file=sys.stderr)  # what to work on next (#338)
+    sys.stderr.write("<< %s: exit %d in %ds\n" % (label, p.returncode, round(time.monotonic() - t0)))  # what to work on next (#338)
     return subprocess.CompletedProcess(cmd, p.returncode, stdout=out)
 
 

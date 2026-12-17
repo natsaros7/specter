@@ -63,7 +63,7 @@ class Gates:
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["box_cpus"], self.base_wt, dest, c["timeout_s"])
             rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
-            if used > gatebox.EXPORT_MAX:  # after the run: a gate filled the host disk through the export's rw mount
+            if used > gatebox.EXPORT_MAX:  # after the run: the export is read-only since v262, so only the fetch can make it this big
                 shutil.rmtree(dest, ignore_errors=True)
                 raise RuntimeError(f"the export grew to {used} bytes (cap {gatebox.EXPORT_MAX}); removed")
             return rc

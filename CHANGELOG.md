@@ -18,7 +18,8 @@ the same 800 s; the builder ran the whole suite before handover too.
 - A task's gate round exports the head's history with `origin/main` at the task base, so gates that diff against it see
   the task's own change; the rows run on a copy inside the container and the export is mounted read-only (#657).
 - `gates.py` runs the rows outside `gates_parallel` first, so a cheap red row fails in seconds, and prints
-  `<< <label>: exit <rc> in <n>s` on stderr per row (#658, #338). On upgrade; the block is unchanged.
+  `<< <label>: exit <rc> in <n>s` on stderr per row (#658, #338). On upgrade; the block is unchanged. A project with
+  `gates_parallel`: a row placed after a lane in the table now runs before it, so it may not read a lane's output.
 - Specter's `tests/gates.sh` shards G6 inside a container with 4 or more CPUs when `GATES_PAR` is unset (#659).
 
 ### Fixed, the installer keeps user bytes (v255, #620, #208, #633)

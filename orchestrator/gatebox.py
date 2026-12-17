@@ -111,11 +111,16 @@ def export(sandbox, head, dest, base=None):
     """dest (new) gets head's tracked files and a .git, nothing else: an ignored or untracked file the agent planted never
     reaches the gates. The .git lets gates.py name the commit it checked, which ready.py requires. Without base it holds one
     commit. With base (a task's gate round) it holds head's history and origin/main names base, so a gate that diffs against
-    origin/main (specter's guards, the release check) sees the task's own change, not every file (#657): a local fetch,
-    0.8 s for specter. Raises RuntimeError when git fails."""
+    origin/main (specter's guards, the release check) sees the task's own change, not every file (#657). The fetch is as deep
+    as the task's own commits plus one, so a big repo pays for the task, not its history. Raises RuntimeError when git fails."""
     dest.mkdir()  # fails if it exists: nothing left over may pose as the export
-    fetch = ("fetch", "-q", "--no-tags", f"file://{sandbox}", head, base) if base else \
-        ("fetch", "-q", "--no-tags", "--depth", "1", f"file://{sandbox}", head)
+    depth = "1"
+    if base:
+        n = _git(sandbox, "rev-list", "--count", f"{base}..{head}")
+        if n.returncode:
+            raise RuntimeError(f"export: git rev-list failed: {n.stderr.strip()[-200:]}")
+        depth = str(int(n.stdout.strip()) + 1)  # head's commits since base, and base itself
+    fetch = ("fetch", "-q", "--no-tags", "--depth", depth, f"file://{sandbox}", head) + ((base,) if base else ())
     steps = [("init", "-q"), fetch, ("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)]
     for args in steps + ([("update-ref", "refs/remotes/origin/main", base)] if base else []):
         r = _git(dest, *args)
