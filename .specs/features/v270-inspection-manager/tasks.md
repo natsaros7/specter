@@ -15,8 +15,8 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   deep and adversarially. Tasks 3 and 4 touch `orchestrator/*`, which is guarded: built by hand on deep, reviewed deep
   and adversarially (3) or deep (4). Shell is the controller's: each builder writes the exact lines into its PR, the
   controller pastes them. Waves: 1; then 2 and 3 in parallel (disjoint files); then 4; then 5 and 6.
-- **Decisions.** Q1 to Q3 in design.md wait for the maintainer; the tasks build the recommended options (Q1 c, Q2 b,
-  Q3 a). A different answer changes task 3 (Q1, Q2) or tasks 2 and 4 (Q3) only.
+- **Decisions.** Q1 c, Q2 b and Q3 a, decided 2026-12-17 by the controller on the maintainer's delegation (#76); the
+  tasks build them.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/inspection-manager/integration`, rc captured, output under `$TMPDIR`; the PR handed over with
   `handover.py`. From task 2 on, every review is briefed with task 1's `inspection.py brief` (REQ-V270-10).

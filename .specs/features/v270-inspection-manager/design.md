@@ -155,18 +155,21 @@ runs every review on Opus, so a docs-only task pays deep rates.
 - b: A deep label runs the review on `runners.planner`'s runner, with the adversarial line; a standard label runs on `runners.inspector` as configured — about 15 lines, no new key, no halt; cost unchanged while the example inspector stays on Opus.
 - c: b, and the shipped example configs set `runners.inspector` to Sonnet — standard-labelled reviews stop paying deep rates (the roster's Inspector tier is standard); a project that wants deep everywhere keeps an Opus inspector.
 - recommended: c
+- decided: c 2026-12-17 controller (maintainer's delegation, #76)
 
 ### Q2 What does a re-review after a fix round read?
 - a: The whole patch again, as today — no change; every round pays the full read and finds the same advisories again.
 - b: The fix diff and the previous blockers, the whole patch as read-only context; a new blocker outside the fix diff stays a blocker, marked `(outside the fix)` — a focused round with no repeated advisories; a real defect anywhere still blocks.
 - c: The fix diff only; findings outside it become advisories — the cheapest round; a defect the first round missed in unchanged code can reach the integration branch, caught at the final review at best.
 - recommended: b
+- decided: b 2026-12-17 controller (maintainer's delegation, #76)
 
 ### Q3 Where does a story's one follow-up issue come from?
 - a: At story end, from the merged task PRs' Review blocks plus the requirements' Out of scope; the factory's per-task issues stop — one writer and one durable source, which also holds the by-hand task PRs; `publish.py#follow_up` and its three shell cases go.
 - b: Each task run appends its advisories to one story issue (key `story=<f>`) when it publishes; story end adds the Out of scope — advisories visible while the story runs; two writers to one issue, and by-hand tasks need the session to append.
 - c: Keep the per-task issues and add a story issue that links them — the least code change; N+1 issues per story, and the maintainer still opens N.
 - recommended: a
+- decided: a 2026-12-17 controller (maintainer's delegation, #76)
 
 ## Choices made here
 

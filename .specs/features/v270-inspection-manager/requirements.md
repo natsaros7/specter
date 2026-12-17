@@ -1,6 +1,6 @@
 # v270 Inspection manager: review depth by risk, re-reviews scoped to the fix, one follow-up per story — Requirements
 
-Status: Proposed 2026-12-17 (Q1 to Q3 in design.md wait for the maintainer; the tasks build the recommended options)
+Status: Approved 2026-12-17 (Q1 c, Q2 b and Q3 a by the controller on the maintainer's delegation, #76; see design.md Decisions)
 Tracker: #650 (v270 inspection manager), seat 2 of #597 (fill the org chart's seats); part of #343, milestone 0.15.0.
 Related, not folded in: #251 (every finding becomes a lesson), #337 (recurring review classes become checks, 1.0).
 Branch `spec/v270-inspection-manager`; story branch `story/inspection-manager/integration`. Size M: one kit script with
