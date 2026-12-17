@@ -38,6 +38,7 @@ no story to carry; run 8 passed it over again without a second comment.
 | line-7 | 0 | 16 s | at `fbb7cbc`, dogfood#45 still picked: `organize_skip why=guarded`, then [one comment](https://github.com/natsaros7/specter-dogfood/issues/45#issuecomment-7808529634) naming the three paths and the next action; no dispatch, 0 USD; `organize: no story to carry` |
 | line-8 | 0 | 218 s | dogfood#42 picked; #45 passed over with no second comment; the spec station wrote `v260-ui-brief-citations` and spec PR [dogfood#46](https://github.com/natsaros7/specter-dogfood/pull/46) (0.86 USD); the story waits on spec approval. The spec's task 1 is a DECISION (Q1, the citation fix's scope) |
 | line-9 | 1 | 3709 s | after the spec merge: the organizer staged #42's tasks and opened its story PR; task 2 ran the Inspector (round 0 pass list `done-2.md`), the Builder, two fix rounds (the last one a Planner) and stopped at the build manager's rung, hold [dogfood#48](https://github.com/natsaros7/specter-dogfood/issues/48): `gates still red after 2 fix rounds`, the same 8 G4 cite FAILs in each `gate-{0,1,2}.out`, 0.86 USD (Findings 6) |
+| line-10 | 1 | 1595 s | at `f0a0d55` (#652 merged), hold dogfood#48 cleared: task 2's Inspector and Builder ran; the Builder's brief edit passed the design's Tests check, but its own G4 run failed on 9 pass-list cites (#652's check saw no Touches, Findings 7), so it asked for a decision; held at the board rung, [dogfood#49](https://github.com/natsaros7/specter-dogfood/issues/49), 0.21 USD |
 
 ## Step-ins
 
@@ -59,12 +60,15 @@ Session actions outside the 12-12 list, each named:
 | b | removed `specter:pick` and `specter:escalated` from dogfood#33 and closed it as superseded | the session chose a card that carried a v210 story marker (Findings 2) | session |
 | c | closed dogfood#38, #36, #40 and deleted the v241 branches | recipe section 1 step 5, after the port merged | session, after the maintainer merged specter#641 |
 | d | pointed the `factory` VM's resolver at the usernet gateway (`nameserver 192.168.5.2`), after a first fix to the VM's new IP | Findings 4: the environment, not a seat fault | the maintainer, from his terminal (the session may not edit `resolv.conf`) |
+| e | added task 2's `- **Touches:**` bullet to dogfood#42's design.md on `orch/v260-ui-brief-citations/integration` (9bbc8e8) | Findings 7: the spec's shape, not the code | session at the board rung, on the maintainer's delegation |
+| f | cleared holds dogfood#48 and #49 with a comment each | #48 after the fix #652 merged; #49 after step-in e | session at the build manager's and board rungs |
+| g | `box_cpus` 2 → 6 and the `factory` VM 6 → 8 CPUs, from run 11 on | gate rounds took 13.5 min on 2 CPUs (specter#653); the maintainer: "give more power and cpus to collima if we need to" | session |
 
 ## Controller commands, by name
 
 | Command | Count |
 |---|---|
-| `line.py` | 9 |
+| `line.py` | 10 |
 | `task` | 0 |
 | `organize` alone | 0 |
 | `merge_bar.py` (by the controller) | 0 |
@@ -105,11 +109,16 @@ container `nslookup` probes to find and verify the DNS fix (Findings 4).
    build could add it, so two fix rounds and a Planner each failed G4 on the same 8 lines, after 62 min. #652 counts such a FAIL
    as a bad cite, so the Inspector gets its one retry before round 0, unless the cited file is one the Touches name (read as
    spec_lint reads them: globs, bare names, directories, repo prefixes).
+7. **The spec station wrote a task's Touches where the kit does not read them** (specter#654). dogfood#42's tasks.md had
+   `Touches: docs/ui/SPECTER_UI_BRIEF.md` under task 2; the kit reads only a `- **Touches:**` bullet under `### Task N` in
+   design.md (`orchestrator/core.py#touches`, spec_lint's TOUCHES). With no Touches seen, #652's check fails open by design,
+   so run 10 met the same stale cites. The session added the bullet to the card's design.md on the story branch (step-in e).
+   Filed, not fixed in v260 (the 12-17 timebox): a spec lint rule or the spec station's brief closes it.
 
 ## Cost
 
-2.30 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
-task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17).
+2.51 USD so far: the planner's spec dispatches for dogfood#43 (0.58, run 4, dropped) and dogfood#42 (0.86, run 8), and run 9's
+task 2 (0.86: Inspector 0.20, Builder 0.03 over two rounds, Planner fix 0.46, build manager 0.17), and run 10's task 2 (0.21: Inspector and Builder).
 
 ## Still to run
 
