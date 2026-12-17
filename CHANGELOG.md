@@ -10,6 +10,17 @@ to waste a paid run and a gate run that cost about 15 minutes. v255 fixes them i
 upgrade brings the new `kit/scripts/_lib.py` and the changed kit scripts; `org_check.py` is no longer installed (it
 moved to `tests/`); nothing to do by hand.
 
+### Changed, the factory stops repeating gate work (v262, #656)
+Measured on #656: a docs-only factory task took 30 to 62 min, about 2 of them model time. The gate round ran every guard
+(the export had no `origin/main`), ran G6 unsharded and read its tree over the Mac bind mount, so 2 or 6 box CPUs gave
+the same 800 s; the builder ran the whole suite before handover too.
+- The factory's builder runs its task's tests and checks and leaves the Gates to the orchestrator's round (#660).
+- A task's gate round exports the head's history with `origin/main` at the task base, so gates that diff against it see
+  the task's own change; the rows run on a copy inside the container and the export is mounted read-only (#657).
+- `gates.py` runs the rows outside `gates_parallel` first, so a cheap red row fails in seconds, and prints
+  `<< <label>: exit <rc> in <n>s` on stderr per row (#658, #338). On upgrade; the block is unchanged.
+- Specter's `tests/gates.sh` shards G6 inside a container with 4 or more CPUs when `GATES_PAR` is unset (#659).
+
 ### Fixed, the installer keeps user bytes (v255, #620, #208, #633)
 - An `AGENTS.md` or `CLAUDE.md` with a broken marker (a lost end, or two complete blocks) is left byte for byte and
   named, on install and uninstall; it no longer appends or replaces the text between.
