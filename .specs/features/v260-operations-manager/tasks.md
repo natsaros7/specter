@@ -77,4 +77,4 @@ the operations manager's story start and story end in `orchestrator/operations.p
   each step-in named with who and why. About 2.5 USD of runs
   Verify: the eval's step-in table; the preflight and card-guard transcripts; the gate comment, cleanup counts and digest
   linked from the mirror
-- [ ] 6 **The story PR to `main`, summary first.** The live eval as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V260-12]
+- [x] 6 **The story PR to `main`, summary first.** The live eval as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V260-12]
