@@ -13,6 +13,7 @@ Take a codebase from "a human reads every change and makes every decision" to ag
 | Stripe, Spotify, Ramp, Uber, PostHog, OpenAI, dotnet/runtime, Ona, StrongDM | What runs at scale, what fails, which orchestrators to adopt | [research](2026-11-21-software-factories.md) |
 | GitHub Docs, Standard Readme, Art of README, Diátaxis; five README and badge studies; twelve tool READMEs | What a README needs on its first screen, which signals readers trust, SHOW tested, a checkable README checklist and outline for specter | [research](2026-11-25-readme.md) |
 | Kiro, Will Larson, Lauren Tan, the AWS Emulator team, Cursor's pstack (2026-11-29) | What an agentic software factory needs, and where specter stands; gaps in #99 | [notes](2026-11-29-factory-sources.md) |
+| The factory's own journals; container runtimes, hardware and cloud prices, Claude Code at scale, leases, agent-fleet write-ups (2026-12-18) | What to fix in the software first, how several operators share one factory, and which hardware to move to | [guide](2026-12-18-scaling-the-factory.md) |
 
 ## Where it landed
 
