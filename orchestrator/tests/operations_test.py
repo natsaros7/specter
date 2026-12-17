@@ -212,6 +212,22 @@ class CardGuardTest(Base):
         self.assertIn("orchestrator/escalation.py", text)
         self.assertIn('"why": "guarded"', self.events())
 
+    def test_should_read_the_stop_label_on_the_card_when_it_posts_the_guarded_comment(self):
+        class Strict(Plat):  # the real write contract: check() reads the stop label on plat.issue first, and fails closed without one
+            issue, checked = None, []  # as organize.py builds it: Platform(cfg, None, journal); the issue is set after choose()
+
+            def check(self):
+                if self.issue is None:
+                    raise platform_gh.PlatformError("cannot read the plan issue's labels (gh exit 1)")
+                self.checked.append(self.issue)
+
+            def post_comment(self, *a, **kw):
+                self.check()
+                super().post_comment(*a, **kw)
+        self.plat = Strict(self.tmp, self.plat.clone, self.plat.sha)
+        self.assertTrue(self.seat().card_guarded(self.card("Change `orchestrator/escalation.py`.")))  # live #45: raised, no comment
+        self.assertEqual((len(self.plat.posts), self.plat.checked), (1, [7]))
+
     def test_should_go_on_when_one_named_path_is_not_guarded(self):
         self.assertFalse(self.seat().card_guarded(self.card("Change `orchestrator/escalation.py` and `docs/x.md`.")))
         self.assertEqual(self.plat.posts, [])

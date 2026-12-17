@@ -323,8 +323,9 @@ case("--head: SIGTERM mid-run reaches the row (its trap runs, its child dies), s
      stopped([T], [("G1 slow", slow("a")), NEVER], ["a"]))
 case("--head: Ctrl-C (SIGINT) mid-run reaches the row as TERM, stops it and removes the copy",
      stopped([I], [("G1 slow", slow("a")), NEVER], ["a"]))
+# no plain row here: since v262 (#658) the rows outside the lanes run before them, so none is left to stop
 case("--head: SIGTERM during parallel lanes reaches both rows at once and removes the copy",
-     stopped([T], [("G1 slow", slow("a")), ("G2 slow", slow("b")), NEVER], ["a", "b"], par=["G1", "G2"]))
+     stopped([T], [("G1 slow", slow("a")), ("G2 slow", slow("b"))], ["a", "b"], par=["G1", "G2"]))
 case("--head: a row that ignores TERM survives one, and a second SIGTERM kills it; the copy is removed",
      stopped([T, T], [("G1 deaf", slow("a", "")), NEVER], ["a"], trapped=False))
 case("--head: SIGHUP (terminal closed) mid-run reaches the row as TERM, stops it and removes the copy",

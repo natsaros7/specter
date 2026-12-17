@@ -204,10 +204,17 @@ printf '### Gates\n- G1 one: pass (one)\n- G2 two: pass (two)\n- G3 three: pass 
 [ "$rc" = 0 ] && printf '%s\n' "$out" | head -5 | cmp -s - "$TMP/g34f.want" \
   || fail "34f: parallel lanes wanted rc 0 and the block in table order (rc=$rc): $out"
 tbl 'echo two; exit 3' 'echo three'; pg
-[ "$rc" = 1 ] && has '- G2 two: FAIL (exit 3)' && has '- G3 three: pass (three)' && has '- G4 four: not run' \
-  && has '- verdict: not ready (1 failed, 1 not run)' || fail "34f: a red lane wanted its FAIL, the other lane's pass, G4 not run (rc=$rc): $out"
+[ "$rc" = 1 ] && has '- G2 two: FAIL (exit 3)' && has '- G3 three: pass (three)' && has '- G4 four: pass (four)' \
+  && has '- verdict: not ready (1 failed, 0 not run)' || fail "34f: a red lane wanted its FAIL, the other lane's pass, G4 run first (rc=$rc): $out"
 tbl 'echo two' 'exit 4'; pg
 [ "$rc" = 1 ] && has '- G3 three: FAIL (exit 4)' && has '- G2 two: pass (two)' || fail "34f: a red second lane wanted FAIL (exit 4) (rc=$rc): $out"
+# v262 (#658): the rows outside the lanes run first, so a cheap red row after the lanes in table order stops them before they start
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `echo one` |\n| G2 | two | `touch ran2` |\n' > "$PR"
+printf '| G3 | three | `touch ran3` |\n| G4 | four | `exit 5` |\n' >> "$PR"
+rm -f "$PT/ran2" "$PT/ran3"; pg; e=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>&1 >/dev/null) || :
+[ "$rc" = 1 ] && has '- G1 one: pass (one)' && has '- G2 two: not run' && has '- G3 three: not run' && has '- G4 four: FAIL (exit 5)' \
+  && [ ! -e "$PT/ran2" ] && [ ! -e "$PT/ran3" ] || fail "34f: a red row outside the lanes must stop them before they start (rc=$rc): $out"
+[ "$(printf '%s\n' "$e" | grep -c '^<< G[14] [a-z]*: exit [05] in [0-9]*s$')" = 2 ] || fail "34f: one '<<' seconds line per row run wanted: $e"
 printf '{"gates_parallel": "G3"}\n' > "$PK"; pg; [ "$rc" = 2 ] || fail "34f: a non-list gates_parallel wants exit 2 (rc=$rc): $out"
 rm "$PK"; tbl 'echo two' 'echo three'; pg
 [ "$rc" = 1 ] || fail "34f: without gates_parallel the lanes run in order, so the handshake times out (rc=$rc): $out"

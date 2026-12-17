@@ -10,6 +10,40 @@ to waste a paid run and a gate run that cost about 15 minutes. v255 fixes them i
 upgrade brings the new `kit/scripts/_lib.py` and the changed kit scripts; `org_check.py` is no longer installed (it
 moved to `tests/`); nothing to do by hand.
 
+The operations manager (v260, #599) takes the floor work a session did by hand: a story starts only on a working
+Docker with its images and a card it can build, and ends with its tip gated, the floor clean and one digest. To upgrade,
+have the factory's Docker profile up before `organize` (it now refuses in one line when it is down); setting
+`organize.status_issue` is optional.
+
+### Added, the operations manager's story start (v260, #600, #618, #644)
+- Every organize run that is not a dry run first checks the floor its runs get: `docker info` answers and
+  `docker image inspect` finds `box_image`, and `gate_image` when set. A failure prints one line
+  `preflight: <what failed>; fix: <exact command>` and exits 2 with nothing written. A missing default
+  `specter-box:<v>` is built once from `orchestrator/container` first. Colima is never started or stopped.
+- A card whose named paths are all guarded is refused at the pick: one bot comment names the paths and the next
+  action, nothing is dispatched (0 USD), and the organizer goes on to the next pick. A bare file name counts as the
+  guarded path the card also names, unless that file exists at the root (#644, found live on a dogfood card).
+- A spec whose every buildable task touches a guarded path opens no spec PR: the story stops with one comment naming
+  the tasks and paths. When only some do, the spec PR body carries one "a by-hand task" line for each.
+
+### Added, stale work and a status digest from the tracker (v260, #554, #555, #601, #617)
+- `track.py --stale DURATION` lists in-progress issues and ready PRs quiet for longer than DURATION, each with its next
+  action (ping, re-brief or merge at the bar).
+- `track.py --status [--since ISO]` prints what merged, what is in flight, what waits on the maintainer (with each
+  item's `- next:` line from the newest bot comment that has one) and each open milestone's counts.
+- Both read issues and PRs over REST only, so an App token works, and write nothing.
+
+### Added, the story's tip gated at its exact head (v260, #603, #643)
+- Before it fills the story PR, the organizer runs `git merge-tree` against the default branch's tip (a conflict posts
+  one rebase line and holds), then the default branch's Gates on a fresh export of the integration tip in the gate
+  container, and posts the `### Gates` block on the story PR keyed by the tip sha. A red block holds at the build
+  manager rung; a rerun at the same tip runs nothing.
+
+### Changed, a story's budget and retro count only this repo's runs (v260, #642)
+- `~/.specter-run` is shared by every repo on the machine, so a story's budget, retro input and cleanup now read only
+  journals whose events name its platform repo. A story in flight at the upgrade drops its earlier organizer runs
+  (about 0.6 USD of spec dispatch) from its budget, and story end leaves their containers and work dirs.
+
 ### Added, the operations manager's story end (v260, #599, #602)
 - At story end the organizer's operations seat removes what the story's ended runs left on the floor: their containers and
   networks, their work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
@@ -18,6 +52,18 @@ moved to `tests/`); nothing to do by hand.
   on the new optional `organize.status_issue`, else on the picked card.
 - The Operations manager's seat reads "story start and story end in code, routed halts as before" in the roster, its card,
   the organize and escalate playbooks and the org chart.
+
+### Changed, the factory stops repeating gate work (v262, #656)
+Measured on #656: a docs-only factory task took 30 to 62 min, about 2 of them model time. The gate round ran every guard
+(the export had no `origin/main`), ran G6 unsharded and read its tree over the Mac bind mount, so 2 or 6 box CPUs gave
+the same 800 s; the builder ran the whole suite before handover too.
+- The factory's builder runs its task's tests and checks and leaves the Gates to the orchestrator's round (#660).
+- A task's gate round exports the task's commits with `origin/main` at the task base, so gates that diff against it see
+  the task's own change; the rows run on a copy inside the container and the export is mounted read-only (#657).
+- `gates.py` runs the rows outside `gates_parallel` first, so a cheap red row fails in seconds, and prints
+  `<< <label>: exit <rc> in <n>s` on stderr per row (#658, #338). On upgrade; the block is unchanged. A project with
+  `gates_parallel`: a row placed after a lane in the table now runs before it, so it may not read a lane's output.
+- Specter's `tests/gates.sh` shards G6 inside a container with 4 or more CPUs when `GATES_PAR` is unset (#659).
 
 ### Fixed, the installer keeps user bytes (v255, #620, #208, #633)
 - An `AGENTS.md` or `CLAUDE.md` with a broken marker (a lost end, or two complete blocks) is left byte for byte and

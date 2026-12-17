@@ -160,6 +160,7 @@ class Operations:
             text = (f"This card names only guarded paths ({screened(', '.join(sorted(named)))}): the factory cannot build it. Deliver it by "
                     "hand, or edit the card so the change is outside them; the next run re-reads it.")
             key = f"key={n}-guarded"
+            self.plat.issue = n  # a write reads the stop label on plat.issue, which organize sets only after choose()
             found = self.plat.find_comment(n, "organize", key)
             if not (found and found["body"].startswith(text + "\n\n<!--")):  # guard: ORCH_SELFTEST_ONLY=o30
                 self.plat.post_comment(n, "organize", key, text, found)
