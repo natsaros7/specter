@@ -4,7 +4,7 @@ Deploy impact: orchestrator (next run). Operators add `gate_cpus` and the lean r
 change, no installer change.
 
 - [x] 1 **Config: gate CPUs, cache TTL, lean runners, model check.** `core.load_config`, `core._runner`, `core.box_cmd`, example configs — [REQ-V263-01] [REQ-V263-02] [REQ-V263-03] [REQ-V263-05] #664
-  Touches: `orchestrator/core.py`, `orchestrator/gaterun.py`, `orchestrator/config.example.json`, `orchestrator/config.container.example.json`, `orchestrator/tests/config_test.py`, `orchestrator/tests/sections/config.sh`, `orchestrator/tests/sections/container.sh`
+  Touches: `orchestrator/core.py`, `orchestrator/gaterun.py`, `orchestrator/operations.py`, `orchestrator/tests/operations_tip_test.py`, `orchestrator/config.example.json`, `orchestrator/config.container.example.json`, `orchestrator/tests/config_test.py`, `orchestrator/tests/sections/config.sh`, `orchestrator/tests/sections/container.sh`
 - [x] 2 **Maven cache only for Maven rows.** `gatebox.runs_maven`, `gatebox.argv(m2=)` — [REQ-V263-04] #664
   Touches: `orchestrator/gatebox.py`, `orchestrator/gaterun.py`, `orchestrator/tests/gates_test.py`
 - [x] 3 **Honest escalations.** `Dispatch.dispatch`, `retry_wait`, `Platform._go`, `task.halt_of` — [REQ-V263-06] [REQ-V263-07] #664

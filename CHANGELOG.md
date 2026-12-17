@@ -7,7 +7,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 
-- The gate container gets its own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example
+- The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example
   sets 6): `tests/gates.sh` shards G6 only then, so a config with `box_cpus: 2` never got #662's speed-up. Agent boxes can
   go back to 2 CPUs.
 - Agent boxes write 5-minute prompt-cache entries (`CLAUDE_CODE_PROMPT_CACHE_TTL=5m`) instead of 1-hour ones at twice the

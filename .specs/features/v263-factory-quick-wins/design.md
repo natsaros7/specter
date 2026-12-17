@@ -3,11 +3,11 @@
 ## Approach
 
 - **Gate CPUs** ([REQ-V263-01]): `core.load_config` validates `box_cpus` and `gate_cpus` in one loop and returns both.
-  `gaterun.gate_container` passes `c["gate_cpus"]` where it passed `c["box_cpus"]`. The default is `box_cpus`, so a
+  `gaterun.gate_container` and the story tip's `operations.tip_gates` pass `c["gate_cpus"]` where they passed `c["box_cpus"]`, and both pass `m2`. The default is `box_cpus`, so a
   config that sets neither runs as before. A fixed default of 6 would fail `docker run` on a VM with fewer CPUs.
 - **Cache TTL** ([REQ-V263-02]): one more `-e` pair in `core.box_cmd`. Gate boxes run no agent, so they don't get it.
 - **Lean runners** ([REQ-V263-03]): config only, in `orchestrator/config.example.json` and
-  `config.container.example.json`. `--tools` takes the comma form, so it can't swallow a later argument.
+  `config.container.example.json`. `--tools` takes the comma form and a flag follows it: the CLI declares it variadic, so a bare word after it would be read as a tool.
 - **Maven cache** ([REQ-V263-04]): `gatebox.runs_maven(base)` reads the base's `spec-rules.md`, looks only at table
   rows (lines starting with `|`) for `\bmvnw?\b`, and returns true when the file can't be read. `argv(..., m2=True)`
   drops the `-v specter-acme-m2:/m2ro:ro` pair when `m2` is false; PREP already skips the copy when `/m2ro` is absent.
@@ -49,7 +49,7 @@ No state, no migration.
 ## Tasks
 
 ### Task 1
-- **Touches:** `orchestrator/core.py`, `orchestrator/gaterun.py`, `orchestrator/config.example.json`, `orchestrator/config.container.example.json`, `orchestrator/tests/config_test.py`, `orchestrator/tests/sections/config.sh`, `orchestrator/tests/sections/container.sh`
+- **Touches:** `orchestrator/core.py`, `orchestrator/gaterun.py`, `orchestrator/operations.py`, `orchestrator/tests/operations_tip_test.py`, `orchestrator/config.example.json`, `orchestrator/config.container.example.json`, `orchestrator/tests/config_test.py`, `orchestrator/tests/sections/config.sh`, `orchestrator/tests/sections/container.sh`
 
 ### Task 2
 - **Touches:** `orchestrator/gatebox.py`, `orchestrator/gaterun.py`, `orchestrator/tests/gates_test.py`

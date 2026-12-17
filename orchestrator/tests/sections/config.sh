@@ -1,6 +1,6 @@
 if sect o1 "config, journal, stop file"; then
 ut=$(python3 -B "$O/tests/config_test.py" 2>&1) || fail "o1: config_test.py failed: $ut"
-rc=0; out=$(ORCH_SELFTEST_ONLY="o1 o99" sh "$O/selftest.sh" 2>&1) || rc=$?
+rc=0; out=$(ORCH_SELFTEST_ONLY="o2 o99" sh "$O/selftest.sh" 2>&1) || rc=$?  # not o1: a broken check would recurse into this line
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "unknown ORCH_SELFTEST_ONLY section: o99" || fail "o1: an unknown id must fail (rc=$rc): $out"
 mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
 # bad <key> <python edit>: the edited good config must exit 2 naming <key>

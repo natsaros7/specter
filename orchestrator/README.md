@@ -211,8 +211,8 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    Docker reads the value from its own environment), so it is not on argv, in the config or in the journal. `load_config`
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
-   `box_cpus` (default `2`), `gate_cpus` (the gate container's CPUs, default: `box_cpus`; the example sets 6, because
-   `tests/gates.sh` shards G6 only at 4 or more), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
+   `box_cpus` (default `2`), `gate_cpus` (the gate containers' CPUs, task and story tip, default: `box_cpus`; the example sets 6, because
+   `tests/gates.sh` shards G6 only at 4 or more; more than the VM has makes `docker run` fail), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network specter-<run>-net --sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1
    --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -e PYTHONDONTWRITEBYTECODE=1
