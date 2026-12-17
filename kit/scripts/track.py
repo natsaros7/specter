@@ -5,6 +5,8 @@ for the board (the GraphQL budget is shared with every agent).
 
 Usage: python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] [--dry-run] ISSUE STATUS
        python3 .specs/kit/scripts/track.py [BOARD] [--repo OWNER/NAME] --audit
+       python3 .specs/kit/scripts/track.py [--repo OWNER/NAME] --stale DURATION
+       python3 .specs/kit/scripts/track.py [--repo OWNER/NAME] --status [--since ISO]
        python3 .specs/kit/scripts/track.py file [BOARD] [--repo OWNER/NAME] [--dry-run]
               (--title T --body-file F [--label L ...] | --batch FILE.json) [STATUS]
        BOARD = --owner LOGIN --project N, else the "queue" key of --config FILE (default ~/.specter-run/config.json):
@@ -30,6 +32,14 @@ another repo's owner/name#n is skipped, and a number that is not an issue here c
 repos' items are ignored, and so is a closed issue that is not on the board. It reads the board and issues in 100-issue
 GraphQL pages and the blocked candidates 25 per call, then compares in memory.
 
+--stale DURATION (`45m`, `2h`, `1d`) and --status are read-only, REST only, no board (an App token works). --stale lists the
+open `status: in progress` issues whose own update and every open PR naming them (`#N` in title or body) are older than
+DURATION, and every open PR that is not a draft, not labelled `specter:escalated` and older than DURATION: number, title,
+quiet time, next action (re-brief: no PR; ping; merge at the bar: the PR's mergeable_state is clean). --status prints
+`Merged since`, `In flight` (in-progress issues and open PRs, `(stale)` past 45m), `Waiting on you` (open items labelled
+`specter:escalated` or `status: waiting on maintainer`, with the `- next:` line of the newest bot comment that has one) and
+`Milestones`; --since is an ISO date or time, default 24 h ago. Exit 2 on a gh failure.
+
 A run first reads `gh api rate_limit`; with fewer than 100 GraphQL points left it exits 2 and says so (a failed read of
 the limit does not stop the run). --dry-run runs the reads and prints the writes as `gh api` commands.
 Exit 0: moved or filed, or no mismatch. Exit 1: mismatches. Exit 2: bad argument or config, or a gh failure, message on stderr.
@@ -40,6 +50,7 @@ import os
 import re
 import shlex
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -328,6 +339,103 @@ def file_issues(specs, owner, project, repo, dry):
     return 0
 
 
+def rest(path, pages=3):
+    """Every item of a REST list, 100 a page; shortcut: pages past the third are missed, raise it when a repo has 300 open items."""
+    out = []
+    for n in range(1, pages + 1):
+        page = gh("api", "%s%sper_page=100&page=%d" % (path, "&" if "?" in path else "?", n)) or []
+        out += page
+        if len(page) < 100:
+            break
+    return out
+
+
+def when(s):
+    t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    return t if t.tzinfo else t.replace(tzinfo=timezone.utc)
+
+
+def span(t, now):
+    m = max(int((now - t).total_seconds()) // 60, 0)
+    return "%dd" % (m // 1440) if m >= 1440 else "%dh%02dm" % (m // 60, m % 60) if m >= 60 else "%dm" % m
+
+
+def flight(repo, now, limit):
+    """Open in-progress issues and open PRs as dicts: n, title, last (activity), stale, pr, next (stale ones only)."""
+    prs = rest("repos/%s/pulls?state=open" % repo)
+    cut = now - limit
+    items = []
+    for i in rest("repos/%s/issues?state=open&labels=%s" % (repo, quote(LABELS["progress"]))):
+        if "pull_request" in i:
+            continue
+        ref = re.compile(r"(?<![\w/])#%d(?!\d)" % i["number"])
+        mine = [p for p in prs if ref.search("%s %s" % (p["title"], p.get("body") or ""))]
+        last = max([when(i["updated_at"])] + [when(p["updated_at"]) for p in mine])
+        items.append({"n": i["number"], "title": i["title"], "last": last, "stale": last < cut, "pr": False,
+                      "next": "ping" if mine else "re-brief"})
+    for p in prs:
+        names = [l["name"] for l in p.get("labels", [])]
+        last = when(p["updated_at"])
+        items.append({"n": p["number"], "title": p["title"], "last": last, "pr": True,
+                      "stale": last < cut and not p.get("draft") and "specter:escalated" not in names})
+    for x in items:
+        if x["stale"] and x["pr"]:
+            x["next"] = "merge at the bar" if gh("api", "repos/%s/pulls/%d" % (repo, x["n"])).get("mergeable_state") == "clean" else "ping"
+    return items
+
+
+def stale(repo, limit, now):
+    for x in sorted((x for x in flight(repo, now, limit) if x["stale"]), key=lambda x: x["last"]):
+        print("#%d %s: quiet %s, next: %s" % (x["n"], x["title"], span(x["last"], now), x["next"]))
+    return 0
+
+
+def status(repo, since, now):
+    print("Merged since %s" % since.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    merged = [p for p in gh("api", "repos/%s/pulls?state=closed&sort=updated&direction=desc&per_page=100" % repo) or []
+              if p.get("merged_at") and when(p["merged_at"]) >= since]  # shortcut: the newest 100 closed PRs only
+    print("\n".join("  #%d %s (merged %s ago)" % (p["number"], p["title"], span(when(p["merged_at"]), now)) for p in merged) or "  none")
+    print("In flight")
+    fl = flight(repo, now, timedelta(minutes=45))
+    print("\n".join("  #%d %s, last activity %s ago%s" % (x["n"], x["title"], span(x["last"], now), " (stale)" if x["stale"] else "")
+                    for x in fl) or "  none")
+    print("Waiting on you")
+    seen = {}
+    for lbl in ("specter:escalated", "status: waiting on maintainer"):
+        for i in rest("repos/%s/issues?state=open&labels=%s" % (repo, quote(lbl))):
+            seen.setdefault(i["number"], i)
+    for n, i in sorted(seen.items()):
+        nxt = ""
+        for c in reversed(rest("repos/%s/issues/%d/comments" % (repo, n))):
+            m = re.search(r"^\s*- next:.*$", c["body"] or "", re.M) if (c.get("user") or {}).get("type") == "Bot" else None
+            if m:
+                nxt = " " + m.group(0).strip()
+                break
+        print("  #%d %s%s" % (n, i["title"], (" -" + nxt) if nxt else ""))
+    if not seen:
+        print("  none")
+    print("Milestones")
+    ms = gh("api", "repos/%s/milestones?state=open&per_page=100" % repo) or []
+    print("\n".join("  %s: %d open, %d closed" % (m["title"], m["open_issues"], m["closed_issues"]) for m in ms) or "  none")
+    return 0
+
+
+def window(a):
+    """(now, quiet duration or None, since or None) from --stale and --since."""
+    now = datetime.now(timezone.utc)
+    lim = None
+    if a.stale is not None:
+        m = re.fullmatch(r"(\d+)([mhd])", a.stale)
+        if not m or not int(m.group(1)):
+            raise Fail("--stale wants a duration like 45m, 2h or 1d")
+        lim = timedelta(**{{"m": "minutes", "h": "hours", "d": "days"}[m.group(2)]: int(m.group(1))})
+    try:
+        since = when(a.since) if a.since else now - timedelta(hours=24)
+    except ValueError:
+        raise Fail("--since wants an ISO date or time")
+    return now, lim, since
+
+
 def flags(p):
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--owner")
@@ -353,12 +461,19 @@ def main(argv=None):
         p.add_argument("issue", nargs="?", type=int)
         p.add_argument("status", nargs="?", choices=STATUSES)
         p.add_argument("--audit", action="store_true")
+        p.add_argument("--stale", metavar="DURATION")
+        p.add_argument("--status", dest="digest", action="store_true")
+        p.add_argument("--since")
     a = p.parse_args(argv)
-    if not filing and (a.audit == (a.issue is not None) or (a.issue is not None and (a.status is None or a.issue <= 0))):
-        p.error("give ISSUE STATUS, or --audit alone")
+    if not filing and (sum(map(bool, [a.audit, a.issue is not None, a.stale is not None, a.digest])) != 1
+                       or (a.issue is not None and (a.status is None or a.issue <= 0))):
+        p.error("give ISSUE STATUS, or one of --audit, --stale DURATION, --status")
     if a.repo is not None and not REPO.fullmatch(a.repo):
         p.error("--repo wants OWNER/NAME")
     try:
+        if not filing and (a.stale is not None or a.digest):
+            now, lim, since = window(a)
+            return stale(slug(a), lim, now) if a.stale is not None else status(slug(a), since, now)
         owner, project = target(a)
         if filing:
             specs = specs_of(a)

@@ -213,7 +213,7 @@ ROSTER = [  # role, tier, seat today, column, row, reports to (parent role)
     ("Board", "deep", "retros only", 2, 1, "Maintainer"),
     ("Build manager", "deep", "routed halts only", 0, 2, "Organizer"),
     ("Inspection manager", "deep", "routed halts only", 1, 2, "Organizer"),
-    ("Operations manager", "deep", "routed halts only", 2, 2, "Organizer"),
+    ("Operations manager", "deep", "story start and story end in code, routed halts as before", 2, 2, "Organizer"),
     ("Builder", "light", "filled", 0, 3, "Build manager"),
     ("Inspector", "standard", "filled", 1, 3, "Inspection manager"),
     ("Gates & tools", "script", "filled", 2, 3, "Operations manager"),
@@ -260,7 +260,8 @@ def org_chart():
         else:
             b += partial_seat(x, y)
         b += tx(x + 24, y - 2, esc(role), "hand", 20, "ink")
-        b += tx(x + 24, y + 16, f"{tier} · seat: {seat}", "mono", 12, "faint")
+        for j, line in enumerate(wrap(f"{tier} · seat: {seat}", 40 if x < 800 else 28)):  # the right column has less room
+            b += tx(x + 24, y + 16 + 15 * j, line, "mono", 12, "faint")
     ly = 600
     b += f'<rect x="32" y="{ly - 26}" width="1036" height="76" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     legend = [(f'<circle cx="0" cy="0" r="6" fill="{T["now"]}"/>', "the human who holds the last word"),
@@ -388,9 +389,12 @@ def factory_cast():
     def role(i, x, y, name):
         tier, st = seat[name]
         out = seat_glyph(name, x, y, i)
-        out += tx(x + 24, y - 2, esc(name), "hand", 17, "ink") + tx(x + 24, y + 15, esc(f"{tier} · {st}"), "mono", 11.5, "faint")
+        seat_lines = wrap(f"{tier} · {st}", 32 if x < 800 else 24)  # the right column has less room
+        out += tx(x + 24, y - 2, esc(name), "hand", 17, "ink")
+        for j, l in enumerate(seat_lines):
+            out += tx(x + 24, y + 15 + 14 * j, esc(l), "mono", 11.5, "faint")
         for j, l in enumerate(CAST_NOTE[name]):
-            out += tx(x + 24, y + 33 + 16 * j, esc(l), "sans", 12.5, "muted")
+            out += tx(x + 24, y + 33 + 14 * (len(seat_lines) - 1) + 16 * j, esc(l), "sans", 12.5, "muted")
         return out
 
     b += lane(92, 96, "HUMAN", "the one who holds the last word") + role(0, 150, 140, "Maintainer")
@@ -398,7 +402,7 @@ def factory_cast():
     for i, n in enumerate(["Builder", "Inspector", "Planner", "Board"]):
         b += role(i + 1, 72 + 272 * i, 256, n)
     b += lane(360, 140, "EMPTY AND PARTLY FILLED SEATS",
-                "Organizer: one card to a story PR in code, step-ins by hand. Managers: routed halts only. A session acts in the rest")
+                "Organizer: card to story PR in code. Managers: routed halts; Operations: story start and end too")
     for i, n in enumerate(["Organizer", "Build manager", "Inspection manager", "Operations manager"]):
         b += role(i + 5, 72 + 262 * i, 412, n)
     b += lane(516, 200, "SCRIPTS", "Gates & tools (script tier): deterministic, no AI")
@@ -428,7 +432,7 @@ def factory_cast():
                "The Maintainer, the human. Four agent roles with a filled or partly filled seat: Builder, Inspector, Planner and Board. "
                "Four seats with part of their work in code: the Organizer, which carries one picked card to a story PR, and the "
                "Build, Inspection and Operations managers, "
-               "which answer routed halts; a session acts in the rest today. The Gates and "
+               "which answer routed halts, the Operations manager also story start and story end; a session acts in the rest today. The Gates and "
                "tools scripts: six gates and four trust-layer scripts. Three bot identities that are not agents.", W, H, b)
 
 

@@ -12,7 +12,9 @@ argv[1] is a mode, or two joined by a comma: the second one answers the lint fix
   nested    good, and a `.git` directory in the folder (a nested repository)
   symlink   good, but tasks.md is a symlink
   olddir    the three files in .specs/features/old/, a folder main has with another file in it
-  nestpath  good, and a nested repository in the folder whose name addresses an agent and @-mentions a login"""
+  nestpath  good, and a nested repository in the folder whose name addresses an agent and @-mentions a login
+  guarded   good, but two buildable tasks whose design Touches are orchestrator/x.py and orchestrator/y.py (the spec guard)
+  half      guarded, with task 2 touching docs/y.md"""
 import sys
 from pathlib import Path
 
@@ -28,6 +30,12 @@ req = "None yet." if mode == "lint" else "- [REQ-NT-01] it works"
 (folder / "requirements.md").write_text(f"# NT-1 New thing — Requirements\n\nStatus: In progress\n\n## Requirements\n\n{req}\n")
 (folder / "design.md").write_text("# NT-1 New thing — Design\n\n## Approach ([REQ-NT-01])\n\nOne step.\n")
 (folder / "tasks.md").write_text("# NT-1 New thing — Tasks\n\n- [ ] 1 do it — [REQ-NT-01]\n- [ ] 2 open the story PR · after: 1 — [REQ-NT-01]\n")
+if mode in ("guarded", "half"):  # v260 o31k: two buildable tasks with a design Touches each, for the spec guard
+    y = "orchestrator/y.py" if mode == "guarded" else "docs/y.md"
+    (folder / "design.md").write_text("# NT-1 New thing — Design\n\n## Approach ([REQ-NT-01])\n\nOne step.\n\n### Task 1\n\n"
+                                      f"- **Touches:** `orchestrator/x.py`\n\n### Task 2\n\n- **Touches:** `{y}`\n")
+    (folder / "tasks.md").write_text("# NT-1 New thing — Tasks\n\n- [ ] 1 a — [REQ-NT-01]\n- [ ] 2 b — [REQ-NT-01]\n"
+                                     "- [ ] 3 open the story PR · after: 1, 2 — [REQ-NT-01]\n")
 if mode == "extra":
     (folder / "notes.md").write_text("notes\n")
 if mode == "outside":

@@ -1,7 +1,8 @@
 """Fixture writer for the fake platform (G6, o17): journals under $HOME/.specter-run and the fake gh's stores under $HOME.
 Usage: seed.py journal <run-id> <events-json> | pr <json> | issue <json> | comments <json> | events <number> <pages-json>
-A journal event gets ts and, for task_start, feature f, n 1 and repo o/r unless given; a pr gets the bot as author, the branch
-orch/f/task-1, its marker (from headRefOid) and an old createdAt unless given; an issue is the bot's, numbered from 100."""
+A journal event gets ts and, for task_start, feature f, n 1 and repo o/r unless given (organize_stage: repo o/r, as organize.py
+writes it); a pr gets the bot as author, the branch orch/f/task-1, its marker (from headRefOid) and an old createdAt unless given;
+an issue is the bot's, numbered from 100."""
 import json
 import os
 import sys
@@ -28,6 +29,8 @@ if kind == "journal":
             e = {"ts": "2026-01-01T00:00:00Z", **e}
             if e["event"] == "task_start":
                 e = {"feature": "f", "n": 1, "repo": "o/r", **e}
+            if e["event"] == "organize_stage":
+                e = {"repo": "o/r", **e}
             f.write(json.dumps(e) + "\n")
 elif kind == "pr":
     prs, p = load("prs"), json.loads(a[0])
