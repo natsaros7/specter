@@ -209,7 +209,8 @@ tbl 'echo two; exit 3' 'echo three'; pg
 tbl 'echo two' 'exit 4'; pg
 [ "$rc" = 1 ] && has '- G3 three: FAIL (exit 4)' && has '- G2 two: pass (two)' || fail "34f: a red second lane wanted FAIL (exit 4) (rc=$rc): $out"
 # v262 (#658): the rows outside the lanes run first, so a cheap red row after the lanes in table order stops them before they start
-printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `echo one` |\n| G2 | two | `touch ran2` |\n| G3 | three | `touch ran3` |\n| G4 | four | `exit 5` |\n' > "$PR"
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `echo one` |\n| G2 | two | `touch ran2` |\n' > "$PR"
+printf '| G3 | three | `touch ran3` |\n| G4 | four | `exit 5` |\n' >> "$PR"
 rm -f "$PT/ran2" "$PT/ran3"; pg; e=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>&1 >/dev/null) || :
 [ "$rc" = 1 ] && has '- G1 one: pass (one)' && has '- G2 two: not run' && has '- G3 three: not run' && has '- G4 four: FAIL (exit 5)' \
   && [ ! -e "$PT/ran2" ] && [ ! -e "$PT/ran3" ] || fail "34f: a red row outside the lanes must stop them before they start (rc=$rc): $out"
