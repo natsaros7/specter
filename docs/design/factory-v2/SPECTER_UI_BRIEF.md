@@ -149,7 +149,8 @@ stateDiagram-v2
 | Review | Inspector (fresh context) | `blockers == 0` | blockers → next round or escalated (`review`) | `board_model.py#_add_review` |
 | PR | Gates & tools (`ready.py`, push) | `ready_rc == 0`, then `pushed` | not ready → escalated (`decision`) | `board_model.py#_add_pr` |
 
-Caps on this loop: at most 3 rounds (2 fix rounds) and at most `max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews).
+Caps on this loop: at most 3 rounds (2 fix rounds) and at most `max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews);
+retries (network, pass-list citation, reformat) and manager seats run outside it.
 
 ### 2.3 Escalation kind → category — **exists**
 

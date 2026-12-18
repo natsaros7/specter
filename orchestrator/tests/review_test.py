@@ -220,6 +220,9 @@ class ReformatTest(unittest.TestCase):
         r = self.line({"review-0-reformat": report()})
         self.assertTrue(r.verdict("no table\n| Blockers | 0 |\n"))
 
+    def test_should_count_a_short_blocker_row_with_an_empty_cell_as_complete(self):  # REQ-V280-06: a reformat may not lose it
+        self.assertEqual(review.complete_blockers("| blocker | | lost on a short row |"), 1)
+
     def test_should_count_a_blocker_twice_when_the_report_writes_it_twice(self):  # fail closed: the reformat may not merge them
         r = self.line({"review-0-reformat": report(ROW)})
         self.assertEqual(self.halt(r.verdict, report(ROW, extra="\n" + ROW + "\n")).kind, "review-shape")
