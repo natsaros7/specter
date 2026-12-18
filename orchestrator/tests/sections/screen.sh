@@ -207,7 +207,9 @@ sys.dont_write_bytecode = True
 import escalation
 for text in ("## Decision needed\n\nNone of the paths exist: which one?\n", "## Decision needed\n", "## Decision needed\n\nNone.\nKeep A or B?\n"):
     assert escalation.asks_decision(text), text
-for text in ("## Decision needed\nN/A\n## Next\nA or B?\n", "1. ok\n### Decision needed\n\n**None.** Both agree.\n", "1. ok\n"):
+assert escalation.asks_decision("## Decision needed\n\nNone of the options work. Pick A or B.\n")  # "None of" is no none answer
+for text in ("## Decision needed\nN/A\n## Next\nA or B?\n", "1. ok\n### Decision needed\n\n**None.** Both agree.\n", "1. ok\n",
+             "## Decision needed\n\nNone for the kit text. The G4 failure is a `done-1.md` link.\n"):  # v280 live line-2
     assert not escalation.asks_decision(text), text
 PY
 ) || fail "o11: asks_decision must stop on a question or an empty section, and pass a none answer"

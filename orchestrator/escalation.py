@@ -156,7 +156,7 @@ def evidence_text(src):
 
 
 DECISION_HEAD = re.compile(r"^#{1,6}[ \t]*Decision needed\b", re.I | re.M)  # a writer's or the pass list's stop, read by asks_decision
-NONE_ANSWER = re.compile(r"[\s*_-]*(?:none|n/a|no decision(?: needed)?)\b[*_]*[ \t]*(?:[.:\n]|$)", re.I)
+NONE_ANSWER = re.compile(r"[\s*_-]*(?:none|n/a|no decision(?: needed)?)\b(?: for [^.:\n]*)?[*_]*[ \t]*(?:[.:\n]|$)", re.I)  # "None for X." too (v280 live)
 
 
 def asks_decision(report):

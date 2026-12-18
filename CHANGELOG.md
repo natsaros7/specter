@@ -5,6 +5,22 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, every stop names its cause and goes to the seat that owns it (v280, #686)
+
+- Each escalation carries a cause (factory defect, environment, spec, correct stop, impossible task), next to its kind and rung, on the
+  issue, in the journal's `escalated` and `organize_held` lines, and in the brief.
+- A spent dispatch budget halts `budget-build` or `budget-review` and goes to the Build or Inspection manager seat.
+  Before, it went to the Board as `decision`. Network and reformat retries no longer count against `max_dispatches`.
+- A story-level hold on a manager rung (a tip gate that times out, an infra fault) asks its seat, like a task hold. A red tip or a conflict
+  with the default branch holds with no seat, because a rerun would meet the same result.
+- A factory defect (`review-shape`, `unexpected`) asks no seat. It is filed as its own issue, once per run.
+- A review with no verdict table, or a writer report with no `### Behaviour`, gets one reformat dispatch before it halts.
+  A reformat that drops a complete blocker halts. A blocker missing Location, Evidence, Trigger or Consequence is an advisory with a warning,
+  as `ready.py` reads it.
+- A Decision needed section that answers "None for <scope>." no longer halts as a question (seen in the v280 live run).
+- The spec station refuses a spec in which a buildable task has no design Touches, or Touches that name only `tasks.md` (a gates-only task).
+  It sends the spec back to the planner with the reason.
+
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 
 - The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example
