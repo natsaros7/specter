@@ -24,7 +24,7 @@ change, no config key.
   `--scope origin/story/gates-by-impact/integration` too, gates.py and the bar run from a worktree of the story tip that
   holds task 2 (REQ-V265-08); `gates.py` on `main` has no `--scope` and exits 2. The PR handed over with `handover.py`.
 
-- [ ] 1 **The column, the scope, no marker.** `gate_rows(globs=True)`, `changed()`, `scope()`, `--scope REF`, the scoped block, no green marker for a scoped run — [REQ-V265-01] [REQ-V265-02] [REQ-V265-03]
+- [x] 1 **The column, the scope, no marker.** `gate_rows(globs=True)`, `changed()`, `scope()`, `--scope REF`, the scoped block, no green marker for a scoped run — [REQ-V265-01] [REQ-V265-02] [REQ-V265-03]
   Touches: `kit/scripts/gates.py` (`gate_rows`, `changed`, `scope`, `gate_table`, `mark_green`, `main`, the docstring),
   `tests/gates_head_test.py`, `kit/templates/steering/spec-rules.md` (the column, as a comment), `kit/docs/upgrading.md`
   and `docs/reference.md` (one line each).
@@ -42,7 +42,7 @@ change, no config key.
   Verify: `python3 tests/gates_head_test.py` exits 0 with one line per case; `sh tests/gates.sh --docker --only G3` exits
   0; then the full gates through `gates.py --head` (no `--scope` yet: the bar does not take
   a scoped block until task 2)
-- [ ] 2 **The bar takes a scoped block into a story branch only.** `check_gates(need=)`, `provenance.py --scoped`, the bar passes it, the scoped verdict in `pr_body` · after: 1 — [REQ-V265-04] [REQ-V265-05] [REQ-V265-09]
+- [x] 2 **The bar takes a scoped block into a story branch only.** `check_gates(need=)`, `provenance.py --scoped`, the bar passes it, the scoped verdict in `pr_body` · after: 1 — [REQ-V265-04] [REQ-V265-05] [REQ-V265-09]
   Touches: `kit/scripts/ready.py` (`ROW`, `check_gates`; `main`'s table comparison reads `gate_rows(globs=True)`, so a
   `Runs on` edit goes to the human), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
   `kit/scripts/merge_bar.py` (`provenance_head`: `--scoped`; the docstring's step 3), `kit/scripts/pr_body.py`

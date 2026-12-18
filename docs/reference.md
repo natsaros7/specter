@@ -81,6 +81,7 @@ python3 .specs/kit/scripts/tiers.py --evidence    # per tier from merged history
 python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt text, line cap; `readme` in spec-kit.json adds sections and denied words (exit 1 a FAIL, 2 a bad setting)
 python3 .specs/kit/scripts/hygiene.py            # size budgets as a ratchet, 80-line functions, `VAR=x func` in shell; `hygiene` in spec-kit.json (exit 1 a FAIL or no file, 2 a bad setting)
 python3 .specs/kit/scripts/provenance.py <pr> [--repo R] [--specs S]  # is the PR head the reviewed and gated head? (the merge bar)
+python3 .specs/kit/scripts/provenance.py <pr> --scoped   # also a scoped Gates block covering the diff, under the base's table (the bar; never main)
 python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo R]  # summary-first parts, no placeholder, evidence, a clean Review gated at the head (the reviewed sha's tie to the head is provenance's)
 python3 .specs/kit/scripts/pr_body.py skeleton  # a body to start from: the labels the check reads, every slot a placeholder it flags
 python3 .specs/kit/scripts/pr_body.py fill --pr N --repo R --gates G --review V  # write the Gates block and review between the fill markers

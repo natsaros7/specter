@@ -55,7 +55,7 @@ import spec_lint  # noqa: E402
 import tiers  # noqa: E402
 
 USAGE = "usage: ready.py [--specs DIR] [--range A...B] [--pr FILE] [--json] [--auto-merge] | --help"
-ROW = re.compile(r"- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run)")
+ROW = re.compile(r"- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run|skipped \(out of scope\))")
 CODE = re.compile(r"(`+).+?\1")
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
 # what may open an HTML comment or block that GitHub hides, outside a closed `<!--...-->` pair: never emulated, refused
@@ -155,8 +155,9 @@ def block(text, heading):
     return out
 
 
-def check_gates(text, labels, head, ranged, staged=False):
-    """{ok, passed, total, commit, problems, warnings} for the PR's Gates block against the base's labels."""
+def check_gates(text, labels, head, ranged, staged=False, need=None):
+    """{ok, passed, total, commit, problems, warnings} for the PR's Gates block against the base's labels. With need (the
+    labels a scoped run had to run), a label outside it may read `skipped (out of scope)` and the verdict may name them."""
     blocks, problems, warnings, status, sha = block(text, "Gates"), [], [], {}, None
     if len(blocks) != 1:
         problems.append("needs exactly one ### Gates block, found " + str(len(blocks)))
@@ -166,7 +167,7 @@ def check_gates(text, labels, head, ranged, staged=False):
             status.setdefault(m.group(1), []).append(m.group(2))
         elif line.startswith("- commit: "):
             sha = line[len("- commit: "):].strip()
-        elif re.fullmatch(r"- verdict: ready \(\d+ passed\)", line):
+        elif re.fullmatch(r"- verdict: ready \(\d+ passed%s\)" % ("" if need is None else r"(?:, \d+ out of scope)?"), line):
             status[" verdict"] = ["ok"]
     for label in labels:
         got = status.get(label)
@@ -174,7 +175,7 @@ def check_gates(text, labels, head, ranged, staged=False):
             problems.append("lane '" + label + "' is missing")
         elif len(got) > 1:
             problems.append("lane '" + label + "' appears " + str(len(got)) + " times")
-        elif not got[0].startswith("pass ("):
+        elif not got[0].startswith("pass (") and not (need is not None and label not in need and got[0].startswith("skipped")):
             problems.append("lane '" + label + "' is " + got[0].split(" (")[0])
     warnings += ["row '" + k + "' is not in the base's Gates table; ignored" for k in status if k not in labels and k != " verdict"]
     if blocks and " verdict" not in status:
@@ -404,7 +405,7 @@ def main(argv):
     except ValueError as err:
         return refuse(str(err))
     try:
-        rows = gates.gate_rows(rules) if rules else None
+        rows = gates.gate_rows(rules, globs=True) if rules else None
     except ValueError as err:
         return refuse(rel + " at " + str(base)[:7] + ": " + str(err))
     if not rows or not head:
@@ -417,7 +418,7 @@ def main(argv):
     # puts gate scripts in the last tier; upgrade by comparing the files a command names.
     try:
         hrules = tiers.profile_at(root, head if rng else "", rel)
-        hrows = gates.gate_rows(hrules) if hrules else None
+        hrows = gates.gate_rows(hrules, globs=True) if hrules else None
     except ValueError:
         hrows = None
     if hrows != rows:
