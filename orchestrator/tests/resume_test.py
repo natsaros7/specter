@@ -40,7 +40,7 @@ class FakePlat:
         return self.pr_rows
 
     def find_issue(self, label, obj, key, tail=""):
-        return next((i for i in self.issues if i.get("label") == label or label is None), None)
+        return next((i for i in self.issues if (i.get("label") == label or label is None) and i.get("obj", "escalation") == obj), None)
 
     def find_comment(self, number, obj, key):
         return next(iter(self.comments), None)
@@ -175,6 +175,11 @@ class RowsTest(Case):
         ev = {7: [actor("alice", event="labeled", label=resume.ESCALATED), actor("alice", event="unlabeled", label=resume.ESCALATED),
                   actor("alice"), self.DEL]}
         self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events=ev)["row"], 8)
+
+    def test_should_reset_when_a_maintainer_closed_the_pr_beside_a_factory_defect_filing(self):  # row 8, REQ-V280-04
+        defect = {"label": "specter:follow-up", "obj": "defect"}  # Escalate.publish's filing: its own marker, never row 2's
+        ev = {7: [actor("alice"), self.DEL]}
+        self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events=ev, issues=[defect])["row"], 8)
 
     def test_should_follow_the_newest_event_when_a_pr_was_closed_twice(self):  # resume.latest, o33d
         ok = {7: [actor("mallory", at="2026-01-03T00:00:00Z"), actor("alice", at="2026-01-04T00:00:00Z"), self.DEL]}

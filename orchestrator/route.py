@@ -91,9 +91,10 @@ class Route:
 
     def routable(self, h):
         """[REQ-V180-02]: a manager rung, the platform (whose adapter refuses every runtime but container, so a seat never runs on
-        the host and cannot forge a journal line there: A6), the claim, the worktrees set up, and nothing pushed in this run."""
-        return bool(escalation.rung(h.kind) in SEATS and self.plat and self.cfg.get("runtime") == "container" and self.claimed
-                    and self.inv and not self.pushed())
+        the host and cannot forge a journal line there: A6), the claim, the worktrees set up, and nothing pushed in this run. A factory
+        defect reaches no seat ([REQ-V280-04]): no seat can fix the factory, so escalate files it instead."""
+        return bool(escalation.rung(h.kind) in SEATS and h.cause != escalation.FACTORY and self.plat and self.cfg.get("runtime") == "container"
+                    and self.claimed and self.inv and not self.pushed())
 
     def pushed(self):
         """True when this run's journal has a push, or cannot be read (fail closed: no seat)."""

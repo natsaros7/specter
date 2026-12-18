@@ -1,0 +1,143 @@
+"""organize (v280 task 2): a story hold at a manager rung asks its seat (StorySeat, [REQ-V280-03]); a factory defect asks none and is
+filed ([REQ-V280-04]). The seat runs fakes/manager.py in place of a box. Run: python3 -B operations_seat_test.py, or through
+operations_test.py, which runs these cases too (o30's head)."""
+import json
+import subprocess
+import sys
+import unittest
+from unittest import mock
+
+sys.dont_write_bytecode = True
+from operations_test import BOX, O, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
+import core  # noqa: E402
+import escalation  # noqa: E402
+import organize  # noqa: E402
+import spec_station  # noqa: E402
+
+CFG = {"runtime": "container", "box_image": BOX, "gate_image": None, "timeout_s": 60, "egress_allow": [],
+       "runners": {"planner": {"model": "claude-opus-5-5", "cmd": ["claude"], "env_pass": []}}}
+
+
+class SeatPlat(Plat):
+    """Plat with the label and issue calls a hold makes."""
+    bot, bot_user_id, issue = "factory", None, None
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.labels, self.issues = [], []
+
+    def add_label(self, n, label):
+        self.labels.append((n, label))
+
+    def find_issue(self, label, obj, key):
+        return next((i for i in self.issues if i[3:] == (obj, key)), None)
+
+    def create_issue(self, title, text, label, obj, key):
+        self.issues.append((title, text, label, obj, key))
+
+
+class FakeSeat(spec_station.StorySeat):
+    """The real seat but its dispatch: fakes/manager.py answers in the outbox, and only once escalation.md is in the work dir."""
+    mode, seen = "release", []
+
+    def dispatch_once(self, role, template, name, cwd, **fields):
+        report = self.outbox / name / "report.md"
+        report.parent.mkdir()
+        subprocess.run([sys.executable, str(O / "fakes/manager.py"), self.mode], input=f"REPORT: {report}\n", text=True, capture_output=True)
+        FakeSeat.seen.append((self.work.name, fields["brief"], self.task_line()))
+        return report.read_text() if report.is_file() else ""
+
+
+class StorySeatTest(Base):
+    def setUp(self):
+        super().setUp()
+        repo = self.tmp / "owned"
+        repo.mkdir()
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],  # noqa: E731
+                                        capture_output=True, text=True, check=True).stdout.strip()
+        (repo / "README.md").write_text("x\n")
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-q", "-m", "x")
+        self.plat = SeatPlat(self.tmp, repo, git("rev-parse", "HEAD"))
+        FakeSeat.mode, FakeSeat.seen = "release", []
+        for p in (mock.patch.object(spec_station, "StorySeat", FakeSeat), mock.patch.object(spec_station.egress, "start", lambda *a: None)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def hold(self, kind="gate-limit", stage="close", run="t", dry=False, **kw):
+        self.journal = core.Journal(run, root=self.tmp / "state")
+        o = organize.Organizer(self.plat, self.journal, dry, {**CFG, **kw.pop("cfg", {})}, self.tmp)
+        return o.hold(organize.Held(7, "gates at the story tip abc: timed out after 60s", kind, "read the output named",
+                                    cause=kw.pop("cause", None), **kw), stage)
+
+    def comment(self):
+        return self.plat.posts[-1][3] if self.plat.posts else ""
+
+    def test_should_release_with_one_comment_no_label_and_exit_0_when_the_seat_releases(self):
+        self.assertEqual(self.hold(), 0)
+        rel = [json.loads(l) for l in self.events().splitlines() if '"story_released"' in l]
+        self.assertEqual([(e["repo"], e["issue"], e["stage"]) for e in rel], [("o/r", 7, "close")])
+        self.assertEqual((len(self.plat.posts), self.plat.labels), (1, []))
+        self.assertIn("Decided by: build-manager", self.comment())
+
+    def test_should_go_to_the_board_with_no_dispatch_when_the_stage_was_released_once(self):
+        self.hold()
+        self.assertEqual(self.hold(run="t2"), 1)
+        self.assertEqual((len(FakeSeat.seen), self.plat.labels), (1, [(7, "specter:escalated")]))
+        self.assertIn("- rung: board", self.comment())
+        self.assertIn('"manager_skipped"', self.events())
+        self.hold(stage="tasks", run="t3")  # another stage of the story still has its one release
+        self.assertEqual(len(FakeSeat.seen), 2)
+
+    def test_should_hold_at_the_board_with_the_record_when_the_seat_says_board(self):
+        FakeSeat.mode = "board"
+        self.assertEqual(self.hold(), 1)
+        self.assertEqual(self.plat.labels, [(7, "specter:escalated")])
+        self.assertIn("- rung: board", self.comment())
+        self.assertIn("Manager's decision", self.comment())
+
+    def test_should_dispatch_in_its_own_work_dir_after_the_brief_and_keep_the_tip_output(self):
+        out = self.tmp / "state/work/t/gates-abc.out"  # where tip_run writes it: the hold's reason names it
+        out.parent.mkdir(parents=True)
+        out.write_text("timed out\n")
+        self.hold()
+        work, brief, task = FakeSeat.seen[0]
+        self.assertEqual((work, task), ("t-seat", "story #7, stage close"))
+        self.assertIn("# Escalation: story #7, stage close", brief)
+        self.assertIn("- cause: environment\n- rung: build manager", brief)
+        self.assertTrue(out.is_file())
+        self.assertFalse((self.tmp / "state/work/t-seat").exists())
+
+    def test_should_dispatch_no_seat_for_a_board_rung_a_red_tip_a_dry_run_or_a_host_runtime(self):
+        self.assertEqual(self.hold("decision", cause=escalation.SPEC), 1)
+        self.assertEqual(self.hold("gates", seat=False), 1)
+        self.assertEqual(self.hold(dry=True), 1)
+        self.assertEqual(self.hold(cfg={"runtime": "host"}), 1)
+        self.assertEqual(FakeSeat.seen, [])
+        self.assertIn("- rung: build manager", self.comment())
+
+    def test_should_label_the_story_at_its_rung_when_the_seat_setup_raises(self):
+        self.plat.sha = None  # setup: the platform remote has no default branch
+        self.assertEqual(self.hold("infra", stage="spec"), 1)
+        self.assertEqual(self.plat.labels, [(7, "specter:escalated")])
+        self.assertIn("- rung: operations manager", self.comment())
+        self.assertIn("the seat gave no answer", self.comment())
+        self.assertIn('"manager_failed"', self.events())
+
+    def test_should_file_a_factory_defect_and_consult_no_seat(self):
+        self.assertEqual(self.hold("unexpected", stage="tasks"), 1)
+        self.hold("unexpected", stage="tasks", run="t2")  # a second defect of the story: a second issue
+        self.assertEqual(FakeSeat.seen, [])
+        self.assertEqual([(i[0], i[2], i[3], i[4]) for i in self.plat.issues],
+                         [("factory defect: story #7 (tasks)", "specter:follow-up", "defect", f"story=7 stage=tasks journal={j}") for j in ("t", "t2")])
+        self.assertEqual(self.plat.labels, [(7, "specter:escalated")] * 2)
+
+    def test_should_name_story_seats_and_factory_defects_in_the_readme_routing(self):
+        text = (O / "README.md").read_text().split("### Routing by rung", 1)[1].split("\n## ", 1)[0]
+        for word in ("story_released", "factory defect", "specter:follow-up", "`<run>-seat`"):
+            self.assertIn(word, text)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

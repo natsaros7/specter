@@ -7,7 +7,7 @@ import re
 import escalation
 from halt import Halt
 from platform_gh import Stop
-from record import _keep, _stopped
+from record import FOLLOW_UP, _keep, _stopped
 from resume import ESCALATED
 from core import STATE
 
@@ -63,7 +63,7 @@ class Escalate:
         leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing. routed: the seat's
         rung, note and record (route.Route.route)."""
         try:
-            self.publish(self.journal.path.stem, self.post_body(h, cost, src, **routed), category)
+            self.publish(self.journal.path.stem, self.post_body(h, cost, src, **routed), category, h.cause)
         except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
             raise
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
@@ -81,16 +81,21 @@ class Escalate:
         return self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost, self.sandbox, src,
                                               self.outputs, report=self.last_report, plan=self.plat.issue, cause=h.cause, **routed))
 
-    def publish(self, run_id, body, category):
-        """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""
+    def publish(self, run_id, body, category, cause=None):
+        """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row.
+        [REQ-V280-04] A factory defect is titled as one, and beside a PR also filed under its own `defect` marker, labelled follow-up:
+        resume, the holds comment and the repost read only the `escalation` marker, so the filing never holds the task."""
         key, plat = f"task={self.feature}/{self.n} run={run_id}", self.plat
+        title = f"{'factory defect' if cause == escalation.FACTORY else 'escalated'}: {self.feature} task {self.n}"
         if self.pr_number:
             plat.add_label(self.pr_number, ESCALATED)
             if not plat.find_comment(self.pr_number, "escalation", key):
                 plat.post_comment(self.pr_number, "escalation", key, body)
         elif not plat.find_issue(ESCALATED, "escalation", key):
-            plat.create_issue(f"escalated: {self.feature} task {self.n}", body, ESCALATED, "escalation", key)
+            plat.create_issue(title, body, ESCALATED, "escalation", key)
         self.plan_row(f"escalated ({category})")
+        if self.pr_number and cause == escalation.FACTORY and not plat.find_issue(None, "defect", key):  # last: the hold is complete first
+            plat.create_issue(title, body, FOLLOW_UP, "defect", key)
 
     def repost(self, d):
         """Resume rows 2, 6, 13: post the escalation the platform never got, from the kept escalation.md without its Paths section."""
@@ -100,6 +105,7 @@ class Escalate:
         except OSError:
             raise Halt(1, f"the kept {md.name} of run {d['run']} is gone: post the escalation by hand", kind="infra")
         self.pr_number = d["pr"]
-        self.publish(d["run"], self.body(re.split(r"^## Paths$", text, maxsplit=1, flags=re.M)[0]), d.get("category") or "unexpected state")
+        self.publish(d["run"], self.body(re.split(r"^## Paths$", text, maxsplit=1, flags=re.M)[0]), d.get("category") or "unexpected state",
+                     d.get("cause"))
         print(f"escalated: {d['msg']}; posted from {md.name}")
         return 1

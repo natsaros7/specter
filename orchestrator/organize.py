@@ -24,7 +24,9 @@ from halt import Halt
 from operations import Operations, Refuse, screened
 from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
+from record import FOLLOW_UP
 from resume import ESCALATED, Resume, latest
+from route import NOTE_FAILED, SEATS
 from story_pr import FILLED, StoryPR
 from task_loop import BOARD, RELEASE, Held, TaskLoop, names, story_task
 from workspace import lock, repo_key
@@ -236,8 +238,10 @@ class Organizer(TaskLoop, StoryPR, Operations):
         self.save(s)
         return "spec-review", "waiting: spec approval"
 
-    def hold(self, h):
-        """specter:escalated on the picked issue and one comment (edited in place): the reason, the cause, the rung and the one next action."""
+    def hold(self, h, stage=None, f=None):
+        """specter:escalated on the picked issue and one comment (edited in place): the reason, the cause, the rung and the one next action.
+        [REQ-V280-03] A manager-rung hold asks its seat first; only its posted release leaves the story unlabelled (exit 0, the next run
+        reruns the stage). [REQ-V280-04] A factory defect asks no seat and is filed as its own issue. The exit: 1 held, 0 released."""
         reason = escalation.clean(h.reason, escalation.REASON_CAP)
         self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung, cause=h.cause)  # in full: the journal stays local
         out = pr_text(reason)  # a reason can quote a path, git or gh output an agent steered: screened, then fenced, before anyone reads it
@@ -247,13 +251,55 @@ class Organizer(TaskLoop, StoryPR, Operations):
             reason += "\n(lines the injection scanner flags are withheld; the full reason is in the organizer's journal)"
         print(f"story #{h.n}: stage held; next: {h.action} (rung {h.rung}): " + " ".join(reason.split()))
         if self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
-            return
+            return 1
         self.plat.issue = h.n
-        self.plat.add_label(h.n, ESCALATED)  # the label first: a story is held even if the comment fails
-        rung = escalation.RUNG.format(h.rung, escalation.SEAT if h.rung == BOARD else "")
-        text = f"Story held:\n\n{escalation._fence(reason)}\n\n- cause: {h.cause}\n{rung}\n- next: {h.action}"
+        routed, released = {}, False
+        try:
+            if h.seat and h.rung in SEATS and h.cause != escalation.FACTORY and self.cfg.get("runtime") == "container":
+                call, routed = self.ask(h, stage, f)
+                released = call == "release" and self.released(h, stage, reason, routed["decision"])
+        finally:
+            if not released:
+                self.plat.add_label(h.n, ESCALATED)  # fail closed: a story is held unless a release was posted, even if the comment fails
+        if released:
+            return 0
+        at = routed.get("at", h.rung)
+        rung = escalation.RUNG.format(at, escalation.SEAT if at == BOARD else "")
+        note = f"{routed['note']}\n" if routed.get("note") else ""  # the seat's fixed note, then its quoted record: route.Route.route's shape
+        text = f"Story held:\n\n{escalation._fence(reason)}\n\n- cause: {h.cause}\n{rung}\n{note}- next: {h.action}"
+        text = tilde("\n".join([text] + routed.get("decision", [])), os.environ.get("HOME", ""))
         key = f"key={h.n}"
         self.plat.post_comment(h.n, "organize", key, text, self.plat.find_comment(h.n, "organize", key))
+        if h.cause == escalation.FACTORY:  # one issue per defect; the story's own label holds the story
+            key = f"story={h.n} stage={stage} journal={self.journal.path.stem}"
+            if not self.plat.find_issue(None, "defect", key):
+                self.plat.create_issue(f"factory defect: story #{h.n} ({stage})", f"Filed from story #{h.n}:\n\n{text}", FOLLOW_UP, "defect", key)
+        return 1
+
+    def ask(self, h, stage, f):
+        """The story seat's (call, route.Route.route's keyword arguments); any failure, setup's included, holds at h's rung."""
+        from spec_station import StorySeat
+        try:
+            return StorySeat(self.cfg, self.plat, self.journal, h.n, f).ask(h, stage)
+        except Exception as e:  # noqa: BLE001 - fail closed: a seat that cannot run leaves the story held, never released
+            self.journal.write("manager_failed", seat=SEATS[h.rung], kind=getattr(e, "kind", None) or type(e).__name__, reason=str(e)[:200])
+            return None, {"at": h.rung, "note": NOTE_FAILED, "decision": []}
+
+    def released(self, h, stage, reason, decision):
+        """True once the seat's release is one bot comment on the story issue and journaled story_released; a failed post holds it."""
+        key = f"key={h.n}-released-{stage}"
+        text = (f"Story stage {stage} released by the {SEATS[h.rung]} seat: the next run reruns the stage, once.\n\n{escalation._fence(reason)}"
+                f"\n\n- cause: {h.cause}\n" + "\n".join(decision))
+        try:
+            self.plat.post_comment(h.n, "organize", key, tilde(text, os.environ.get("HOME", "")), self.plat.find_comment(h.n, "organize", key))
+        except Stop:
+            raise
+        except Exception as e:  # noqa: BLE001 - a release that is not on the platform did not happen: the story is held
+            self.journal.write("release_failed", error=f"{type(e).__name__}: {str(e)[:200]}")
+            return False
+        self.journal.write("story_released", repo=self.plat.repo, issue=h.n, stage=stage, seat=SEATS[h.rung])
+        print(f"story #{h.n}: stage {stage} released by the {SEATS[h.rung]} seat; the next run reruns it")
+        return True
 
     def run(self):
         miss = self.plat.missing_labels(LABELS)
@@ -268,6 +314,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
                 self.journal.write("preflight_refused", what=r.what, fix=r.fix)
                 print(f"preflight: {r.what}; fix: {r.fix}")
                 return 2
+        s = st = None
         try:
             s = self.choose()
             if s is None:
@@ -307,8 +354,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
                 self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
-            self.hold(h)
-            return 1
+            return self.hold(h, st, s and s.m.get("feature"))
         return 0
 
 

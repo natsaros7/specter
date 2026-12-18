@@ -255,6 +255,14 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
     return "\n".join(out + list(decision) + [""] + tail + [""])
 
 
+def story_brief(n, stage, h):
+    """[REQ-V280-03] A story hold's brief for its seat: What happened and Do this, as brief() writes them, without the task rerun command.
+    The reason is fenced: a story reason quotes gh, git and agent output."""
+    category, do = action(h.kind, "", h.reason)
+    return "\n".join([f"# Escalation: story #{n}, stage {stage}", "", "## What happened", ""] + _what(h.kind, category, None, None, h.cause)
+                     + ["- reason:", "", _fence(ends(h.reason, REASON_CAP)), "", "## Do this", "", f"For story #{n}, stage {stage}: {do}", ""])
+
+
 def safe_brief(feature, n, reason, kind, *rest, report="", **routed):
     """brief(), or a minimal text when it fails (an unreadable gate output, a bug here): the escalation is never lost."""
     try:

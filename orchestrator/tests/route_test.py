@@ -2,11 +2,14 @@
 Run: python3 route_test.py"""
 import ast
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import escalate  # noqa: E402
 import escalation  # noqa: E402
 import review  # noqa: E402
 import route  # noqa: E402
@@ -131,6 +134,85 @@ class CauseTest(unittest.TestCase):
         self.assertIn("- category: infra fault\n- cause: environment\n- rung:", text)
         text = escalation.safe_brief("f", 1, "x", "decision", 0, 1, "unknown", "/sb", None, [], cause="spec")
         self.assertIn("- cause: spec\n", text)
+
+
+class Plat:
+    """The platform calls Escalate.publish makes, recorded; find_issue matches the label (None: any), obj and key."""
+    def __init__(self):
+        self.calls, self.issues = [], []
+
+    def add_label(self, n, label):
+        self.calls.append(("label", n, label))
+
+    def find_comment(self, n, obj, key):
+        return next((c for c in self.calls if c[:4] == ("comment", n, obj, key)), None)
+
+    def post_comment(self, n, obj, key, body):
+        self.calls.append(("comment", n, obj, key))
+
+    def find_issue(self, label, obj, key):
+        return next((i for i in self.issues if label in (None, i[2]) and i[3:] == (obj, key)), None)
+
+    def create_issue(self, title, body, label, obj, key):
+        self.issues.append((title, body, label, obj, key))
+
+
+class FactoryDefectTest(unittest.TestCase):
+    """[REQ-V280-04] A factory defect reaches no seat and is filed as an issue that never holds the task."""
+    def route(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        j = Path(tmp.name) / "j.jsonl"
+        j.write_text("")
+        r = route.Route()
+        r.plat, r.cfg, r.claimed, r.inv, r.journal = object(), {"runtime": "container"}, True, {"work": []}, SimpleNamespace(path=j)
+        return r
+
+    def test_should_route_an_infra_halt_and_never_a_factory_defect(self):
+        r = self.route()
+        self.assertTrue(r.routable(Halt(1, "x", kind="infra")))
+        self.assertFalse(r.routable(Halt(1, "x", kind="unexpected")))
+        self.assertFalse(r.routable(Halt(1, "x", kind="infra", cause=escalation.FACTORY)))
+
+    def esc(self, pr):
+        e = escalate.Escalate()
+        e.feature, e.n, e.pr_number, e.plat, e.rows = "f", 2, pr, Plat(), []
+        e.plan_row = e.rows.append
+        return e
+
+    def test_should_label_the_pr_and_file_one_defect_issue_when_a_factory_defect_has_a_pr(self):
+        e = self.esc(9)
+        for _ in range(2):  # a rerun of the post files no second issue
+            e.publish("r1", "body", "unexpected state", escalation.FACTORY)
+        self.assertEqual(e.plat.calls[:2], [("label", 9, "specter:escalated"), ("comment", 9, "escalation", "task=f/2 run=r1")])
+        self.assertEqual([i[0] + " " + i[2] + " " + i[3] for i in e.plat.issues], ["factory defect: f task 2 specter:follow-up defect"])
+
+    def test_should_title_the_held_issue_as_a_defect_when_there_is_no_pr(self):
+        e = self.esc(None)
+        e.publish("r1", "body", "unexpected state", escalation.FACTORY)
+        self.assertEqual([i[0] + " " + i[2] + " " + i[3] for i in e.plat.issues], ["factory defect: f task 2 specter:escalated escalation"])
+
+    def test_should_file_no_defect_issue_for_another_cause(self):
+        e = self.esc(9)
+        e.publish("r1", "body", "infra fault", escalation.ENVIRONMENT)
+        self.assertEqual(e.plat.issues, [])
+        e = self.esc(None)
+        e.publish("r1", "body", "infra fault", escalation.ENVIRONMENT)
+        self.assertEqual(e.plat.issues[0][0], "escalated: f task 2")
+
+    def test_should_file_a_reposted_factory_defect_as_one(self):  # resume row 13 carries the escalated line's cause
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / "work/r1").mkdir(parents=True)
+        (Path(tmp.name) / "work/r1/escalation.md").write_text("# Escalation\n\n## Paths\n\n- run: r1\n")
+        e, old = self.esc(None), escalate.STATE
+        e.body = lambda text: text
+        escalate.STATE = Path(tmp.name)
+        try:
+            e.repost({"run": "r1", "pr": 9, "msg": "m", "category": "unexpected state", "cause": escalation.FACTORY})
+        finally:
+            escalate.STATE = old
+        self.assertEqual([i[0] for i in e.plat.issues], ["factory defect: f task 2"])
 
 
 if __name__ == "__main__":
