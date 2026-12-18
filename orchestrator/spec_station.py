@@ -14,15 +14,14 @@ import egress
 import escalation
 from dispatch import Dispatch
 from halt import Halt
-from operations import by_hand
+from operations import buildable, by_hand
 from platform_gh import PlatformError
 from prepare import run_setup
 from publish import Publish
 from record import Record, pr_text
-from route import Route
-from core import FEATURE, STATE, _git, task_items, touches
+from route import NOTE_STAGE_ONCE, Route
+from core import FEATURE, STATE, _git, touches
 from task import TaskRun
-from task_loop import story_task
 from workspace import Workspace, _cleanup, _manifest
 
 FILES = ("design.md", "requirements.md", "tasks.md")  # in git's order
@@ -31,13 +30,10 @@ SECTION = "<!-- story:section1 -->"  # around the section 1 draft in the spec PR
 
 
 def unbuildable(tasks_md, design_md, f):
-    """[REQ-V280-07] One line per buildable task (operations.by_hand's rule) the factory cannot run: its design.md has no Touches
+    """[REQ-V280-07] One line per buildable task (operations.buildable) the factory cannot run: its design.md has no Touches
     bullet (#654), or the bullet names only tasks.md, which the orchestrator ticks (#661)."""
-    items, lines = task_items(tasks_md), []
-    last = story_task(items)
-    for n, _, item in items:
-        if n == last or "DECISION" in item:
-            continue
+    lines = []
+    for n in buildable(tasks_md):
         t = touches(design_md, n)
         if t is None:
             lines.append(f'task {n}: no "- **Touches:**" bullet under "### Task {n}" in design.md')
@@ -203,6 +199,7 @@ class StorySeat(SpecRun, Route):
     """[REQ-V280-03] One seat dispatch for a story hold at a manager rung, on the spec station's box, in its own work dir
     `<run>-seat`: setup's fresh outbox never meets a kept spec run, and the cleanup leaves the `gates-<tip>.out` a tip hold names in
     `<run>/`. organize.hold calls ask inside a try: any failure holds the story at its rung."""
+    once = NOTE_STAGE_ONCE
 
     def __init__(self, cfg, plat, journal, n, feature=None):
         super().__init__(cfg, plat, journal, n)

@@ -34,7 +34,8 @@ def complete_blockers(text):
     """The complete blocker rows anywhere in a report, inside or outside a table: a pipe line whose first cell, list and quote markers
     dropped, names a blocker. A row that does not split into 6 cells counts as complete: what a reformat may not lose."""
     rows = [cells(LEAD.sub("", line)) for line in text.splitlines() if "|" in line]
-    return sum(1 for c in rows if "blocker" in c[0].lower() and (len(c) != 6 or all(c[1:5])))  # `P1 blocker`, `**Blocker**` count
+    return sum(1 for c in rows if re.search(r"(?<![a-z])blocker(?![a-z])", c[0], re.I) and (len(c) != 6 or all(c[1:5])))  # `P1 blocker`,
+    # `**Blocker**`, `_blocker_` count (no \b: `_` is a word character); a `| Blockers | 0 |` summary row does not
 
 
 def parse_review(text):

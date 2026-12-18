@@ -74,7 +74,6 @@ class Dispatch:
         if not (seat or retry) and self.dispatches - self.retries >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o3
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached before {role}", kind="budget-review" if role == "inspector"
                        else "budget-build")  # the step that ran out goes to its manager
-        self.retries += retry  # guard: ORCH_SELFTEST_ONLY=o3
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
         brief = self.card(role)
@@ -93,6 +92,7 @@ class Dispatch:
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1
+        self.retries += retry  # guard: ORCH_SELFTEST_ONLY=o3
         try:
             res = run_role(role, self.cfg["runners"][SEAT_RUNNER if seat else role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except (Halt, Stop):

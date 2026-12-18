@@ -23,6 +23,7 @@ NOTE_INVALID = "- manager: the seat's answer is not valid, so it stays at this r
 NOTE_FAILED = "- manager: the seat gave no answer, so it stays at this rung for a human"
 NOTE_TRIP = "- manager: the seat changed something outside its outbox, so it goes to the maintainer"
 NOTE_ONCE = "- manager: a seat released this task once since its last maintainer reset, so it goes to the Board"
+NOTE_STAGE_ONCE = "- manager: a seat released this story stage once, so it goes to the Board"  # StorySeat's: no reset lifts it
 NOTE_RELEASED = "- manager: the seat released this task: nothing holds it, the next run starts fresh"
 HEAD = re.compile(r"#{1,6}[ \t]")
 
@@ -88,6 +89,7 @@ def parse_call(text):
 
 class Route:
     """Hands escalate the brief's routing: the rung after the seat's answer, a fixed note, the quoted record."""
+    once = NOTE_ONCE  # the note of a halt a seat released before: a story stage words it its own way
 
     def routable(self, h):
         """[REQ-V180-02]: a manager rung, the platform (whose adapter refuses every runtime but container, so a seat never runs on
@@ -144,7 +146,7 @@ class Route:
         own = escalation.rung(h.kind)
         if self.released_once():  # guard: ORCH_SELFTEST_ONLY=o23
             self.journal.write("manager_skipped", seat=SEATS[own], reason="released once")
-            return None, {"at": escalation.BOARD, "note": NOTE_ONCE}
+            return None, {"at": escalation.BOARD, "note": self.once}
         ans, at, note = self.consult(h, brief)
         if not ans:
             return None, {"at": at, "note": note, "decision": []}

@@ -163,9 +163,11 @@ Each `Halt(1, ...)` carries a `kind`; `escalation.py#KINDS` maps it to a categor
 | `gates` | gates red after the cap | gates still red after round 2 (action becomes "edit the spec" when the last red gate is a spec check) |
 | `gate-limit` | gates red after the cap | gate timed out, output over 10 MB, export over 4 GB |
 | `review` | review blockers | blockers remain after round 2 |
+| `budget-build` | AI-run budget spent | `max_dispatches` reached before a build; its build manager seat decides |
+| `budget-review` | AI-run budget spent | `max_dispatches` reached before a review; its inspection manager seat decides |
 | `review-shape` | unexpected state | review report not in the table shape |
 | `tripwire` | trust or security tripwire | worker changed something outside its worktree, guarded path touched, symlink, nested repo, planted report |
-| `decision` | decision needed | `max_dispatches` reached, vague pass list, missing kit file, not ready, unsafe sandbox remote |
+| `decision` | decision needed | vague pass list, missing kit file, not ready, unsafe sandbox remote |
 | `unexpected` | unexpected state | gates neither green nor red, internal error |
 
 ### 2.4 Feature and task — **partial**

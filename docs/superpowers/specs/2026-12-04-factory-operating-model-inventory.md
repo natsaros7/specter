@@ -139,7 +139,7 @@ I changed nothing. I read every file listed in the request. I left these out as 
 | orchestrator/escalation.py:10-12,151-167 | the brief: `# Escalation`, What happened (category, round, dispatches, cost, reason), Do this (one fixed action), rerun text, Evidence (up to 15 error lines plus the last GATE FAILED), Proposed fix (gates category only, 30 lines, scanned), Paths, Gate outputs; post_text adds "First gate errors by round" (180-187) | UPDATE | It has no options (≤3), no recommendation, no rung and no decision record |
 | orchestrator/escalate.py:15-40,64-73 | writes the journal, `escalation.md`, the label `specter:escalated` and a comment (or a bot issue); keeps the work dir; exit 1 | UPDATE | Escalation is label-only, for humans |
 | orchestrator/task.py:80-81 | after round 2: `Halt(1, …, kind="gates"/"review")` | UPDATE | A Build manager decision point |
-| orchestrator/dispatch.py:53-54; specter_run.py:109-111 | `max_dispatches` (≤7) reached → `decision` | UPDATE | Over budget goes to the board |
+| orchestrator/dispatch.py:53-54; specter_run.py:109-111 | `max_dispatches` (≤7) reached → `decision` (since v280: `budget-build` / `budget-review`, at the build or inspection manager seat) | UPDATE | Over budget goes to the board |
 | orchestrator/review.py:69-70 | reviewer under the label's tier → `decision` | UPDATE | An Inspection manager call |
 | orchestrator/resume.py:1-4,99-102,171-175,191-192 | only a login in `platform.maintainers` may release an escalation (label removal, close plus delete) | CONTRADICTS | Managers and the board must be able to clear their own rungs |
 | orchestrator/platform_gh.py:37-47; config.container.example.json:19-21 | `platform.maintainers` list | KEEP | Still needed for the reserved list |
