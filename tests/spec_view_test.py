@@ -451,11 +451,23 @@ def should_carry_every_remembered_pick_hook():
     assert "innerHTML" not in h
 
 
+def render_every_feature(*specs_dirs):
+    for specs in specs_dirs:
+        for d in sorted(d for d in (specs / "features").iterdir() if d.is_dir()):  # folders only, as G4's --all render
+            assert "<h1>" in view().render(specs, d.name), d
+
+
 @case
 def should_render_every_real_feature_of_this_repo_and_acme_shop():
-    for specs in (ROOT / ".specs", ROOT / "examples/acme-shop/.specs"):
-        for d in sorted((specs / "features").iterdir()):
-            assert "<h1>" in view().render(specs, d.name), d
+    render_every_feature(ROOT / ".specs", ROOT / "examples/acme-shop/.specs")
+
+
+@case
+def should_skip_a_loose_file_in_features_as_the_g4_render_does():
+    specs = TMP / "loose" / ".specs"
+    shutil.copytree(ROOT / "examples/acme-shop/.specs", specs)
+    (specs / "features/README.md").write_text("# not a feature\n")
+    render_every_feature(specs)
 
 
 def node_run(body):

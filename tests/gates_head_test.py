@@ -1,5 +1,6 @@
 """gates.py --head SHA --base REF and the `- started at:` line (v250 REQ-V250-01, REQ-V250-02), run by G3 section 11.
-Each case builds a temporary repo with a one- or two-row Gates table (never specter's own gates) and runs gates.py on it.
+Each case builds a temporary repo with a one- or two-row Gates table (never specter's own gates) and runs gates.py on it;
+the v265 own-table cases only read specter's table and scope it.
 One `ok <name>` or `FAIL <name>: <why>` line per case; exit 1 if any fails. Stdlib only."""
 import json
 import os
@@ -600,6 +601,72 @@ def head_every():
 
 
 case("--head --scope: a green run whose scope was every row writes no green marker", head_every)
+
+# v265 task 3: specter's own table says what each row checks (REQ-V265-07); its rows are read, never run
+from gates import scope  # noqa: E402
+
+OWN_RULES = ".specs/steering/spec-rules.md"
+OWN = gate_rows((ROOT / OWN_RULES).read_text(encoding="utf-8"), globs=True)
+ALL = ["G1", "G2", "G3", "G4", "G6"]
+FALLBACK = {".gitignore": "spec_view_test (G3) and the --docker copy (every row) read it: unclaimed runs every row"}
+
+
+def own(path):
+    labels, why = scope(OWN, [path], OWN_RULES)
+    return [l.split()[0] for l in labels], why
+
+
+def own_rows(path, want, at_least=False):
+    def run():
+        got, why = own(path)
+        if (not set(want) <= set(got)) if at_least else got != want:
+            return "%s gives %s (%s), want %s%s" % (path, got, why, "at least " if at_least else "", want)
+    return run
+
+
+def tracked():
+    """Every path git ls-files lists; the --docker copy has no .git and holds those files only, so walk it there."""
+    r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"], capture_output=True)
+    if r.returncode == 0:
+        return [p for p in r.stdout.decode("utf-8").split("\0") if p]
+    return [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+
+
+def all_claimed():
+    """Each tracked path is claimed by a glob or is an intended fallback, and each fallback really is unclaimed."""
+    paths = tracked()
+    loose = [p for p in paths if p not in FALLBACK and (own(p)[1] or "").startswith("unclaimed path")]
+    claimed = [p for p in FALLBACK if not (own(p)[1] or "").startswith("unclaimed path")]
+    if len(paths) < 100 or loose or claimed:
+        return "%d paths; unclaimed %s; fallbacks a glob claims %s" % (len(paths), loose[:10], claimed)
+
+
+def floor(rows, paths):
+    """Each path runs every row of `rows`: the reach of G3 and G6 that tasks.md names, pinned so a narrowed glob fails."""
+    def run():
+        bad = ["%s gives %s" % (p, own(p)[0]) for p in paths if not set(rows) <= set(own(p)[0])]
+        return "; ".join(bad) or None
+    return run
+
+
+case("own table: docs/x.md runs G1 and G4", own_rows("docs/x.md", ["G1", "G4"]))
+case("own table: .specs/features/x/tasks.md runs G1 and G4", own_rows(".specs/features/x/tasks.md", ["G1", "G4"]))
+case("own table: orchestrator/x.py runs G1 and G6 at least", own_rows("orchestrator/x.py", ["G1", "G6"], at_least=True))
+case("own table: kit/scripts/x.py runs every row", own_rows("kit/scripts/x.py", ALL))
+case("own table: .gitignore runs every row", own_rows(".gitignore", ALL))
+case("own table: every tracked path is claimed by a glob or is an intended fallback", all_claimed)
+case("own table: docs/design/x.py runs G3 (hygiene parses every .py on G3's Python 3.8)",
+     own_rows("docs/design/x.py", ["G1", "G3"], at_least=True))
+case("own table: a new zz/new.py runs G3 and G4 (G4's citations resolve bare names against every file)",
+     own_rows("zz/new.py", ["G1", "G3", "G4"], at_least=True))
+case("own table: what G3 reads runs G3", floor(["G3"], [
+    "tests/gates.sh", "tests/sections/dogfood.sh", "tests/x.py", "install.sh", "AGENTS.md", "CLAUDE.md", "README.md",
+    "CHANGELOG.md", "VERSION", ".githooks/pre-push", ".specs/steering/x.md", ".specs/spec-kit.json", "kit/x.md",
+    "examples/acme-shop/x", "examples/cite-demo/x", ".specs/features/v090-orchestrator/design.md", "orchestrator/x.py",
+    "docs/reference.md"]))
+case("own table: what G6 reads runs G6", floor(["G6"], [
+    "tests/gates.sh", "tests/prop.py", "tests/live_limits.sh", "tests/live/dogfood/line.py", "tests/sections/quality.sh",
+    ".specs/spec-kit.json", "kit/roles/x.md", "examples/acme-shop/scripts/x.sh", "docs/x.py", "docs/x.sh"]))
 
 print("gates_head_test: %d failed" % len(failed) if failed else "gates_head_test: all passed", flush=True)
 TMP.cleanup()
