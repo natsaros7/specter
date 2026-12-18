@@ -87,12 +87,10 @@ def check(pr, repo, specs, scoped=False):
         raise Fail("no Gates table in %s at the base %s" % (rel, s(base_oid)))
     need = None
     if scoped:  # the base's table and globs: a head that narrows a row's globs cannot narrow its own check
-        mb = git("merge-base", base_oid, head)[1]  # no merge base (exit 1) raises Fail: exit 2
-        paths = tiers.gitz(".", "diff", "--no-renames", "--no-relative", "--ignore-submodules=none", "--name-only", "-z", mb, head)
-        if paths is None:
-            raise Fail("git diff %s %s failed" % (s(mb), s(head)))
-        top_rel = git("-C", str(specs.parent), "rev-parse", "--show-prefix")[1] + rel  # scope() and the paths: from the top
-        need = gates.scope(rows, paths, top_rel)[0]
+        try:
+            need = ready.scoped_need(specs.parent, rows, base_oid, head, rel)
+        except ValueError as e:  # no merge base or a git failure: exit 2, refused
+            raise Fail(str(e))
     g = ready.check_gates(text, [r[0] for r in rows], head, True, need=need)
     if not g["ok"]:
         return False, "the ### Gates block does not hold at the head %s: %s" % (s(head), "; ".join(g["problems"]))

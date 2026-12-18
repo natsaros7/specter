@@ -1536,7 +1536,7 @@ prov_case("--scoped reads baseRefOid's table: a row the base widened onto the di
 prov_case("--scoped passes a full block", S_FULL, lambda: SH, lambda: SB1, 0, ["PASS"])
 prov_case("without --scoped fails a scoped block whose needed rows all passed (REQ-V265-04)", S_RAN, lambda: SH, lambda: SB1, 1,
           ["FAIL", "lane 'G3 Code' is skipped"], scoped=False)
-prov_case("--scoped on a head with no merge base with baseRefOid exits 2", S_RAN, lambda: SO, lambda: SB1, 2, ["merge-base"])
+prov_case("--scoped on a head with no merge base with baseRefOid exits 2", S_RAN, lambda: SO, lambda: SB1, 2, ["no merge base"])
 
 
 def subfolder_rules():
@@ -1577,6 +1577,51 @@ def runs_on_edit():
 
 
 case("ready.py: a Runs on edit at the head goes to the human (gate_rows globs)", runs_on_edit)
+
+
+def ready_run(gates_block, a, b, *flags):
+    """(rc, output) of ready.py --range a...b (no --range when a is None) on the story repo; the body holds gates_block bound to b and a Review that
+    ready.py takes (rules: the merge base SB0)."""
+    review = ("### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n- rounds: 1\n"
+              "| Severity | Location | Evidence | Trigger | Consequence | Fix |\n|---|---|---|---|---|---|\n"
+              "| advisory | docs/a.md:1 | | | | follow-up |\n" % SB0[:7])
+    pr_md = Path(tempfile.mkdtemp(dir=TMP.name)) / "pr.md"
+    pr_md.write_text("Body\n\n" + gates_block.replace("abc1234", b[:7]) + "\n" + review)
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "kit/scripts/ready.py"), "--specs", str(SREPO / ".specs"), "--pr", str(pr_md),
+                        *(["--range", a + "..." + b] if a else []), *flags], cwd=SREPO, capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout + r.stderr
+
+
+def ready_case(name, gates_block, a, b, rc_want, want, *flags):
+    def run():
+        rc, out = ready_run(gates_block, a(), b(), *flags)
+        if rc != rc_want or any(w not in out for w in want):
+            return "want rc %s and %s, got rc %s: %s" % (rc_want, want, rc, out.strip()[-400:])
+    case("ready.py: " + name, run)
+
+
+ready_case("--scoped passes a scoped block covering its diff", S_RAN, lambda: SB1, lambda: SH, 0, ["verdict: ready"], "--scoped")
+ready_case("--scoped fails a block with a needed row skipped", S_SKIPPED_G2, lambda: SB1, lambda: SH, 1,
+           ["lane 'G2 Docs' is skipped"], "--scoped")
+ready_case("without --scoped fails the same scoped block (REQ-V265-04)", S_RAN, lambda: SB1, lambda: SH, 1, ["lane 'G3 Code' is skipped"])
+ready_case("--scoped needs --range", S_RAN, lambda: None, lambda: SH, 2, ["--scoped needs --range"], "--scoped")
+ready_case("--scoped refuses --auto-merge (a scoped block never merges without the bar)", S_RAN, lambda: SB1, lambda: SH, 2,
+           ["--scoped needs --range and no --auto-merge"], "--scoped", "--auto-merge")
+
+
+def need_no_merge_base():
+    """The shared helper: no merge base of the base and the head raises, so ready.py --scoped and provenance --scoped fail."""
+    rows = [("G1 Lint", "true", ()), ("G2 Docs", "true", ("docs/**",)), ("G3 Code", "true", ("src/**",))]
+    try:
+        got = ready.scoped_need(SREPO, rows, SB1, SO, ".specs/steering/spec-rules.md")
+    except ValueError as e:
+        return None if "no merge base" in str(e) else "wrong error: %s" % e
+    return "want ValueError, got %s" % got
+
+
+case("ready.scoped_need: no merge base raises (ready.py --scoped and provenance --scoped fail)", need_no_merge_base)
+ready_case("--scoped on a head with no merge base fails (the range has none: refused before the scope)", S_RAN, lambda: SB1,
+           lambda: SO, 2, ["cannot resolve --range"], "--scoped")
 ARGV = "    print('provenance argv: %r' % sys.argv[1:])\n    " + PASS + "    sys.exit(0)\n"
 
 

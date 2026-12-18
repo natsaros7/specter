@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check a PR description's `### Gates` block against the repository and print a `### Readiness` block. Python 3.8+, stdlib only.
 
-Usage: python3 .specs/kit/scripts/ready.py [--specs DIR] [--range A...B] [--pr FILE] [--json] [--auto-merge] | --help
+Usage: python3 .specs/kit/scripts/ready.py [--specs DIR] [--range A...B [--scoped]] [--pr FILE] [--json] [--auto-merge] | --help
        default DIR = the .specs/ this script is installed in; PR text comes from FILE, else stdin.
 
 Reads only: it runs no command, and never executes or evals anything from the PR text. Base and head are as in
@@ -14,6 +14,8 @@ head's table (the index in staged mode) must equal it row for row: a changed tab
 needs a `- <label>: pass (...)` row; a missing, `not run` or FAIL row, a repeated label, a stale or dirty commit, a
 `- tree changed during gates` line, or a verdict other than `ready (N passed)` is not ready. A row whose label is not
 in the base's table is a warning, never trusted. The block's Risk tier (tiers.py) is printed.
+--scoped (opt-in, with --range, never with --auto-merge: a factory task PR into its integration branch) takes gates.py's
+scoped block as provenance.py --scoped does: rows outside scoped_need may read `skipped (out of scope)`.
 Exit 0 ready, 1 not ready, 2 bad argument or unreadable input (a bad spec-kit.json included).
 Review: both model ids (families = first `-` token, same family is a warning), `rules:` a prefix of the base, an optional
 `- reviewed at: <sha>` (the commit the review read, which provenance.py checks at the merge; not a sha is not ready), `- rounds: <n>` (any list item, `-`, `*` or `+`, any case, spaces around the colon; at most 2
@@ -54,7 +56,7 @@ import scan_text  # noqa: E402
 import spec_lint  # noqa: E402
 import tiers  # noqa: E402
 
-USAGE = "usage: ready.py [--specs DIR] [--range A...B] [--pr FILE] [--json] [--auto-merge] | --help"
+USAGE = "usage: ready.py [--specs DIR] [--range A...B [--scoped]] [--pr FILE] [--json] [--auto-merge] | --help"
 ROW = re.compile(r"- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run|skipped \(out of scope\))")
 CODE = re.compile(r"(`+).+?\1")
 COMMENT = re.compile(r"<!--(?:-?>|.*?-->)")  # <!--> and <!---> close where they open (CommonMark)
@@ -193,6 +195,18 @@ def check_gates(text, labels, head, ranged, staged=False, need=None):
     passed = sum(1 for k in labels if len(status.get(k, [])) == 1 and status[k][0].startswith("pass ("))
     return {"ok": not problems, "passed": passed, "total": len(labels), "commit": sha, "problems": problems,
             "warnings": warnings}
+
+
+def scoped_need(root, rows, base, head, rules):
+    """The labels a scoped block must pass: gates.scope of merge-base(base, head)..head under rows (the base's table, with
+    globs), rules the table file from root. Raises ValueError on no merge base or a git failure (provenance and --scoped)."""
+    mb, pre = gates.git(root, "merge-base", base, head), gates.git(root, "rev-parse", "--show-prefix")
+    if mb.returncode or pre.returncode or not mb.stdout.strip():
+        raise ValueError("no merge base of %s and %s, or git failed" % (base[:10], head[:10]))
+    diff = gates.git(root, "diff", "--no-renames", "--no-relative", "--ignore-submodules=none", "--name-only", "-z", mb.stdout.strip(), head)
+    if diff.returncode:
+        raise ValueError("git diff %s %s failed" % (mb.stdout[:10], head[:10]))
+    return gates.scope(rows, [p for p in diff.stdout.split("\0") if p], pre.stdout.strip("\n") + rules)[0]  # from the top
 
 
 def family(model):
@@ -361,8 +375,8 @@ def main(argv):
         print(__doc__.strip())
         return 0
     specs, pr, rng, as_json = Path(__file__).resolve().parents[2], None, None, "--json" in argv
-    auto = "--auto-merge" in argv
-    argv = [a for a in argv if a not in ("--json", "--auto-merge")]
+    auto, scoped = "--auto-merge" in argv, "--scoped" in argv
+    argv = [a for a in argv if a not in ("--json", "--auto-merge", "--scoped")]
     for flag in ("--specs", "--pr", "--range"):
         if flag in argv:
             i = argv.index(flag)
@@ -379,6 +393,8 @@ def main(argv):
                 return refuse("--range needs A...B; " + USAGE)
     if argv:
         return refuse("unknown or repeated argument(s) " + " ".join(argv) + "; " + USAGE)
+    if scoped and (auto or not rng):
+        return refuse("--scoped needs --range and no --auto-merge; " + USAGE)
     try:
         text = Path(pr).read_text(encoding="utf-8", errors="replace") if pr else sys.stdin.read()
     except OSError as err:
@@ -410,8 +426,12 @@ def main(argv):
         return refuse(rel + " at " + str(base)[:7] + ": " + str(err))
     if not rows or not head:
         return refuse("no Gates table in " + rel + " at the base, or no head commit")
+    try:
+        need = scoped_need(root, rows, base, head, rel) if scoped else None
+    except ValueError as err:
+        return refuse(str(err))
     staged = not rng and subprocess.run(["git", "-C", str(root), "diff", *tiers.SUBS, "--cached", "--quiet"]).returncode == 1
-    g = check_gates(text, [r[0] for r in rows], head, bool(rng), staged)
+    g = check_gates(text, [r[0] for r in rows], head, bool(rng), staged, need)
     # gates.py runs the head's table in order, so any edit (a row added before a base row, a duplicate label, a changed
     # command) changes what ran. Equal rows or not ready.
     # shortcut: equal commands do not mean equal scripts: a PR that edits a script a gate calls still passes; setup

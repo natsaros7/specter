@@ -44,7 +44,7 @@ change, no config key.
   a scoped block until task 2)
 - [x] 2 **The bar takes a scoped block into a story branch only.** `check_gates(need=)`, `provenance.py --scoped`, the bar passes it, the scoped verdict in `pr_body` · after: 1 — [REQ-V265-04] [REQ-V265-05] [REQ-V265-09]
   Touches: `kit/scripts/ready.py` (`ROW`, `check_gates`; `main`'s table comparison reads `gate_rows(globs=True)`, so a
-  `Runs on` edit goes to the human), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
+  `Runs on` edit goes to the human; `--scoped`, opt-in, `need` from the helper provenance uses), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
   `kit/scripts/merge_bar.py` (`provenance_head`: `--scoped`; the docstring's step 3), `kit/scripts/pr_body.py`
   (`GATES_VERDICT`), `tests/merge_bar_test.py`, `docs/reference.md` (one line).
   No shell: no guard line. The provenance cases go in `tests/merge_bar_test.py` with a fake gh on `PATH` and a temp
