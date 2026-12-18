@@ -198,6 +198,11 @@ run sh "$KIT/tests/shard.sh" T 3 ONLY_X "a:5 c:4 d:4" 1 "$X/ord" "$X/kid.sh"
   fail "34e: shard.sh wanted a | b c | d and rc 3 (rc=$rc): $out"
 run sh "$KIT/tests/shard.sh" T 6 ONLY_X "" 1 "$X/ord" "$X/kid.sh"
 printf '%s\n' "$out" | grep -q "T shard 4/6 rc=0" && ! printf '%s\n' "$out" | grep -q "T shard 5/6" || fail "34e: shard.sh started an empty child: $out"
+for k in 0 abc ""; do
+  run sh "$KIT/tests/shard.sh" T "$k" ONLY_X "" 1 "$X/ord" "$X/kid.sh"; [ "$rc" = 2 ] || fail "34e: shard count '$k' wants exit 2 (rc=$rc): $out"
+done
+: > "$X/none"; run sh "$KIT/tests/shard.sh" T 2 ONLY_X "" 1 "$X/none" "$X/kid.sh"
+[ "$rc" = 2 ] || fail "34e: no ids wants exit 2, not a green run of nothing (rc=$rc)"
 fi; if sect 34f "gates.py: gates_parallel lanes run together, rc captured per lane, table order and fail-fast kept"; then
 PT="$TMP/g34f"; mkdir -p "$PT/.specs/steering"; PR="$PT/.specs/steering/spec-rules.md"; PK="$PT/.specs/spec-kit.json"
 pg() { rm -f "$PT/a2" "$PT/a3"; rc=0; out=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>/dev/null) || rc=$?; }

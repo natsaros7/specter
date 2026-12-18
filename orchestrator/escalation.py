@@ -6,6 +6,7 @@ from pathlib import Path
 
 INFRA, DECISION, GATES, REVIEW, TRIP, UNEXPECTED = ("infra fault", "decision needed", "gates red after the cap", "review blockers",
                                                     "trust or security tripwire", "unexpected state")
+REPEAT = "gates red the same way twice"  # before the cap: the next round would repeat it (#133)
 BUILD, INSPECTION, OPERATIONS, BOARD, MAINTAINER = ("build manager", "inspection manager", "operations manager", "board", "maintainer")
 RUNG, SEAT = "- rung: {}{}", " (until the seat exists: the session acting in it)"
 RUN = "python3 " + shlex.quote(str(Path(__file__).with_name("specter_run.py"))) + " task {feature} {n} --sandbox {sandbox}"
@@ -19,6 +20,7 @@ KINDS = {
     "docker": (INFRA, "{docker}", "gate", OPERATIONS),
     "preflight": (INFRA, "read the preflight output below and fix what it reports", "preflight", OPERATIONS),
     "gates": (GATES, "read the failing output below; fix the spec or the code in the sandbox", "gate", BUILD),
+    "gates-repeat": (REPEAT, "read the failing output below: two fix rounds in a row ended on it; fix the spec or the code in the sandbox", "gate", BUILD),
     "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate", BUILD),
     "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None, INSPECTION),
     "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md, or for the pass "
@@ -107,23 +109,32 @@ def _fence(text):
     return "```text\n" + text.replace("```", "'''") + "\n```"
 
 
-def evidence(out_text):
-    """The failing command's output (gates.py merges its stderr into gate-N.out, ahead of the "### Gates" summary): its first 15
-    error-looking lines, else its last 15, then the last GATE FAILED line. Without command output the summary block is shown."""
+def evidence(out_text, limit=15):
+    """The failing command's output (gates.py merges its stderr into gate-N.out, ahead of the "### Gates" summary): its first limit
+    (None: all) error-looking lines, else its last 15, then the last GATE FAILED line. Without command output the summary block is shown."""
     lines = [clean(l, 200) for l in out_text.splitlines()]
     last = len(lines) - 1 - lines[::-1].index("### Gates") if "### Gates" in lines else len(lines)  # the last one: worker output comes first
     body = [l for l in lines[:last] if l.strip() and not l.startswith((">> ", "<< ", "GATE FAILED"))]
     failed = [l for l in lines if l.startswith("GATE FAILED")][-1:]
     if not body and not failed:
         return lines[-15:]
-    return ([l for l in body if ERROR_LINE.search(l)][:15] or body[-15:]) + failed
+    return ([l for l in body if ERROR_LINE.search(l)][:limit] or body[-15:]) + failed
 
+
+
+# What differs between two runs of one failure: an absolute path's folders (temp dirs), hex hashes, :line:col, timings.
+# Counts, indexes and ids stay, so fewer failures, cancel[1] against cancel[2] or REQ-F-01 against REQ-F-02 still differ.
+RUN_NOISE = ((re.compile(r"(?<![\w.~])(?:/[\w.@+-]+)+/"), "P/"), (re.compile(r"\b[0-9a-f]{7,40}\b"), "H"),
+             (re.compile(r":\d+|\bline \d+"), ":N"), (re.compile(r"\b\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds|min)\b"), "Ns"))
 
 
 def fingerprint(out_text):
-    """evidence() with hashes, paths and numbers masked: two red rounds with the same fingerprint failed the same way (#133)."""
-    mask = lambda l: re.sub(r"\d+(\.\d+)?", "N", re.sub(r"(/[\w.@+-]+)+", "P", re.sub(r"\b[0-9a-f]{7,40}\b", "H", l)))
-    return tuple(mask(l) for l in evidence(out_text))
+    """evidence() with every error line and RUN_NOISE masked: two red rounds with the same fingerprint failed the same way (#133)."""
+    def mask(line):
+        for pattern, to in RUN_NOISE:
+            line = pattern.sub(to, line)
+        return line
+    return tuple(mask(l) for l in evidence(out_text, limit=None))
 
 
 def spec_red(out_text):
@@ -236,7 +247,7 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
            f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
     out += [f"Output: {ev[0]}", "", _fence("\n".join(screened(evidence(ev[1]))))] if ev else ["No command output for this reason; see the reports below."]
-    if category == GATES:
+    if category in (GATES, REPEAT):
         out += quoted(report, "Proposed fix", "Proposed fix", "proposal", "None given: the last report has no Proposed fix section.")
     elif kind == "decision" and DECISION_HEAD.search(report):
         out += quoted(report, "Decision needed", "Decision needed", "question", "")

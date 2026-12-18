@@ -136,7 +136,6 @@ out=$(printf '%s\n<!--\n### Gates\n- G1 Lint: pass (x)\n-->\n```\n### Gates\n- G
 nr "Gates block only in a comment" "$(printf 'x\n<!--\n%s\n-->\n' "$GOOD")" "exactly one ### Gates"
 # staged mode: base = merge-base with merged_ref, head = index
 S2="$TMP/t11e"; mkdir -p "$S2/.specs/steering" "$S2/.specs/features/f" "$S2/docs" "$S2/src" "$S2/.specs/kit"; gitq -C "$S2" init; cp -R "$KIT/kit/scripts" "$S2/.specs/kit/scripts"
-rm -rf "$S2/.specs/kit/scripts/__pycache__" "$R/.specs/kit/scripts/__pycache__"  # a `python3 -I` run in a parallel shard writes one into $KIT
 printf '{"merged_ref": "main"}' > "$S2/.specs/spec-kit.json"; printf '### [REQ-F-01] x\n' > "$S2/.specs/features/f/requirements.md"; echo p > "$S2/docs/a.png"
 printf '# Rules\n\n| # | Gate | Command |\n|---|---|---|\n| G1 | Lint | `echo a` |\n| G2 | Tests | `echo b` |\n' > "$S2/.specs/steering/spec-rules.md"
 echo a > "$S2/src/a.txt"; gitq -C "$S2" add -A; gitq -C "$S2" commit -m base; MB=$(git -C "$S2" rev-parse --short HEAD); gitq -C "$S2" checkout -b work

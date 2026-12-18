@@ -30,7 +30,10 @@ Today the orchestrator still stops every halt for the human.
 - **Spec approval.** Nothing is implemented from a spec the human has not approved.
 - **The fix-round cap is reached.** A task gets two fix rounds: the Builder's retry, then the deep round. If round 2
   ends with a red gate or a complete blocker, the task goes to the Build manager with both rounds' outputs and no agent
-  retries it until the manager acts. (It is the cap, not a second red gate: the deep round comes first.)
+  retries it until the manager acts. (It is the cap, not a second red gate: the deep round comes first.) One exception
+  in specter-run: when the Builder's retry fails exactly as the round before (the same error lines, paths, line numbers
+  and timings aside), the task goes to the Build manager without the deep round (`gates-repeat`), because no journaled
+  repeat was ever fixed by a later round. A red spec check keeps its deep round, which writes the proposed spec fix.
 - **A disputed finding.** It goes to the Inspection manager; if it stays disputed, the Board settles it.
 - **The tier's Human value** (`### Risk tier`): `required`, `spot` or `none`, as in [review-loop.md](review-loop.md)
   step 5. `none` means no human before merge.

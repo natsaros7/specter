@@ -15,8 +15,13 @@ on_disk=$(cd "$KIT/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
 # by section seconds (tests/shard.sh); each child adds its own DEPS below, so a needed section can run in two children.
 # shortcut: seconds measured 2026-12-18 at d4bca0a, an unlisted section weighs 1; re-measure when one shard runs 1.5x another.
 G3_WEIGHT="33b:18 13c3:6 13c2:6 34f:5 33c:5 13e:5 11:5 32:3"
+# No section may write bytecode into the kit: sections copy $KIT/kit/scripts, and the children share it. `python3 -I`
+# ignores PYTHONDONTWRITEBYTECODE, so an -I snippet that imports kit modules sets sys.dont_write_bytecode itself.
+pyc() { find "$KIT/kit" -name __pycache__ | sort; }; pyc0=$(pyc)
+PYC="a section wrote bytecode into the kit (a python3 -I import without sys.dont_write_bytecode)"
 if [ "${GATES_PAR:-0}" = 1 ] && [ -z "${SELFTEST_ONLY:-}" ] && [ "${GATES_SHARDS_G3:-1}" -gt 1 ]; then
   rc=0; sh "$KIT/tests/shard.sh" G3 "$GATES_SHARDS_G3" SELFTEST_ONLY "$G3_WEIGHT" 1 "$KIT/tests/sections.order" "$0" || rc=$?
+  [ "$(pyc)" = "$pyc0" ] || { echo "FAIL: $PYC: $(pyc)"; [ "$rc" != 0 ] || rc=1; }
   exit "$rc"
 fi
 
@@ -33,4 +38,5 @@ for _ in 1 2 3 4 5 6; do for d in $DEPS; do
 done; done
 for f in $FILES; do . "$KIT/tests/sections/$f.sh"; done
 sect_end
+[ "$(pyc)" = "$pyc0" ] || fail "$PYC: $(pyc)"
 echo "selftest: OK"

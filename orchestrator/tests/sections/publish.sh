@@ -110,7 +110,7 @@ grep -qE '^<!-- specter:bot obj=escalation task=f/1 run=[0-9T-]+ -->$' "$S/esc.m
   || fail "o15: the escalation comment wants a marker, What happened, Do this, Evidence, no Paths, the phrase withheld: $(cat "$S/esc.md")"
 jq15 comments '[c for c in d if c["issue"]==7][0]["body"]' | grep -q '^- task 1: escalated' || fail "o15: the plan row wants escalated"
 # an escalation before any PR: one bot issue labelled specter:escalated, marked by run; each fix round's first gate error lines
-fx "$S/red" 'echo "ERROR boom"; exit 1'; mkremote "$S/red"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/red"
+fx "$S/red" 'echo "ERROR boom $N"; exit 1'; mkremote "$S/red"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/red"
 [ "$rc" = 1 ] && [ "$(prs14)" = 0 ] && [ "$(jq15 issues 'len(d)')" = 1 ] && [ "$(jq15 issues 'd[0]["labels"][0]["name"]')" = specter:escalated ] || fail "o15: an escalation before any PR wanted one labelled issue (rc=$rc): $out"
 jq15 issues 'd[0]["body"]' > "$S/iss.md"
 grep -qE '^<!-- specter:bot obj=escalation task=f/1 run=[0-9T-]+ -->$' "$S/iss.md" && grep -q 'ERROR boom' "$S/iss.md" && grep -q '^Round 1' "$S/iss.md" && ! grep -q '^## Paths' "$S/iss.md" || fail "o15: the issue wants a marker and each round's error lines, no Paths: $(cat "$S/iss.md")"

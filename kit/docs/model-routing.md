@@ -26,7 +26,8 @@ pass or fail everywhere else. This works with any vendor: map the tiers to whate
 
 1. Default to the tier in the table.
 2. Every light or standard-tier task ends with its gate. On failure, retry **once** at the same tier with the **full** error output.
-3. A task that fails its gate twice gets the deep fix round, with the spec, the diff and both error outputs. A failed deep round goes to the Build
+3. A task that fails its gate twice gets the deep fix round, with the spec, the diff and both error outputs (specter-run skips
+   it when the second failure repeats the first, and the Build manager gets the task at once). A failed deep round goes to the Build
    manager with both outputs, never to "the human"; it decides or convenes the Board ([the ladder](../roles/README.md)). No third round
    (two fix rounds per task, [review-loop.md](review-loop.md) step 4). Today the orchestrator still stops every halt for the human.
 4. Never escalate without a failed gate. Never skip the gate.

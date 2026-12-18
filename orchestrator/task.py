@@ -100,8 +100,8 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
             else:  # #133: in 52 journaled runs no red round that repeated the previous one's failure ever went green later
                 out = self.outputs[-1].read_text(errors="replace")
                 seen = escalation.fingerprint(out)  # a spec check keeps its rounds: the planner's proposal is the maintainer's fix
-                if seen == last and not escalation.spec_red(out):  # guard: ORCH_SELFTEST_ONLY=o4
-                    raise Halt(1, f"gates red the same way after fix round {self.round}: another round would repeat it", kind="gates")
+                if seen == last and self.round < len(ROUNDS) - 1 and not escalation.spec_red(out):  # guard: ORCH_SELFTEST_ONLY=o4
+                    raise Halt(1, f"gates red the same way after fix round {self.round}: another round would repeat it", kind="gates-repeat")
                 last = seen
             if self.round == len(ROUNDS) - 1:
                 raise Halt(1, f"{why} after {self.round} fix rounds", kind="gates" if why == "gates still red" else "review")

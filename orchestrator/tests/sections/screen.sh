@@ -118,7 +118,7 @@ PY
 ) || fail "o11: pr_text must withhold flagged and token lines, clean UNSAFE characters and leave clean text as it is"
 # a red citation gate after the cap: Do this says edit the spec and names the citation; the planner's proposal follows, fenced
 citefx() {  # <dir> [gate row name, default "G5 | Citations"]
-  fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)'; exit 1"
+  fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)' \$N; exit 1"
   sed "s/^| 1 | check |/| ${2:-G5 | Citations} |/" "$1/.specs/steering/spec-rules.md" > "$1/r.md" && mv "$1/r.md" "$1/.specs/steering/spec-rules.md"
   git -C "$1" -c user.name=t -c user.email=t@t commit -qam cites
 }
