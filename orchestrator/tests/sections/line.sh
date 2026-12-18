@@ -85,7 +85,7 @@ cat > "$S/bigdiff.sh" <<'SH'
 #!/bin/sh
 r=$(sed -n 's/^REPORT: //p' | tail -n 1)
 python3 -c 'open("big.txt", "wb").write((b"\xff\xfe latin-1 " + b"x" * 88 + b"\n") * 3000)'
-echo done > "$r"
+printf 'done\n\n### Behaviour\n- Visible change: nothing visible\n' > "$r"
 SH
 # host runtime: no output cap, so 20 MB of red output still gets a fix round (REQ-V110-06; the cap is container-only, o6)
 fx "$S/big" 'python3 -c "import sys; sys.stdout.buffer.write((b\"\xff\" + b\"x\" * 998 + b\"\n\") * 20000)"; echo BIG-END; exit 1'
