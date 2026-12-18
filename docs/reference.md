@@ -75,6 +75,7 @@ python3 .specs/kit/scripts/spec_view.py FEATURE --adr   # one ADR stub per decid
 python3 .specs/kit/scripts/spec_view.py --all --out-dir D   # a page per feature, D/<feature>.html (--out FILE for one; no network, opens nothing)
 python3 .specs/kit/scripts/spec_sync_check.py     # code changed but no spec change? (the pre-commit hook)
 python3 .specs/kit/scripts/gates.py               # run the Gates table in steering/spec-rules.md, print a block for the PR
+python3 .specs/kit/scripts/gates.py --scope REF   # only the rows whose `Runs on` globs match a path changed since REF (any doubt: every row); no green marker
 python3 .specs/kit/scripts/tiers.py --check       # validate the Tiers table in steering/autonomy.md (tiers.py alone labels the staged change)
 python3 .specs/kit/scripts/tiers.py --evidence    # per tier from merged history: eligible, hold (why) or breach (metric, plus the demote: line); edits nothing
 python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt text, line cap; `readme` in spec-kit.json adds sections and denied words (exit 1 a FAIL, 2 a bad setting)

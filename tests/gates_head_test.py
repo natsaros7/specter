@@ -395,6 +395,212 @@ case("a table row with an empty label exits 2 naming the table", label_exit(HEAD
 case("a table with two rows of one label exits 2 naming the table", label_exit(HEADED + "| G1 | Lint | `echo a` |\n| G1 | Lint | `echo b` |\n"))
 case("plain: under nohup (HUP ignored) a hangup mid-run leaves the run to finish green", nohup_kept)
 
+# v265 task 1: the Runs on column, --scope REF, no marker for a scoped run (REQ-V265-01 to -03)
+from gates import gate_rows  # noqa: E402 (the name gates is this file's runner)
+
+COL = "## Gates\n\n| # | Gate | Command | Runs on |\n|---|---|---|---|\n"
+R3 = [("G1 all", "touch OUT/g1; echo one", ""), ("G2 src", "touch OUT/g2; echo two", "src/*"),
+      ("G3 docs", "touch OUT/g3; echo three", "docs/*")]
+CLAIM = R3[:2] + [("G3 docs", "touch OUT/g3; echo three", "docs/* kit/* .specs/* sub/*")]
+
+
+def column(src, out, rows):
+    """The table with a Runs on column; rows = [(label, command, space-separated globs)], OUT read as out."""
+    (src / ".specs/steering/spec-rules.md").write_text(COL + "".join("| %s | %s | `%s` | %s |\n" % (
+        tuple(l.split(" ", 1)) + (c.replace("OUT", str(out)), " ".join("`%s`" % g for g in globs.split()))) for l, c, globs in rows))
+
+
+def topic(rows, change, par=None, col=True):
+    """main holds `rows` (with the column unless col is False); branch topic, checked out, adds one commit made by
+    `change` ({path: text} or a callable on src). Returns (src, tmpdir, out, main's sha7)."""
+    src, tmpdir, out = repo([(l, c) for l, c, _ in rows], par)
+    if col:
+        column(src, out, rows)
+        git(src, "commit", "-qam", "column")
+    git(src, "checkout", "-qb", "topic")
+    if callable(change):
+        change(src)
+    else:
+        for p, text in change.items():
+            (src / p).parent.mkdir(parents=True, exist_ok=True)
+            (src / p).write_text(text)
+    git(src, "add", "-A")
+    git(src, "commit", "-q", "--allow-empty", "-m", "change")
+    return src, tmpdir, out, git(src, "rev-parse", "--short=7", "main")
+
+
+def ran(out):
+    return sorted(p.name for p in out.iterdir() if p.name.startswith("g"))
+
+
+def scoped(rows, change, want, runs, ref="main", par=None, col=True, args=()):
+    """gates.py --scope REF on topic: exit 0, every line of `want` in the block, exactly the rows `runs` ran."""
+    def run():
+        src, tmpdir, out, b7 = topic(rows, change, par, col)
+        rc, so, se = gates(src, tmpdir, *(list(args) + ["--scope", ref]))
+        lines = so.splitlines()
+        miss = [w for w in want if w.replace("B7", b7) not in lines]
+        at = [k for k, l in enumerate(lines) if l.startswith("- scope: ")]
+        if len(at) != 1 or not lines[at[0] + 1].startswith("- started at: "):
+            miss.append("one scope line right above started at")
+        if rc or miss or ran(out) != runs:
+            return "rc %s, missing %s, ran %s: %s %s" % (rc, miss, ran(out), so, se[-300:])
+    return run
+
+
+def every(why):
+    return ["- scope: every row (%s)" % why, "- verdict: ready (3 passed)"]
+
+
+def column_read():
+    """gate_rows(globs=True) gives the code spans of Runs on; the default return is today's pairs, column or not."""
+    text = COL + "| G1 | A | `echo a` | |\n| G2 | B | `echo b` | `src/*` always |\n| G3 | C | `echo c` | `docs/*` `x/*` |\n"
+    bare = HEADED + "| G1 | A | `echo a` |\n| G2 | B | `echo b` |\n| G3 | C | `echo c` |\n"
+    pairs = [("G1 A", "echo a"), ("G2 B", "echo b"), ("G3 C", "echo c")]
+    want = [("G1 A", "echo a", ()), ("G2 B", "echo b", ("src/*",)), ("G3 C", "echo c", ("docs/*", "x/*"))]
+    got = (gate_rows(text, globs=True), gate_rows(text), gate_rows(bare), gate_rows(bare, globs=True))
+    if got != (want, pairs, pairs, [p + ((),) for p in pairs]):
+        return "got %s" % (got,)
+
+
+def gitlink(src):
+    """A gitlink bump under `ignore = all`, which a plain git diff hides."""
+    git(src, "update-index", "--cacheinfo", "160000,%s,lib" % git(src, "rev-parse", "HEAD"))
+
+
+def with_gitlink(rows):
+    """topic() whose main also holds .gitmodules (lib, ignore = all) and a gitlink at its first commit."""
+    def run():
+        src, tmpdir, out = repo([(l, c) for l, c, _ in rows])
+        column(src, out, rows)
+        (src / ".gitmodules").write_text('[submodule "lib"]\n\tpath = lib\n\turl = ./lib\n\tignore = all\n')
+        git(src, "add", "-A")
+        git(src, "update-index", "--add", "--cacheinfo", "160000,%s,lib" % git(src, "rev-parse", "HEAD"))
+        git(src, "commit", "-qm", "column and lib")
+        git(src, "checkout", "-qb", "topic")
+        gitlink(src)
+        git(src, "commit", "-qm", "bump")
+        rc, so, se = gates(src, tmpdir, "--scope", "main")
+        b7 = git(src, "rev-parse", "--short=7", "main")
+        want = ["- G3 docs: skipped (out of scope)", "- scope: 1 changed paths since %s; 2 of 3 rows" % b7]
+        if rc or any(w not in so.splitlines() for w in want) or ran(out) != ["g1", "g2"]:
+            return "rc %s, ran %s: %s %s" % (rc, ran(out), so, se[-300:])
+    return run
+
+
+def from_subfolder():
+    """The project in sub/, diff.relative=true, run from sub/: the changed paths and the table file are from the top."""
+    src, tmpdir, out = repo([(l, c) for l, c, _ in CLAIM])
+    (src / "sub").mkdir()
+    git(src, "mv", ".specs", "sub/.specs")
+    rows = [(l, c, g.replace("docs/* kit/* .specs/* sub/*", "sub/docs/*")) for l, c, g in CLAIM]
+    (src / "sub/.specs/steering/spec-rules.md").write_text("")
+    column(src / "sub", out, rows)
+    git(src, "commit", "-qam", "into sub")
+    git(src, "config", "diff.relative", "true")
+    git(src, "checkout", "-qb", "topic")
+    (src / "sub/docs").mkdir()
+    (src / "sub/docs/x.md").write_text("doc\n")
+    git(src, "add", "-A")
+    git(src, "commit", "-qm", "doc")
+    r = subprocess.run([sys.executable, str(GATES), "--specs", ".specs", "--scope", "main"], capture_output=True, text=True,
+                       env=env(tmpdir), cwd=str(src / "sub"), stdin=subprocess.DEVNULL, timeout=60)
+    b7 = git(src, "rev-parse", "--short=7", "main")
+    if r.returncode or "- scope: 1 changed paths since %s; 2 of 3 rows" % b7 not in r.stdout.splitlines() or ran(out) != ["g1", "g3"]:
+        return "rc %s, ran %s: %s %s" % (r.returncode, ran(out), r.stdout, r.stderr[-300:])
+
+
+def fixed_first():
+    """The first row moves HEAD back to main and adds src/new.c; the scope taken before it still runs G3 and skips G2."""
+    rows = [("G1 all", "git checkout -q main && mkdir -p src && touch src/new.c OUT/g1", "")] + R3[1:]
+    return scoped(rows, DOC, ["- G2 src: skipped (out of scope)", "- verdict: ready (2 passed, 1 out of scope)"], ["g1", "g3"])
+
+
+def no_tiers():
+    """gates.py without tiers.py beside it: the scope cannot be computed, so every row runs."""
+    src, tmpdir, out, b7 = topic(R3, {"docs/x.md": "doc\n"})
+    kit = src.parent / "kit"
+    kit.mkdir()
+    (kit / "gates.py").write_text(GATES.read_text())
+    r = subprocess.run([sys.executable, str(kit / "gates.py"), "--specs", str(src / ".specs"), "--scope", "main"], capture_output=True,
+                       text=True, env=env(tmpdir), stdin=subprocess.DEVNULL, timeout=60)
+    lines = r.stdout.splitlines()
+    if r.returncode or not any(l.startswith("- scope: every row (tiers.py did not load") for l in lines) or ran(out) != ["g1", "g2", "g3"]:
+        return "rc %s, ran %s: %s %s" % (r.returncode, ran(out), r.stdout, r.stderr[-300:])
+
+
+def unscoped_block():
+    """No --scope on a table with the column: today's block, byte for byte, no scope line."""
+    src, tmpdir, out, b7 = topic(R3, {"docs/x.md": "doc\n"})
+    sha = git(src, "rev-parse", "--short", "HEAD")
+    rc, so, se = gates(src, tmpdir)
+    want = "### Gates\n- G1 all: pass (one)\n- G2 src: pass (two)\n- G3 docs: pass (three)\n- started at: %s\n- commit: %s\n" \
+           "- verdict: ready (3 passed)\n" % (sha, sha)
+    if rc or so != want:
+        return "rc %s, want %r, got %r" % (rc, want, so)
+
+
+def head_scoped(ref, want):
+    """--head topic --base main --scope REF from a checkout of main: green, `want` in the block, no green marker."""
+    def run():
+        src, tmpdir, out, b7 = topic(R3, {"docs/x.md": "doc\n"})
+        git(src, "checkout", "-q", "main")
+        rc, so, se = gates(src, tmpdir, "--head", "topic", "--base", "main", "--scope", ref)
+        got = list(marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
+        if rc or want.replace("B7", b7) not in so.splitlines() or got:
+            return "rc %s, markers %s: %s %s" % (rc, got, so, se[-300:])
+        return cleaned(src, tmpdir)
+    return run
+
+
+DOC = {"docs/x.md": "doc\n"}
+case("the Runs on column: gate_rows(globs=True) gives its code spans; the default return is unchanged", column_read)
+case("--scope: a docs change runs the always row and the docs row, prints the src row skipped and the scoped verdict",
+     scoped(R3, DOC, ["- G2 src: skipped (out of scope)", "- scope: 1 changed paths since B7; 2 of 3 rows",
+                      "- verdict: ready (2 passed, 1 out of scope)"], ["g1", "g3"]))
+case("--scope: an unclaimed path (.gitignore) runs every row", scoped(R3, {".gitignore": "x\n"}, every("unclaimed path .gitignore"),
+                                                                     ["g1", "g2", "g3"]))
+for rel in (".specs/steering/spec-rules.md", "kit/scripts/gates.py", "kit/scripts/tiers.py", ".specs/kit/scripts/spec_lint.py"):
+    change = {rel: "changed\n"} if "kit/" in rel else (
+        lambda src: (src / rel).write_text((src / rel).read_text() + "\nnote\n"))
+    case("--scope: a change to %s runs every row although a glob claims it" % rel,
+         scoped(CLAIM, change, every("rules change " + rel), ["g1", "g2", "g3"]))
+case("--scope: a case-folded spelling of a kit script (KIT/Scripts/Gates.py) is a rules change too",
+     scoped([R3[0], R3[1], ("G3 docs", "touch OUT/g3; echo three", "docs/* KIT/*")], {"KIT/Scripts/Gates.py": "x\n"},
+            every("rules change KIT/Scripts/Gates.py"), ["g1", "g2", "g3"]))
+case("--scope: a REF that does not resolve runs every row",
+     scoped(R3, DOC, ["- scope: every row (no-such-ref is not a commit here)"], ["g1", "g2", "g3"], ref="no-such-ref"))
+case("--scope: a REF spelt as an option (--output=x) is refused by rev-parse and runs every row",
+     scoped(R3, DOC, ["- scope: every row (--output=x is not a commit here)"], ["g1", "g2", "g3"], ref="--output=x"))
+case("--scope: a gitlink bump under ignore = all is a changed path", with_gitlink(
+    [R3[0], ("G2 lib", "touch OUT/g2; echo two", "lib"), R3[2]]))
+case("--scope: diff.relative=true and a run from a subfolder still give paths from the repo top", from_subfolder)
+case("--scope: a row that moves HEAD and adds files after the first row does not change the scope", fixed_first())
+case("--scope: no changed path runs every row", scoped(R3, {}, every("no changed path"), ["g1", "g2", "g3"]))
+case("--scope: a table without the column runs every row",
+     scoped(R3, DOC, every("unclaimed path docs/x.md"), ["g1", "g2", "g3"], col=False))
+case("--scope: a scoped G2 in gates_parallel with G3 runs only G3 in the lane",
+     scoped(R3, DOC, ["- G2 src: skipped (out of scope)", "- verdict: ready (2 passed, 1 out of scope)"], ["g1", "g3"],
+            par=["G2", "G3"]))
+case("--scope: tiers.py missing beside gates.py runs every row", no_tiers)
+case("no --scope on a table with the column prints today's block byte for byte", unscoped_block)
+case("--head --scope: a green scoped run writes no green marker",
+     head_scoped("main", "- scope: 1 changed paths since B7; 2 of 3 rows"))
+case("--head --scope HEAD names the invoking checkout's HEAD, not the copy's",
+     head_scoped("HEAD", "- scope: 1 changed paths since B7; 2 of 3 rows"))
+
+
+def head_every():
+    """--head HEAD --base main --scope main with nothing changed: every row ran green, still no green marker."""
+    src, tmpdir, out = repo(OK)
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main", "--scope", "main")
+    got = list(marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
+    if rc or "- scope: every row (no changed path)" not in so.splitlines() or got:
+        return "rc %s, markers %s: %s %s" % (rc, got, so, se[-300:])
+
+
+case("--head --scope: a green run whose scope was every row writes no green marker", head_every)
+
 print("gates_head_test: %d failed" % len(failed) if failed else "gates_head_test: all passed", flush=True)
 TMP.cleanup()
 sys.exit(1 if failed else 0)
