@@ -116,7 +116,7 @@ cfg = {"runtime": "container", "max_dispatches": 7, "timeout_s": 60, "runners": 
 WORK, j = ["base", "gates", "inputs", "outbox", "reports", "task"], core.Journal("o22u")
 tr = task.TaskRun(cfg, pathlib.Path("/nonexistent"), "f", 1, j, types.SimpleNamespace(bot="factory", bot_user_id=None))
 tr.claimed, tr.inv, tr.work = True, {"work": list(WORK)}, pathlib.Path(tempfile.mkdtemp())
-H = lambda k: Halt(1, "x", kind=k)
+H = lambda k: Halt(1, "x", kind=k, cause="spec" if k == "decision" else None)  # v280: a decision Halt names its cause
 for k in ("gates", "gate-limit", "review", "review-shape", "infra", "docker", "preflight", "unexpected"):
     assert tr.routable(H(k)), k
 for k in ("decision", "tripwire", "guarded-task"):
