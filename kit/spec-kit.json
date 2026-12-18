@@ -8,6 +8,7 @@
   "upstream_req_pattern": null,
   "cite_aliases": {},
   "cite_ignore_globs": [],
+  "cite_docs": [],
   "drift_max_age_days": 90,
   "tracker_pattern": null,
   "merged_ref": null,

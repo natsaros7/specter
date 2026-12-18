@@ -15,7 +15,7 @@
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
       "kit/scripts/install.py": 732,
-      "kit/scripts/spec_lint.py": 982,
+      "kit/scripts/spec_lint.py": 989,
       "kit/scripts/tiers.py": 811,
       "tests/live/github/sandbox.sh": 180
     },
