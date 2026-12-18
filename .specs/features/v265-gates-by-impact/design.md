@@ -263,9 +263,11 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
 - **Touches:** `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases), `tests/spec_view_test.py` (folders only, as G4 renders; added 2026-12-18, controller on the maintainer's delegation, #76).
 
 ### Task 4
-- **Touches:** `orchestrator/gatebox.py` (`export`, `argv`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
-  `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/tests/gates_test.py`,
-  `orchestrator/README.md` (one paragraph).
+- **Touches:** `orchestrator/gatebox.py` (`export`, `argv`, `takes_scope`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
+  `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/assemble.py` (`pr`), `orchestrator/tests/gates_test.py`,
+  `orchestrator/tests/operations_tip_test.py`, `orchestrator/README.md` (one paragraph). Widened 2026-12-18 (controller,
+  maintainer's delegation, #76; recorded on #653): a scoped round's PR needs `ready.py --scoped` (task 2), passed by `assemble.pr`
+  under the same `gatebox.takes_scope` probe as the rounds, which needs both the base's `gates.py --scope` and `ready.py --scoped`.
 
 ### Task 5
 - **Touches:** new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.

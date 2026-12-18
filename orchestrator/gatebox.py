@@ -165,10 +165,12 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=
 
 
 def takes_scope(base):
-    """True when the base's gates.py (the one a round runs) knows --scope; an older kit exits 2 on it, so False means every row,
-    as before v265. False too when it can't be read."""
+    """True when the base's gates.py (the one a round runs) knows --scope and its ready.py (the one assemble runs) knows --scoped.
+    An older gates.py exits 2 on --scope, and an older ready.py refuses every scoped block, so False means every row, as before
+    v265. False too when either can't be read. One probe for the rounds and assemble, so the two never disagree."""
+    kit = Path(base) / ".specs/kit/scripts"
     try:
-        return "--scope" in (Path(base) / ".specs/kit/scripts/gates.py").read_text(errors="replace")
+        return all(flag in (kit / name).read_text(errors="replace") for name, flag in (("gates.py", "--scope"), ("ready.py", "--scoped")))
     except OSError:
         return False
 

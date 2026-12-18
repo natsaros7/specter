@@ -9,6 +9,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import assemble  # noqa: E402
 import board_model  # noqa: E402
 import gatebox  # noqa: E402
 import gaterun  # noqa: E402
@@ -136,7 +137,7 @@ class ScopeTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         return d
 
-    def stub(self, d, kit="import sys\nprint(sys.argv[1:])  # usage: [--scope REF]\n"):
+    def stub(self, d, kit="import sys\nprint(sys.argv[1:])  # usage: [--scope REF]\n", ready="# usage: [--range A...B [--scoped]]\n"):
         run = gaterun.Gates()
         run.cfg = {"runtime": "container", "gate_image": None, "box_image": "img", "box_memory": "4g", "box_cpus": 2, "gate_cpus": 6,
                    "timeout_s": 60}
@@ -145,6 +146,7 @@ class ScopeTest(unittest.TestCase):
         script = run.base_wt / ".specs/kit/scripts/gates.py"  # the base's gates.py: the one both runs execute
         script.parent.mkdir(parents=True)
         script.write_text(kit)
+        (script.parent / "ready.py").write_text(ready)  # the base's ready.py: the one assemble runs
         run.task_wt.mkdir()
         return run
 
@@ -187,14 +189,6 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(box.call_args[0][0][-2:], ["--scope", run.base])
         self.assertEqual(box.call_args[0][0][0], "docker")
 
-    def test_should_scope_the_host_run_to_the_run_base(self):
-        d = self.tmp()
-        run = self.stub(d)
-        out = d / "gate-0.out"
-        self.assertEqual(run.gates_host(out, {}), 0)
-        self.assertTrue(out.read_text().rstrip().endswith("'--scope', '%s']" % run.base), out.read_text())
-
-
     def test_should_run_every_row_when_the_base_gates_py_predates_scope(self):
         d = self.tmp()
         box, host = self.argvs(self.stub(d, kit="import sys\nprint(sys.argv[1:])\n"), d)
@@ -213,6 +207,42 @@ class ScopeTest(unittest.TestCase):
         box, host = self.argvs(run, d)
         self.assertEqual(box[-2:], ["--scope", run.base])
         self.assertTrue(host.rstrip().endswith("'--scope', '%s']" % run.base), host)
+
+    def test_should_run_every_row_when_the_base_ready_py_cannot_take_a_scoped_block(self):
+        d = self.tmp()
+        run = self.stub(d, ready="# usage: [--range A...B]\n")  # a scoped round would end in a PR ready.py always refuses
+        box, host = self.argvs(run, d)
+        self.assertEqual(box[-2], "--file")
+        self.assertNotIn("--scope", host)
+
+    def pr(self, run, d):
+        """assemble.pr on the stub run, its last round green and scoped: (the ready.py argv, the run after pr())."""
+        a = type("A", (assemble.Assemble,), {"summary": lambda s: "summary", "what_and_why": lambda s: "### What and why"})()
+        a.__dict__.update(vars(run))
+        out = d / "gate-0.out"
+        out.write_text("### Gates\n- G1: pass (ok)\n- G2: skipped (out of scope)\n- commit: %s\n- verdict: ready (1 passed, 1 out of scope)\n"
+                       % run.head[:7])
+        a.outputs, a.runs, a.last_report, a.round, a.rows, a.complexity, a.tier_reviewer, a.tier_text = [out], d / "runs", \
+            "### Behaviour\n- a change\n", 0, [], None, None, "### Risk tier"
+        a.cfg["runners"] = {r: {"model": "claude-opus-5-5"} for r in ("builder", "planner", "inspector")}
+        a.plat, a.stop, a.words, a.feature, a.n, calls = None, None, "a change", "f", 1, []
+        a.kit = lambda script, *args: calls.append((script, args)) or mock.Mock(returncode=0, stdout="### Readiness\n- verdict: ready", stderr="")
+        a.pr()
+        return dict(calls)["ready.py"], a
+
+    def test_should_ask_ready_py_for_the_scoped_check_when_the_round_was_scoped(self):
+        d = self.tmp()
+        args, a = self.pr(self.stub(d), d)
+        self.assertEqual(args, ("--range", "%s...%s" % (a.base, a.head), "--scoped", "--pr", str(a.runs / "pr.md")))
+        self.assertIsNone(a.stop)  # ready: no draft, no halt
+        self.assertIn("- verdict: ready (1 passed, 1 out of scope)", (a.runs / "pr.md").read_text())
+
+    def test_should_ask_ready_py_for_the_strict_check_when_the_round_ran_every_row(self):
+        for name, kit, ready in (("old gates.py", "print(1)\n", "--scoped"), ("old ready.py", "--scope", "# --range only\n")):
+            with self.subTest(name):
+                d = self.tmp()
+                args, a = self.pr(self.stub(d, kit=kit, ready=ready), d)
+                self.assertNotIn("--scoped", args)
 
 
 class RowsTest(unittest.TestCase):

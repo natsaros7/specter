@@ -269,11 +269,12 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
 
    Scoped rounds (v265): every gate run of a task passes `--scope <run base>` (the sandbox's HEAD at setup) to `gates.py`, in
    the gate container and on the host, so a round runs only the rows the task's diff can affect (a row with no `Runs on`
-   globs always runs); the others print `skipped (out of scope)` and the board shows them grey, as not run. A Gates table
-   without the column runs every row, as before; no config key. The story tip's gate (v260) passes no scope and runs every
-   row. The bar checks a task PR's scoped block against the scope under its base's table at merge time: if that table changes
-   after the round (another task merged into the story widens a glob), a row the round skipped can become needed, so the bar
-   refuses and the task is gated again.
+   globs always runs); the others print `skipped (out of scope)` and the board shows them grey, as not run. `assemble` then
+   runs the base's `ready.py --scoped`. Both need the base's kit to know the flags (`gatebox.takes_scope`); an older kit, or
+   a Gates table without the column, runs every row, as before; no config key. The story tip's gate (v260) passes no scope
+   and runs every row. The bar checks a task PR's scoped block against the scope under its base's table at merge time: if
+   that table changes after the round (another task merged into the story widens a glob), a row the round skipped can become
+   needed, so the bar refuses and the task is gated again.
 
 Isolated: the host filesystem (only the mounts above), the
 operator's HOME, config and keychain, the docker socket, the gates' Maven cache, Linux capabilities, memory and CPU. Not

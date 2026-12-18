@@ -79,8 +79,9 @@ change, no config key.
   block on this task's own diff names the rows it ran. If this is the first of 3 and 4 to merge after task 2: the first
   scoped merge at the bar, transcript in the PR
 - [ ] 4 **Factory rounds gate their scope.** `export(base=)`, `argv(scope=)`, both gate runs pass the run base, the board reads skipped · after: 1; gated scoped after 2 merges — [REQ-V265-06] [REQ-V265-04]
-  Touches: `orchestrator/gatebox.py` (`export`, `argv`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
-  `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/tests/gates_test.py`,
+  Touches: `orchestrator/gatebox.py` (`export`, `argv`, `takes_scope`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
+  `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/assemble.py` (`pr`: `ready.py --scoped`),
+  `orchestrator/tests/gates_test.py`, `orchestrator/tests/operations_tip_test.py` (the tip's argv holds no `--scope`),
   `orchestrator/README.md` (one paragraph: scoped rounds; a base table that changes before the merge can need a skipped
   row, so the bar refuses and the task is gated again).
   No shell: passing the base is no guard line. The case goes in `orchestrator/tests/gates_test.py` (G6 o7 runs it):
