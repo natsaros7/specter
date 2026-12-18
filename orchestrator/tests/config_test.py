@@ -1,0 +1,117 @@
+"""core.load_config and core.box_cmd (o1): the gate box's CPU quota, the box's cache TTL, the example runners' tool lists and
+the runner model check (v263). Pure: no run, no docker. Run: python3 config_test.py"""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ORCH = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ORCH))
+import core  # noqa: E402
+
+HOST = json.loads((ORCH / "config.example.json").read_text())
+
+
+def load(**changes):
+    """load_config on the host example with top-level keys changed: (config, stderr), or (the SystemExit code, stderr)."""
+    raw = {**json.loads(json.dumps(HOST)), **changes}
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d) / "c.json"
+        p.write_text(json.dumps(raw))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            try:
+                return core.load_config(str(p)), err.getvalue()
+            except SystemExit as e:
+                return e.code, err.getvalue()
+
+
+def dies(**changes):
+    """The stderr of a load_config that must exit 2."""
+    got, err = load(**changes)
+    if got != 2:
+        raise AssertionError(f"load_config accepted {changes}")
+    return err
+
+
+def runner(role, cmd_model=None, eq=False, model=None):
+    """The host example's runners with role's --model value (or its --model=X form) and model key replaced."""
+    rs = json.loads(json.dumps(HOST["runners"]))
+    cmd = rs[role]["cmd"]
+    i = cmd.index("--model")
+    if cmd_model is None:
+        del cmd[i:i + 2]
+    elif eq:
+        cmd[i:i + 2] = [f"--model={cmd_model}"]
+    else:
+        cmd[i + 1] = cmd_model
+    if model:
+        rs[role]["model"] = model
+    return rs
+
+
+class GateCpus(unittest.TestCase):
+    def test_should_default_to_box_cpus_when_gate_cpus_is_unset(self):
+        self.assertEqual(load(box_cpus=3)[0]["gate_cpus"], 3)
+
+    def test_should_take_gate_cpus_when_set(self):
+        c = load(box_cpus=2, gate_cpus=6)[0]
+        self.assertEqual((c["box_cpus"], c["gate_cpus"]), (2, 6))
+
+    def test_should_refuse_a_gate_cpus_that_is_not_a_cpu_count(self):
+        for bad in (0, 65, "6", True):
+            self.assertIn("gate_cpus", dies(gate_cpus=bad), bad)
+
+    def test_should_not_warn_about_gate_cpus(self):
+        self.assertNotIn("unknown key", load(gate_cpus=6)[1])
+
+
+class BoxCacheTtl(unittest.TestCase):
+    def test_should_give_every_agent_box_a_five_minute_cache(self):
+        box = {"name": "b", "memory": "4g", "cpus": 2, "network": "n", "proxy": "p", "mounts": [], "image": "i"}
+        argv = core.box_cmd(box, ["claude"], "/w", 60)
+        i = argv.index("CLAUDE_CODE_PROMPT_CACHE_TTL=5m")
+        self.assertEqual(argv[i - 1], "-e")
+        self.assertLess(i, argv.index("i"), "the variable must come before the image")
+
+
+class ExampleRunners(unittest.TestCase):
+    def test_should_offer_each_example_runner_only_its_allowed_tools(self):
+        for f in ("config.example.json", "config.container.example.json"):
+            for role, r in json.loads((ORCH / f).read_text())["runners"].items():
+                cmd, where = r["cmd"], f"{f} {role}"
+                self.assertIn("--disable-slash-commands", cmd, where)
+                self.assertIn("--strict-mcp-config", cmd, where)
+                tools = cmd[cmd.index("--tools") + 1].split(",")
+                at = cmd.index("--allowedTools") + 1
+                allowed = []
+                while at < len(cmd) and not cmd[at].startswith("-"):
+                    allowed.append(cmd[at])
+                    at += 1
+                self.assertEqual(tools, allowed, where)
+
+
+class RunnerModel(unittest.TestCase):
+    def test_should_refuse_a_cmd_model_other_than_the_model_key(self):
+        err = dies(runners=runner("inspector", "claude-haiku-5-5"))
+        self.assertIn("runners.inspector", err)
+        self.assertIn("claude-haiku-5-5", err)
+
+    def test_should_refuse_the_equals_form_too(self):
+        self.assertIn("runners.planner", dies(runners=runner("planner", "claude-sonnet-5-5", eq=True)))
+
+    def test_should_load_a_matching_model_in_either_form(self):
+        self.assertEqual(load(runners=runner("planner", "claude-opus-5-5", eq=True))[0]["runners"]["planner"]["model"], "claude-opus-5-5")
+
+    def test_should_load_a_cmd_without_model(self):
+        self.assertEqual(load(runners=runner("builder"))[0]["runners"]["builder"]["model"], "claude-haiku-5-5")
+
+
+if __name__ == "__main__":
+    os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
+    unittest.main(verbosity=0)

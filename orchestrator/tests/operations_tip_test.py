@@ -64,7 +64,7 @@ class TipGatesTest(Base):
 
     def seat(self, **cfg):
         o = organize.Organizer(self.plat, self.journal, False, {"box_image": BOX, "gate_image": None, "box_memory": "1g", "box_cpus": 1,
-                                                                "timeout_s": 30, **cfg}, self.tmp)
+                                                                "gate_cpus": 2, "timeout_s": 30, **cfg}, self.tmp)
         o.tip = lambda s, f: ("r", self.tip, "")
         return o
 
@@ -85,6 +85,11 @@ class TipGatesTest(Base):
     def runs(self):
         log = self.d / "log"
         return [x for x in (log.read_text().splitlines() if log.exists() else []) if x.startswith("run ")]
+
+    def test_should_run_the_tip_with_gate_cpus_and_no_maven_cache_when_no_row_runs_maven(self):  # v263
+        runs = self.gate()[2]
+        self.assertIn("--cpus 2 ", runs[0])
+        self.assertNotIn("specter-acme-m2:/m2ro", runs[0])
 
     def test_should_post_one_comment_keyed_by_the_tip_whose_block_names_it_when_green(self):
         held, posts, runs = self.gate()

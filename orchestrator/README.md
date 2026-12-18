@@ -160,7 +160,8 @@ blocks any script but the page's own. `board --demo` writes `board-demo.html` fr
 without a real run; it reads no state and writes nothing else. `board.py` writes the page, `board_model.py` turns journals
 into runs and steps, `board_view.py` renders them.
 
-Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section. Its section `lint` runs
+Selftest (gate G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section (an id not in
+`tests/sections.order` fails the run). Its section `lint` runs
 `srclint.py` (a broad except keeps `Stop` and `Halt`, no child env from `os.environ`, `write=False` only in platform_gh's read
 helpers), and it ends with a sweep of every recorded argv, run output and journal for the fake secret values (#251).
 
@@ -170,6 +171,12 @@ helpers), and it ends with a sweep of every recorded argv, run output and journa
   `--allowedTools Read Edit Write Glob Grep` (variadic, so keep it last), `--output-format stream-json --verbose` (without
   `--verbose` print mode refuses stream-json; probed 2026-11-30 in `specter-box:0.2`). Its last line is the same result object
   `json` prints; the lines before it carry every tool call and result.
+- Lean runners (v263, #664): the examples add `--tools <the --allowedTools list, comma-separated>`, `--disable-slash-commands`
+  and `--strict-mcp-config`, so a dispatch is offered only its tools (no WebSearch, WebFetch, ScheduleWakeup or Monitor), no
+  skills and no MCP servers. Without them each first turn wrote about 6k more tokens, and builders could sleep. Add the
+  three flags to an existing config by hand; a runner that needs a new tool names it in both lists.
+- The runner's `model` key must equal the `--model` (or `--model=`) in its `cmd`, when `cmd` names one: the PR's
+  `reviewer:` line and the inspector-differs-from-builder check read `model`.
 - Auth: the CLI reads its login from the macOS keychain, found through `HOME` plus **`USER`**. With only the default
   allowlist (no `USER`) it prints `Not logged in`; `LOGNAME` alone does not help. So `config.example.json` sets
   `env_pass: ["USER"]`. No API key or token variable is needed or passed. Never print or log a credential.
@@ -204,13 +211,17 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    Docker reads the value from its own environment), so it is not on argv, in the config or in the journal. `load_config`
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
-   `box_cpus` (default `2`), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
+   `box_cpus` (default `2`), `gate_cpus` (the gate containers' CPUs, task and story tip, default: `box_cpus`; the example sets 6, because
+   `tests/gates.sh` shards G6 only at 4 or more; more than the VM has makes `docker run` fail), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network specter-<run>-net --sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1
    --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -e PYTHONDONTWRITEBYTECODE=1
-   -e HTTPS_PROXY=http://specter-<run>-egress:3128 -e HTTP_PROXY=.. -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 <mounts> -w <cwd>
+   -e HTTPS_PROXY=http://specter-<run>-egress:3128 -e HTTP_PROXY=.. -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+   -e CLAUDE_CODE_PROMPT_CACHE_TTL=5m <mounts> -w <cwd>
    -v specter-box-m2:/home/agent/.m2 <image> timeout -k 10 <timeout_s+30> <cmd>`. `env_pass` reaches only the docker client,
-   never the box (the token goes in by name).
+   never the box (the token goes in by name). The 5-minute cache TTL (v263): a dispatch rereads its cache within minutes and
+   another dispatch almost never does, and a 1-hour write costs 2x the input price against 1.25x (cache writes were 61% of
+   spend, #663).
    Mounts, each at the same absolute path, nothing else from the host: `base/` read-only; the `task/` worktree read-write for
    the builder and planner; `review/` and `inputs/` (the review patch and a copy of the
    last builder or planner report, each line `scan_text.py` flags masked and journaled as `masked`, or past 5 such lines replaced by a one-line note and journaled as `withheld`; the base's `.specs/steering/scan-allow.txt` applies, and the text it clears reads `[known library notice: jqwik]`) read-only for the inspector; and one fresh, empty
@@ -243,10 +254,11 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    base, so a gate that diffs against `origin/main` sees the task's own change) and runs the base's `gates.py` and Gates table on it in
    a throwaway container: `docker run --rm --init --name specter-<run>-gates-<n> --user <uid>:<gid> --memory .. --cpus ..
    --pids-limit 1024 --network none --cap-drop ALL --security-opt no-new-privileges -e HOME=/tmp -v <base>:<base>:ro
-   -v <export>:<export>:ro -v specter-acme-m2:/m2ro:ro -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
+   -v <export>:<export>:ro [-v specter-acme-m2:/m2ro:ro] -w <export> <gate_image> timeout -k 10 <timeout_s+30> ...`. No HOME, no
    socket, no network, no writable mount: PREP copies the export into the container (the bind mount is 1.4x slower,
    #656) and the rows run on that copy, so what a row writes goes with the container. The gates' Maven cache is mounted read-only and copied into the
-   container per run, so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
+   container per run, only when a Gates row of the base names `mvn` or `mvnw` (`gatebox.runs_maven`, v263; when the rules
+   can't be read it is mounted), so a row like `./mvnw -o -B verify` runs offline in it and a plugin cannot poison the next run. The
    orchestrator reads only the container's output (capped at 10 MB; a green run must end in exactly one `### Gates` block, so pull or
    build the gate image first: a docker hint printed after the output fails the run safe), and kills and confirms it gone like a box. Rows run directly:
    a row that needs docker (acme's `sh scripts/mvnw-docker.sh ...`) is refused before the first dispatch, so build the acme

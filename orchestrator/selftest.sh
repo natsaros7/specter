@@ -9,6 +9,9 @@ ids=$(for f in $FILES; do grep -o '^if sect [0-9a-z]* "' "$O/tests/sections/$f.s
 [ "$ids" = "$(cat "$O/tests/sections.order")" ] || fail "section ids differ from orchestrator/tests/sections.order"
 on_disk=$(cd "$O/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
 [ "$(printf '%s\n' $FILES | sort)" = "$on_disk" ] || fail "FILES differs from orchestrator/tests/sections/*.sh (list every section file)"
+for n in ${ORCH_SELFTEST_ONLY:-}; do  # a typo must not turn into a green run of fewer sections
+  printf '%s\n' "$ids" | grep -qxF -- "$n" || fail "unknown ORCH_SELFTEST_ONLY section: $n"
+done
 # GATES_PAR=1 (the gate container, which has spare cores) and no ORCH_SELFTEST_ONLY: 4 children, each every 4th id of sections.order
 # in its own ORCH_SELFTEST_ONLY, output shown whole per shard, the worst rc wins. A guard run sets ORCH_SELFTEST_ONLY, so it never
 # shards, and a child gets GATES_PAR=0 so it cannot. shortcut: sections.order under 4 ids leaves a shard empty, which runs all; ignore.

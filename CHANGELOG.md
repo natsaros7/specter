@@ -5,6 +5,22 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
+
+- The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example
+  sets 6): `tests/gates.sh` shards G6 only then, so a config with `box_cpus: 2` never got #662's speed-up. Agent boxes can
+  go back to 2 CPUs.
+- Agent boxes write 5-minute prompt-cache entries (`CLAUDE_CODE_PROMPT_CACHE_TTL=5m`) instead of 1-hour ones at twice the
+  price. Cache writes were 61% of spend.
+- The example runners add `--tools`, `--disable-slash-commands` and `--strict-mcp-config`: each dispatch is offered only
+  its own tools, with no skills or MCP servers. Copy the three flags into your config.
+- The gates' Maven cache is copied into the gate container only when a Gates row runs Maven.
+- A runner whose `model` key differs from the `--model` in its `cmd` is refused at load.
+- A network failure at the dispatch cap escalates as infra, not as "max_dispatches reached". A bad `SPECTER_RETRY_WAIT_S`
+  falls back to the default wait.
+- A platform call that times out or cannot run escalates as infra, not as an internal error.
+- `ORCH_SELFTEST_ONLY` with an unknown id fails the G6 run.
+
 The whole-code audit after 0.14.0 (#620) found four ways to lose data or pass a check that checked nothing, four ways
 to waste a paid run and a gate run that cost about 15 minutes. v255 fixes them in seven task PRs (#630 to #636). An
 upgrade brings the new `kit/scripts/_lib.py` and the changed kit scripts; `org_check.py` is no longer installed (it
