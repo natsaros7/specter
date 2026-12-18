@@ -84,12 +84,14 @@ export PYTHONDONTWRITEBYTECODE=1
 first=0
 # GATES_PAR=1 (set by --docker, where the VM has spare cores): G3 and G6 each work in their own mktemp dir, so they run in
 # the background beside G1, G2 and G4 and their output is printed whole after those. Without it, every gate runs in line.
-# Unset inside a container with 4+ CPUs (the factory's gate box, which passes no GATES_PAR): on, and exported so G6 shards (#659).
-# The CPUs are the --cpus quota (cgroup v2 cpu.max), else nproc, which counts the VM's cores and ignores the quota.
-if [ -z "${GATES_PAR:-}" ] && [ -f /.dockerenv ]; then
-  c=$(awk '$1 != "max" { print int($1 / $2) }' /sys/fs/cgroup/cpu.max 2>/dev/null); [ -n "$c" ] || c=$(nproc 2>/dev/null || echo 1)
-  [ "$c" -lt 4 ] || export GATES_PAR=1
-fi
+# Unset inside a container with 4+ CPUs (the factory's gate box, which passes no GATES_PAR): on, and exported so G3 and G6 shard
+# (#659). The CPUs are the --cpus quota (cgroup v2 cpu.max), else nproc, which counts the VM's cores and ignores the quota.
+c=$(awk '$1 != "max" { print int($1 / $2) }' /sys/fs/cgroup/cpu.max 2>/dev/null); [ -n "$c" ] || c=$(nproc 2>/dev/null || echo 1)
+[ -n "${GATES_PAR:-}" ] || [ ! -f /.dockerenv ] || [ "$c" -lt 4 ] || export GATES_PAR=1
+# Shards when parallel (#656): G3 a third of the CPUs (2 to 4), G6 the rest (4 to 8), so the two finish near the same time.
+s3=$((c / 3)); [ "$s3" -ge 2 ] || s3=2; [ "$s3" -le 4 ] || s3=4
+s6=$((c - s3)); [ "$s6" -ge 4 ] || s6=4; [ "$s6" -le 8 ] || s6=8
+export GATES_SHARDS_G3="${GATES_SHARDS_G3:-$s3}" GATES_SHARDS_G6="${GATES_SHARDS_G6:-$s6}"
 par=${GATES_PAR:-0}; ran=; po=$(mktemp -d) || exit 2; trap 'rm -rf "$po"' EXIT
 gate() { # id command
   [ -z "$only" ] || [ "$only" = "$1" ] || return 0

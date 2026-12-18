@@ -103,6 +103,7 @@ class TipGatesTest(Base):
         base = self.tmp / "state" / "work" / "t1" / "base"
         self.assertIn(f"-v {base}:{base}:ro", runs[0])  # the default tip's gates.py and table, read-only
         self.assertIn("--network none", runs[0])
+        self.assertNotIn("--scope", (self.d / "log").read_text())  # the tip runs every row (REQ-V265-04); sh's echo splits runs[0] at PREP's \n
         self.assertFalse(base.exists())
         self.assertEqual(list((base.parent / "gates").iterdir()), [])  # the export is removed after the run
 

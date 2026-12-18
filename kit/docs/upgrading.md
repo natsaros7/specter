@@ -12,6 +12,11 @@ Two line forms are machine-read; everything else is prose:
 - ``- key: `name` = `<JSON default>` `` a `spec-kit.json` key you may add. A missing key already acts as this default,
   so adding it is optional.
 
+## 0.15.0
+
+`gates.py --scope REF` runs only the Gates rows a change since REF can affect, read from an optional `Runs on` column of
+backticked globs (see the template's `spec-rules.md`); a table without it runs every row, and nothing changes until a caller passes `--scope`.
+
 ## 0.14.0
 
 No new `spec-kit.json` key. The upgrade adds `spec_view.py` (one local review page per feature), `handover.py` (tick the

@@ -118,11 +118,12 @@ PY
 ) || fail "o11: pr_text must withhold flagged and token lines, clean UNSAFE characters and leave clean text as it is"
 # a red citation gate after the cap: Do this says edit the spec and names the citation; the planner's proposal follows, fenced
 citefx() {  # <dir> [gate row name, default "G5 | Citations"]
-  fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)'; exit 1"
+  fx "$1" "echo 'FAIL cite features/f/requirements.md: \`src/Gone.java:1-2\` no such file'; echo 'spec-lint --cites: 1 FAIL of 1 citation(s)' \$N; exit 1"
   sed "s/^| 1 | check |/| ${2:-G5 | Citations} |/" "$1/.specs/steering/spec-rules.md" > "$1/r.md" && mv "$1/r.md" "$1/.specs/steering/spec-rules.md"
   git -C "$1" -c user.name=t -c user.email=t@t commit -qam cites
 }
-citefx "$S/cite"; cfg4 edit.sh "/bin/sh $F/propose.sh" passlist.sh; task4 "$S/cite"
+export FX_SAME=1; citefx "$S/cite"; unset FX_SAME  # the same red spec check each round keeps its planner round (REQ-V264-01)
+cfg4 edit.sh "/bin/sh $F/propose.sh" passlist.sh; task4 "$S/cite"
 [ "$rc" = 1 ] || fail "o11: a red citation gate must escalate (rc=$rc): $out"
 briefed "gates red after the cap" "edit the spec"
 seat='(until the seat exists: the session acting in it)'
@@ -207,7 +208,9 @@ sys.dont_write_bytecode = True
 import escalation
 for text in ("## Decision needed\n\nNone of the paths exist: which one?\n", "## Decision needed\n", "## Decision needed\n\nNone.\nKeep A or B?\n"):
     assert escalation.asks_decision(text), text
-for text in ("## Decision needed\nN/A\n## Next\nA or B?\n", "1. ok\n### Decision needed\n\n**None.** Both agree.\n", "1. ok\n"):
+assert escalation.asks_decision("## Decision needed\n\nNone of the options work. Pick A or B.\n")  # "None of" is no none answer
+for text in ("## Decision needed\nN/A\n## Next\nA or B?\n", "1. ok\n### Decision needed\n\n**None.** Both agree.\n", "1. ok\n",
+             "## Decision needed\n\nNone for the kit text. The G4 failure is a `done-1.md` link.\n"):  # v280 live line-2
     assert not escalation.asks_decision(text), text
 PY
 ) || fail "o11: asks_decision must stop on a question or an empty section, and pass a none answer"

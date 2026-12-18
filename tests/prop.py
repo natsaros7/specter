@@ -1,5 +1,5 @@
 """Seeded property tests (v110 REQ-V110-17, -18). Stdlib only. PROP_SEED=<n> replays a run; unset, a random seed is drawn and printed.
-Properties 1-7 and 9 of .specs/features/v110-quality/design.md (8 and 10 land with task 16). Exit 1 if any fails."""
+Properties 1-7 and 9 of .specs/features/v110-quality/design.md (8 and 10 land with task 16); 11 is v265 task 6 (#681). Exit 1 if any fails."""
 import contextlib
 import io
 import json
@@ -364,6 +364,30 @@ def p9(case):
 
 
 check("9 CITE finds every range and symbol; bare-word anchors stay plain", gen9, p9)
+
+
+# 11: a link inside an inline code span is code, not a link (#681)
+def gen11(r):
+    return "`" * r.randrange(1, 4), text(r, ["a", "b", " ", "x", "`" * 4, ":"], 12), r.randrange(99)
+
+
+def p11(case):
+    ticks, pad, k = case
+    bare = pad.replace("`", "")  # backticks on both sides would make a real span
+    specs = Path(TMP.name, "s11")
+    (specs / "features/f").mkdir(parents=True, exist_ok=True)
+    gone = "features/f/done.md -> missing%d.md" % k
+    for body, want in ((f"{pad} {ticks}[x](missing{k}.md){ticks} {pad}", []),  # quoted link syntax: code
+                       (f"{bare} [x](missing{k}.md) {bare}", [gone]),  # a bare link is still checked
+                       (f"{ticks} {pad} {ticks} then [x](missing{k}.md)", [gone]),  # after a closed span; a longer run inside does not close it
+                       (f"{ticks}[x](missing{k}.md)", [gone]),  # an unclosed run is literal backticks
+                       (f"{ticks}a\n\n[x](missing{k}.md){ticks}", [gone])):  # a span never crosses a blank line
+        (specs / "features/f/done.md").write_text(body + "\n")
+        got = spec_lint.broken_links(specs)
+        assert got == want, (body, got)
+
+
+check("11 broken_links skips links in inline code spans, checks every other", gen11, p11, n=60)
 
 print(f"prop: PROP_SEED={SEED}" + (f" FAILED {failed}" if failed else " all green"))
 sys.exit(1 if failed else 0)
