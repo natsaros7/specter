@@ -104,7 +104,7 @@ class Dispatch:
                 self.egress.drain(self.journal, name)
         self.usage(role, logs)
         after = self.verify(role)
-        if (role == "inspector" or seat) and after["task"] != before["task"]:  # guard: ORCH_SELFTEST_ONLY=o22
+        if (role == "inspector" or seat or template == "reformat") and after["task"] != before["task"]:  # guard: ORCH_SELFTEST_ONLY=o22
             raise Halt(1, f"worker changed something outside its worktree ({role}: task worktree)", kind="tripwire")
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")

@@ -51,7 +51,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   by hand on deep; deep review
   Verify: `python3 -B orchestrator/tests/dispatch_test.py` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with
   the controller's o22 lines in; then the full gates through `gates.py --head`
-- [ ] 4 **One reformat per format slip.** Review table and writer Behaviour get one reformat; incomplete blocker = advisory · after: 3 — [REQ-V280-06]
+- [x] 4 **One reformat per format slip.** Review table and writer Behaviour get one reformat; incomplete blocker = advisory · after: 3 — [REQ-V280-06]
   Goal: a report's shape never halts a task whose gates and reviews were paid for
   Read: design.md One reformat, D8, D9; `orchestrator/review.py#parse_review`; `orchestrator/review.py#review`;
   `orchestrator/build.py#build`; `orchestrator/assemble.py#pr`; `kit/scripts/ready.py#check_review`
