@@ -21,10 +21,12 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   Read: design.md The map with a cause, D1 to D3; `orchestrator/escalation.py#rung`; `orchestrator/task_loop.py#Held`;
   `orchestrator/operations.py#tip_run`; `orchestrator/gaterun.py#gates`; `orchestrator/organize.py#hold`
   Do: red first: the new cases in `route_test.py`, `operations_test.py` and `operations_tip_test.py` fail (no cause, `Held`
-  takes a rung, a tip timeout holds at the maintainer); then the code. `dispatch.py`'s cap halt gets `cause="correct
+  takes a rung, a tip timeout holds at the maintainer, a row-2 rerun ends `unexpected`); then the code. Resume rows carry
+  their cause and `resume.resume` raises with it (design.md's resume paragraph). `dispatch.py`'s cap halt gets `cause="correct
   stop"` here; task 3 replaces its kind. List in the PR every decision site with the cause it got, and each rung that moved
   (design.md's hold table). Trust layer: built by hand on deep; deep review
-  Verify: `python3 -B orchestrator/tests/route_test.py`, `operations_test.py` and `operations_tip_test.py` exit 0; `sh
+  Verify: `python3 -B orchestrator/tests/route_test.py`, `operations_test.py`, `operations_tip_test.py` and
+  `resume_test.py` exit 0; `sh
   tests/gates.sh --docker --only G6` exits 0 with the controller's o30 lines in; then the full gates through `gates.py
   --head`
 - [ ] 2 **Story holds reach a seat; defects filed.** `StorySeat`, release once per stage, no seat for a factory defect · after: 1 — [REQ-V280-03] [REQ-V280-04]
@@ -32,7 +34,9 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   Read: design.md A story hold reaches its seat, A factory defect is filed, D4, D5; `orchestrator/route.py#consult`;
   `orchestrator/route.py#route`; `orchestrator/route.py#released_once`; `orchestrator/spec_station.py#run`;
   `orchestrator/escalate.py#publish`; `orchestrator/fakes/manager.py`
-  Do: red first: the story-seat and factory-defect cases fail; then the code, the manager prompt line and the docs
+  Do: red first: the story-seat cases (its own work dir, brief before the dispatch, fail closed on a setup error, the tip
+  output kept), the `defect` marker case (row 8 still reachable) and the factory-defect cases fail; then the code, the
+  manager prompt line and the docs
   (README Routing by rung, `kit/playbooks/escalate.md`'s factory paragraph, `docs/how-it-works.md`'s seats sentence).
   Name in the PR each `parse_call` and containment check left as it was. Trust layer: built by hand on deep; deep review
   Verify: `python3 -B orchestrator/tests/operations_test.py` and `route_test.py` exit 0; `python3 tests/org_check.py
@@ -51,7 +55,8 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   Goal: a report's shape never halts a task whose gates and reviews were paid for
   Read: design.md One reformat, D8, D9; `orchestrator/review.py#parse_review`; `orchestrator/review.py#review`;
   `orchestrator/build.py#build`; `orchestrator/assemble.py#pr`; `kit/scripts/ready.py#check_review`
-  Do: red first: the reformat and advisory cases in `review_test.py` fail; then `prompts/reformat.md` and the code. A
+  Do: red first: the reformat, the lost-blocker and the advisory cases in `review_test.py` fail; then `prompts/reformat.md`
+  and the code. A
   reformat is a retry dispatch (task 3) and runs in its outbox. Trust layer: built by hand on deep; deep review
   Verify: `python3 -B orchestrator/tests/review_test.py` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with the
   controller's o5 and o14 lines in; then the full gates through `gates.py --head`

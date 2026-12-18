@@ -72,10 +72,21 @@ The decision sites name their cause:
 | factory defect | `orchestrator/assemble.py#pr` (no Behaviour, the backstop; ready.py not ready); `orchestrator/publish.py#bar_check` (pr_body finding); `orchestrator/resume.py#recover` (a draft's recorded reason) |
 | correct stop | `orchestrator/resume.py#escalation_row` (an escalated item holds the task); `orchestrator/resume.py#pr_rows` (row 9: closed PR, branch left) |
 
-Builders confirm each function name against the code; a site this table misses gets the cause its reason names, listed in
-the task PR.
+**Resume rows carry the cause** (they are dicts, raised later): `Resume.row(n, act, msg, kind=..., cause=...)`, and
+`orchestrator/resume.py#resume` raises `Halt(1, d["msg"], kind=d["kind"], cause=d.get("cause"))`, so a rerun of a held
+task keeps its reason instead of turning a missing cause into `internal error: ValueError`. Row causes: row 2 (an
+escalated item holds the task) and row 9 (closed PR, branch left) `correct stop`; `Resume.unexpected` takes a cause too:
+row 12 (an interrupted run) `environment`, rows 8a and 14a `correct stop`, every other `unexpected` row keeps the kind's
+`factory defect`. `post_row` (row 13) carries `cause` beside `category`, so `Escalate.repost` files a reposted factory
+defect as one. The AST walk of REQ-V280-02 covers `row(..., kind="decision")` and `unexpected(...)` calls as well as
+`Halt(` and `Held(`.
 
-`Held(n, reason, kind, action, cause=None)`: `.rung = escalation.rung(kind)`, `.cause` as for Halt. The story holds:
+Builders confirm each function name against the code; a site this table misses gets the cause its reason names, listed in
+the task PR. The pass list failing its citation check twice (`orchestrator/passlist.py#pass_list`, kind `review-shape`)
+gets `cause="spec"`: its citations cite the spec, which the inspector cannot fix.
+
+`Held(n, reason, kind, action, cause=None, seat=True)`: `.rung = escalation.rung(kind)`, `.cause` as for Halt;
+`seat=False` (task 2) marks a hold no seat can change. The story holds:
 
 | Site | Kind | Cause | Rung before → after |
 |---|---|---|---|
@@ -104,26 +115,57 @@ organize.run ── Held h ──> hold(h, stage)
    rung(h.kind) in SEATS and h.cause != factory defect and plat and runtime container and not dry?
      no ──> label + comment (today)
      yes ─> released before for (repo, issue, stage)? ── yes ──> Board, note NOTE_ONCE, no dispatch
-              no ──> StorySeat(cfg, plat, journal, n).ask(h, stage)   # SpecRun's box: egress, worktrees at the default tip
-                       └─ Route.consult(h, escalation.story_brief(n, stage, h))
-                 release ──> journal story_released, bot comment (record) on the story issue, no label, run() returns 0
+              no ──> StorySeat(cfg, plat, journal, n).ask(h, stage)   # own work dir <stem>-seat; SpecRun's box
+                       ├─ writes escalation.story_brief(...) as <work>/escalation.md, then Route.consult(h, brief)
+                       └─ any exception: (None, rung(h.kind), NOTE_FAILED), the hold below still posts
+                 release ──> journal story_released (repo, issue, stage), bot comment (record), no label, run() returns 0
                  other   ──> label + comment at the answer's rung, the record or note quoted (route.Route.route's shape)
 ```
 
-`StorySeat(SpecRun, Route)` in `orchestrator/spec_station.py`: its templates hold `manager` (`prompts/manager.md`); `ask` starts egress,
-runs `setup`, consults, keeps the evidence and cleans up, as `SpecRun.run` does. `escalation.story_brief` is the brief's
-What happened (category, cause, rung, reason) and Do this for `story #<n>, stage <stage>`, without the task rerun command.
+`StorySeat(SpecRun, Route)` in `orchestrator/spec_station.py`:
+
+- **Its own work dir.** `self.work = STATE/work/<organizer journal stem>-seat` (and `base_wt`, `task_wt`, `reports`,
+  `outbox` under it), so `SpecRun.setup`'s `outbox.mkdir` never meets a spec run's kept dir, and its cleanup removes only
+  that dir: the `gates-<tip>.out` a tip hold names stays where `tip_run` wrote it. `review_wt` and `inputs` are None
+  (`Dispatch.box` reads them); its templates hold `manager` (`prompts/manager.md`).
+- **Brief first.** `ask` starts egress, runs `setup`, writes the story brief to `<work>/escalation.md` (so `fakes/manager.py`
+  and `Workspace.verify`'s work listing see it, as in a task run), then `Route.consult`; it keeps the evidence and cleans
+  its own dir.
+- **Fails closed.** `organize.py#hold` calls `ask` inside a try: any exception, `setup`'s included, journals
+  `manager_failed` and holds the story at `rung(h.kind)` with `NOTE_FAILED`; the label is set in a `finally`, so no hold
+  is lost.
+- **Context.** For a stage after `spec`, `spec()` returns the feature's three spec files at the integration tip, so the
+  seat's authority ("the approved design") is on the page; at the spec stage it is empty, as today.
+- **The brief.** `escalation.story_brief(n, stage, h)` is What happened (category, cause, rung, the reason `clean`ed,
+  capped and fenced as `brief` does: story reasons quote gh, git and agent output) and Do this for `story #<n>, stage
+  <stage>`, without the task rerun command.
+- **No seat for a cached outcome.** A red tip (cached per tip, `orchestrator/operations.py#tip_gates`) and a tip that
+  conflicts with the default branch hold at the build manager with no seat: a rerun meets the same result, so a release
+  would buy one deep dispatch whose only outcome is the Board. They carry `seat=False` on the `Held`.
+
 `prompts/manager.md`: "A task halted" becomes "A task or a story stage halted"; a release of a stage reruns that stage
-once. The release bound reads local journals, as `orchestrator/route.py#released_once` does (same shortcut comment). No new class
-of seat: the three seats, their cards and the parse are unchanged.
+once. The release bound reads local journals for `story_released` with the same repo, issue and stage, as
+`orchestrator/route.py#released_once` does (same shortcut comment). Unlike the task bound, which a maintainer reset
+lifts, the story bound never lifts: a second hold of a released stage always goes to the Board. No new class of seat:
+the three seats, their cards and the parse are unchanged.
 
 ### A factory defect is filed, never released ([REQ-V280-04], D4)
 
-`orchestrator/route.py#routable` adds `and h.cause != escalation.FACTORY`; `orchestrator/organize.py#hold` skips the seat the same way. In
-`orchestrator/escalate.py#publish`, a factory-defect halt also creates (or finds, key `task=<f>/<n> run=<id>`) a bot issue titled
-`factory defect: <feature> task <n>`, labelled `specter:escalated`; with no PR that issue is the held post (its title
-changes from `escalated:`). Resume row 2 already holds a task on such an issue. `orchestrator/organize.py#hold` does the same for a
-story: `factory defect: story #<n>`, key `defect=<n>`. The issue goes to the run's repo.
+`orchestrator/route.py#routable` adds `and h.cause != escalation.FACTORY`; `orchestrator/organize.py#hold` skips the seat
+the same way. In `orchestrator/escalate.py#publish`:
+
+- **No PR.** The held post is already a bot issue; for a factory defect its title is `factory defect: <feature> task <n>`
+  instead of `escalated:`. Same marker (`escalation`), so resume row 2 holds the task on it, as today.
+- **A PR (a not-ready draft, a `bar_check` finding).** The PR gets its label and comment as today, and the defect is
+  also filed as a bot issue with its **own marker obj `defect`** (key `task=<f>/<n> run=<id>`), titled as above, labelled `specter:follow-up`
+  (an existing label: `create_issue` takes one), never `specter:escalated`. Resume (row 2's `find_issue(ESCALATED, "escalation", ...)`), `task_loop.py#hold_line` and
+  `Escalate.repost` read only the `escalation` marker, so the filing never holds the task: removing the PR label (row 6)
+  or a maintainer's close-and-delete (row 8) frees it as today. The filing is idempotent by `find_issue(None, "defect",
+  key)`.
+
+`orchestrator/organize.py#hold` files a story defect the same way: obj `defect`, key `story=<n> stage=<stage>
+journal=<stem>`, title `factory defect: story #<n> (<stage>)`; the story issue's own label holds the story. One issue per
+defect, not one per story. The issue goes to the run's repo.
 
 ### The budget ([REQ-V280-05], D6, D7)
 
@@ -141,12 +183,17 @@ REPORT; change no other file". It runs with `cwd` None (its outbox), `retry=True
 (`role == "inspector" or seat`) adds `template == "reformat"`, so a reformat that edits the task worktree halts `tripwire`.
 
 - `orchestrator/review.py#review`: `parse_review(text)` raising `review-shape` gets one `reformat` dispatch (`review-<r>-reformat`,
-  shape = `HEADER` and the six-cell rule); the second parse raises as today. A blocker row with an empty Location,
+  shape = `HEADER` and the six-cell rule); the second parse raises as today. **The reformat may not lose a blocker:**
+  before it, count the original report's blocker rows (every line with a `|` whose first cell, list and quote markers
+  dropped, reads `blocker`, as `kit/scripts/ready.py#check_review`'s `lead` rule reads them, inside or outside the
+  table); when the reformatted table has fewer blocker rows, halt `review-shape` (cause factory defect), so a reformat
+  can never turn a BLOCKED review into a CLEAN one. A blocker row with an empty Location,
   Evidence, Trigger or Consequence is an advisory, and the journal gets a `warning` naming its location; Fix may be empty.
   The comment above that loop changes to the kit's rule.
 - `orchestrator/build.py#build`: right after the writer dispatch, `assemble.behaviour(report)` empty gets one reformat dispatch of the
   same role (`<template>-<r>-reformat`, shape = a `### Behaviour` section of `- ` bullets); still empty halts `unexpected`
-  with cause factory defect, before the tick, the commit and the gates. `assemble.behaviour` is the regex `Assemble.pr`
+  with cause factory defect, before the tick, the commit and the gates. This is stricter than today on purpose (D9):
+  two misses in round 0 halt, where a later round could have supplied the section. `assemble.behaviour` is the regex `Assemble.pr`
   already uses, moved to a module function; `Assemble.pr` keeps its check as the backstop.
 
 ### Tasks the factory can run ([REQ-V280-07], D10)
@@ -206,11 +253,18 @@ merge the two gate-output checks once their kinds agree.
 - `orchestrator/tests/route_test.py`: the map's causes; the `decision` cause rule (AST walk over `orchestrator/*.py`);
   `routable` false for a factory defect; the factory-defect issue with a fake platform.
 - `orchestrator/tests/operations_test.py`: every `Held(` takes a kind (AST walk); `hold` journals and posts the cause; the
-  story seat with `fakes/manager.py` (release, once, board, Board rung, dry run); the story factory-defect issue;
+  story seat with `fakes/manager.py` (release, once, board, Board rung, dry run, a red tip with no seat); a spec-stage hold
+  whose seat setup raises still labels the story at its rung; the tip output named in the hold survives the seat's
+  cleanup; the story factory-defect issue (two defects of one story file two issues);
   `spec_station.unbuildable`; the README's routing text.
 - `orchestrator/tests/operations_tip_test.py`: tip timeout, cap and export at the build manager, exit 2 at operations.
 - `orchestrator/tests/dispatch_test.py`: the budget cases.
-- `orchestrator/tests/review_test.py`: reformat, the incomplete blocker, the writer Behaviour reformat.
+- `orchestrator/tests/review_test.py`: reformat, the incomplete blocker, the writer Behaviour reformat; two blocker rows,
+  one outside the table, reformatted to none, halt `review-shape`; a builder reformat that edits the task worktree halts
+  `tripwire` (the inspector case is already true today, so it is not red first).
+- `orchestrator/tests/resume_test.py`: rows 2 and 9 carry `cause="correct stop"` and `resume()` raises with it; a
+  factory-defect filing on a PR does not match row 2, and a maintainer's close-and-delete reaches row 8.
+- AST walks (REQ-V280-01, 02): `tip_run`'s `hold` lambda is inlined, or the walk accepts its parameter.
 - Shell, the controller: `sections/organize.sh` o30 (tip holds' rungs), `sections/escalate.sh` o22 (the kinds loop, run22
   b's `max_dispatches`), `sections/review.sh` o5 (the `incomplete` cases now pass as advisories; the malformed case answers
   a reformat), `sections/publish.sh` o14 (no Behaviour now halts before any push). Each new guard line names its case.
@@ -222,9 +276,15 @@ revert the task PR; the controller's shell lines go with it.
 
 ## Spec and doc impact
 
-`orchestrator/README.md` (Routing by rung: cause, story holds, factory defects; the budget sentence),
+`orchestrator/README.md` (Routing by rung: cause, story holds, factory defects; the `Categories:` list and the kinds
+table gain the cause column and `AI-run budget spent`; the budget sentence),
 `kit/playbooks/escalate.md` (the factory paragraph), `docs/how-it-works.md` (the seats sentence), `CHANGELOG.md`. The
-diagrams (`docs/img/org-chart.svg`, `kit/docs/org-chart.html`) draw seats and reporting lines, not routing: unchanged.
+org chart (`docs/img/org-chart.svg`, `kit/docs/org-chart.html`) draws seats and reporting lines, not routing: unchanged.
+`kit/docs/pipeline.md`, `kit/docs/model-routing.md` and `kit/docs/review-loop.md` (whose severity table already reads an
+incomplete blocker as advisory) need no change. `.specs/features/v263-factory-quick-wins/requirements.md` marks
+v263 requirement 06 superseded by REQ-V280-05 (task 3). **Not in this story:** `docs/img/ladder.svg` ("a seat in code answers a
+routed halt in a specter-run") and `docs/overview/factory-flow.svg` ("the three manager seats answer their rung's
+halts") go stale with task 2; v290 (docs truth) regenerates every diagram from the code, so they are left to it.
 No `domains/` file.
 
 ## Tasks
@@ -238,12 +298,15 @@ then 6. The full task text is in tasks.md.
   `orchestrator/operations.py` (`tip_gates`, `tip_run`), `orchestrator/story_pr.py`, `orchestrator/escalate.py`
   (`escalate`), the decision sites in `orchestrator/assemble.py`, `orchestrator/build.py`, `orchestrator/dispatch.py`,
   `orchestrator/passlist.py`, `orchestrator/prepare.py`, `orchestrator/publish.py`, `orchestrator/record.py`,
-  `orchestrator/resume.py`, `orchestrator/review.py`, `orchestrator/spec_station.py`, `orchestrator/workspace.py`;
+  `orchestrator/resume.py` (`row`, `unexpected`, `post_row`, `resume`, the row causes), `orchestrator/review.py`,
+  `orchestrator/spec_station.py`, `orchestrator/workspace.py`; `orchestrator/tests/resume_test.py`;
   `orchestrator/tests/route_test.py`, `orchestrator/tests/operations_test.py`, `orchestrator/tests/operations_tip_test.py`;
   `orchestrator/tests/sections/organize.sh` (the controller).
 
 ### Task 2
 - **Touches:** `orchestrator/spec_station.py` (`StorySeat`), `orchestrator/organize.py` (`hold`, `run`),
+  `orchestrator/operations.py` (`tip_gates`: `seat=False`), `orchestrator/task_loop.py` (`Held`'s `seat`),
+  `orchestrator/resume.py` (`post_row`'s cause), `orchestrator/tests/resume_test.py`,
   `orchestrator/route.py` (`routable`), `orchestrator/escalate.py` (`Escalate.publish`), `orchestrator/escalation.py`
   (`story_brief`), `orchestrator/prompts/manager.md`, `orchestrator/tests/operations_test.py`,
   `orchestrator/tests/route_test.py`, `orchestrator/README.md` (Routing by rung), `kit/playbooks/escalate.md`,
@@ -252,7 +315,8 @@ then 6. The full task text is in tasks.md.
 ### Task 3
 - **Touches:** `orchestrator/dispatch.py` (`Dispatch`, `dispatch`, `dispatch_once`), `orchestrator/passlist.py`
   (`pass_list`, `write_list`), `orchestrator/escalation.py` (two `KINDS` rows), `orchestrator/tests/dispatch_test.py`,
-  `orchestrator/README.md` (the budget sentence), `orchestrator/tests/sections/escalate.sh` (the controller).
+  `orchestrator/README.md` (the budget sentence), `.specs/features/v263-factory-quick-wins/requirements.md` (v263 requirement 06
+  marked superseded), `orchestrator/tests/sections/escalate.sh` (the controller).
 
 ### Task 4
 - **Touches:** new `orchestrator/prompts/reformat.md`, `orchestrator/review.py` (`review`), `orchestrator/build.py`
@@ -262,7 +326,8 @@ then 6. The full task text is in tasks.md.
 
 ### Task 5
 - **Touches:** `orchestrator/spec_station.py` (`unbuildable`, `write`), `orchestrator/prompts/spec.md`,
-  `orchestrator/fakes/specwrite.py`, `orchestrator/tests/operations_test.py`.
+  `orchestrator/fakes/specwrite.py`, `orchestrator/tests/operations_test.py`, `orchestrator/tests/sections/organize.sh`
+  (the controller: o31's `good`-mode cases).
 
 ### Task 6
 - **Touches:** new `docs/evals/<date>-v280-honest-escalation.md` (dated the day it runs), `CHANGELOG.md`; the dogfood
