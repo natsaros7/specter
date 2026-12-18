@@ -7,29 +7,33 @@ from pathlib import Path
 INFRA, DECISION, GATES, REVIEW, TRIP, UNEXPECTED = ("infra fault", "decision needed", "gates red after the cap", "review blockers",
                                                     "trust or security tripwire", "unexpected state")
 BUILD, INSPECTION, OPERATIONS, BOARD, MAINTAINER = ("build manager", "inspection manager", "operations manager", "board", "maintainer")
+# whose fault a stop is (v280): read from the code path that stopped, never from agent text
+CAUSES = FACTORY, ENVIRONMENT, SPEC, CORRECT, IMPOSSIBLE = ("factory defect", "environment", "spec", "correct stop", "impossible task")
 RUNG, SEAT = "- rung: {}{}", " (until the seat exists: the session acting in it)"
 RUN = "python3 " + shlex.quote(str(Path(__file__).with_name("specter_run.py"))) + " task {feature} {n} --sandbox {sandbox}"
 AGAIN = ("A rerun (`{rerun}`; add `--config` if this run used one) starts a new run from the sandbox's current base. Fix things in the "
          "sandbox and commit them: the kept worktree is lost on rerun. Read the kept worktree with plain file tools only, never git, "
          "a build or an IDE: an agent may have planted repo config in it.")
-# kind -> (category, next action, evidence file, rung that should decide it: #343's ladder, recorded only, no routing yet).
-# Evidence: "gate" = the last gate output, "preflight" = reports/preflight.out.
+# kind -> (category, next action, evidence file, rung that decides it (#343's ladder; route.py consults a manager rung's seat),
+# default cause: decision has none, each of its sites names one). Evidence: "gate" = the last gate output, "preflight" = reports/preflight.out.
 KINDS = {
-    "infra": (INFRA, "fix the cause named in the reason", None, OPERATIONS),
-    "docker": (INFRA, "{docker}", "gate", OPERATIONS),
-    "preflight": (INFRA, "read the preflight output below and fix what it reports", "preflight", OPERATIONS),
-    "gates": (GATES, "read the failing output below; fix the spec or the code in the sandbox", "gate", BUILD),
-    "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate", BUILD),
-    "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None, INSPECTION),
+    "infra": (INFRA, "fix the cause named in the reason", None, OPERATIONS, ENVIRONMENT),
+    "docker": (INFRA, "{docker}", "gate", OPERATIONS, ENVIRONMENT),
+    "preflight": (INFRA, "read the preflight output below and fix what it reports", "preflight", OPERATIONS, ENVIRONMENT),
+    "gates": (GATES, "read the failing output below; fix the spec or the code in the sandbox", "gate", BUILD, CORRECT),
+    "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate", BUILD,
+                   ENVIRONMENT),
+    "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None, INSPECTION,
+               CORRECT),
     "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md, or for the pass "
-                                 "list passlist-cites.md, in reports/", None, INSPECTION),
-    "tripwire": (TRIP, "do not rerun until you know who put the path named in the reason there (worktree paths are in the kept task worktree; report and outbox paths are under outbox/ and reports/ in the work dir)", None, MAINTAINER),
+                                 "list passlist-cites.md, in reports/", None, INSPECTION, FACTORY),
+    "tripwire": (TRIP, "do not rerun until you know who put the path named in the reason there (worktree paths are in the kept task worktree; report and outbox paths are under outbox/ and reports/ in the work dir)", None, MAINTAINER, CORRECT),
     "guarded-task": (TRIP, "this task edits the factory's own code: its Touches name the guarded paths in the reason, and the factory "
                            "never delivers its own trust layer. Deliver it by hand on a branch and PR of your own, or move those "
-                           "paths into a task a human delivers", None, MAINTAINER),
-    "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None, BOARD),
+                           "paths into a task a human delivers", None, MAINTAINER, IMPOSSIBLE),
+    "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None, BOARD, None),
     "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis",
-                   None, OPERATIONS),
+                   None, OPERATIONS, FACTORY),
 }
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
@@ -44,6 +48,14 @@ UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\u200b-\u200d\u2060\ufeff\u
 def rung(kind):
     """The ladder rung that should decide a kind (a kind nobody mapped is an unexpected state)."""
     return (KINDS.get(kind) or KINDS["unexpected"])[3]
+
+
+def cause(kind, given=None, out_text=""):
+    """Whose fault a stop is: spec when a red gate after the cap is a spec check (no gates site names a cause: only the evidence file
+    tells), else the cause the site named, else the kind's (an unmapped kind is an unexpected state's). None only for an unnamed decision."""
+    if kind == "gates" and spec_red(out_text):
+        return SPEC
+    return given or (KINDS.get(kind) or KINDS["unexpected"])[4]
 
 
 def clean(text, cap=None):
@@ -91,7 +103,7 @@ def docker_action():
 def action(kind, out_text="", reason=""):
     """(category, next action) of a kind; a kind nobody mapped is an unexpected state. out_text: the evidence file's text,
     which turns a red gate after the cap into "edit the spec" when the last red gate is a spec check."""
-    category, text, _, _ = KINDS.get(kind) or KINDS["unexpected"]
+    category, text = (KINDS.get(kind) or KINDS["unexpected"])[:2]
     text = text.replace("{docker}", docker_action())
     if kind == "infra":
         text = infra_action(reason) or text
@@ -211,22 +223,24 @@ def decision(record, decided=None, title=DECIDED):
         + body + (["", decided] if decided else [])
 
 
-def _what(kind, category, at, note):
-    """The category, rung and (when the seat answered or failed) note lines of What happened."""
-    r = at or rung(kind)
-    return [f"- category: {category}", RUNG.format(r, "" if r == MAINTAINER else SEAT)] + ([note] if note else [])
+def _what(kind, category, at, note, given=None, out_text=""):
+    """The category, cause (escalation.cause of given), rung and (when the seat answered or failed) note lines of What happened."""
+    r, why = at or rung(kind), cause(kind, given, out_text)
+    return [f"- category: {category}"] + ([f"- cause: {why}"] if why else []) + [RUNG.format(r, "" if r == MAINTAINER else SEAT)] \
+        + ([note] if note else [])
 
 
-def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report="", *, at=None, note=None, decision=(), plan=None):
+def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, report="", *, at=None, note=None, decision=(), plan=None,
+          cause=None):
     """escalation.md text. cost is a ready string; src the evidence file (or None); tail the path lines; report the last
     Builder or Planner report, whose Proposed fix a red gate after the cap carries. at, note and decision come from a seat's
     answer (route.Route.route): the rung it names, a fixed note, its quoted record. plan: the run's plan issue, so the rerun
-    command stays in platform mode."""
+    command stays in platform mode. cause: the Halt's (escalation.cause reads the evidence for a spec-red gate)."""
     rerun = RUN.format(feature=feature, n=n, sandbox=shlex.quote(str(sandbox))) + (f" --plan {plan}" if plan else "")
     ev = (src.name, src.read_text(errors="replace")) if src is not None and src.is_file() else None
     category, do = action(kind, ev[1] if ev else "", reason)
-    out = [f"# Escalation: {feature} task {n}", "", "## What happened", ""] + _what(kind, category, at, note) + [f"- round: {rnd}",
-           f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
+    out = [f"# Escalation: {feature} task {n}", "", "## What happened", ""] + _what(kind, category, at, note, cause, ev[1] if ev else "") + [
+           f"- round: {rnd}", f"- dispatches: {dispatches}", f"- cost so far: {cost}", "- reason:", "", _fence(ends(reason, REASON_CAP)), "",
            "## Do this", "", do, "", AGAIN.format(rerun=rerun), "", "## Evidence", ""]
     out += [f"Output: {ev[0]}", "", _fence("\n".join(screened(evidence(ev[1]))))] if ev else ["No command output for this reason; see the reports below."]
     if category == GATES:
@@ -242,7 +256,7 @@ def safe_brief(feature, n, reason, kind, *rest, report="", **routed):
         return brief(feature, n, reason, kind, *rest, report=report, **routed)
     except Exception as e:  # noqa: BLE001 - brief() only formats text; its failure must never lose the escalation
         category, do = action(kind, "", reason)
-        return "\n".join([f"# Escalation: {feature} task {n}", ""] + _what(kind, category, routed.get("at"), routed.get("note"))
+        return "\n".join([f"# Escalation: {feature} task {n}", ""] + _what(kind, category, routed.get("at"), routed.get("note"), routed.get("cause"))
                           + ["- reason:", "", _fence(ends(reason, REASON_CAP)), "", f"- the brief failed ({type(e).__name__}); next: {do}"]
                           + list(routed.get("decision", ())) + [""] + list(rest[-1]) + [""])
 

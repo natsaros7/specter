@@ -26,7 +26,7 @@ from scan import pr_text, tilde
 from platform_gh import Platform, PlatformError, Stop
 from resume import ESCALATED, Resume, latest
 from story_pr import FILLED, StoryPR
-from task_loop import BOARD, MAINTAINER, RELEASE, Held, TaskLoop, names, story_task
+from task_loop import BOARD, RELEASE, Held, TaskLoop, names, story_task
 from workspace import lock, repo_key
 
 PICK = "specter:pick"
@@ -78,7 +78,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         bad = m.get("feature") and not core.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
         bad = bad or "cleaned" in m and not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", m["cleaned"])  # the tip story_end cleaned at
         if bad or ("spec_pr" in m or "story_pr" in m) and "feature" not in m:
-            raise Held(n, "the story marker is not as the bot wrote it", MAINTAINER, f"restore the marker comment or close the issue, {RELEASE}")
+            raise Held(n, "the story marker is not as the bot wrote it", "tripwire", f"restore the marker comment or close the issue, {RELEASE}")
         return c, m
 
     def ours(self, p):
@@ -132,7 +132,8 @@ class Organizer(TaskLoop, StoryPR, Operations):
             return None
         fails = self.at_main(line[1])
         if fails:
-            raise Held(s.n, f"Spec: {line[1]}: " + "; ".join(fails), MAINTAINER, f"fix the Spec: line or that feature on the default branch, {RELEASE}")
+            raise Held(s.n, f"Spec: {line[1]}: " + "; ".join(fails), "decision", f"fix the Spec: line or that feature on the default branch, {RELEASE}",
+                       cause=escalation.SPEC)
         s.m["feature"] = line[1]
         self.save(s)  # frozen now: a hold or a failure later in this run must not lose it
         return line[1]
@@ -142,7 +143,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         answers before the rows that read the integration tip, so a spec merged by anyone else never counts as a feature."""
         prs = self.named(s.n) if s.found is None or not s.m.get("feature") else []
         if s.found is None and prs:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, "the story marker is gone while a bot PR names this issue", MAINTAINER, f"close those PRs or ask for a diagnosis, {RELEASE}")
+            raise Held(s.n, "the story marker is gone while a bot PR names this issue", "tripwire", f"close those PRs or ask for a diagnosis, {RELEASE}")
         f = self.feature(s)
         mine = next(((k, p) for o, k, p in prs if o == "spec" and p.get("state") == "OPEN" and core.FEATURE.fullmatch(k)), None)
         if not f and mine:  # the spec PR opened but the marker write failed: that PR is the story's, and no second one opens
@@ -160,7 +161,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         Else (stage, step): open waits; closed unmerged stops the story."""
         pr = self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,state,mergedBy,mergedAt,closedAt")
         if pr is None:
-            raise Held(s.n, f"spec PR #{s.m['spec_pr']} the marker names is gone", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
+            raise Held(s.n, f"spec PR #{s.m['spec_pr']} the marker names is gone", "tripwire", f"ask for a diagnosis, {RELEASE}")
         if pr["state"] == "OPEN":
             return "spec-review", "waiting: spec approval"
         if pr["state"] != "MERGED":  # guard: ORCH_SELFTEST_ONLY=o31
@@ -174,7 +175,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         if merged and bots and self.human(unl) and merged < at(lab) < at(unl):  # guard: ORCH_SELFTEST_ONLY=o31
             return None
         who = (pr.get("mergedBy") or {}).get("login") or "an unknown actor"
-        raise Held(s.n, f"spec PR #{s.m['spec_pr']} was merged by {who}, not by a maintainer", MAINTAINER,
+        raise Held(s.n, f"spec PR #{s.m['spec_pr']} was merged by {who}, not by a maintainer", "tripwire",
                    "read the merged spec; a maintainer's removal of specter:escalated from this issue approves it and starts the tasks")
 
     def tip(self, s, f):
@@ -185,7 +186,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
             ref, sha = "HEAD", self.plat.fetch("HEAD")
         r = core._git(self.plat.owned(), "show", f"{sha}:.specs/features/{f}/tasks.md")
         if not sha or r.returncode:
-            raise Held(s.n, f".specs/features/{f}/tasks.md is missing at the integration tip", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
+            raise Held(s.n, f".specs/features/{f}/tasks.md is missing at the integration tip", "tripwire", f"ask for a diagnosis, {RELEASE}")
         return ref, sha, r.stdout
 
     def tip_stage(self, s, f):
@@ -230,15 +231,15 @@ class Organizer(TaskLoop, StoryPR, Operations):
         except Halt as h:
             if h.code == 3:
                 raise Stop(h.reason)
-            raise Held(s.n, f"spec station: {h.reason}", escalation.rung(h.kind), f"read the planner's dispatch files in the run's evidence, {RELEASE}")
+            raise Held(s.n, f"spec station: {h.reason}", h.kind, f"read the planner's dispatch files in the run's evidence, {RELEASE}", cause=h.cause)
         s.m.update(feature=f, spec_pr=str(num))
         self.save(s)
         return "spec-review", "waiting: spec approval"
 
     def hold(self, h):
-        """specter:escalated on the picked issue and one comment (edited in place): the reason, the rung and the one next action."""
+        """specter:escalated on the picked issue and one comment (edited in place): the reason, the cause, the rung and the one next action."""
         reason = escalation.clean(h.reason, escalation.REASON_CAP)
-        self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung)  # in full: the journal stays local
+        self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung, cause=h.cause)  # in full: the journal stays local
         out = pr_text(reason)  # a reason can quote a path, git or gh output an agent steered: screened, then fenced, before anyone reads it
         none = "withheld: kit/scripts/scan_text.py did not load; the reason is in the organizer's journal"
         reason = tilde(out[0], os.environ.get("HOME", "")) if out else none  # posted text never names the operator's home
@@ -250,7 +251,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         self.plat.issue = h.n
         self.plat.add_label(h.n, ESCALATED)  # the label first: a story is held even if the comment fails
         rung = escalation.RUNG.format(h.rung, escalation.SEAT if h.rung == BOARD else "")
-        text = f"Story held:\n\n{escalation._fence(reason)}\n\n{rung}\n- next: {h.action}"
+        text = f"Story held:\n\n{escalation._fence(reason)}\n\n- cause: {h.cause}\n{rung}\n- next: {h.action}"
         key = f"key={h.n}"
         self.plat.post_comment(h.n, "organize", key, text, self.plat.find_comment(h.n, "organize", key))
 

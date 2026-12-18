@@ -59,7 +59,8 @@ setbody30 'Spec: gone'; org30
 # g: a Spec: line naming a missing feature, or a Proposed one, holds the story with the reason
 clean30; picked30 100 "$NIK" 'Spec: nope'; org30
 [ "$rc" = 1 ] && said30 'stage held' && body30 organize 100 | grep -q 'Spec: nope: .*not found' \
-  || fail "o30g: a missing feature wanted a hold with the reason (rc=$rc): $out"
+  && body30 organize 100 | grep -qx -- '- cause: spec' && body30 organize 100 | grep -q -- '^- rung: board' \
+  || fail "o30g: a missing feature wanted a hold at the board, cause spec, with the reason (rc=$rc): $out"
 clean30; picked30 100 "$NIK" 'Spec: f'; cfg30=$S/p.json; org30; cfg30=
 [ "$rc" = 1 ] && body30 organize 100 | grep -q 'Status: must be In progress' || fail "o30g: a Proposed feature wanted a hold with the reason (rc=$rc): $out"
 # h: a Spec: line in a non-maintainer's or the bot's issue is ignored (spec_line_ignored) and the stage is spec
@@ -263,7 +264,7 @@ class Plat:
     def post_comment(self, n, obj, key, text, found=None): print(text)
 class Journal:
     def write(self, *a, **k): pass
-organize.Organizer(Plat(), Journal(), False, {}).hold(organize.Held(100, "cannot read " + os.environ["HOME"] + "/x", "maintainer", "act"))
+organize.Organizer(Plat(), Journal(), False, {}).hold(organize.Held(100, "cannot read " + os.environ["HOME"] + "/x", "tripwire", "act"))
 PY
 )
 ! printf '%s\n' "$hj" | grep -qF "$HOME" && printf '%s\n' "$hj" | grep -qF 'cannot read ~/x' || fail "o31j: wanted the home path read as ~: $hj"

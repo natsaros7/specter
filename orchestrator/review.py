@@ -5,6 +5,7 @@ import json
 import re
 
 from dispatch import FAMILY_TIER, ROUNDS, TIER_RANK
+import escalation
 from halt import Halt
 from record import NOSCAN
 from core import _git
@@ -54,7 +55,7 @@ class Review:
         rng = f"{self.base}...{self.head}"
         j, t = (self.kit("tiers.py", "--specs", ".specs", "--range", rng, *a) for a in (("--json",), ()))
         if j is None:
-            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
+            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
         try:
             data = json.loads(j.stdout)
         except ValueError:
@@ -67,7 +68,8 @@ class Review:
         have = FAMILY_TIER.get(self.cfg["runners"]["inspector"]["model"].split("-")[1])
         # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
         if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):  # guard: ORCH_SELFTEST_ONLY=o5
-            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.inspector.model", kind="decision")
+            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.inspector.model",
+                       kind="decision", cause=escalation.ENVIRONMENT)
 
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
@@ -78,14 +80,14 @@ class Review:
         from scan import load
         scan, rel = load(), ".specs/steering/scan-allow.txt"
         if scan is None:
-            raise Halt(1, NOSCAN, kind="decision")
+            raise Halt(1, NOSCAN, kind="decision", cause=escalation.ENVIRONMENT)
         r = _git(self.sandbox, "show", f"{self.base}:{rel}", errors=None)  # strict: a non-UTF-8 file raises, an "internal error" halt, fails closed
         try:
             allowed = scan.parse_allow(r.stdout) if r.returncode == 0 else []
         except re.error as e:
-            raise Halt(1, f"{rel} at base has a bad re: line: {e}", kind="decision")
+            raise Halt(1, f"{rel} at base has a bad re: line: {e}", kind="decision", cause=escalation.SPEC)
         except ValueError as e:  # a literal under scan_text.ALLOW_MIN characters
-            raise Halt(1, f"{rel} at base: {e}", kind="decision")
+            raise Halt(1, f"{rel} at base: {e}", kind="decision", cause=escalation.SPEC)
         bad = {n for first, _, _, last in scan.scan(self.last_report, allowed) for n in range(first, last + 1)}
         # redact() keeps every "\n", and the text is NFKC as the phrase pass reads it; split on "\n" only: scan_text numbers lines
         # by "\n", splitlines() would also split on \r, \x85 and U+2028

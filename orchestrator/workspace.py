@@ -12,6 +12,7 @@ import stat
 import subprocess
 from pathlib import Path
 
+import escalation
 from halt import Halt
 from stream import _open_regular, read_result
 from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
@@ -203,7 +204,7 @@ class Workspace:
     def at_base(self, path):
         r = _git(self.sandbox, "show", f"{self.base}:{path}")
         if r.returncode:
-            raise Halt(1, f"{path} missing at base {self.base[:9]}", kind="decision")
+            raise Halt(1, f"{path} missing at base {self.base[:9]}", kind="decision", cause=escalation.ENVIRONMENT)
         return r.stdout
 
     def nested_repos(self):
@@ -236,7 +237,7 @@ class Workspace:
         """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard, via an isolated child; Halt when it cannot run."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
-            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision")
+            raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
@@ -274,13 +275,14 @@ class Workspace:
         for line in _git(self.sandbox, "config", "--get-regexp", r"^remote\..*\.(push)?url$").stdout.splitlines():  # a pushurl wins for pushes
             key, _, url = line.partition(" ")
             if (self.sandbox / url.removeprefix("file://")).resolve() == remote.resolve():
-                raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it", kind="decision")
+                raise Halt(1, f"{remote} is the sandbox's {key}: refusing to push into it", kind="decision", cause=escalation.ENVIRONMENT)
         rewrites = _git(self.sandbox, "config", "--get-regexp", r"^url\..*\.(push)?insteadof$").stdout.split()
         if rewrites:  # a rewrite can send the push to another repo; shortcut: any rewrite halts, upgrade to a prefix match if operators need them
-            raise Halt(1, f"sandbox config rewrites URLs ({rewrites[0]}): refusing to push, remove it or use another sandbox", kind="decision")
+            raise Halt(1, f"sandbox config rewrites URLs ({rewrites[0]}): refusing to push, remove it or use another sandbox",
+                       kind="decision", cause=escalation.ENVIRONMENT)
         desc = remote / "description"
         if remote.exists() and not (desc.is_file() and desc.read_text().strip() == REMOTE_MARK):
-            raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path", kind="decision")
+            raise Halt(1, f"{remote} exists and was not made by specter: move it or use another sandbox path", kind="decision", cause=escalation.ENVIRONMENT)
         return remote
 
     def gates_env(self):

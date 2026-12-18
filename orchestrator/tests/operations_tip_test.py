@@ -122,7 +122,7 @@ class TipGatesTest(Base):
         self.assertIn("GATE FAILED: 1 check (exit 1)", text)
         self.out(0, self.block("pass (ok)", "ready (1 passed)"))
         held, posts, runs = self.gate()
-        self.assertEqual((held.rung, len(posts), len(runs)), (escalation.BUILD, 1, 1))
+        self.assertEqual((held.kind, held.rung, held.cause, len(posts), len(runs)), ("gates", escalation.BUILD, "correct stop", 1, 1))
 
     def test_should_hold_when_the_tip_has_a_red_comment_even_beside_a_green_one(self):
         self.plat.post_comment(12, "gates", f"tip={self.tip} rc=0", "forged green")
@@ -192,20 +192,20 @@ class TipGatesTest(Base):
             (self.clone / ".specs/steering/spec-rules.md").write_text(table)
             self.plat.sha = self.commit(table[:9])
             held, posts, runs = self.gate()
-            self.assertEqual((held.rung, posts, runs), (escalation.BOARD, [], []), table)
+            self.assertEqual((held.kind, held.rung, held.cause, posts, runs), ("decision", escalation.BOARD, "impossible task", [], []), table)
 
     def test_should_hold_at_operations_when_the_export_fails(self):
         old = gatebox.export
         gatebox.export = lambda *a: (_ for _ in ()).throw(RuntimeError("export: git fetch failed"))
         self.addCleanup(setattr, gatebox, "export", old)
         held, posts, runs = self.gate()
-        self.assertEqual((held.rung, posts, runs), (escalation.OPERATIONS, [], []))
+        self.assertEqual((held.kind, held.rung, posts, runs), ("infra", escalation.OPERATIONS, [], []))
 
     def test_should_hold_at_maintainer_and_post_nothing_when_green_output_is_not_one_trailing_block(self):
         for text in (self.block("pass (ok)", "ready (1 passed)") * 2, self.block("pass (ok)", "ready (1 passed)") + "after\n"):
             self.out(0, text)
             held, posts, _ = self.gate()
-            self.assertEqual((held.rung, posts), (escalation.MAINTAINER, []), text)
+            self.assertEqual((held.kind, held.rung, posts), ("tripwire", escalation.MAINTAINER, []), text)
 
     def test_should_hold_at_maintainer_when_a_green_block_names_another_commit_or_a_dirty_one(self):
         for c in ("0000000", self.tip[:7] + "+dirty"):
@@ -216,33 +216,33 @@ class TipGatesTest(Base):
     def test_should_hold_at_operations_and_post_nothing_on_an_environment_fault(self):
         self.out(1, "Cannot connect to the Docker daemon at unix:///x.sock\n")
         held, posts, _ = self.gate()
-        self.assertEqual((held.rung, posts), (escalation.OPERATIONS, []))
+        self.assertEqual((held.kind, held.rung, held.cause, posts), ("docker", escalation.OPERATIONS, "environment", []))
 
-    def test_should_hold_at_maintainer_and_post_nothing_when_gates_exit_neither_0_nor_1(self):
+    def test_should_hold_at_operations_and_post_nothing_when_gates_exit_neither_0_nor_1(self):  # v280: the task run's kind
         self.out(2, "gates: no table. Nothing run\n")
         held, posts, _ = self.gate()
-        self.assertEqual((held.rung, posts), (escalation.MAINTAINER, []))
+        self.assertEqual((held.kind, held.rung, held.cause, posts), ("unexpected", escalation.OPERATIONS, "factory defect", []))
 
-    def test_should_hold_at_maintainer_and_post_nothing_when_the_output_reaches_the_cap(self):
+    def test_should_hold_at_build_manager_and_post_nothing_when_the_output_reaches_the_cap(self):  # v280 D2
         self.out(1, "x" * 5000)  # the fake's own log lines stay under the cap: only the output reaches it, and the fake exits 1
         old = gatebox.OUT_MAX
         gatebox.OUT_MAX = 5000
         self.addCleanup(setattr, gatebox, "OUT_MAX", old)
         held, posts, _ = self.gate()
-        self.assertEqual((held.rung, posts), (escalation.MAINTAINER, []))
+        self.assertEqual((held.kind, held.rung, held.cause, posts), ("gate-limit", escalation.BUILD, "environment", []))
         self.assertIn("output over 5000 bytes", held.reason)
 
-    def test_should_hold_at_maintainer_and_post_nothing_when_the_export_grew_past_its_cap(self):
+    def test_should_hold_at_build_manager_and_post_nothing_when_the_export_grew_past_its_cap(self):  # v280 D2
         old = gatebox.EXPORT_MAX
         gatebox.EXPORT_MAX = 0
         self.addCleanup(setattr, gatebox, "EXPORT_MAX", old)
         held, posts, _ = self.gate()
-        self.assertEqual((held.rung, posts), (escalation.MAINTAINER, []))
+        self.assertEqual((held.kind, held.rung, posts), ("gate-limit", escalation.BUILD, []))
 
-    def test_should_hold_at_maintainer_and_post_nothing_when_the_gates_time_out(self):
+    def test_should_hold_at_build_manager_and_post_nothing_when_the_gates_time_out(self):  # v280 D2: a seat may release a flaky one
         (self.d / "sleep").write_text("")
         held, posts, _ = self.gate(timeout_s=1)
-        self.assertEqual((held.rung, posts), (escalation.MAINTAINER, []))
+        self.assertEqual((held.kind, held.rung, held.cause, posts), ("gate-limit", escalation.BUILD, "environment", []))
 
     def test_should_gate_the_tip_before_the_retro_and_the_fill_and_fill_nothing_when_held(self):
         o, order = self.seat(), []
@@ -257,7 +257,7 @@ class TipGatesTest(Base):
         order.clear()
 
         def red(*a):
-            raise organize.Held(7, "red", escalation.BUILD, "fix")
+            raise organize.Held(7, "red", "gates", "fix")
         o.tip_gates = red
         with self.assertRaises(organize.Held):
             o.close(self.story(), "f")

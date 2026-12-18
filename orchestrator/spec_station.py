@@ -110,12 +110,12 @@ class SpecRun(Workspace, Dispatch):
             f = self.accept()
             r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), f)  # the base's linter on the draft
             if r is None:
-                raise Halt(1, ".specs/kit/scripts/spec_lint.py is missing at the default branch's tip", kind="decision")
+                raise Halt(1, ".specs/kit/scripts/spec_lint.py is missing at the default branch's tip", kind="decision", cause=escalation.ENVIRONMENT)
             if r.returncode == 0:
                 return f, escalation.section(report, "Final PR section 1")
             self.journal.write("spec_lint", dispatch=i, rc=r.returncode)
             if i == 2:  # guard: ORCH_SELFTEST_ONLY=o31
-                raise Halt(1, "spec_lint still FAILs after one fix dispatch (its output is in the run's evidence)", kind="decision")
+                raise Halt(1, "spec_lint still FAILs after one fix dispatch (its output is in the run's evidence)", kind="decision", cause=escalation.SPEC)
             (self.reports / "spec_lint.out").write_text(r.stdout + r.stderr)
             fields["fix"] = (f"{FIX_HEAD}\n\nYour draft is still in place. spec_lint printed the output below. Fix the spec in the same folder "
                              "(every rule above still holds), then write the report again in full.\n\n"

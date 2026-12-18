@@ -4,6 +4,7 @@ sys.dont_write_bytecode = True
 import re
 
 from dispatch import FAMILY_TIER, ROUNDS
+import escalation
 from halt import Halt
 from record import fill, pr_text
 from review import HEADER
@@ -148,16 +149,16 @@ class Assemble:
         (self.runs / "pr-title.txt").write_text(f"orch: {self.feature} task {self.n}" if hits else title)
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
         if rd is None:
-            raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision")
+            raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
         if rd.returncode or not behaviour:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts
             body, withheld = pr_text(text(False), marks=True)
         out, more = pr_text(body + "\n" + rd.stdout.strip() + "\n", marks=True)  # ready.py's block quotes file names too
         pr.write_text(out)
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
         if not behaviour:
-            self.stop = Halt(1, "the Builder's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision")
+            self.stop = Halt(1, "the Builder's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision", cause=escalation.FACTORY)
         elif rd.returncode:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)
-            self.stop = Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision")
+            self.stop = Halt(1, ("not ready: " if rd.returncode == 1 else f"ready.py exited {rd.returncode}: ") + (v.group(1) if v else rd.stdout.strip()[-200:] or rd.stderr.strip()[-200:]), kind="decision", cause=escalation.FACTORY)
         if self.stop and (not self.plat or rd.returncode > 1):  # platform mode posts a draft for not ready; anything else, and offline, stops before a push
             raise self.stop

@@ -5,12 +5,14 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import platform_gh  # noqa: E402
 import resume  # noqa: E402
+from halt import Halt  # noqa: E402
 
 BOT, HEAD, OLD = "specter-bot", "a" * 40, "b" * 40
 ESC = [{"name": resume.ESCALATED}]
@@ -230,6 +232,37 @@ class RowsTest(Case):
         self.journal(("task_start", {}), ("escalated", {"category": "gate"}))
         d = self.decide()
         self.assertEqual((d["row"], d["category"]), (13, "gate"))
+
+
+class CauseTest(Case):
+    """[REQ-V280-02] A held row carries its cause, and resume() raises with it: a rerun of a held task keeps its reason."""
+    def rerun(self, **kw):
+        run = SimpleNamespace(plat=FakePlat(self.root, **kw), feature="f", n=1, branch="orch/f/task-1", journal=SimpleNamespace(write=lambda *a, **k: None))
+        with self.assertRaises(Halt) as h:
+            resume.resume(run)
+        return h.exception
+
+    def test_should_halt_decision_with_cause_correct_stop_on_a_rerun_under_row_2_and_row_9(self):
+        for kw in ({"prs": [pr(labels=ESC)], "sha": HEAD}, {"prs": [pr(state="CLOSED")], "sha": HEAD}):
+            h = self.rerun(**kw)
+            self.assertEqual((h.kind, h.cause), ("decision", "correct stop"), kw)
+
+    def test_should_give_an_interrupted_run_environment_and_an_outsiders_clear_correct_stop(self):  # rows 12, 8a, 14a
+        self.journal(("task_start", {"pid": 4242, "lstart": "x"}))
+        with mock.patch.object(resume, "proc_start", return_value=""):
+            self.assertEqual(self.decide()["cause"], "environment")
+        self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events={7: [actor("mallory")]})["cause"], "correct stop")
+        self.journal(("escalated", {}))
+        d = self.decide(issues=[{"number": 9, "label": None}], events={9: [actor("mallory", event="unlabeled", label=resume.ESCALATED)]})
+        self.assertEqual((d["row"], d["cause"]), ("14a", "correct stop"))
+
+    def test_should_leave_other_unexpected_rows_to_the_kinds_factory_defect(self):  # row 10
+        h = self.rerun(sha=OLD)
+        self.assertEqual((h.kind, h.cause), ("unexpected", "factory defect"))
+
+    def test_should_carry_the_escalated_lines_cause_on_the_repost_row(self):  # row 13
+        self.journal(("task_start", {}), ("escalated", {"category": "gate", "cause": "factory defect"}))
+        self.assertEqual(self.decide()["cause"], "factory defect")
 
 
 class HumanTest(Case):
