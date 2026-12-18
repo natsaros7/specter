@@ -54,6 +54,12 @@ def problem(req, cap=600):
     return out.strip()
 
 
+def behaviour(report):
+    """The `- ` bullets of a writer report's ### Behaviour section, "" when there are none: no free prose reaches the PR text."""
+    m = re.search(r"^### Behaviour[ \t]*\n(.*?)(?=^### |\Z)", report, re.M | re.S)
+    return "\n".join(l for l in (m.group(1).splitlines() if m else []) if l.startswith("- "))
+
+
 def task_words(item, cap=72):
     """A task item as plain words: no checkbox or number, no trailing REQ citations, cut at a word under cap characters."""
     text = re.sub(r"^- \[[ xX]\]\s*\d+\s*", "", item)
@@ -115,8 +121,7 @@ class Assemble:
         """pr.md in the kit's block order, ready.py's verdict appended, screened whole by pr_text: the one text a later post step
         reads. Nothing is pushed unless ready.py says ready."""
         rng, pr = f"{self.base}...{self.head}", self.runs / "pr.md"
-        m = re.search(r"^### Behaviour[ \t]*\n(.*?)(?=^### |\Z)", self.last_report, re.M | re.S)
-        behaviour = "\n".join(l for l in (m.group(1).splitlines() if m else []) if l.startswith("- "))  # bullets only: no free prose in the PR text
+        bullets = behaviour(self.last_report)  # build() reformats a report without them once; this stays the backstop
         sd = self.kit("sort_diff.py", "--specs", ".specs", "--range", rng)
         if sd is not None and sd.returncode:
             raise Halt(1, f"sort_diff.py exited {sd.returncode}: {sd.stderr.strip()[-200:]}", kind="infra")
@@ -133,7 +138,7 @@ class Assemble:
             review.append(f"- complexity: {self.complexity}")
         review += [HEADER, "|---|---|---|---|---|---|", *self.rows]
         why = self.what_and_why()
-        head = [self.summary(), why, "### Behaviour\n" + (behaviour or "- Visible change: unknown"),
+        head = [self.summary(), why, "### Behaviour\n" + (bullets or "- Visible change: unknown"),
                 sd.stdout.strip() if sd is not None else "### Where to look\nsort_diff.py not at base", self.evidence(gate_block), self.tier_text]
 
         def text(clean):  # Gates and Review inside the fill markers: the bar reads one verdict there, Readiness's comes after
@@ -150,12 +155,12 @@ class Assemble:
         rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
-        if rd.returncode or not behaviour:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts
+        if rd.returncode or not bullets:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts
             body, withheld = pr_text(text(False), marks=True)
         out, more = pr_text(body + "\n" + rd.stdout.strip() + "\n", marks=True)  # ready.py's block quotes file names too
         pr.write_text(out)
         self.journal.write("pr", path=str(pr), ready_rc=rd.returncode, withheld=withheld + more)
-        if not behaviour:
+        if not bullets:
             self.stop = Halt(1, "the Builder's report has no ### Behaviour section (pr.md written" + ("" if self.plat else ", nothing pushed") + ")", kind="decision", cause=escalation.FACTORY)
         elif rd.returncode:
             v = re.search(r"^- verdict: (.*)$", rd.stdout, re.M)

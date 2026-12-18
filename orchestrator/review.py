@@ -14,6 +14,27 @@ MASK = "[withheld: scan_text flagged this line]"
 MASK_MAX = 5  # flagged lines in a report past which the reviewer gets none of it
 KNOWN = "[known library notice: jqwik]"  # what the reviewer reads in place of text the base allow-list clears
 HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
+SHAPE = (f"one verdict table with exactly this header line, then the separator `|---|---|---|---|---|---|`:\n{HEADER}\n"
+         "then one row per finding with 6 cells: Severity (`blocker` or `advisory`), Location, Evidence, Trigger, Consequence, Fix. "
+         "No verdict row outside the table; keep the `- complexity:` line.")
+LEAD = re.compile(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # list and quote markers, dropped as kit/scripts/ready.py#check_review does
+
+
+def cells(line):
+    """A table row's cells, split on unescaped `|` only, as gates.split_row does; `\\|` stays as written."""
+    return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
+
+
+def complete(c):
+    """A blocker the kit reads as one (kit/scripts/ready.py#check_review): Location, Evidence, Trigger and Consequence filled; Fix may be empty."""
+    return c[0] == "blocker" and all(c[1:5])
+
+
+def complete_blockers(text):
+    """The complete blocker rows anywhere in a report, inside or outside a table: a pipe line whose first cell, list and quote markers
+    dropped, names a blocker. A row that does not split into 6 cells counts as complete: what a reformat may not lose."""
+    rows = [cells(LEAD.sub("", line)) for line in text.splitlines() if "|" in line]
+    return sum(1 for c in rows if "blocker" in c[0].lower() and (len(c) != 6 or all(c[1:5])))  # `P1 blocker`, `**Blocker**` count
 
 
 def parse_review(text):
@@ -30,15 +51,15 @@ def parse_review(text):
     for line in lines[start + 1:]:
         if not line.strip().startswith("|"):
             break
-        cells = [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
-        if "-" in line and set("".join(cells)) <= set("-: "):
+        c = cells(line)
+        if "-" in line and set("".join(c)) <= set("-: "):
             continue  # the |---| separator
-        if len(cells) != 6:
-            raise Halt(1, f"the reviewer's verdict row has {len(cells)} cells, not 6: {line.strip()[:80]}", kind="review-shape")
-        cells[0] = cells[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
-        if cells[0] not in ("blocker", "advisory"):
-            raise Halt(1, f"the reviewer's verdict row has severity {cells[0]!r}, not blocker or advisory", kind="review-shape")
-        rows.append(("| " + " | ".join(cells) + " |", cells))  # rebuilt, so pr.md and the feedback carry the clean severity
+        if len(c) != 6:
+            raise Halt(1, f"the reviewer's verdict row has {len(c)} cells, not 6: {line.strip()[:80]}", kind="review-shape")
+        c[0] = c[0].strip("_*` ").lower()  # markdown emphasis on the severity does not change it
+        if c[0] not in ("blocker", "advisory"):
+            raise Halt(1, f"the reviewer's verdict row has severity {c[0]!r}, not blocker or advisory", kind="review-shape")
+        rows.append(("| " + " | ".join(c) + " |", c))  # rebuilt, so pr.md and the feedback carry the clean severity
     # any line with a pipe and a severity word anywhere (no \b: `_advisory_` has no word boundary); every table row is one,
     # the header is not. Prose with both halts: fail closed beats chasing row shapes
     every = [l for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I)]
@@ -124,12 +145,25 @@ class Review:
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code", kind="tripwire")
-        self.complexity, rows = parse_review(text)
+        return self.verdict(text)
+
+    def verdict(self, text):
+        """The review report's verdict, with one reformat dispatch (a retry, in its outbox) for a shape fault: feedback from the complete
+        blockers, the rest to advisories.md. True when no complete blocker is left."""
+        try:
+            self.complexity, rows = parse_review(text)
+        except Halt as h:  # parse_review raises review-shape only
+            had = complete_blockers(text)
+            text = self.dispatch("inspector", "reformat", f"review-{self.round}-reformat", None, True, fault=h.reason, old=text, shape=SHAPE)
+            self.complexity, rows = parse_review(text)  # a second fault halts review-shape
+            kept = sum(1 for _, c in rows if complete(c))
+            if kept < had:  # guard: ORCH_SELFTEST_ONLY=o5
+                raise Halt(1, f"the reformatted review holds {kept} complete blockers, the report held {had}", kind="review-shape")
         self.rows = [line for line, _ in rows]
-        for line, c in rows:  # fails closed, as ready.py does: a blocker with a cell missing is never an advisory
-            if c[0] == "blocker" and not all(c[1:]):
-                raise Halt(1, f"incomplete review: blocker row needs Location, Evidence, Trigger, Consequence and Fix: {line[:80]}", kind="review-shape")
-        complete = lambda c: c[0] == "blocker"
+        for _, c in rows:  # as kit/scripts/ready.py#check_review reads it: a blocker with a cell missing is an advisory
+            if c[0] == "blocker" and not complete(c):
+                self.journal.write("warning", message=f"review blocker at {c[1][:80] or '(no location)'} is an advisory: "
+                                                      "Location, Evidence, Trigger or Consequence is empty")
         blockers = [line for line, c in rows if complete(c)]
         advisories = [line for line, c in rows if not complete(c)]
         if advisories:

@@ -4,6 +4,7 @@ sys.dont_write_bytecode = True
 import os
 import subprocess
 import escalation
+from assemble import behaviour
 from dispatch import ROUNDS
 from halt import Halt
 import ratchet
@@ -14,6 +15,8 @@ from workspace import _git, tail_text
 
 # a fix prompt: the last gate output's tail (the GATE FAILED line and the ### Gates block are at its end), the planner's diff's head
 GATE_OUT_MAX, DIFF_MAX = 64_000, 200_000
+SHAPE = ("the report as it was, ending in a `### Behaviour` section of one-line `- ` bullets: `- Implements: <REQ ids>`, "
+         "`- Visible change: <what a user or an interfacing system notices, or \"nothing visible\">`, `- Proof: <tests by name>`.")
 
 
 def tick(text, n):
@@ -60,6 +63,11 @@ class Build:
         self.trust_check()
         if escalation.asks_decision(self.last_report):  # after the trust check: a planted path still trips first
             raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
+        if not behaviour(self.last_report):  # after the trust check (a planted path trips first) and before the gates: one reformat
+            self.last_report = self.dispatch(role, "reformat", f"{template}-{self.round}-reformat", None, True, shape=SHAPE,
+                                             fault="it has no `### Behaviour` section of `- ` bullets", old=self.last_report)
+            if not behaviour(self.last_report):  # guard: ORCH_SELFTEST_ONLY=o5
+                raise Halt(1, f"the {role}'s report has no ### Behaviour bullets after one reformat (no gate ran)", kind="unexpected")
 
     def trust_check(self):
         self.verify("before trust check")

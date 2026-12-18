@@ -11,4 +11,4 @@ X
 else
   echo "- x" >> .specs/steering/autonomy.md
 fi
-echo done > "$r"
+printf 'done\n\n### Behaviour\n- Visible change: nothing visible\n' > "$r"

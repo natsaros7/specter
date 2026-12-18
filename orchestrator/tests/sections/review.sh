@@ -76,6 +76,12 @@ $esc"
 }
 esc5 redit edit "reviewer edited code"
 esc5 notable notable "verdict table"
+[ -n "$(find "$W" -name review-0-reformat.prompt.md)" ] || fail "o5: notable wanted one reformat dispatch before the halt"
+# REQ-V280-06: a malformed review gets one reformat dispatch (a retry, in its outbox) and the run goes on with its table
+fx "$S/shape" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh shape"; task5 "$S/shape"
+[ "$rc" = 0 ] && [ "$(disp inspector)" = 3 ] && [ -n "$(find "$W" -name review-0-reformat.prompt.md)" ] \
+  && printf '%s\n' "$pr" | grep -q -- "- verdict: ready" || fail "o5: shape wanted one reformat and a ready PR (rc=$rc): $out
+$esc"
 esc5 noreport noreport "without a report"
 esc5 answerempty answerempty "without a report"
 # #458: a runner that answers in its final result but writes no file goes on, its answer taken as the report and journaled
@@ -86,8 +92,12 @@ $esc"
 esc5 badsev badsev "severity"
 esc5 always blocker "review blockers remain after 2 fix rounds"
 briefed "review blockers" "blocker rows"
-esc5 incomplete incomplete "incomplete review"
-esc5 incomplete2 incomplete2 "incomplete review"
+esc5 incomplete incomplete "review blockers remain after 2 fix rounds"  # an empty Fix keeps a blocker a blocker (REQ-V280-06)
+# a blocker with no Trigger or Consequence is an advisory, with a journal warning naming its location (REQ-V280-06, D8)
+fx "$S/incomplete2" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh incomplete2"; task5 "$S/incomplete2"
+[ "$rc" = 0 ] && printf '%s\n' "$jr" | grep '"event": "warning"' | grep -qF "a.py:1" && grep -qF "| blocker | a.py:1 |" "$W"/runs/*/advisories.md \
+  || fail "o5: incomplete2 wanted exit 0, a warning and the row in advisories.md (rc=$rc): $out
+$esc"
 esc5 quote quote "malformed review"
 esc5 empty empty "verdict table"
 esc5 twotables twotables "malformed review"
@@ -125,8 +135,9 @@ for t in builder planner-fix; do grep -q "### Behaviour" "$O/prompts/$t.md" && g
 for t in builder planner-fix; do grep -q "^If .*add a \`## Proposed fix\`" "$O/prompts/$t.md" || fail "o5: $t.md must ask for a ## Proposed fix section when the gates stay red"; done
 for t in builder planner-fix inspector; do grep -q "code-standards.md" "$O/prompts/$t.md" && grep -q "lessons.md" "$O/prompts/$t.md" || fail "o5: $t.md must point at the steering standards (#144)"; done
 grep -q "{basewt}/.specs/steering/code-standards.md" "$O/prompts/inspector.md" || fail "o5: the reviewer reads the standards from the trusted base worktree (#144)"
-esc5 nobeh clean "behaviour" edit.sh
-[ -s "$W"/runs/*/pr.md ] && grep -qF -- "- Visible change: unknown" "$W"/runs/*/pr.md || fail "o5: nobeh must write pr.md with an unknown Visible change"
+esc5 nobeh clean "behaviour" "/bin/sh $F/edit.sh nobeh"
+[ -n "$(find "$W" -name builder-0-reformat.prompt.md)" ] && [ -z "$(find "$W" -name 'gate-*.out')" ] && [ -z "$(ls "$W"/runs/*/pr.md 2>/dev/null)" ] \
+  && printf '%s\n' "$esc" | grep -qx -- "- category: unexpected state" || fail "o5: nobeh wanted one reformat, then unexpected before any gate run: $esc"
 # only bullets of the builder's Behaviour section reach the PR text
 fx "$S/inj" 'test -f edited.txt'; cfg5 genx.sh "/bin/sh $F/rv.sh clean"; task5 "$S/inj"
 [ "$rc" = 0 ] && ! printf '%s\n' "$pr" | grep -q INJECTED && printf '%s\n' "$pr" | grep -qF -- "- Visible change: nothing visible" || fail "o5: inj wanted exit 0 and no prose line in Behaviour (rc=$rc): $pr"

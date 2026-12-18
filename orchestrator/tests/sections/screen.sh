@@ -188,7 +188,7 @@ $esc"
 briefed "unexpected state" "passlist"
 # a FAIL the build may still cure (here a file it creates) is left to the gates: no second dispatch, the list reaches the builder
 fx "$S/pcn" 'true'; cfg4 edit.sh edit.sh "$PC newfile"; task4 "$S/pcn"
-[ "$(disp builder)" = 1 ] && [ "$(disp inspector)" = 2 ] && [ -z "$(find "$W" -name 'passlist-cites*')" ] \
+[ "$(disp builder)" = 1 ] && [ "$(disp inspector)" = 3 ] && [ -z "$(find "$W" -name 'passlist-cites*')" ] \
   && cat $(find "$W" -name builder-0.prompt.md) /dev/null | grep -qF 'docs/new.md:3' \
   || fail "o11: a pass list citing a file the build creates must cost one dispatch and reach the builder (rc=$rc): $out
 $jr"

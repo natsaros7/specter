@@ -24,7 +24,10 @@ worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review b
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
 `scan_text.py` flags reads `(agent-directed text withheld)`, and so does every line of the whole text that it flags,
 with no allow-list, or that holds a token; the journal's `pr` event counts them as `withheld`). Gate failures and review blockers spend the same
-fix-round counter (builder, builder, planner); gates run again before every re-review. A fix prompt carries the
+fix-round counter (builder, builder, planner); gates run again before every re-review. A report in the wrong shape (a review's verdict
+table; a writer's `### Behaviour` bullets, checked after the trust check, before the gates) gets one `reformat` dispatch, a retry, in its
+outbox; a second slip halts `review-shape` or `unexpected`, and so does a reformatted table with fewer complete blockers than the report
+held. A blocker row with an empty Location, Evidence, Trigger or Consequence is an advisory, with a journal warning. A fix prompt carries the
 last gate output's last 64 000 bytes, and the planner's also the diff from the base, cut at 200 000 bytes. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
 else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work

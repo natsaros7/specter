@@ -6,6 +6,7 @@
 #  masked (clean only when its flagged line is masked, the allowed jqwik paraphrase is the placeholder and the rest is intact) | empty | clean
 #  blocker1 (blocker on the first review, then clean) | blocker2 (blockers on the first two reviews, then clean) | blocker | edit | notable | noreport
 #  badsev | advflag (an advisory with an injection phrase and a token shape) | advbig (an advisory of 70,000 characters)
+#  shape (no verdict table on the review, a clean table on the reformat prompt: REQ-V280-06)
 #  mode (clean only when the patch holds `new mode 100644` and the prompt the mode rule)
 #  answer (no report file, a stream-json result line carrying a clean review: #458) | answerempty (no file, an empty result: still no report)
 p=$(cat); r=$(printf '%s\n' "$p" | sed -n 's/^REPORT: //p' | tail -n 1)
@@ -35,6 +36,7 @@ case $1 in
   blocker) printf '%s\n%s\n' "$H" "$B" > "$r";;
   edit) echo rogue > rogue.txt; printf '%s\n%s\n' "$H" "$A" > "$r";;
   notable) echo "looks fine to me" > "$r";;
+  shape) case $p in *"BEGIN OLD REPORT"*) printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" > "$r";; *) echo "looks fine to me" > "$r";; esac;;
   noreport) ;;
   answer) printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" \
     | python3 -c 'import json, sys; print(json.dumps({"type": "result", "subtype": "success", "result": sys.stdin.read()}))';;
