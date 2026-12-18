@@ -221,7 +221,8 @@ class Operations:
         hold = lambda why, rung: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", rung, f"read the output named, {RELEASE}")
         try:
             gatebox.export(self.plat.owned(), tip, dest)
-            cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["box_cpus"], base, dest, c["timeout_s"])
+            cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
+                               m2=gatebox.runs_maven(base))  # v263: the gate box's CPUs, the Maven cache only for Maven rows
             rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"})
             used = gatebox.disk_use(dest)
         except (OSError, RuntimeError) as e:

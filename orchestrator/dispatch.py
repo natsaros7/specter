@@ -24,6 +24,17 @@ TIER_RANK = {"light": 0, "standard": 1, "deep": 2}
 NET_ERROR = re.compile(r"EAI_AGAIN|ECONNRESET|ETIMEDOUT|ENOTFOUND|getaddrinfo|Temporary failure in name resolution|Could not resolve host"
                        r"|Can't reach the API server|API Error: (?:5\d\d|429)\b|\b(?:HTTP|status)[ :]+(?:5\d\d|429)\b|overloaded_error")
 RETRY_WAIT_S = 20  # backoff before the retry; SPECTER_RETRY_WAIT_S overrides it (the selftest sets 0)
+
+
+def retry_wait():
+    """SPECTER_RETRY_WAIT_S when it is a number of seconds from 0 to 300, else RETRY_WAIT_S: a typo must not escalate a run."""
+    try:
+        w = float(os.environ.get("SPECTER_RETRY_WAIT_S", RETRY_WAIT_S))
+    except ValueError:
+        return RETRY_WAIT_S
+    return w if 0 <= w <= 300 else RETRY_WAIT_S
+
+
 SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you "
               "their output next round. Always write the report, also when blocked, saying what blocked you.")
 SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own offline Maven cache. Run the tests and checks your task "
@@ -48,10 +59,11 @@ class Dispatch:
         try:
             return self.dispatch_once(role, template, name, cwd, **fields)
         except Halt as h:
-            if not getattr(h, "network", False):
+            capped = role not in SEATS.values() and self.dispatches >= self.cfg["max_dispatches"]
+            if not getattr(h, "network", False) or capped:  # at the cap the fault stays infra, not "max_dispatches reached"
                 raise
         self.journal.write("dispatch_retry", role=role, dispatch=name, reason="network error")
-        time.sleep(float(os.environ.get("SPECTER_RETRY_WAIT_S", RETRY_WAIT_S)))
+        time.sleep(retry_wait())
         return self.dispatch_once(role, template, f"{name}-retry", cwd, **fields)
 
     def dispatch_once(self, role, template, name, cwd, **fields):

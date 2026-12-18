@@ -17,6 +17,7 @@ import resource
 import shlex
 import signal
 import subprocess
+from pathlib import Path
 
 from core import _box_kill, _git, _killpg
 from kitload import kit
@@ -44,6 +45,16 @@ def rows(text):
     """The commands of the first Gate/Command table: the kit's reading (gates.gate_rows, the one the gate container runs).
     ValueError on a row that reading refuses; [] when there is no table."""
     return [cmd for _, cmd in kit("gates").gate_rows(text) or []]
+
+
+
+def runs_maven(base):
+    """True when a Gates row of the base's spec-rules.md names mvn or mvnw, or when that can't be read (it fails safe: the cache
+    is mounted, as before v263)."""
+    try:
+        return any(re.search(r"\bmvnw?\b", c) for c in rows((Path(base) / ".specs/steering/spec-rules.md").read_text()))
+    except (OSError, ValueError):
+        return True
 
 
 def gates(text, container, guarded):
@@ -140,14 +151,14 @@ def disk_use(root):
     return total
 
 
-def argv(name, image, memory, cpus, base, export_dir, timeout_s):
+def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True):
     """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
     container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
-    and `timeout` inside so it ends even without the orchestrator."""
+    and `timeout` inside so it ends even without the orchestrator. m2: mount the gates' Maven cache (PREP copies it in only when mounted)."""
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", "none",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
-            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", "-v", f"{GATE_M2}:/m2ro:ro", "-w", str(export_dir),
+            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{GATE_M2}:/m2ro:ro") if m2 else ()), "-w", str(export_dir),
             image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", PREP, "sh",
             "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
             "--file", f"{base}/.specs/steering/spec-rules.md"]

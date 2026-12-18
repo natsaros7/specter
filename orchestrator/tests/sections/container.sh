@@ -21,6 +21,7 @@ mv "$C.good" "$C"
 ! grep -q bypassPermissions "$O/config.container.example.json" || fail "o6: the container example must not ask for bypassPermissions"
 # a green run through the fake docker: every dispatch gets exactly this prefix, split mounts included
 fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
+python3 -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["gate_cpus"]=3; json.dump(c,open(p,"w"))' "$C.4"  # the boxes keep 2
 task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"
@@ -62,7 +63,7 @@ for a in runs:
                 "--network", f"specter-{rid}-net", "--sysctl", "net.ipv6.conf.all.disable_ipv6=1", "--sysctl", "net.ipv6.conf.default.disable_ipv6=1",
                 "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "CLAUDE_CODE_OAUTH_TOKEN",
                 "-e", "PYTHONDONTWRITEBYTECODE=1", "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}",
-                "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"]
+                "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "-e", "CLAUDE_CODE_PROMPT_CACHE_TTL=5m"]
     for mnt in want_mounts: expected += ["-v", mnt]
     expected += ["-w", cwd, "-v", "specter-box-m2:/home/agent/.m2", "specter-box:0.2", "timeout", "-k", "10", "2730", *cmd]
     assert a == expected, f"prefix differs for {leaf}:\n got {a}\nwant {expected}"
@@ -96,9 +97,10 @@ prep = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ 
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 # v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it
-expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "2", "--pids-limit", "1024",
+# v263 (#664): gate_cpus (3 here, the boxes keep 2), and no Maven cache mount: the fixture's only Gates row runs no Maven
+expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "3", "--pids-limit", "1024",
             "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
-            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-v", "specter-acme-m2:/m2ro:ro", "-w", exp, "specter-box:0.2",
+            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",
             "--specs", ".specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
 assert g == expected, f"gate container argv differs:\n got {g}\nwant {expected}"

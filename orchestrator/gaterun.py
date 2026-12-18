@@ -65,7 +65,8 @@ class Gates:
         try:
             gatebox.export(self.sandbox, self.head, dest, base=self.base)  # origin/main = the task base (#657)
             name = f"specter-{self.journal.path.stem}-gates-{n}"
-            cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["box_cpus"], self.base_wt, dest, c["timeout_s"])
+            cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
+                                 m2=gatebox.runs_maven(self.base_wt))
             rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
             if used > gatebox.EXPORT_MAX:  # after the run: the export is read-only since v262, so only the fetch can make it this big

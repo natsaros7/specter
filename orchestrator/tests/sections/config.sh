@@ -1,4 +1,7 @@
 if sect o1 "config, journal, stop file"; then
+ut=$(python3 -B "$O/tests/config_test.py" 2>&1) || fail "o1: config_test.py failed: $ut"
+rc=0; out=$(ORCH_SELFTEST_ONLY="o2 o99" sh "$O/selftest.sh" 2>&1) || rc=$?  # not o1: a broken check would recurse into this line
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "unknown ORCH_SELFTEST_ONLY section: o99" || fail "o1: an unknown id must fail (rc=$rc): $out"
 mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
 # bad <key> <python edit>: the edited good config must exit 2 naming <key>
 bad() {
@@ -176,6 +179,7 @@ rc=0; out=$(cd "$R/ok" && run --config "$C" plan ../x 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "feature" || fail "o2: bad feature name (rc=$rc): $out"
 fi
 if sect o3 "runners: env, timeout, process groups"; then
+ut=$(python3 -B "$O/tests/dispatch_test.py" 2>&1) || fail "o3: dispatch_test.py failed: $ut"
 F="$O/fakes"; D="$TMP/o3"; mkdir -p "$D/cwd"; echo "REPORT: $D/report.md" > "$D/prompt"
 # drive <fake> <timeout_s> [env_pass]: runs run_role, prints the result dict as JSON
 drive() {

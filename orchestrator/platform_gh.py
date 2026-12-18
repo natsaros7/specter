@@ -116,6 +116,8 @@ class Platform:
             r = subprocess.run(argv, cwd=cwd, env=env, capture_output=True, text=True, timeout=600, **kw)
             rc = r.returncode
             return r
+        except (OSError, subprocess.TimeoutExpired) as e:  # run_task escalates a PlatformError as infra, not as unexpected
+            raise PlatformError(f"{label}: {type(e).__name__}") from None
         finally:
             if write:
                 self.journal.write("platform", phase="after", call=label, repo=self.repo, rc=rc)

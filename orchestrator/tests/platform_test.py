@@ -83,5 +83,29 @@ class FindTest(unittest.TestCase):
         self.assertIsNone(self.plat._find([it], "escalation", "task=f/1"))
 
 
+class FaultTest(unittest.TestCase):
+    """A platform call that cannot run or times out is a PlatformError, and run_task escalates it as infra (v263)."""
+    def test_should_raise_platform_error_when_the_call_times_out_or_cannot_run(self):
+        plat = made(["tok"])[0]
+        for exc in (subprocess.TimeoutExpired(["gh"], 600), OSError(2, "No such file")):
+            with self.subTest(type(exc).__name__), mock.patch.object(platform_gh.subprocess, "run", side_effect=exc):
+                with self.assertRaises(platform_gh.PlatformError):
+                    plat._go(False, "x", ["gh"], "/", {})
+
+    def test_should_escalate_a_platform_error_as_infra(self):
+        import task
+        h = task.halt_of(platform_gh.PlatformError("gh timed out"))
+        self.assertEqual((h.code, h.kind), (1, "infra"))
+        self.assertIn("gh timed out", h.reason)
+
+    def test_should_keep_stop_halt_and_other_errors_as_before(self):
+        import task
+        from halt import Halt
+        self.assertEqual(task.halt_of(platform_gh.Stop("STOP")).code, 3)
+        given = Halt(1, "x", kind="review")
+        self.assertIs(task.halt_of(given), given)
+        self.assertEqual(task.halt_of(KeyError("k")).kind, "unexpected")
+
+
 if __name__ == "__main__":
     unittest.main()

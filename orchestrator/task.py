@@ -27,7 +27,7 @@ from escalate import Escalate, escalate
 from gaterun import Gates
 from halt import Halt
 from passlist import PassList
-from platform_gh import Stop
+from platform_gh import PlatformError, Stop
 from prepare import Prepare, integration, precheck
 from publish import Publish
 from record import Record, _keep, _stopped
@@ -99,6 +99,17 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
             self.round += 1  # the shared counter: gate failures and review blockers both spend a fix round
 
 
+def halt_of(e):
+    """The Halt for what ended a task: a Halt as is, a Stop as code 3, a platform fault as infra, anything else as unexpected."""
+    if isinstance(e, Halt):
+        return e
+    if isinstance(e, Stop):
+        return Halt(3, str(e))
+    if isinstance(e, PlatformError):
+        return Halt(1, f"platform: {e}", kind="infra")
+    return Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
+
+
 def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
     """Run one task through gates, review and PR text to a pushed branch (exit 0), or stop (3) or escalate (1). repo is the
     invocation's cwd, unused. Exits 2 on bad input before anything is created."""
@@ -130,8 +141,8 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
             raise run.stop
         if plat:
             run.finish()
-    except Exception as e:  # noqa: BLE001 - Halt and Stop are mapped by type below; anything else escalates with evidence
-        h = e if isinstance(e, Halt) else Halt(3, str(e)) if isinstance(e, Stop) else Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
+    except Exception as e:  # noqa: BLE001 - halt_of maps it by type; anything unknown escalates with evidence
+        h = halt_of(e)
         if h.code == 3:
             return _stopped(run, journal, sandbox, h.reason)
         return escalate(run, h, journal, sandbox, feature, n, plat)
