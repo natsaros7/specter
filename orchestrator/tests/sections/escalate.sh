@@ -121,6 +121,8 @@ for k in ("gates", "gate-limit", "review", "review-shape", "infra", "docker", "p
     assert tr.routable(H(k)), k
 for k in ("decision", "tripwire", "guarded-task"):
     assert not tr.routable(H(k)), k
+for k in ("budget-build", "budget-review"):  # v280: a spent budget goes to its step's manager seat
+    assert tr.routable(H(k)), k
 def off(attr, value):
     old = getattr(tr, attr); setattr(tr, attr, value)
     try:
