@@ -270,7 +270,7 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
   under the same `gatebox.takes_scope` probe as the rounds, which needs both the base's `gates.py --scope` and `ready.py --scoped`.
   Widened again 2026-12-18 (same delegation): `orchestrator/tests/sections/line.sh`, o4's fixture. It logged env whenever the
   base's `tiers.py` was imported, so `gates.py --scope` importing it inside the gates child (DOCKER_* on purpose) read as a
-  leak; it now logs only when `tiers.py` or `ready.py` is the child's own script.
+  leak; it now logs only when `tiers.py` or `ready.py` is the child's own script, or the child is `python3 -c` (the trust check).
   And `orchestrator/tests/sections/container.sh`: o6 pins the gate container's exact argv, which now ends `--scope <run base>`.
 
 ### Task 5

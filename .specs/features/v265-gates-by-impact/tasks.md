@@ -82,7 +82,7 @@ change, no config key.
   Touches: `orchestrator/gatebox.py` (`export`, `argv`, `takes_scope`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
   `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/assemble.py` (`pr`: `ready.py --scoped`),
   `orchestrator/tests/gates_test.py`, `orchestrator/tests/operations_tip_test.py` (the tip's argv holds no `--scope`),
-  `orchestrator/tests/sections/line.sh` (o4's env log: only the tier and ready children's own scripts log),
+  `orchestrator/tests/sections/line.sh` (o4's env log: only the tier and ready children's own scripts and `-c` children log),
   `orchestrator/tests/sections/container.sh` (o6's gate argv ends `--scope <run base>`),
   `orchestrator/README.md` (one paragraph: scoped rounds; a base table that changes before the merge can need a skipped
   row, so the bar refuses and the task is gated again).
