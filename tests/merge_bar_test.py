@@ -1501,8 +1501,10 @@ S_RAN = G_ROWS % ("- G2 Docs: pass (b)\n- G3 Code: skipped (out of scope)\n- sco
 S_SKIPPED_G2 = G_ROWS % ("- G2 Docs: skipped (out of scope)\n- G3 Code: pass (c)", "ready (2 passed, 1 out of scope)")
 
 
-def prov(gates_block, head, base_oid, scoped=True):
-    """(rc, output) of provenance.py on PR 7 in the story repo, the fake gh answering its view with the body bound to head."""
+def prov(gates_block, head, base_oid, scoped=True, repo=None, specs=".specs"):
+    """(rc, output) of provenance.py on PR 7 in the story repo (or repo, its profile at specs), the fake gh answering its
+    view with the body bound to head."""
+    repo = repo or SREPO
     d = Path(tempfile.mkdtemp(dir=TMP.name))
     (d / "gh").write_text(FAKE_BAR_GH % sys.executable)
     (d / "gh").chmod(0o755)
@@ -1510,8 +1512,8 @@ def prov(gates_block, head, base_oid, scoped=True):
     (d / "spec.json").write_text(json.dumps({"view": [[0, view_, ""]]}))
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PATH="%s:%s" % (d, os.environ["PATH"]), GH_LOG=str(d / "gh.log"),
                GH_SPEC=str(d / "spec.json"), **GENV)
-    cmd = [sys.executable, "-I", str(ROOT / "kit/scripts/provenance.py"), "7", "--repo", "o/r", "--specs", str(SREPO / ".specs")]
-    r = subprocess.run(cmd + (["--scoped"] if scoped else []), cwd=SREPO, capture_output=True, text=True, env=env, timeout=120)
+    cmd = [sys.executable, "-I", str(ROOT / "kit/scripts/provenance.py"), "7", "--repo", "o/r", "--specs", str(repo / specs)]
+    r = subprocess.run(cmd + (["--scoped"] if scoped else []), cwd=repo, capture_output=True, text=True, env=env, timeout=120)
     return r.returncode, r.stdout + r.stderr
 
 
@@ -1527,7 +1529,7 @@ prov_case("--scoped passes a scoped block that ran the base table's scope of mer
           ["PASS", "scoped: 2 of 3 rows"])
 prov_case("--scoped fails a block that skipped a row the base's globs need", S_SKIPPED_G2, lambda: SH, lambda: SB1, 1,
           ["FAIL", "lane 'G2 Docs' is skipped"])
-prov_case("--scoped fails it also when the head's own table narrowed that row's globs", S_SKIPPED_G2, lambda: SN, lambda: SB1, 1,
+prov_case("--scoped fails it also when the head's own table narrowed that row's globs (a rules change: every row)", S_SKIPPED_G2, lambda: SN, lambda: SB1, 1,
           ["FAIL", "lane 'G2 Docs' is skipped"])
 prov_case("--scoped reads baseRefOid's table: a row the base widened onto the diff is needed", S_RAN, lambda: SH, lambda: SB2, 1,
           ["FAIL", "lane 'G3 Code' is skipped"])
@@ -1535,6 +1537,33 @@ prov_case("--scoped passes a full block", S_FULL, lambda: SH, lambda: SB1, 0, ["
 prov_case("without --scoped fails a scoped block whose needed rows all passed (REQ-V265-04)", S_RAN, lambda: SH, lambda: SB1, 1,
           ["FAIL", "lane 'G3 Code' is skipped"], scoped=False)
 prov_case("--scoped on a head with no merge base with baseRefOid exits 2", S_RAN, lambda: SO, lambda: SB1, 2, ["merge-base"])
+
+
+def subfolder_rules():
+    """A profile under app/: a head that edits its Gates table is a rules change (the path from the repo top), so every
+    row is needed and a block that skipped G2 and G3 is refused."""
+    t = Path(tempfile.mkdtemp(dir=TMP.name)) / "sub"
+    git_(TMP.name, "init", "-q", "-b", "integ", str(t))
+    rules = t / "app/.specs/steering/spec-rules.md"
+    rules.parent.mkdir(parents=True)
+    table = ("| # | Gate | Command | Runs on |\n|---|---|---|---|\n| G1 | Lint | `true` | |\n| G2 | Docs | `true` | `app/docs/**` |\n"
+             "| G3 | Code | `true` | `app/src/**` |\n| G4 | Specs | `true` | `app/.specs/**` |\n")
+    rules.write_text(table)
+    git_(t, "add", "-A")
+    git_(t, "commit", "-q", "-m", "base")
+    base = git_(t, "rev-parse", "HEAD")
+    git_(t, "checkout", "-q", "-b", "task")
+    rules.write_text(table.replace("| G3 | Code | `true` |", "| G3 | Code | `echo x` |"))
+    git_(t, "commit", "-qam", "G3 command")
+    head = git_(t, "rev-parse", "HEAD")
+    block = G_ROWS % ("- G2 Docs: skipped (out of scope)\n- G3 Code: skipped (out of scope)\n- G4 Specs: pass (d)",
+                      "ready (2 passed, 2 out of scope)")
+    rc, out = prov(block, head, base, repo=t, specs="app/.specs")
+    if rc != 1 or "lane 'G2 Docs' is skipped" not in out or "lane 'G3 Code' is skipped" not in out:
+        return "want rc 1 and G2, G3 skipped refused, got rc %s: %s" % (rc, out.strip()[-400:])
+
+
+case("provenance: --scoped with the profile in a subfolder (app/.specs) sees a Gates table edit as a rules change", subfolder_rules)
 
 
 def runs_on_edit():

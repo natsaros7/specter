@@ -91,7 +91,8 @@ def check(pr, repo, specs, scoped=False):
         paths = tiers.gitz(".", "diff", "--no-renames", "--no-relative", "--ignore-submodules=none", "--name-only", "-z", mb, head)
         if paths is None:
             raise Fail("git diff %s %s failed" % (s(mb), s(head)))
-        need = gates.scope(rows, paths, rel)[0]
+        top_rel = git("-C", str(specs.parent), "rev-parse", "--show-prefix")[1] + rel  # scope() and the paths: from the top
+        need = gates.scope(rows, paths, top_rel)[0]
     g = ready.check_gates(text, [r[0] for r in rows], head, True, need=need)
     if not g["ok"]:
         return False, "the ### Gates block does not hold at the head %s: %s" % (s(head), "; ".join(g["problems"]))
