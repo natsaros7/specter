@@ -16,7 +16,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   block fails every check that does not opt in.
 - `spec_lint` no longer reads link syntax in inline code as a broken link (#681).
 - Live proof (`docs/evals/2026-12-18-v265-gates-by-impact.md`): a docs-only task on the dogfood mirror gated its round in 5 s on
-  2 of 5 rows, against 13.5 min per round before; the story tip still ran every row, green.
+  2 of 5 rows, against 104 to 126 s for the same 5 rows unscoped; the story tip still ran every row, green.
 
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 

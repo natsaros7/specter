@@ -1,20 +1,23 @@
 # Eval 2026-12-18: v265 live proof, a docs-only task gated by what it changed (#669)
 
 REQ-V265-08 asks for a factory run of a docs-only task on the dogfood mirror that gates each round with the scoped set, the
-rounds' rows and times against run 9's 13.5 min, the scope line of every task PR of this story, the first scoped merge's
+rounds' rows and times against an unscoped round, the scope line of every task PR of this story, the first scoped merge's
 transcript, and the story tip's full block.
 
-**Verdict: met.** The mirror's card (dogfood#52, feature `v266-docs-relative-links`, 2 docs tasks) ran 2 task rounds of 5 s each,
-on 2 of 5 rows, 0 fix rounds, against run 9's 62 min and three 13.5 min rounds. Both task PRs merged at the bar with provenance
-`scoped: 2 of 5 rows`. The story tip gated every row, unscoped, green: `- verdict: ready (5 passed)`, no `- scope:` line.
-The live run found two faults, both fixed in this story before the proof closed: #681 (inline code read as a link, #683) and
-the own-table sweep failing on an installed copy's `.claude/` files (#685).
+**Verdict: met for the task line; the specter story tip's `gates.py --head` block comes with the story PR.** The mirror's card
+(dogfood#52, feature `v266-docs-relative-links`, 2 docs tasks) ran 2 task rounds of 5 s each, on 2 of 5 rows, 0 fix rounds. The
+same-era comparison is an unscoped round of the same 5 rows: 104 to 126 s by hand on the specter tree (G3 104 to 123 s and G6
+110 to 126 s side by side, in the task 5, 6 and 7 gate outputs; v262 measured 85 s). Scope is credited with that gap, about 100
+to 120 s a round. Run 9's three 13.5 min rounds are not the baseline: they ran at `box_cpus: 2`, before v262 and v263. Both
+task PRs merged at the bar with provenance `scoped: 2 of 5 rows`. The mirror's story tip gated every row, unscoped, green:
+`- verdict: ready (5 passed)`, no `- scope:` line. The live run found three faults: #681 (inline code read as a link, fixed in
+#683), the own-table sweep failing on an installed copy's `.claude/` files (fixed in #685), and #673 (filed, not fixed).
 
 ## Setup
 
 | Item | Value |
 |---|---|
-| Orchestrator under test | `story/gates-by-impact/integration`: `f875f64` for runs 1 to 3 (tasks 1 to 4, 6, v263), `12c9d77` (with task 7, #685) for run 4 |
+| Orchestrator under test | `story/gates-by-impact/integration`: `eee8d44` for runs 1 and 2 (tasks 1 to 4, v263; no task 6, which is why line-2 met #681), `f875f64` for run 3 (with task 6), `12c9d77` (with task 7, #685) for run 4 |
 | Mirror `main` | `bd59866` (runs 1, 2), `404f436` (run 3, rebuilt from `f875f64`), `530e5e6` (run 4, rebuilt from `12c9d77`); each pushed with a `-s ours` merge over the last main |
 | Mirror story branch | `orch/v266-docs-relative-links/integration`: main merged in before run 3 (`f21d601`) and run 4 (`8678f90`) so the base holds the fixed kit |
 | Card | dogfood#52: broken relative links in `docs/retro/...` and `docs/design/factory-v2/...`; story PR dogfood#54, spec PR dogfood#53 |
@@ -37,7 +40,8 @@ the own-table sweep failing on an installed copy's `.claude/` files (#685).
 |---|---|---|---|---|---|---|---|
 | mirror task 1 (PR dogfood#56) | line-3 | 0 | 5 s | `3 changed paths since f21d601; 2 of 5 rows` | ready (2 passed, 3 out of scope) | 2 min 14 s | 0.29 USD |
 | mirror task 2 (PR dogfood#57) | line-3 | 0 | 5 s | `3 changed paths since 7116a33; 2 of 5 rows` | ready (2 passed, 3 out of scope) | 2 min 12 s | 0.31 USD |
-| run 9, v260 dogfood#42 task 2 (docs-only, the baseline, #653) | | 2 and a Planner | 3 rounds of 13.5 min | none | escalated | 62 min | 0.86 USD |
+| run 9, v260 dogfood#42 task 2 (docs-only, `box_cpus: 2`, before v262 and v263; context, not the baseline) | | 2 and a Planner | 3 rounds of 13.5 min | none | escalated | 62 min | 0.86 USD |
+| same 5 rows, unscoped, by hand on the specter tree (task 5, 6, 7 heads) | | | 104 to 126 s | none | ready (5 passed) | | |
 
 G1 and G4 ran in the container (1 s and 0 s of the 5 s); G2, G3 and G6 were skipped. The first gate round of line-2 was also 5 s,
 on the same 2 rows (G4 red for #681). Total spend of the story's runs: 1.13 USD (the local journals since `START`).
@@ -48,12 +52,20 @@ on the same 2 rows (G4 red for #681). Total spend of the story's runs: 1.13 USD 
 |---|---|---|---|
 | #671 (1) | no `--scope` (the bar could not read one yet) | none | PASS |
 | #674 (2) | no `--scope` | none | PASS |
-| #675 (3, the column in the rules) | `--scope` the story tip | `every row (rules change .specs/steering/spec-rules.md)` | `scoped: 5 of 5 rows` |
-| #676 (4) | `--scope` the story tip | `12 changed paths since e21107d; 4 of 5 rows` (G2 skipped) | `scoped: 4 of 5 rows` |
-| #683 (6, #681) | `--scope` the story tip | `every row (rules change kit/scripts/spec_lint.py)` | PASS |
-| #685 (7, #669) | `--scope` the story tip | `3 changed paths since f875f64; 4 of 5 rows` (G2 skipped) | PASS |
+| #675 (3, the column in the rules) | `--scope` the story tip | `every row (rules change .specs/steering/spec-rules.md)` | `scoped: 5 of 5 rows` (the first merge through the scoped path) |
+| #676 (4) | `--scope` the story tip | `12 changed paths since e21107d; 4 of 5 rows` (G2 skipped) | `scoped: 4 of 5 rows` (the first that skipped a row) |
+| #683 (6, #681) | `--scope` the story tip | `every row (rules change kit/scripts/spec_lint.py)` | `scoped: 5 of 5 rows` |
+| #685 (7, #669) | `--scope` the story tip | `3 changed paths since f875f64; 4 of 5 rows` (G2 skipped) | `scoped: 4 of 5 rows` |
 
-The first scoped merge, #676, at the bar:
+The first scoped merge, #675 (task 3: `every row`, so nothing skipped), at the bar:
+
+```text
+provenance: PASS #675: reviewed and gated at the head 84ce94b8c35ce416442c1774d428e8a20d99f5a6; scoped: 5 of 5 rows; merge it with: gh pr merge 675 --match-head-commit 84ce94b8c35ce416442c1774d428e8a20d99f5a6
+merge_bar: merged #675 at 84ce94b8c35ce416442c1774d428e8a20d99f5a6 into story/gates-by-impact/integration
+merge_bar: deleted the remote branch story/gates-by-impact/task-3
+```
+
+The first that skipped a row, #676, at the bar:
 
 ```text
 provenance: PASS #676: reviewed and gated at the head 40c1736216fb25b51dd6a82741d91c816415ada9; scoped: 4 of 5 rows; merge it with: gh pr merge 676 --match-head-commit 40c1736216fb25b51dd6a82741d91c816415ada9
@@ -82,24 +94,24 @@ The factory's tip gate, in the gate container, on a fresh export of the tip:
 - verdict: ready (5 passed)
 ```
 
-The tip gate ran every row on purpose: scoping stops at the task PR. The specter story tip's own full block is on the story PR.
+The tip gate ran every row on purpose: scoping stops at the task PR. The specter story tip's own full `gates.py --head` block, and `sh tests/gates.sh --docker` at that tip, are not in this eval yet: they come with the story PR.
 
 ## Step-ins
 
 | What | Why | By whom |
 |---|---|---|
 | picked #52 and merged spec PR dogfood#53 | the maintainer's seats | session, on the maintainer's login (#76) |
-| #681 fixed (#683); mirror rebuilt, main merged into the story branch, hold dogfood#55 cleared | line-2 held on a spec_lint false positive | session at the board rung |
-| #685 merged; mirror rebuilt, main merged into the story branch (`8678f90`), `specter:escalated` removed from dogfood#52 with a why-comment | line-3's tip gate was red on the own-table sweep | session at the board rung |
+| #681 fixed (#683); mirror rebuilt, main merged into the story branch, hold dogfood#55 cleared | line-2 held on a spec_lint false positive | session (fix, rebuild); session at the board rung (hold #55) |
+| #685 merged; mirror rebuilt, main merged into the story branch (`8678f90`), `specter:escalated` removed from dogfood#52 with a why-comment | line-3's tip gate was red on the own-table sweep | session at the build manager's rung |
 
 The story's own fixes are findings the live run paid for; no orchestrator code was changed during a run.
 
 ## Findings
 
-1. **The scope pays off where the round was the cost.** A docs-only task's gate round is 5 s on 2 rows, against 13.5 min on 5. The
+1. **The scope pays off where the round was the cost.** A docs-only task's gate round is 5 s on 2 rows, against 104 to 126 s for the same 5 rows unscoped (specter tree, by hand; the mirror's tree was not timed unscoped). Run 9's 13.5 min is not comparable: `box_cpus: 2`, before v262 and v263. The
    task run is 2 min 13 s end to end.
 2. **The story tip is now the slow step.** G6 took 628 s and 700 s in the factory's tip-gate container; the same rows by hand
-   through `gates.py --head` took about 107 to 160 s (v265 notes). Not caused by this story; a lead for #656.
+   through `gates.py --head` took about 104 to 126 s (task 5, 6, 7 gate outputs, specter tree). Not caused by this story; a lead for #656.
 3. **An inline code span quoting a link read as a link** (#681, fixed in #683): the Inspector quoted `[R1 run 1](...)` in inline
    code. `spec_lint.broken_links` now strips inline code as it strips fenced blocks.
 4. **The own-table sweep assumed specter's tree** (#685): an installed copy tracks the installer's `.claude/` files, which no
