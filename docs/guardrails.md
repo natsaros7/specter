@@ -36,6 +36,18 @@ never approves or merges. A task PR reaches its story's integration branch only 
 (`tests/live/dogfood/line.py`) or the session running the story calls it. Only the Maintainer merges the final story PR
 into `main` (#343, #368).
 
+**Host runtime.** Containment on the host detects a buggy or over-eager agent; it is no guarantee against a deliberate
+adversary running as the same user. After every dispatch and gate run, and before every commit and trust check, `task`
+compares the shared repository's config, hooks and `info/`, every ref, the sandbox tree, a sha256 manifest of the trusted
+base worktree, both worktrees' HEAD and the task worktree's `.git` file with what it recorded at setup; any difference
+escalates (`orchestrator/workspace.py#verify`). Its own git calls ignore hooks, fsmonitor, global and system git config,
+start no background maintenance and use an explicit git dir per worktree. Host Gates rows are limited (layer 1) and an edit
+to `.specs/spec-kit.json` passes only as a ratchet (layer 3). Knowingly left to the container runtime: a descendant that
+calls `setsid`, network access and `git push` with keychain credentials, writes anywhere outside the sandbox and the run
+dir, tampering with the journal and reports, object-store tampering, and interference with other same-user processes. The
+gate run has a timeout (`timeout_s`), but the gates child honours the user's global and system git config, so a gate is
+worker-influenced code that `verify` only checks afterwards.
+
 ## 1. Agent box and gate container
 
 | Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
@@ -227,7 +239,7 @@ These are open on purpose. Each has a `shortcut:` comment or an issue; most name
 | `ready.py`: equal Gates commands do not mean equal scripts, `req_id_pattern` comes from the working tree, an under-tier reviewer is only a warning, rounds are declared | `kit/scripts/ready.py#main`, `kit/scripts/ready.py#check_review` | as each comment says |
 | `gates.py` has no timeout and does not compare untracked file content | `kit/scripts/gates.py#execute`, `kit/scripts/gates.py#tree` | when a gate can hang or edits untracked files |
 | Host-mode containment is detection only: a same-uid adversary, `setsid`, build tools behind a guarded script | `orchestrator/workspace.py#verify`, `orchestrator/core.py#run_role`, `orchestrator/gatebox.py#refusal` | the container runtime, which platform mode already requires |
-| Headless agents in host mode load the operator's user-scope agent instructions and settings | `orchestrator/README.md` (headless CLI notes) | the container runtime's clean `HOME` removes it |
+| Headless agents in host mode load the operator's user-scope agent instructions and settings | `orchestrator/README.md` (Run it, runner notes) | the container runtime's clean `HOME` removes it |
 | The gate container's disk use is checked after the run | `orchestrator/gatebox.py#EXPORT_MAX` | none named |
 | The `--docker` gate image is not pinned by digest | `tests/gates.sh` | when CI uses it |
 | Specter's own `main` has no branch protection and no CI; the pre-push hook is local and skippable | `.specs/steering/autonomy.md` Guardrails | a maintainer decision; the Guardrails row stays undeclared until then |
