@@ -1,13 +1,21 @@
-"""route.parse_call: the strict parse of a manager seat's answer (o22). Pure: no seat is dispatched. Run: python3 route_test.py"""
+"""route.parse_call: the strict parse of a manager seat's answer (o22), and the map's causes (v280). Pure: no seat is dispatched.
+Run: python3 route_test.py"""
+import ast
+import contextlib
+import io
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import escalate  # noqa: E402
 import escalation  # noqa: E402
 import review  # noqa: E402
 import route  # noqa: E402
+from halt import Halt  # noqa: E402
 
 RECORD = ["Decision: retry the gate", "Question: is it flaky", "Options weighed: retry or stop", "The call: retry", "Why: one red run", "Door: two-way"]
 UP = ["Reason: goal change", "Context: the spec moved", "What was considered: two paths", "Recommendation: pick one", "1. keep going", "2. stop"]
@@ -75,6 +83,154 @@ class ParseCallTest(unittest.TestCase):
         for text in ("", "fine", None):
             with self.subTest(text):
                 self.assertIsNone(route.parse_call(text))
+
+
+def cause_of(node):
+    """A cause= value the walk can read: a string, an escalation constant, else None (h.cause, d.get("cause"): passed through)."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Attribute) and getattr(node.value, "id", "") == "escalation":
+        return getattr(escalation, node.attr, f"escalation.{node.attr}")
+    return None
+
+
+class CauseTest(unittest.TestCase):
+    """[REQ-V280-02] The map's causes, the decision rule, and the brief's cause line."""
+    def test_should_give_every_kind_a_cause_from_causes_and_decision_none(self):
+        for kind, row in escalation.KINDS.items():
+            with self.subTest(kind):
+                self.assertEqual(len(row), 5)
+                self.assertIn(row[4], (None,) if kind == "decision" else escalation.CAUSES)
+
+    def test_should_name_a_cause_on_every_decision_halt_held_and_resume_row(self):
+        bad, seen = [], 0
+        for p in sorted(Path(route.__file__).parent.glob("*.py")):
+            for c in ast.walk(ast.parse(p.read_text())):
+                if not isinstance(c, ast.Call):
+                    continue
+                name = getattr(c.func, "id", None) or getattr(c.func, "attr", None)
+                kw = {k.arg: k.value for k in c.keywords}
+                at = {"Halt": (2, 3), "Held": (2, 4), "unexpected": (None, 2)}.get(name, (None, None))  # positional kind, cause
+                kind, cause = (c.args[i] if i is not None and len(c.args) > i else kw.get(k) for i, k in zip(at, ("kind", "cause")))
+                if cause_of(cause) is not None and cause_of(cause) not in escalation.CAUSES:
+                    bad.append(f"{p.name}:{c.lineno}: cause {cause_of(cause)!r}")
+                if name in ("Halt", "Held", "row") and isinstance(kind, ast.Constant) and kind.value == "decision":
+                    seen += 1
+                    if cause is None:
+                        bad.append(f"{p.name}:{c.lineno}: {name}(..., decision) names no cause")
+        self.assertEqual(bad, [])
+        self.assertGreater(seen, 25)
+
+    def test_should_raise_value_error_for_a_decision_halt_without_a_cause(self):
+        with self.assertRaises(ValueError):
+            Halt(1, "x", kind="decision")
+        self.assertEqual(Halt(1, "x", kind="decision", cause=escalation.SPEC).cause, "spec")
+        self.assertEqual((Halt(1, "x", kind="infra").cause, Halt(1, "x", kind="unexpected").cause), ("environment", "factory defect"))
+
+    def test_should_read_a_red_spec_gate_as_a_spec_cause(self):
+        out = "FAIL x: no citation\nGATE FAILED: 2 citations (exit 1)\n"
+        self.assertEqual((escalation.cause("gates", None, out), escalation.cause("gates", None, "boom\nGATE FAILED: 1 tests (exit 1)\n")),
+                         ("spec", "correct stop"))
+
+    def test_should_print_the_cause_under_the_category_in_the_brief(self):
+        text = escalation.brief("f", 1, "x", "infra", 0, 1, "unknown", "/sb", None, [])
+        self.assertIn("- category: infra fault\n- cause: environment\n- rung:", text)
+        text = escalation.safe_brief("f", 1, "x", "decision", 0, 1, "unknown", "/sb", None, [], cause="spec")
+        self.assertIn("- cause: spec\n", text)
+
+    def test_should_carry_the_halts_cause_to_the_escalated_line_the_brief_and_the_post(self):  # REQ-V280-08: every escalate site
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        t, lines, h = Path(tmp.name), [], Halt(1, "x", kind="decision", cause=escalation.SPEC)  # decision: no default cause to fall back on
+        run = SimpleNamespace(work=t / "work", outputs=[], reports=t, round=0, task_wt=t, base_wt=t, runs=t, cost=0, reported=0, dispatches=1,
+                              last_report="", routable=lambda h: False, claimed=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            escalate.escalate(run, h, SimpleNamespace(write=lambda ev, **kw: lines.append((ev, kw)), path=t / "r1.jsonl"), "/sb", "f", 2, None)
+        self.assertEqual([kw.get("cause") for ev, kw in lines if ev == "escalated"], ["spec"])
+        self.assertIn("- cause: spec\n", (t / "work/escalation.md").read_text())
+        e = escalate.Escalate()
+        e.feature, e.n, e.round, e.dispatches, e.sandbox, e.outputs, e.last_report = "f", 2, 0, 1, "/sb", [], ""
+        e.plat, e.body = SimpleNamespace(issue=None), str
+        self.assertIn("- cause: spec\n", e.post_body(h, "unknown", None))
+
+
+class Plat:
+    """The platform calls Escalate.publish makes, recorded; find_issue matches the label (None: any), obj and key."""
+    def __init__(self):
+        self.calls, self.issues = [], []
+
+    def add_label(self, n, label):
+        self.calls.append(("label", n, label))
+
+    def find_comment(self, n, obj, key):
+        return next((c for c in self.calls if c[:4] == ("comment", n, obj, key)), None)
+
+    def post_comment(self, n, obj, key, body):
+        self.calls.append(("comment", n, obj, key))
+
+    def find_issue(self, label, obj, key):
+        return next((i for i in self.issues if label in (None, i[2]) and i[3:] == (obj, key)), None)
+
+    def create_issue(self, title, body, label, obj, key):
+        self.issues.append((title, body, label, obj, key))
+
+
+class FactoryDefectTest(unittest.TestCase):
+    """[REQ-V280-04] A factory defect reaches no seat and is filed as an issue that never holds the task."""
+    def route(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        j = Path(tmp.name) / "j.jsonl"
+        j.write_text("")
+        r = route.Route()
+        r.plat, r.cfg, r.claimed, r.inv, r.journal = object(), {"runtime": "container"}, True, {"work": []}, SimpleNamespace(path=j)
+        return r
+
+    def test_should_route_an_infra_halt_and_never_a_factory_defect(self):
+        r = self.route()
+        self.assertTrue(r.routable(Halt(1, "x", kind="infra")))
+        self.assertFalse(r.routable(Halt(1, "x", kind="unexpected")))
+        self.assertFalse(r.routable(Halt(1, "x", kind="infra", cause=escalation.FACTORY)))
+
+    def esc(self, pr):
+        e = escalate.Escalate()
+        e.feature, e.n, e.pr_number, e.plat, e.rows = "f", 2, pr, Plat(), []
+        e.plan_row = e.rows.append
+        return e
+
+    def test_should_label_the_pr_and_file_one_defect_issue_when_a_factory_defect_has_a_pr(self):
+        e = self.esc(9)
+        for _ in range(2):  # a rerun of the post files no second issue
+            e.publish("r1", "body", "unexpected state", escalation.FACTORY)
+        self.assertEqual(e.plat.calls[:2], [("label", 9, "specter:escalated"), ("comment", 9, "escalation", "task=f/2 run=r1")])
+        self.assertEqual([i[0] + " " + i[2] + " " + i[3] for i in e.plat.issues], ["factory defect: f task 2 specter:follow-up defect"])
+
+    def test_should_title_the_held_issue_as_a_defect_when_there_is_no_pr(self):
+        e = self.esc(None)
+        e.publish("r1", "body", "unexpected state", escalation.FACTORY)
+        self.assertEqual([i[0] + " " + i[2] + " " + i[3] for i in e.plat.issues], ["factory defect: f task 2 specter:escalated escalation"])
+
+    def test_should_file_no_defect_issue_for_another_cause(self):
+        e = self.esc(9)
+        e.publish("r1", "body", "infra fault", escalation.ENVIRONMENT)
+        self.assertEqual(e.plat.issues, [])
+        e = self.esc(None)
+        e.publish("r1", "body", "infra fault", escalation.ENVIRONMENT)
+        self.assertEqual(e.plat.issues[0][0], "escalated: f task 2")
+
+    def test_should_file_a_reposted_factory_defect_as_one(self):  # resume row 13 carries the escalated line's cause
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / "work/r1").mkdir(parents=True)
+        (Path(tmp.name) / "work/r1/escalation.md").write_text("# Escalation\n\n## Paths\n\n- run: r1\n")
+        e, old = self.esc(None), escalate.STATE
+        e.body = lambda text: text
+        escalate.STATE = Path(tmp.name)
+        try:
+            e.repost({"run": "r1", "pr": 9, "msg": "m", "category": "unexpected state", "cause": escalation.FACTORY})
+        finally:
+            escalate.STATE = old
+        self.assertEqual([i[0] for i in e.plat.issues], ["factory defect: f task 2"])
 
 
 if __name__ == "__main__":

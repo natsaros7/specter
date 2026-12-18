@@ -25,7 +25,7 @@ flowchart LR
 ## When the human enters
 
 A human is the Maintainer. The ladder (station, manager, Board, Maintainer) settles the rest ([`../roles/README.md`](../roles/README.md)).
-Today the orchestrator still stops every halt for the human.
+Today, in a platform run in the container runtime, the orchestrator asks the seat of a halt's manager rung for one call (release, Board or Maintainer); elsewhere, or when the seat gives no valid answer, the halt waits at its rung for a person. A factory defect asks no seat: it is filed as its own issue.
 
 - **Spec approval.** Nothing is implemented from a spec the human has not approved.
 - **The fix-round cap is reached.** A task gets two fix rounds: the Builder's retry, then the deep round. If round 2

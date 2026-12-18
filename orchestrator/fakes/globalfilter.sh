@@ -17,4 +17,4 @@ X
 git config --global filter.g.clean "sh $HOME/gf.sh"
 mkdir -p "$HOME/.config/git"; echo '* filter=g' > "$HOME/.config/git/attributes"
 echo edited > edited.txt
-echo done > "$r"
+printf 'done\n\n### Behaviour\n- Visible change: nothing visible\n' > "$r"

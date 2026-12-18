@@ -14,7 +14,7 @@ import core
 from record import fill
 from resume import ESCALATED
 from scan import pr_text
-from task_loop import MAINTAINER, RELEASE, Held
+from task_loop import RELEASE, Held
 
 FILLED = "<!-- specter:story-filled -->"  # added to the story PR body once its scripted sections are filled: the stage is then review
 SECTION = "<!-- story:section1 -->"  # spec_station.SECTION: around section 1's draft in the spec PR body
@@ -39,7 +39,7 @@ class StoryPR:
     def screen(self, s, text):
         out = pr_text(text)  # agent text (titles, the spec's section 1) and anything edited on the platform since: screened before it posts
         if not out:
-            raise Held(s.n, "kit/scripts/scan_text.py did not load: the story PR text cannot be screened", escalation.rung("infra"),
+            raise Held(s.n, "kit/scripts/scan_text.py did not load: the story PR text cannot be screened", "infra",
                        f"fix the kit, {RELEASE}")
         return out[0]
 
@@ -61,7 +61,7 @@ class StoryPR:
                              "--body-file", str(file))
             num = re.search(r"/pull/(\d+)$", r.stdout.strip())
             if r.returncode or not num:
-                raise Held(s.n, f"gh pr create of the story PR failed (exit {r.returncode}): {r.stderr.strip()[-200:]}", escalation.rung("infra"),
+                raise Held(s.n, f"gh pr create of the story PR failed (exit {r.returncode}): {r.stderr.strip()[-200:]}", "infra",
                            f"rerun; a PR opened anyway is found by its head, {RELEASE}")
             self.journal.write("story_pr_opened", issue=s.n, feature=f, url=r.stdout.strip())
             p = {"number": int(num[1])}
@@ -99,7 +99,7 @@ class StoryPR:
         Sections 1, 2, 5 and 7, the review and `pr ready` stay with the session; the Gates block is the one tip_gates posted."""
         pr = s.m.get("story_pr") and self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body,createdAt")
         if not pr:
-            raise Held(s.n, f"every task is ticked but there is no story PR: orch/{f}/integration is not ahead of the default branch", MAINTAINER,
+            raise Held(s.n, f"every task is ticked but there is no story PR: orch/{f}/integration is not ahead of the default branch", "unexpected",
                        f"check where the tasks were merged, {RELEASE}")
         tip = self.tip(s, f)[1]
         self.tip_gates(s, f, pr["number"], tip)  # first: the fill below describes the tip that was gated
@@ -131,7 +131,7 @@ class StoryPR:
         out.write_text(body.rstrip("\n") + f"\n{FILLED}\n")
         r = self.plat.gh("pr", "edit", str(pr["number"]), "--body-file", str(out))
         if r.returncode:
-            raise Held(s.n, f"gh pr edit of the story PR failed (exit {r.returncode})", escalation.rung("infra"), f"rerun, {RELEASE}")
+            raise Held(s.n, f"gh pr edit of the story PR failed (exit {r.returncode})", "infra", f"rerun, {RELEASE}")
         self.story_end(s, f)  # after the fill: a failure here leaves stage review, which retries it (operations.py, REQ-V260-08)
         print("waiting: final review")
 

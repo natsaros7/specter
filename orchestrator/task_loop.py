@@ -16,14 +16,19 @@ from platform_gh import Stop
 from resume import ESCALATED
 from workspace import lock, repo_key
 
-MAINTAINER, BOARD = escalation.MAINTAINER, escalation.BOARD
+BOARD = escalation.BOARD
 RELEASE = "then remove specter:escalated from this issue (a maintainer's removal releases the story)"
 
 
 class Held(Exception):
-    def __init__(self, n, reason, rung, action):
+    """A story hold: kind is a key of escalation.KINDS (v280: one map for task halts and story holds), so its rung and cause are the map's.
+    seat False: no seat can change it (a cached tip result), so organize.hold asks none."""
+    def __init__(self, n, reason, kind, action, cause=None, seat=True):
+        if kind == "decision" and not cause:
+            raise ValueError("a decision hold names its cause (escalation.CAUSES)")
         super().__init__(reason)
-        self.n, self.reason, self.rung, self.action = n, reason, rung, action
+        self.n, self.reason, self.kind, self.action, self.seat = n, reason, kind, action, seat
+        self.rung, self.cause = escalation.rung(kind), escalation.cause(kind, cause)
 
 
 def names(item):
@@ -82,13 +87,14 @@ class TaskLoop:
             if rc == 0:
                 p = self.waiting(f)
                 if not p:
-                    raise Held(s.n, f"task {n} exited 0 but no open task PR waits for the bar", MAINTAINER, f"ask for a diagnosis, {RELEASE}")
+                    raise Held(s.n, f"task {n} exited 0 but no open task PR waits for the bar", "unexpected", f"ask for a diagnosis, {RELEASE}")
                 print(f"bar-merge: #{p['number']} feature={f}")
                 return 4
             if rc == 3:
                 raise Stop(f"task {n} stopped")
             if rc != 1:
-                raise Held(s.n, f"task {n} exited {rc}: {err}", BOARD, f"read the run's journal and fix the input, {RELEASE}")
+                raise Held(s.n, f"task {n} exited {rc}: {err}", "decision", f"read the run's journal and fix the input, {RELEASE}",
+                           cause=escalation.SPEC)
             if n not in again and run and '"event": "released"' in run.read_text(errors="replace"):  # guard: ORCH_SELFTEST_ONLY=o32
                 again.add(n)
                 continue
@@ -99,12 +105,12 @@ class TaskLoop:
         sandbox lock, released before the child takes it: a live run there holds the story instead of having its HEAD moved."""
         fd, why = lock(f"sandbox-{repo_key(self.sandbox)}", f"the sandbox {self.sandbox}")
         if why:
-            raise Held(s.n, why, escalation.OPERATIONS, f"let that run end (or stop it), {RELEASE}")
+            raise Held(s.n, why, "infra", f"let that run end (or stop it), {RELEASE}")
         try:
             for args in (("fetch", "-q", "--no-tags", str(self.plat.owned()), f"refs/specter/{ref}"), ("checkout", "-q", "--detach", sha)):
                 r = core._git(self.sandbox, *args)
                 if r.returncode:
-                    raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", escalation.rung("infra"), f"clean the sandbox, {RELEASE}")
+                    raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
         finally:
             os.close(fd)
 
@@ -163,7 +169,8 @@ class TaskLoop:
         shortcut: the story budget reads local journals only, read the plan comment's cost lines when runs span machines"""
         spent, cap = sum(map(self.cost, self.journals(s, f))), self.cfg.get("story_usd", 15)
         if spent >= cap:  # guard: ORCH_SELFTEST_ONLY=o32
-            raise Held(s.n, f"over budget: {spent:.2f} of {cap} USD", BOARD, f"raise organize.story_usd in the run config or close the story, {RELEASE}")
+            raise Held(s.n, f"over budget: {spent:.2f} of {cap} USD", "decision", f"raise organize.story_usd in the run config or close the story, {RELEASE}",
+                       cause=escalation.CORRECT)
 
     def hold_line(self, f, n, pr):
         """One line of the holds comment: the task, its escalated item (a comment on its PR, else an issue) and that item's rung."""

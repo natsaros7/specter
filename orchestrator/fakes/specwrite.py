@@ -28,7 +28,8 @@ folder = Path(".specs/features") / name
 folder.mkdir(parents=True, exist_ok=True)
 req = "None yet." if mode == "lint" else "- [REQ-NT-01] it works"
 (folder / "requirements.md").write_text(f"# NT-1 New thing — Requirements\n\nStatus: In progress\n\n## Requirements\n\n{req}\n")
-(folder / "design.md").write_text("# NT-1 New thing — Design\n\n## Approach ([REQ-NT-01])\n\nOne step.\n")
+(folder / "design.md").write_text("# NT-1 New thing — Design\n\n## Approach ([REQ-NT-01])\n\nOne step.\n\n### Task 1\n\n"
+                                  "- **Touches:** `docs/new-thing.md`\n")  # [REQ-V280-07] the station refuses a task with no design Touches
 (folder / "tasks.md").write_text("# NT-1 New thing — Tasks\n\n- [ ] 1 do it — [REQ-NT-01]\n- [ ] 2 open the story PR · after: 1 — [REQ-NT-01]\n")
 if mode in ("guarded", "half"):  # v260 o31k: two buildable tasks with a design Touches each, for the spec guard
     y = "orchestrator/y.py" if mode == "guarded" else "docs/y.md"

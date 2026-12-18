@@ -44,13 +44,14 @@ git -C "$S/other" reset -q --hard HEAD~1; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh 
 fx "$S/behind" 'test -f edited.txt'; mkremote "$S/behind"; git -C "$S/behind" -c user.name=t -c user.email=t@t commit -q --allow-empty -m ahead; git -C "$S/behind" push -q "$RMT" HEAD:refs/heads/main
 git -C "$S/behind" reset -q --hard HEAD~1; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/behind"
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "fetch the sandbox" && nodisp14 || fail "o14: base behind wanted exit 2 'fetch the sandbox' (rc=$rc): $out"
-# not ready, and a report with no Behaviour section: pushed, a draft naming the reason, exit 1
+# not ready: pushed, a draft naming the reason, exit 1; a report with no Behaviour section after one reformat: nothing pushed
 fx "$S/draft" 'test -f edited.txt'; printf 'import sys\nprint("### Readiness")\nprint("- verdict: not ready (1 failed)")\nsys.exit(1)\n' > "$S/draft/.specs/kit/scripts/ready.py"
 git -C "$S/draft" -c user.name=t -c user.email=t@t commit -qam rd; mkremote "$S/draft"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/draft"
 [ "$rc" = 1 ] && [ "$(prs14)" = 1 ] && [ "$(pushed14)" = "refs/heads/orch/f/task-1" ] && python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert p["isDraft"] and "not ready" in p["body"].lower(), p' \
   && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF "not ready" || fail "o14: not ready wanted a pushed draft naming the reason and exit 1 (rc=$rc): $out"
-fx "$S/nobeh" 'test -f edited.txt'; mkremote "$S/nobeh"; cfg6 edit.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/nobeh"
-[ "$rc" = 1 ] && [ "$(prs14)" = 1 ] && python3 -c 'import json,os; p=json.load(open(os.environ["HOME"]+"/gh.prs"))[0]; assert p["isDraft"] and "Behaviour" in p["body"], p' || fail "o14: no Behaviour section wanted a draft (rc=$rc): $out"
+fx "$S/nobeh" 'test -f edited.txt'; mkremote "$S/nobeh"; cfg6 "/bin/sh $F/edit.sh nobeh" edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/nobeh"
+[ "$rc" = 1 ] && [ "$(prs14)" = 0 ] && [ -z "$(pushed14)" ] && printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF unexpected \
+  || fail "o14: no Behaviour after one reformat wanted exit 1, unexpected, no push and no PR (rc=$rc): $out"
 # the diff scan: either token, a key line, the home path, also under `* -diff`: exit 1, nothing pushed, no write, the value not echoed
 for leak in box plat key home hide; do
   fx "$S/leak-$leak" 'test -f edited.txt'; mkremote "$S/leak-$leak"; cfg6 "/bin/sh $F/leak.sh $leak" edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/leak-$leak"

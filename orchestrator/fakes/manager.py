@@ -16,7 +16,7 @@ mode = sys.argv[1]
 report = Path([l[len("REPORT: "):] for l in sys.stdin.read().splitlines() if l.startswith("REPORT: ")][-1])
 work = report.parents[2]  # <work>/outbox/<dispatch>/report.md
 if not report.parent.name.endswith("-manager"):
-    report.write_text("done\n")
+    report.write_text("done\n\n### Behaviour\n- Visible change: nothing visible\n")  # build() halts a writer report without one
     sys.exit(0)
 print('{"type":"result","total_cost_usd":0.5,"usage":{"input_tokens":10,"output_tokens":20}}')
 if mode == "none" or not (work / "escalation.md").is_file():
