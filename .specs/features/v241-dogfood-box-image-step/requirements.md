@@ -11,7 +11,7 @@ Verified on `main` 2026-12-11 (the checkout handed to the spec station; it has n
 - `tests/live/dogfood/README.md:7` ("## 1. Build the mirror") and its steps 1 to 8 (`tests/live/dogfood/README.md:9-21`) set up the
   specter checkout, the sandbox `<src>`, the mirror and the push. No step names the box image: `rg -n "specter-box|docker build|image"
   tests/live/dogfood/README.md` finds nothing.
-- `orchestrator/README.md:190` says "Build the image (once, and after a version bump): `docker build -t specter-box:0.2
+- `orchestrator/README.md` (line 190 at `efe72d6`) says "Build the image (once, and after a version bump): `docker build -t specter-box:0.2
   orchestrator/container`". "Once" holds per Docker image store: each Docker profile (a Colima profile, a `DOCKER_CONTEXT`, a
   `DOCKER_HOST`) has its own, so a run on a profile that never built the image finds none.
 - `orchestrator/core.py:103` reads `box_image` from the config with the default `specter-box:0.2`, and
@@ -22,7 +22,7 @@ Verified on `main` 2026-12-11 (the checkout handed to the spec station; it has n
   `Unable to find image 'specter-box:0.2' locally`, and the organizer held the picked card (`specter:escalated`). A setup gap became
   a hold only the maintainer may clear (`tests/live/dogfood/README.md:47-58`).
 - Step numbers of section 1 are not cited elsewhere: `rg -n "dogfood/README" .specs orchestrator docs kit tests CHANGELOG.md` finds
-  `orchestrator/README.md:337` (no step number), v200's requirements ("section 1", no step) and v170's design ("step 3", which is
+  `orchestrator/README.md` (line 337 at `efe72d6`) (no step number), v200's requirements ("section 1", no step) and v170's design ("step 3", which is
   section 5's port step). No test reads the recipe: `rg -ln "Build the mirror" tests orchestrator/tests kit/scripts` finds only the recipe.
 
 ## User story
@@ -43,7 +43,7 @@ box image on the Docker profile the run will use, so that the first dispatch doe
 ## Out of scope
 
 - Code changes: a pre-run image check in `tests/live/dogfood/line.py` or `orchestrator/` is a separate, guarded change (follow-up).
-- Other sections of the recipe, and the orchestrator README (`orchestrator/README.md:190` stays as it is).
+- Other sections of the recipe, and the orchestrator README (`orchestrator/README.md` (line 190 at `efe72d6`) stays as it is).
 - `gate_image`: when a config sets it, the gate container uses it instead of `box_image` (`orchestrator/gaterun.py:63`). Whether the
   recipe should also check that image is a follow-up for the next goal brainstorm, not this card.
 - A `CHANGELOG.md` entry: the card asks for none; the recipe is a hand-run doc under `tests/live/`.
