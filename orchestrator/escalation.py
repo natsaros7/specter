@@ -6,6 +6,7 @@ from pathlib import Path
 
 INFRA, DECISION, GATES, REVIEW, TRIP, UNEXPECTED = ("infra fault", "decision needed", "gates red after the cap", "review blockers",
                                                     "trust or security tripwire", "unexpected state")
+BUDGET = "AI-run budget spent"  # max_dispatches refused a step (REQ-V280-05)
 BUILD, INSPECTION, OPERATIONS, BOARD, MAINTAINER = ("build manager", "inspection manager", "operations manager", "board", "maintainer")
 # whose fault a stop is (v280): read from the code path that stopped, never from agent text
 CAUSES = FACTORY, ENVIRONMENT, SPEC, CORRECT, IMPOSSIBLE = ("factory defect", "environment", "spec", "correct stop", "impossible task")
@@ -23,6 +24,10 @@ KINDS = {
     "gates": (GATES, "read the failing output below; fix the spec or the code in the sandbox", "gate", BUILD, CORRECT),
     "gate-limit": (GATES, "a gate hung or flooded its output: read the tail of the gate output below, fix the test or the code in the sandbox", "gate", BUILD,
                    ENVIRONMENT),
+    "budget-build": (BUDGET, "the build used up max_dispatches: read the last builder or planner report in reports/; split the task, "
+                             "fix it in the sandbox, or raise max_dispatches (at most 7; retries do not count)", None, BUILD, CORRECT),
+    "budget-review": (BUDGET, "the reviews used up max_dispatches: read the last review-N.md in reports/; split the task, fix it in "
+                              "the sandbox, or raise max_dispatches (at most 7; retries do not count)", None, INSPECTION, CORRECT),
     "review": (REVIEW, "read the blocker rows of the last review in reports/ (review-N.md); fix them in the sandbox or amend the spec", None, INSPECTION,
                CORRECT),
     "review-shape": (UNEXPECTED, "the reviewer's report is not in the expected shape: read the last review-N.md, or for the pass "

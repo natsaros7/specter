@@ -42,7 +42,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   Verify: `python3 -B orchestrator/tests/operations_test.py` and `route_test.py` exit 0; `python3 tests/org_check.py
   --root . --config orchestrator/config.example.json` exits 0; `sh tests/gates.sh --docker --only G6` exits 0; then the
   full gates through `gates.py --head`
-- [ ] 3 **Retries outside the cap.** Retries don't spend `max_dispatches`; the cap halts by role · after: 1 — [REQ-V280-05]
+- [x] 3 **Retries outside the cap.** Retries don't spend `max_dispatches`; the cap halts by role · after: 1 — [REQ-V280-05]
   Goal: a citation or network retry never costs the round-2 review, and a spent budget goes to the step's manager
   Read: design.md The budget, D6, D7; `orchestrator/dispatch.py#dispatch`; `orchestrator/dispatch.py#dispatch_once`;
   `orchestrator/passlist.py#pass_list`; `orchestrator/tests/dispatch_test.py`; v263 requirement 06 (superseded in part)
