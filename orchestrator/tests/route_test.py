@@ -1,6 +1,8 @@
 """route.parse_call: the strict parse of a manager seat's answer (o22), and the map's causes (v280). Pure: no seat is dispatched.
 Run: python3 route_test.py"""
 import ast
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -108,12 +110,13 @@ class CauseTest(unittest.TestCase):
                     continue
                 name = getattr(c.func, "id", None) or getattr(c.func, "attr", None)
                 kw = {k.arg: k.value for k in c.keywords}
-                if "cause" in kw and cause_of(kw["cause"]) is not None and cause_of(kw["cause"]) not in escalation.CAUSES:
-                    bad.append(f"{p.name}:{c.lineno}: cause {cause_of(kw['cause'])!r}")
-                kind = (c.args[2] if name == "Held" and len(c.args) > 2 else kw.get("kind")) if name in ("Halt", "Held", "row") else None
-                if isinstance(kind, ast.Constant) and kind.value == "decision":
+                at = {"Halt": (2, 3), "Held": (2, 4), "unexpected": (None, 2)}.get(name, (None, None))  # positional kind, cause
+                kind, cause = (c.args[i] if i is not None and len(c.args) > i else kw.get(k) for i, k in zip(at, ("kind", "cause")))
+                if cause_of(cause) is not None and cause_of(cause) not in escalation.CAUSES:
+                    bad.append(f"{p.name}:{c.lineno}: cause {cause_of(cause)!r}")
+                if name in ("Halt", "Held", "row") and isinstance(kind, ast.Constant) and kind.value == "decision":
                     seen += 1
-                    if "cause" not in kw:
+                    if cause is None:
                         bad.append(f"{p.name}:{c.lineno}: {name}(..., decision) names no cause")
         self.assertEqual(bad, [])
         self.assertGreater(seen, 25)
@@ -134,6 +137,21 @@ class CauseTest(unittest.TestCase):
         self.assertIn("- category: infra fault\n- cause: environment\n- rung:", text)
         text = escalation.safe_brief("f", 1, "x", "decision", 0, 1, "unknown", "/sb", None, [], cause="spec")
         self.assertIn("- cause: spec\n", text)
+
+    def test_should_carry_the_halts_cause_to_the_escalated_line_the_brief_and_the_post(self):  # REQ-V280-08: every escalate site
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        t, lines, h = Path(tmp.name), [], Halt(1, "x", kind="decision", cause=escalation.SPEC)  # decision: no default cause to fall back on
+        run = SimpleNamespace(work=t / "work", outputs=[], reports=t, round=0, task_wt=t, base_wt=t, runs=t, cost=0, reported=0, dispatches=1,
+                              last_report="", routable=lambda h: False, claimed=False)
+        with contextlib.redirect_stdout(io.StringIO()):
+            escalate.escalate(run, h, SimpleNamespace(write=lambda ev, **kw: lines.append((ev, kw)), path=t / "r1.jsonl"), "/sb", "f", 2, None)
+        self.assertEqual([kw.get("cause") for ev, kw in lines if ev == "escalated"], ["spec"])
+        self.assertIn("- cause: spec\n", (t / "work/escalation.md").read_text())
+        e = escalate.Escalate()
+        e.feature, e.n, e.round, e.dispatches, e.sandbox, e.outputs, e.last_report = "f", 2, 0, 1, "/sb", [], ""
+        e.plat, e.body = SimpleNamespace(issue=None), str
+        self.assertIn("- cause: spec\n", e.post_body(h, "unknown", None))
 
 
 class Plat:

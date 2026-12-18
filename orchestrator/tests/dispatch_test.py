@@ -94,6 +94,13 @@ class Budget(unittest.TestCase):
         self.assertEqual(r.names, ["b1", "b2", "b2-retry"])
         self.assertEqual(self.capped(r, "inspector", "r1").kind, "budget-review")
 
+    def test_should_count_no_retry_when_the_retry_halts_before_it_runs(self):  # a retry counted with no dispatch would widen the cap
+        r = self.line()
+        (r.outbox / "b1-retry").mkdir()
+        with self.assertRaises(Halt):
+            r.dispatch_once("builder", "t", "b1-retry", None, True)
+        self.assertEqual((r.dispatches, r.retries), (0, 0))
+
     def test_should_keep_a_second_network_fault_as_infra(self):
         r = self.line(net={"b1", "b1-retry"})
         self.assertEqual(self.capped(r, "builder", "b1").kind, "infra")

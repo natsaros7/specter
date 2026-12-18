@@ -156,7 +156,8 @@ turns `bad`; in a stale run it turns `bad` with the note "no closing event" (`bo
 | gates red after the cap | `gates` (action becomes "edit the spec" when the last red gate is a spec check), `gate-limit` (timeout, output > 10 MB, export > 4 GB) |
 | review blockers | `review` |
 | trust or security tripwire | `tripwire` (change outside the worktree, guarded path, symlink, nested repo, planted report), `guarded-task` (the task's own Touches name the guarded path: deliver it by hand) |
-| decision needed | `decision` (`max_dispatches` reached, vague pass list, missing kit file, not ready, unsafe remote) |
+| AI-run budget spent | `budget-build` (build manager), `budget-review` (inspection manager): `max_dispatches` reached before that step |
+| decision needed | `decision` (vague pass list, missing kit file, not ready, unsafe remote) |
 | unexpected state | `unexpected`, `review-shape` |
 
 ### 2.4 Feature, task, PR, queue

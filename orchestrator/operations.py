@@ -66,13 +66,18 @@ def screened(text):
     return tilde(out[0], os.environ.get("HOME", "")) if out else "(withheld: the injection scanner did not load)"
 
 
-def by_hand(tasks_md, design_md, guarded):
-    """([one line per buildable task that touches a guarded path], buildable task count). The story-PR task and decision tasks
-    are not buildable. A task's paths are the backticked tokens of its design Touches; guarded(paths) is Workspace.guarded."""
+def buildable(tasks_md):
+    """The numbers of the buildable tasks in tasks_md: neither the story-PR task nor a decision task."""
     items = core.task_items(tasks_md)
     last = story_task(items)
+    return [n for n, _, item in items if n != last and "DECISION" not in item]
+
+
+def by_hand(tasks_md, design_md, guarded):
+    """([one line per buildable task that touches a guarded path], buildable task count). A task's paths are the backticked tokens
+    of its design Touches; guarded(paths) is Workspace.guarded."""
     want = {n: re.findall(r"`([^`]+)`", core.touches(design_md, n) or "")  # every token: a symbol is never a guard hit
-            for n, _, item in items if n != last and "DECISION" not in item}
+            for n in buildable(tasks_md)}
     hits = set(guarded(sorted({p for ps in want.values() for p in ps}))) if any(want.values()) else set()
     return ([f"Task {n} touches {', '.join(h)}: a by-hand task (the factory halts it as guarded-task)"
              for n, ps in sorted(want.items()) for h in [[p for p in ps if p in hits]] if h], len(want))

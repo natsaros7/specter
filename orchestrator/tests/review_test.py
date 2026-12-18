@@ -214,6 +214,12 @@ class ReformatTest(unittest.TestCase):
         self.assertFalse(r.verdict(report(ROW, extra=review.HEADER + "\n")))  # the header twice: one complete blocker
         self.assertIn("| blocker | a.py:3 |", r.feedback)
 
+    def test_should_count_a_blocker_word_but_not_a_blockers_summary_row(self):  # a clean reformat of `| Blockers | 0 |` goes on
+        rows = ("| Blockers | 0 |", "| P1 blocker | a.py:3 |", "| _blocker_ | b.py:4 |", "| **Blocker** | c.py:5 |")
+        self.assertEqual(review.complete_blockers("\n".join(rows)), 3)
+        r = self.line({"review-0-reformat": report()})
+        self.assertTrue(r.verdict("no table\n| Blockers | 0 |\n"))
+
     def test_should_count_a_blocker_twice_when_the_report_writes_it_twice(self):  # fail closed: the reformat may not merge them
         r = self.line({"review-0-reformat": report(ROW)})
         self.assertEqual(self.halt(r.verdict, report(ROW, extra="\n" + ROW + "\n")).kind, "review-shape")

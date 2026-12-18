@@ -95,7 +95,9 @@ agent text: the kind's default in the table below, or the one a `decision` site 
 | `unexpected` | operations manager | factory defect |
 | `gates` | build manager | correct stop (spec when the last red gate is a spec check) |
 | `gate-limit` | build manager | environment |
+| `budget-build` | build manager | correct stop |
 | `review` | inspection manager | correct stop |
+| `budget-review` | inspection manager | correct stop |
 | `review-shape` | inspection manager | factory defect |
 | `decision` | board | none: each site names it |
 | `tripwire` | maintainer | correct stop |

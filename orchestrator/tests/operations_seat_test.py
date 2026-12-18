@@ -86,6 +86,7 @@ class StorySeatTest(Base):
         self.assertEqual(self.hold(run="t2"), 1)
         self.assertEqual((len(FakeSeat.seen), self.plat.labels), (1, [(7, "specter:escalated")]))
         self.assertIn("- rung: board", self.comment())
+        self.assertIn("released this story stage once, so it goes to the Board", self.comment())  # no task wording, no reset
         self.assertIn('"manager_skipped"', self.events())
         self.hold(stage="tasks", run="t3")  # another stage of the story still has its one release
         self.assertEqual(len(FakeSeat.seen), 2)
