@@ -55,8 +55,16 @@ for role, fake in (("builder", g), ("planner", p), ("inspector", r)):
 json.dump(cfg, open(c + ".4", "w"))
 PY
 }
-# fx <dir> <check.sh body>: sandbox with an installed-kit shape, a one-row Gates table and task 1 open
+# fx <dir> <check.sh body>: sandbox with an installed-kit shape, a one-row Gates table and task 1 open. When the body fails,
+# check.sh adds a line that grows by one letter per gate run ($N, kept in a file outside the sandbox), so a red fixture
+# fails differently each round and gets every fix round; a body whose ERROR line hides that one puts $N in it. FX_SAME=1
+# leaves it out, for the repeated-failure stop (#133).
 fx() {
+  _m="$TMP/fxmarks$(printf %s "$1" | tr / _)"
+  [ -n "${FX_SAME:-}" ] || set -- "$1" "printf x >> '$_m'; N=\$(cat '$_m')
+(
+$2
+); rc=\$?; [ \"\$rc\" = 0 ] || echo \"attempt \$N\"; exit \"\$rc\""
   repo "$1" "In progress" "- [ ] 1 do it — [REQ-F-01]"
   cp -R "$SPEC_KIT/roles" "$1/.specs/kit/roles"; mkdir -p "$1/.specs/steering"
   printf '# Autonomy\n' > "$1/.specs/steering/autonomy.md"

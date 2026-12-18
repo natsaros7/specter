@@ -25,6 +25,7 @@ from dispatch import ROUNDS, Dispatch
 import egress
 from escalate import Escalate, escalate
 from gaterun import Gates
+import escalation
 from halt import Halt
 from passlist import PassList
 from platform_gh import PlatformError, Stop
@@ -86,14 +87,22 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         """Setup, pass list, then rounds of one counter until the gates are green and the review leaves no complete blocker."""
         self.prepare()
         self.pass_list()
+        last = None  # the previous round's red-gate fingerprint
         while True:
             self.build()
             why = "gates still red"
             if self.gates() == 0:
+                last = None
                 self.journal.write("gates_green", round=self.round, base=self.base, head=self.head)
                 if self.review():
                     return self
                 why = "review blockers remain"
+            else:  # #133: in 52 journaled runs no red round that repeated the previous one's failure ever went green later
+                out = self.outputs[-1].read_text(errors="replace")
+                seen = escalation.fingerprint(out)  # a spec check keeps its rounds: the planner's proposal is the maintainer's fix
+                if seen == last and not escalation.spec_red(out):  # guard: ORCH_SELFTEST_ONLY=o4
+                    raise Halt(1, f"gates red the same way after fix round {self.round}: another round would repeat it", kind="gates")
+                last = seen
             if self.round == len(ROUNDS) - 1:
                 raise Halt(1, f"{why} after {self.round} fix rounds", kind="gates" if why == "gates still red" else "review")
             self.round += 1  # the shared counter: gate failures and review blockers both spend a fix round

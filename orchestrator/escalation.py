@@ -119,6 +119,13 @@ def evidence(out_text):
     return ([l for l in body if ERROR_LINE.search(l)][:15] or body[-15:]) + failed
 
 
+
+def fingerprint(out_text):
+    """evidence() with hashes, paths and numbers masked: two red rounds with the same fingerprint failed the same way (#133)."""
+    mask = lambda l: re.sub(r"\d+(\.\d+)?", "N", re.sub(r"(/[\w.@+-]+)+", "P", re.sub(r"\b[0-9a-f]{7,40}\b", "H", l)))
+    return tuple(mask(l) for l in evidence(out_text))
+
+
 def spec_red(out_text):
     """(gate label, first FAIL line) when the last red gate is a spec-lint or citation check, else None. The label alone decides:
     gates.py prints GATE FAILED after the command output, and output lines (worker-controlled) must not pick the advice."""

@@ -32,6 +32,11 @@ for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder
     || fail "o4: $f lacks the refused-edit rule or the mode rule"
   ! grep -qF "never stop on a refusal" "$f" || fail "o4: $f still tells the writer to work around a refusal"
 done
+# red twice the same way (#133): no planner round; it escalates after fix round 1 as gates
+export FX_SAME=1; fx "$S/same" 'echo SAME-OUTPUT >&2; exit 1'; unset FX_SAME; cfg4 edit.sh edit.sh passlist.sh
+task4 "$S/same"
+[ "$rc" = 1 ] && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 0 ] && printf '%s\n' "$esc" | grep -qF "gates red the same way after fix round 1" ||
+  fail "o4: a repeated failure wanted exit 1 after gen, gen and no planner (rc=$rc gen=$(disp builder) planner=$(disp planner)): $esc"
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
   fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it
