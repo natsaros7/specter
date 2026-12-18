@@ -38,7 +38,7 @@ does not load or flags more than 5 lines), for a `decision` whose writer or pass
 (a halt of its own: after the round's commit and trust check, before any gate; for the pass list, before round 0 is
 written or committed) `## Decision needed (the agents' question, unverified)`
 quoted the same way, then the paths.
-Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
+Categories: infra fault, decision needed, gates red after the cap, gates red the same way twice, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 Each kind also names the rung of the escalation ladder that should decide it, and the brief lists `- rung: <rung>` in `## What happened`
@@ -74,7 +74,7 @@ Everywhere else the session still acts in the seat by its card.
 | Kinds | Rung |
 |---|---|
 | `infra`, `docker`, `preflight`, `unexpected` | operations manager |
-| `gates`, `gate-limit` | build manager |
+| `gates`, `gates-repeat`, `gate-limit` | build manager |
 | `review`, `review-shape` | inspection manager |
 | `decision` | board |
 | `tripwire`, `guarded-task` | maintainer |

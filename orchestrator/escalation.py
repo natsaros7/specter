@@ -122,9 +122,9 @@ def evidence(out_text, limit=15):
 
 
 
-# What differs between two runs of one failure: an absolute path's folders (temp dirs), hex hashes, :line:col, timings.
+# What differs between two runs of one failure: an absolute path's folders (temp dirs), hex hashes (one letter at least), :line:col, timings.
 # Counts, indexes and ids stay, so fewer failures, cancel[1] against cancel[2] or REQ-F-01 against REQ-F-02 still differ.
-RUN_NOISE = ((re.compile(r"(?<![\w.~])(?:/[\w.@+-]+)+/"), "P/"), (re.compile(r"\b[0-9a-f]{7,40}\b"), "H"),
+RUN_NOISE = ((re.compile(r"(?<![\w.~])(?:/[\w.@+-]+)+/"), "P/"), (re.compile(r"\b(?=[0-9]*[a-f])[0-9a-f]{7,40}\b"), "H"),
              (re.compile(r":\d+|\bline \d+"), ":N"), (re.compile(r"\b\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds|min)\b"), "Ns"))
 
 

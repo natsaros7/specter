@@ -46,6 +46,7 @@ assert f("ERROR /tmp/a1/x/B.py:12:3 in 0.53s at abc1234", "AssertionError: /w/1/
 assert f("ERROR /tmp/a1/A.py:1") != f("ERROR /tmp/a1/B.py:1")
 assert f("FAILED REQ-F-01") != f("FAILED REQ-F-02") and f("ERROR cancel[1]") != f("ERROR cancel[2]") and f("FAILED 3 tests") != f("FAILED 2 tests")
 assert f(*[f"FAILED t{i}" for i in range(20)]) != f(*[f"FAILED t{i}" for i in range(15)])
+assert f("FAILED expected 1234567") != f("FAILED expected 1234568")  # all digits: a number, not a hash
 PY
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
