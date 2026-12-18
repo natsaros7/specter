@@ -275,3 +275,6 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
 
 ### Task 5
 - **Touches:** new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.
+
+### Task 6
+- **Touches:** `kit/scripts/spec_lint.py` (`CODE`, `broken_links`), `tests/prop.py` (property 11). Found by the live proof (#681).

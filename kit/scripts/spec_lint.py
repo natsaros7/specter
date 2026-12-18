@@ -98,6 +98,7 @@ TASK = re.compile(r"^\s*- \[[ xX]\] ")
 KEBAB = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
 LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
 FENCE = re.compile(r"^```.*?^```", re.M | re.S)
+CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)\1(?!`)", re.S)  # an inline span: N backticks close on N, no blank line
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 DEFAULTS = {"req_id_pattern": "REQ-[A-Z0-9]+-[0-9]+", "upstream_req_pattern": None, "required_sections": {},
             "cite_aliases": {}, "cite_ignore_globs": [], "drift_max_age_days": 90,
@@ -371,7 +372,7 @@ def broken_links(specs):
     for md in sorted(specs.rglob("*.md")):
         if skipped(md.relative_to(specs)):
             continue
-        text = FENCE.sub("", md.read_text())
+        text = CODE.sub("", FENCE.sub("", md.read_text()))  # link syntax quoted in code is not a link (#681)
         for target in LINK.findall(text):
             if re.match(r"^[a-z]+:", target) or target.startswith("#"):
                 continue
@@ -379,7 +380,6 @@ def broken_links(specs):
             if path and not (md.parent / path).exists():
                 broken.append(str(md.relative_to(specs)) + " -> " + target)
     return broken
-
 
 
 
