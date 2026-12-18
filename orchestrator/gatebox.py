@@ -164,6 +164,15 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=
             "--file", f"{base}/.specs/steering/spec-rules.md"] + (["--scope", scope] if scope else [])  # a task round: its rows only (v265)
 
 
+def takes_scope(base):
+    """True when the base's gates.py (the one a round runs) knows --scope; an older kit exits 2 on it, so False means every row,
+    as before v265. False too when it can't be read."""
+    try:
+        return "--scope" in (Path(base) / ".specs/kit/scripts/gates.py").read_text(errors="replace")
+    except OSError:
+        return False
+
+
 def run(cmd, name, out, cwd, timeout_s, env):
     """The gate container's exit code, or None on timeout. Its output goes to out (created here), capped at OUT_MAX bytes:
     past that a client that honours SIGXFSZ dies of it; a Go one (real docker) exits 1

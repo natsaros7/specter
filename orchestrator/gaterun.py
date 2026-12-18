@@ -66,7 +66,7 @@ class Gates:
             gatebox.export(self.sandbox, self.head, dest, base=self.base)  # origin/main = the task base (#657)
             name = f"specter-{self.journal.path.stem}-gates-{n}"
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
-                               m2=gatebox.runs_maven(self.base_wt), scope=self.base)  # v265: the rows its diff can affect
+                               m2=gatebox.runs_maven(self.base_wt), scope=self.base if gatebox.takes_scope(self.base_wt) else None)  # v265
             rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
             if used > gatebox.EXPORT_MAX:  # after the run: the export is read-only since v262, so only the fetch can make it this big
@@ -81,7 +81,7 @@ class Gates:
     def gates_host(self, out, env):
         """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""
         cmd = [sys.executable, "-I", "-B", str(self.base_wt / ".specs/kit/scripts/gates.py"), "--specs", str(self.task_wt / ".specs"),
-               "--file", str(self.base_wt / ".specs/steering/spec-rules.md"), "--scope", self.base]
+               "--file", str(self.base_wt / ".specs/steering/spec-rules.md"), *(("--scope", self.base) if gatebox.takes_scope(self.base_wt) else ())]
         with open(out, "w") as f:
             # shortcut: bound before __init__ spawns, but a handler can still run between the fork and the pid store (orphaning the
             # gates), upgrade with a deferring signal handler or the container runtime

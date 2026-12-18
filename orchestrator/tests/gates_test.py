@@ -136,13 +136,24 @@ class ScopeTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         return d
 
-    def stub(self, d):
+    def stub(self, d, kit="import sys\nprint(sys.argv[1:])  # usage: [--scope REF]\n"):
         run = gaterun.Gates()
         run.cfg = {"runtime": "container", "gate_image": None, "box_image": "img", "box_memory": "4g", "box_cpus": 2, "gate_cpus": 6,
                    "timeout_s": 60}
         run.outputs, run.gatesdir, run.sandbox, run.head, run.base = [], d / "gates", d / "sandbox", "h" * 40, "b" * 40
         run.base_wt, run.task_wt, run.journal = d / "base", d / "task", mock.Mock(path=d / "run-1.jsonl")
+        script = run.base_wt / ".specs/kit/scripts/gates.py"  # the base's gates.py: the one both runs execute
+        script.parent.mkdir(parents=True)
+        script.write_text(kit)
+        run.task_wt.mkdir()
         return run
+
+    def argvs(self, run, d):
+        """(container argv, host argv) of one round each."""
+        with mock.patch.object(gatebox, "export"), mock.patch.object(gatebox, "run", return_value=0) as box:
+            run.gate_container(d / "gate-0.out", {})
+        run.gates_host(d / "gate-1.out", {})
+        return box.call_args[0][0], (d / "gate-1.out").read_text()
 
     def test_should_end_the_argv_with_the_scope_when_one_is_given(self):
         self.assertEqual(gatebox.argv(*self.ARGS, scope="abc123")[-2:], ["--scope", "abc123"])
@@ -179,13 +190,29 @@ class ScopeTest(unittest.TestCase):
     def test_should_scope_the_host_run_to_the_run_base(self):
         d = self.tmp()
         run = self.stub(d)
-        script = run.base_wt / ".specs/kit/scripts/gates.py"
-        script.parent.mkdir(parents=True)
-        script.write_text("import sys\nprint(sys.argv[1:])\n")
-        run.task_wt.mkdir()
         out = d / "gate-0.out"
         self.assertEqual(run.gates_host(out, {}), 0)
         self.assertTrue(out.read_text().rstrip().endswith("'--scope', '%s']" % run.base), out.read_text())
+
+
+    def test_should_run_every_row_when_the_base_gates_py_predates_scope(self):
+        d = self.tmp()
+        box, host = self.argvs(self.stub(d, kit="import sys\nprint(sys.argv[1:])\n"), d)
+        self.assertEqual(box[-2], "--file")
+        self.assertNotIn("--scope", host)
+
+    def test_should_run_every_row_when_the_base_has_no_gates_py(self):
+        d = self.tmp()
+        run = self.stub(d)
+        (run.base_wt / ".specs/kit/scripts/gates.py").unlink()
+        self.assertFalse(gatebox.takes_scope(run.base_wt))
+
+    def test_should_scope_both_runs_when_the_base_gates_py_knows_scope(self):
+        d = self.tmp()
+        run = self.stub(d)
+        box, host = self.argvs(run, d)
+        self.assertEqual(box[-2:], ["--scope", run.base])
+        self.assertTrue(host.rstrip().endswith("'--scope', '%s']" % run.base), host)
 
 
 class RowsTest(unittest.TestCase):
