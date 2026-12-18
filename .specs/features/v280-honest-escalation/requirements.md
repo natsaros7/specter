@@ -1,6 +1,7 @@
 # v280 Honest escalation: one rung map, a cause on every halt, no paid-for format halts — Requirements
 
-Status: Proposed 2026-12-18 (D1 to D10 decided by the planner on the maintainer's delegation, #686; see design.md Decisions)
+Status: Done 2026-12-18 (story PR to main; live proof in `docs/evals/2026-12-18-v280-honest-escalation.md`; D1 to D10 decided by the
+planner on the maintainer's delegation, #686; see design.md Decisions)
 Tracker: #687 (one failure-to-rung map), #688 (a cause on every escalation; no release of a factory defect), #689 (a
 format slip gets one reformat), #690 (the AI-run budget has slack; #261 item 3), #654 (the spec station writes task
 Touches in tasks.md), #661 (the spec station writes tasks a factory box can't do). Part of #504, v1 (#686): lean the
