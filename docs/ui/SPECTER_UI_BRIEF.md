@@ -144,7 +144,8 @@ escalates at once (kinds in 2.3); red Gates and Review blockers take the next ro
 
 Step states: `todo` (projected) → `live` → `ok`|`bad` (`board_model.py#_step`, `#project`). On `escalated` or `stopped` the live step
 turns `bad`; in a stale run it turns `bad` with the note "no closing event" (`board_model.py#_end`, `#build_run`). Caps: 3 rounds,
-`max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews).
+`max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews); retries (network, pass-list citation, reformat) and manager
+seats run outside it.
 
 ### 2.3 Escalation categories — **exists**
 
