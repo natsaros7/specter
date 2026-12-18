@@ -58,7 +58,8 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   Do: red first: the reformat, the lost-blocker and the advisory cases in `review_test.py` fail; then `prompts/reformat.md`
   and the code. A
   reformat is a retry dispatch (task 3) and runs in its outbox. Trust layer: built by hand on deep; deep review
-  Verify: `python3 -B orchestrator/tests/review_test.py` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with the
+  Verify: `python3 -B orchestrator/tests/review_test.py` exits 0, with the lost-blocker cases (a blocker reformatted
+  away; a blocker kept but its Evidence blanked) both halting `review-shape`; `sh tests/gates.sh --docker --only G6` exits 0 with the
   controller's o5 and o14 lines in; then the full gates through `gates.py --head`
 - [ ] 5 **Spec station writes buildable tasks.** Design Touches for every buildable task; no gates-only task · after: 2 — [REQ-V280-07]
   Goal: the factory never starts a task whose Touches it cannot read or whose work it cannot do

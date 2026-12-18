@@ -132,7 +132,8 @@ organize.run ── Held h ──> hold(h, stage)
   and `Workspace.verify`'s work listing see it, as in a task run), then `Route.consult`; it keeps the evidence and cleans
   its own dir.
 - **Fails closed.** `organize.py#hold` calls `ask` inside a try: any exception, `setup`'s included, journals
-  `manager_failed` and holds the story at `rung(h.kind)` with `NOTE_FAILED`; the label is set in a `finally`, so no hold
+  `manager_failed` and holds the story at `rung(h.kind)` with `NOTE_FAILED`; the label is set in a `finally` unless the
+  seat's valid `release` was posted (a release sets no label), so no hold
   is lost.
 - **Context.** For a stage after `spec`, `spec()` returns the feature's three spec files at the integration tip, so the
   seat's authority ("the approved design") is on the page; at the spec stage it is empty, as today.
@@ -184,10 +185,12 @@ REPORT; change no other file". It runs with `cwd` None (its outbox), `retry=True
 
 - `orchestrator/review.py#review`: `parse_review(text)` raising `review-shape` gets one `reformat` dispatch (`review-<r>-reformat`,
   shape = `HEADER` and the six-cell rule); the second parse raises as today. **The reformat may not lose a blocker:**
-  before it, count the original report's blocker rows (every line with a `|` whose first cell, list and quote markers
-  dropped, reads `blocker`, as `kit/scripts/ready.py#check_review`'s `lead` rule reads them, inside or outside the
-  table); when the reformatted table has fewer blocker rows, halt `review-shape` (cause factory defect), so a reformat
-  can never turn a BLOCKED review into a CLEAN one. A blocker row with an empty Location,
+  before it, count the original report's complete blocker rows (every line with a `|` whose first cell, list and quote
+  markers dropped, reads `blocker`, as `kit/scripts/ready.py#check_review`'s `lead` rule reads them, inside or outside
+  the table; complete = Location, Evidence, Trigger and Consequence all non-empty, and a row that does not split into 6
+  cells counts as complete); when the reformatted table has fewer complete blockers, halt `review-shape` (cause factory
+  defect). Counting complete blockers, not rows, closes the D8 path: a reformat that keeps a row but blanks its Evidence
+  would turn it advisory at an equal row count. So a reformat can never turn a BLOCKED review into a CLEAN one. A blocker row with an empty Location,
   Evidence, Trigger or Consequence is an advisory, and the journal gets a `warning` naming its location; Fix may be empty.
   The comment above that loop changes to the kit's rule.
 - `orchestrator/build.py#build`: right after the writer dispatch, `assemble.behaviour(report)` empty gets one reformat dispatch of the
