@@ -7,6 +7,8 @@
   "req_id_pattern": "REQ-[A-Z0-9]+-[0-9]+",
   "upstream_req_pattern": null,
   "required_sections": {"requirements": [], "design": []},
+  "cite_docs": ["docs/guardrails.md", "docs/glossary.md", "docs/how-it-works.md", "docs/lifecycle.md",
+                "docs/factory-config.md", "orchestrator/README.md"],
   "gates_parallel": ["G3", "G6"],
   "gates_partial_env": ["SELFTEST_ONLY", "ORCH_SELFTEST_ONLY", "GUARDS", "BASE_VERSION", "PROP_SEED"],
   "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh"},
