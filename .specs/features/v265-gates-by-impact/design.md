@@ -118,6 +118,11 @@ skipped: the bar refuses, and the task is gated again (fail closed). `orchestrat
 `merge_bar.py#provenance_head` appends `--scoped`, and its docstring's step 3 says so. Step 1 already refuses a base that is the default branch, so the flag
 never reaches a PR into `main`. Provenance run by hand stays strict.
 
+`ready.py --range A...B --scoped` (opt-in, 2026-12-18, controller on the maintainer's delegation, #76): the factory's
+assemble step runs ready.py on a task PR into its integration branch, and a scoped round would otherwise always end
+as a draft. `need` comes from `ready.scoped_need`, the one helper `provenance.py --scoped` also calls (the rules path
+from the repo top). Without the flag ready.py stays strict; `--scoped` refuses `--auto-merge` and a missing `--range`.
+
 `pr_body.py`'s `GATES_VERDICT` gains the optional `, \w+ out of scope`, so a scoped verdict line inside a Review block is
 classed as a gates verdict line, not the review's VERDICT, as `ready (N passed)` is today (without it, the line would
 count as a second review verdict).
@@ -250,7 +255,7 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
 
 ### Task 2
 - **Touches:** `kit/scripts/ready.py` (`ROW`, `check_gates`; `main`'s table comparison reads `gate_rows(globs=True)`, so a
-  `Runs on` edit goes to the human), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
+  `Runs on` edit goes to the human; `--scoped`, opt-in, `need` from the helper provenance uses), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
   `kit/scripts/merge_bar.py` (`provenance_head`: `--scoped`; the docstring's step 3), `kit/scripts/pr_body.py`
   (`GATES_VERDICT`), `tests/merge_bar_test.py`, `docs/reference.md` (one line).
 

@@ -13,7 +13,8 @@ Usage: python3 .specs/kit/scripts/merge_bar.py PR --repo OWNER/NAME [--specs DIR
 1. One REST read of the PR (state, draft, base, head ref, sha and repo, body) and one of the repo (its default branch).
    Refused: a PR that is not open (its state printed), a draft, a base that is the default branch.
 2. git fetch origin pull/PR/head and the base into refs/remotes/origin/<base>: the base as fetched before the merge.
-3. provenance.py as a child process, its exit code read from the process: non-zero refuses, before the body is read.
+3. provenance.py --scoped as a child process (a task PR's scoped Gates block covering its diff passes; the base is never
+   the default branch here, step 1), its exit code read from the process: non-zero refuses, before the body is read.
    The 40-hex sha after --match-head-commit in its output must be the REST head.
 4. pr_body.check(body, head) on the REST body: any finding refuses.
 5. A REST re-read right before the merge: a state, draft, base, head or body other than step 1's refuses. Then the REST
@@ -94,7 +95,7 @@ def say(msg):
 
 def provenance_head(repo, pr, specs):
     """(exit code, the head sha its PASS names or None); its output is printed as it is."""
-    cmd = [sys.executable, "-I", str(HERE / "provenance.py"), str(pr), "--repo", repo, "--specs", str(specs)]
+    cmd = [sys.executable, "-I", str(HERE / "provenance.py"), str(pr), "--repo", repo, "--specs", str(specs), "--scoped"]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=600, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as e:
