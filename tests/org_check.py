@@ -16,7 +16,7 @@ HEADINGS = ["Purpose", "Tier", "Reports to", "Owns", "Decides alone", "Escalates
             "Rules that bind", "What good looks like"]
 FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}  # copy of orchestrator/dispatch.py: the kit cannot import it
 SCAN = ["kit/roles/*.md", "kit/playbooks/*.md", "kit/docs/*.md", "kit/CHARTER.md", "kit/adapters/**/*", "kit/skill/**/*",
-        "orchestrator/prompts/*.md", "README.md", "docs/reference.md", "docs/how-it-works.md", "docs/guardrails.md"]
+        "orchestrator/prompts/*.md", "README.md", "docs/*.md"]
 
 
 class Bad(Exception):
@@ -63,7 +63,8 @@ def parse_readme(root):
     for _, c in rows:
         m = re.search(r"\]\(([^)#]+)", c[1])
         also = [] if c[3] in ("-", "") else [t.strip() for t in c[3].split(",")]
-        roster.append({"role": c[0], "card": (m.group(1)[2:] if m.group(1).startswith("./") else m.group(1)) if m else c[1], "tiers": [c[2]] + also})
+        roster.append({"role": c[0], "card": (m.group(1)[2:] if m.group(1).startswith("./") else m.group(1)) if m else c[1], "tiers": [c[2]] + also,
+                       "reports": c[4], "owns": c[5], "seat": c[7]})  # the last three: docs_diagrams.py draws the org chart from them
     aliases = []
     for n, c in table(lines, ALIAS_HEAD) or []:
         pat = c[2][1:-1] if len(c[2]) > 1 and c[2][0] == c[2][-1] == "`" else c[2]

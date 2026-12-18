@@ -6,17 +6,15 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pa
 
 [`factory.html`](factory.html): the factory told in seven short chapters (2026-11-30), one diagram each: the idea, one task minute by minute from the container trial, the box, when it gets stuck, how it learns (sprint loop and retro board), where we are on the ladder, what is next. A rail on the left (a strip on phones) moves between them.
 
-[`factory-appendix.html`](factory-appendix.html): the reference behind the story: the stage table, the pain table, the direction check, scaling to a team and docs mode. [`factory.css`](factory.css) is the style both pages share.
+[`factory.css`](factory.css) is the style of `factory.html`.
 
-[`factory-cast.svg`](factory-cast.svg): the ten roles of the factory's company and who each reports to.
-
-[`factory-flow.svg`](factory-flow.svg): one task through the line, the escalation ladder as its exit.
+[`task-flow.html`](task-flow.html): one story and one task through the factory, every step and check, generated from [`docs/lifecycle.md`](../lifecycle.md) and the code by `docs/design/docs_diagrams.py`.
 
 ![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
 
 `workflow.svg`: the one-time setup and the loop every change follows.
 
-![Trust layer (drawn at 0.8.0): tiers and guardrails give a label, gates, review and verification feed a readiness verdict, evidence flows back from merged history](trust-layer.svg)
+![Trust layer: tiers and guardrails give a label, gates, review and verification feed a readiness verdict, evidence flows back from merged history](trust-layer.svg)
 
 `trust-layer.svg`: how a change is judged, and how merged history reports which tier earned more autonomy. Drawn at 0.8.0; it does not yet show the 0.9.0 human values `required`, `spot` and `none`.
 

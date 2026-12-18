@@ -2,13 +2,11 @@
 
 The orchestrator in [`orchestrator/`](../orchestrator/README.md) takes one task from a spec and ends at a pushed branch with a pull request, or at an escalation. It is a script, not an agent. It starts agents as separate headless runs and decides itself what happens next. The line is in [`orchestrator/task.py`](../orchestrator/task.py): `run_task` calls the stations in order and `TaskRun` carries what one station hands the next.
 
-![The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness](img/factory-line.svg)
+![The whole journey of a story: pick, the spec written and approved, each task run and merged at the bar, the story closed and merged to main by you, with the escalation exit](img/story-journey.svg)
 
-Who is who, and the same task as the Planner, Builder, Inspector and Gates & tools see it:
+One task run, every station and check; [`lifecycle.md`](lifecycle.md) lists each step and [`task-flow.html`](overview/task-flow.html) draws both:
 
-![Who is who in the factory: the ten roles of the company, the scripts and the bot identities](overview/factory-cast.svg)
-
-![One task through the factory, by role, with the fix rounds and the ladder as its exit](overview/factory-flow.svg)
+![One task run, every check: the stations from start to publish, the checks each makes, the fix-round loops back to Build, and the halt kind and rung each failure goes to](img/task-run.svg)
 
 ## The company
 

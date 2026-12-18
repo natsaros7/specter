@@ -83,22 +83,35 @@ code{font:12.5px var(--mono)}
 <p>A small company. Labour is cheap, inspection costs more, and planning and decisions get the best model. A solid box is a seat that is filled today. A dashed box is a seat still to fill: until its code lands, the session acting in the seat follows its card. The roster, the cards and the decision rights are in <a href="../roles/README.md"><code>roles/README.md</code></a>, the source of every name on this page. Each role name links to its card.</p>
 
 <div class="panel tree" role="group" aria-label="Reporting lines, top to bottom">
-<ul><li>
- <div class="node human"><div class="top"><a class="name" href="../roles/maintainer.md">Maintainer</a><span class="tier">human</span></div><p class="owns">goal, last rung, final merge, reserved list</p><div class="seat">Seat today: filled</div></div>
+<!-- roster:start -->
+<ul>
+<li><div class="node human"><div class="top"><a class="name" href="../roles/maintainer.md">Maintainer</a><span class="tier">human</span></div><p class="owns">goal, last rung, final merge, reserved list</p><div class="seat">Seat today: filled</div></div>
  <ul>
-  <li><div class="node partial"><div class="top"><a class="name" href="../roles/planner.md">Planner</a><span class="tier">deep</span></div><p class="owns">goal brainstorm, trade-offs, design, epic</p><div class="seat">Seat today: spec station and fix round in code; brainstorm by hand</div></div></li>
-  <li><div class="node partial"><div class="top"><a class="name" href="../roles/organizer.md">Organizer</a><span class="tier">deep</span></div><p class="owns">order, waves, retros, gate inspection, scoreboard</p><div class="seat">Seat today: one card at a time in code; the rest by hand</div></div>
+ <li><div class="node partial"><div class="top"><a class="name" href="../roles/planner.md">Planner</a><span class="tier">deep</span></div><p class="owns">goal brainstorm, trade-offs, design, epic</p><div class="seat">Seat today: spec station and fix round in code; brainstorm by hand</div></div></li>
+ <li><div class="node partial"><div class="top"><a class="name" href="../roles/organizer.md">Organizer</a><span class="tier">deep</span></div><p class="owns">picked card to story PR, order, waves, retros, gate inspection, scoreboard</p><div class="seat">Seat today: organize.py carries one card to a story PR; the rest by hand</div></div>
+  <ul>
+  <li><div class="node partial"><div class="top"><a class="name" href="../roles/build-manager.md">Build manager</a><span class="tier">deep</span></div><p class="owns">assigns, unblocks, build decisions</p><div class="seat">Seat today: routed halts only</div></div>
    <ul>
-    <li><div class="node partial"><div class="top"><a class="name" href="../roles/build-manager.md">Build manager</a><span class="tier">deep</span></div><p class="owns">assigns, unblocks, build decisions</p><div class="seat">Seat today: routed halts only</div></div>
-     <ul><li><div class="node"><div class="top"><a class="name" href="../roles/builder.md">Builder</a><span class="tier">light</span></div><p class="owns">one task, test first, gate run, Evidence</p><div class="seat">Seat today: filled</div></div></li></ul></li>
-    <li><div class="node partial"><div class="top"><a class="name" href="../roles/inspection-manager.md">Inspection manager</a><span class="tier">deep</span></div><p class="owns">review depth, disputed verdicts, the bar</p><div class="seat">Seat today: routed halts only</div></div>
-     <ul><li><div class="node"><div class="top"><a class="name" href="../roles/inspector.md">Inspector</a><span class="tier">standard</span></div><p class="owns">fresh-context review of each task PR; deep on trust</p><div class="seat">Seat today: filled</div></div></li></ul></li>
-    <li><div class="node partial"><div class="top"><a class="name" href="../roles/operations-manager.md">Operations manager</a><span class="tier">deep</span></div><p class="owns">boxes, cost caps, tracker, infra</p><div class="seat">Seat today: story start and story end in code, routed halts as before</div></div>
-     <ul><li><div class="node"><div class="top"><a class="name" href="../roles/gates-and-tools.md">Gates &amp; tools</a><span class="tier">script</span></div><p class="owns">gates, ratchet, tripwires, provenance</p><div class="seat">Seat today: filled</div></div></li></ul></li>
-   </ul></li>
-  <li><div class="node partial"><div class="top"><a class="name" href="../roles/board.md">Board</a><span class="tier">deep</span></div><p class="owns">a trade-off: one call, or 3 options</p><div class="seat">Seat today: retros only</div></div></li>
+   <li><div class="node"><div class="top"><a class="name" href="../roles/builder.md">Builder</a><span class="tier">light</span></div><p class="owns">one task, test first, gate run, Evidence</p><div class="seat">Seat today: filled</div></div></li>
+   </ul>
+  </li>
+  <li><div class="node partial"><div class="top"><a class="name" href="../roles/inspection-manager.md">Inspection manager</a><span class="tier">deep</span></div><p class="owns">review depth, disputed verdicts, the bar</p><div class="seat">Seat today: routed halts only</div></div>
+   <ul>
+   <li><div class="node"><div class="top"><a class="name" href="../roles/inspector.md">Inspector</a><span class="tier">standard</span></div><p class="owns">fresh-context review of each task PR; deep on trust</p><div class="seat">Seat today: filled</div></div></li>
+   </ul>
+  </li>
+  <li><div class="node partial"><div class="top"><a class="name" href="../roles/operations-manager.md">Operations manager</a><span class="tier">deep</span></div><p class="owns">boxes, cost caps, tracker, infra</p><div class="seat">Seat today: story start and story end in code, routed halts as before</div></div>
+   <ul>
+   <li><div class="node"><div class="top"><a class="name" href="../roles/gates-and-tools.md">Gates &amp; tools</a><span class="tier">script</span></div><p class="owns">gates, ratchet, tripwires, provenance</p><div class="seat">Seat today: filled</div></div></li>
+   </ul>
+  </li>
+  </ul>
+ </li>
+ <li><div class="node partial"><div class="top"><a class="name" href="../roles/board.md">Board</a><span class="tier">deep</span></div><p class="owns">a trade-off: one call, or 3 options</p><div class="seat">Seat today: retros only</div></div></li>
  </ul>
-</li></ul>
+</li>
+</ul>
+<!-- roster:end -->
 </div>
 
 <div class="panel legend">

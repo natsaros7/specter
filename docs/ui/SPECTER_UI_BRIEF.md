@@ -118,25 +118,7 @@ stateDiagram-v2
 
 ### 2.2 Pipeline and step state — **exists**
 
-```mermaid
-stateDiagram-v2
-    [*] --> Preflight: optional
-    Preflight --> PassList
-    [*] --> PassList
-    PassList --> Build: round 0
-    Build --> Verify
-    PlannerFix --> Verify
-    Verify --> Gates
-    Gates --> Review: green
-    Review --> PR: no blocker
-    Gates --> Build: red, round 1
-    Review --> Build: blockers, round 1
-    Gates --> PlannerFix: red, round 2
-    Review --> PlannerFix: blockers, round 2
-    Gates --> Escalated: red after round 2
-    Review --> Escalated: blockers after round 2
-    PR --> [*]: pushed
-```
+Every step, check and exit of one task run: [`task-flow.html`](../overview/task-flow.html), drawn from [`lifecycle.md`](../lifecycle.md).
 
 Done by: Preflight, Verify (`trust_check`), Gates (`gates.py`) and PR (`ready.py`, push) by Gates & tools; Pass list and Review by the
 Inspector (fresh context); Build by the Builder; Planner fix by the Planner. A failed Preflight, Pass list, Build, Verify or PR step
@@ -243,7 +225,7 @@ alerts; machine-readable eval results.
 
 Non-human actors: Planner, Builder, Inspector (separate headless `claude -p` runs that read only their prompt and `kit/roles/` brief)
 and Gates & tools (deterministic Python). Two GitHub Apps are **partial**: the factory App (may write `orch/*` branches and open PRs,
-cannot approve or merge; no orchestrator code uses it yet, `docs/overview/factory-cast.svg`) and the approver App for the `none`-tier
+cannot approve or merge; no orchestrator code uses it yet) and the approver App for the `none`-tier
 auto-merge test (`tests/live/github/README.md`).
 
 ## 7. Existing surfaces
