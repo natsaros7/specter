@@ -268,6 +268,9 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
   `orchestrator/tests/operations_tip_test.py`, `orchestrator/README.md` (one paragraph). Widened 2026-12-18 (controller,
   maintainer's delegation, #76; recorded on #653): a scoped round's PR needs `ready.py --scoped` (task 2), passed by `assemble.pr`
   under the same `gatebox.takes_scope` probe as the rounds, which needs both the base's `gates.py --scope` and `ready.py --scoped`.
+  Widened again 2026-12-18 (same delegation): `orchestrator/tests/sections/line.sh`, o4's fixture. It logged env whenever the
+  base's `tiers.py` was imported, so `gates.py --scope` importing it inside the gates child (DOCKER_* on purpose) read as a
+  leak; it now logs only when `tiers.py` or `ready.py` is the child's own script.
 
 ### Task 5
 - **Touches:** new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.
