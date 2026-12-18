@@ -4,11 +4,14 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import board_model  # noqa: E402
 import gatebox  # noqa: E402
+import gaterun  # noqa: E402
 import ratchet  # noqa: E402
 
 # the base of the shell cases: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) pinned and in long_lines,
@@ -122,6 +125,67 @@ class RefusalTest(unittest.TestCase):
 
     def test_should_refuse_when_a_row_cannot_be_parsed(self):
         self.assertIn("cannot parse", refused("sh 'scripts/x"))
+
+
+class ScopeTest(unittest.TestCase):
+    """v265 (REQ-V265-06, REQ-V265-04): a task's gate runs pass --scope <run base>; the story tip's argv has none."""
+    ARGS = ("n", "img", "4g", 6, "/base", "/exp", 60)
+
+    def tmp(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        return d
+
+    def stub(self, d):
+        run = gaterun.Gates()
+        run.cfg = {"runtime": "container", "gate_image": None, "box_image": "img", "box_memory": "4g", "box_cpus": 2, "gate_cpus": 6,
+                   "timeout_s": 60}
+        run.outputs, run.gatesdir, run.sandbox, run.head, run.base = [], d / "gates", d / "sandbox", "h" * 40, "b" * 40
+        run.base_wt, run.task_wt, run.journal = d / "base", d / "task", mock.Mock(path=d / "run-1.jsonl")
+        return run
+
+    def test_should_end_the_argv_with_the_scope_when_one_is_given(self):
+        self.assertEqual(gatebox.argv(*self.ARGS, scope="abc123")[-2:], ["--scope", "abc123"])
+
+    def test_should_hold_no_scope_when_none_is_given(self):
+        self.assertNotIn("--scope", gatebox.argv(*self.ARGS))
+
+    def test_should_leave_both_commits_when_export_gets_a_base(self):
+        sb, git = self.tmp() / "sb", lambda *a: gatebox._git(sb, *a).stdout.strip()
+        sb.mkdir()
+        git("init", "-q")
+        for name in ("a.txt", "b.txt"):
+            (sb / name).write_text(name)
+            git("add", name)
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name)
+        base, head = git("rev-parse", "HEAD~1"), git("rev-parse", "HEAD")
+        dest = self.tmp() / "export"
+        gatebox.export(sb, head, dest, base=base)
+        self.assertEqual(gatebox._git(dest, "diff", "--name-only", base, "HEAD").stdout.split(), ["b.txt"])
+
+    def test_should_read_a_skipped_row_as_todo(self):
+        text = "### Gates\n- G1: pass (ok)\n- G2: skipped (out of scope)\n- verdict: ready (1 passed, 1 out of scope)\n"
+        self.assertEqual(board_model.parse_gate_rows(text), [("G1", "ok"), ("G2", "todo")])
+
+    def test_should_scope_the_container_run_to_the_run_base(self):
+        d = self.tmp()
+        run = self.stub(d)
+        with mock.patch.object(gatebox, "export") as export, mock.patch.object(gatebox, "run", return_value=0) as box:
+            self.assertEqual(run.gate_container(d / "gate-0.out", {}), 0)
+        self.assertEqual(export.call_args[1]["base"], run.base)
+        self.assertEqual(box.call_args[0][0][-2:], ["--scope", run.base])
+        self.assertEqual(box.call_args[0][0][0], "docker")
+
+    def test_should_scope_the_host_run_to_the_run_base(self):
+        d = self.tmp()
+        run = self.stub(d)
+        script = run.base_wt / ".specs/kit/scripts/gates.py"
+        script.parent.mkdir(parents=True)
+        script.write_text("import sys\nprint(sys.argv[1:])\n")
+        run.task_wt.mkdir()
+        out = d / "gate-0.out"
+        self.assertEqual(run.gates_host(out, {}), 0)
+        self.assertTrue(out.read_text().rstrip().endswith("'--scope', '%s']" % run.base), out.read_text())
 
 
 class RowsTest(unittest.TestCase):

@@ -151,7 +151,7 @@ def disk_use(root):
     return total
 
 
-def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True):
+def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=None):
     """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
     container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
     and `timeout` inside so it ends even without the orchestrator. m2: mount the gates' Maven cache (PREP copies it in only when mounted)."""
@@ -161,7 +161,7 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True):
             "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{GATE_M2}:/m2ro:ro") if m2 else ()), "-w", str(export_dir),
             image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", PREP, "sh",
             "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
-            "--file", f"{base}/.specs/steering/spec-rules.md"]
+            "--file", f"{base}/.specs/steering/spec-rules.md"] + (["--scope", scope] if scope else [])  # a task round: its rows only (v265)
 
 
 def run(cmd, name, out, cwd, timeout_s, env):
