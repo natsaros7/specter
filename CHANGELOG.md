@@ -21,6 +21,30 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - The spec station refuses a spec in which a buildable task has no design Touches, or Touches that name only `tasks.md` (a gates-only task).
   It sends the spec back to the planner with the reason.
 
+### Changed, a gate run runs what the change can break (v265, #653)
+
+- `gates.py --scope REF` runs only the Gates rows whose `Runs on` globs (a new optional column of the Gates table) match a path
+  changed since the merge base with REF, and prints the rest as `skipped (out of scope)`, one `- scope:` line and a verdict
+  such as `ready (2 passed, 3 out of scope)`. A path no row claims, a change to the table or to `gates.py`, or a REF that does not
+  resolve runs every row. No column, no change: every row runs, as before. A scoped run never writes the green marker.
+- A factory task run gates its round with the scope of its base; the merge bar accepts a scoped block on a story branch when it
+  covers the PR's diff (`provenance.py --scoped`). `main`, the story tip and the pre-push hook keep the full set: a scoped
+  block fails every check that does not opt in.
+- `spec_lint` no longer reads link syntax in inline code as a broken link (#681).
+- Live proof (`docs/evals/2026-12-18-v265-gates-by-impact.md`): a docs-only task on the dogfood mirror gated its round in 5 s on
+  2 of 5 rows, against 104 to 126 s for the same 5 rows unscoped; the story tip still ran every row, green.
+
+### Changed, fewer wasted fix rounds and shorter gate rounds (v264, #678)
+
+- A task whose gates fail the same way twice in a row escalates as `gates-repeat` ("gates red the same way twice") after
+  that round instead of spending the planner round on it (#133). Temp folders, line numbers, timings and hashes don't
+  count as a difference; a red spec check keeps its planner round, which writes the proposed fix. In 52 journaled runs, no
+  repeated failure was ever fixed by a later round. An upgrade brings the kit's pipeline and routing docs and the Builder,
+  Planner and Build manager cards, which say so.
+- G3 and G6 shard by measured section time (`tests/shard.sh`), and `tests/gates.sh` sizes the shard counts from the
+  CPUs: G3 gets a third (2 to 4), G6 the rest (4 to 8). Before, G6 always took 4 round-robin shards and G3 ran in line.
+  On the 10-CPU factory VM a full `sh tests/gates.sh --docker` went from 91-100 s to 62-63 s.
+
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 
 - The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example

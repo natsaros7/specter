@@ -2,7 +2,7 @@
 """Check a PR's provenance: the PR body agrees with git that the head it merges is the head that was reviewed and
 gated. Python 3.8+, stdlib, git 2.38+ and the gh CLI.
 
-Usage: python3 .specs/kit/scripts/provenance.py PR [--repo OWNER/NAME] [--specs DIR]
+Usage: python3 .specs/kit/scripts/provenance.py PR [--repo OWNER/NAME] [--specs DIR] [--scoped]
        run it in a clone that has the PR's commits (git fetch origin pull/<PR>/head) and its base (git fetch origin
        <base>); DIR = the .specs/ this script is installed in. A PASS prints the full head SHA: merge exactly that
        head with `gh pr merge PR --match-head-commit <sha>`, so a push after the check makes the merge fail.
@@ -13,6 +13,10 @@ baseRefOid: every table row `pass`, `- commit:` the head and not dirty, `- verdi
 A failed, `not run` or missing row fails, so a run of some of the gates fails too. The review claim is the
 `- reviewed at: <sha>` item of the `### Review` block (ready.py's check_review); nothing else counts. HTML comments and
 fenced code count for nothing, as in ready.py. Run it from a trusted copy of the base, never the PR's own checkout.
+--scoped (the merge bar passes it, only for a PR into a branch other than the default one) also takes gates.py's scoped
+block: S = gates.scope of the paths changed from `git merge-base baseRefOid head` to the head under the Gates table at
+baseRefOid (never the head's); a row in S must still pass, one outside it may read `skipped (out of scope)`. No merge
+base, or any git failure, is exit 2. The PASS line names `scoped: <k> of <m> rows`.
 It passes when the gates hold at the head, and the reviewed SHA is the head too or every commit after it is a clean
 merge of the base: the walk along first parents from the head reaches the reviewed commit through merge commits only,
 each with a second parent in baseRefOid and a tree that is exactly what `git merge-tree` makes of its two parents (no
@@ -62,7 +66,7 @@ def reviewed_sha(text):
     return None, "no `- reviewed at: <sha>` item in the ### Review block"
 
 
-def check(pr, repo, specs):
+def check(pr, repo, specs, scoped=False):
     """(True, why) or (False, why)."""
     _, out = run(["gh", "pr", "view", str(pr), "--json", "body,headRefOid,baseRefName,baseRefOid", *repo])
     try:
@@ -76,19 +80,26 @@ def check(pr, repo, specs):
     s = lambda x: x[:10]
     rel = specs.name + "/steering/spec-rules.md"
     try:
-        rows = gates.gate_rows(tiers.profile_at(specs.parent, base_oid, rel) or "")
+        rows = gates.gate_rows(tiers.profile_at(specs.parent, base_oid, rel) or "", globs=True)
     except ValueError as e:
         raise Fail("%s at %s: %s" % (rel, s(base_oid), e))
     if not rows:
         raise Fail("no Gates table in %s at the base %s" % (rel, s(base_oid)))
-    g = ready.check_gates(text, [r[0] for r in rows], head, True)
+    need = None
+    if scoped:  # the base's table and globs: a head that narrows a row's globs cannot narrow its own check
+        try:
+            need = ready.scoped_need(specs.parent, rows, base_oid, head, rel)
+        except ValueError as e:  # no merge base or a git failure: exit 2, refused
+            raise Fail(str(e))
+    g = ready.check_gates(text, [r[0] for r in rows], head, True, need=need)
     if not g["ok"]:
         return False, "the ### Gates block does not hold at the head %s: %s" % (s(head), "; ".join(g["problems"]))
     sha, note = reviewed_sha(text)
     if sha is None:
         return False, note
     reviewed = commit(sha, "the reviewed SHA")
-    merge = "; merge it with: gh pr merge %d --match-head-commit %s" % (pr, head)
+    merge = ("; scoped: %d of %d rows" % (len(need), len(rows)) if scoped else "") + (
+        "; merge it with: gh pr merge %d --match-head-commit %s" % (pr, head))
     if reviewed == head:
         return True, "reviewed and gated at the head %s%s%s" % (head, note, merge)
     if git("merge-base", "--is-ancestor", reviewed, head, ok=(0, 1))[0]:
@@ -117,11 +128,12 @@ def main(argv=None):
     p.add_argument("pr", type=int)
     p.add_argument("--repo")
     p.add_argument("--specs", type=Path, default=Path(__file__).resolve().parents[2])
+    p.add_argument("--scoped", action="store_true")
     a = p.parse_args(argv)
     if a.pr <= 0 or (a.repo is not None and not REPO.fullmatch(a.repo)):
         p.error("PR wants a positive number, --repo OWNER/NAME")
     try:
-        good, why = check(a.pr, ["-R", a.repo] if a.repo else [], a.specs.resolve())
+        good, why = check(a.pr, ["-R", a.repo] if a.repo else [], a.specs.resolve(), a.scoped)
     except Fail as e:
         print("provenance: %s" % e, file=sys.stderr)
         return 2

@@ -37,8 +37,8 @@ The base:
   evidence     an Evidence heading or bold label with text, or an image or link in "See it in action". A line saying
                "Evidence block" or "Evidence section" with no Evidence heading fails on its line.
 The Review scope, `### Review` to the closing marker or the end of the body: one `### Review` line; one `VERDICT: CLEAN`
-line and no other verdict line (gates.py's `verdict: ready (N passed)` or `not ready (F failed, R not run)` is none); no heading (ATX or
-setext), list item or bold lead starting with BLOCKER or BLOCKERS, behind any markup, a [tag] or a checkbox, unless it
+line and no other verdict line (gates.py's `verdict: ready (N passed)`, `ready (N passed, S out of scope)` or `not ready (F failed, R not run)` is
+none); no heading (ATX or setext), list item or bold lead starting with BLOCKER or BLOCKERS, behind any markup, a [tag] or a checkbox, unless it
 says only none or 0 (a heading: its section, up to the next heading of the same or a higher level, is that one line), or
 unless it is a list item or bold lead whose words after an optional id (holding a digit or #) and (...) start with
 fixed, closed or resolved, and that names no other BLOCKER after that word (a closed blocker, trusted as VERDICT: CLEAN
@@ -82,7 +82,7 @@ NONE = re.compile(r"\W*(?:none|0)\W*", re.I)
 VERDICT = re.compile(r"\W*VERDICT\W*:\W*(CLEAN|BLOCKED)\b", re.I)
 ANY_VERDICT = re.compile(r"\W*VERDICT\b[\W_]*(?::|(?:CLEAN|BLOCKED)\b)", re.I)  # a colon (any value), or CLEAN or BLOCKED
 # gates.py's verdict line as it prints it, quoted or wrapped anywhere (N, F and R stand for its counts in prose)
-GATES_VERDICT = re.compile(r"\W*verdict: (?:ready \(\w+ passed\)|not ready \(\w+ failed, \w+ not run\))")
+GATES_VERDICT = re.compile(r"\W*verdict: (?:ready \(\w+ passed(?:, \w+ out of scope)?\)|not ready \(\w+ failed, \w+ not run\))")
 GATES_LINE = re.compile(r"- gates at ([0-9a-f]{7,40}): rc (\d+) \(run by [^)]+\)\s*")
 REVIEW_HEADING = re.compile(r" {0,3}#{1,6}\s+[\W_]*Review[\W_]*(?:\(.*\))?\s*$", re.I)  # with markup or (round N)
 SETEXT = re.compile(r" {0,3}(=+|-+)\s*")

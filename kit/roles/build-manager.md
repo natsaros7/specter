@@ -22,7 +22,7 @@ Organizer.
 - Unblocking builders: answering a question the design already answers, or finding who can.
 - Build decisions against the goal: two-way doors inside the approved design.
 - A task that hit the fix-round cap: two fix rounds (the Builder's retry, then the Planner's deep round) and it comes
-  to you. You decide, or you convene the Board (`escalate.md`).
+  to you. A task whose retry failed exactly as its first round comes after one (`gates-repeat`). You decide, or you convene the Board (`escalate.md`).
 - Flagging a task that needed the deep fix round as under-specified, for the retro. That flag credits the builder.
 
 ## Decides alone

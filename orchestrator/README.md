@@ -24,7 +24,9 @@ worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review b
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
 `scan_text.py` flags reads `(agent-directed text withheld)`, and so does every line of the whole text that it flags,
 with no allow-list, or that holds a token; the journal's `pr` event counts them as `withheld`). Gate failures and review blockers spend the same
-fix-round counter (builder, builder, planner); gates run again before every re-review. A report in the wrong shape (a review's verdict
+fix-round counter (builder, builder, planner); gates run again before every re-review. Two red rounds in a row with the same
+failure (`escalation.fingerprint`: the error lines with folders, line numbers, timings and hashes masked) halt as `gates-repeat`
+instead of reaching the planner, unless the red gate is a spec check. A report in the wrong shape (a review's verdict
 table; a writer's `### Behaviour` bullets, checked after the trust check, before the gates) gets one `reformat` dispatch, a retry, in its
 outbox; a second slip halts `review-shape` or `unexpected`, and so does a reformatted table with fewer complete blockers than the report
 held. A blocker row with an empty Location, Evidence, Trigger or Consequence is an advisory, with a journal warning. A fix prompt carries the
@@ -42,8 +44,8 @@ does not load or flags more than 5 lines), for a `decision` whose writer or pass
 (a halt of its own: after the round's commit and trust check, before any gate; for the pass list, before round 0 is
 written or committed) `## Decision needed (the agents' question, unverified)`
 quoted the same way, then the paths.
-Categories: infra fault, decision needed, gates red after the cap, AI-run budget spent, review blockers, trust or security tripwire,
-unexpected state;
+Categories: infra fault, decision needed, gates red after the cap, gates red the same way twice, AI-run budget spent, review
+blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 Each kind also names the rung of the escalation ladder that should decide it, and the brief lists `- rung: <rung>` in `## What happened`
@@ -94,6 +96,7 @@ agent text: the kind's default in the table below, or the one a `decision` site 
 | `infra`, `docker`, `preflight` | operations manager | environment |
 | `unexpected` | operations manager | factory defect |
 | `gates` | build manager | correct stop (spec when the last red gate is a spec check) |
+| `gates-repeat` | build manager | correct stop |
 | `gate-limit` | build manager | environment |
 | `budget-build` | build manager | correct stop |
 | `review` | inspection manager | correct stop |
@@ -238,7 +241,7 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
    `box_cpus` (default `2`), `gate_cpus` (the gate containers' CPUs, task and story tip, default: `box_cpus`; the example sets 6, because
-   `tests/gates.sh` shards G6 only at 4 or more; more than the VM has makes `docker run` fail), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
+   `tests/gates.sh` shards G3 and G6 only at 4 or more, a third of the CPUs to G3 and the rest to G6; more than the VM has makes `docker run` fail), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network specter-<run>-net --sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1
    --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -e PYTHONDONTWRITEBYTECODE=1
@@ -292,6 +295,15 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    An export that grows past 4 GB halts the task (checked after the run). A box's `target/` does not reach the gates (the clean removes it), so a red G3's `target/build.log` stays in the export;
    the agent reruns the tests itself. `scripts/*`, `mvnw`, `mvnw.cmd` and `.mvn/*` stay guarded: an edit could still fake a
    green gate.
+
+   Scoped rounds (v265): every gate run of a task passes `--scope <run base>` (the sandbox's HEAD at setup) to `gates.py`, in
+   the gate container and on the host, so a round runs only the rows the task's diff can affect (a row with no `Runs on`
+   globs always runs); the others print `skipped (out of scope)` and the board shows them grey, as not run. `assemble` then
+   runs the base's `ready.py --scoped`. Both need the base's kit to know the flags (`gatebox.takes_scope`); an older kit, or
+   a Gates table without the column, runs every row, as before; no config key. The story tip's gate (v260) passes no scope
+   and runs every row. The bar checks a task PR's scoped block against the scope under its base's table at merge time: if
+   that table changes after the round (another task merged into the story widens a glob), a row the round skipped can become
+   needed, so the bar refuses and the task is gated again.
 
 Isolated: the host filesystem (only the mounts above), the
 operator's HOME, config and keychain, the docker socket, the gates' Maven cache, Linux capabilities, memory and CPU. Not

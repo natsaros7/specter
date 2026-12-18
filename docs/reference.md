@@ -75,11 +75,14 @@ python3 .specs/kit/scripts/spec_view.py FEATURE --adr   # one ADR stub per decid
 python3 .specs/kit/scripts/spec_view.py --all --out-dir D   # a page per feature, D/<feature>.html (--out FILE for one; no network, opens nothing)
 python3 .specs/kit/scripts/spec_sync_check.py     # code changed but no spec change? (the pre-commit hook)
 python3 .specs/kit/scripts/gates.py               # run the Gates table in steering/spec-rules.md, print a block for the PR
+python3 .specs/kit/scripts/gates.py --scope REF   # only the rows whose `Runs on` globs match a path changed since REF (any doubt: every row); no green marker
 python3 .specs/kit/scripts/tiers.py --check       # validate the Tiers table in steering/autonomy.md (tiers.py alone labels the staged change)
 python3 .specs/kit/scripts/tiers.py --evidence    # per tier from merged history: eligible, hold (why) or breach (metric, plus the demote: line); edits nothing
 python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt text, line cap; `readme` in spec-kit.json adds sections and denied words (exit 1 a FAIL, 2 a bad setting)
 python3 .specs/kit/scripts/hygiene.py            # size budgets as a ratchet, 80-line functions, `VAR=x func` in shell; `hygiene` in spec-kit.json (exit 1 a FAIL or no file, 2 a bad setting)
 python3 .specs/kit/scripts/provenance.py <pr> [--repo R] [--specs S]  # is the PR head the reviewed and gated head? (the merge bar)
+python3 .specs/kit/scripts/provenance.py <pr> --scoped   # also a scoped Gates block covering the diff, under the base's table (the bar; never main)
+python3 .specs/kit/scripts/ready.py --range A...B --scoped --pr F  # the same for a factory task PR into its integration branch (no --auto-merge)
 python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo R]  # summary-first parts, no placeholder, evidence, a clean Review gated at the head (the reviewed sha's tie to the head is provenance's)
 python3 .specs/kit/scripts/pr_body.py skeleton  # a body to start from: the labels the check reads, every slot a placeholder it flags
 python3 .specs/kit/scripts/pr_body.py fill --pr N --repo R --gates G --review V  # write the Gates block and review between the fill markers

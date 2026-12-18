@@ -1432,6 +1432,216 @@ def stale_review_bar():
 
 case("Q2: bar refuses a review at an older non-merge commit through provenance, nothing written", stale_review_bar)
 
+# --- v265 task 2: the bar takes a scoped block into a story branch only (REQ-V265-04, REQ-V265-05, REQ-V265-09) ---
+import ready  # noqa: E402
+
+
+def need_case(name, rows, need, want_ok, want=()):
+    """ready.check_gates on a block of rows over labels G1 to G3 at H, with need; ok as want_ok, each want in a problem."""
+    def run():
+        text = "### Gates\n%s\n- commit: %s\n" % (rows, H[:7])
+        g = ready.check_gates(text, ["G1", "G2", "G3"], H, True, need=need)
+        if g["ok"] != want_ok or any(not any(w in p for p in g["problems"]) for w in want):
+            return "want ok %s and %s, got ok %s: %s" % (want_ok, list(want), g["ok"], g["problems"])
+    case("REQ-V265-05: check_gates " + name, run)
+
+
+S_G2 = "- G1: pass (a)\n- G2: skipped (out of scope)\n- G3: pass (c)\n- verdict: ready (2 passed, 1 out of scope)"
+S_G3 = "- G1: pass (a)\n- G2: pass (b)\n- G3: skipped (out of scope)\n- verdict: ready (2 passed, 1 out of scope)"
+need_case("with need {G1, G3} accepts G2 skipped and the scoped verdict", S_G2, {"G1", "G3"}, True)
+need_case("with need {G1, G3} fails G3 skipped", S_G3, {"G1", "G3"}, False, ["lane 'G3' is skipped"])
+need_case("with need fails a FAIL row outside need", S_G2.replace("G2: skipped (out of scope)", "G2: FAIL (exit 1)"), {"G1", "G3"},
+          False, ["lane 'G2' is FAIL"])
+need_case("with need passes a full block", "- G1: pass (a)\n- G2: pass (b)\n- G3: pass (c)\n- verdict: ready (3 passed)", {"G1"}, True)
+need_case("with no need fails a scoped block (REQ-V265-04: main keeps today's verdicts)", S_G2, None, False, ["G2", "verdict"])
+
+# a story repo: integ cut at B0 under a three-row table with a Runs on column; the task head SH edits docs/a.md, SN then
+# narrows G2's globs at the head; integ moves on to B1 (src/x.py, outside the task's diff) and B2 (G3 widened to docs/**);
+# SO is an orphan head with no merge base
+S_TABLE = ("| # | Gate | Command | Runs on |\n|---|---|---|---|\n| G1 | Lint | `true` | |\n| G2 | Docs | `true` | `docs/**` |\n"
+           "| G3 | Code | `true` | `src/**` |\n")
+
+
+def scoped_repo():
+    t = Path(tempfile.mkdtemp(dir=TMP.name)) / "story"
+    git_(TMP.name, "init", "-q", "-b", "integ", str(t))
+    rules = t / ".specs/steering/spec-rules.md"
+
+    def commit(path, text, msg):
+        (t / path).parent.mkdir(parents=True, exist_ok=True)
+        (t / path).write_text(text)
+        git_(t, "add", "-A")
+        git_(t, "commit", "-q", "-m", msg)
+        return git_(t, "rev-parse", "HEAD")
+    b0 = commit(rules, S_TABLE, "base")
+    git_(t, "checkout", "-q", "-b", "task")
+    sh = commit("docs/a.md", "a\n", "docs")
+    sn = commit(rules, S_TABLE.replace("`docs/**`", "`docs/api/**`"), "narrow G2")
+    git_(t, "checkout", "-q", "integ")
+    b1 = commit("src/x.py", "x\n", "code on integ")
+    b2 = commit(rules, S_TABLE.replace("`src/**` |", "`src/**` `docs/**` |"), "widen G3")
+    git_(t, "checkout", "-q", "--orphan", "lone")
+    git_(t, "rm", "-rfq", ".")
+    so = commit("docs/a.md", "lone\n", "orphan")
+    git_(t, "checkout", "-qf", "integ")
+    return t, b0, sh, sn, b1, b2, so
+
+
+try:
+    SREPO, SB0, SH, SN, SB1, SB2, SO = scoped_repo()
+except Exception as e:  # a broken fixture fails its cases, never the run
+    SREPO, SB0 = None, "0" * 40
+    SH = SN = SB1 = SB2 = SO = SB0
+    print("FAIL the v265 story fixture: %s" % e)
+    failed.append("the v265 story fixture")
+G_ROWS = "### Gates\n- G1 Lint: pass (a)\n%s\n- commit: abc1234\n- verdict: %s\n"
+S_FULL = G_ROWS % ("- G2 Docs: pass (b)\n- G3 Code: pass (c)", "ready (3 passed)")
+S_RAN = G_ROWS % ("- G2 Docs: pass (b)\n- G3 Code: skipped (out of scope)\n- scope: 1 changed paths since abc1234; 2 of 3 rows",
+                  "ready (2 passed, 1 out of scope)")
+S_SKIPPED_G2 = G_ROWS % ("- G2 Docs: skipped (out of scope)\n- G3 Code: pass (c)", "ready (2 passed, 1 out of scope)")
+
+
+def prov(gates_block, head, base_oid, scoped=True, repo=None, specs=".specs"):
+    """(rc, output) of provenance.py on PR 7 in the story repo (or repo, its profile at specs), the fake gh answering its
+    view with the body bound to head."""
+    repo = repo or SREPO
+    d = Path(tempfile.mkdtemp(dir=TMP.name))
+    (d / "gh").write_text(FAKE_BAR_GH % sys.executable)
+    (d / "gh").chmod(0o755)
+    view_ = {"body": bound(body(gates=gates_block), head), "headRefOid": head, "baseRefName": "integ", "baseRefOid": base_oid}
+    (d / "spec.json").write_text(json.dumps({"view": [[0, view_, ""]]}))
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PATH="%s:%s" % (d, os.environ["PATH"]), GH_LOG=str(d / "gh.log"),
+               GH_SPEC=str(d / "spec.json"), **GENV)
+    cmd = [sys.executable, "-I", str(ROOT / "kit/scripts/provenance.py"), "7", "--repo", "o/r", "--specs", str(repo / specs)]
+    r = subprocess.run(cmd + (["--scoped"] if scoped else []), cwd=repo, capture_output=True, text=True, env=env, timeout=120)
+    return r.returncode, r.stdout + r.stderr
+
+
+def prov_case(name, gates_block, head, base_oid, rc_want, want, scoped=True):
+    def run():
+        rc, out = prov(gates_block, head(), base_oid(), scoped)
+        if rc != rc_want or any(w not in out for w in want):
+            return "want rc %s and %s, got rc %s: %s" % (rc_want, want, rc, out.strip()[-400:])
+    case("provenance: " + name, run)
+
+
+prov_case("--scoped passes a scoped block that ran the base table's scope of merge-base..head", S_RAN, lambda: SH, lambda: SB1, 0,
+          ["PASS", "scoped: 2 of 3 rows"])
+prov_case("--scoped fails a block that skipped a row the base's globs need", S_SKIPPED_G2, lambda: SH, lambda: SB1, 1,
+          ["FAIL", "lane 'G2 Docs' is skipped"])
+prov_case("--scoped fails it also when the head's own table narrowed that row's globs (a rules change: every row)", S_SKIPPED_G2, lambda: SN, lambda: SB1, 1,
+          ["FAIL", "lane 'G2 Docs' is skipped"])
+prov_case("--scoped reads baseRefOid's table: a row the base widened onto the diff is needed", S_RAN, lambda: SH, lambda: SB2, 1,
+          ["FAIL", "lane 'G3 Code' is skipped"])
+prov_case("--scoped passes a full block", S_FULL, lambda: SH, lambda: SB1, 0, ["PASS"])
+prov_case("without --scoped fails a scoped block whose needed rows all passed (REQ-V265-04)", S_RAN, lambda: SH, lambda: SB1, 1,
+          ["FAIL", "lane 'G3 Code' is skipped"], scoped=False)
+prov_case("--scoped on a head with no merge base with baseRefOid exits 2", S_RAN, lambda: SO, lambda: SB1, 2, ["no merge base"])
+
+
+def subfolder_rules():
+    """A profile under app/: a head that edits its Gates table is a rules change (the path from the repo top), so every
+    row is needed and a block that skipped G2 and G3 is refused."""
+    t = Path(tempfile.mkdtemp(dir=TMP.name)) / "sub"
+    git_(TMP.name, "init", "-q", "-b", "integ", str(t))
+    rules = t / "app/.specs/steering/spec-rules.md"
+    rules.parent.mkdir(parents=True)
+    table = ("| # | Gate | Command | Runs on |\n|---|---|---|---|\n| G1 | Lint | `true` | |\n| G2 | Docs | `true` | `app/docs/**` |\n"
+             "| G3 | Code | `true` | `app/src/**` |\n| G4 | Specs | `true` | `app/.specs/**` |\n")
+    rules.write_text(table)
+    git_(t, "add", "-A")
+    git_(t, "commit", "-q", "-m", "base")
+    base = git_(t, "rev-parse", "HEAD")
+    git_(t, "checkout", "-q", "-b", "task")
+    rules.write_text(table.replace("| G3 | Code | `true` |", "| G3 | Code | `echo x` |"))
+    git_(t, "commit", "-qam", "G3 command")
+    head = git_(t, "rev-parse", "HEAD")
+    block = G_ROWS % ("- G2 Docs: skipped (out of scope)\n- G3 Code: skipped (out of scope)\n- G4 Specs: pass (d)",
+                      "ready (2 passed, 2 out of scope)")
+    rc, out = prov(block, head, base, repo=t, specs="app/.specs")
+    if rc != 1 or "lane 'G2 Docs' is skipped" not in out or "lane 'G3 Code' is skipped" not in out:
+        return "want rc 1 and G2, G3 skipped refused, got rc %s: %s" % (rc, out.strip()[-400:])
+
+
+case("provenance: --scoped with the profile in a subfolder (app/.specs) sees a Gates table edit as a rules change", subfolder_rules)
+
+
+def runs_on_edit():
+    """ready.py --range: a head whose table differs only in a Runs on cell goes to the human."""
+    pr_md = Path(tempfile.mkdtemp(dir=TMP.name)) / "pr.md"
+    pr_md.write_text(bound(body(gates=S_FULL), SN))
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "kit/scripts/ready.py"), "--specs", str(SREPO / ".specs"), "--range",
+                        SB0 + "..." + SN, "--pr", str(pr_md)], cwd=SREPO, capture_output=True, text=True, timeout=120)
+    if r.returncode != 1 or "Gates table changed in this change" not in r.stdout + r.stderr:
+        return "rc %s: %s" % (r.returncode, (r.stdout + r.stderr).strip()[-400:])
+
+
+case("ready.py: a Runs on edit at the head goes to the human (gate_rows globs)", runs_on_edit)
+
+
+def ready_run(gates_block, a, b, *flags):
+    """(rc, output) of ready.py --range a...b (no --range when a is None) on the story repo; the body holds gates_block bound to b and a Review that
+    ready.py takes (rules: the merge base SB0)."""
+    review = ("### Review\n- implementer: claude-sonnet-5-5\n- reviewer: gpt-5-1 (deep)\n- rules: %s\n- rounds: 1\n"
+              "| Severity | Location | Evidence | Trigger | Consequence | Fix |\n|---|---|---|---|---|---|\n"
+              "| advisory | docs/a.md:1 | | | | follow-up |\n" % SB0[:7])
+    pr_md = Path(tempfile.mkdtemp(dir=TMP.name)) / "pr.md"
+    pr_md.write_text("Body\n\n" + gates_block.replace("abc1234", b[:7]) + "\n" + review)
+    r = subprocess.run([sys.executable, "-I", str(ROOT / "kit/scripts/ready.py"), "--specs", str(SREPO / ".specs"), "--pr", str(pr_md),
+                        *(["--range", a + "..." + b] if a else []), *flags], cwd=SREPO, capture_output=True, text=True, timeout=120)
+    return r.returncode, r.stdout + r.stderr
+
+
+def ready_case(name, gates_block, a, b, rc_want, want, *flags):
+    def run():
+        rc, out = ready_run(gates_block, a(), b(), *flags)
+        if rc != rc_want or any(w not in out for w in want):
+            return "want rc %s and %s, got rc %s: %s" % (rc_want, want, rc, out.strip()[-400:])
+    case("ready.py: " + name, run)
+
+
+ready_case("--scoped passes a scoped block covering its diff", S_RAN, lambda: SB1, lambda: SH, 0, ["verdict: ready"], "--scoped")
+ready_case("--scoped fails a block with a needed row skipped", S_SKIPPED_G2, lambda: SB1, lambda: SH, 1,
+           ["lane 'G2 Docs' is skipped"], "--scoped")
+ready_case("without --scoped fails the same scoped block (REQ-V265-04)", S_RAN, lambda: SB1, lambda: SH, 1, ["lane 'G3 Code' is skipped"])
+ready_case("--scoped needs --range", S_RAN, lambda: None, lambda: SH, 2, ["--scoped needs --range"], "--scoped")
+ready_case("--scoped refuses --auto-merge (a scoped block never merges without the bar)", S_RAN, lambda: SB1, lambda: SH, 2,
+           ["--scoped needs --range and no --auto-merge"], "--scoped", "--auto-merge")
+
+
+def need_no_merge_base():
+    """The shared helper: no merge base of the base and the head raises, so ready.py --scoped and provenance --scoped fail."""
+    rows = [("G1 Lint", "true", ()), ("G2 Docs", "true", ("docs/**",)), ("G3 Code", "true", ("src/**",))]
+    try:
+        got = ready.scoped_need(SREPO, rows, SB1, SO, ".specs/steering/spec-rules.md")
+    except ValueError as e:
+        return None if "no merge base" in str(e) else "wrong error: %s" % e
+    return "want ValueError, got %s" % got
+
+
+case("ready.scoped_need: no merge base raises (ready.py --scoped and provenance --scoped fail)", need_no_merge_base)
+ready_case("--scoped on a head with no merge base fails (the range has none: refused before the scope)", S_RAN, lambda: SB1,
+           lambda: SO, 2, ["cannot resolve --range"], "--scoped")
+ARGV = "    print('provenance argv: %r' % sys.argv[1:])\n    " + PASS + "    sys.exit(0)\n"
+
+
+def bar_scoped():
+    rc, out, calls, _ = run_bar(kit=fake_kit(ARGV))
+    if rc != 0 or "provenance argv:" not in out or "'--scoped'" not in out:
+        return "rc %s: %s" % (rc, out.strip()[-400:])
+
+
+def bar_main_first():
+    rc, out, calls, _ = run_bar(kit=fake_kit(ARGV), reads=[[0, pr(base="main"), ""]])
+    if rc != 1 or writes(calls) or "default branch" not in out or "provenance argv:" in out:
+        return "rc %s, writes %s: %s" % (rc, writes(calls), out.strip()[-400:])
+
+
+case("bar: provenance runs with --scoped (REQ-V265-05)", bar_scoped)
+case("bar: a PR into the default branch is refused before provenance runs (REQ-V265-04)", bar_main_first)
+expect("REQ-V265-09: a scoped gates verdict line in a Review block is a gates verdict line, not a second VERDICT",
+       body(review=REVIEW + "- verdict: ready (2 passed, 3 out of scope)\n"))
+
 print("merge_bar_test: %d failed" % len(failed) if failed else "merge_bar_test: all passed", flush=True)
 TMP.cleanup()
 sys.exit(1 if failed else 0)

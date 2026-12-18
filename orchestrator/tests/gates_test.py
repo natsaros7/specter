@@ -4,11 +4,15 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import assemble  # noqa: E402
+import board_model  # noqa: E402
 import gatebox  # noqa: E402
+import gaterun  # noqa: E402
 import ratchet  # noqa: E402
 
 # the base of the shell cases: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) pinned and in long_lines,
@@ -122,6 +126,123 @@ class RefusalTest(unittest.TestCase):
 
     def test_should_refuse_when_a_row_cannot_be_parsed(self):
         self.assertIn("cannot parse", refused("sh 'scripts/x"))
+
+
+class ScopeTest(unittest.TestCase):
+    """v265 (REQ-V265-06, REQ-V265-04): a task's gate runs pass --scope <run base>; the story tip's argv has none."""
+    ARGS = ("n", "img", "4g", 6, "/base", "/exp", 60)
+
+    def tmp(self):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        return d
+
+    def stub(self, d, kit="import sys\nprint(sys.argv[1:])  # usage: [--scope REF]\n", ready="# usage: [--range A...B [--scoped]]\n"):
+        run = gaterun.Gates()
+        run.cfg = {"runtime": "container", "gate_image": None, "box_image": "img", "box_memory": "4g", "box_cpus": 2, "gate_cpus": 6,
+                   "timeout_s": 60}
+        run.outputs, run.gatesdir, run.sandbox, run.head, run.base = [], d / "gates", d / "sandbox", "h" * 40, "b" * 40
+        run.base_wt, run.task_wt, run.journal = d / "base", d / "task", mock.Mock(path=d / "run-1.jsonl")
+        script = run.base_wt / ".specs/kit/scripts/gates.py"  # the base's gates.py: the one both runs execute
+        script.parent.mkdir(parents=True)
+        script.write_text(kit)
+        (script.parent / "ready.py").write_text(ready)  # the base's ready.py: the one assemble runs
+        run.task_wt.mkdir()
+        return run
+
+    def argvs(self, run, d):
+        """(container argv, host argv) of one round each."""
+        with mock.patch.object(gatebox, "export"), mock.patch.object(gatebox, "run", return_value=0) as box:
+            run.gate_container(d / "gate-0.out", {})
+        run.gates_host(d / "gate-1.out", {})
+        return box.call_args[0][0], (d / "gate-1.out").read_text()
+
+    def test_should_end_the_argv_with_the_scope_when_one_is_given(self):
+        self.assertEqual(gatebox.argv(*self.ARGS, scope="abc123")[-2:], ["--scope", "abc123"])
+
+    def test_should_hold_no_scope_when_none_is_given(self):
+        self.assertNotIn("--scope", gatebox.argv(*self.ARGS))
+
+    def test_should_leave_both_commits_when_export_gets_a_base(self):
+        sb, git = self.tmp() / "sb", lambda *a: gatebox._git(sb, *a).stdout.strip()
+        sb.mkdir()
+        git("init", "-q")
+        for name in ("a.txt", "b.txt"):
+            (sb / name).write_text(name)
+            git("add", name)
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", name)
+        base, head = git("rev-parse", "HEAD~1"), git("rev-parse", "HEAD")
+        dest = self.tmp() / "export"
+        gatebox.export(sb, head, dest, base=base)
+        self.assertEqual(gatebox._git(dest, "diff", "--name-only", base, "HEAD").stdout.split(), ["b.txt"])
+
+    def test_should_read_a_skipped_row_as_todo(self):
+        text = "### Gates\n- G1: pass (ok)\n- G2: skipped (out of scope)\n- verdict: ready (1 passed, 1 out of scope)\n"
+        self.assertEqual(board_model.parse_gate_rows(text), [("G1", "ok"), ("G2", "todo")])
+
+    def test_should_scope_the_container_run_to_the_run_base(self):
+        d = self.tmp()
+        run = self.stub(d)
+        with mock.patch.object(gatebox, "export") as export, mock.patch.object(gatebox, "run", return_value=0) as box:
+            self.assertEqual(run.gate_container(d / "gate-0.out", {}), 0)
+        self.assertEqual(export.call_args[1]["base"], run.base)
+        self.assertEqual(box.call_args[0][0][-2:], ["--scope", run.base])
+        self.assertEqual(box.call_args[0][0][0], "docker")
+
+    def test_should_run_every_row_when_the_base_gates_py_predates_scope(self):
+        d = self.tmp()
+        box, host = self.argvs(self.stub(d, kit="import sys\nprint(sys.argv[1:])\n"), d)
+        self.assertEqual(box[-2], "--file")
+        self.assertNotIn("--scope", host)
+
+    def test_should_run_every_row_when_the_base_has_no_gates_py(self):
+        d = self.tmp()
+        run = self.stub(d)
+        (run.base_wt / ".specs/kit/scripts/gates.py").unlink()
+        self.assertFalse(gatebox.takes_scope(run.base_wt))
+
+    def test_should_scope_both_runs_when_the_base_gates_py_knows_scope(self):
+        d = self.tmp()
+        run = self.stub(d)
+        box, host = self.argvs(run, d)
+        self.assertEqual(box[-2:], ["--scope", run.base])
+        self.assertTrue(host.rstrip().endswith("'--scope', '%s']" % run.base), host)
+
+    def test_should_run_every_row_when_the_base_ready_py_cannot_take_a_scoped_block(self):
+        d = self.tmp()
+        run = self.stub(d, ready="# usage: [--range A...B]\n")  # a scoped round would end in a PR ready.py always refuses
+        box, host = self.argvs(run, d)
+        self.assertEqual(box[-2], "--file")
+        self.assertNotIn("--scope", host)
+
+    def pr(self, run, d):
+        """assemble.pr on the stub run, its last round green and scoped: (the ready.py argv, the run after pr())."""
+        a = type("A", (assemble.Assemble,), {"summary": lambda s: "summary", "what_and_why": lambda s: "### What and why"})()
+        a.__dict__.update(vars(run))
+        out = d / "gate-0.out"
+        out.write_text("### Gates\n- G1: pass (ok)\n- G2: skipped (out of scope)\n- commit: %s\n- verdict: ready (1 passed, 1 out of scope)\n"
+                       % run.head[:7])
+        a.outputs, a.runs, a.last_report, a.round, a.rows, a.complexity, a.tier_reviewer, a.tier_text = [out], d / "runs", \
+            "### Behaviour\n- a change\n", 0, [], None, None, "### Risk tier"
+        a.cfg["runners"] = {r: {"model": "claude-opus-5-5"} for r in ("builder", "planner", "inspector")}
+        a.plat, a.stop, a.words, a.feature, a.n, calls = None, None, "a change", "f", 1, []
+        a.kit = lambda script, *args: calls.append((script, args)) or mock.Mock(returncode=0, stdout="### Readiness\n- verdict: ready", stderr="")
+        a.pr()
+        return dict(calls)["ready.py"], a
+
+    def test_should_ask_ready_py_for_the_scoped_check_when_the_round_was_scoped(self):
+        d = self.tmp()
+        args, a = self.pr(self.stub(d), d)
+        self.assertEqual(args, ("--range", "%s...%s" % (a.base, a.head), "--scoped", "--pr", str(a.runs / "pr.md")))
+        self.assertIsNone(a.stop)  # ready: no draft, no halt
+        self.assertIn("- verdict: ready (1 passed, 1 out of scope)", (a.runs / "pr.md").read_text())
+
+    def test_should_ask_ready_py_for_the_strict_check_when_the_round_ran_every_row(self):
+        for name, kit, ready in (("old gates.py", "print(1)\n", "--scoped"), ("old ready.py", "--scope", "# --range only\n")):
+            with self.subTest(name):
+                d = self.tmp()
+                args, a = self.pr(self.stub(d, kit=kit, ready=ready), d)
+                self.assertNotIn("--scoped", args)
 
 
 class RowsTest(unittest.TestCase):
