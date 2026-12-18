@@ -323,6 +323,36 @@ class ByHandTest(unittest.TestCase):
         self.assertEqual(len(spec_station.SpecRun.guard_check(run, "g")), 1)  # one of two: the line goes in the PR body, no raise
 
 
+class UnbuildableTest(unittest.TestCase):
+    """[REQ-V280-07] A buildable task the factory cannot run: no design Touches (#654), or Touches naming only tasks.md (#661)."""
+    def test_should_name_a_task_whose_touches_are_only_in_tasks_md_or_name_only_tasks_md_or_that_has_no_heading(self):
+        tasks = ("- [ ] 1 a — [R-1]\n  Touches: `docs/a.md`\n- [ ] 2 record the gates — [R-2]\n- [ ] 3 c — [R-3]\n"
+                 "- [ ] 4 the story PR · after: 1, 2, 3 — [R-4]\n")
+        design = "### Task 1\nProse.\n### Task 2\n- **Touches:** `.specs/features/g/tasks.md`, `tasks.md`\n"
+        self.assertEqual(spec_station.unbuildable(tasks, design, "g"), [
+            'task 1: no "- **Touches:**" bullet under "### Task 1" in design.md',
+            "task 2: Touches name only tasks.md, which the orchestrator ticks",
+            'task 3: no "- **Touches:**" bullet under "### Task 3" in design.md'])
+
+    def test_should_name_none_for_the_story_pr_task_a_decision_task_or_a_valid_spec(self):
+        self.assertEqual(spec_station.unbuildable(TASKS, DESIGN, "g"), [])  # task 2 is a DECISION, task 3 the story PR
+        design = "### Task 1\n- **Touches:** `.specs/features/g/tasks.md`, `docs/a.md`\n"
+        self.assertEqual(spec_station.unbuildable(TASKS.replace("DECISION", "b"), design + "### Task 2\n- **Touches:** `x.py`\n", "g"), [])
+
+    def test_should_send_the_lines_to_the_lint_fix_and_halt_as_spec_when_a_clean_lint_leaves_them(self):
+        f = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, f, True)
+        (f / ".specs/features/g").mkdir(parents=True)
+        (f / ".specs/features/g/tasks.md").write_text(TASKS.replace("DECISION", "b"))
+        (f / ".specs/features/g/design.md").write_text(DESIGN.split("### Task 2")[0])
+        fixes, run = [], SimpleNamespace(task_wt=f, reports=f, journal=core.Journal("g", root=f / "state"), at_base=str, accept=lambda: "g",
+                                         dispatch=lambda *a, **k: fixes.append(k["fix"]), kit=lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+        with self.assertRaises(spec_station.Halt) as h:
+            spec_station.SpecRun.write(run, {"title": "t"})
+        self.assertEqual((h.exception.kind, h.exception.cause, len(fixes)), ("decision", "spec", 2))
+        self.assertIn('FAIL task 2: no "- **Touches:**" bullet under "### Task 2"', fixes[1])
+
+
 class HeldTest(Base):
     """[REQ-V280-01] [REQ-V280-02] A story hold takes a kind of the one map; its cause reaches the journal and the hold comment."""
     def test_should_pass_a_kinds_key_or_h_kind_to_every_held_and_never_a_rung(self):
