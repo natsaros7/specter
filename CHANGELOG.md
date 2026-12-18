@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, fewer wasted fix rounds and shorter gate rounds (v264, #678)
+
+- A task whose gates fail the same way twice in a row escalates as `gates` after that round instead of spending the
+  planner round on it (#133). Hashes, paths and numbers don't count as a difference. In 52 journaled runs, no repeated
+  failure was ever fixed by a later round.
+- G3 and G6 shard by measured section time (`tests/shard.sh`), and `tests/gates.sh` sizes the shard counts from the
+  CPUs: G3 gets a third (2 to 4), G6 the rest (4 to 8). Before, G6 always took 4 round-robin shards and G3 ran in line.
+
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 
 - The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example
