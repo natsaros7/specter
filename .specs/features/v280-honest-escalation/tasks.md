@@ -69,7 +69,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   and `fakes/specwrite.py`'s design Touches. Trust layer: built by hand on deep; deep review
   Verify: `python3 -B orchestrator/tests/operations_test.py` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 (o31
   runs the spec station with the fake); then the full gates through `gates.py --head`
-- [x] 6 **Live proof on the mirror, then the story PR.** A card run with `line.py`; the story PR to `main` · after: 1, 2, 3, 4, 5 — [REQ-V280-08]
+- [ ] 6 **Live proof on the mirror, then the story PR.** A card run with `line.py`; the story PR to `main` · after: 1, 2, 3, 4, 5 — [REQ-V280-08]
   Goal: the maintainer sees honest escalation on a real run before he merges
   Read: `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout); `tests/live/dogfood/README.md`
   Do: rebuild the dogfood mirror from the integration tip; the maintainer picks a small card; run `line.py` at each wait
