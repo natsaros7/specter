@@ -112,3 +112,11 @@ change, no config key.
   not-in-this-PR the bar's base pin (requirements Out of scope). The maintainer merges it
   Verify: the eval's table; the tip block reads `- verdict: ready (5 passed)` with no `- scope:` line; `sh tests/gates.sh
   --docker` exits 0 at the story tip through `gates.py --head` with no `--scope`
+- [ ] 6 **Inline code is not a link.** `spec_lint.broken_links` strips inline code spans as it strips fenced blocks (found by the live proof, #681) — [REQ-V265-09]
+  Touches: `kit/scripts/spec_lint.py` (`CODE`, `broken_links`), `tests/prop.py` (property 11).
+  Goal: link syntax quoted in backticks, as in an Inspector's pass list the Builder may not edit, no longer fails G4;
+  every bare link is still checked. Task 5's live run waits on it
+  Do: red first: property 11 fails (a link inside a 1 to 3 backtick span reported broken); then the strip. A run of N
+  backticks closes on N and never crosses a blank line; an unclosed run is literal. `spec_lint.py` keeps its pinned 982 lines
+  Verify: `python3 -B tests/prop.py` exits 0 (G6 o12 runs it); `python3 kit/scripts/spec_lint.py --specs .specs` and
+  `--cites` exit 0; `python3 kit/scripts/hygiene.py --specs .specs` exits 0
