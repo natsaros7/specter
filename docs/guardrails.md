@@ -239,7 +239,7 @@ These are open on purpose. Each has a `shortcut:` comment or an issue; most name
 | `ready.py`: equal Gates commands do not mean equal scripts, `req_id_pattern` comes from the working tree, an under-tier reviewer is only a warning, rounds are declared | `kit/scripts/ready.py#main`, `kit/scripts/ready.py#check_review` | as each comment says |
 | `gates.py` has no timeout and does not compare untracked file content | `kit/scripts/gates.py#execute`, `kit/scripts/gates.py#tree` | when a gate can hang or edits untracked files |
 | Host-mode containment is detection only: a same-uid adversary, `setsid`, build tools behind a guarded script | `orchestrator/workspace.py#verify`, `orchestrator/core.py#run_role`, `orchestrator/gatebox.py#refusal` | the container runtime, which platform mode already requires |
-| Headless agents in host mode load the operator's user-scope agent instructions and settings | `orchestrator/README.md` (Run it, runner notes) | the container runtime's clean `HOME` removes it |
+| Headless agents in host mode load the operator's user-scope agent instructions and settings | `docs/factory-config.md` (Runner notes) | the container runtime's clean `HOME` removes it |
 | The gate container's disk use is checked after the run | `orchestrator/gatebox.py#EXPORT_MAX` | none named |
 | The `--docker` gate image is not pinned by digest | `tests/gates.sh` | when CI uses it |
 | Specter's own `main` has no branch protection and no CI; the pre-push hook is local and skippable | `.specs/steering/autonomy.md` Guardrails | a maintainer decision; the Guardrails row stays undeclared until then |

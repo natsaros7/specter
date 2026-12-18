@@ -13,9 +13,9 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `timeout_s` | `2700` | `60..14400` | Seconds one agent dispatch or one gate run may take; in a box `timeout` also ends it at `timeout_s + 30`. |
 | `max_dispatches` | `7` | `1..7` | Agent runs per task: the pass list, the build round, two fix rounds and three reviews. Retries do not count. |
 | `runners` | required | `planner`, `builder` and `inspector` | One runner per role. The retired names `runners.generator` and `runners.reviewer` are read as `builder` and `inspector` for one release. |
-| `runners.planner` | required | an object | The pass list, the last fix round and every manager seat; must be a deep model for a seat to run. |
+| `runners.planner` | required | an object | The last fix round and every manager seat; must be a deep model for a seat to run. |
 | `runners.builder` | required | an object | The build round and the first fix round. |
-| `runners.inspector` | required | an object | The review; its model must differ from the builder's. |
+| `runners.inspector` | required | an object | The pass list and the review; its model must differ from the builder's. |
 | `runners.<role>.cmd` | required | a non-empty list of strings | The agent command; the prompt goes on stdin. On the host it may not hold `Bash`, `bypassPermissions` or `--dangerously-skip-permissions`. |
 | `runners.<role>.model` | required | a full model id like `claude-opus-5-5` | Must equal the `--model` in `cmd` when `cmd` names one; the PR's reviewer line and the family check read it. |
 | `runners.<role>.report` | `"file"` | any | Accepted and ignored: a report is always a file. |
@@ -38,3 +38,41 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `organize` | - | an object | Settings of `orchestrator/organize.py`. |
 | `organize.story_usd` | `15` | `1..200` | The USD budget of one story's task runs. |
 | `organize.status_issue` | - | an issue number | Where the story-end digest is posted; none means the picked card (`orchestrator/organize.py#main`). |
+
+## Environment
+
+Read from the operator's shell, never from the config:
+
+- `CLAUDE_CODE_OAUTH_TOKEN`: the model credential for `runtime: container`, passed to the box by name only;
+  `orchestrator/core.py#load_config` exits 2 when it is unset.
+- `SPECTER_EGRESS_WAIT_S`: seconds a container task waits for the egress relay's ready line (default 10, range above 0 up to
+  300); a bad value halts `infra` before anything is made (`orchestrator/egress.py#start`).
+
+## Runner notes
+
+The headless `claude` CLI as probed on 2026-11-29 (claude 2.1.332), the record behind the runner configs:
+
+- Print mode: `claude -p` reads the prompt on stdin. `--model <full id>`, `--permission-mode acceptEdits`,
+  `--allowedTools Read Edit Write Glob Grep` (variadic, so keep it last), `--output-format stream-json --verbose` (without
+  `--verbose` print mode refuses stream-json; probed 2026-11-30 in `specter-box:0.2`). Its last line is the same result object
+  `json` prints; the lines before it carry every tool call and result.
+- Lean runners (v263, #664): the examples add `--tools <the --allowedTools list, comma-separated>`, `--disable-slash-commands`
+  and `--strict-mcp-config`, so a dispatch is offered only its tools (no WebSearch, WebFetch, ScheduleWakeup or Monitor), no
+  skills and no MCP servers. Without them each first turn wrote about 6k more tokens, and builders could sleep. Add the
+  three flags to an existing config by hand; a runner that needs a new tool names it in both lists.
+- The runner's `model` key must equal the `--model` (or `--model=`) in its `cmd`, when `cmd` names one: the PR's
+  `reviewer:` line and the inspector-differs-from-builder check read `model`.
+- Auth: the CLI reads its login from the macOS keychain, found through `HOME` plus **`USER`**. With only the default
+  allowlist (no `USER`) it prints `Not logged in`; `LOGNAME` alone does not help. So `config.example.json` sets
+  `env_pass: ["USER"]`. No API key or token variable is needed or passed. Never print or log a credential.
+- Print mode denies, it does not prompt: `Bash` (even `ls`) is denied under that allowlist and listed in
+  `permission_denials` of the JSON result. The agents get file tools only; the orchestrator runs the gates.
+- The result object reports tokens (`usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,
+  `output_tokens`) and `total_cost_usd`; it lands in `<report>.stdout`. A stderr line about enterprise-blocked claude.ai
+  MCP servers is harmless noise in `<report>.stderr`.
+- Probed 2026-11-29: under that allowlist the agent can Read and Write files outside its cwd, both under `/private/tmp` and
+  under `~/.specter-run/`. No `--add-dir` is needed for the report path or `{basewt}`.
+- Known limit: the headless agent loads the operator's user-scope `~/.claude/CLAUDE.md` and settings (it addressed the
+  user by name), so factory agents inherit personal instructions. shortcut: agents load the operator's user-scope CLAUDE.md
+  and settings; the container runtime (clean HOME) removes it.
+- No `--dangerously-skip-permissions` or other bypass flag anywhere.

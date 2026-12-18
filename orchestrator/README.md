@@ -44,12 +44,9 @@ Every `Halt(1, ...)` names a kind that `orchestrator/escalation.py#KINDS` maps t
 cause (the table below). A kept worktree may hold files an agent planted (a nested repo, a FIFO, symlinks): read it with plain
 file tools or inside a container, never with git, a build or an IDE that runs repo config.
 
-Runners ([the v090 design, First slice](../.specs/features/v090-orchestrator/design.md#first-slice), has the probes): `claude -p`
-reads the prompt on stdin. The examples add `--output-format stream-json --verbose` (tool calls in the journal), `--tools`,
-`--disable-slash-commands` and `--strict-mcp-config` (only its tools, no skills, no MCP servers). On the host the CLI finds its
-login through `HOME` and `USER` (the host example passes `env_pass: ["USER"]`), and its agents can read and write files outside
-their worktree (probe of 2026-11-29). shortcut: host agents load the operator's user-scope CLAUDE.md and settings; the
-container runtime (clean HOME) removes it. Selftest (G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
+Runners: `claude -p`, flags, login and limits in [Runner notes](../docs/factory-config.md#runner-notes) (probe of 2026-11-29):
+on the host its agents read and write outside their worktree and load the operator's user-scope CLAUDE.md and settings; the
+container runtime removes both. Selftest (G6): `sh orchestrator/selftest.sh`; `ORCH_SELFTEST_ONLY=o1` runs one section.
 
 ## Factory board
 
@@ -78,8 +75,9 @@ run in a second, network-less container. What is isolated: [guardrails, layer 1]
 3. Set the token in your shell only, from Keychain, never in a file: `export CLAUDE_CODE_OAUTH_TOKEN=$(security
    find-generic-password -s specter-factory-claude -w)`. It reaches the box by name only; `load_config` exits 2 when it is unset.
 4. Use `config.container.example.json`: `container_allowed`, box and gate sizes, `egress_allow`, and runners with
-   `--permission-mode acceptEdits` (writers add `Bash`). Where the account's managed settings ask before `.sh` edits, a
-   headless writer is refused them (probe of 2026-12-04, #307) and halts as `decision`.
+   `--permission-mode acceptEdits` (writers add `Bash`), not `bypassPermissions`: the box reads the account's managed settings,
+   which turn bypass into `default`, so the config would claim a mode that never runs (#307). Where those settings ask before
+   `.sh` edits, a headless writer is refused them (probe of 2026-12-04) and halts as `decision`.
 
 A box reaches the network only through a per-run CONNECT-only relay to the `egress_allow` names (`orchestrator/egress.py#start`).
 A timeout, SIGTERM or Ctrl-C kills the box by name and confirms it gone. Leftovers after a SIGKILLed orchestrator:
@@ -163,13 +161,13 @@ agent text: the kind's default in the table below, or the one a `decision` site 
 
 ## What a run records
 
-Enough to say, from the journal and `~/.specter-run/runs/<run-id>/` alone, the mode, the models, the cost and whether the
-Builder ran its test red, then green.
+From the journal and `~/.specter-run/runs/<run-id>/` alone: the mode, models, cost, and whether the Builder went red, then green.
 
 - `run_setup` (first): `runtime`, each runner's `model`, `cmd` and `env_pass` names (never a value), the images, the config
   path and `config_sha256`, and `specter` (this repo's commit, `-dirty` when the tree has changes).
 - `tools` and `usage`, one each per dispatch: tool counts, each Bash command with `ok`, `rc` and `piped`, `denials`,
-  `permissionMode`; tokens and `total_cost_usd`. Box-reported: evidence for a reader, never an input to a verdict.
+  `permissionMode` (a `warning` event when it differs from the cmd's); tokens and `total_cost_usd`. Box-reported: evidence
+  for a reader, never an input to a verdict.
 - `egress`, after each container dispatch: the relay's allowed count and up to 20 refused host and reason pairs.
 - `runs/<run-id>/dispatch/`, on every outcome: each dispatch's prompt, output and report, and the gate and preflight
   outputs, each capped at 2 MB. Nothing prunes `runs/`.
@@ -194,7 +192,9 @@ shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run 
 a time unless one is held) to a draft story PR. One call reads the story's stage, prints `story #<n>: stage <s>; next:
 <step>`, takes that step and exits; its state is the bot's marker comment and its journal, with no daemon. The spec station
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
-within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR; at story end `operations.py` cleans up the
-ended runs and posts one digest (on `organize.status_issue` when set). Exit: 0 waiting on a person or nothing picked, 1 held,
+within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR. At story end `operations.py` removes the ended
+runs' containers, networks and work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
+registrations; a live run keeps everything, journals stay, remote branches are listed, never deleted, and a failure is a line
+in the one digest it posts (on `organize.status_issue` when set), never a hold. Exit: 0 waiting on a person or nothing picked, 1 held,
 2 bad input, 3 stopped, 4 a task PR waits for the bar. It merges nothing: `tests/live/dogfood/line.py` runs it and, on exit 4,
 runs `merge_bar.py`. Every stage and what stays manual: [`kit/playbooks/organize.md`](../kit/playbooks/organize.md).
