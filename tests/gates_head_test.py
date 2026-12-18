@@ -609,6 +609,8 @@ OWN_RULES = ".specs/steering/spec-rules.md"
 OWN = gate_rows((ROOT / OWN_RULES).read_text(encoding="utf-8"), globs=True)
 ALL = ["G1", "G2", "G3", "G4", "G6"]
 FALLBACK = {".gitignore": "spec_view_test (G3) and the --docker copy (every row) read it: unclaimed runs every row"}
+# install.sh --agents=claude writes .claude/ in an installed copy (the dogfood sandbox runs these gates, #669); specter tracks none
+FALLBACK_DIRS = (".claude/",)
 
 
 def own(path):
@@ -632,10 +634,10 @@ def tracked():
     return [p.relative_to(ROOT).as_posix() for p in ROOT.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
 
 
-def all_claimed():
-    """Each tracked path is claimed by a glob or is an intended fallback, and each fallback really is unclaimed."""
-    paths = tracked()
-    loose = [p for p in paths if p not in FALLBACK and (own(p)[1] or "").startswith("unclaimed path")]
+def all_claimed(extra=()):
+    """Each tracked path (plus `extra`) is claimed by a glob or is an intended fallback, and each fallback really is unclaimed."""
+    paths = tracked() + list(extra)
+    loose = [p for p in paths if p not in FALLBACK and not p.startswith(FALLBACK_DIRS) and (own(p)[1] or "").startswith("unclaimed path")]
     claimed = [p for p in FALLBACK if not (own(p)[1] or "").startswith("unclaimed path")]
     if len(paths) < 100 or loose or claimed:
         return "%d paths; unclaimed %s; fallbacks a glob claims %s" % (len(paths), loose[:10], claimed)
@@ -655,6 +657,11 @@ case("own table: orchestrator/x.py runs G1 and G6 at least", own_rows("orchestra
 case("own table: kit/scripts/x.py runs every row", own_rows("kit/scripts/x.py", ALL))
 case("own table: .gitignore runs every row", own_rows(".gitignore", ALL))
 case("own table: every tracked path is claimed by a glob or is an intended fallback", all_claimed)
+case("own table: an installed copy's .claude/ files (the dogfood sandbox) run every row", own_rows(".claude/agents/builder.md", ALL))
+case("own table: the sweep accepts an installed copy's tracked .claude/ files",
+     lambda: all_claimed([".claude/agents/builder.md", ".claude/skills/spec-first/SKILL.md"]))
+case("own table: the sweep still fails on an unclaimed path outside .claude/",
+     lambda: None if all_claimed(["zz/new.txt"]) else "zz/new.txt passed the sweep")
 case("own table: docs/design/x.py runs G3 (hygiene parses every .py on G3's Python 3.8)",
      own_rows("docs/design/x.py", ["G1", "G3"], at_least=True))
 case("own table: a new zz/new.py runs G3 and G4 (G4's citations resolve bare names against every file)",
