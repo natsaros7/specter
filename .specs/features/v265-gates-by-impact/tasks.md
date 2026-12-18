@@ -120,3 +120,10 @@ change, no config key.
   backticks closes on N and never crosses a blank line; an unclosed run is literal. `spec_lint.py` keeps its pinned 982 lines
   Verify: `python3 -B tests/prop.py` exits 0 (G6 o12 runs it); `python3 kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `python3 kit/scripts/hygiene.py --specs .specs` exits 0
+- [ ] 7 **An installed copy's `.claude/` is an intended fallback.** The own-table sweep accepts the tracked `.claude/` files that
+  `install.sh --agents=claude` writes in an installed copy (found by the live proof's tip gate on the dogfood mirror, #669) — [REQ-V265-07]
+  Touches: `tests/gates_head_test.py` (`FALLBACK_DIRS`, `all_claimed`).
+  Goal: the mirror's story tip, where `.claude/agents/*.md` and `.claude/skills/*` are tracked, passes G3; an unclaimed path
+  still runs every row, and the sweep still fails on any other unclaimed path
+  Do: red first: the sweep given the mirror's `.claude/` paths fails; then the fallback. A case pins that `zz/new.txt` still fails
+  Verify: `python3 -B tests/gates_head_test.py` exits 0 (G3 section 11 runs it)
