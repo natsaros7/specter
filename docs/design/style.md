@@ -1,14 +1,12 @@
 # The specter look
 
-Specter uses one look everywhere: the board, the quest map, diagrams, and any SVG or picture in the docs. It is hand-inked stars on warm paper by day and a plum night by dark. The quest map started it, and [`factory-v2/`](factory-v2/README.md) applies it to the board.
+Specter uses one look everywhere: the board, the quest map, diagrams, and any SVG or picture in the docs. It is hand-inked stars on warm paper by day and a plum night by dark. The quest map started it.
 This page sets the rules. The values live in two files, both in the kit so an installed project's pages can use them:
 
 | File | Holds |
 |---|---|
 | [`tokens.json`](../../kit/scripts/tokens.json) | Colours (dark and light), font stacks, panel radius, pen passes. The one source. |
 | [`specter_style.py`](../../kit/scripts/specter_style.py) (re-exported by `docs/design/specter_style.py`) | Stdlib helpers for Python string templates: `css()`, `font_face()`, `pen()`, `ink_line/ring/sparkle()`, `star()` (`css=True` paints with `var(--token)`), `glyph()`, `chip(key, detail)` and the `STATES` table, plus `audit FILE...`, which lists off-token colours and chip words outside the table. It also generates the diagram template. |
-
-Where `factory-v2/` and this page disagree, this page and `tokens.json` win.
 
 [`gallery/`](gallery/index.html) is what good looks like: one page per surface, built from the tokens by `gallery/build.py` (`build.py check` fails when a page is stale).
 

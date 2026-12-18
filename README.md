@@ -96,7 +96,7 @@ how much human review its changes need: `required`, `spot` or `none`. Details ar
 
 ## The factory (optional, beside the kit)
 
-<p align="center"><img src="docs/img/factory-line.svg" alt="The factory line: setup, pass list, build, gates, review, assemble and publish, with the fix-round loop, the escalation exit, the human merge, the recorder and the harness" width="100%"></p>
+<p align="center"><img src="docs/img/story-journey.svg" alt="The whole journey of a story: pick, the spec written and approved, each task run and merged at the bar, the story closed and merged to main by you, with the escalation exit" width="100%"></p>
 
 The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Haiku in the shipped
 configs, in a container), gates from a trusted copy and a fresh-context review (Opus), with at most two fix rounds, then
