@@ -170,14 +170,15 @@ class Operations:
         """[REQ-V260-07] The story's tip gated at its exact head, before the fill: git merge-tree against the default tip first (a
         conflict runs nothing), then the default branch's Gates on a fresh export of tip in the gate container, the block posted on
         story PR pr as one bot comment keyed by tip and the exit code. Returns on green, else Held; a result posted at tip is reused,
-        so the same tip never runs twice. Red is read first: a red tip is never taken for green. A conflict posts one line on pr."""
+        so the same tip never runs twice. Red is read first: a red tip is never taken for green. A conflict posts one line on pr.
+        Red and a conflict hold with seat=False: a rerun meets the same result, so a seat's release would buy nothing ([REQ-V280-03])."""
         key, red = f"tip={tip}", f"read the gate output on the story PR; fix in a task, {RELEASE}"
         # a result is the marker our own comment ends with (Platform._body), never a marker line quoted inside a body
         end = re.compile(rf"\n<!-- specter:bot obj=gates {key} rc=([01]) -->\n?\Z")
         seen = {m[1] for c in self.plat._list(f"issues/{pr}/comments?per_page=100") if self.plat.is_our_bot(c.get("user"))
                 for m in [end.search(c.get("body") or "")] if m}
         if "1" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red)
+            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red, seat=False)
         if "0" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
             return
         with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, main):
@@ -191,7 +192,7 @@ class Operations:
                     self.plat.post_comment(pr, "gates-conflict", key, f"The story's tip {tip} conflicts with the default branch ({main[:12]}): "
                                            f"rebase orch/{f}/integration onto the default branch first; no gate ran.")
                 raise Held(s.n, f"the story's tip {tip[:12]} conflicts with the default branch ({main[:12]}): no gate ran", "gates",
-                           f"rebase orch/{f}/integration onto the default branch, {RELEASE}")
+                           f"rebase orch/{f}/integration onto the default branch, {RELEASE}", seat=False)
             if bad or m.returncode:  # guard: ORCH_SELFTEST_ONLY=o30
                 why = f"{', '.join(x[:12] for x in bad)} not a commit in the owned clone" if bad else m.stderr.strip()[-200:]
                 raise Held(s.n, f"git merge-tree could not check the tip: {why}", "infra", f"fix the cause named in the reason, {RELEASE}")
@@ -204,7 +205,7 @@ class Operations:
                 f"default branch's ({main[:12]}) gates.py and Gates table).\n\n" + escalation._fence("\n".join(shown)))
         self.plat.post_comment(pr, "gates", f"{key} rc={rc}", tilde(self.screen(s, body), os.environ.get("HOME", "")))
         if rc:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red)
+            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red, seat=False)
 
     def tip_run(self, s, tip, base):
         """(0 or 1, the output) of one gate container on a fresh export of tip, base (the default tip) holding the trusted gates.py and

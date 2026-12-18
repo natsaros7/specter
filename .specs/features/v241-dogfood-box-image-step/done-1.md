@@ -25,7 +25,7 @@ task 2's and task 3's, except for the file-scope part, which check 10 covers for
    lines of the new step and the seven renumbered lines. There are no other hunks: none outside base lines 7 to 21 (the section 1
    heading, the intro, sections 2 onward) and no whitespace or end-of-file changes.
 10. **File scope** [REQ-V241-04] [REQ-V241-05]: this task's diff touches only `tests/live/dogfood/README.md`. There is no change
-    under `orchestrator/` (including `orchestrator/README.md:190`), no code, no other recipe section and no `CHANGELOG.md` entry.
+    under `orchestrator/` (including `orchestrator/README.md` (line 190 at `efe72d6`)), no code, no other recipe section and no `CHANGELOG.md` entry.
 11. **Line length** [REQ-V241-01] (the design's limit for the step text): no added line is longer than 160 characters.
     `awk 'length>160'` over the new file counts the same as at the base (0).
 12. **Gates** [REQ-V241-05]: the Gates in the project's `AGENTS.md` (`sh tests/gates.sh --docker`: G1 to G4 and G6) are green at

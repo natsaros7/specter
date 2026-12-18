@@ -29,7 +29,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   `resume_test.py` exit 0; `sh
   tests/gates.sh --docker --only G6` exits 0 with the controller's o30 lines in; then the full gates through `gates.py
   --head`
-- [ ] 2 **Story holds reach a seat; defects filed.** `StorySeat`, release once per stage, no seat for a factory defect · after: 1 — [REQ-V280-03] [REQ-V280-04]
+- [x] 2 **Story holds reach a seat; defects filed.** `StorySeat`, release once per stage, no seat for a factory defect · after: 1 — [REQ-V280-03] [REQ-V280-04]
   Goal: a flaky tip gate or an infra hold is answered by its seat, and a factory bug becomes an issue, never a release
   Read: design.md A story hold reaches its seat, A factory defect is filed, D4, D5; `orchestrator/route.py#consult`;
   `orchestrator/route.py#route`; `orchestrator/route.py#released_once`; `orchestrator/spec_station.py#run`;

@@ -51,13 +51,15 @@ Each kind also names the rung of the escalation ladder that should decide it, an
 `escalation.screened()` masks gate evidence in every `escalation.md`, routed or not: a line that `kit/scripts/scan_text.py` flags reads as the
 mask, and the whole block is withheld when that scanner does not load.
 
-### Routing by rung (v180, `route.py`)
+### Routing by rung (v180, `route.py`; story holds and factory defects v280)
 
 A seat answers a halt of the three manager rungs (build, inspection, operations), and only when all of these hold: a specter-run with the
-platform on and the container runtime, the task is claimed, the worktrees are set up, and nothing was pushed in this run. Every other halt
-keeps today's behaviour: held, labelled, released only by a listed maintainer. That covers `decision` (board), `tripwire` and `guarded-task`
-(maintainer, no seat ever reads them), a halt before the claim, a halt after a push, a run with no platform and every offline run.
-Everywhere else the session still acts in the seat by its card.
+platform on and the container runtime, the task is claimed, the worktrees are set up, nothing was pushed in this run, and the cause is not
+`factory defect`. Every other halt keeps today's behaviour: held, labelled, released only by a listed maintainer. That covers `decision`
+(board), `tripwire` and `guarded-task` (maintainer, no seat ever reads them), a halt before the claim, a halt after a push, a run with no
+platform and every offline run. Everywhere else the session still acts in the seat by its card. Every stop names its cause
+(`escalation.CAUSES`: factory defect, environment, spec, correct stop, impossible task), read from the code path that stopped, never from
+agent text: the kind's default in the table below, or the one a `decision` site names.
 
 - **One dispatch.** The seat (`build-manager`, `inspection-manager` or `operations-manager`, its card is the brief) runs once on
   `runners.planner`, which must be a deep model, outside `max_dispatches`, with its cost and journal lines. It gets the escalation brief
@@ -75,14 +77,29 @@ Everywhere else the session still acts in the seat by its card.
 - **`board` and `maintainer`** post held at that rung. A `maintainer` call also quotes the seat's proposals (one to three, with a recommendation) and
   the reason, `goal change` or `reserved item`.
 - The board leaves a run with `escalated` then `released` out of "Waiting on you".
+- **A factory defect** reaches no seat: no seat can fix the factory. With no task PR its held issue is titled `factory defect: <feature> task <n>`;
+  with one, the PR is labelled and commented as above and the defect is also filed as a bot issue under its own `defect` marker, labelled
+  `specter:follow-up`. Resume, the holds comment and the repost read only the `escalation` marker, so that filing never holds the task.
+- **Story holds** (`organize.py`). A story hold at a manager rung, with the platform and the container runtime, not a dry run and not a
+  factory defect, asks that rung's seat once (`spec_station.StorySeat`): the spec station's box in its own work dir `<run>-seat`, the story brief
+  written there before the dispatch, the feature's spec at the integration tip after the spec stage. Any failure of the seat, setup included,
+  holds the story at its rung (`manager_failed`). A `release` posts the record as one bot comment on the story issue, journals `story_released`
+  (repo, issue, stage), sets no label and exits 0, so the next run reruns the stage; a second hold of that stage goes to the Board with no
+  dispatch, and no reset lifts that bound. `board`, `maintainer` and an invalid answer hold the story at the rung the answer names. A red tip or
+  one that conflicts with the default branch asks no seat: a rerun meets the same cached result. A story's factory defect asks no seat and is
+  filed as its own issue, `factory defect: story #<n> (<stage>)`, labelled `specter:follow-up`; the story issue's label holds the story.
 
-| Kinds | Rung |
-|---|---|
-| `infra`, `docker`, `preflight`, `unexpected` | operations manager |
-| `gates`, `gate-limit` | build manager |
-| `review`, `review-shape` | inspection manager |
-| `decision` | board |
-| `tripwire`, `guarded-task` | maintainer |
+| Kinds | Rung | Default cause |
+|---|---|---|
+| `infra`, `docker`, `preflight` | operations manager | environment |
+| `unexpected` | operations manager | factory defect |
+| `gates` | build manager | correct stop (spec when the last red gate is a spec check) |
+| `gate-limit` | build manager | environment |
+| `review` | inspection manager | correct stop |
+| `review-shape` | inspection manager | factory defect |
+| `decision` | board | none: each site names it |
+| `tripwire` | maintainer | correct stop |
+| `guarded-task` | maintainer | impossible task |
 
 A kept worktree may
 hold files an agent planted (a nested repo with its own config, a FIFO, symlinks): read it with plain file tools, or inside a

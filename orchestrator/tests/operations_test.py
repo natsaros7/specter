@@ -363,4 +363,5 @@ class HeldTest(Base):
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
     from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
+    from operations_seat_test import StorySeatTest  # noqa: F401  (story holds and their seat, split for the line budget)
     unittest.main(verbosity=2)

@@ -57,6 +57,10 @@ guards, cleanup and the digest); routed halts as before. In a specter-run with t
 runtime, after the claim and with nothing pushed, the build, inspection or operations manager seat answers a halt of its own rung: one
 dispatch on `runners.planner`, which ends in `release`, `board` or `maintainer` and a decision record. A `release` (two-way door only) posts
 the record on the plan issue and lets the next run start fresh, once per task; a second halt goes to the Board. `board` and `maintainer`
-calls post held. A tripwire and a `guarded-task` never reach a seat, and any other failure holds the item at its own rung. A seat that changes something outside its outbox sends it to the maintainer. Everywhere else, and
-for the Board, the session acting in a seat follows this playbook, convenes the lenses by hand, and logs every step-in. A later story (#371),
+calls post held. A tripwire and a `guarded-task` never reach a seat, and any other failure holds the item at its own rung. A seat that changes
+something outside its outbox sends it to the maintainer. Every stop names its cause (factory defect, environment, spec, correct stop or
+impossible task), read from the code path that stopped. A factory defect never reaches a seat, since no seat can fix the factory: it is held
+and filed as a bot issue titled `factory defect: ...`, labelled `specter:follow-up` when a task PR already carries the hold. A story hold at a
+manager rung reaches its seat the same way, once per stage: a `release` reruns that stage, a second hold of it goes to the Board. Everywhere
+else, and for the Board, the session acting in a seat follows this playbook, convenes the lenses by hand, and logs every step-in. A later story (#371),
 "the on-demand board", convenes the Board in code.

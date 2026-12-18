@@ -4,6 +4,7 @@ into orch/<f>/integration. The worktrees are detached at the default branch's ti
 no sandbox checkout is read or moved. organize.py calls it at the stage `spec`."""
 import sys
 sys.dont_write_bytecode = True
+import json
 import os
 import re
 import stat
@@ -18,6 +19,7 @@ from platform_gh import PlatformError
 from prepare import run_setup
 from publish import Publish
 from record import Record, pr_text
+from route import Route
 from core import FEATURE, STATE, _git
 from task import TaskRun
 from workspace import Workspace, _cleanup, _manifest
@@ -175,3 +177,66 @@ class SpecRun(Workspace, Dispatch):
             raise Halt(1, f"gh pr create failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
         self.journal.write("spec_pr_opened", feature=f, issue=self.n, url=r.stdout.strip(), head=self.head)
         return int(num[1])
+
+
+class StorySeat(SpecRun, Route):
+    """[REQ-V280-03] One seat dispatch for a story hold at a manager rung, on the spec station's box, in its own work dir
+    `<run>-seat`: setup's fresh outbox never meets a kept spec run, and the cleanup leaves the `gates-<tip>.out` a tip hold names in
+    `<run>/`. organize.hold calls ask inside a try: any failure holds the story at its rung."""
+
+    def __init__(self, cfg, plat, journal, n, feature=None):
+        super().__init__(cfg, plat, journal, n)
+        self.work = journal.root / "work" / f"{journal.path.stem}-seat"
+        self.runs = journal.root / "runs" / self.work.name
+        self.base_wt, self.task_wt, self.reports, self.outbox = self.work / "base", self.work / "task", self.work / "reports", self.work / "outbox"
+        self.review_wt = self.inputs = None  # Dispatch.box reads them
+        self.templates = {"manager": (Path(__file__).parent / "prompts" / "manager.md").read_text()}
+        self.story, self.stage = feature, None
+
+    def task_line(self):
+        return f"story #{self.n}, stage {self.stage}"
+
+    def spec(self):
+        """The feature's spec files at the integration tip after the spec stage: the seat's authority is the approved design."""
+        sha = self.story and self.stage != "spec" and self.plat.fetch(f"refs/heads/orch/{self.story}/integration")
+        if not sha:
+            return ""
+        base = f".specs/features/{self.story}"
+        return "\n".join(f"### {base}/{f}\n{_git(self.sandbox, 'show', f'{sha}:{base}/{f}').stdout}" for f in ("requirements.md", "design.md", "tasks.md"))
+
+    def released_once(self):
+        """A seat released this stage of this story before: a local journal's story_released names the repo, the issue and the stage.
+        Unlike the task bound, no reset lifts it. shortcut: the release bound reads local journals only, also read the story issue's
+        release comments when runs span machines"""
+        want = {"event": "story_released", "repo": self.plat.repo, "issue": self.n, "stage": self.stage}
+        for p in (self.journal.root / "journal").glob("*.jsonl"):
+            try:
+                lines = p.read_text(errors="replace").splitlines()
+            except OSError:
+                continue
+            for line in lines:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(e, dict) and all(e.get(k) == v for k, v in want.items()):
+                    return True
+        return False
+
+    def ask(self, h, stage):
+        """route.Route.route's (the seat's valid call or None, its at, note and decision) for Held h at stage. A stage released once
+        goes to the Board with no box; else the brief is written to the work dir before the one dispatch, and the dir is kept and cleaned."""
+        self.stage = stage
+        if self.released_once():
+            return self.route(h, "")
+        try:
+            self.egress = egress.start(self.cfg, self.work.name, self.reports)
+            self.setup()
+            brief = escalation.story_brief(self.n, stage, h)
+            (self.work / "escalation.md").write_text(brief)  # before the dispatch, as in a task run: the seat answers what is on disk
+            return self.route(h, brief)
+        finally:
+            if self.egress:
+                self.egress.stop(self.journal)
+            self.keep()
+            _cleanup(self.sandbox, self.work)

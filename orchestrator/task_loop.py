@@ -21,12 +21,13 @@ RELEASE = "then remove specter:escalated from this issue (a maintainer's removal
 
 
 class Held(Exception):
-    """A story hold: kind is a key of escalation.KINDS (v280: one map for task halts and story holds), so its rung and cause are the map's."""
-    def __init__(self, n, reason, kind, action, cause=None):
+    """A story hold: kind is a key of escalation.KINDS (v280: one map for task halts and story holds), so its rung and cause are the map's.
+    seat False: no seat can change it (a cached tip result), so organize.hold asks none."""
+    def __init__(self, n, reason, kind, action, cause=None, seat=True):
         if kind == "decision" and not cause:
             raise ValueError("a decision hold names its cause (escalation.CAUSES)")
         super().__init__(reason)
-        self.n, self.reason, self.kind, self.action = n, reason, kind, action
+        self.n, self.reason, self.kind, self.action, self.seat = n, reason, kind, action, seat
         self.rung, self.cause = escalation.rung(kind), escalation.cause(kind, cause)
 
 

@@ -73,5 +73,5 @@ No flag: the recipe is read by hand at the next dogfood run. Rollback: revert th
 ## Spec and doc impact
 
 - `.specs/`: none beyond this feature (specter has no `domains/` files; nothing in the Drift Register is touched).
-- Docs: `tests/live/dogfood/README.md` section 1 only. `orchestrator/README.md:190` already says to build the image and stays.
+- Docs: `tests/live/dogfood/README.md` section 1 only. `orchestrator/README.md` (line 190 at `efe72d6`) already says to build the image and stays.
 - Deploy impact: none.
