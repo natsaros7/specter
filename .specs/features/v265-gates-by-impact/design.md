@@ -118,6 +118,11 @@ skipped: the bar refuses, and the task is gated again (fail closed). `orchestrat
 `merge_bar.py#provenance_head` appends `--scoped`, and its docstring's step 3 says so. Step 1 already refuses a base that is the default branch, so the flag
 never reaches a PR into `main`. Provenance run by hand stays strict.
 
+`ready.py --range A...B --scoped` (opt-in, 2026-12-18, controller on the maintainer's delegation, #76): the factory's
+assemble step runs ready.py on a task PR into its integration branch, and a scoped round would otherwise always end
+as a draft. `need` comes from `ready.scoped_need`, the one helper `provenance.py --scoped` also calls (the rules path
+from the repo top). Without the flag ready.py stays strict; `--scoped` refuses `--auto-merge` and a missing `--range`.
+
 `pr_body.py`'s `GATES_VERDICT` gains the optional `, \w+ out of scope`, so a scoped verdict line inside a Review block is
 classed as a gates verdict line, not the review's VERDICT, as `ready (N passed)` is today (without it, the line would
 count as a second review verdict).
@@ -250,17 +255,29 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
 
 ### Task 2
 - **Touches:** `kit/scripts/ready.py` (`ROW`, `check_gates`; `main`'s table comparison reads `gate_rows(globs=True)`, so a
-  `Runs on` edit goes to the human), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
+  `Runs on` edit goes to the human; `--scoped`, opt-in, `need` from the helper provenance uses), `kit/scripts/provenance.py` (`--scoped`, `check`, the docstring),
   `kit/scripts/merge_bar.py` (`provenance_head`: `--scoped`; the docstring's step 3), `kit/scripts/pr_body.py`
   (`GATES_VERDICT`), `tests/merge_bar_test.py`, `docs/reference.md` (one line).
 
 ### Task 3
-- **Touches:** `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases).
+- **Touches:** `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases), `tests/spec_view_test.py` (folders only, as G4 renders; added 2026-12-18, controller on the maintainer's delegation, #76).
 
 ### Task 4
-- **Touches:** `orchestrator/gatebox.py` (`export`, `argv`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
-  `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/tests/gates_test.py`,
-  `orchestrator/README.md` (one paragraph).
+- **Touches:** `orchestrator/gatebox.py` (`export`, `argv`, `takes_scope`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
+  `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/assemble.py` (`pr`), `orchestrator/tests/gates_test.py`,
+  `orchestrator/tests/operations_tip_test.py`, `orchestrator/README.md` (one paragraph). Widened 2026-12-18 (controller,
+  maintainer's delegation, #76; recorded on #653): a scoped round's PR needs `ready.py --scoped` (task 2), passed by `assemble.pr`
+  under the same `gatebox.takes_scope` probe as the rounds, which needs both the base's `gates.py --scope` and `ready.py --scoped`.
+  Widened again 2026-12-18 (same delegation): `orchestrator/tests/sections/line.sh`, o4's fixture. It logged env whenever the
+  base's `tiers.py` was imported, so `gates.py --scope` importing it inside the gates child (DOCKER_* on purpose) read as a
+  leak; it now logs only when `tiers.py` or `ready.py` is the child's own script, or the child is `python3 -c` (the trust check).
+  And `orchestrator/tests/sections/container.sh`: o6 pins the gate container's exact argv, which now ends `--scope <run base>`.
 
 ### Task 5
 - **Touches:** new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.
+
+### Task 6
+- **Touches:** `kit/scripts/spec_lint.py` (`CODE`, `broken_links`), `tests/prop.py` (property 11). Found by the live proof (#681).
+
+### Task 7
+- **Touches:** `tests/gates_head_test.py` (`FALLBACK_DIRS`, `all_claimed`). Found by the live proof's tip gate on the mirror (#669).
