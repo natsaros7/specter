@@ -140,7 +140,7 @@ new dependency.
   deep review
   Verify: `sh tests/gates.sh --docker --only G4` exits 0; `git grep -n "kit/scripts/org_check" -- ':!CHANGELOG.md'
   ':!docs/retro' ':!docs/superpowers' ':!tests/pr_bodies' ':!AGENTS.md' ':!.specs/features/v255-recalibrate'` prints
-  nothing. `AGENTS.md:47` (the G4 row) is the maintainer's edit: the PR lists it and task 8 collects it. This spec
+  nothing. `AGENTS.md` (line 47 at `994b8b5`) (the G4 row) is the maintainer's edit: the PR lists it and task 8 collects it. This spec
   names the old path on purpose. Then the full gates through `gates.py --head`
 - [x] 7 **Orchestrator structure.** Unit tests for the pure rules first, then one sibling-kit loader, `core.py` out of `specter_run.py`, one `child_env`, `Platform.is_our_bot` under `Resume.human`, config validated once, the README made true · after: 2, 3, 4 — [REQ-V255-22] [REQ-V255-23] [REQ-V255-24]
   Touches: new `orchestrator/tests/gates_test.py`, `resume_test.py`, `review_test.py`, `route_test.py`,
@@ -175,7 +175,7 @@ new dependency.
   Goal: the maintainer reads one PR and merges a recalibrated factory
   Read: `kit/playbooks/final-pr.md`; requirements.md "Not in this story"
   Do: the story PR body from `python3 kit/scripts/pr_body.py skeleton`; the "Not in this story" items filed as one
-  follow-up issue on #620; the `AGENTS.md` lines from tasks 4 and 6 (with `AGENTS.md:47`, the G4 row) quoted for the
+  follow-up issue on #620; the `AGENTS.md` lines from tasks 4 and 6 (with `AGENTS.md` (line 47 at `994b8b5`), the G4 row) quoted for the
   maintainer, and every hygiene pin a task raised listed for the maintainer
   Verify: `python3 kit/scripts/gates.py --specs .specs --head <integration tip> --base origin/main` exits 0; the PR body
   passes `python3 kit/scripts/pr_body.py check`

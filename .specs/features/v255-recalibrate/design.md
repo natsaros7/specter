@@ -14,7 +14,7 @@ its PR as an exact block and the controller pastes it, as in v260. `.specs/spec-
 adds a key writes its rows into its PR, and the controller lands them and resolves rows of two tasks that meet. A pin
 that only tightens is that; a pin that would rise (a ratchet loosened) is the maintainer's, listed in the story PR
 beside the `AGENTS.md` lines. `AGENTS.md` is the maintainer's: tasks 4 and 6 propose its lines in their PRs and task 8
-collects them, with `AGENTS.md:47` (the G4 row naming `kit/scripts/org_check.py`) among them.
+collects them, with `AGENTS.md` (line 47 at `994b8b5`) (the G4 row naming `kit/scripts/org_check.py`) among them.
 
 **Model tiers.** Build: deep for task 2 (the installer writes into users' repos) and task 3 (paid runs, locks, the
 diff decoder); standard for the rest. Review: deep for every task (all are trust tier).
