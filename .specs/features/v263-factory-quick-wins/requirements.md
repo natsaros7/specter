@@ -1,6 +1,7 @@
 # v263 Factory quick wins: gate CPUs, cache TTL, lean CLI, honest escalations — Requirements
 
-Status: In progress (the maintainer, 2026-12-18: "start building v263 quick wins now")
+Status: Done 2026-12-18 (one PR to main from perf/v263-quick-wins; the maintainer, 2026-12-18: "start building v263 quick
+wins now")
 Tracker: #664 (v263 factory quick wins), from the #663 sweep (#656 comment, #110 audit); milestone 0.15.0.
 Branch `perf/v263-quick-wins`, one PR into `main`. Size S. It keeps `gatebox.argv`'s positional signature, because v265 task 4
 adds a keyword `scope=` there (#653).

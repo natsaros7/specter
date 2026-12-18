@@ -11,4 +11,4 @@ change, no installer change.
   Touches: `orchestrator/dispatch.py`, `orchestrator/platform_gh.py`, `orchestrator/task.py`, `orchestrator/tests/dispatch_test.py`, `orchestrator/tests/platform_test.py`, `orchestrator/tests/sections/config.sh`
 - [x] 4 **Unknown selftest ids fail; docs.** `orchestrator/selftest.sh`, README, CHANGELOG — [REQ-V263-08] #664
   Touches: `orchestrator/selftest.sh`, `orchestrator/tests/sections/config.sh`, `orchestrator/README.md`, `CHANGELOG.md`
-- [ ] 5 **Gate, review, PR.** `gates.py --head` green, deep review clean at the head · after: 1, 2, 3, 4 — [REQ-V263-01] [REQ-V263-02] [REQ-V263-03] [REQ-V263-04] [REQ-V263-05] [REQ-V263-06] [REQ-V263-07] [REQ-V263-08]
+- [x] 5 **Gate, review, PR.** `gates.py --head` green, deep review clean at the head · after: 1, 2, 3, 4 — [REQ-V263-01] [REQ-V263-02] [REQ-V263-03] [REQ-V263-04] [REQ-V263-05] [REQ-V263-06] [REQ-V263-07] [REQ-V263-08]
