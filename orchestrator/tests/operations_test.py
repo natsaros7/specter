@@ -323,6 +323,42 @@ class ByHandTest(unittest.TestCase):
         self.assertEqual(len(spec_station.SpecRun.guard_check(run, "g")), 1)  # one of two: the line goes in the PR body, no raise
 
 
+class HeldTest(Base):
+    """[REQ-V280-01] [REQ-V280-02] A story hold takes a kind of the one map; its cause reaches the journal and the hold comment."""
+    def test_should_pass_a_kinds_key_or_h_kind_to_every_held_and_never_a_rung(self):
+        import ast
+        import escalation
+        bad, seen = [], 0
+        for p in sorted(O.glob("*.py")):
+            for c in ast.walk(ast.parse(p.read_text())):
+                name = isinstance(c, ast.Call) and (getattr(c.func, "id", None) or getattr(c.func, "attr", None))
+                if name == "Held":
+                    seen += 1
+                    k = c.args[2]
+                    ok = (isinstance(k, ast.Constant) and k.value in escalation.KINDS
+                          or isinstance(k, ast.Attribute) and getattr(k.value, "id", "") == "h" and k.attr == "kind"
+                          or p.name == "operations.py" and isinstance(k, ast.Name) and k.id == "kind")  # tip_run's hold lambda
+                    bad += [] if ok else [f"{p.name}:{c.lineno}: {ast.dump(k)[:60]}"]
+                elif name == "hold" and p.name == "operations.py":  # every call of that lambda names a kind
+                    ok = len(c.args) == 2 and isinstance(c.args[1], ast.Constant) and c.args[1].value in escalation.KINDS
+                    bad += [] if ok else [f"{p.name}:{c.lineno}: hold() without a kind"]
+        self.assertEqual(bad, [])
+        self.assertGreater(seen, 20)
+
+    def test_should_take_the_rung_and_cause_from_the_kind(self):
+        import escalation
+        h = organize.Held(7, "x", "gate-limit", "act")
+        self.assertEqual((h.kind, h.rung, h.cause), ("gate-limit", escalation.BUILD, "environment"))
+        with self.assertRaises(ValueError):
+            organize.Held(7, "x", "decision", "act")
+        self.assertEqual(organize.Held(7, "x", "decision", "act", cause="spec").rung, escalation.BOARD)
+
+    def test_should_journal_and_post_the_cause_of_a_hold(self):
+        self.plat.add_label, self.plat.issue = (lambda *a: None), None
+        self.seat().hold(organize.Held(7, "the tip timed out", "gate-limit", "read the output"))
+        self.assertIn('"cause": "environment"', self.events())
+        self.assertIn("\n- cause: environment\n- rung: build manager", self.plat.posts[-1][3])
+
 
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)

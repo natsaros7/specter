@@ -16,7 +16,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/honest-escalation/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
 
-- [ ] 1 **One map with a cause.** `KINDS` carries a cause; `Held` takes a kind; tip faults use the task rungs — [REQ-V280-01] [REQ-V280-02]
+- [x] 1 **One map with a cause.** `KINDS` carries a cause; `Held` takes a kind; tip faults use the task rungs — [REQ-V280-01] [REQ-V280-02]
   Goal: a fault lands on one rung wherever it happens, and every stop says whose fault it was
   Read: design.md The map with a cause, D1 to D3; `orchestrator/escalation.py#rung`; `orchestrator/task_loop.py#Held`;
   `orchestrator/operations.py#tip_run`; `orchestrator/gaterun.py#gates`; `orchestrator/organize.py#hold`

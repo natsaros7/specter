@@ -59,7 +59,7 @@ class Build:
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
         if escalation.asks_decision(self.last_report):  # after the trust check: a planted path still trips first
-            raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision")
+            raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
 
     def trust_check(self):
         self.verify("before trust check")

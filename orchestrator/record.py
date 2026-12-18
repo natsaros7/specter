@@ -5,6 +5,7 @@ sys.dont_write_bytecode = True
 import os
 import re
 
+import escalation
 from halt import Halt
 from platform_gh import PlatformError
 from resume import proc_start
@@ -33,7 +34,7 @@ def pr_text(text, marks=False):
     keep = {i for i, line in enumerate(lines) if line in mark}
     out = screen("\n".join("" if i in keep else line for i, line in enumerate(lines)))
     if out is None:
-        raise Halt(1, NOSCAN, kind="decision")
+        raise Halt(1, NOSCAN, kind="decision", cause=escalation.ENVIRONMENT)
     from scan import tilde
     text = "\n".join(lines[i] if i in keep else line for i, line in enumerate(out[0].split("\n")))  # the screen keeps the line count
     return tilde(text, os.environ.get("HOME", "")), out[1]  # after the screen: the posted text never names the operator's home

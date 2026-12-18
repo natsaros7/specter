@@ -9,6 +9,7 @@ import re
 import time
 from pathlib import Path
 
+import escalation
 from halt import Halt
 from platform_gh import Stop
 from route import SEATS
@@ -71,7 +72,7 @@ class Dispatch:
             raise Halt(3, "STOP file present")
         seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
         if not seat and self.dispatches >= self.cfg["max_dispatches"]:
-            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
+            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision", cause=escalation.CORRECT)
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
         brief = self.card(role)

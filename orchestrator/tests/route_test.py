@@ -1,4 +1,6 @@
-"""route.parse_call: the strict parse of a manager seat's answer (o22). Pure: no seat is dispatched. Run: python3 route_test.py"""
+"""route.parse_call: the strict parse of a manager seat's answer (o22), and the map's causes (v280). Pure: no seat is dispatched.
+Run: python3 route_test.py"""
+import ast
 import sys
 import unittest
 from pathlib import Path
@@ -8,6 +10,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import escalation  # noqa: E402
 import review  # noqa: E402
 import route  # noqa: E402
+from halt import Halt  # noqa: E402
 
 RECORD = ["Decision: retry the gate", "Question: is it flaky", "Options weighed: retry or stop", "The call: retry", "Why: one red run", "Door: two-way"]
 UP = ["Reason: goal change", "Context: the spec moved", "What was considered: two paths", "Recommendation: pick one", "1. keep going", "2. stop"]
@@ -75,6 +78,59 @@ class ParseCallTest(unittest.TestCase):
         for text in ("", "fine", None):
             with self.subTest(text):
                 self.assertIsNone(route.parse_call(text))
+
+
+def cause_of(node):
+    """A cause= value the walk can read: a string, an escalation constant, else None (h.cause, d.get("cause"): passed through)."""
+    if isinstance(node, ast.Constant):
+        return node.value
+    if isinstance(node, ast.Attribute) and getattr(node.value, "id", "") == "escalation":
+        return getattr(escalation, node.attr, f"escalation.{node.attr}")
+    return None
+
+
+class CauseTest(unittest.TestCase):
+    """[REQ-V280-02] The map's causes, the decision rule, and the brief's cause line."""
+    def test_should_give_every_kind_a_cause_from_causes_and_decision_none(self):
+        for kind, row in escalation.KINDS.items():
+            with self.subTest(kind):
+                self.assertEqual(len(row), 5)
+                self.assertIn(row[4], (None,) if kind == "decision" else escalation.CAUSES)
+
+    def test_should_name_a_cause_on_every_decision_halt_held_and_resume_row(self):
+        bad, seen = [], 0
+        for p in sorted(Path(route.__file__).parent.glob("*.py")):
+            for c in ast.walk(ast.parse(p.read_text())):
+                if not isinstance(c, ast.Call):
+                    continue
+                name = getattr(c.func, "id", None) or getattr(c.func, "attr", None)
+                kw = {k.arg: k.value for k in c.keywords}
+                if "cause" in kw and cause_of(kw["cause"]) is not None and cause_of(kw["cause"]) not in escalation.CAUSES:
+                    bad.append(f"{p.name}:{c.lineno}: cause {cause_of(kw['cause'])!r}")
+                kind = (c.args[2] if name == "Held" and len(c.args) > 2 else kw.get("kind")) if name in ("Halt", "Held", "row") else None
+                if isinstance(kind, ast.Constant) and kind.value == "decision":
+                    seen += 1
+                    if "cause" not in kw:
+                        bad.append(f"{p.name}:{c.lineno}: {name}(..., decision) names no cause")
+        self.assertEqual(bad, [])
+        self.assertGreater(seen, 25)
+
+    def test_should_raise_value_error_for_a_decision_halt_without_a_cause(self):
+        with self.assertRaises(ValueError):
+            Halt(1, "x", kind="decision")
+        self.assertEqual(Halt(1, "x", kind="decision", cause=escalation.SPEC).cause, "spec")
+        self.assertEqual((Halt(1, "x", kind="infra").cause, Halt(1, "x", kind="unexpected").cause), ("environment", "factory defect"))
+
+    def test_should_read_a_red_spec_gate_as_a_spec_cause(self):
+        out = "FAIL x: no citation\nGATE FAILED: 2 citations (exit 1)\n"
+        self.assertEqual((escalation.cause("gates", None, out), escalation.cause("gates", None, "boom\nGATE FAILED: 1 tests (exit 1)\n")),
+                         ("spec", "correct stop"))
+
+    def test_should_print_the_cause_under_the_category_in_the_brief(self):
+        text = escalation.brief("f", 1, "x", "infra", 0, 1, "unknown", "/sb", None, [])
+        self.assertIn("- category: infra fault\n- cause: environment\n- rung:", text)
+        text = escalation.safe_brief("f", 1, "x", "decision", 0, 1, "unknown", "/sb", None, [], cause="spec")
+        self.assertIn("- cause: spec\n", text)
 
 
 if __name__ == "__main__":

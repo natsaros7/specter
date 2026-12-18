@@ -177,7 +177,7 @@ class Operations:
         seen = {m[1] for c in self.plat._list(f"issues/{pr}/comments?per_page=100") if self.plat.is_our_bot(c.get("user"))
                 for m in [end.search(c.get("body") or "")] if m}
         if "1" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", escalation.BUILD, red)
+            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red)
         if "0" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
             return
         with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, main):
@@ -190,11 +190,11 @@ class Operations:
                 if not self.plat.find_comment(pr, "gates-conflict", key):  # guard: ORCH_SELFTEST_ONLY=o30
                     self.plat.post_comment(pr, "gates-conflict", key, f"The story's tip {tip} conflicts with the default branch ({main[:12]}): "
                                            f"rebase orch/{f}/integration onto the default branch first; no gate ran.")
-                raise Held(s.n, f"the story's tip {tip[:12]} conflicts with the default branch ({main[:12]}): no gate ran", escalation.BUILD,
+                raise Held(s.n, f"the story's tip {tip[:12]} conflicts with the default branch ({main[:12]}): no gate ran", "gates",
                            f"rebase orch/{f}/integration onto the default branch, {RELEASE}")
             if bad or m.returncode:  # guard: ORCH_SELFTEST_ONLY=o30
                 why = f"{', '.join(x[:12] for x in bad)} not a commit in the owned clone" if bad else m.stderr.strip()[-200:]
-                raise Held(s.n, f"git merge-tree could not check the tip: {why}", escalation.OPERATIONS, f"fix the cause named in the reason, {RELEASE}")
+                raise Held(s.n, f"git merge-tree could not check the tip: {why}", "infra", f"fix the cause named in the reason, {RELEASE}")
             rc, text = self.tip_run(s, tip, base)
         lines = text.rstrip().splitlines()
         at = max(i for i, l in enumerate(lines) if l == "### Gates") if "### Gates" in lines else len(lines)
@@ -204,7 +204,7 @@ class Operations:
                 f"default branch's ({main[:12]}) gates.py and Gates table).\n\n" + escalation._fence("\n".join(shown)))
         self.plat.post_comment(pr, "gates", f"{key} rc={rc}", tilde(self.screen(s, body), os.environ.get("HOME", "")))
         if rc:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", escalation.BUILD, red)
+            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red)
 
     def tip_run(self, s, tip, base):
         """(0 or 1, the output) of one gate container on a fresh export of tip, base (the default tip) holding the trusted gates.py and
@@ -213,12 +213,13 @@ class Operations:
         table = rules.read_text(errors="replace") if rules.is_file() else ""
         cmds, why = gatebox.gates(table, True, None)  # runtime container: guarded is never read
         if why or not cmds:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, why or "gates: no Gate/Command table with a command on the default branch", escalation.BOARD,
-                       f"fix the Gates table on the default branch, {RELEASE}")
+            raise Held(s.n, why or "gates: no Gate/Command table with a command on the default branch", "decision",
+                       f"fix the Gates table on the default branch, {RELEASE}", cause=escalation.IMPOSSIBLE)
         c, run = self.cfg, self.journal.path.stem
         dest, out, name = base.parent / "gates" / tip[:12], base.parent / f"gates-{tip[:12]}.out", f"specter-{run}-gates-tip"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        hold = lambda why, rung: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", rung, f"read the output named, {RELEASE}")
+        # the kinds gaterun.Gates.gates gives the same fault in a task run (v280 D2): one map, one rung
+        hold = lambda why, kind: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", kind, f"read the output named, {RELEASE}")
         try:
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
@@ -226,26 +227,26 @@ class Operations:
             rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"})
             used = gatebox.disk_use(dest)
         except (OSError, RuntimeError) as e:
-            raise hold(f"gate container: {e}", escalation.OPERATIONS)
+            raise hold(f"gate container: {e}", "infra")
         finally:
             shutil.rmtree(dest, ignore_errors=True)
         self.journal.write("tip_gates", tip=tip, rc=rc, output=str(out))
         text = out.read_text(errors="replace")
         if used > gatebox.EXPORT_MAX or rc is None:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"the export grew to {used} bytes" if used > gatebox.EXPORT_MAX else f"timed out after {c['timeout_s']}s", escalation.MAINTAINER)
+            raise hold(f"the export grew to {used} bytes" if used > gatebox.EXPORT_MAX else f"timed out after {c['timeout_s']}s", "gate-limit")
         fault = rc and env_fault(text)
         if fault:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"environment: {escalation.clean(fault, 200)!r}", escalation.OPERATIONS)
+            raise hold(f"environment: {escalation.clean(fault, 200)!r}", "docker")
         if rc == -signal.SIGXFSZ or rc and out.stat().st_size >= gatebox.OUT_MAX:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"output over {gatebox.OUT_MAX} bytes", escalation.MAINTAINER)
+            raise hold(f"output over {gatebox.OUT_MAX} bytes", "gate-limit")
         if rc not in (0, 1):  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"gates exited {rc} (neither green nor red)", escalation.MAINTAINER)
+            raise hold(f"gates exited {rc} (neither green nor red)", "unexpected")
         if rc == 0 and not one_block(text):  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold("green output must end in exactly one Gates block", escalation.MAINTAINER)
+            raise hold("green output must end in exactly one Gates block", "tripwire")
         labels = [label for label, _ in kit("gates").gate_rows(table)]
         bad = rc == 0 and kit("ready").check_gates(text, labels, tip, True)["problems"]  # the block must name tip, clean, every row passed
         if bad:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"the green block is not ready at the tip: {'; '.join(bad)[:300]}", escalation.MAINTAINER)
+            raise hold(f"the green block is not ready at the tip: {'; '.join(bad)[:300]}", "tripwire")
         return rc, text
 
     def story_runs(self, s, f):

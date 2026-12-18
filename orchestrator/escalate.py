@@ -17,9 +17,10 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
     seat's release), the kept evidence, the board; exit 1."""
     run.work.mkdir(parents=True, exist_ok=True)
     src = escalation.evidence_file(h.kind, run.outputs, run.reports)
-    category, do = escalation.action(h.kind, escalation.evidence_text(src), h.reason)
+    text = escalation.evidence_text(src)
+    category, do = escalation.action(h.kind, text, h.reason)
     journal.write("escalated", reason=h.reason, round=run.round, category=category, action=do, kind=h.kind,
-                  rung=escalation.rung(h.kind))  # first: the board reads these, not escalation.md
+                  rung=escalation.rung(h.kind), cause=escalation.cause(h.kind, h.cause, text))  # first: the board reads these, not escalation.md
     tail = ["## Paths", "", f"- run: {journal.path.stem}", f"worktree: {run.task_wt}", f"base worktree: {run.base_wt}", f"reports: {run.reports}"]
     if (run.runs / "pr.md").exists():
         tail.append(f"pr text: {run.runs / 'pr.md'}")
@@ -30,7 +31,7 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
 
     def brief(tail, **routed):
         return escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost(), sandbox, src, tail, report=run.last_report,
-                                     plan=plat and plat.issue, **routed)
+                                     plan=plat and plat.issue, cause=h.cause, **routed)
     (run.work / "escalation.md").write_text(brief(tail))
     call, routed, released = None, {}, False
     if run.routable(h):  # after escalation.md and the escalated line: the original escalation is on disk before the seat runs
@@ -78,7 +79,7 @@ class Escalate:
     def post_body(self, h, cost, src, **routed):
         """The escalation as the platform gets it (no Paths), screened: the held post's body and the release comment's."""
         return self.body(escalation.post_text(self.feature, self.n, h.reason, h.kind, self.round, self.dispatches, cost, self.sandbox, src,
-                                              self.outputs, report=self.last_report, plan=self.plat.issue, **routed))
+                                              self.outputs, report=self.last_report, plan=self.plat.issue, cause=h.cause, **routed))
 
     def publish(self, run_id, body, category):
         """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row."""
