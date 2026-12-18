@@ -117,7 +117,7 @@ WORK, j = ["base", "gates", "inputs", "outbox", "reports", "task"], core.Journal
 tr = task.TaskRun(cfg, pathlib.Path("/nonexistent"), "f", 1, j, types.SimpleNamespace(bot="factory", bot_user_id=None))
 tr.claimed, tr.inv, tr.work = True, {"work": list(WORK)}, pathlib.Path(tempfile.mkdtemp())
 H = lambda k: Halt(1, "x", kind=k, cause="spec" if k == "decision" else None)  # v280: a decision Halt names its cause
-for k in ("gates", "gate-limit", "review", "infra", "docker", "preflight"):
+for k in ("gates", "gates-repeat", "gate-limit", "review", "infra", "docker", "preflight"):
     assert tr.routable(H(k)), k
 for k in ("decision", "tripwire", "guarded-task", "review-shape", "unexpected"):  # v280: a factory defect reaches no seat, it is filed
     assert not tr.routable(H(k)), k

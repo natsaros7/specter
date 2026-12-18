@@ -5,7 +5,7 @@ REQ-V280-08 asks for one live run on the dogfood mirror. The run had to show thr
 - a story hold that reaches a seat;
 - a cause on every `escalated` and `organize_held` line.
 
-Verdict: met. The picked card went from spec to a filled story PR waiting for final review. Spend was $1.62.
+Verdict: met. The picked card went from spec to a filled story PR (closed unmerged after the run, recipe section 5). Spend was $1.62.
 
 On the way the run hit one spurious Board halt. It was caused by two factory defects: one was already fixed on another story (specter#683), and the other is fixed in this story. A forced tip-gate timeout showed both:
 - the build-manager seat releasing the close stage, with its reasoning recorded;
@@ -32,7 +32,7 @@ On the way the run hit one spurious Board halt. It was caused by two factory def
 | line-3 | 3 | 1084 s | task 1 rerun: 0 fix rounds, gates green, review clean, PR dogfood#62 merged at the bar (provenance PASS at `a99719a`). Stage close: tip gate green at `1e476d1` (about 12 min), then STOP (session) before the post |
 | line-4 | 0 | 243 s | close with `timeout_s` 180: tip gate timed out, story held, build-manager seat consulted, call `release`, `story_released` |
 | line-5 | 1 | 209 s | close again: tip gate timed out, held at the Board with no seat ("a seat released this story stage once") |
-| line-6 | 0 | 713 s | close with the default timeout: tip gate green, story PR dogfood#60 filled, waiting on final review |
+| line-6 | 0 | 713 s | close with the default timeout: tip gate green, story PR dogfood#60 filled and waiting on final review (closed unmerged after the run) |
 
 ## The three things REQ-V280-08 asks for
 
