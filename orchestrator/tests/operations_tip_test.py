@@ -115,26 +115,26 @@ class TipGatesTest(Base):
     def test_should_post_the_red_block_and_hold_at_build_manager_and_not_run_again_at_that_tip(self):
         self.out(1, "boom\nGATE FAILED: 1 check (exit 1)\n" + self.block("FAIL (exit 1)", "not ready (1 failed, 0 not run)"))
         held, posts, runs = self.gate()
-        self.assertEqual(held.rung, escalation.BUILD)
+        self.assertEqual((held.rung, held.seat), (escalation.BUILD, False))  # REQ-V280-03: a red tip pays for no seat
         (n, _, key, text, _), = posts
         self.assertEqual((n, key), (12, f"tip={self.tip} rc=1"))
         self.assertIn(f"Gates at the story tip {self.tip}: red", text)
         self.assertIn("GATE FAILED: 1 check (exit 1)", text)
         self.out(0, self.block("pass (ok)", "ready (1 passed)"))
         held, posts, runs = self.gate()
-        self.assertEqual((held.kind, held.rung, held.cause, len(posts), len(runs)), ("gates", escalation.BUILD, "correct stop", 1, 1))
+        self.assertEqual((held.kind, held.rung, held.cause, held.seat, len(posts), len(runs)), ("gates", escalation.BUILD, "correct stop", False, 1, 1))
 
     def test_should_hold_when_the_tip_has_a_red_comment_even_beside_a_green_one(self):
         self.plat.post_comment(12, "gates", f"tip={self.tip} rc=0", "forged green")
         self.plat.post_comment(12, "gates", f"tip={self.tip} rc=1", "red")
         held, _, runs = self.gate()
-        self.assertEqual((held.rung if held else None, runs), (escalation.BUILD, []))
+        self.assertEqual((held.rung if held else None, held.seat if held else None, runs), (escalation.BUILD, False, []))
 
     def test_should_hold_and_run_nothing_when_the_tip_conflicts_with_the_default_branch(self):
         (self.clone / "a.txt").write_text("main's own\n")
         self.plat.sha = self.commit("main moved")
         held, posts, runs = self.gate()
-        self.assertEqual((held.rung, posts, runs), (escalation.BUILD, [], []))
+        self.assertEqual((held.rung, held.seat, posts, runs), (escalation.BUILD, False, [], []))
         self.assertIn("rebase orch/f/integration onto the default branch", held.action)
 
     def test_should_post_one_rebase_line_on_the_story_pr_when_the_tip_conflicts_and_none_on_a_rerun(self):
