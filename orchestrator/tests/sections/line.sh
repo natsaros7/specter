@@ -32,6 +32,22 @@ for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder
     || fail "o4: $f lacks the refused-edit rule or the mode rule"
   ! grep -qF "never stop on a refusal" "$f" || fail "o4: $f still tells the writer to work around a refusal"
 done
+# red twice the same way (#133): no planner round; it escalates after fix round 1 as gates
+export FX_SAME=1; fx "$S/same" 'echo SAME-OUTPUT >&2; exit 1'; unset FX_SAME; cfg4 edit.sh edit.sh passlist.sh
+task4 "$S/same"
+[ "$rc" = 1 ] && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 0 ] && printf '%s\n' "$esc" | grep -qF "gates red the same way after fix round 1" \
+  && printf '%s\n' "$esc" | grep -qx -- "- category: gates red the same way twice" ||
+  fail "o4: a repeated failure wanted exit 1 after gen, gen and no planner (rc=$rc gen=$(disp builder) planner=$(disp planner)): $esc"
+python3 -I - "$O" <<'PY' || fail "o4: fingerprint must mask run noise (folders, :line, timings, hashes) and keep counts, ids and every error line"
+import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import escalation
+f = lambda *ls: escalation.fingerprint("\n".join(ls) + "\nGATE FAILED: 1 check (exit 1)\n")
+assert f("ERROR /tmp/a1/x/B.py:12:3 in 0.53s at abc1234", "AssertionError: /w/1/t.py line 7") == \
+    f("ERROR /tmp/b2/y/B.py:40:9 in 1.2 s at def5678", "AssertionError: /w/2/t.py line 9")
+assert f("ERROR /tmp/a1/A.py:1") != f("ERROR /tmp/a1/B.py:1")
+assert f("FAILED REQ-F-01") != f("FAILED REQ-F-02") and f("ERROR cancel[1]") != f("ERROR cancel[2]") and f("FAILED 3 tests") != f("FAILED 2 tests")
+assert f(*[f"FAILED t{i}" for i in range(20)]) != f(*[f"FAILED t{i}" for i in range(15)])
+assert f("FAILED expected 1234567") != f("FAILED expected 1234568")  # all digits: a number, not a hash
+PY
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
   fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it

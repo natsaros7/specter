@@ -18,6 +18,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - Live proof (`docs/evals/2026-12-18-v265-gates-by-impact.md`): a docs-only task on the dogfood mirror gated its round in 5 s on
   2 of 5 rows, against 104 to 126 s for the same 5 rows unscoped; the story tip still ran every row, green.
 
+### Changed, fewer wasted fix rounds and shorter gate rounds (v264, #678)
+
+- A task whose gates fail the same way twice in a row escalates as `gates-repeat` ("gates red the same way twice") after
+  that round instead of spending the planner round on it (#133). Temp folders, line numbers, timings and hashes don't
+  count as a difference; a red spec check keeps its planner round, which writes the proposed fix. In 52 journaled runs, no
+  repeated failure was ever fixed by a later round. An upgrade brings the kit's pipeline and routing docs and the Builder,
+  Planner and Build manager cards, which say so.
+- G3 and G6 shard by measured section time (`tests/shard.sh`), and `tests/gates.sh` sizes the shard counts from the
+  CPUs: G3 gets a third (2 to 4), G6 the rest (4 to 8). Before, G6 always took 4 round-robin shards and G3 ran in line.
+  On the 10-CPU factory VM a full `sh tests/gates.sh --docker` went from 91-100 s to 62-63 s.
+
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 
 - The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example

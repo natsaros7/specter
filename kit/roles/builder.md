@@ -38,7 +38,8 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
   then stop. The orchestrator halts the run on it.
 - A red gate or a complete blocker: fix it once, with the full error output or the blockers (fix round 1). Still red,
   or a complete blocker left: stop. The deep fix round takes the task (round 2), and the retro records it as
-  under-specified. When round 2 ends the same way, the Build manager gets both rounds' outputs.
+  under-specified; a retry that failed exactly as before goes to the Build manager instead. When round 2 ends the
+  same way, the Build manager gets both rounds' outputs.
 - The gates stay red for a cause you may not edit (the spec, the steering files): write a `## Proposed fix` section
   just above the Behaviour block, with the exact edit, for the Build manager.
 - A tripwire or a `guarded-task`: a hard stop for that task, to the Maintainer.

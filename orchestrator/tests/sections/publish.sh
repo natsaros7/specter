@@ -110,7 +110,7 @@ grep -qE '^<!-- specter:bot obj=escalation task=f/1 run=[0-9T-]+ -->$' "$S/esc.m
   || fail "o15: the escalation comment wants a marker, What happened, Do this, Evidence, no Paths, the phrase withheld: $(cat "$S/esc.md")"
 jq15 comments '[c for c in d if c["issue"]==7][0]["body"]' | grep -q '^- task 1: escalated' || fail "o15: the plan row wants escalated"
 # an escalation before any PR: one bot issue labelled specter:escalated, marked by run; each fix round's first gate error lines
-fx "$S/red" 'echo "ERROR boom"; exit 1'; mkremote "$S/red"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/red"
+fx "$S/red" 'echo "ERROR boom $N"; exit 1'; mkremote "$S/red"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/red"
 [ "$rc" = 1 ] && [ "$(prs14)" = 0 ] && [ "$(jq15 issues 'len(d)')" = 1 ] && [ "$(jq15 issues 'd[0]["labels"][0]["name"]')" = specter:escalated ] || fail "o15: an escalation before any PR wanted one labelled issue (rc=$rc): $out"
 jq15 issues 'd[0]["body"]' > "$S/iss.md"
 grep -qE '^<!-- specter:bot obj=escalation task=f/1 run=[0-9T-]+ -->$' "$S/iss.md" && grep -q 'ERROR boom' "$S/iss.md" && grep -q '^Round 1' "$S/iss.md" && ! grep -q '^## Paths' "$S/iss.md" || fail "o15: the issue wants a marker and each round's error lines, no Paths: $(cat "$S/iss.md")"
@@ -202,7 +202,7 @@ assert a == b and log().count("issue create") == 1 and log().count("-X POST repo
 p.close()' || fail "o16c: follow_up twice wanted one issue and one link"
 fi
 if c16 d; then clean16  # a STOP planted after the last gate run, before the escalation posts: exit 3, nothing more written
-fx "$S/stop" "n=\$(cat '$HOME/gate.n' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$HOME/gate.n'; [ \$n -lt 3 ] || touch '$HOME/.specter-run/STOP'; echo 'ERROR boom'; exit 1"
+fx "$S/stop" "n=\$(cat '$HOME/gate.n' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$HOME/gate.n'; [ \$n -lt 3 ] || touch '$HOME/.specter-run/STOP'; echo 'ERROR boom' \$N; exit 1"
 mkremote "$S/stop"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/stop" keep
 [ "$rc" = 3 ] && printf '%s\n' "$out" | grep -q '^stopped:' && printf '%s\n' "$jr" | grep -q '"event": "escalated"' && printf '%s\n' "$jr" | grep -q '"event": "stopped"' \
   && [ "$(jq15 comments 'len(d)')" = 1 ] && [ ! -e "$HOME/gh.issues" ] && ls "$W"/work/*/escalation.md >/dev/null 2>&1 \

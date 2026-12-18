@@ -21,7 +21,9 @@ worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review b
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
 `scan_text.py` flags reads `(agent-directed text withheld)`, and so does every line of the whole text that it flags,
 with no allow-list, or that holds a token; the journal's `pr` event counts them as `withheld`). Gate failures and review blockers spend the same
-fix-round counter (builder, builder, planner); gates run again before every re-review. A fix prompt carries the
+fix-round counter (builder, builder, planner); gates run again before every re-review. Two red rounds in a row with the same
+failure (`escalation.fingerprint`: the error lines with folders, line numbers, timings and hashes masked) halt as `gates-repeat`
+instead of reaching the planner, unless the red gate is a spec check. A fix prompt carries the
 last gate output's last 64 000 bytes, and the planner's also the diff from the base, cut at 200 000 bytes. When `ready.py` says ready,
 the branch `orch/<feature>/task-<n>` is pushed to `<sandbox>.git` (a local bare remote, created if absent) and nothing
 else is: exit 0, `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`, the worktrees and work
@@ -36,7 +38,7 @@ does not load or flags more than 5 lines), for a `decision` whose writer or pass
 (a halt of its own: after the round's commit and trust check, before any gate; for the pass list, before round 0 is
 written or committed) `## Decision needed (the agents' question, unverified)`
 quoted the same way, then the paths.
-Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
+Categories: infra fault, decision needed, gates red after the cap, gates red the same way twice, review blockers, trust or security tripwire, unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 Each kind also names the rung of the escalation ladder that should decide it, and the brief lists `- rung: <rung>` in `## What happened`
@@ -72,7 +74,7 @@ Everywhere else the session still acts in the seat by its card.
 | Kinds | Rung |
 |---|---|
 | `infra`, `docker`, `preflight`, `unexpected` | operations manager |
-| `gates`, `gate-limit` | build manager |
+| `gates`, `gates-repeat`, `gate-limit` | build manager |
 | `review`, `review-shape` | inspection manager |
 | `decision` | board |
 | `tripwire`, `guarded-task` | maintainer |
@@ -212,7 +214,7 @@ the invariants (`verify`), the trust-file check, review parsing, the push guard.
    exits 2 when it is unset.
 4. Config keys: `runtime`, `container_allowed`, `box_image` (default `specter-box:0.2`), `box_memory` (default `4g`),
    `box_cpus` (default `2`), `gate_cpus` (the gate containers' CPUs, task and story tip, default: `box_cpus`; the example sets 6, because
-   `tests/gates.sh` shards G6 only at 4 or more; more than the VM has makes `docker run` fail), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
+   `tests/gates.sh` shards G3 and G6 only at 4 or more, a third of the CPUs to G3 and the rest to G6; more than the VM has makes `docker run` fail), `gate_image` (default: `box_image`). The runner `cmd` stays agent-neutral; the orchestrator prepends the docker prefix:
    `docker run --rm -i --init --name specter-<run>-<role>-<n> --user <uid>:<gid> --memory .. --cpus .. --pids-limit 1024
    --network specter-<run>-net --sysctl net.ipv6.conf.all.disable_ipv6=1 --sysctl net.ipv6.conf.default.disable_ipv6=1
    --cap-drop ALL --security-opt no-new-privileges -e CLAUDE_CODE_OAUTH_TOKEN -e PYTHONDONTWRITEBYTECODE=1
