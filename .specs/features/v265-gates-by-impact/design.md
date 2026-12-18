@@ -271,6 +271,7 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
   Widened again 2026-12-18 (same delegation): `orchestrator/tests/sections/line.sh`, o4's fixture. It logged env whenever the
   base's `tiers.py` was imported, so `gates.py --scope` importing it inside the gates child (DOCKER_* on purpose) read as a
   leak; it now logs only when `tiers.py` or `ready.py` is the child's own script.
+  And `orchestrator/tests/sections/container.sh`: o6 pins the gate container's exact argv, which now ends `--scope <run base>`.
 
 ### Task 5
 - **Touches:** new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.
