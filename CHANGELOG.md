@@ -5,6 +5,19 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, a gate run runs what the change can break (v265, #653)
+
+- `gates.py --scope REF` runs only the Gates rows whose `Runs on` globs (a new optional column of the Gates table) match a path
+  changed since the merge base with REF, and prints the rest as `skipped (out of scope)`, one `- scope:` line and a verdict
+  such as `ready (2 passed, 3 out of scope)`. A path no row claims, a change to the table or to `gates.py`, or a REF that does not
+  resolve runs every row. No column, no change: every row runs, as before. A scoped run never writes the green marker.
+- A factory task run gates its round with the scope of its base; the merge bar accepts a scoped block on a story branch when it
+  covers the PR's diff (`provenance.py --scoped`). `main`, the story tip and the pre-push hook keep the full set: a scoped
+  block fails every check that does not opt in.
+- `spec_lint` no longer reads link syntax in inline code as a broken link (#681).
+- Live proof (`docs/evals/2026-12-18-v265-gates-by-impact.md`): a docs-only task on the dogfood mirror gated its round in 5 s on
+  2 of 5 rows, against 104 to 126 s for the same 5 rows unscoped; the story tip still ran every row, green.
+
 ### Changed, the factory spends less per task and reports faults truthfully (v263, #664)
 
 - The gate containers (task and story tip) get their own CPU quota, `gate_cpus` (default `box_cpus`). Set it to 4 or more (the container example
