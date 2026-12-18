@@ -9,7 +9,6 @@ import re
 import time
 from pathlib import Path
 
-import escalation
 from halt import Halt
 from platform_gh import Stop
 from route import SEATS
@@ -53,26 +52,29 @@ SEAT_RUNNER = "planner"
 
 class Dispatch:
     """Prompt, box, run, verify, report; one retry on a network error."""
+    retries = 0  # retry dispatches so far: counted and costed, outside max_dispatches (REQ-V280-05)
 
-    def dispatch(self, role, template, name, cwd, **fields):
+    def dispatch(self, role, template, name, cwd, retry=False, **fields):
         """One agent run with the checks around it; returns the report text. Escalates on every misbehaviour, except that a clear network
-        error (NET_ERROR in its logs) gets one more run under a new name: its own prompt, outbox and logs, counted and costed as a dispatch."""
+        error (NET_ERROR in its logs) gets one more run under a new name: its own prompt, outbox and logs, counted and costed as a dispatch,
+        a retry also at the cap. retry: this dispatch is itself a retry (the pass list's citation retry)."""
         try:
-            return self.dispatch_once(role, template, name, cwd, **fields)
+            return self.dispatch_once(role, template, name, cwd, retry, **fields)
         except Halt as h:
-            capped = role not in SEATS.values() and self.dispatches >= self.cfg["max_dispatches"]
-            if not getattr(h, "network", False) or capped:  # at the cap the fault stays infra, not "max_dispatches reached"
+            if not getattr(h, "network", False):
                 raise
         self.journal.write("dispatch_retry", role=role, dispatch=name, reason="network error")
         time.sleep(retry_wait())
-        return self.dispatch_once(role, template, f"{name}-retry", cwd, **fields)
+        return self.dispatch_once(role, template, f"{name}-retry", cwd, True, **fields)
 
-    def dispatch_once(self, role, template, name, cwd, **fields):
+    def dispatch_once(self, role, template, name, cwd, retry=False, **fields):
         if stop_requested():
             raise Halt(3, "STOP file present")
         seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
-        if not seat and self.dispatches >= self.cfg["max_dispatches"]:
-            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision", cause=escalation.CORRECT)
+        if not (seat or retry) and self.dispatches - self.retries >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o3
+            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached before {role}", kind="budget-review" if role == "inspector"
+                       else "budget-build")  # the step that ran out goes to its manager
+        self.retries += retry  # guard: ORCH_SELFTEST_ONLY=o3
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
         brief = self.card(role)

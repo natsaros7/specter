@@ -21,7 +21,7 @@ class PassList:
 
     def pass_list(self):
         """The reviewer's numbered pass list, committed as round 0: what the build is accepted against. Its citations must pass
-        the gates' own check first (#477): one more inspector dispatch on a FAIL, then a halt."""
+        the gates' own check first (#477): one more inspector dispatch on a FAIL, a retry outside max_dispatches, then a halt."""
         self.write_list("passlist", "")
         bad = self.bad_cites()
         if bad:  # guard: ORCH_SELFTEST_ONLY=o11
@@ -35,7 +35,7 @@ class PassList:
         self.round0 = self.head
 
     def write_list(self, name, cites):
-        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, cites=cites).strip()
+        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, retry=name == "passlist-cites", cites=cites).strip()
         if escalation.asks_decision(self.done):  # the brief quotes it from last_report
             raise Halt(1, "the inspector asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):

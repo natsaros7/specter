@@ -15,7 +15,10 @@ lists the reads across stations.
 
 Config is JSON at `~/.specter-run/config.json` (or `--config`), journal in `~/.specter-run/journal/`, and a file
 `~/.specter-run/STOP` halts the run before the next dispatch. `max_dispatches` (default 7, range 1 to 7) caps agent runs per
-task: the pass list, three builder or planner rounds and three reviews; a dispatch that dies on a network error (EAI_AGAIN, ECONNRESET, ETIMEDOUT, DNS, an API 5xx or 429) is run once more after 20 s and counts as another dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
+task: the pass list, three builder or planner rounds and three reviews. Retries do not count against it, only in the run's dispatches and cost:
+the pass list's one citation retry, and the one rerun, after 20 s and also at the cap, of a dispatch that dies on a network error (EAI_AGAIN,
+ECONNRESET, ETIMEDOUT, DNS, an API 5xx or 429). A step the cap refuses halts `budget-build` (a builder or planner; build manager) or
+`budget-review` (the inspector; inspection manager), category AI-run budget spent, cause correct stop. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
 `plan` works. `task <feature> <n> --sandbox <dir>` (code in `task.py`) runs the pass list, builder rounds and gates in
 worktrees under `~/.specter-run/work/<run-id>/`, then the tier label, a review by the inspector runner in a separate
 detached worktree of the head, readiness (`ready.py`) and the PR text (a passing gate's quoted last line that
@@ -36,7 +39,8 @@ does not load or flags more than 5 lines), for a `decision` whose writer or pass
 (a halt of its own: after the round's commit and trust check, before any gate; for the pass list, before round 0 is
 written or committed) `## Decision needed (the agents' question, unverified)`
 quoted the same way, then the paths.
-Categories: infra fault, decision needed, gates red after the cap, review blockers, trust or security tripwire, unexpected state;
+Categories: infra fault, decision needed, gates red after the cap, AI-run budget spent, review blockers, trust or security tripwire,
+unexpected state;
 every `Halt(1, ...)` in the orchestrator's modules passes a `kind` that `escalation.py` maps to a category and action (the selftest fails if one doesn't). Agent- and gate-derived text sits in
 fenced blocks, stripped of control characters and capped. The journal's `escalated` line carries `category` and `action` for the board.
 Each kind also names the rung of the escalation ladder that should decide it, and the brief lists `- rung: <rung>` in `## What happened`
