@@ -61,7 +61,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   Verify: `python3 -B orchestrator/tests/review_test.py` exits 0, with the lost-blocker cases (a blocker reformatted
   away; a blocker kept but its Evidence blanked) both halting `review-shape`; `sh tests/gates.sh --docker --only G6` exits 0 with the
   controller's o5 and o14 lines in; then the full gates through `gates.py --head`
-- [ ] 5 **Spec station writes buildable tasks.** Design Touches for every buildable task; no gates-only task · after: 2 — [REQ-V280-07]
+- [x] 5 **Spec station writes buildable tasks.** Design Touches for every buildable task; no gates-only task · after: 2 — [REQ-V280-07]
   Goal: the factory never starts a task whose Touches it cannot read or whose work it cannot do
   Read: design.md Tasks the factory can run, D10; `orchestrator/spec_station.py#write`; `orchestrator/operations.py#by_hand`;
   `orchestrator/core.py#touches`; `orchestrator/task_loop.py#story_task`; #654 and #661 (the runs)

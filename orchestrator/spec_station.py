@@ -20,13 +20,30 @@ from prepare import run_setup
 from publish import Publish
 from record import Record, pr_text
 from route import Route
-from core import FEATURE, STATE, _git
+from core import FEATURE, STATE, _git, task_items, touches
 from task import TaskRun
+from task_loop import story_task
 from workspace import Workspace, _cleanup, _manifest
 
 FILES = ("design.md", "requirements.md", "tasks.md")  # in git's order
 FIX_HEAD = "## Fix: spec_lint failed"  # opens the fix dispatch's block; fakes/specwrite.py keys its second answer on it
 SECTION = "<!-- story:section1 -->"  # around the section 1 draft in the spec PR body: the story PR (task 4) copies what lies between
+
+
+def unbuildable(tasks_md, design_md, f):
+    """[REQ-V280-07] One line per buildable task (operations.by_hand's rule) the factory cannot run: its design.md has no Touches
+    bullet (#654), or the bullet names only tasks.md, which the orchestrator ticks (#661)."""
+    items, lines = task_items(tasks_md), []
+    last = story_task(items)
+    for n, _, item in items:
+        if n == last or "DECISION" in item:
+            continue
+        t = touches(design_md, n)
+        if t is None:
+            lines.append(f'task {n}: no "- **Touches:**" bullet under "### Task {n}" in design.md')
+        elif not set(re.findall(r"`([^`]+)`", t)) - {f".specs/features/{f}/tasks.md", "tasks.md"}:
+            lines.append(f"task {n}: Touches name only tasks.md, which the orchestrator ticks")
+    return lines
 
 
 class AllGuarded(Exception):
@@ -113,15 +130,18 @@ class SpecRun(Workspace, Dispatch):
             r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), f)  # the base's linter on the draft
             if r is None:
                 raise Halt(1, ".specs/kit/scripts/spec_lint.py is missing at the default branch's tip", kind="decision", cause=escalation.ENVIRONMENT)
-            if r.returncode == 0:
+            d = self.task_wt / ".specs/features" / f
+            bad = unbuildable((d / "tasks.md").read_text(), (d / "design.md").read_text(), f)  # a spec_lint FAIL too
+            if r.returncode == 0 and not bad:
                 return f, escalation.section(report, "Final PR section 1")
-            self.journal.write("spec_lint", dispatch=i, rc=r.returncode)
+            self.journal.write("spec_lint", dispatch=i, rc=r.returncode or 1)
             if i == 2:  # guard: ORCH_SELFTEST_ONLY=o31
                 raise Halt(1, "spec_lint still FAILs after one fix dispatch (its output is in the run's evidence)", kind="decision", cause=escalation.SPEC)
-            (self.reports / "spec_lint.out").write_text(r.stdout + r.stderr)
+            out = r.stdout + r.stderr + "".join(f"FAIL {line}\n" for line in bad)
+            (self.reports / "spec_lint.out").write_text(out)
             fields["fix"] = (f"{FIX_HEAD}\n\nYour draft is still in place. spec_lint printed the output below. Fix the spec in the same folder "
                              "(every rule above still holds), then write the report again in full.\n\n"
-                             + escalation._fence(escalation.clean(r.stdout + r.stderr)[-4000:]))
+                             + escalation._fence(escalation.clean(out)[-4000:]))
 
     def accept(self):
         """[REQ-V210-04] The feature, when the change from the base is exactly the three files of one new `.specs/features/<f>/`:
