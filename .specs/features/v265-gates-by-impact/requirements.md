@@ -1,6 +1,6 @@
 # v265 Gates by impact: a task runs the rows its diff can affect, the story PR runs them all — Requirements
 
-Status: Approved 2026-12-17 (Q1 to Q6 by the controller on the maintainer's delegation, #76; see design.md Decisions)
+Status: Done 2026-12-18 (story PR to main; Q1 to Q6 by the controller on the maintainer's delegation, #76; see design.md Decisions)
 Tracker: #653 (gates by impact per task, full set at the story PR), the gate inspection seat of #597 (fill the org chart's
 seats); part of #343, milestone 0.15.0. Ordered by the maintainer on 2026-12-17: the next story after v260, before v270 (#650).
 Branch `spec/v265-gates-by-impact`; story branch `story/gates-by-impact/integration`. Size S to M: one flag and one

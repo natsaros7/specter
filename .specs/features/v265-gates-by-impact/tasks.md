@@ -60,7 +60,7 @@ change, no config key.
   Verify: `python3 tests/merge_bar_test.py` exits 0; `sh tests/gates.sh --docker --only G3` exits 0; then the full gates
   through `gates.py --head` **without `--scope`** (this PR's base, task 1 only, cannot read a scoped block); it merges
   before tasks 3 and 4 are gated scoped
-- [ ] 3 **Specter's own table.** The `Runs on` column, globs swept from what each row reads; §7's sentence · after: 1; gated scoped after 2 merges — [REQ-V265-07]
+- [x] 3 **Specter's own table.** The `Runs on` column, globs swept from what each row reads; §7's sentence · after: 1; gated scoped after 2 merges — [REQ-V265-07]
   Touches: `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases), `tests/spec_view_test.py` (folders only, as G4 renders; added 2026-12-18, controller on the maintainer's delegation, #76).
   Goal: a docs-only change to specter runs G1 and G4; an unknown path runs everything
   Read: design.md The column, Q4; `tests/gates.sh` (each row's commands); `tests/sections.order` and the section files
@@ -78,7 +78,7 @@ change, no config key.
   tests/gates.sh --docker --only G4` exits 0; then, rebased on the story tip holding task 2, `gates.py --head ... --scope origin/story/gates-by-impact/integration`, run with gates.py and the bar from a worktree of the story tip that holds task 2, whose
   block on this task's own diff names the rows it ran. If this is the first of 3 and 4 to merge after task 2: the first
   scoped merge at the bar, transcript in the PR
-- [ ] 4 **Factory rounds gate their scope.** `export(base=)`, `argv(scope=)`, both gate runs pass the run base, the board reads skipped · after: 1; gated scoped after 2 merges — [REQ-V265-06] [REQ-V265-04]
+- [x] 4 **Factory rounds gate their scope.** `export(base=)`, `argv(scope=)`, both gate runs pass the run base, the board reads skipped · after: 1; gated scoped after 2 merges — [REQ-V265-06] [REQ-V265-04]
   Touches: `orchestrator/gatebox.py` (`export`, `argv`, `takes_scope`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
   `orchestrator/board_model.py` (`GATE_ROW`, `parse_gate_rows`), `orchestrator/assemble.py` (`pr`: `ready.py --scoped`),
   `orchestrator/tests/gates_test.py`, `orchestrator/tests/operations_tip_test.py` (the tip's argv holds no `--scope`),
@@ -99,7 +99,7 @@ change, no config key.
   Verify: `python3 -B orchestrator/tests/gates_test.py` exits 0; `sh tests/gates.sh --docker --only G6` exits 0; then,
   rebased on the story tip holding task 2, `gates.py --head ... --scope origin/story/gates-by-impact/integration`, run with gates.py and the bar from a worktree of the story tip that holds task 2. If this is the first of 3 and 4 to merge after task 2: the
   first scoped merge at the bar, transcript in the PR
-- [ ] 5 **Live proof and the story PR.** A docs-only task on the dogfood mirror gates its rounds with the scoped set; the story PR to `main` runs every row · after: 1, 2, 3, 4 — [REQ-V265-08]
+- [x] 5 **Live proof and the story PR.** A docs-only task on the dogfood mirror gates its rounds with the scoped set; the story PR to `main` runs every row · after: 1, 2, 3, 4 — [REQ-V265-08]
   Touches: new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.
   Goal: show the minutes saved on a real factory run, and the full gate at the story tip
   Read: `tests/live/dogfood/README.md`; `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout); run 9's journal
@@ -112,7 +112,7 @@ change, no config key.
   not-in-this-PR the bar's base pin (requirements Out of scope). The maintainer merges it
   Verify: the eval's table; the tip block reads `- verdict: ready (5 passed)` with no `- scope:` line; `sh tests/gates.sh
   --docker` exits 0 at the story tip through `gates.py --head` with no `--scope`
-- [ ] 6 **Inline code is not a link.** `spec_lint.broken_links` strips inline code spans as it strips fenced blocks (found by the live proof, #681) — [REQ-V265-09]
+- [x] 6 **Inline code is not a link.** `spec_lint.broken_links` strips inline code spans as it strips fenced blocks (found by the live proof, #681) — [REQ-V265-09]
   Touches: `kit/scripts/spec_lint.py` (`CODE`, `broken_links`), `tests/prop.py` (property 11).
   Goal: link syntax quoted in backticks, as in an Inspector's pass list the Builder may not edit, no longer fails G4;
   every bare link is still checked. Task 5's live run waits on it
@@ -120,7 +120,7 @@ change, no config key.
   backticks closes on N and never crosses a blank line; an unclosed run is literal. `spec_lint.py` keeps its pinned 982 lines
   Verify: `python3 -B tests/prop.py` exits 0 (G6 o12 runs it); `python3 kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `python3 kit/scripts/hygiene.py --specs .specs` exits 0
-- [ ] 7 **An installed copy's `.claude/` is an intended fallback.** The own-table sweep accepts the tracked `.claude/` files that
+- [x] 7 **An installed copy's `.claude/` is an intended fallback.** The own-table sweep accepts the tracked `.claude/` files that
   `install.sh --agents=claude` writes in an installed copy (found by the live proof's tip gate on the dogfood mirror, #669) — [REQ-V265-07]
   Touches: `tests/gates_head_test.py` (`FALLBACK_DIRS`, `all_claimed`).
   Goal: the mirror's story tip, where `.claude/agents/*.md` and `.claude/skills/*` are tracked, passes G3; an unclaimed path
