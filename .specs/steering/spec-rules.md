@@ -55,15 +55,16 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    as `\|`. `gates.py` executes these commands with `sh -c` from the project root, and nothing else: treat this table
    like code, and read it before running `gates.py` on a branch you didn't write. The `Runs on` column holds the paths
    each row's scripts read, as backticked globs, so `gates.py --scope REF` runs a row only when a path changed since REF
-   matches one of them: G1's empty cell runs it always, a path no glob claims (`.gitignore`, a new top-level file) or a
-   change to this table runs every row, and a glob is widened on any doubt, because a row skipped wrongly is the failure.
+   matches one of them: G1's empty cell runs it always; a path no glob claims (`.gitignore`, a new top-level file that
+   is not `*.py` or `*.sh`) runs every row, and so does a change to this table or to the kit's gates.py, tiers.py or
+   spec_lint.py; and a glob is widened on any doubt, because a row skipped wrongly is the failure.
 
    | # | Gate | Command | Runs on |
    |---|---|---|---|
    | G1 | Shell syntax of every shell file, and hygiene | `sh tests/gates.sh --docker --only G1` | |
    | G2 | Example specs lint and citations | `sh tests/gates.sh --docker --only G2` | `examples/acme-shop/*` `kit/*` `tests/gates.sh` `.specs/spec-kit.json` |
-   | G3 | Selftest | `sh tests/gates.sh --docker --only G3` | `tests/*` `kit/*` `orchestrator/*` `examples/*` `install.sh` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `VERSION` `.githooks/*` `.specs/README.md` `.specs/spec-kit.json` `.specs/steering/*` `.specs/features/v090*` `docs/reference.md` |
-   | G4 | Specter's own specs and README | `sh tests/gates.sh --docker --only G4` | `.specs/*` `docs/*` `kit/*` `orchestrator/*` `tests/*` `examples/*` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `GO.md` `PHILOSOPHY.md` `SECURITY.md` `LICENSE` `VERSION` `install.sh` `.githooks/*` |
+   | G3 | Selftest | `sh tests/gates.sh --docker --only G3` | `tests/*` `kit/*` `orchestrator/*` `examples/*` `install.sh` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `VERSION` `.githooks/*` `.specs/README.md` `.specs/spec-kit.json` `.specs/steering/*` `.specs/features/v090*` `docs/reference.md` `*.py` `*.sh` |
+   | G4 | Specter's own specs and README | `sh tests/gates.sh --docker --only G4` | `.specs/*` `docs/*` `kit/*` `orchestrator/*` `tests/*` `examples/*` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `GO.md` `PHILOSOPHY.md` `SECURITY.md` `LICENSE` `VERSION` `install.sh` `.githooks/*` `*.py` `*.sh` |
    | G6 | Orchestrator selftest | `sh tests/gates.sh --docker --only G6` | `orchestrator/*` `kit/*` `tests/live/*` `examples/acme-shop/scripts/*` `examples/acme-shop/.specs/steering/*` `.specs/spec-kit.json` `*.py` `*.sh` |
 
 2. `tasks.md` fully ticked and `Status: Done <date> (<branch, commit or PR>)` set; affected `domains/` (and `system/`) docs updated in the same commit (§8).

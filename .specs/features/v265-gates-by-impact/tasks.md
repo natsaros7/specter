@@ -61,7 +61,7 @@ change, no config key.
   through `gates.py --head` **without `--scope`** (this PR's base, task 1 only, cannot read a scoped block); it merges
   before tasks 3 and 4 are gated scoped
 - [ ] 3 **Specter's own table.** The `Runs on` column, globs swept from what each row reads; §7's sentence · after: 1; gated scoped after 2 merges — [REQ-V265-07]
-  Touches: `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases).
+  Touches: `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases), `tests/spec_view_test.py` (folders only, as G4 renders; added 2026-12-18, controller on the maintainer's delegation, #76).
   Goal: a docs-only change to specter runs G1 and G4; an unknown path runs everything
   Read: design.md The column, Q4; `tests/gates.sh` (each row's commands); `tests/sections.order` and the section files
   (paths G3 reads), `orchestrator/tests/sections.order` (paths G6 reads), `tests/live/dogfood/sandbox.sh` (its sed must

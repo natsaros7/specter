@@ -655,6 +655,10 @@ case("own table: orchestrator/x.py runs G1 and G6 at least", own_rows("orchestra
 case("own table: kit/scripts/x.py runs every row", own_rows("kit/scripts/x.py", ALL))
 case("own table: .gitignore runs every row", own_rows(".gitignore", ALL))
 case("own table: every tracked path is claimed by a glob or is an intended fallback", all_claimed)
+case("own table: docs/design/x.py runs G3 (hygiene parses every .py on G3's Python 3.8)",
+     own_rows("docs/design/x.py", ["G1", "G3"], at_least=True))
+case("own table: a new zz/new.py runs G3 and G4 (G4's citations resolve bare names against every file)",
+     own_rows("zz/new.py", ["G1", "G3", "G4"], at_least=True))
 case("own table: what G3 reads runs G3", floor(["G3"], [
     "tests/gates.sh", "tests/sections/dogfood.sh", "tests/x.py", "install.sh", "AGENTS.md", "CLAUDE.md", "README.md",
     "CHANGELOG.md", "VERSION", ".githooks/pre-push", ".specs/steering/x.md", ".specs/spec-kit.json", "kit/x.md",

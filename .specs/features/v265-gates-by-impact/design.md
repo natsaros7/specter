@@ -260,7 +260,7 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
   (`GATES_VERDICT`), `tests/merge_bar_test.py`, `docs/reference.md` (one line).
 
 ### Task 3
-- **Touches:** `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases).
+- **Touches:** `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases), `tests/spec_view_test.py` (folders only, as G4 renders; added 2026-12-18, controller on the maintainer's delegation, #76).
 
 ### Task 4
 - **Touches:** `orchestrator/gatebox.py` (`export`, `argv`), `orchestrator/gaterun.py` (`gate_container`, `gates_host`),
