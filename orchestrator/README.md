@@ -40,9 +40,10 @@ When `ready.py` says ready, `orch/<feature>/task-<n>` is pushed to `<sandbox>.gi
 `pr.md`, `advisories.md`, `dispatch/` and the journal stay in `~/.specter-run/runs/<run-id>/`. An escalation (exit 1) keeps
 everything and writes `escalation.md`: what happened (category, round, cost, reason, rung), one next action, the first error
 lines of the last gate output, the agents' proposed fix or question (quoted, masked, unverified), the paths.
-Every `Halt(1, ...)` names a kind that `orchestrator/escalation.py#KINDS` maps to a category, an action, a rung and a default
-cause (the table below). A kept worktree may hold files an agent planted (a nested repo, a FIFO, symlinks): read it with plain
-file tools or inside a container, never with git, a build or an IDE that runs repo config.
+Categories: infra fault, decision needed, gates red after the cap, gates red the same way twice, AI-run budget spent, review
+blockers, trust or security tripwire, unexpected state; every `Halt(1, ...)` names a kind that `orchestrator/escalation.py#KINDS`
+maps to a category, an action, a rung and a default cause (the table below). A kept worktree may hold files an agent planted
+(a nested repo, a FIFO, symlinks): read it with plain file tools or inside a container, never with git, a build or an IDE.
 
 Runners: `claude -p`, flags, login and limits in [Runner notes](../docs/factory-config.md#runner-notes) (probe of 2026-11-29):
 on the host its agents read and write outside their worktree and load the operator's user-scope CLAUDE.md and settings; the
@@ -165,9 +166,8 @@ From the journal and `~/.specter-run/runs/<run-id>/` alone: the mode, models, co
 
 - `run_setup` (first): `runtime`, each runner's `model`, `cmd` and `env_pass` names (never a value), the images, the config
   path and `config_sha256`, and `specter` (this repo's commit, `-dirty` when the tree has changes).
-- `tools` and `usage`, one each per dispatch: tool counts, each Bash command with `ok`, `rc` and `piped`, `denials`,
-  `permissionMode` (a `warning` event when it differs from the cmd's); tokens and `total_cost_usd`. Box-reported: evidence
-  for a reader, never an input to a verdict.
+- `tools` and `usage`, per dispatch: tool counts, each Bash command's `ok`, `rc` and `piped`, `denials`, `permissionMode`
+  (a `warning` event when it differs from the cmd's), tokens, `total_cost_usd`. Box-reported: evidence, never a verdict input.
 - `egress`, after each container dispatch: the relay's allowed count and up to 20 refused host and reason pairs.
 - `runs/<run-id>/dispatch/`, on every outcome: each dispatch's prompt, output and report, and the gate and preflight
   outputs, each capped at 2 MB. Nothing prunes `runs/`.
