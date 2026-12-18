@@ -193,9 +193,9 @@ REPORT; change no other file". It runs with `cwd` None (its outbox), `retry=True
   would turn it advisory at an equal row count. So a reformat can never turn a BLOCKED review into a CLEAN one. A blocker row with an empty Location,
   Evidence, Trigger or Consequence is an advisory, and the journal gets a `warning` naming its location; Fix may be empty.
   The comment above that loop changes to the kit's rule.
-- `orchestrator/build.py#build`: right after the writer dispatch, `assemble.behaviour(report)` empty gets one reformat dispatch of the
+- `orchestrator/build.py#build`: after the writer dispatch's commit, trust check and decision check, `assemble.behaviour(report)` empty gets one reformat dispatch of the
   same role (`<template>-<r>-reformat`, shape = a `### Behaviour` section of `- ` bullets); still empty halts `unexpected`
-  with cause factory defect, before the tick, the commit and the gates. This is stricter than today on purpose (D9):
+  with cause factory defect, before the gates (after the trust check, so a planted trust path still halts `tripwire`, not a defect). This is stricter than today on purpose (D9):
   two misses in round 0 halt, where a later round could have supplied the section. `assemble.behaviour` is the regex `Assemble.pr`
   already uses, moved to a module function; `Assemble.pr` keeps its check as the backstop.
 
