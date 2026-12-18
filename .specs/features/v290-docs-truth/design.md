@@ -25,8 +25,8 @@ maintainer's reserved list (`kit/roles/README.md`, note 5): they ship in the sto
 | `orchestrator/core.py#load_config` and `#warn_unknown` | Config defaults and the known-key lists the docs check reads | task 3 |
 | `kit/scripts/readme_check.py#broken_links` | The relative-link check, reused for every checked doc | task 3 |
 | v280 (its requirements 01, 02 and 08) | The rung map with a cause per kind; its README, escalate.md and seats-sentence text | tasks 2, 3, 4 |
-| v266 (#682) | The Workspace object moves code the lifecycle table cites | task 2 (traced after it) |
-| v265 (`Runs on`, if on `main`) | G4's globs must claim what the views and the docs check read | task 3 |
+| v266 (#682) | The Workspace object moves code the lifecycle table cites | task 2 (traced after it when it lands first; else its PR edits the table) |
+| v265 (`Runs on`) | G4's globs already claim `orchestrator/*`, `kit/*`, `examples/*`, `tests/*`: no table edit here | tasks 2, 3 |
 
 ## Approach
 
@@ -86,7 +86,7 @@ rung table, every step). The audit's problem list does not move (Q4). Where each
 | who builds each round ("Builder rounds 0-1, Planner round 2") | the round list in `orchestrator/dispatch.py` |
 | a role's model ("Haiku", "Opus") | `orchestrator/config.example.json` `runners.<role>.model` |
 | the AI-run cap, the dispatch timeout | `orchestrator/core.py#load_config` on a minimal config |
-| roles, tiers, reporting lines, seat today (org-chart, ladder) | `tests/org_check.py#parse_readme` over `kit/roles/README.md` |
+| roles, tiers, reporting lines, seat today (`org-chart.svg`, `ladder.svg`, and the roster block of `kit/docs/org-chart.html` between new `<!-- roster:start -->` / `<!-- roster:end -->` markers) | `tests/org_check.py#parse_readme` over `kit/roles/README.md` |
 | rung names on the ladder | the rung map |
 | human values on the trust-layer picture | the human tuple in `kit/scripts/tiers.py` (`fill()` gains one token); "at 0.8.0" goes |
 | the lint demo's spec lines and output | `examples/cite-demo/` and a run of `spec_lint.py --cites` on it |
@@ -100,10 +100,11 @@ defined, or a script step's Where has no `path#symbol`. The orchestrator modules
 
 | Subject | Keep | Delete or merge |
 |---|---|---|
-| One task / one story | `story-journey.svg`, `task-run.svg`, `task-flow.html` | `factory-line.svg`, `factory-flow.svg` and their code; `factory-appendix.html`; the UI brief's state diagram becomes a link; `factory.html`'s one-task SVG becomes `task-run.svg` |
+| One task / one story | `story-journey.svg`, `task-run.svg`, `task-flow.html` | `factory-line.svg`, `factory-flow.svg` and their code; `factory-appendix.html`; the UI brief's state diagram becomes a link |
 | The company | `org-chart.svg` and its gated HTML twin | `factory-cast.svg` (the same roster again) and its code; its gate names go to the glossary |
 | The ladder | `ladder.svg` | nothing |
-| Old looks | the gallery, `diagram-template.svg` | `docs/design/factory-v2/` (and the UI brief copy in it), `docs/ui/img/`; `tests/look_check.py`'s exemption for factory-v2 goes |
+| Old looks | the gallery, `diagram-template.svg`; `docs/ui/img/` (the UI brief's board pictures, input to board v2) | `docs/design/factory-v2/` (and the UI brief copy in it); `tests/look_check.py`'s exemption for factory-v2 goes |
+| Factory story page | `docs/overview/factory.html`, with `task-run.svg` where its trial-timeline SVG was | `factory-appendix.html`: its stage table is `docs/lifecycle.md`; its pain table and direction check are dropped (dated 12-04, before the operating model); its links go |
 | Kit loop | `kit/docs/review-loop.md`'s Mermaid (installed; projects get no `docs/`) | nothing |
 
 ### Operator guide, config reference, docs check ([REQ-V290-05], Q6 a, Q7 a)
@@ -117,10 +118,15 @@ threat summary, the probe history ("probed 2026-11-29") and slice notes to links
 
 1. Keys: every string in the tuples passed to `warn_unknown` in `orchestrator/*.py` (an AST walk), with the call's prefix
    argument (`runners.<role>.`, `platform.`), needs a row in `docs/factory-config.md`.
-2. Defaults: for each top-level key and `organize.story_usd`, the row's Default code span equals `json.dumps` of what
-   `core.load_config` returns for the minimal valid config without that key (`-` for none).
+   Also every string a `org.get("<key>")` call names in `orchestrator/*.py` (`organize.story_usd`, `organize.status_issue`),
+   and `ROLES` resolved for `warn_unknown(rs, ROLES, "runners.")`.
+2. Defaults: for each top-level key (not `runners`, which is required) and each `organize.*` key, the row's Default code
+   span equals `json.dumps` of what `core.load_config` returns for the minimal valid config without that key (`-` for
+   none; `gate_cpus` reads `= box_cpus`).
    `shortcut: nested platform.* defaults are checked for presence only; upgrade when one gains a default.`
-3. Links: `readme_check.broken_links` over each checked doc that exists.
+3. Ranges: a Range cell `a..b` is checked by loading `a` and `b` (accepted) and a value just outside each (refused);
+   other Range cells are text. `shortcut: enum ranges such as runtime are text, since container needs an env token; upgrade if one drifts.`
+4. Links: `readme_check.broken_links` over each checked doc that exists.
 
 ### Newcomer path ([REQ-V290-06], Q5 a)
 
@@ -130,8 +136,10 @@ lines on what the factory is. `docs/glossary.md`: one `| Term | Meaning | Owner 
 release or decide an escalation, merge the story PR, STOP); the task-run picture with one line per station; when a run
 stops (exit codes and the rung table link); the company (org chart, ladder, learning loop, one line each); links to
 `docs/lifecycle.md`, the task-flow page, `docs/guardrails.md`, `docs/factory-config.md`. `kit/docs/pipeline.md`'s stage
-table and "when the human enters" fold into those sections; its kit links (`kit/docs/review-loop.md`,
-`kit/roles/builder.md`) go to `review-loop.md` and the roles README, `README.md` and `docs/reference.md` to how-it-works.
+table and "when the human enters" fold into those sections; every mention found by `git grep -n 'pipeline\.md'` goes:
+`kit/docs/review-loop.md` (line 5, a bare `pipeline.md` link) and `kit/roles/builder.md` to `review-loop.md` and the roles
+README; `README.md`, `docs/reference.md` and `docs/ui/SPECTER_UI_BRIEF.md` to how-it-works; `docs_diagrams.py`'s comment
+in task 2. Kept: `tests/sections/upgrade.sh` (removes it from a simulated old kit) and `examples/acme-shop/eval/README.md`.
 
 ### Claims fixed ([REQ-V290-07])
 
@@ -167,7 +175,7 @@ seats sentence of how-it-works (Wrong 4), README routing and budget, `kit/playbo
 |---|---|---|
 | `cite_docs` in `--cites` | six docs read, under 1 s | the 17-of-22 pointer drift the audit found by hand |
 | Views from data | three imports and one table parse per `check`, under 1 s | a picture that says Sonnet while the config says Haiku, green |
-| `tests/docs_check.py` | one `load_config` per top-level key and one AST walk, under 1 s | a config default nobody wrote down; a dangling link after a delete |
+| `tests/docs_check.py` | about 25 `load_config` calls and one AST walk, under 1 s | a config default nobody wrote down; a dangling link after a delete |
 | Fewer pictures | none | five places to update per change to one task's path |
 
 ## Decisions
@@ -235,7 +243,7 @@ seats sentence of how-it-works (Wrong 4), README routing and budget, `kit/playbo
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
 |---|---|---|---|---|
-| **Checked docs, one data table, views from code, one path** | A rename or a changed default turns G4 red; one picture per subject; one page to read first | ~15 lines in `spec_lint.py`; a 97-step table to keep traced; one test file | `stale:` and `FAIL cite` lines name the file; revert per task PR | — |
+| **Checked docs, one data table, views from code, one path** | A rename or a changed default turns G4 red; one picture per subject; one page to read first | ~15 lines in `spec_lint.py`; one test file; every orchestrator rename must also edit `docs/lifecycle.md` (97 steps, 76 checks), or G4 goes red: the check working, paid on each refactor (v266, #620) | `stale:` and `FAIL cite` lines name the file; revert per task PR | — |
 | Do nothing | No work | 16 wrong claims, 6 disagreeing pictures; the maintainer reads essays | — | The v1 epic (#686) asks for accurate docs everywhere |
 | Fix the prose once, no checks | Cheaper now | The same audit again in a month: the audit found 20 days of drift | — | The pointers drifted because nothing read them |
 | Generate all docs from code | No drift | Prose cannot be generated; a large tool | — | Out of proportion |
@@ -278,10 +286,10 @@ Order: 1; then 2 and 3 in parallel (disjoint files); then 4; then 5. The full ta
 ### Task 2
 - **Touches:** new `docs/lifecycle.md`, new `docs/design/lifecycle_views.py`, `docs/design/docs_diagrams.py` (`FILES`,
   `org_chart`, `ladder`, `lint_demo`; `factory_line`, `factory_flow`, `factory_cast` and their tables removed),
-  `docs/design/src/trust-layer.svg`, new `docs/img/story-journey.svg`, new `docs/img/task-run.svg`, new
+  `docs/design/src/trust-layer.svg`, `kit/docs/org-chart.html` (the roster block), new `docs/img/story-journey.svg`, new `docs/img/task-run.svg`, new
   `docs/overview/task-flow.html`, the regenerated `docs/img/*.svg`, `docs/overview/*.svg`, `docs/assets/lint-demo.svg`;
   deleted `docs/img/factory-line.svg`, `docs/overview/factory-flow.svg`, `docs/overview/factory-cast.svg`,
-  `docs/overview/factory-appendix.html`, `docs/design/factory-v2/`, `docs/ui/img/`; `docs/overview/factory.html`,
+  `docs/overview/factory-appendix.html`, `docs/design/factory-v2/`; `docs/overview/factory.html`,
   `docs/overview/README.md` (embeds), `docs/ui/SPECTER_UI_BRIEF.md` (the state diagram), `docs/design/style.md` (the
   factory-v2 lines), `README.md` and `docs/how-it-works.md` (embeds only), `tests/look_check.py` (`EXEMPT`),
   `tests/org_check.py` (`SCAN`).
@@ -289,14 +297,22 @@ Order: 1; then 2 and 3 in parallel (disjoint files); then 4; then 5. The full ta
 ### Task 3
 - **Touches:** `orchestrator/README.md`, `orchestrator/escalation.py` (the docstring line, if v280 left it), new
   `docs/factory-config.md`, `docs/guardrails.md` (the threat summary), new `tests/docs_check.py`, `tests/gates.sh` (G4's
-  command), `AGENTS.md` (adapters row, gates prose, G4 cell), `.specs/steering/spec-rules.md` (G4's `Runs on`, if v265 is
-  on `main`).
+  command), `AGENTS.md` (adapters row, gates prose, G4's description cell; the command cell stays, `tests/agents_gates.py`); the
+  line citations into the files this task rewrites, turned into the pinned form at `840a001`:
+  `.specs/features/v241-dogfood-box-image-step/requirements.md`, `.specs/features/v241-dogfood-box-image-step/design.md`,
+  `.specs/features/v241-dogfood-box-image-step/done-1.md` (`orchestrator/README.md`, lines 190 and 337),
+  `.specs/features/v255-recalibrate/design.md`, `.specs/features/v255-recalibrate/tasks.md` (`AGENTS.md`, line 47).
 
 ### Task 4
 - **Touches:** new `docs/glossary.md`, `docs/how-it-works.md`, `README.md` (factory section, Docs), deleted
   `kit/docs/pipeline.md`, `kit/docs/review-loop.md`, `kit/docs/model-routing.md`, `kit/roles/README.md`,
   `kit/roles/builder.md`, `kit/roles/inspector.md`, `kit/playbooks/next-task.md`, `kit/playbooks/organize.md`, `GO.md`,
-  `docs/reference.md`, `docs/overview/README.md`.
+  `docs/reference.md`, `docs/overview/README.md`, `docs/ui/SPECTER_UI_BRIEF.md` (its two `pipeline.md` mentions); the
+  line citations into the files this task rewrites, turned into the pinned form at `840a001`:
+  `.specs/features/v060-staged-autonomy/requirements.md`, `.specs/features/v060-staged-autonomy/design.md`
+  (`kit/docs/model-routing.md`, `kit/playbooks/next-task.md`, `kit/roles/inspector.md`),
+  `.specs/features/v100-memory/requirements.md` (`kit/playbooks/next-task.md`),
+  `.specs/features/v065-acme-java/requirements.md`, `.specs/features/v065-acme-java/design.md` (`README.md`, lines 29-30).
 
 ### Task 5
-- **Touches:** `CHANGELOG.md`, `docs/overview/deck/specter-overview.pdf` (re-exported).
+- **Touches:** `CHANGELOG.md`.
