@@ -12,17 +12,13 @@ on_disk=$(cd "$O/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
 for n in ${ORCH_SELFTEST_ONLY:-}; do  # a typo must not turn into a green run of fewer sections
   printf '%s\n' "$ids" | grep -qxF -- "$n" || fail "unknown ORCH_SELFTEST_ONLY section: $n"
 done
-# GATES_PAR=1 (the gate container, which has spare cores) and no ORCH_SELFTEST_ONLY: 4 children, each every 4th id of sections.order
-# in its own ORCH_SELFTEST_ONLY, output shown whole per shard, the worst rc wins. A guard run sets ORCH_SELFTEST_ONLY, so it never
-# shards, and a child gets GATES_PAR=0 so it cannot. shortcut: sections.order under 4 ids leaves a shard empty, which runs all; ignore.
+# GATES_PAR=1 (the gate container, which has spare cores) and no ORCH_SELFTEST_ONLY: GATES_SHARDS_G6 children (tests/gates.sh sets
+# it from the CPUs), split by section seconds (tests/shard.sh). A guard run sets ORCH_SELFTEST_ONLY, so it never shards.
+# shortcut: seconds measured 2026-12-18 at d4bca0a, an unlisted section weighs 4; re-measure when one shard runs 1.5x another.
+G6_WEIGHT="o4:40 o17:31 o5:27 o6:21 o19:20 o14:18 o32:16 o11:16 o7:14 o31:12"
 if [ "${GATES_PAR:-0}" = 1 ] && [ -z "${ORCH_SELFTEST_ONLY:-}" ]; then
-  pids=; for k in 1 2 3 4; do
-    GATES_PAR=0 ORCH_SELFTEST_ONLY=$(awk -v k="$k" 'NR % 4 == k % 4' "$O/tests/sections.order" | tr '\n' ' ') sh "$0" > "$TMP/shard$k" 2>&1 & pids="$pids $!"
-  done
-  worst=0; k=0; for p in $pids; do
-    k=$((k + 1)); rc=0; wait "$p" || rc=$?; echo "G6 shard $k/4 rc=$rc"; cat "$TMP/shard$k"; [ "$rc" -le "$worst" ] || worst=$rc
-  done
-  exit "$worst"
+  rc=0; sh "$O/../tests/shard.sh" G6 "${GATES_SHARDS_G6:-4}" ORCH_SELFTEST_ONLY "$G6_WEIGHT" 4 "$O/tests/sections.order" "$0" || rc=$?
+  exit "$rc"
 fi
 for f in $FILES; do . "$O/tests/sections/$f.sh"; done
 sect_end

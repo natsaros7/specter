@@ -191,6 +191,13 @@ run env GATES_PAR=0 sh tests/gates.sh --only G3
 printf '#!/bin/sh\nexit 1\n' > "$X/bin/mktemp"; chmod +x "$X/bin/mktemp"
 run env PATH="$X/bin:$PATH" sh tests/gates.sh --only G3
 [ "$rc" = 2 ] || fail "34e: a failed mktemp wants exit 2 (rc=$rc): $out"
+# tests/shard.sh (v264): longest first onto the lightest child, run order kept in a child, GATES_PAR=0, worst rc, no empty child
+printf 'a\nb\nc\nd\n' > "$X/ord"; printf 'echo "ids:$ONLY_X $GATES_PAR"; case "$ONLY_X" in *c*) exit 3;; esac\n' > "$X/kid.sh"
+run sh "$KIT/tests/shard.sh" T 3 ONLY_X "a:5 c:4 d:4" 1 "$X/ord" "$X/kid.sh"
+[ "$rc" = 3 ] && printf '%s\n' "$out" | tr '\n' '|' | grep -qxF "T shard 1/3 rc=0|ids: a 0|T shard 2/3 rc=3|ids: b c 0|T shard 3/3 rc=0|ids: d 0|" ||
+  fail "34e: shard.sh wanted a | b c | d and rc 3 (rc=$rc): $out"
+run sh "$KIT/tests/shard.sh" T 6 ONLY_X "" 1 "$X/ord" "$X/kid.sh"
+printf '%s\n' "$out" | grep -q "T shard 4/6 rc=0" && ! printf '%s\n' "$out" | grep -q "T shard 5/6" || fail "34e: shard.sh started an empty child: $out"
 fi; if sect 34f "gates.py: gates_parallel lanes run together, rc captured per lane, table order and fail-fast kept"; then
 PT="$TMP/g34f"; mkdir -p "$PT/.specs/steering"; PR="$PT/.specs/steering/spec-rules.md"; PK="$PT/.specs/spec-kit.json"
 pg() { rm -f "$PT/a2" "$PT/a3"; rc=0; out=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>/dev/null) || rc=$?; }
