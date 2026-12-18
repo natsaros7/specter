@@ -15,7 +15,7 @@ LABEL = {"passlist": "Pass list", "build": "Build", "fix": "Planner fix", "verif
          "review": "Review", "pr": "PR", "preflight": "Preflight", "escalated": "Escalated", "stopped": "Stopped"}
 # mirrors task.ROUNDS without importing it (o6 fails when they drift): fix rounds by index, and which one the Planner takes
 FIX_ROLE, ROUNDS = {2: "planner"}, 3
-GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run)$")
+GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run|skipped \(out of scope\))$")
 GATE_OUT = re.compile(r"^gate-\d+\.out$")
 GATE_TAIL = 64_000  # the ### Gates block is at the end; a huge output is read from its tail only
 # shortcut: the board reads the newest 50 journals only, to keep each render fast, so the escalations still waiting and today's
@@ -94,7 +94,7 @@ def parse_gate_rows(text):
         m = GATE_ROW.match(line)
         if m:
             st = m.group(2)
-            rows.append((m.group(1), "ok" if st.startswith("pass") else "todo" if st == "not run" else "bad"))
+            rows.append((m.group(1), "ok" if st.startswith("pass") else "bad" if st.startswith("FAIL") else "todo"))
     return rows or None
 
 

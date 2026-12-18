@@ -198,10 +198,12 @@ try:
 except task.Halt as e:
     assert e.code == 1 and e.kind == "tripwire" and "gate-9.out" in e.reason, (e.kind, e.reason)
 ') || fail "o4: env_fault or read_stdout usage unit checks"
-# the tier and ready children of a green run get no DOCKER_*; the kit scripts at base are told to log their env
+# the tier and ready children of a green run get no DOCKER_*; the kit scripts at base are told to log their env, only as the
+# child's own script or a -c child (the trust check's TIERS_CHILD): gates.py imports tiers.py for --scope (v265) inside the
+# gates child, which carries DOCKER_* on purpose
 fx "$S/kenv" 'test -f edited.txt'
 for k in tiers ready; do sed -i.bak '1a\
-import os; open(os.environ["HOME"] + "/kit-env.txt", "a").write("'$k' " + " ".join(sorted(x for x in os.environ if x.startswith("DOCKER"))) + "\\n")' "$S/kenv/.specs/kit/scripts/$k.py"; rm "$S/kenv/.specs/kit/scripts/$k.py.bak"; done
+import os, sys; os.path.basename(sys.argv[0]) in ("'$k'.py", "-c") and open(os.environ["HOME"] + "/kit-env.txt", "a").write("'$k' " + " ".join(sorted(x for x in os.environ if x.startswith("DOCKER"))) + "\\n")' "$S/kenv/.specs/kit/scripts/$k.py"; rm "$S/kenv/.specs/kit/scripts/$k.py.bak"; done
 git -C "$S/kenv" -c user.name=t -c user.email=t@t commit -qam kitenv; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$HOME/kit-env.txt"
 export DOCKER_HOST=unix:///o4.sock DOCKER_CONTEXT=c DOCKER_CONFIG=/d; task4 "$S/kenv"; unset DOCKER_HOST DOCKER_CONTEXT DOCKER_CONFIG
 grep -qx "tiers " "$HOME/kit-env.txt" && grep -qx "ready " "$HOME/kit-env.txt" && [ "$(wc -l < "$HOME/kit-env.txt")" -ge 2 ] && ! grep -q DOCKER "$HOME/kit-env.txt" || fail "o4: tier and ready children must see no DOCKER_* (rc=$rc): $(cat "$HOME/kit-env.txt" 2>/dev/null) $out"

@@ -25,9 +25,9 @@ python3 -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["gate_cpus"]
 task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"
-python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$F" "$O" <<'PY' || fail "o6: docker prefix"
+python3 - "$LOG" "$TOK" "$(id -u):$(id -g)" "$F" "$O" "$(git -C "$S/green" rev-parse HEAD)" <<'PY' || fail "o6: docker prefix"
 import re, sys
-log, tok, user, fakes, orch = sys.argv[1:]
+log, tok, user, fakes, orch, run_base = sys.argv[1:]
 text = open(log).read()
 recs = [r.split("\n")[:-1] for r in text.split("--- ")[1:]]
 runs = [r[1:] for r in recs if r[0] == "run"]
@@ -103,6 +103,7 @@ expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory",
             "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",
             "--specs", ".specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
+expected += ["--scope", run_base]  # v265 (#653): a task round runs the rows its diff since the run base can affect
 assert g == expected, f"gate container argv differs:\n got {g}\nwant {expected}"
 kills = [r[1:] for r in recs if r[0] == "kill"]
 assert ["kill", name] in kills, f"the gate container must be killed by name and confirmed gone: {kills}"

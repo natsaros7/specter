@@ -3,6 +3,7 @@ import sys
 sys.dont_write_bytecode = True
 import re
 
+import gatebox
 from dispatch import FAMILY_TIER, ROUNDS
 from halt import Halt
 from record import fill, pr_text
@@ -146,7 +147,8 @@ class Assemble:
         pr.write_text(body)  # ready.py judges the screened text, the one that is posted on the ready path
         title, hits = pr_text(f"{self.words} [{self.feature}/{self.n}]")  # the task's own words, screened: a hit keeps the old plain title
         (self.runs / "pr-title.txt").write_text(f"orch: {self.feature} task {self.n}" if hits else title)
-        rd = self.kit("ready.py", "--range", rng, "--pr", str(pr))
+        scoped = ("--scoped",) if gatebox.takes_scope(self.base_wt) else ()  # v265: exactly when the rounds were scoped
+        rd = self.kit("ready.py", "--range", rng, *scoped, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision")
         if rd.returncode or not behaviour:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts
