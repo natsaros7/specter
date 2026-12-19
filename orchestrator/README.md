@@ -43,7 +43,7 @@ lines of the last gate output, the agents' proposed fix or question (quoted, mas
 Categories: infra fault, decision needed, gates red after the cap, gates red the same way twice, AI-run budget spent, review
 blockers, trust or security tripwire, unexpected state; every `Halt(1, ...)` names a kind that `orchestrator/escalation.py#KINDS`
 maps to a category, an action, a rung and a default cause (the table below). A kept worktree may hold files an agent planted
-(a nested repo, a FIFO, symlinks): read it with plain file tools or inside a container, never with git, a build or an IDE.
+(a nested repo, a FIFO, symlinks): git, a build or an IDE there runs its repo config, which is agent code; use plain file tools or a container.
 
 Runners: `claude -p`, flags, login and limits in [Runner notes](../docs/factory-config.md#runner-notes) (probe of 2026-11-29):
 on the host its agents read and write outside their worktree and load the operator's user-scope CLAUDE.md and settings; the
