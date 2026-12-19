@@ -152,7 +152,7 @@ def label(x, y, s, colour="muted", anchor="middle"):
     """An arrow label on an opaque mask."""
     w = len(s) * 7.2 + 12
     x0 = x - w / 2 if anchor == "middle" else (x if anchor == "start" else x - w)
-    return f'<rect x="{x0:.0f}" y="{y - 12}" width="{w:.0f}" height="17" rx="3" fill="var(--sky)"/>' + tx(x0 + w / 2, y + 1, s, "mono", 11, colour)
+    return f'<rect x="{x0:.0f}" y="{y - 12}" width="{w:.0f}" height="17" rx="3" fill="var(--sky)"/>' + tx(x0 + w / 2, y + 1, s, "mono", 11, colour, "middle")
 
 
 def lines_in(text, n):
