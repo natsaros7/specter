@@ -20,7 +20,7 @@ the last layer ([PHILOSOPHY.md](../../../PHILOSOPHY.md) § 8; research E1).
 
 The README's roadmap puts stage 5 "later, as a separate layer on top of the kit", and the kit's decisions say "no
 orchestrator or merge bot in the kit; the platform merges" ([README](../../../README.md), "Where it is going" and
-"Decisions"). [pipeline.md](../../../kit/docs/pipeline.md) already names what an orchestrator would read: the
+"Decisions"). `kit/docs/pipeline.md` (merged into `docs/how-it-works.md` in v290) already named what an orchestrator would read: the
 `### Gates`, `### Review`, `### Risk tier` and `### Readiness` blocks, and `--evidence` after the merge. The research
 says to adopt before building and to build only the last layer ([research](../../../docs/research/2026-11-21-software-factories.md),
 "Orchestrators to adopt rather than build" and E10). Issue #35 (acme-shop as the evaluation set) is the test bed it

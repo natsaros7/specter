@@ -50,7 +50,7 @@ Orchestrator entities (one run = one task):
   `human: "none"|"spot"|"required"`, `set_by: {file, glob}`, `counts`, `guardrails`, `reasons: [str]`, `profile_commit`, `labels_only: false`.
 - **PR text** **exists** as a file, not a GitHub PR: `~/.specter-run/runs/<run_id>/pr.md` with `### Behaviour`, `### Where to look`,
   `### Gates`, `### Risk tier`, `### Review`, then ready.py's `### Readiness` (`task.py#TaskRun.pr`). The kit also defines
-  `### Verification`; the orchestrator does not write it (`kit/docs/pipeline.md`).
+  `### Verification`; the orchestrator does not write it ([`docs/how-it-works.md`](../how-it-works.md)).
 - **Escalation** **exists**: `escalated` event and `~/.specter-run/work/<run_id>/escalation.md` with `## What happened`, `## Do this`,
   `## Evidence`, `## Proposed fix (...)`, `## Paths`, `## Gate outputs` (`task.py#run_task`, `escalation.py`).
 - **Runner config** **exists**, one per operator: `~/.specter-run/config.json` (section 4).
@@ -120,9 +120,7 @@ stateDiagram-v2
 
 Every step, check and exit of one task run: [`task-flow.html`](../overview/task-flow.html), drawn from [`lifecycle.md`](../lifecycle.md).
 
-Done by: Preflight, Verify (`trust_check`), Gates (`gates.py`) and PR (`ready.py`, push) by Gates & tools; Pass list and Review by the
-Inspector (fresh context); Build by the Builder; Planner fix by the Planner. A failed Preflight, Pass list, Build, Verify or PR step
-escalates at once (kinds in 2.3); red Gates and Review blockers take the next round until round 2.
+Who does each step, and what each failure does, is in the Actor, Role and On failure columns of [`lifecycle.md`](../lifecycle.md).
 
 Step states: `todo` (projected) → `live` → `ok`|`bad` (`board_model.py#_step`, `#project`). On `escalated` or `stopped` the live step
 turns `bad`; in a stale run it turns `bad` with the note "no closing event" (`board_model.py#_end`, `#build_run`). Caps: 3 rounds,
@@ -174,7 +172,7 @@ Everything runs as the operator's OS user unless noted.
 | Install / upgrade / uninstall | `install.sh <target> [--dry-run\|--fresh\|--hook\|--uninstall]` | **exists** |
 | Trigger by label or `/command`; pause, resume, reprioritise, cancel from a UI | | **does not exist** (#210) |
 
-Sources: `specter_run.py#main`, `#stop_requested`, `#run_role`; `escalation.py#AGAIN`; `kit/docs/pipeline.md`; `tiers.py#GUARDED`.
+Sources: `specter_run.py#main`, `#stop_requested`, `#run_role`; `escalation.py#AGAIN`; `docs/how-it-works.md`; `tiers.py#GUARDED`.
 The orchestrator has no authorization. "Agents cannot approve or merge" is a declared Guardrail the platform enforces, not specter
 code (`kit/templates/steering/autonomy.md` § Guardrails).
 
