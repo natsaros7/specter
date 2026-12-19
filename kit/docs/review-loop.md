@@ -1,8 +1,7 @@
 # Review loop (optional)
 
 An agent reviewing its own work in the same context mostly confirms what it already believes. The loop below makes
-review independent and makes the feedback reach the implementer. The stages around it and when the human enters are in
-[pipeline.md](pipeline.md). Roles and decision rights: [`../roles/README.md`](../roles/README.md).
+review independent and makes the feedback reach the implementer. Roles and decision rights, and when the human enters: [`../roles/README.md`](../roles/README.md).
 
 ```mermaid
 flowchart LR
@@ -23,7 +22,7 @@ flowchart LR
 
 1. **Builder** implements one task and runs the gate. It reports the exit code and any failing output verbatim. It
    never reports success without a green gate. **Builders commit only when the brief has them push the task branch**,
-   and then hand over with `handover.py`.
+   and then hand over with `handover.py`. In a factory run the orchestrator runs the gates and the publish itself; the Builder runs neither.
 2. **Freeze the diff:** save it to a patch file (`git diff > /tmp/<feature>-task-N.patch`) so later edits don't blur
    what was reviewed.
 3. **Inspector** starts in a **fresh context** (a new session or sub-agent) with only the patch, the feature spec and
@@ -46,7 +45,8 @@ flowchart LR
    deep fix round with the spec, the diff and both outputs. A disputed finding goes to the Inspection manager. When
    round 2 ends with a red gate or a complete blocker, the task goes to the Build manager with both rounds' outputs
    (the gate output or the verdict table), never to "the human", and no agent retries it until the manager acts.
-   Today the orchestrator still stops it for the human. The lead writes `rounds: <n>` in `### Review`;
+   In a platform run in the container runtime, the seat of that manager answers it (one call: release, Board or
+   Maintainer); elsewhere it waits at the Build manager's rung for a person. The lead writes `rounds: <n>` in `### Review`;
    `ready.py` says `not ready` above 2 and warns when the line is missing.
    <!-- shortcut: the cap is fixed at 2; make it a profile value when a repository asks for another number. -->
    <!-- shortcut: rounds are declared by the lead, not counted by a script; count them from the frozen patch files when the declared numbers prove wrong. -->
@@ -176,7 +176,7 @@ Trigger (the input or state that fails) and Consequence (what goes wrong). A blo
 No style nits the linter already covers. Do not edit files.
 ```
 
-The reviewer cites the Organizer's gates line and never re-runs G3 or G6; the Organizer gated the head with
+The reviewer cites the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) and never re-runs G3 or G6; the head was gated with
 `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`. A reviewer may run one named test
 to check a claim. Probe inputs that name blockers go inside a code fence: a list item that names a blocker counts as an
 open blocker at the bar.

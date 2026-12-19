@@ -87,7 +87,7 @@ bullet list. If it fails, show the error and stop.
 
 ## Step 5: Setup interview (continue straight on, no extra confirmation)
 
-Tell the user: *"Installed. Now I'll learn the project. Expect 4–8 questions in 1–2 rounds, then one approval of the plan."*
+Tell the user: *"Installed. Now I'll learn the project. Expect 5–10 questions in 1–2 rounds, then one approval of the plan."*
 Then follow `<path>/.specs/kit/playbooks/setup.md` from Phase 0 to the end.
 
 If the session or context runs out, setup can resume. Tell the user they can say "continue setup" in a fresh session.

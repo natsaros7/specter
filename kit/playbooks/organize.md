@@ -7,9 +7,9 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
 
 1. **Order the stories.** Take the approved epics and put them in the order that delivers the most for the budget. A new story
    starts only when the maintainer says so ([`goal.md`](goal.md)).
-2. **Plan the waves.** Within a story, group tasks into waves by their `depends on` links. Put two tasks in one wave only when their
+2. **Plan the waves.** Within a story, group tasks into waves by their `after:` links. Put two tasks in one wave only when their
    `Touches` are disjoint files. Record the waves in the epic's waves table.
-3. **Respect the current limits** of the orchestrator (slice 3):
+3. **Respect the current limits** of the orchestrator today (it runs one task at a time):
    - per feature, tasks run as one batch at a time;
    - one batch per repo;
    - one ready bot PR per repo.

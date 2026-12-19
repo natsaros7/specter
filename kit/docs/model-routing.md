@@ -29,7 +29,7 @@ pass or fail everywhere else. This works with any vendor: map the tiers to whate
 3. A task that fails its gate twice gets the deep fix round, with the spec, the diff and both error outputs (specter-run skips
    it when the second failure repeats the first, and the Build manager gets the task at once). A failed deep round goes to the Build
    manager with both outputs, never to "the human"; it decides or convenes the Board ([the ladder](../roles/README.md)). No third round
-   (two fix rounds per task, [review-loop.md](review-loop.md) step 4). Today that seat answers only in a platform run in the container runtime; elsewhere the halt waits at the Build manager's rung for a person.
+   (two fix rounds per task, [review-loop.md](review-loop.md) step 4). That seat answers only in a platform run in the container runtime; elsewhere the halt waits at the Build manager's rung for a person.
 4. Never escalate without a failed gate. Never skip the gate.
 5. **Pin full model IDs, not aliases.** Vendors and org admins remap aliases (`opus`, `sonnet`, `latest`), and an
    unavailable ID can silently fall back to another model. When you change a pin, check what a fresh session actually serves.
@@ -40,7 +40,7 @@ The roles are generic briefs in `.specs/kit/roles/`. When the installer sees Cla
 sub-agents in `.claude/agents/`, each pinned in its frontmatter: `planner` (deep), `builder` (light), `inspector`
 (standard, read-only on code). The main session plans; `builder` implements one task; `inspector` reviews the diff;
 `planner` takes the deep fix round and trust-layer reviews. `builder` and `inspector` replace the retired aliases
-`generator` and `reviewer` (alias). Today the orchestrator still runs the Inspector on deep for every task.
+`generator` and `reviewer` (alias). The shipped orchestrator configs run the Inspector on deep for every task until #370.
 
 ## Other agents
 
