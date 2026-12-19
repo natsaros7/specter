@@ -14,7 +14,7 @@ Spring Modulith 2.x, Maven wrapper. The point is rich deterministic checks.
 Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`):
 
 - The example has no code. Its README says so: `examples/acme-shop/.specs/README.md:3-4` ("Paths and line numbers point
-  to an imaginary codebase"), and the specter README turns that into a demo: `README.md:29-30` ("The example ships
+  to an imaginary codebase"), and the specter README turns that into a demo: `README.md` (lines 29-30 at `8698559`) ("The example ships
   without its code, so its citation check fails on purpose").
 - `python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites` prints `7 FAIL of 7 citation(s)`, exit 1,
   all "no such file". The seven citations are in `examples/acme-shop/.specs/domains/orders-api/requirements.md:9-10`,

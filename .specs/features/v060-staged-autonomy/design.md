@@ -382,7 +382,7 @@ family is labelled `spot`, not `none` (REQ-V060-13).
 
 ### Fix-round cap ([REQ-V060-15])
 
-Today the kit bounds the loop only up to the deep tier (`kit/docs/model-routing.md:28-29`). The cap closes it:
+Today the kit bounds the loop only up to the deep tier (`kit/docs/model-routing.md` (lines 28-29 at `aabed8b`)). The cap closes it:
 
 ```mermaid
 flowchart LR
