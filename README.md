@@ -98,14 +98,10 @@ how much human review its changes need: `required`, `spot` or `none`. Details ar
 
 <p align="center"><img src="docs/img/story-journey.svg" alt="The whole journey of a story: pick, the spec written and approved, each task run and merged at the bar, the story closed and merged to main by you, with the escalation exit" width="100%"></p>
 
-The orchestrator is a script, not an agent. It runs a task through a pass list (Opus), a build (Haiku in the shipped
-configs, in a container), gates from a trusted copy and a fresh-context review (Opus), with at most two fix rounds, then
-pushes a PR or escalates. With `--plan`, every PR targets the story's integration branch; `merge_bar.py` merges a ready
-task PR there at the bar (gates and a clean review at the head, an Evidence block, provenance), and the Maintainer merges
-one story PR into `main`. `orchestrator/` itself merges nothing. STOP halts it. One real R2 task took 299 s.
+The factory is a script, not an agent, and it is optional. From a picked card it writes the spec for your approval, builds each task in a container,
+checks it and opens a PR into the story's branch. A script merges that PR at the bar, and you merge the story PR into `main`; STOP halts it.
 
-Ten roles run it, and a problem climbs one rung at a time to the Maintainer: the org chart, the ladder and every station
-are in [`docs/how-it-works.md`](docs/how-it-works.md), the roster in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; you start it at each wait point and merge the story PR.
+Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; you start it at each wait point and merge the story PR.
 
 ## Where it is going
 
@@ -179,10 +175,14 @@ files and, only with `--hook`, a pre-commit hook. `install.sh <project> --dry-ru
 
 ## Docs
 
+Read in this order: this README, then the [glossary](docs/glossary.md), then [how it works](docs/how-it-works.md).
+
+- [`docs/glossary.md`](docs/glossary.md): every term the docs use, in one line each, with its owner doc.
+- [`docs/how-it-works.md`](docs/how-it-works.md): the factory in short: a story, a task run, where you act, when a run stops, the company.
+- [`docs/lifecycle.md`](docs/lifecycle.md): every step and check of a task, one table.
 - [`docs/reference.md`](docs/reference.md): the spec tree, every script, all `spec-kit.json` keys, the autonomy profile, upgrade and uninstall, short answers.
-- [`docs/how-it-works.md`](docs/how-it-works.md): the factory station by station, the company and the ladder.
 - [`kit/roles/README.md`](kit/roles/README.md), [`kit/CHARTER.md`](kit/CHARTER.md), [`kit/docs/org-chart.html`](kit/docs/org-chart.html): the roster, the principles and the picture.
-- [`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), [`kit/docs/pipeline.md`](kit/docs/pipeline.md), [`kit/docs/chores.md`](kit/docs/chores.md), [`kit/playbooks/parallel.md`](kit/playbooks/parallel.md): the method, triage to merge, scheduled spec health, several agents at once.
+- [`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), [`kit/docs/chores.md`](kit/docs/chores.md), [`kit/playbooks/parallel.md`](kit/playbooks/parallel.md): the method, scheduled spec health, several agents at once.
 - [`docs/guardrails.md`](docs/guardrails.md): every check and guardrail.
 - [`docs/overview/`](docs/overview/README.md), [`docs/research/`](docs/research/README.md), [`CHANGELOG.md`](CHANGELOG.md): diagrams and the deck, dated research, changes.
 

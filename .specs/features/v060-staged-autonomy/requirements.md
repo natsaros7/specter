@@ -26,13 +26,13 @@ and reads every change. Verified on `main` 2026-11-21 (`7c7f4f1`):
   `.specs/README.md`. Where this repo keeps its ADRs, architecture tests or lessons is prose in the router or in
   spec-rules §4; no script can read it.
 - Memory is per feature only: the `▶ Resume here` block (`kit/playbooks/new-feature.md` (line 45 at `aabed8b`),
-  `kit/playbooks/next-task.md:11`). A correction the human gives in one session has no place to land for the next one.
+  `kit/playbooks/next-task.md` (line 11 at `840a001`)). A correction the human gives in one session has no place to land for the next one.
 - Nothing runs on a schedule: `kit/playbooks/refresh.md:5` says "run this periodically", and nothing does.
 - The one dashboard is spec health: `kit/scripts/spec_report.py` (before slice 1) shows features, drift, coverage and citations.
   It does not show which sessions are working on what, although parallel worktrees are the documented way to run
   workers (review-loop.md lines 42-46 at aabed8b).
 - Every change ends at a human: review-loop.md lines 28 at aabed8b ("Human check: rerun the gate yourself … then commit").
-  The only routing by risk is prose: the reviewer goes deep "when the diff touches security" (`kit/roles/inspector.md:14`),
+  The only routing by risk is prose: the reviewer goes deep "when the diff touches security" (`kit/roles/inspector.md` (line 14 at `840a001`)),
   and the review rule in `kit/templates/steering/spec-rules.md:62` is a free-text placeholder.
 - There is no record of how changes fared after merge (reverts, follow-up fixes, what the human still caught), so no
   tier could earn autonomy on numbers. Searched `grep -rniE 'autonom|auto-merge|codeowners|audit' kit`: the only hit
@@ -53,7 +53,7 @@ Verified on `feat/0.6.0` 2026-11-21 (`aabed8b`), for the research rows:
   have edited (review-loop.md lines 23-25 at aabed8b). Its findings are `blocker/major/minor` with no evidence required
   (review-loop.md lines 38 at aabed8b, the 0.6 `kit/roles/reviewer.md` output line), and every finding goes back to the worker
   (review-loop.md lines 26-27 at aabed8b).
-- Fix rounds are bounded only up to the deep tier: retry once, then escalate (`kit/docs/model-routing.md:28-29`).
+- Fix rounds are bounded only up to the deep tier: retry once, then escalate (`kit/docs/model-routing.md` (lines 28-29 at `aabed8b`)).
   Nothing says what happens when the deep round fails too.
 - The clean-clone rule for scheduled chores exists as prose only (`kit/docs/chores.md:19-21`); the Guardrails table
   of REQ-V060-07 does not list it, nor a row for agent jobs that read untrusted text.

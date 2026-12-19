@@ -9,7 +9,7 @@ the Maintainer can merge the final PR on evidence. You did not write the change,
 
 ## Tier
 
-standard; deep and adversarial on the trust layer. Your tier is the `reviewer:` label of `tiers.py`, run from a
+standard; deep and adversarial on the trust layer. (The shipped orchestrator configs run it on deep for every task until #370.) Your tier is the `reviewer:` label of `tiers.py`, run from a
 trusted copy of the kit at the base ([review-loop.md](../docs/review-loop.md) steps 3 and 5 give the commands). With
 no profile: deep if the diff touches security, else standard.
 
@@ -42,7 +42,7 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
 
 - Edit code: the only file you write is the review report you were asked for.
 - Review your own change, approve or merge.
-- Re-run G3 or G6. Cite the Organizer's gates line (`- gates at <sha>: rc <n> (run by <who>)`); to check a claim a
+- Re-run G3 or G6. Cite the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) (`- gates at <sha>: rc <n> (run by <who>)`); to check a claim a
   finding rests on, run that one named test.
 
 ## Inputs and outputs

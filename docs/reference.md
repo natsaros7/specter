@@ -48,7 +48,7 @@ Board, Build manager, Inspection manager, Operations manager, Builder, Inspector
 |---|---|---|---|
 | **Planner** | deep: your strongest model, high effort | Setup and refresh, feature specs, architecture, root-cause diagnosis, the goal brainstorm | Build what it designed |
 | **Builder** | light: a small model; deep for a trust-layer task | Implements **one** task, writes tests, runs the gate, reports the exit code | Commit; decide what the spec left open |
-| **Inspector** | standard; deep on the trust layer | Reads the frozen diff in a **fresh context** and reports findings with `file:line` | Edit code |
+| **Inspector** | standard; deep on the trust layer (the shipped configs run it on deep until #370) | Reads the frozen diff in a **fresh context** and reports findings with `file:line` | Edit code |
 
 How to use them:
 
@@ -58,8 +58,8 @@ How to use them:
 
 The rules are simple: a red gate gets one retry at the same tier, two reds go to the deep fix round, then the Build manager, and nothing
 escalates without a failed gate. Details: [`kit/docs/model-routing.md`](../kit/docs/model-routing.md) ·
-[`kit/docs/review-loop.md`](../kit/docs/review-loop.md). The stages, their hand-offs and when the human enters:
-[`kit/docs/pipeline.md`](../kit/docs/pipeline.md).
+[`kit/docs/review-loop.md`](../kit/docs/review-loop.md). The story, a task run and where a human acts:
+[`docs/how-it-works.md`](how-it-works.md).
 
 ## The scripts (no AI, Python 3.8+, stdlib only)
 

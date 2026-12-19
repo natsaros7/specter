@@ -195,7 +195,7 @@ Fixture: `examples/cite-demo/.specs/domains/orders/requirements.md` with the SVG
 
 README "Try it" block: lint the example (passes), check its citations (passes), then
 `python3 kit/scripts/spec_lint.py --specs examples/cite-demo/.specs --cites` (fails on purpose). The sentence at
-`README.md:29-30` changes to say that acme-shop's citations resolve against its code and cite-demo shows a failure.
+`README.md` (lines 29-30 at `8698559`) changes to say that acme-shop's citations resolve against its code and cite-demo shows a failure.
 
 ## Specter's gates ([REQ-V065-09])
 
