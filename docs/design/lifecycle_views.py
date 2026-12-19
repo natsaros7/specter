@@ -150,7 +150,7 @@ def arrow(pts, colour="pen", dash=None):
 
 def label(x, y, s, colour="muted", anchor="middle"):
     """An arrow label on an opaque mask."""
-    w = len(s) * 6.6 + 12
+    w = len(s) * 7.2 + 12
     x0 = x - w / 2 if anchor == "middle" else (x if anchor == "start" else x - w)
     return f'<rect x="{x0:.0f}" y="{y - 12}" width="{w:.0f}" height="17" rx="3" fill="var(--sky)"/>' + tx(x0 + w / 2, y + 1, s, "mono", 11, colour)
 
@@ -180,8 +180,9 @@ def svg(slug, title, desc, w, h, body, standalone):
 def nodes(d):
     by = lambda ph, keep=lambda s: True: [s for s in d["steps"] if s["Phase"] == ph and keep(s)]  # noqa: E731
     human = lambda s: s["Actor"] == "human"  # noqa: E731
+    spec_role = next(s["Role"] for s in d["steps"] if s["Id"] == "S03").strip().capitalize()
     return [("Pick a story", "Organizer · script", by("O"), "neutral"),
-            ("AI writes the spec", f"Planner AI · {d['models']['planner']}", by("S", lambda s: not human(s)), "neutral"),
+            ("AI writes the spec", f"{spec_role} AI · {d['models'][spec_role.lower()]}", by("S", lambda s: not human(s)), "neutral"),
             ("Approve the spec", "you · merge the spec PR", by("S", human), "review"),
             ("Pick the next task", "task loop · script", by("L"), "neutral"),
             ("Run the task", f"script + {len(roles(by('T')))} AIs · below", by("T"), "now"),
@@ -301,9 +302,11 @@ def task_run(d, standalone=True):
             b += tx(fx + 12, ly, ln, "sans", 12, "ink")
             ly += 16
     yb = next(r[6] for r in rows if r[5] == "build") + 30  # the fix-round loops, drawn over the cards so their labels show
-    for i, (key, xr, word) in enumerate((("gates", 100, "RED"), ("review", 82, "BLOCKERS"))):
+    # RED is the inner loop; its label sits left of its line, BLOCKERS' right of its own, where RED's line no longer reaches
+    for i, (key, xr, word, side) in enumerate((("gates", 108, "RED", "end"), ("review", 30, "BLOCKERS", "start"))):
         ys = next(r[6] for r in rows if r[5] == key) + 40
-        b += arrow([(cx0, ys), (xr, ys), (xr, yb + 22 * i), (cx0, yb + 22 * i)], "now", "5 4") + label(xr - 8, ys, word, "now", "end")
+        lx = xr + (8 if side == "start" else -8)
+        b += arrow([(cx0, ys), (xr, ys), (xr, yb + 22 * i), (cx0, yb + 22 * i)], "now", "5 4") + label(lx, ys, word, "now", side)
     b += label(cx0 - 6, yb - 38, "FIX ROUND", "now", "end")
     dy = rows[-1][6] + rows[-1][7]
     b += arrow([(cx0 + cw // 2, dy), (cx0 + cw // 2, dy + 34)], "done") + S.star("dest", cx0 + cw // 2, dy + 56, seed=7, css=True)

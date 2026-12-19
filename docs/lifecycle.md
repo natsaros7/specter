@@ -33,7 +33,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | O10 | O |  | Save story marker | script |  | `orchestrator/organize.py#save` | K48 | exit 1 (platform error) |
 | O11 | O |  | Open draft story PR when integration is ahead of main | script |  | `orchestrator/story_pr.py#story_pr` | K42, K48 | held `infra` (gh pr create failed, the scanner did not load) |
 | O12 | O |  | Act on stage | script |  | `orchestrator/organize.py#run` | - | - |
-| O13 | O |  | DECISION task: a human ticks it in the integration branch | human |  | `orchestrator/organize.py#run` | - | - |
+| O13 | O |  | DECISION task: a human ticks it in the integration branch | human |  | GitHub, `orchestrator/organize.py#run` | - | - |
 | S01 | S |  | Story budget | script |  | `orchestrator/organize.py#run` | K58 | held `decision` (over budget) |
 | S02 | S |  | Egress, worktrees at default tip, invariants | script |  | `orchestrator/spec_station.py#run`, `orchestrator/spec_station.py#setup` | K10, K13 | held `infra` |
 | S03 | S |  | Planner writes the spec (spec-1) | agent | planner | `orchestrator/spec_station.py#write` | K16, K17, K10, K18, K19, K21, K22, K23 | held at the dispatch halt's kind: `budget-build`, `infra`, `tripwire`, `decision` |
@@ -60,7 +60,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | T08 | T | setup | Preflight command | script |  | `orchestrator/prepare.py#preflight` | K14 | `preflight` |
 | T09 | T | setup | Gates table runnable | script |  | `orchestrator/prepare.py#check_gates` | K15 | `decision` |
 | T10 | T | pass list | Inspector writes the pass list | agent | inspector | `orchestrator/passlist.py#write_list` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K24, K25 | `decision` (a decision asked, not a numbered list); `budget-review` (cap reached); `infra` (dispatch failed); `tripwire` (containment) |
-| T11 | T | pass list | Pass list citation check | script |  | `orchestrator/passlist.py#bad_cites` | K26, K19 | to T10 (first FAIL: one retry, outside the cap); `review-shape` (second FAIL) |
+| T11 | T | pass list | Pass list citation check | script |  | `orchestrator/passlist.py#bad_cites` | K26, K19 | to T10 (first FAIL: one retry, outside the cap); `review-shape` (second FAIL); `decision` (spec_lint.py missing at the base); `infra` (spec_lint --cites failed to run) |
 | T12 | T | pass list | Commit round 0: pass list | script |  | `orchestrator/passlist.py#pass_list` | K27, K19 | `tripwire` |
 | T13 | T | build | Build dispatch (round r) | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/dispatch.py#dispatch` | K16, K17, K10, K18, K19, K21, K22, K23 | to T13 (network error: one retry after a wait, outside the cap); `budget-build` (cap reached); `infra` (timeout, rc, no report); `tripwire` (containment, report file); exit 3 (STOP file) |
 | T14 | T | build | Tick task n in tasks.md (platform) | script |  | `orchestrator/build.py#write_tick` | - | - |
@@ -68,12 +68,12 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | T16 | T | build | Trust check | script |  | `orchestrator/build.py#trust_check` | K19, K28, K29, K30, K31 | `guarded-task` (every hit declared in Touches); `tripwire` (else) |
 | T17 | T | build | Writer asks for a decision | script |  | `orchestrator/build.py#build` | K24 | `decision` |
 | T17a | T | build | One reformat when the writer report has no Behaviour bullets | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/assemble.py#behaviour` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K77 | `unexpected` (still no Behaviour bullets after one reformat); `infra` (dispatch failed); `tripwire` (it edited the worktree) |
-| T18 | T | gates | Gates in the gate container | script |  | `orchestrator/gaterun.py#gates`, `orchestrator/gaterun.py#gate_container` | K32, K33, K19 | to T19 (rc 1, red); `gate-limit` (timeout, output cap, export size); `docker` (env fault); `unexpected` (rc not 0 or 1); `tripwire` (green without one Gates block) |
+| T18 | T | gates | Gates in the gate container | script |  | `orchestrator/gaterun.py#gates`, `orchestrator/gaterun.py#gate_container` | K32, K33, K19 | to T19 (rc 1, red); `gate-limit` (timeout, output cap, export size); `docker` (env fault); `unexpected` (rc not 0 or 1); `tripwire` (green without one Gates block); `infra` (the gate container failed) |
 | T19 | T | gates | Red gates: next fix round or halt | script |  | `orchestrator/task.py#to_green` | - | to T13 (a fix round left); `gates-repeat` (red the same way as the round before, a round still left); `gates` (red after the last round) |
 | T20 | T | review | Tier label and reviewer depth | script |  | `orchestrator/review.py#tier` | K34, K19 | `infra` (tiers.py rc); `decision` (reviewer model too shallow) |
 | T21 | T | review | Review prep | script |  | `orchestrator/review.py#review` | K19, K35 | `infra` (worktree); `decision` (scanner missing, bad allow-list) |
 | T22 | T | review | Inspector reviews | agent | inspector | `orchestrator/review.py#review` | K16, K17, K10, K18, K19, K21, K22, K23, K20 | `budget-review` (cap reached); `infra` (dispatch failed); `tripwire` (containment) |
-| T23 | T | review | Parse the verdict | script |  | `orchestrator/review.py#verdict`, `orchestrator/review.py#parse_review` | K37, K38, K39 | to T23a (a shape fault); `tripwire` (the reviewer edited code) |
+| T23 | T | review | Parse the verdict | script |  | `orchestrator/review.py#verdict`, `orchestrator/review.py#parse_review`, `orchestrator/review.py#review` | K37, K38, K39 | to T23a (a shape fault); `tripwire` (the reviewer edited code) |
 | T23a | T | review | One reformat of a review in the wrong shape | agent | inspector | `orchestrator/review.py#verdict` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K38, K78 | `review-shape` (a second shape fault, or fewer complete blockers kept); `infra` (dispatch failed); `tripwire` (it edited the worktree) |
 | T24 | T | review | Blockers: next fix round or leave the loop | script |  | `orchestrator/task.py#to_green` | K36 | to T13 (blockers, a fix round left); `review` (blockers after the last round) |
 | T25 | T | assemble | Assemble pr.md | script |  | `orchestrator/assemble.py#pr` | K40, K41, K42, K19 | `infra` (sort_diff rc); `tripwire` (no Gates block); `decision` (scanner missing) |
