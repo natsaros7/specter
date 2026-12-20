@@ -21,7 +21,7 @@ deep for tasks 2, 5 and 7 (trust tier, no new trust behaviour); standard for tas
 | `orchestrator/dispatch.py` `SHELL_BOX`, `orchestrator/prompts/inspector.md` | How to run a git-using gate in the box; whose gates decide ([REQ-V160-05]) |
 | `orchestrator/escalation.py`, `orchestrator/assemble.py#pr` | Roster names and a bulleted rung in the brief; every round's model in the Review block ([REQ-V160-06]) |
 | `.specs/features/v090-orchestrator/`, `v110-quality/` | `Foreman` replaced ([REQ-V160-07]) |
-| `tests/live/dogfood/README.md` (new) | The run recipe: held escalations, the merge path ([REQ-V160-08]) |
+| `tests/live/factory/README.md` (new) | The run recipe: held escalations, the merge path ([REQ-V160-08]) |
 | `kit/scripts/gates.py` and G6 o11, or the v100 spec | The side D2 keeps ([REQ-V160-09]) |
 
 Order: tasks 1, 2 and 6 are independent. Task 3 runs after 1 (both edit `builder.md` and `planner-fix.md`), task 4
@@ -180,9 +180,9 @@ spec conflict (target 0).
 
 ### Task 7: the run recipe (#397, #398)
 
-- **Touches:** `tests/live/dogfood/README.md` (new), `orchestrator/README.md` (one line pointing to it from the
+- **Touches:** `tests/live/factory/README.md` (new), `orchestrator/README.md` (one line pointing to it from the
   `specter:escalated` paragraph).
-- Before a run: `gh issue list -R <mirror> --label specter:escalated --state open` and the same for PRs, each item in the
+- Before a run: `gh issue list -R <scratch copy> --label specter:escalated --state open` and the same for PRs, each item in the
   plan's "Holds" table with its owner and who clears it (the Board seat, with a comment, unless it is a maintainer-rung
   hold). After a delivered PR: the merge path D1 decides. Waits for D1.
 - Test: none (prose); G4 checks the links.
@@ -205,7 +205,7 @@ Per task above. For the feature:
 | **One story, a PR per task, delivered by hand** | Each PR small and reverted alone; one maintainer merge to `main` | Nine PRs into the story branch | One revert per task | — |
 | Do nothing before run 3 | No work | v100 3 burns dispatches again; refusals cost tests again | — | Run 3 would repeat run 2 |
 | One PR for all | One review | Mixes prompt behaviour, a probe and prose; one revert undoes all | — | Not reviewable as one change |
-| Run them through the factory | Dogfood | Every code task touches a guarded path: each escalates by design | — | Impossible by the guard |
+| Run them through the factory | On itself | Every code task touches a guarded path: each escalates by design | — | Impossible by the guard |
 
 **Fit:** R3 run 3 readiness · verdict: must (1, 3, 8, 10), prio (2, 4, 7), nice (5, 6).
 
@@ -234,6 +234,6 @@ Orchestrator changes stay in specter. `kit/roles/builder.md` and `build-manager.
 
 - `orchestrator/README.md`: the `escalation.md` paragraph (task 1), step 5 (task 2), the rung sentence (task 5), the
   recipe pointer (task 7), step 5's cause and the `decision` halt (task 10).
-- `tests/live/box/README.md` (task 2); `tests/live/dogfood/README.md` (new, task 7).
+- `tests/live/box/README.md` (task 2); `tests/live/factory/README.md` (new, task 7).
 - `kit/roles/builder.md`, `kit/roles/build-manager.md` (task 1).
 - v100 spec under D2 (b) (task 8). `docs/evals/`: run 3's report checks the fitness functions above.

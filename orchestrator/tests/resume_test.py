@@ -332,10 +332,10 @@ class UnmergedTest(Case):
         self.assertEqual(resume.unmerged(self.prs([{"state": "OPEN", "number": 12}, {"state": "MERGED", "number": 11}]), "f", 2, self.TASKS), [])
         self.assertEqual(resume.unmerged(self.prs([]), "f", 2, self.TASKS), [])
 
-    def test_should_name_the_open_pr_when_a_closed_mirror_pr_sits_beside_it(self):  # guard resume.py:212, o17 j "CLOSED OPEN"
+    def test_should_name_the_open_pr_when_a_closed_pr_sits_beside_it(self):  # guard resume.py:212, o17 j "CLOSED OPEN"
         self.assertEqual(resume.unmerged(self.prs([{"state": "CLOSED", "number": 11}, {"state": "OPEN", "number": 12}]), "f", 2, self.TASKS), [(1, 12)])
 
-    def test_should_count_the_tick_when_the_only_pr_was_closed_unmerged(self):  # #407: a ported mirror PR
+    def test_should_count_the_tick_when_the_only_pr_was_closed_unmerged(self):  # #407: a ported task PR of a scratch copy
         self.assertEqual(resume.unmerged(self.prs([{"state": "CLOSED", "number": 12}]), "f", 2, self.TASKS), [])
 
 

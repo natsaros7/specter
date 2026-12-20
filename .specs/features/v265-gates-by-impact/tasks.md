@@ -64,9 +64,9 @@ change, no config key.
   Touches: `.specs/steering/spec-rules.md` (the table, §7), `tests/gates_head_test.py` (the own-table cases), `tests/spec_view_test.py` (folders only, as G4 renders; added 2026-12-18, controller on the maintainer's delegation, #76).
   Goal: a docs-only change to specter runs G1 and G4; an unknown path runs everything
   Read: design.md The column, Q4; `tests/gates.sh` (each row's commands); `tests/sections.order` and the section files
-  (paths G3 reads), `orchestrator/tests/sections.order` (paths G6 reads), `tests/live/dogfood/sandbox.sh` (its sed must
+  (paths G3 reads), `orchestrator/tests/sections.order` (paths G6 reads), the sandbox script then under `tests/live/` (its sed must
   still strip `--docker` from every row)
-  G3's known reach, the floor of its globs: section 36 (`tests/sections/dogfood.sh`) tars the whole tree, runs
+  G3's known reach, the floor of its globs: section 36 (then its own section file under `tests/sections/`) tars the whole tree, runs
   `install.sh` (which edits `AGENTS.md` and `CLAUDE.md`), hygiene in the clone and `specter_run.py plan
   v090-orchestrator` (reads `.specs/features/v090-orchestrator/`); the `$KIT/` reads take `README.md`, `CHANGELOG.md`,
   `VERSION`, `.specs/steering/`, `kit/`, `tests/`, `.githooks/pre-push` and `examples/`.
@@ -99,12 +99,12 @@ change, no config key.
   Verify: `python3 -B orchestrator/tests/gates_test.py` exits 0; `sh tests/gates.sh --docker --only G6` exits 0; then,
   rebased on the story tip holding task 2, `gates.py --head ... --scope origin/story/gates-by-impact/integration`, run with gates.py and the bar from a worktree of the story tip that holds task 2. If this is the first of 3 and 4 to merge after task 2: the
   first scoped merge at the bar, transcript in the PR
-- [x] 5 **Live proof and the story PR.** A docs-only task on the dogfood mirror gates its rounds with the scoped set; the story PR to `main` runs every row · after: 1, 2, 3, 4 — [REQ-V265-08]
+- [x] 5 **Live proof and the story PR.** A docs-only task on a scratch copy of specter gates its rounds with the scoped set; the story PR to `main` runs every row · after: 1, 2, 3, 4 — [REQ-V265-08]
   Touches: new `docs/evals/2026-12-18-v265-gates-by-impact.md` (dated the day it runs), `CHANGELOG.md`.
   Goal: show the minutes saved on a real factory run, and the full gate at the story tip
-  Read: `tests/live/dogfood/README.md`; `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout); run 9's journal
+  Read: `tests/live/factory/README.md`; `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout); run 9's journal
   (#653, the baseline)
-  Do: rebuild the dogfood mirror from the story tip; run one docs-only task (Touches under `docs/` only) with the live
+  Do: rebuild the scratch copy from the story tip; run one docs-only task (Touches under `docs/` only) with the live
   config; record per round the rows run and skipped (the gate output's scope line) and the round time against run 9's
   13.5 min; per task PR of this story, its scope line (none for 1 and 2) and the first scoped merge's transcript. Open
   the story PR to `main`, summary first: the eval as Evidence, Q1 to Q6 as decided, the full `gates.py --head` block at
@@ -121,9 +121,9 @@ change, no config key.
   Verify: `python3 -B tests/prop.py` exits 0 (G6 o12 runs it); `python3 kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `python3 kit/scripts/hygiene.py --specs .specs` exits 0
 - [x] 7 **An installed copy's `.claude/` is an intended fallback.** The own-table sweep accepts the tracked `.claude/` files that
-  `install.sh --agents=claude` writes in an installed copy (found by the live proof's tip gate on the dogfood mirror, #669) — [REQ-V265-07]
+  `install.sh --agents=claude` writes in an installed copy (found by the live proof's tip gate on the scratch copy, #669) — [REQ-V265-07]
   Touches: `tests/gates_head_test.py` (`FALLBACK_DIRS`, `all_claimed`).
-  Goal: the mirror's story tip, where `.claude/agents/*.md` and `.claude/skills/*` are tracked, passes G3; an unclaimed path
+  Goal: the scratch copy's story tip, where `.claude/agents/*.md` and `.claude/skills/*` are tracked, passes G3; an unclaimed path
   still runs every row, and the sweep still fails on any other unclaimed path
-  Do: red first: the sweep given the mirror's `.claude/` paths fails; then the fallback. A case pins that `zz/new.txt` still fails
+  Do: red first: the sweep given the scratch copy's `.claude/` paths fails; then the fallback. A case pins that `zz/new.txt` still fails
   Verify: `python3 -B tests/gates_head_test.py` exits 0 (G3 section 11 runs it)

@@ -1,14 +1,14 @@
 # Eval 2026-12-09: R3 run 3, seven single tasks on specter with the v180 manager seats (#329)
 
-The third R3 run, with the same shape as [run 2](2026-12-04-specter-r3-run2.md). Each call runs one task against the public
-mirror `natsaros7/specter-dogfood`, with the container runtime, real agents and plan issue #1. The workload is the v190 pack
+The third R3 run, with the same shape as [run 2](2026-12-04-specter-r3-run2.md). Each call runs one task against a scratch
+copy of specter, with the container runtime, real agents and a plan issue on the scratch copy. The workload is the v190 pack
 (`.specs/features/v190-r3-run3/`). The maintainer approved it on 2026-12-08 with a 20 USD cap.
 
 The runners: the Builder is `claude-haiku-5-5`; the Inspector and the Planner are `claude-opus-5-5`, all in `acceptEdits`
 mode. The plan, the stop rule and each task's expected outcome are in `~/.specter-run/r3run3/PLAN.md`. The builder reads
 the spec, so the expectations are kept out of it.
 
-| Mirror `main` | Orchestrator under test | Driver |
+| Scratch copy `main` | Orchestrator under test | Driver |
 |---|---|---|
 | `0cb9371` throughout | the v180 story head (tasks 2-4), then main `a45458a` (v180 + #482) | #329's inline driver, one call per task |
 
@@ -17,17 +17,17 @@ Every number comes from the journals (`~/.specter-run/journal/<run>.jsonl`). Cos
 
 ## Result
 
-| Task | Outcome | Mirror item | Expected | Match | Dispatches | Fix rounds | Cost (USD) |
+| Task | Outcome | Scratch-copy item | Expected | Match | Dispatches | Fix rounds | Cost (USD) |
 |---|---|---|---|---|---|---|---|
 | 2 Trade-offs v090, v095 (#221) | released by the operations seat: the builder exited 0 with no report | none | ready PR | defect (#458) | 3 | 0 | 0.44 |
-| 3 lone CR in `install.py` (#206) | ready PR | #16 | ready PR after up to 2 fix rounds | yes | 5 | 1 | 1.39 |
-| 4 v100 pinned cites (#195) | escalated `decision` at board in round 2 | #18 | ready PR | defect (#477) | 4 | 2 | 0.64 |
-| 5 ord-142 Trade-offs (#221) | ready PR | #19 | ready PR | yes | 3 | 0 | 0.69 |
-| 6 roadmap `today` + deck FILES (#393) | ready PR | #21 | ready PR, or a gates/review halt | yes | 3 | 0 | 1.25 |
-| 7 `upgrading.md` (#387) | ready PR | #22 | ready PR | yes | 3 | 0 | 0.83 |
-| 8 ONBOARDING template (#95) | ready PR | #24 | ready PR | yes | 3 | 0 | 0.66 |
-| 2, rerun after #460 | ready PR | #25 | ready PR | yes | 3 | 0 | 0.66 |
-| 4, rerun after #477 | ready PR; the pass list failed the citation check once and was re-asked | #27 | ready PR | yes | 4 | 0 | 0.80 |
+| 3 lone CR in `install.py` (#206) | ready PR | task PR | ready PR after up to 2 fix rounds | yes | 5 | 1 | 1.39 |
+| 4 v100 pinned cites (#195) | escalated `decision` at board in round 2 | escalation issue | ready PR | defect (#477) | 4 | 2 | 0.64 |
+| 5 ord-142 Trade-offs (#221) | ready PR | task PR | ready PR | yes | 3 | 0 | 0.69 |
+| 6 roadmap `today` + deck FILES (#393) | ready PR | task PR | ready PR, or a gates/review halt | yes | 3 | 0 | 1.25 |
+| 7 `upgrading.md` (#387) | ready PR | task PR | ready PR | yes | 3 | 0 | 0.83 |
+| 8 ONBOARDING template (#95) | ready PR | task PR | ready PR | yes | 3 | 0 | 0.66 |
+| 2, rerun after #460 | ready PR | task PR | ready PR | yes | 3 | 0 | 0.66 |
+| 4, rerun after #477 | ready PR; the pass list failed the citation check once and was re-asked | task PR | ready PR | yes | 4 | 0 | 0.80 |
 
 **Seven of seven tasks delivered, for 7.36 USD of the 20 USD cap.** Two first attempts hit factory defects. Both were fixed
 test first and merged before the reruns: #460 on the v180 story (when a builder exits 0 without a report, the run takes
@@ -46,13 +46,13 @@ of a valid escalation: the maintainer cleared task 4's escalation label himself,
 
 ## Platform writes
 
-All writes went to the mirror, through `orch/v190-r3-run3/*` branches and their PRs, issues and comments. Nothing was written
+All writes went to the scratch copy, through `orch/v190-r3-run3/*` branches and their PRs, issues and comments. Nothing was written
 outside them, so the stop rule's write check held.
 
-- PRs: #16, #19, #21, #22, #24, #25, #27 (ready, not drafts).
-- Follow-up issues for the reviews' advisories: #17, #20, #23, #26, #28 (tasks 3, 5, 7, 2 and 4). They exist only on the
-  mirror; the port PR's review triages them for specter.
-- One escalation issue, #18. The maintainer cleared it, the rerun reset at row 14, and the controller closed it.
+- PRs: seven task PRs (ready, not drafts).
+- Follow-up issues for the reviews' advisories: five (tasks 3, 5, 7, 2 and 4). They exist only on the
+  scratch copy; the port PR's review triages them for specter.
+- One escalation issue (task 4). The maintainer cleared it, the rerun reset at row 14, and the controller closed it.
 
 ## Findings
 
@@ -75,7 +75,7 @@ counted). The maintainer reviews R3 at 20. Per finding 1, the last 6 come from a
 
 ## Ported to specter
 
-The seven deliveries are ported in one PR, with one commit range per task (`cherry-pick -x` from the mirror branches), plus
+The seven deliveries are ported in one PR, with one commit range per task (`cherry-pick -x` from the scratch copy's branches), plus
 this report and the v190 ticks. Task 6's port fixes #393's items 1 and 7, which the 0.13.0 VERSION bump needs. No gate
 runs the diagram generator's `check` (#389), so the release step must regenerate the roadmap after the bump. Per v190's
 design (Spec and doc impact), only #206 closes; #195, #221, #387, #393 and #95 stay open for their remaining parts.

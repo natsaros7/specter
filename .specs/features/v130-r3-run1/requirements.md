@@ -1,8 +1,8 @@
-# v130 Dogfood run 1 (R3 run 1 workload) — Requirements
+# v130 Run 1 (R3 run 1 workload) — Requirements
 
 Status: In progress (approved by the maintainer 2026-12-03, #299 D2)
 Tracker: #299 (R3 prep P2); the tasks' own issues are #221, #200 and #228. Branch `spec/r3-run1`. Size S: three
-single-PR tasks, run by specter-run on the `specter-dogfood` mirror, one task per invocation.
+single-PR tasks, run by specter-run on a scratch copy of specter, one task per invocation.
 
 ## Why
 
@@ -45,7 +45,7 @@ that one run exercises the spot and required tiers and the guard on the factory'
 ## Out of scope
 
 - #221 part B (v090-orchestrator, v095-review-scaling and the acme example's ord-142): a later task.
-- A close-out task: the controller ticks tasks 2 and 3 in this tasks.md when it ports their mirror PRs to specter.
+- A close-out task: the controller ticks tasks 2 and 3 in this tasks.md when it ports their scratch-copy PRs to specter.
 
 ## Open decisions
 

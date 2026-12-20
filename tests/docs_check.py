@@ -8,6 +8,7 @@ Usage: python3 tests/docs_check.py (G4). One stdlib process, Python 3.8+. One `d
             (`-` for none, `= <key>` for another key's value)
   ranges    a Range `a..b` loads at a and b and is refused at a-1 and b+1; any other Range is text
   links     readme_check.broken_links over each `cite_docs` file of .specs/spec-kit.json that exists
+  name      no file of the tree (git's list, or every file where there is no .git) but .claude/ names the deleted mirror
 A self-check first runs keys, defaults and ranges on a planted bad table and fails if one of them finds nothing.
 """
 import ast
@@ -17,6 +18,7 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -34,6 +36,7 @@ HEAD = "| Key | Default | Range | What |"
 MODELS = (("planner", "claude-opus-5-5"), ("builder", "claude-haiku-5-5"), ("inspector", "claude-sonnet-5-5"))
 MINIMAL = {"runners": {role: {"cmd": ["true"], "model": m} for role, m in MODELS}}
 RANGE = re.compile(r"(-?\d+)\.\.(-?\d+)")
+GONE = re.compile("dog" + "food", re.I)  # the retired scratch-copy name (#727), spelled apart so this file holds no hit
 
 
 def prefix_of(node):
@@ -138,6 +141,21 @@ def check_links():
     return out
 
 
+def check_name(root=ROOT):
+    """Each line of the tree that names the retired scratch copy; git's list keeps ignored files (.pyc, target/) out."""
+    git = subprocess.run(["git", "-C", str(root), "ls-files", "--cached", "--others", "--exclude-standard"],
+                         capture_output=True, text=True) if (root / ".git").exists() else None
+    files = git.stdout.splitlines() if git and not git.returncode else [
+        p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts]
+    out = []
+    for f in sorted(f for f in files if not f.startswith(".claude/") and (root / f).is_file()):
+        out += ["%s: its path names the deleted mirror" % f] if GONE.search(f) else []
+        for n, line in enumerate((root / f).read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+            if GONE.search(line):
+                out.append("%s:%d: names the deleted mirror" % (f, n))
+    return out
+
+
 def self_check(keys):
     planted = rows(HEAD + "\n|---|---|---|---|\n| `timeout_s` | `1` | `1..14400` | planted |\n")
     return ["self-check: %s found nothing in a planted bad table" % name
@@ -154,7 +172,7 @@ def main():
         out.append("%s: no table headed %s" % (DOC, HEAD))
     else:
         out += check_keys(table, keys) + check_defaults(table) + check_ranges(table)
-    out += check_links()
+    out += check_links() + check_name()
     for line in out:
         print("docs: " + line)
     print("docs_check: " + ("%d finding(s)" % len(out) if out else "%d config keys match the code; checked docs' links resolve" % len(keys)))

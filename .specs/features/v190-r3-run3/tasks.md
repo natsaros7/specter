@@ -6,11 +6,11 @@ and Gates step (task 8). Tasks 2, 4, 5 and 6 change specter's own specs, example
 
 ## ▶ Resume here (2026-12-07)
 
-- **Goal.** The workload of R3 run 3 (#329), run by specter-run on the `specter-dogfood` mirror, one task per call,
+- **Goal.** The workload of R3 run 3 (#329), run by specter-run on a scratch copy of specter, one task per call,
   after v180 (#369) lands.
 - **Run.** Order, cost, the count toward 20 and the holds checklist: design.md "Run plan". With task 1 ticked,
   `plan v190-r3-run3` lists 2 to 8.
-- **After.** The controller ticks each task here when its mirror PR is ported to specter (recipe section 5).
+- **After.** The controller ticks each task here when its scratch-copy PR is ported to specter (recipe section 5).
 - **Gates.** `sh tests/gates.sh --docker` (G1 to G4 and G6, each rc captured).
 
 - [x] 1 DECISION: the maintainer approves this workload (#221, #206, #195, #393, #387, #95) or swaps tasks — [REQ-V190-08]

@@ -18,7 +18,7 @@ stories also edit (a one-line conflict at the port, resolved there).
 | `kit/templates/ONBOARDING.md` | Where the base copy comes from; Gates as its own step ([REQ-V190-07]) |
 
 Every task depends only on task 1, so `plan` lists tasks 2 to 8 as ready at once. Their files are disjoint, so no task
-builds on another and no mirror PR needs an in-run merge (v160 D1).
+builds on another and no scratch-copy PR needs an in-run merge (v160 D1).
 
 ### Tier per task (`.specs/steering/autonomy.md` at `dd61260`)
 
@@ -169,17 +169,17 @@ outcome. Which rule R3 uses is the maintainer's call (run 2 report, "R3 count").
 **Holds checklist** (recipe section 3), run right before `touch <run>/START`:
 
 ```sh
-gh issue list -R natsaros7/specter-dogfood --label specter:escalated --state all --limit 200
-gh pr list -R natsaros7/specter-dogfood --label specter:escalated --state all --limit 200
+gh issue list -R <scratch copy> --label specter:escalated --state all --limit 200
+gh pr list -R <scratch copy> --label specter:escalated --state all --limit 200
 ```
 
 | Item (2026-12-07) | Task it holds | Owner | Who clears | For run 3 |
 |---|---|---|---|---|
-| dogfood #10 (open) | v100-memory task 3 (gates red after the cap, run 2) | build manager rung | the Board seat (the session on the maintainer's login) or the maintainer, by removing the label | holds no v190 task: leave it |
-| dogfood #11 (open) | v130-dogfood-run1 task 4 (`guarded-task`, run 2) | maintainer rung | the maintainer only | holds no v190 task: leave it |
+| the scratch copy's escalation issue (open) | v100-memory task 3 (gates red after the cap, run 2) | build manager rung | the Board seat (the session on the maintainer's login) or the maintainer, by removing the label | holds no v190 task: leave it |
+| the scratch copy's v130 4 escalation issue (open) | v130-r3-run1 task 4 (`guarded-task`, run 2) | maintainer rung | the maintainer only | holds no v190 task: leave it |
 | anything v180 task 5's live proof leaves | its throwaway fixture feature | per its rung | per its rung | list it; it holds no v190 task |
 
-No v190 task can be held at the start: the feature never ran on the mirror. A label on a v190 item at START is a stop.
+No v190 task can be held at the start: the feature never ran on the scratch copy. A label on a v190 item at START is a stop.
 The #407 trap does not apply: no v190 task depends on a factory-delivered task.
 
 ## Trade-offs
