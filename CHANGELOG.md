@@ -7,9 +7,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Fixed, the pre-commit hook no longer blocks checkouts without the kit (#736)
 
-- Kit, installed on upgrade: the spec-sync pre-commit hook exits 0 when the checkout has no `.specs/kit/`, for example
-  another worktree or a branch cut before the install. Every worktree shares `.git/hooks`, so it used to exit 2 there and
-  block every commit.
+- Kit, installed on upgrade: the spec-sync pre-commit hook exits 0 when the checkout has no
+  `.specs/kit/scripts/spec_sync_check.py`, for example another worktree or a branch cut before the install. Every worktree
+  shares `.git/hooks`, so it used to exit 2 there and block every commit. The line the installer prints for a pre-commit
+  hook that isn't specter's has the same check.
 - `install.sh --dry-run` lists `.specs/.gitignore` once, not twice. README's Security note now says that a fresh install
   adds the hook and that `--hook` is for adopt mode.
 

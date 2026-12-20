@@ -368,7 +368,7 @@ def install_hook(c, kit_home, kit_rules_note):
     hook = hooks / "pre-commit"
     if hook.exists() and HOOK_TAG not in hook.read_text():
         say(c, "pre-commit hook exists and isn't ours: add this line to it yourself:", True)
-        say(c, '  python3 "$(git rev-parse --show-toplevel)/.specs/kit/scripts/spec_sync_check.py" || exit 1', True)
+        say(c, '  f="$(git rev-parse --show-toplevel)/.specs/kit/scripts/spec_sync_check.py"; [ ! -f "$f" ] || python3 "$f" || exit 1', True)
         return
     if not Path(shown(c, hook)).is_absolute():  # a hooks dir outside the repo gets no MANIFEST row
         c.owned.append(hook)
