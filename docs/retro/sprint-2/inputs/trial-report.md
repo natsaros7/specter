@@ -1,6 +1,6 @@
 # Eval 2026-11-30: first container trial run on E2 (#103)
 
-Same goal as [R1 run 1](2026-11-29-acme-orchestrator.md) and [run 2](2026-11-29-acme-orchestrator-run2.md): E2, the ORD-152
+Same goal as [R1 run 1](../../../evals/2026-11-29-acme-orchestrator.md) and [run 2](../../../evals/2026-11-29-acme-orchestrator-run2.md): E2, the ORD-152
 spec on a fresh acme-shop sandbox, now with `"runtime": "container"` on specter `main` at c610e2f (PR #123). Image
 `specter-box:0.1` rebuilt from main's Dockerfile (Claude Code 2.1.332, git 2.34.1, JDK 21.0.13.1; smoke test with no token).
 `specter-box-m2` was empty and was seeded from `specter-acme-m2` (about 195 MiB). Sandbox: `sandbox.sh ~/acme-trial --container`,

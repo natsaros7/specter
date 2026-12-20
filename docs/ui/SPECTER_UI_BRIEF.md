@@ -43,7 +43,7 @@ Orchestrator entities (one run = one task):
 - **Iteration** (fix round) **exists**: `round: int` 0 to 2 (0 Builder, 1 Builder fix, 2 Planner fix); red gates and review
   blockers spend the same counter (`task.py#ROUNDS`).
 - **Dispatch** (one agent run) **exists**: roles `planner`/`generator`/`reviewer`, shown as Planner/Builder/Inspector, Gates & tools = the
-  orchestrator (`board_view.py#AGENT`); files `passlist`, `generator-N`, `planner-fix-N`, `review-N` (`specter_run.py#run_role`).
+  orchestrator (`board_view.py#AGENT`); files `passlist`, `generator-N`, `planner-fix-N`, `review-N` (`core.py#run_role`).
 - **Review** **exists**: `reports/review-N.md`, one table `| Severity | Location | Evidence | Trigger | Consequence | Fix |`,
   severity `blocker|advisory`, `- complexity: trivial|non-trivial` (`task.py#parse_review`).
 - **Risk tier** **exists** (`tier` event, `tiers.py#label`): `tier: str`, `reviewer: "standard"|"deep"`,
@@ -63,7 +63,7 @@ Spec and kit entities (per repo):
 - **Feature** **exists**: `.specs/features/<kebab-name>/` (`requirements.md`, `design.md`, `tasks.md`, `done-<n>.md` = the pass list of task n);
   `Status:` `Proposed|In progress|Blocked|Done|Dropped` plus optional date (`spec_lint.py#STATES`).
 - **Task** **exists**: a checkbox line in `tasks.md`: `n: int`, `ticked: bool`, text, optional `after: <n>[, <n>]`; an unticked
-  `DECISION` blocks the run; `Touches:` in `design.md` (`specter_run.py#task_items`, `#ready_tasks`, `#touches`).
+  `DECISION` blocks the run; `Touches:` in `design.md` (`core.py#task_items`, `#ready_tasks`, `#touches`).
 - **Gate** **exists**: a row of the `Gates` table in `.specs/steering/spec-rules.md`; result `- <label>: pass (<last line>)|FAIL (exit N)|not run`,
   `commit: <sha>[+dirty]`, `verdict: ready (N passed)|not ready (...)` (`kit/scripts/gates.py`).
 - **Rule set** **exists**: `.specs/kit/`, `.specs/steering/*.md`, `.specs/spec-kit.json` (section 4).
@@ -79,7 +79,7 @@ Copies of GitHub data:
 
 ### 1.1 Journal events
 
-Every event has `ts: str` (UTC `YYYY-MM-DDTHH:MM:SSZ`, 1 s resolution) and `event: str` (`specter_run.py#Journal.write`). Checked against
+Every event has `ts: str` (UTC `YYYY-MM-DDTHH:MM:SSZ`, 1 s resolution) and `event: str` (`core.py#Journal.write`). Checked against
 19 real journals and the code.
 
 | Event | Fields | Source |
@@ -87,7 +87,7 @@ Every event has `ts: str` (UTC `YYYY-MM-DDTHH:MM:SSZ`, 1 s resolution) and `even
 | `run_setup` (first) | `runtime: "host"\|"container"`, `runners: {role: {model, cmd: [str], env_pass: [str]}}` (secrets redacted), `box_image`, `gate_image: str\|null`, `config` (path), `config_sha256`, `specter: str\|null` (commit, `-dirty`) | `task.py#run_setup` |
 | `task_start` | `feature: str`, `n: int`, `base: str` (sha), `work: str` (path) | `task.py#TaskRun.setup` |
 | `preflight` | `cmd: [str]`, `rc: int`, `output: str` | `task.py#TaskRun.preflight` |
-| `dispatch` / `dispatched` / `dispatch_failed` | `role`; `pid: int`, `pgid: int\|null`, `timeout_s: int` / `rc: int`, `seconds: float`, `timed_out: bool`, `report_exists: bool` / `reason: str` | `specter_run.py#run_role` |
+| `dispatch` / `dispatched` / `dispatch_failed` | `role`; `pid: int`, `pgid: int\|null`, `timeout_s: int` / `rc: int`, `seconds: float`, `timed_out: bool`, `report_exists: bool` / `reason: str` | `core.py#run_role` |
 | `tools` | `role`, `dispatch`, `source: "stream-json"\|"json"\|"none"`, `counts: {tool: int}\|null`, `bash: [{cmd, ok: bool\|null, rc?, denied?, piped?}]`, `denials`, `stream_ok: bool` | `task.py#read_stdout` |
 | `usage` | `role`; optional `input_tokens`, `output_tokens`, `cache_read_input_tokens`, `cache_creation_input_tokens` (each only when reported as an int) and `total_cost_usd` (only a finite, non-negative number). The event is absent when nothing was reported | `task.py#read_stdout`, `#TaskRun.usage` |
 | `trust_check` / `trust_check_error` | `files: int`, `guarded: [str]` / `error` | `task.py#TaskRun.trust_check` |
@@ -111,7 +111,7 @@ stateDiagram-v2
 ```
 
 - Bad input (exit 2) or failed preconditions (exit 1: feature not `In progress`, unticked `DECISION`, task not ready, spec_lint fails)
-  write no journal (`task.py#run_task`, `specter_run.py#preconditions`).
+  write no journal (`task.py#run_task`, `core.py#preconditions`).
 - `escalated` comes from any `Halt(1, kind)` or an unhandled exception; `stopped` from `~/.specter-run/STOP` before a dispatch
   (`task.py#TaskRun.dispatch`); `stale` is `board_model.py#STALE_S`; `unreadable` is a journal the board cannot model.
 - No `queued`, `paused`, `cancelled`, `retrying` or `resumed` state. A retry is a new, unlinked run (`escalation.py#AGAIN`).
@@ -147,7 +147,7 @@ seats run outside it.
 | Thing | States | Status / notes | Source |
 |---|---|---|---|
 | Feature `Status:` | Proposed, In progress, Blocked, Done, Dropped | **partial**: humans edit it; no transition is enforced; runs need `In progress` | `spec_lint.py#STATES` |
-| Task | blocked, ready, ticked | **partial**: the orchestrator never ticks a task (`tasks.md` is guarded from workers) | `specter_run.py#ready_tasks`, `task.py#GUARD_EXTRA` |
+| Task | blocked, ready, ticked | **partial**: the orchestrator never ticks a task (`tasks.md` is guarded from workers) | `core.py#ready_tasks`, `task.py#GUARD_EXTRA` |
 | Risk tier human | `required`, `spot`, `none` | **exists**: strictest file wins; guarded paths take the last row; `none` reads `spot` unless Guardrails are declared, evidence is `eligible`, the change is under the size cap and edits no test line | `tiers.py#AUTONOMY` |
 | Trust-layer verdicts | readiness `ready`/`not ready` (`--auto-merge`: exit 0 or `auto-merge: no (<why>)`); provenance PASS/fail; tier evidence `eligible`/`hold`/`breach` → a `demote:` line a human applies | **exists** | `ready.py`, `provenance.py`, `tiers.py --evidence` |
 | GitHub PR | draft → ready_for_review → approved → auto-merged; approval dismissed on a new commit | **partial**: workflow template, "Not yet run live"; Human `none` is off for factory PRs | `kit/templates/github/specter-auto-merge.yml` |
@@ -172,7 +172,7 @@ Everything runs as the operator's OS user unless noted.
 | Install / upgrade / uninstall | `install.sh <target> [--dry-run\|--fresh\|--hook\|--uninstall]` | **exists** |
 | Trigger by label or `/command`; pause, resume, reprioritise, cancel from a UI | | **does not exist** (#210) |
 
-Sources: `specter_run.py#main`, `#stop_requested`, `#run_role`; `escalation.py#AGAIN`; `docs/how-it-works.md`; `tiers.py#GUARDED`.
+Sources: `specter_run.py#main`, `core.py#stop_requested`, `#run_role`; `escalation.py#AGAIN`; `docs/how-it-works.md`; `tiers.py#GUARDED`.
 The orchestrator has no authorization. "Agents cannot approve or merge" is a declared Guardrail the platform enforces, not specter
 code (`kit/templates/steering/autonomy.md` § Guardrails).
 
@@ -189,7 +189,7 @@ code (`kit/templates/steering/autonomy.md` § Guardrails).
 | Limit | Value | Set in |
 |---|---|---|
 | Agent runs per task | 7 (1 to 7) | config `max_dispatches` |
-| Timeout per dispatch and per gate run | 2700 s (60 to 14400); box ends itself at `timeout_s + 30`; SIGTERM grace 10 s | config `timeout_s`; `specter_run.py#box_cmd` |
+| Timeout per dispatch and per gate run | 2700 s (60 to 14400); box ends itself at `timeout_s + 30`; SIGTERM grace 10 s | config `timeout_s`; `core.py#box_cmd` |
 | Fix rounds | 2; `ready.py` refuses `rounds` > 2 | `task.py#ROUNDS` |
 | Inspector model ≠ Builder model | enforced | config |
 | Box | `4g`, 2 CPUs, 1024 pids, open egress | config `box_memory`, `box_cpus`; `#box_cmd` |
@@ -242,7 +242,7 @@ auto-merge test (`tests/live/github/README.md`).
 |---|---|---|
 | Purpose | which run is live, where it is in the pipeline, what it cost, what waits on the operator | `orchestrator/README.md` § Factory board |
 | Data | the newest 50 journals, each escalated run's `escalation.md`, `gate-N.out`, `run_setup` models; optional `prs.json`, `queue.json`. No network except `--refresh-queue` | `board_model.py#collect`, `board_queue.py#refresh` |
-| Rebuilt | on `task_start`, `dispatch`, `dispatched`, `dispatch_failed`, `gate`, `review`, `pr` and the end events; reloads every 5 s while a run is live, 15 s idle | `specter_run.py#RENDER_ON`, `board_view.py#render` |
+| Rebuilt | on `task_start`, `dispatch`, `dispatched`, `dispatch_failed`, `gate`, `review`, `pr` and the end events; reloads every 5 s while a run is live, 15 s idle | `core.py#RENDER_ON`, `board_view.py#render` |
 | Layout | after the GitHub Actions run page. Top bar: Live/Idle and a "Waiting on you" count. Left rail: Queue link, then Runs (live first) with "Today: N · $X". Main: the run header (feature, status pill, task, run id, elapsed, total cost) and the Pipeline graph, one row per fix round. A side panel per step, and an annotation box for an escalation | `board_view.py#topbar`, `#rail_item`, `#run_section`, `#graph` |
 | Views (URL hash) | `#run-<run_id>`, `#d-<run_id>-<i>` (step panel), `#waiting`, `#queue` | `board_view.py#dom_id`, `#SCRIPT` |
 | States drawn | runs: Running, PR pushed, Escalated, Stopped, Stale, Unreadable; steps: live (pulsing ring), ok, bad, todo (dashed) | `board_view.py#STATUS` |
