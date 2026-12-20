@@ -20,7 +20,7 @@ guarded.
   `--privileged` or a VM sysctl, task 1 asks the maintainer on #728; task 4 waits for the answer.
 - **Before task 5 (not tasks here).** url-shortener's setup PR merged (`.specs/`, a story `In progress` with a ready task);
   at the first run's base, no live G4 row: either #735 has landed, or G4 is not in the first Gate/Command table of url-shortener's `.specs/steering/spec-rules.md`; it is moved below the table with #735 as the reason, in url-shortener's PR that prepares the first run (its rule: disable with a reason, never fake green); the factory App installed there with the `specter:*` labels, and #736
-  (PR #739) merged; url-shortener's rows take host values in the `${VAR:-…}` form (Q14).
+  (PR #739) merged; url-shortener's rows take host values in the host-path-exists form (Q14).
 - **Decisions.** Q1 to Q5 by the maintainer (#728, 2026-12-20); Q6 to Q14 by the planner on the maintainer's delegation.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/gate-runtime/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
@@ -63,7 +63,7 @@ guarded.
   and `PREP`'s guarded `PATH` part, both gate callers, `tip_run` given the feature and installing for the tip's union,
   `.sdkmanrc` and `*/.sdkmanrc` in `GUARD_EXTRA`. Docs: the prep-step guardrails row and the box-mounts row, the README's
   `specter-jdk` lines (seeding with the JDK, clearing the cache), the setup Toolchain row (missing and mismatched pins, the
-  found id in Facts, a row pinning `JAVA_HOME`, `DOCKER_HOST` or `TESTCONTAINERS_*` inline), Q14's rule in
+  found id in Facts, a row pinning `JAVA_HOME`, `DOCKER_HOST` or `TESTCONTAINERS_*` unconditionally inline), Q14's rule in
   `kit/templates/steering/spec-rules.md`'s Gates comment. In the PR: the `toolchain` journal line from a G6 run, the reserved items (the JDK mount in box and
   gate, the prep container's network, the guard)
   Verify: `sh tests/gates.sh --docker --only G6`, `--only G3` and `--only G4` exit 0; then the full gates through
@@ -88,7 +88,7 @@ guarded.
   Goal: #728's Done when, with evidence a reviewer can check
   Read: design.md Depends on, Threat model, Measured; requirements.md [REQ-V320-07]; `tests/live/factory/README.md`
   (after v310)
-  Do: check the preconditions of design.md Depends on (url-shortener's setup PR merged, a ready task, G4 not in the first Gate/Command table at the run's base, the rows in the `${VAR:-…}` form,
+  Do: check the preconditions of design.md Depends on (url-shortener's setup PR merged, a ready task, G4 not in the first Gate/Command table at the run's base, the rows in the host-path-exists form (Q14),
   the App and labels, #736). Build the images on `factory`, seed the Maven caches, write url-shortener's run config
   (`runtime: container`, `gate_image: specter-gate:0.2`, `gate_docker: true`, `platform.repo: natsaros7/url-shortener`);
   run one factory task to its green gates. Then the probes of [REQ-V320-07], offline, on a scratch copy of url-shortener
