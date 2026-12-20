@@ -3,7 +3,7 @@
 Status: In progress 2026-12-07
 Tracker: #424 (ready.visible hides text GitHub renders), #436 items 1, 2 and 4 (merge_bar.py advisories from v170's final
 review). Story branch `story/bar-hardening/integration`, from `main` at `dd61260` (v170 merged). Size S: trust layer,
-built on deep, a deep adversarial review. It lands before R3 run 3 uses the kit's merge bar on the dogfood mirror.
+built on deep, a deep adversarial review. It lands before R3 run 3 uses the kit's merge bar on a scratch copy of specter.
 
 ## Why
 

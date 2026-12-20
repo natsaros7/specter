@@ -1383,8 +1383,8 @@ case("skeleton: every slot replaced by a word gives no base finding", skeleton_f
 case("skeleton: the CLI prints it, and `skeleton | check -` exits 1 with placeholder and Review findings only", skeleton_cli)
 
 NOTES = REVIEW + "\n### Notes\n"
-expect("Q1: - Blocker 1 (dogfood#40 attribution): fixed. under ### Notes passes",
-       body(review=NOTES + "- Blocker 1 (dogfood#40 attribution): fixed. The line now names the author.\n"))
+expect("Q1: - Blocker 1 (scratch-copy PR attribution): fixed. under ### Notes passes",
+       body(review=NOTES + "- Blocker 1 (scratch-copy PR attribution): fixed. The line now names the author.\n"))
 expect("Q1: - **Blocker 2** resolved at 9ee9c89 under ### Notes passes", body(review=NOTES + "- **Blocker 2** resolved at 9ee9c89\n"))
 expect("Q1: - Blocker 1: the null case still crashes under ### Notes fails",
        body(review=NOTES + "- Blocker 1: the null case still crashes\n"), ["names a blocker"])

@@ -140,5 +140,23 @@ class StorySeatTest(Base):
             self.assertIn(word, text)
 
 
+
+class LinkedKitCardTest(Base):
+    """v310: on a repo whose `.specs/kit` links to `../kit` (specter itself), a card that names only `kit/` paths is guarded:
+    Workspace.guarded, called by card_guarded with a SimpleNamespace, adds the link's target."""
+    def test_should_skip_a_card_when_it_names_only_kit_paths_under_a_linked_kit(self):
+        import shutil
+        repo = self.tmp / "owned"
+        shutil.copytree(O.parent / "kit/scripts", repo / "kit/scripts", ignore=shutil.ignore_patterns("__pycache__"))
+        (repo / ".specs").mkdir()
+        (repo / ".specs/kit").symlink_to("../kit")
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
+                                        capture_output=True, text=True, check=True).stdout.strip()
+        git("init", "-q")
+        git("add", "-A")
+        git("commit", "-q", "-m", "x")
+        self.plat = Plat(self.tmp, repo, git("rev-parse", "HEAD"))
+        self.assertTrue(self.seat().card_guarded({"number": 7, "title": "a card", "body": "Change `kit/scripts/tiers.py`."}))
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

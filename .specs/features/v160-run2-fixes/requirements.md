@@ -17,7 +17,7 @@ Verified on `main` 2026-12-04 (`94ac80e`), against run 2's journals, stream file
   spec-vs-code conflict as an open question, kept going, and four dispatches (1.48 USD) ended in red gates. The change
   also dropped `kit/scripts/gates.py`'s exec bit (100755 to 100644), and no step flags a mode change.
 - **The one place the agents explained the conflict was withheld (finding 12, #399).** `escalation.py#section` (named `proposal` on the base)
-  withholds the whole `## Proposed fix` when `scan_text.py` flags any line. In #10 it flagged one line of twenty (the
+  withholds the whole `## Proposed fix` when `scan_text.py` flags any line. In the v100 3 escalation issue it flagged one line of twenty (the
   phrase "AI Agent" inside a quoted `grep` command), so the Planner's diagnosis never reached the issue.
   `review.py#screened` already masks flagged lines one by one (`MASK`, `MASK_MAX`).
 - **`Edit` is refused on `.sh` files under `acceptEdits` (finding 9, #307).** In the stream files every denied `Edit`
@@ -33,15 +33,15 @@ Verified on `main` 2026-12-04 (`94ac80e`), against run 2's journals, stream file
   container. `SHELL_BOX` says "git is unavailable here", but a gate that runs git inside the tree fails anyway: G3
   section 6 runs `git hash-object` in the kit folder and dies with `fatal: not a git repository`. The Builder reported
   G3 red, and the Inspector raised it in task 1 round 1. The same Builder later ran G3 green on a copy without `.git`.
-- **Held escalations from earlier runs (finding 5, #397) and the mirror merge path (finding 6, #398).** Run 1's
+- **Held escalations from earlier runs (finding 5, #397) and the scratch copy's merge path (finding 6, #398).** Run 1's
   `specter:escalated` labels held run 2's tasks (`resume.py` row 2, as designed); the plan, kept outside the repo under
-  `~/.specter-run/`, did not list them. PR #8 needed `gh pr merge --admin` under the mirror's O9 ruleset; run 1 ported
-  its PRs to specter instead. specter has no committed run recipe: `tests/live/dogfood/` holds only `sandbox.sh`.
+  `~/.specter-run/`, did not list them. A task PR needed `gh pr merge --admin` under the scratch copy's O9 ruleset; run 1 ported
+  its PRs to specter instead. specter has no committed run recipe: the harness folder under `tests/live/` holds only `sandbox.sh`.
 - **Text (findings 3, 8, 11; #399).** `orchestrator/escalation.py` (line 175 at `94ac80e`) prints "From the last generator or planner report" (retired
-  names, `kit/roles/README.md` Aliases). The Inspector's "the Foreman's gate record" in #9 came from the spec it
+  names, `kit/roles/README.md` Aliases). The Inspector's "the Foreman's gate record" in the follow-up issue came from the spec it
   reviewed: `.specs/features/v110-quality/` says "the Foreman" nine times (and `v090-orchestrator` once); no prompt or
   card has it. `RUNG = "Rung: {}{}"` (`orchestrator/escalation.py` (line 10 at `94ac80e`)) renders without a list bullet under `- category:`.
-  `orchestrator/assemble.py#Assemble.pr` names `runners[ROUNDS[self.round][0]]`, so PR #8 says `claude-opus-5-5` (the round 2 Planner)
+  `orchestrator/assemble.py#Assemble.pr` names `runners[ROUNDS[self.round][0]]`, so the v110 8 PR says `claude-opus-5-5` (the round 2 Planner)
   although the Haiku builder wrote rounds 0 and 1.
 - **Spec vs code in v100 3 (finding 1).** v100's injection-scanner requirement and the v100 design ("a gate whose only line is flagged gets
   'exit 0'") disagree with `kit/scripts/gates.py#evidence` (it returns the last flagged line, relying on the PR-text
@@ -65,14 +65,14 @@ escalation and PR text says what really happened.
 | [REQ-V160-05] | In container mode the writer prompts SHALL say that git does not work inside the worktree and how to run a gate that needs it (on a copy without `.git`); the inspector prompt SHALL say the orchestrator's gates, not a builder's own box runs, decide. | G6 o6: the container `builder-0.prompt.md` holds "without `.git`"; the host prompt does not; the inspector prompt holds the line. |
 | [REQ-V160-06] | The brief SHALL name the Builder and the Planner, never a retired name; its rung line SHALL be a list item (`- rung: ...`). The PR's Review block SHALL name each distinct model that wrote a round, the latest round's first, as one `- implementer:` line. | G6 o7, o9 and o11: the rung assertions read `- rung: ...`; no brief holds "generator". G6 o5: a run that reaches round 2 reads `- implementer: <planner model> (round 2), <builder model> (rounds 0-1)`; a round 0 run keeps one model; `ready.py` parses both (G3 section 11c unedited). |
 | [REQ-V160-07] | The specs still in progress SHALL use the roster's names: no `Foreman` in `.specs/features/v090-orchestrator/` or `v110-quality/`. | `git grep -n Foreman -- .specs/features/v090-orchestrator .specs/features/v110-quality` finds nothing; G2 and G4 green. |
-| [REQ-V160-08] | `tests/live/dogfood/README.md` SHALL be the R3 run recipe: before a run, list every open item labelled `specter:escalated` on the mirror with its owner and who clears it; after a delivered PR, the merge path decided in D1. | The README holds the `gh` listing command and the D1 path; G4 green. |
+| [REQ-V160-08] | `tests/live/factory/README.md` SHALL be the R3 run recipe: before a run, list every open item labelled `specter:escalated` on the scratch copy with its owner and who clears it; after a delivered PR, the merge path decided in D1. | The README holds the `gh` listing command and the D1 path; G4 green. |
 | [REQ-V160-09] | v100 3's spec, `kit/scripts/gates.py#evidence` and G6 o11 SHALL agree on what an all-flagged passing gate reports, on the side D2 keeps. | Under D2 (a): o11 expects `pass (exit 0)`, G3 and G6 green. Under D2 (b): v100's injection-scanner requirement and v100 design.md "Tests" name the last line, G2 and G4 green. |
 | [REQ-V160-10] | Behaviour outside these changes is unchanged. | G1 to G4 and G6 green; existing G6 cases pass unedited except where a task names the case. |
 
 ## Out of scope
 
 - The board row "? · Task ?" for a run held before it starts (finding 4): #219.
-- Finding 10 ("What and why still opens with the feature's first Why bullet"): not reproduced. PR #8's
+- Finding 10 ("What and why still opens with the feature's first Why bullet"): not reproduced. The v110 8 PR's (on the scratch copy)
   `runs/20261204T125711-22914/pr.md` opens with the requirement row its task cites (v110's moves-and-splits row), as v140 task 5 built;
   v110's Why starts with the maintainer's quote. No change; the run 3 report rechecks it.
 - Finding 7 (category "trust or security tripwire" on a guarded-task brief): by design (v140 task 4).
@@ -85,5 +85,5 @@ escalation and PR text says what really happened.
 
 | # | Question | Options | Recommendation | Why | Status |
 |---|---|---|---|---|---|
-| D1 | #398: how does a delivered mirror PR land? | (a) admin merge on the mirror only; (b) port to specter only, as run 1 did (#309, #310); (c) admin merge on the mirror only when a later task in the same run builds on it, and always port to specter as a PR at the bar | (c) | Each run rebuilds the mirror from specter (`sandbox.sh`, then a `-s ours` merge over the old mirror `main`), so a mirror-only merge is lost at the next refresh, and specter's tasks stay unticked (v110 8 is still `- [ ]` on specter `main` after PR #8 merged on the mirror). The admin merge is needed only for in-run dependants (v100 4 on v100 3). | DECIDED 2026-12-04 by the maintainer: (c) |
+| D1 | #398: how does a delivered scratch-copy PR land? | (a) admin merge on the scratch copy only; (b) port to specter only, as run 1 did (#309, #310); (c) admin merge on the scratch copy only when a later task in the same run builds on it, and always port to specter as a PR at the bar | (c) | Each run rebuilds the scratch copy from specter (`sandbox.sh`, then a `-s ours` merge over the old scratch copy's `main`), so a merge on the scratch copy only is lost at the next refresh, and specter's tasks stay unticked (v110 8 is still `- [ ]` on specter `main` after its task PR merged on the scratch copy). The admin merge is needed only for in-run dependants (v100 4 on v100 3). | DECIDED 2026-12-04 by the maintainer: (c) |
 | D2 | #395: in v100 3, which side is stale? | (a) G6 o11 and `gates.py`'s fallback: an all-flagged passing gate reports `exit 0`, as v100's injection-scanner requirement and the design say (the Planner's view); (b) the v100 spec: it reports the last line, which the PR-text screen withholds, as o11 pins (the Build manager's view) | (a) | v100's injection-scanner requirement is a requirement row, not only a design line, and both say "exit 0". `gates.py` also runs outside the orchestrator (a session, the pre-push hook), where no PR-text screen withholds the flagged line; the fallback hands agent-directed text to whoever reads the summary. Cost: one guarded line in o11 and one token in `gates.py`, and an all-flagged summary says less. | DECIDED 2026-12-04 by the maintainer: (a) |

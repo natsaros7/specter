@@ -1,10 +1,10 @@
 # Pass list: v241 task 1, add the box image step to section 1
 
-Scope: `tests/live/dogfood/README.md`, section 1 only (base lines 7 to 21). REQs: REQ-V241-01 to REQ-V241-04. REQ-V241-05 is
+Scope: `tests/live/factory/README.md`, section 1 only (base lines 7 to 21). REQs: REQ-V241-01 to REQ-V241-04. REQ-V241-05 is
 task 2's and task 3's, except for the file-scope part, which check 10 covers for this task's diff.
 
 1. **Where the step goes** [REQ-V241-01]: the new step is numbered `2.` and comes right after step `1.` (the checkout on `main`)
-   inside `## 1. Build the mirror`. No other line sits between step 1's last line and the new step's first line.
+   inside section 1 (then titled for building the scratch copy). No other line sits between step 1's last line and the new step's first line.
 2. **Verbatim text** [REQ-V241-01] [REQ-V241-02] [REQ-V241-03]: the new step matches the five-line block in design.md Approach
    word for word: same words, same backticks, same line breaks, and continuation lines indented by exactly three spaces.
 3. **Inspect command** [REQ-V241-01]: the step holds `docker image inspect specter-box:0.2` in backticks (the design's form,
@@ -24,7 +24,7 @@ task 2's and task 3's, except for the file-scope part, which check 10 covers for
 9. **Nothing else in the file changes** [REQ-V241-04]: diffing the base file against the new one shows exactly the five inserted
    lines of the new step and the seven renumbered lines. There are no other hunks: none outside base lines 7 to 21 (the section 1
    heading, the intro, sections 2 onward) and no whitespace or end-of-file changes.
-10. **File scope** [REQ-V241-04] [REQ-V241-05]: this task's diff touches only `tests/live/dogfood/README.md`. There is no change
+10. **File scope** [REQ-V241-04] [REQ-V241-05]: this task's diff touches only `tests/live/factory/README.md`. There is no change
     under `orchestrator/` (including `orchestrator/README.md` (line 190 at `efe72d6`)), no code, no other recipe section and no `CHANGELOG.md` entry.
 11. **Line length** [REQ-V241-01] (the design's limit for the step text): no added line is longer than 160 characters.
     `awk 'length>160'` over the new file counts the same as at the base (0).

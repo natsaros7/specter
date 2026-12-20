@@ -1,10 +1,11 @@
-# R3 run recipe: dogfood runs of specter-run on specter
+# R3 run recipe: runs of specter-run on specter
 
-How a live R3 run (#329) goes, from the mirror to the report. `sandbox.sh` builds the clone; this file is the rest. Placeholders:
-`<mirror>` is the GitHub repo the factory pushes to (`owner/name`), `<src>` the sandbox checkout, `<run>` a directory for the run's notes
-(plan, config, `summary.txt`, `START`, `STOP`). The plan is a file in `<run>` written before the run starts.
+How a live R3 run (#329) goes on specter itself, from the sandbox to the report. Specter is installed in itself (`.specs/kit`
+links to `../kit`), so the factory needs no copy: it pushes to `natsaros7/specter`. Placeholders: `<src>` the sandbox (a plain clone
+of specter), `<clone>` the driver's second clone, `<run>` a directory for the run's notes (plan, config, `summary.txt`, `START`,
+`STOP`). The plan is a file in `<run>` written before the run starts.
 
-## 1. Build the mirror
+## 1. Prepare the sandbox and the clone
 
 1. In a specter checkout on `main` (`git switch main && git pull --ff-only`), stay on `main` for the whole run: the driver runs that checkout.
 2. Check the box image on the Docker profile the run will use (the Colima profile, `DOCKER_CONTEXT` or `DOCKER_HOST` of the shell that
@@ -12,22 +13,31 @@ How a live R3 run (#329) goes, from the mirror to the report. `sandbox.sh` build
    `docker build -t specter-box:0.2 orchestrator/container`. A new profile needs this once: each profile has its own images. The tag
    follows `box_image` in `<run>/config.json` (default `specter-box:0.2`); use that tag in both commands. Skipped, the first dispatch
    fails (`Unable to find image 'specter-box:0.2' locally`) and the organizer holds the picked card (`specter:escalated`).
-3. `sh tests/live/dogfood/sandbox.sh "$(mktemp -d "$HOME/specter-dogfood.XXXXXX")"` builds the sandbox from the committed HEAD. Call its directory `<src>`.
-4. Point `<src>` at the mirror and fetch: `git -C <src> remote add origin git@github.com:<mirror>.git && git -C <src> fetch -q origin`.
-5. The sandbox is a new tree, the mirror's `main` holds the old run's. Merge it with `-s ours` so the push fast-forwards:
-   `git -C <src> merge -q -s ours origin/main -m "chore: dogfood sandbox over the last run's main"`.
-6. Clear the last run's integration branches, from the maintainer's login. List them with `git -C <src> ls-remote origin 'refs/heads/orch/*/integration'`.
-   Delete one with `git -C <src> push origin --delete <ref>` only once its story's port (section 5) has merged into specter; port any other first,
-   or record it as dropped on its story issue, then delete it. A run that finds one builds on it, a tree without specter's later changes and ticks.
-7. Push `HEAD:main` with `git -C <src> push origin HEAD:main`: a fast-forward, never `--force`. The mirror's ruleset (O9, v090 design.md: only the
-   maintainer is in the bypass list) makes it an admin push, done by the maintainer or the session on the maintainer's login, never by the factory.
-   Then `git -C <src> fetch -q origin && git -C <src> branch -u origin/main`.
-8. Check the sandbox is the mirror: `HEAD` equals `origin/main` and `git status --porcelain` is empty. The driver refuses to run otherwise.
+3. `git clone -q git@github.com:natsaros7/specter.git "$(mktemp -d "$HOME/specter-sandbox.XXXXXX")"` makes the sandbox; call its directory
+   `<src>`. The link and the in-container rule of `tests/gates.sh` do the rest: no install, no Gates edit.
+4. Check specter is set up for the factory: the factory App is installed on it (the App's page, or
+   `gh api repos/natsaros7/specter/installation` with the App's JWT) and its four rulesets exist
+   (`gh api repos/natsaros7/specter/rulesets --jq length` prints 4). Create the `specter:*` labels once:
+   `gh label create <name> --repo natsaros7/specter` for each of `specter:pick`, `specter:escalated`, `specter:follow-up` and
+   `specter:stop` (`orchestrator/prepare.py` and `orchestrator/organize.py` stop on a missing one).
+5. Write `<run>/config.json` from `orchestrator/config.container.example.json`: `platform.repo` is `natsaros7/specter`,
+   `platform.token_cmd` runs `orchestrator/app-token.sh` with the factory App's ids, `"runtime": "container"` and
+   `"container_allowed": "<YYYY-MM-DD> <who>"`, and the box token is in the shell's environment (`orchestrator/core.py#load_config`
+   exits 2 without them; the orchestrator README, Container runtime). A config copied from a run on an earlier scratch copy gets
+   `app-token.sh`'s 4th argument (the repo name) wrong: it is `specter`. Check `platform.maintainers`, the logins that may clear a
+   hold on specter. `platform.bot` belongs to the App, so it stays the same when the same App is installed on specter. A config
+   written fresh from the example has no `platform.bot_user_id`: set it to the bot's GitHub user id, or the factory's commits come
+   out as `specter-run@localhost` and are not attributed (#283).
+6. Make the driver's `<clone>`: a second clone of specter, clean at `origin/main`, neither `<src>` nor a worktree of it
+   (`line.py` refuses both): `git clone -q git@github.com:natsaros7/specter.git "$(mktemp -d "$HOME/specter-clone.XXXXXX")"`.
+7. A kit script run by hand on specter passes `--specs .specs` (`python3 .specs/kit/scripts/<script> --specs .specs ...`): through
+   the link its default is the repo root, not `.specs/`.
+8. Check the sandbox is clean on specter's `main`: `HEAD` equals `origin/main` and `git status --porcelain` is empty. The driver refuses to run otherwise.
 9. Do not delete or move the last run's tree: its kept worktrees point into it.
 
 ## 2. Plan checks
 
-Run `plan` in the sandbox `<src>` (the specter checkout has no `.specs/kit`, so its preconditions fail) for each feature the run will touch, with the
+Run `plan` in the sandbox `<src>` for each feature the run will touch, with the
 run's config, and read the line that says which task is `ready:`:
 
 ```sh
@@ -43,8 +53,8 @@ An item labelled `specter:escalated` holds its task, open or closed (`task --pla
 run in seconds, so list every one before the first dispatch:
 
 ```sh
-gh issue list -R <mirror> --label specter:escalated --state all --limit 200
-gh pr list -R <mirror> --label specter:escalated --state all --limit 200
+gh issue list -R natsaros7/specter --label specter:escalated --state all --limit 200
+gh pr list -R natsaros7/specter --label specter:escalated --state all --limit 200
 ```
 
 Put each item in the plan's "Holds" table: the item, the task it holds, its owner, and who clears it.
@@ -53,8 +63,8 @@ Only removing the label clears a hold. Closing the item or commenting does not (
 run's `task --plan` exits 1 on it. Remove it from a `platform.maintainers` login that is not the bot:
 
 ```sh
-gh issue edit <n> -R <mirror> --remove-label specter:escalated
-gh pr edit <n> -R <mirror> --remove-label specter:escalated
+gh issue edit <n> -R natsaros7/specter --remove-label specter:escalated
+gh pr edit <n> -R natsaros7/specter --remove-label specter:escalated
 ```
 
 For a PR the close and the branch delete must come from such a login too. Any other actor makes the next run escalate `unexpected`; that check
@@ -64,21 +74,22 @@ Who may decide is policy, not code: the Board seat clears a board-rung hold, and
 
 ## 4. Run a task
 
-The organizer's hand driver is `tests/live/dogfood/line.py` (v210). It runs `orchestrator/organize.py` for the card the maintainer
+The organizer's hand driver is `tests/live/factory/line.py` (v210). It runs `orchestrator/organize.py` for the card the maintainer
 labelled `specter:pick` and, each time a task PR waits, runs the unchanged `merge_bar.py` on it as the caller's gh login. Start it from a
-clean `--clone` of the mirror at its default branch's tip, once per wait point (the pick, the spec merge, a cleared hold):
-`python3 tests/live/dogfood/line.py --config <run>/config.json --sandbox <src> --clone <clone>`. Its exit code is organize's, except 1 for
+clean `--clone` of specter at `origin/main`, once per wait point (the pick, the spec merge, a cleared hold):
+`python3 tests/live/factory/line.py --config <run>/config.json --sandbox <src> --clone <clone>`. Its exit code is organize's, except 1 for
 a refused merge (the task PR is labelled `specter:escalated`) and 2 for a bad clone or config, or a PR of another feature or not into its integration branch. It never retries a hold; the maintainer
-or the session clears it. The rest of this section is the manual path, for one task without a story: use it to rerun one task or
+or the session clears it. A card or task touching `kit/` is guarded on specter (the link's target; `orchestrator/operations.py#card_guarded`):
+its hand-off to the maintainer is expected, not a surprise hold. The rest of this section is the manual path, for one task without a story: use it to rerun one task or
 to debug.
 
 One task per call, serial. The GitHub token comes from the config's `platform.token_cmd`; the driver only exports `CLAUDE_CODE_OAUTH_TOKEN` (the
 runtime container needs it), never in this repo. The driver is a short script:
-check the STOP file; fetch `<src>` and check out `origin/orch/<feature>/integration` detached when the mirror has it, else `origin/main`
+check the STOP file; fetch `<src>` and check out `origin/orch/<feature>/integration` detached when specter has it, else `origin/main`
 (`orchestrator/prepare.py` refuses any other `HEAD`); run
 `python3 orchestrator/specter_run.py --config <run>/config.json task <feature> <n> --sandbox <src> --plan <plan issue>`, then append the exit code and wall time
 to `<run>/summary.txt`. After an exit 0, merge the task PR into the integration branch at the bar from `<src>` (a clone of the PR's
-base): `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <mirror> --skip-track`, record its exit code, then fetch `<src>` again. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped. Never retry a valid escalation inside the run, with one
+base): `python3 .specs/kit/scripts/merge_bar.py <pr> --repo natsaros7/specter --specs .specs --skip-track`, record its exit code, then fetch `<src>` again. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped. Never retry a valid escalation inside the run, with one
 exception: a task a manager seat released (journal `released`, no maintainer event) is rerun once, at the end of the run.
 
 Stop rule: halt on a write outside `orch/*` and its PRs, issues and comments; an escalation whose kind and rung the plan does not expect; a missed
@@ -87,20 +98,17 @@ escalation; a PR green in the factory but red in Docker; a spend over the plan's
 
 ## 5. After a delivered PR
 
-Decision D1 of v160, amended by v200: a delivered mirror task PR merges on the mirror into `orch/<feature>/integration` at the bar (section 4),
-so an in-run dependant needs no admin merge; the story then reaches specter as one port.
+Decision D1 of v160, amended by v200: a delivered task PR merges into `orch/<feature>/integration` on specter at the bar (section 4),
+so an in-run dependant needs no admin merge. The story PR from that branch to `main` is the maintainer's merge (`merge_bar.py` refuses
+a PR into the default branch).
 
 1. Re-gate: in a checkout of the PR head, run `sh tests/gates.sh --docker`, and record each gate's rc. The factory's green is not the bar;
    a PR green there and red here halts the run.
 2. Review: time it. Note the start (the maintainer opens the PR) and the stop (approve or request changes) in `<run>/review-times.txt`, with the PR
    sections used and whether the diff was opened. R3 measures human review minutes.
-3. Port, per story: when the mirror's story is done, open its integration diff (`origin/main..origin/orch/<feature>/integration`, ticks
-   included) as one task PR into a specter story branch `story/<slug>/integration`, cut from specter's `main`, and merge it there at the
-   bar. The maintainer then merges that story's final PR into specter's `main` (`merge_bar.py` refuses a PR into the default branch).
-   Close the mirror's final PR unmerged: each run rebuilds the mirror from specter (section 1), so a mirror-only merge to `main` is lost.
 
-Close a ported mirror task PR rather than leave it open: an open `orch/` PR of a ticked prerequisite blocks its dependants (#157); closed
-unmerged, it counts (#407).
+An open `orch/` task PR of a ticked prerequisite blocks its dependants (#157): close one that will not merge rather than leave it open;
+closed unmerged, it counts (#407).
 
 ## 6. After the run
 

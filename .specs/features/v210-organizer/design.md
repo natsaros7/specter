@@ -42,7 +42,7 @@ Each invocation reads the state from the platform and the repo, carries the one 
 exits when the story waits on a person, is held, is done, or the budget or STOP says so. It keeps no state of its own
 beyond journals (decision 1 of v090: no daemon). It is a new module with its own `main`, because
 `orchestrator/specter_run.py` is pinned at 448 lines and may only shrink. It never merges: when a task PR waits for the
-bar it exits 4. The **driver** `python3 tests/live/dogfood/line.py --config F --sandbox <dir> --clone <dir>` runs
+bar it exits 4. The **driver** `python3 tests/live/factory/line.py --config F --sandbox <dir> --clone <dir>` runs
 `organize`, and on each exit 4 runs `merge_bar.py` with the caller's login from a separate clone, then `organize`
 again (decision Q3). The process that runs agents holds no merge credential; the process that merges runs no agent.
 
@@ -50,9 +50,9 @@ again (decision Q3). The process that runs agents holds no merge credential; the
 |---|---|
 | `orchestrator/organize.py` (new) | Pick, stage, the step loop, holds, budget ([REQ-V210-01] [REQ-V210-02] [REQ-V210-03] [REQ-V210-07] [REQ-V210-08] [REQ-V210-09] [REQ-V210-11]) |
 | `orchestrator/spec_station.py` (new), `orchestrator/prompts/spec.md` (new) | The planner writes the spec; containment, lint, the spec PR, the approval read ([REQ-V210-04] [REQ-V210-05] [REQ-V210-06]) |
-| `tests/live/dogfood/line.py` (new) | The driver: `organize`, then `merge_bar.py` on each exit 4 ([REQ-V210-07] [REQ-V210-08]) |
+| `tests/live/factory/line.py` (new) | The driver: `organize`, then `merge_bar.py` on each exit 4 ([REQ-V210-07] [REQ-V210-08]) |
 | `orchestrator/organize.py` (`story_pr`, `close`) | The draft story PR, its scripted sections and the retro input ([REQ-V210-10]) |
-| README, cards, playbooks, org chart, dogfood recipe | Say what the code does ([REQ-V210-12]) |
+| README, cards, playbooks, org chart, run recipe | Say what the code does ([REQ-V210-12]) |
 | `docs/evals/` (new note) | The live proof ([REQ-V210-13]) |
 
 ### The flow
@@ -128,8 +128,8 @@ names the issue holds the story at `maintainer` ([REQ-V210-02]).
   driver runs the unchanged `merge_bar.py` (provenance and the PR body check at the head; it refuses otherwise) only on
   a PR whose head is `orch/<f>/task-<n>` and whose base is `orch/<f>/integration`, read back by the driver before the
   call, never on the story PR, and only on a PR of the story's own feature. It runs `merge_bar.py` (and so
-  `provenance.py` and `pr_body.py`) only from `--clone`, a clone at the default branch's tip with a clean tree: on the
-  mirror `kit/scripts/*` is not guarded, so a copy in the sandbox or on the integration branch may hold agent-written
+  `provenance.py` and `pr_body.py`) only from `--clone`, a clone at the default branch's tip with a clean tree: on a
+  scratch copy of specter `kit/scripts/*` is not guarded, so a copy in the sandbox or on the integration branch may hold agent-written
   code, and the maintainer's login never runs it. The driver runs no agent and starts `organize` with `ENV_ALLOW`, `BOX_TOKEN`, `GATES_ENV_EXTRA` and every runner's `env_pass` (the names `run_role` passes), never a `TOKEN_VARS` name, with `GH_CONFIG_DIR` set to a fresh empty dir, so the organize process gets what `load_config` and
   the runs need (the box token, the docker endpoint) and cannot read the caller's gh login. `line.py` itself is added to
   `GUARD_EXTRA`, so no factory task can change the one file that merges. `shortcut: anyone with write access can edit
@@ -249,8 +249,8 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
 ### Task 3: the task loop (trust layer)
 
 - **Touches:** `orchestrator/organize.py` (`run_tasks`, `child`, `held_after`, `budget`; built as the mixin `orchestrator/task_loop.py`, with
-  `Held` and `story_task`, since organize.py would pass its 400-line budget), `tests/live/dogfood/line.py`
-  (new: `drive`, `main`, `check_clone`), `orchestrator/workspace.py` (`GUARD_EXTRA` gains `tests/live/dogfood/line.py`),
+  `Held` and `story_task`, since organize.py would pass its 400-line budget), `tests/live/factory/line.py`
+  (new: `drive`, `main`, `check_clone`), `orchestrator/workspace.py` (`GUARD_EXTRA` gains `tests/live/factory/line.py`),
   `orchestrator/fakes/gh` (only if PR `isDraft` or labels are missing from its lists: controller edits by hand (a
   managed rule)), `orchestrator/specter_run.py` (`load_config`: `"organize"` in the known top-level keys, one word), `orchestrator/config.example.json` and
   `orchestrator/config.container.example.json` (`"organize": {"story_usd": 15}`), `orchestrator/tests/sections/organize.sh`
@@ -274,7 +274,7 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   (`obj=organize key=<issue>-holds`, edited in place) listing each held task, its item link and rung (read from that
   task's escalated item), then exit 1 `waiting: holds`.
 - **Budget ([REQ-V210-09]):** before every child and every dispatch, sum `total_cost_usd` of the `usage` lines over the
-  journals whose `task_start` names this feature, plus the organizer journals whose story is this one (the dogfood
+  journals whose `task_start` names this feature, plus the organizer journals whose story is this one (the run
   recipe's cost sum, as a function). At or over `organize.story_usd` (number, 1 to 200, default 15: the R3 per-run cap)
   → hold at `board`, `over budget: <sum> of <cap> USD`. `shortcut: the story budget reads local journals only, read the
   plan comment's cost lines when runs span machines`.
@@ -292,7 +292,7 @@ comment, so `guards.py` reruns their case when they change. G6 ids o30 to o33 ar
   the session), and stop with exit 1. Any other `organize` exit ends the driver with that code. It is Python under
   `tests/live/`, beside the recipe it replaces, so o13's grep (which covers `orchestrator/`) needs no exception; it is
   trust-layer code and goes into `GUARD_EXTRA` (`orchestrator/workspace.py`). `shortcut: the driver lives under
-  tests/live/ while the factory runs on the mirror; move it beside the tick when the schedule story lands`.
+  tests/live/ while the factory runs on a scratch copy; move it beside the tick when the schedule story lands`.
 - **Test first, G6 o32 (controller edits by hand (a managed rule)):** the cases of [REQ-V210-07] to [REQ-V210-09] with
   the fake runners and the fake gh, and `drive` called with stub commands from a Python heredoc in the section (exit 4
   then 0; a merge exit 1 labels and comments; a merge exit 3 then audits; a `--clone` off the default tip, a dirty
@@ -358,7 +358,7 @@ planning proposal story`.
 - **Touches:** `orchestrator/README.md` (a new "Organizer" section: the command, stages, holds, budget, exit codes),
   `kit/playbooks/organize.md`, `kit/playbooks/goal.md` and `kit/playbooks/final-pr.md` ("Until the code lands"), `kit/roles/organizer.md` and
   `kit/roles/planner.md` ("Seat today"), `kit/roles/README.md` (roster column), `kit/docs/org-chart.html` (organizer node
-  from empty to partial), `tests/live/dogfood/README.md` (section 4: `line.py` replaces the hand driver; sections 2, 3
+  from empty to partial), `tests/live/factory/README.md` (section 4: `line.py` replaces the hand driver; sections 2, 3
   and 5 say which checks it now makes).
 - Wording: "Seat today: in code for a picked card in a specter-run (v210): serial tasks, the spec PR, the story PR and
   the retro numbers; the session still orders stories, runs the retro and acts in this seat everywhere else."
@@ -367,7 +367,7 @@ planning proposal story`.
 ### Task 6: live proof (no code)
 
 - **Touches:** `docs/evals/2026-12-<dd>-v210-organizer-live.md` (new), a comment on #331.
-- On the dogfood mirror (`natsaros7/specter-dogfood`), container runtime (Colima up only for the run), the real seats
+- On a scratch copy of specter, container runtime (Colima up only for the run), the real seats
   and the bot:
   1. The maintainer files a small card (one or two tasks, `.md` or `.py` only, no guarded path, no `.sh`) and adds
      `specter:pick`.
@@ -377,7 +377,7 @@ planning proposal story`.
      run by the organizer, each task PR merged at the bar by the driver, the story PR's scripted sections filled, the
      retro comment, exit `waiting: final review`.
   4. A halt on the way is answered by the ladder (v180); a held task gets one more `line.py` after its hold clears.
-  5. The session runs the final review (`final-pr.md` steps 5 and 6); the maintainer merges or closes the mirror's story
+  5. The session runs the final review (`final-pr.md` steps 5 and 6); the maintainer merges or closes the scratch copy's story
      PR.
 - Recorded: each `organize` invocation and its exit, the journals, the PR and issue links, the controller's commands by
   name (expected: only `line.py`, then the final review), the maintainer's touches, cost and wall time. A run that needed a `task`, `organize` or `merge_bar.py` command
@@ -386,7 +386,7 @@ planning proposal story`.
 ### Task 7: the story PR
 
 The final PR to `main`, summary first. The maintainer merges it. Under "Where to look": `picked` in `organize.py` (who can
-start work), `accept` in `spec_station.py` (what the spec seat may write), and `drive` in `tests/live/dogfood/line.py`
+start work), `accept` in `spec_station.py` (what the spec seat may write), and `drive` in `tests/live/factory/line.py`
 (the only code that merges, with the caller's login).
 
 ## Trade-offs
@@ -426,12 +426,12 @@ writes picks' order, not code. Waves swap the loop's "lowest ready task" for sli
 
 The organizer stays in specter-run. Projects get the card, playbook and org-chart text on upgrade. The live proof is the
 first production use; R3's next run can then be driven by `line.py` on picked cards. Rollback: revert the story merge,
-or remove every `specter:pick` label: the hand recipe in `tests/live/dogfood/README.md` still works.
+or remove every `specter:pick` label: the hand recipe in `tests/live/factory/README.md` still works.
 
 ## Spec and doc impact
 
 - `orchestrator/README.md`, `kit/playbooks/organize.md`, `kit/playbooks/goal.md`, `kit/roles/organizer.md`,
-  `kit/roles/planner.md`, `kit/roles/README.md`, `kit/docs/org-chart.html`, `tests/live/dogfood/README.md` (task 5); a
+  `kit/roles/planner.md`, `kit/roles/README.md`, `kit/docs/org-chart.html`, `tests/live/factory/README.md` (task 5); a
   new eval note (task 6).
 - v090 task 12's triage stage is delivered in part (a planner drafts a spec PR from a card, a human approves it). Its
   line is not ticked here: the CI trigger and R3 in it stay open.
@@ -457,5 +457,5 @@ or remove every `specter:pick` label: the hand recipe in `tests/live/dogfood/REA
 | # | Question | Options | Recommendation | Why |
 |---|---|---|---|---|
 | Q1 | Do you approve the spec before the build starts? (#333's Q4) | (a) Always: you merge every factory spec PR into the integration branch, and the merge is the approval (one touch per story); (b) never: the spec PR merges at the bar after a deep inspector review, and you see it only in the final PR; (c) by rule: (a) when the spec plans a guarded path or the story is larger than S, otherwise (b) | **(a)** | No factory spec has been written yet, and your merge is the only check that the planner read the card right. It builds nothing extra: (b) and (c) need a spec review station. It keeps your touches at three or fewer (pick, spec merge, final merge; G2). Move to (c) once three factory specs merge unchanged, as its own story. Two-way door |
-| Q2 | How do you pick a card? | (a) Add the `specter:pick` label (REST, actor-checked like resume's label rule; shows on the board card; works from a phone); (b) move the card to a new Ready column on the project board (GraphQL, the shared budget; who moved it is not in the REST events; `track.py`, `board_queue` and `--audit` change; the mirror may have no board); (c) type `organize --issue <n>` | **(a)** | The only option whose actor the code can check today, at REST cost. The card still sits on the board with the label visible. (b) can come with the board work (#339) and map onto the same `picked()` |
-| Q3 | How is a task PR merged between tasks, now that `orchestrator/` keeps no code that merges (G6 o13; v200's answer on #368)? | (a) A driver outside `orchestrator/`, `tests/live/dogfood/line.py`, alternates `organize` (the bot's token) and the unchanged `merge_bar.py` (your gh login, from a separate clone): one command carries the story to the next wait point; (b) `organize` calls `merge_bar.py` itself: one process, but a rule change on your reserved list (an exception in o13's grep and in "the orchestrator never merges"), and your login inside the process that runs agents; (c) no driver: `organize` exits at each task PR and the session runs `merge_bar.py` and `organize` again, two commands per task | **(a)** | Keeps the no-merge guarantee in letter and spirit: the process that merges runs no agent, and the one that runs agents holds no merge credential. About 60 lines of Python, no rule change, and the launchd tick of a later story calls the same driver. (c) is (a) typed by hand per task, so the controller stays in the loop. Two-way door |
+| Q2 | How do you pick a card? | (a) Add the `specter:pick` label (REST, actor-checked like resume's label rule; shows on the board card; works from a phone); (b) move the card to a new Ready column on the project board (GraphQL, the shared budget; who moved it is not in the REST events; `track.py`, `board_queue` and `--audit` change; a scratch copy may have no board); (c) type `organize --issue <n>` | **(a)** | The only option whose actor the code can check today, at REST cost. The card still sits on the board with the label visible. (b) can come with the board work (#339) and map onto the same `picked()` |
+| Q3 | How is a task PR merged between tasks, now that `orchestrator/` keeps no code that merges (G6 o13; v200's answer on #368)? | (a) A driver outside `orchestrator/`, `tests/live/factory/line.py`, alternates `organize` (the bot's token) and the unchanged `merge_bar.py` (your gh login, from a separate clone): one command carries the story to the next wait point; (b) `organize` calls `merge_bar.py` itself: one process, but a rule change on your reserved list (an exception in o13's grep and in "the orchestrator never merges"), and your login inside the process that runs agents; (c) no driver: `organize` exits at each task PR and the session runs `merge_bar.py` and `organize` again, two commands per task | **(a)** | Keeps the no-merge guarantee in letter and spirit: the process that merges runs no agent, and the one that runs agents holds no merge credential. About 60 lines of Python, no rule change, and the launchd tick of a later story calls the same driver. (c) is (a) typed by hand per task, so the controller stays in the loop. Two-way door |

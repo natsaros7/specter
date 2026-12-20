@@ -100,7 +100,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | E10 | E |  | Story seat answers a manager-rung hold, once per stage | agent | planner | `orchestrator/organize.py#ask`, `orchestrator/spec_station.py#StorySeat` | K16, K10, K18, K19, K20, K21, K22, K23, K49, K79 | held at its rung (seat failed or did not release); held at the board (this stage was released once) |
 | E11 | E |  | Story release: one comment; the next run reruns the stage, once | script |  | `orchestrator/organize.py#released` | K48, K42 | held (the release comment failed) |
 | B01 | B |  | organize exits 4 'bar-merge: #<pr> feature=<f>' | script |  | `orchestrator/task_loop.py#run_tasks`, `orchestrator/organize.py#run` | - | - |
-| B02 | B |  | Driver checks clone and PR shape | script |  | `tests/live/dogfood/line.py#drive` | K70 | exit 2 |
+| B02 | B |  | Driver checks clone and PR shape | script |  | `tests/live/factory/line.py#drive` | K70 | exit 2 |
 | B03 | B |  | merge_bar: PR state | script |  | `kit/scripts/merge_bar.py#merge` | K63 | to B13 (refused, exit 1) |
 | B04 | B |  | Fetch PR head and base | script |  | `kit/scripts/merge_bar.py#merge` | - | to B13 (exit 2) |
 | B05 | B |  | provenance.py | script |  | `kit/scripts/provenance.py#check` | K64 | to B13 (refused, exit 1) |
@@ -111,7 +111,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | B10 | B |  | Confirm merge | script |  | `kit/scripts/merge_bar.py#land` | K67 | to B13 (exit 1 or 3) |
 | B11 | B |  | Cleanup: retarget, delete branches | script |  | `kit/scripts/merge_bar.py#cleanup` | K68 | to B13 (exit 3) |
 | B12 | B |  | Landing audit | script |  | `kit/scripts/merge_bar.py#audited` | K69 | to B13 (exit 3) |
-| B13 | B |  | Driver handles merge_bar's exit | script |  | `tests/live/dogfood/line.py#drive`, `tests/live/dogfood/line.py#refuse` | K69 | to O01 (rc 0, or the audit clean within its retries: run organize again); exit 1 (refused: task held) |
+| B13 | B |  | Driver handles merge_bar's exit | script |  | `tests/live/factory/line.py#drive`, `tests/live/factory/line.py#refuse` | K69 | to O01 (rc 0, or the audit clean within its retries: run organize again); exit 1 (refused: task held) |
 | C01 | C |  | Every task but the story-PR task ticked | script |  | `orchestrator/organize.py#tip_stage` | - | - |
 | C02 | C |  | Story PR exists | script |  | `orchestrator/story_pr.py#close` | K73 | held `unexpected` |
 | C03 | C |  | Gates at the story tip | script |  | `orchestrator/operations.py#tip_gates`, `orchestrator/operations.py#tip_run` | K71, K72, K33 | held `gates` (red or a conflict, no seat asked); held `infra` (container or merge-tree error); held `docker` (env fault); held `gate-limit` (timeout, output cap); held `unexpected` (odd rc); held `tripwire` (not one Gates block, block not ready at the tip); held `decision` (bad Gates table) |
@@ -197,7 +197,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K67 | merge confirmed | re-read: merged, at the checked head, into the checked base | script | `kit/scripts/merge_bar.py#land` |
 | K68 | cleanup keep rules | the default, a fork, a worktree, another PR's head, a protected or moved tip keep the branch (warns, does not block) | script | `kit/scripts/merge_bar.py#cleanup` |
 | K69 | landing audit | track.py --audit, worktree at merged head, __pycache__ in kit, gone branches | script | `kit/scripts/merge_bar.py#audited` |
-| K70 | driver clone and PR shape | clone clean at origin/default, not the sandbox; PR open, task head, integration base | script | `tests/live/dogfood/line.py#check_clone`, `tests/live/dogfood/line.py#drive` |
+| K70 | driver clone and PR shape | clone clean at origin/default, not the sandbox; PR open, task head, integration base | script | `tests/live/factory/line.py#check_clone`, `tests/live/factory/line.py#drive` |
 | K71 | story tip conflict | git merge-tree of default tip and story tip has no conflict | script | `orchestrator/operations.py#tip_gates` |
 | K72 | story tip gates | default branch's Gates on a fresh export of the tip, green, block ready at tip (ready.check_gates); result reused per tip | script | `orchestrator/operations.py#tip_gates`, `orchestrator/operations.py#tip_run` |
 | K73 | story PR exists | a story PR is in the marker at close | script | `orchestrator/story_pr.py#close` |

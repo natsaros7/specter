@@ -90,7 +90,7 @@ These agree across README, how-it-works, PHILOSOPHY 11 and 13 to 16, CHARTER, `k
 - stage 3 shipped 0.6 to 0.8; issue numbers #329/#330/#331/#335/#339/#368/#369/#370/#371/#372/#389, each checked against its open issue's title
 - the "today" caveats on #368, #369 and #370
 
-On retired names: no backticked `generator`/`reviewer` and no `Architect`, `Foreman` or `controller` appears outside the CHANGELOG and upgrading.md lines that describe the alias and removal itself. On private names: no employer or private project name was added. "the maintainer" in the design page, "Gitea bot user / work repos" and "dogfood" all predate this story (same counts on main).
+On retired names: no backticked `generator`/`reviewer` and no `Architect`, `Foreman` or `controller` appears outside the CHANGELOG and upgrading.md lines that describe the alias and removal itself. On private names: no employer or private project name was added. "the maintainer" in the design page, "Gitea bot user / work repos" and the scratch copy's old name all predate this story (same counts on main).
 
 ### BLOCKER
 

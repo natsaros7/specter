@@ -41,7 +41,7 @@ and the story PR's body is the session's at the final review (`kit/playbooks/fin
 | Gate run at the integration tip | `operations.py` `tip_gates()`, first in `StoryPR.close` | stage `close`, before the fill | [REQ-V260-07] |
 | Cleanup and digest | `operations.py` `story_end()`, after the fill, and at stage `review` until done | once per integration tip | [REQ-V260-08] [REQ-V260-09] |
 | The seat on paper | roster, card, `organize.md`, `escalate.md`, org chart and its generator | with task 3 | [REQ-V260-10] |
-| Live proof on the mirror; gates green, nothing else changed | `docs/evals/`, every task head | task 5; every task | [REQ-V260-11] [REQ-V260-12] |
+| Live proof on a scratch copy; gates green, nothing else changed | `docs/evals/`, every task head | task 5; every task | [REQ-V260-11] [REQ-V260-12] |
 
 ### Story start
 
@@ -150,7 +150,7 @@ restart alone (a two-way door).
 - decided: b 2026-12-13 maintainer (#598)
 
 ### Q2 Where is a card on guarded paths caught?
-#584: dogfood#33 cost a spec cycle and a maintainer merge before its guarded path showed.
+#584: a card on the scratch copy cost a spec cycle and a maintainer merge before its guarded path showed.
 - a: At the pick, from the paths the card names — 0 USD and about 1 s; a card that names no path, or names one loosely, slips through.
 - b: In the spec station, from each task's Touches, before the spec PR — exact; still spends the spec dispatch (about 0.6 USD) on a card that names its paths plainly.
 - c: Both — the pick refuses the plain cases at 0 USD, the spec station catches the rest before any push or merge; about 30 lines over two places.

@@ -68,7 +68,7 @@ the check bounds it itself, whatever headings it holds.
 - **The `### Retro notes` rule** waits for #330, which defines the notes (design.md, call 3).
 - **Orchestrator PR bodies.** `orchestrator/assemble.py` writes the review-loop table form with none of the five parts, no
   Evidence, no `VERDICT:` and no gates line, so the check refuses its bodies. No factory body reaches the bar today: the
-  orchestrator opens PRs against the default branch, and a ported mirror PR gets a body written at the bar (design.md,
+  orchestrator opens PRs against the default branch, and a ported scratch-copy PR gets a body written at the bar (design.md,
   "Known gaps").
 - **"A render a reviewer cites is linked in the body"** (#400's board widening): no deterministic reading of what a review
   cites as a render; the Evidence rule covers the missing-block half, and the render check is #389.

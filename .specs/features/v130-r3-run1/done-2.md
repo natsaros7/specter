@@ -1,4 +1,4 @@
-# Pass list: v130-dogfood-run1, task 2 (Trade-offs for v100 and v110, #221 part A)
+# Pass list: v130-r3-run1, task 2 (Trade-offs for v100 and v110, #221 part A)
 
 Sources: requirements.md [REQ-V130-01] acceptance and design.md "### Task 2", both read at the base.
 

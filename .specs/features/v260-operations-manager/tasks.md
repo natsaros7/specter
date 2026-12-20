@@ -67,14 +67,14 @@ the operations manager's story start and story end in `orchestrator/operations.p
   Do: red first: the o32 case fails (no gate comment); then `tip_gates`. Name in the PR each `Gates.gates` check the
   move touches and show o6 unchanged. Trust layer: built by hand on deep; deep adversarial review
   Verify: `sh tests/gates.sh --docker --only G6` exits 0 with o6 and o32 green; then the full gates through `gates.py --head`
-- [x] 5 **Live proof against 12-12.** The v210 card flow on the dogfood mirror with `line.py` only; the image removed and a guarded card picked on purpose; step-ins counted by name · after: 4 — [REQ-V260-11]
-  Touches: new `docs/evals/<date>-v260-operations-live.md`; the dogfood mirror (rebuilt from the integration tip as in
-  `tests/live/dogfood/README.md` section 1).
-  Goal: the step-ins the operations manager owns go from 2 to 0, shown on the mirror
-  Read: docs/evals/2026-12-11-v210-organizer-live.md (setup, step-in table, controller commands); `tests/live/dogfood/README.md`
+- [x] 5 **Live proof against 12-12.** The v210 card flow on a scratch copy of specter with `line.py` only; the image removed and a guarded card picked on purpose; step-ins counted by name · after: 4 — [REQ-V260-11]
+  Touches: new `docs/evals/<date>-v260-operations-live.md`; the scratch copy (rebuilt from the integration tip as in
+  `tests/live/factory/README.md` section 1).
+  Goal: the step-ins the operations manager owns go from 2 to 0, shown on the scratch copy
+  Read: docs/evals/2026-12-11-v210-organizer-live.md (setup, step-in table, controller commands); `tests/live/factory/README.md`
   Do: remove `specter-box:0.2` from the factory profile; the maintainer picks a card naming only a guarded path, then a
   buildable one, and merges its spec PR; run `line.py` at each wait point and nothing else. Eval in the v210 layout,
   each step-in named with who and why. About 2.5 USD of runs
   Verify: the eval's step-in table; the preflight and card-guard transcripts; the gate comment, cleanup counts and digest
-  linked from the mirror
+  linked from the scratch copy
 - [x] 6 **The story PR to `main`, summary first.** The live eval as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V260-12]

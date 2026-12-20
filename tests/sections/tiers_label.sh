@@ -84,6 +84,12 @@ b.md"; do
   out=$(tg) && echo "$out" | grep -q "tier: critical" && echo "$out" | grep -q "files: 1 " || fail "13b: guarded path '$f' did not take the last tier with 1 file: $out"
   gitq -C "$G" reset -q --hard; gitq -C "$G" clean -fdq
 done
+# a diff whose only path is the .specs/kit link (repointed, or added as on specter) is guarded (v310)
+L="$TMP/t13b-link"; mkdir -p "$L/.specs/steering"; gitq -C "$L" init; cp "$G/.specs/steering/autonomy.md" "$L/.specs/steering/"
+printf '{"merged_ref": "main"}' > "$L/.specs/spec-kit.json"; echo r > "$L/readme"; gitq -C "$L" add -A; gitq -C "$L" commit -m l
+git -C "$L" update-index --add --cacheinfo "120000,$(printf ../kit | git -C "$L" hash-object -w --stdin),.specs/kit"
+out=$(python3 "$G/.specs/kit/scripts/tiers.py" --specs "$L/.specs" 2>&1) && echo "$out" | grep -q "tier: critical" && echo "$out" | grep -q "files: 1 " \
+  || fail "13b: a staged .specs/kit link did not take the last tier with 1 file: $out"
 # staged base: merged_ref as committed at HEAD, never the work tree; no merge base fails closed to the last tier
 gitq -C "$G" checkout -q -b feat
 printf '# Autonomy\n\n## Tiers\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `*` | standard | none |\n| critical | `nothing` | deep | required |\n' > "$G/.specs/steering/autonomy.md"; gitq -C "$G" commit -qam loosen

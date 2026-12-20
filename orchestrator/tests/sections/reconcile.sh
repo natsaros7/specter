@@ -167,7 +167,7 @@ for sts in OPEN; do
   [ "$rc" = 2 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -qF "task 1 (open PR #$o)" \
   || fail "o17j: prerequisite PRs '$sts' wanted exit 2 naming task 1 and open PR #$o (rc=$rc): $out"
 done
-# #407: closed unmerged (a ported mirror PR) no longer blocks: resume_test.py
+# #407: closed unmerged (a ported task PR of a scratch copy) no longer blocks: resume_test.py
 clean17; sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"MERGED"}'; task14 "$S/j" keep
 printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a merged prerequisite wanted the run to go on (rc=$rc): $out"
 # a prerequisite's PR is looked up by its own head, one call each, never as a page of everything

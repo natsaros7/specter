@@ -23,7 +23,7 @@ Nikos) and stop only the item that is stuck, never the line. After each wave a r
 gates. Every so often an inspection checks that those gates still help more than they slow.
 
 Why now: the engine works (R3 run 1, 4 of 20 tasks), but the management layer is missing. Every problem halts the run
-and goes to Nikos. The tickets are scattered: 96 open issues in specter, 3 in dogfood and 17 in the sandbox, with no
+and goes to Nikos. The tickets are scattered: 96 open issues in specter, 3 in a scratch copy of specter and 17 in the sandbox, with no
 parent story that ties them together. The roles have drifted into three name sets. He asked for the structure to be
 "well defined and documented ... so we dont deviate from the setup", and put into the kit before the factory goes
 fully automatic.
@@ -205,7 +205,7 @@ Each playbook has an `Owner:` line naming one role.
 - **One home per story.** The epic (or feature) issue lives in the target repo's tracker: its goal, end state, design
   link, a waves table and its child issues. Task issues are linked as sub-issues where the tracker supports it (GitHub
   sub-issues, Jira epics), and always also as text (`Part of #N · wave W · depends on #M`). Issues raised in the
-  dogfood mirror or the sandbox link back to the home ticket.
+  scratch copy or the sandbox link back to the home ticket.
 - **Follow-ups.** One that fits the story's scope goes into a later wave, scheduled by the organizer. One outside the
   scope becomes a candidate on a list the planner brings to the next goal brainstorm. A new story never starts without
   the maintainer.
@@ -290,12 +290,12 @@ and how each is resolved:
 **Rollout:**
 0. **Re-homing the scattered issues is not in this feature.** It is the organizer's first backlog item, done by the
    session acting as organizer right after this feature lands: put the 96 open specter issues under epics (close the
-   stale ones, merge the duplicates), and link the dogfood and sandbox issues back to their home tickets. The sandbox
+   stale ones, merge the duplicates), and link the scratch copy's and the sandbox's issues back to their home tickets. The sandbox
    issues stay open (the maintainer's rule of 2026-12-03). Writes go through REST.
-1. **This feature dogfoods the model by hand.** It runs on `story/operating-model/integration`, its task PRs merge
+1. **This feature runs the model on itself by hand.** It runs on `story/operating-model/integration`, its task PRs merge
    into it at the bar, and the final PR goes to Nikos.
 2. **The first production run is R3 run 2 (#329), on today's code, under the documented roles.** It does not wait for
-   next stories 1–3. The dogfood mirror is isolated, so bot PRs into its `main` are fine for a test. The playbooks carry
+   next stories 1–3. The scratch copy is isolated, so bot PRs into its `main` are fine for a test. The playbooks carry
    a short "until the code lands" note, and the session fills the empty seats (it answers each halt as the right
    manager would) and logs every step-in. The builder runs on Haiku in this run as the cheap-labour experiment. That is
    low risk: the fix round 3 is deep, and trust-layer tasks halt as `guarded-task` and are delivered by hand on deep.
@@ -326,7 +326,7 @@ and how each is resolved:
   - the display names Architect and Foreman become Planner and Operations manager;
   - the old names stay as aliases for one release.
 - **Sub-issues as the native link, with text links as a fallback.**
-- **This feature dogfoods the integration branch** (`story/operating-model/integration`).
+- **This feature runs the integration branch on itself** (`story/operating-model/integration`).
 - **A script, not an agent, merges task PRs into the integration branch.** The orchestrator keeps its no-merge guarantee.
 - **Builder fallback:** trust-layer tasks build on deep from round 1 (ledger rule 3). The fix rounds stay `builder, builder, planner-fix`.
 

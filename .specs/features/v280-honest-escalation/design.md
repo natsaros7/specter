@@ -333,5 +333,5 @@ then 6. The full task text is in tasks.md.
   (the controller: o31's `good`-mode cases).
 
 ### Task 6
-- **Touches:** new `docs/evals/<date>-v280-honest-escalation.md` (dated the day it runs), `CHANGELOG.md`; the dogfood
-  mirror (rebuilt from the integration tip as in `tests/live/dogfood/README.md`).
+- **Touches:** new `docs/evals/<date>-v280-honest-escalation.md` (dated the day it runs), `CHANGELOG.md`; a scratch
+  copy of specter (rebuilt from the integration tip as in `tests/live/factory/README.md`).

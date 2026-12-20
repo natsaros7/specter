@@ -1,7 +1,7 @@
 # Retro 5 inputs (facts only), window 2026-12-04 17:43Z to 2026-12-11 ~12:45Z
 
 Collected read-only on 2026-12-11 by the session acting as Organizer. Sprint start: retro 4 merged as #406 at
-2026-12-04T17:42:42Z. Repos: natsaros7/specter (default) and natsaros7/specter-dogfood (the mirror). "NOT VERIFIED"
+2026-12-04T17:42:42Z. Repos: natsaros7/specter (default) and a scratch copy of specter. "NOT VERIFIED"
 marks anything not found in a source. "Controller's notes" marks a fact the controller reported on 2026-12-11 that is on no
 issue or PR when this file was written.
 
@@ -76,7 +76,7 @@ Working rules, evidence per rule (no verdicts here):
 | Review blockers (at least) | v170 7: #416 2, #426 2, #427 3 (plus #423, three adversarial rounds, counts not recorded). v180 4: #448 1, #455 1, #459 2. v200 3: #457 3 (spec). v230 3: #547 3 (one about stars vs text, two tests that could not fail). v210 (open) 11: #456 8 over three blocked rounds, one introduced by round 1's fix; #485 3 over two rounds. v220 (open) 3: #499 2, #501 1. Main: #482 1. v160: none recorded | `VERDICT: BLOCKERS` comments on the PRs (`gh api repos/natsaros7/specter/issues/<n>/comments`), numbered items; "earlier finding N" in bodies |
 | Blockers on untrusted text or home paths | #456 3 (trust), #485 3 (halt reason unscreened; a release approving someone else's spec; a home path in a public hold comment), #501 1 (a stranger's issue text raw in the audit), #459 1 (a home path in an eval) | same |
 | Found after review | #548: the spec page 1078 px wide at 390 px (44 stars), found while retaking story screenshots, fixed by #549 the same hour | #548 body, #549 comment |
-| Factory runs | R3 run 3: 9 runs (7 tasks, 2 reruns), 31 dispatches, 7.36 USD of a 20 USD cap, 7 of 7 delivered, 1 escalation (#18), 0 writes outside the plan. v180 live proof: 6 runs, 1.03 USD. v200 live proof: 2 task runs and the final PR, 0.69 USD, first try. Sum 9.08 USD | the three eval reports above (their totals; journals not re-summed here) |
+| Factory runs | R3 run 3: 9 runs (7 tasks, 2 reruns), 31 dispatches, 7.36 USD of a 20 USD cap, 7 of 7 delivered, 1 escalation (an issue on the scratch copy), 0 writes outside the plan. v180 live proof: 6 runs, 1.03 USD. v200 live proof: 2 task runs and the final PR, 0.69 USD, first try. Sum 9.08 USD | the three eval reports above (their totals; journals not re-summed here) |
 | R3 count | 14 of 20 (10 if only deliveries count); the last 6 move to a real-repo run (P4) | run 3 report, "R3 count" |
 | Release | v0.13.0 cut 12-09 (#487), tagged on the maintainer's instruction | #76 12-09 14:28Z, 14:29Z |
 | `track.py --audit` | rc=0, "0 mismatch(es) among 328 issues" (retro 4: rc=1, 10 mismatches among 244) | `python3 kit/scripts/track.py --repo natsaros7/specter --audit`, 12:4xZ |
@@ -135,7 +135,7 @@ On #508 (12-10 to 12-11), each a comment by the session:
 - 12-11 08:39Z: v230 tasks 3 and 4 both stacked on task 2 and both extended `spec_view.py`; after #525 merged, #527 conflicted, and its full gate run at 3ce71a5 was spent on a head that could not merge. Candidate: `git merge-tree --write-tree` before queuing gates.
 - 12-11 09:20Z: the v200 live-proof builder stalled 3 times right after its own background runs finished.
 - 12-11 09:59Z: no merged task line in v210, v220 or v230 was ticked in `tasks.md`; the v230 page showed "0 of 7 tasks done" with 5 merged.
-- 12-11 11:16Z: the mirror PR's Gates block came from a container with a read-only mount and a clone inside; a native `gates.py` on the Mac host hits host-only failures (G3 13e case-insensitive refs, o19 timeout).
+- 12-11 11:16Z: the scratch-copy PR's Gates block came from a container with a read-only mount and a clone inside; a native `gates.py` on the Mac host hits host-only failures (G3 13e case-insensitive refs, o19 timeout).
 
 `### Retro notes` in PR bodies (15 PRs, quoted in each body): #416, #423, #425, #426, #427, #428, #429, #437, #439, #440,
 #441, #444, #447, #448, #449. Among them: #427 (a vacuous red assertion), #428 (the first-parent bug passed four reviews;
@@ -216,7 +216,7 @@ check` passed overflowing SVG text; a reviewer rendering caught it; a builder re
 | #532 | 12-11 09:41Z | visual-spec-review | test(kit): G2 and G4 render every feature page (v230 task 5) |
 | #528 | 12-11 10:38Z | visual-spec-review | docs(kit): the spec flow produces the page (v230 task 6) |
 | #534 | 12-11 10:38Z | visual-spec-review | test(spec-view): browser proof on real specs |
-| #544 | 12-11 11:20Z | integration-publishing | docs(evals): v200 live proof on the dogfood mirror (v200 task 8) |
+| #544 | 12-11 11:20Z | integration-publishing | docs(evals): v200 live proof on a scratch copy of specter (v200 task 8) |
 | #547 | 12-11 12:01Z | visual-spec-review | feat(kit): the spec page wears the one specter look (v230 task 8) |
 | #545 | 12-11 12:16Z | main | feat(orchestrator): integration-branch publishing (v200) |
 | #549 | 12-11 12:18Z | visual-spec-review | fix(spec_view): wrap the progress stars on narrow screens (v230 task 9 |

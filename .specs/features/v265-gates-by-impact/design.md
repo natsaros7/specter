@@ -280,4 +280,4 @@ story tip that holds task 2; then 5. The full task text is in tasks.md.
 - **Touches:** `kit/scripts/spec_lint.py` (`CODE`, `broken_links`), `tests/prop.py` (property 11). Found by the live proof (#681).
 
 ### Task 7
-- **Touches:** `tests/gates_head_test.py` (`FALLBACK_DIRS`, `all_claimed`). Found by the live proof's tip gate on the mirror (#669).
+- **Touches:** `tests/gates_head_test.py` (`FALLBACK_DIRS`, `all_claimed`). Found by the live proof's tip gate on the scratch copy (#669).

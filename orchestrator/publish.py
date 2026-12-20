@@ -89,7 +89,7 @@ class Publish:
         if self.plat.remote_sha(f"refs/heads/{self.integration}") is not None:  # guard: ORCH_SELFTEST_ONLY=o24
             return
         # shortcut: integration branches are as open as orch/**; add a ruleset that allows updates only through a merged PR before the
-        # first repo beyond the dogfood mirror, or when a direct push to one is found
+        # factory's first repo beyond specter, or when a direct push to one is found
         r = _git(self.sandbox, "branch", "-f", self.integration, self.base)  # -f: one an earlier run left local; the remote has none
         if r.returncode:
             raise Halt(1, f"git branch {self.integration} failed: {r.stderr.strip()}", kind="infra")

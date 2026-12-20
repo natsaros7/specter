@@ -1,6 +1,6 @@
 # v210 Work organizer: a picked card runs to a story PR — Tasks
 
-Deploy impact: specter-run. `python3 tests/live/dogfood/line.py` drives `orchestrator/organize.py`, which carries one
+Deploy impact: specter-run. `python3 tests/live/factory/line.py` drives `orchestrator/organize.py`, which carries one
 card the maintainer picked (label `specter:pick`) from a factory-written spec PR, through his merge of it, each task run
 and merged into `orch/<feature>/integration` at the bar (by the driver, with the caller's login; `orchestrator/` still
 merges nothing), to a draft story PR ready for the final review (tasks 1 to 4). Installed into projects on upgrade:
@@ -34,7 +34,7 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   session merges into the story branch · after: 1 — [REQ-V210-04] [REQ-V210-05] [REQ-V210-06] [REQ-V210-14]
 - [x] 3 The task loop and the driver: one child `specter_run.py task` at a time at the integration tip; exit 0 (or an
   open, non-draft, unlabelled task PR) ends `organize` with exit 4 and the PR, while a draft or labelled task PR counts
-  as held; `tests/live/dogfood/line.py` runs the unchanged `merge_bar.py`
+  as held; `tests/live/factory/line.py` runs the unchanged `merge_bar.py`
   on it with the caller's login, only from a `--clone` at the default branch's tip with a clean tree, and loops; a
   refusal (or an audit still failing after its exit 3) labels and comments the task PR and stops; it starts
   `organize` with the run's env names (box token, docker, `env_pass`) and never a gh token; `line.py` joins
@@ -51,10 +51,10 @@ the organizer and planner cards, the roster, the organize and goal playbooks and
   rule)). Orchestrator (guarded, no trust behaviour); standard build, deep review; the session merges into the story
   branch · after: 3 — [REQ-V210-10] [REQ-V210-14]
 - [x] 5 Say what the code does: the orchestrator README, the organize, goal and final-pr playbooks, the organizer and
-  planner cards, the roster, the org chart and the dogfood recipe's driver section; the maintainer runs `/writing-for-agents`
+  planner cards, the roster, the org chart and the run recipe's driver section; the maintainer runs `/writing-for-agents`
   on the cards and task 2's prompt; G4. Kit and docs; standard review; the session merges into the story branch
   · after: 2, 3, 4 — [REQ-V210-12] [REQ-V210-14]
-- [x] 6 Live proof on the dogfood mirror: one card the maintainer picked carried to a story PR ready for the final
+- [x] 6 Live proof on a scratch copy of specter: one card the maintainer picked carried to a story PR ready for the final
   review, the controller starting only `line.py`; eval note and a comment on #331. Docs; standard review; the session merges into the story
   branch · after: 5 — [REQ-V210-13]
 - [x] 7 The final story PR to `main`, summary first; the maintainer merges it (#331) · after: 1, 2, 3, 4, 5, 6

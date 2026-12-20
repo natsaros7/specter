@@ -1,4 +1,4 @@
-# Pass list — v130-dogfood-run1, task 3 (`ready.py` verification listings with `-z`, #200)
+# Pass list — v130-r3-run1, task 3 (`ready.py` verification listings with `-z`, #200)
 
 1. [REQ-V130-02] In `kit/scripts/ready.py` `check_verification`, the defined-REQ head listings (the `git ls-tree` call and the `git ls-files` call, base lines ~260 and ~263) go through the existing `tiers.gitz(root, ...)` with `-z` added, and their output is split on NUL. Neither call still parses newline-separated or quoted output.
 2. [REQ-V130-02] In the same function, the per-path listing (base line ~278) also goes through `tiers.gitz(root, ...)` with `-z`, and stays a single source line.

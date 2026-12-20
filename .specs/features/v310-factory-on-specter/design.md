@@ -48,10 +48,10 @@ for the maintainer's story-PR merge: the `.specs/kit` link, the `GUARDED` entry,
 - `GUARDED` gains `".specs/kit"` beside `".specs/kit/*"`: a diff whose only path is the link (repointed or replaced by a
   file) is guarded in every project, where today it is not. The factory itself already halts on a symlink change
   (`orchestrator/build.py`); this entry serves the tier label and hand-made PRs.
-- `orchestrator/gatebox.py#refusal`, container mode: refuse a row only when one of its `_segments` has `docker` as its
-  command word (`docker run ...`), not when `--docker` is an argument; or, the builder's choice, refuse a segment when any
-  word not starting with `-` matches `\bdocker\b` (which also keeps `sudo docker` and `sh -c "docker run"`); the G6 case
-  names the rule chosen. An unparseable command (`_segments` raises ValueError) is refused with "cannot parse", as in
+- `orchestrator/gatebox.py#refusal`, container mode: refuse a row when any word of its `_segments` that does not start
+  with `-` matches `\bdocker\b`, so `--docker` passes and `docker run`, `sudo docker`, `/usr/bin/docker` and
+  `sh -c "docker run"` are still refused (chosen in task 1 over "command word is `docker`", which would let the last
+  three through; G6 `SelfHostTest` names it). An unparseable command (`_segments` raises ValueError) is refused with "cannot parse", as in
   host mode. Specter's rows (`sh tests/gates.sh --docker --only
   G1`) then pass `orchestrator/prepare.py#check_gates`; a `docker` command is still refused. Host mode is unchanged and
   still refuses specter's rows (unguarded `tests/gates.sh`): the recipe runs the factory in container runtime.
