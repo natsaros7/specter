@@ -22,9 +22,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   count.
 - Kit, installed on upgrade: `spec-kit.json` takes `cite_docs`, globs of docs outside `.specs/` whose citations
   `spec_lint --cites` checks (default `[]`: nothing changes until you list some). In a checked doc a line citation FAILs;
-  the pinned form passes. A citation may name a module constant (`NAME =` at column 0 of a `.py` file).
-  `.specs/kit/docs/pipeline.md` is gone: its stages table is in `review-loop.md`. The kit's roles and docs say who runs the
-  gates in a factory run, and that the shipped configs run the Inspector on deep until #370.
+  the pinned form passes. A citation may name a module constant (`NAME =` at column 0 of a `.py` file with no def or
+  class of that name). `.specs/kit/docs/pipeline.md` is gone: its stages table is in `review-loop.md`. The kit's roles and
+  docs say who runs the gates and the publish in a factory run (not `handover.py`), and that the shipped configs run the
+  Inspector on deep until #370.
 
 ### Changed, every stop names its cause and goes to the seat that owns it (v280, #686)
 
