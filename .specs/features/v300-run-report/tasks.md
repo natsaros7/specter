@@ -11,7 +11,9 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   number it does not print.
 - **How.** Story branch `story/run-report/integration` from `main` (`a6c1f8c` or later); task branches
   `story/run-report/task-<n>`. Every task touches the trust row (`kit/scripts/*`, `tests/*`): built by hand on deep;
-  every task reviewed deep (trust row, autonomy.md Tiers). Serial: 1, 2, 3.
+  every task reviewed deep (trust row, autonomy.md Tiers). Serial: 1, 2, 3. After v310 (#727) lands on
+  `main`, `story/run-report/integration` merges `main` before task 2 (the renamed `v130-r3-run1`) and task 3 (the recipe
+  at `tests/live/factory/README.md`).
 - **Decisions.** Q1 to Q6 in design.md, decided 2026-12-20 by the planner on the maintainer's delegation (#686). Q2
   changes #401's acceptance: the journals give 61 min 22 s; the report's 61 min 32 s is the driver's clock.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
