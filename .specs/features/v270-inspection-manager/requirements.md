@@ -73,7 +73,7 @@ adversarial. **The fix diff** is `<last reviewed head>..<head>`. **An advisory**
   the session; no dispute protocol is added.
 - **Every finding becomes a lesson** (#251) and **recurring review classes become checks** (#337, 1.0): the follow-up issue
   is their input, not their tool.
-- **A factory run on the dogfood mirror for this story.** The factory parts are proven by unit and shell cases; the next
+- **A factory run on a scratch copy of specter for this story.** The factory parts are proven by unit and shell cases; the next
   seat's live proof (build manager, #597 step 3) runs through them.
 - **Mutation testing as a tool.** The adversarial section asks the reviewer to mutate a guard where it has a shell; a
   script that mutates is #337's.

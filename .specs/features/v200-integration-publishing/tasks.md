@@ -42,11 +42,11 @@ for an integration head (#376, task 5), and the doc text (task 7).
   branch, members tick their own lines, no tick PR, adjacent checkbox lines overlap, the bar merges) and one line on v090
   tasks 17, 18, 19 and 21; G4. Spec; standard review; the session merges into the story branch · after: 2 — [REQ-V200-07]
 - [x] 7 Say what the code does: the orchestrator README, README.md, how-it-works, review-loop.md's "Today" sentence,
-  final-pr.md, the R3 recipe (section 1 deletes the mirror's `orch/*/integration` branches; sections 4 and 5, the port
+  final-pr.md, the R3 recipe (section 1 deletes the scratch copy's `orch/*/integration` branches; sections 4 and 5, the port
   into a specter story branch), who ticks a DECISION task, CHANGELOG.md; the maintainer runs `/writing-for-agents` on task 2's prompt
   lines; G4 and the grep of REQ-V200-08. Kit and docs; standard review; the session merges into the story branch · after:
   1, 2, 3, 4, 5 — [REQ-V200-08]
-- [x] 8 Live proof on the dogfood mirror: a fixture feature's task 1 PR into `orch/<fixture>/integration`, merged by
+- [x] 8 Live proof on a scratch copy of specter: a fixture feature's task 1 PR into `orch/<fixture>/integration`, merged by
   `merge_bar.py` (exit 0); task 2 ready from the merged tick, run and merged the same way; the final story PR from
   `final-pr.md` with `pr_body.py check` exit 0; eval note and a comment on #368. Docs; standard review; the session merges
   into the story branch · after: 1, 2, 3, 7 — [REQ-V200-09]

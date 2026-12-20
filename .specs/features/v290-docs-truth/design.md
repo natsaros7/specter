@@ -299,8 +299,8 @@ Order: 1; then 2 and 3 in parallel (disjoint files); then 4; then 5. The full ta
   `docs/factory-config.md`, `docs/guardrails.md` (the threat summary), new `tests/docs_check.py`, `tests/gates.sh` (G4's
   command), `AGENTS.md` (adapters row, gates prose, G4's description cell; the command cell stays, `tests/agents_gates.py`); the
   line citations into the files this task rewrites, turned into the pinned form at `840a001`:
-  `.specs/features/v241-dogfood-box-image-step/requirements.md`, `.specs/features/v241-dogfood-box-image-step/design.md`,
-  `.specs/features/v241-dogfood-box-image-step/done-1.md` (`orchestrator/README.md`, lines 190 and 337),
+  `.specs/features/v241-box-image-step/requirements.md`, `.specs/features/v241-box-image-step/design.md`,
+  `.specs/features/v241-box-image-step/done-1.md` (`orchestrator/README.md`, lines 190 and 337),
   `.specs/features/v255-recalibrate/design.md`, `.specs/features/v255-recalibrate/tasks.md` (`AGENTS.md`, line 47).
 
 ### Task 4

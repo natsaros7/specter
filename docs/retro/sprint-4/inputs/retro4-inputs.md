@@ -2,7 +2,7 @@
 
 Collected read-only on 2026-12-04 by the session acting as Organizer. Sprint start: retro 3 merged as #341 at
 2026-12-03T22:55:50Z (#325 and #342 merged seconds before it and belong to sprint 3). Repos: natsaros7/specter (default) and
-natsaros7/specter-dogfood (the R3 mirror). "NOT VERIFIED" marks anything not found in a source.
+a scratch copy of specter (for R3). "NOT VERIFIED" marks anything not found in a source.
 
 The sprint's agent briefs and builder reports were scratch files and are gone; what survives is in the PR bodies (`### Review`
 blocks, one per PR), the issue comments, the R3 run 2 report and the journals. Lenses read those directly.
@@ -45,7 +45,7 @@ reset (#343) as story v150, then the docs story v151, then R3 run 2. The organiz
 | v151 and #394 review blockers | at least 5: #385 (GO.md:79 bare `docs/reference.md`, the adopt path), #386 (CHANGELOG:21 cites a note `kit/docs/upgrading.md` does not have), #388 ("no shell" false for the box), #391 (retired names in the deck HTML kit row), #394 (wall-time total 62 min 29 s matching no source; fixed to 61 min 32 s). The v151 bodies hold only the last review, so round-1 counts come from each re-review's "previous findings" list | PR bodies |
 | Blockers that were docs stating planned behaviour as current | #366 4 (Build-manager ladder drawn as current), #374 3 (Sonnet builder, installer wiring, merge-at-bar "in the kit"), #386 1, #388 1; #383 advisory (ladder states the merge script as shipped) | PR bodies |
 | Round-1 fixes made by hand by the session (not the builder) | #364, #365, #366, #375 (body: "the round-1 fix was made by hand") | PR bodies |
-| R3 run 2 | 4 runs (1 held start of 17 s, 3 tasks; 1 skipped by its condition), 13 dispatches, 7.656 USD (5.987 + 1.479 + 0.190 + 0), 1 merged mirror PR, 2 escalations, 0 writes outside the allowed set, 0 missed escalations, 0 egress refusals | journals `20261204T125612-22141`, `T125711-22914`, `T134342-67082`, `T140919-92667` re-summed (`usage` events); `docs/evals/2026-12-04-specter-r3-run2.md` |
+| R3 run 2 | 4 runs (1 held start of 17 s, 3 tasks; 1 skipped by its condition), 13 dispatches, 7.656 USD (5.987 + 1.479 + 0.190 + 0), 1 merged scratch-copy PR, 2 escalations, 0 writes outside the allowed set, 0 missed escalations, 0 egress refusals | journals `20261204T125612-22141`, `T125711-22914`, `T134342-67082`, `T140919-92667` re-summed (`usage` events); `docs/evals/2026-12-04-specter-r3-run2.md` |
 | R3 count | 7 of 20, if escalated tasks count (open question to the maintainer) | report "R3 count"; #329 14:33Z |
 | `track.py --audit` at retro time | rc=1, 10 mismatches among 244 issues: #381 closed but In progress (column and label); #387, #389, #393, #395 to #399 open but not on the board (every issue filed this sprint after 12:00Z) | `python3 kit/scripts/track.py --audit` |
 | Branches | remote: `main`, `evidence`, `spec/board-v2` only; local worktrees: main, `evidence`, board-v2 agent worktree, `spec/v160-run2-fixes`, this retro | `git branch -r`, `git worktree list` |
@@ -66,7 +66,7 @@ reset (#343) as story v150, then the docs story v151, then R3 run 2. The organiz
 
 Other maintainer quotes logged this sprint: "ping me when all PRs are merged in the story PR and i can review" (#359 09:44Z);
 "i hope we are getting closer to this story be done so we can see our setup in action" (#359 10:03Z); "actually yeah docs maybe
-be a little stale. in general..." (#381 11:25Z); "i think is ok. merge it" (R3 run 2 report, PR #8 on the mirror, 13:42Z);
+be a little stale. in general..." (#381 11:25Z); "i think is ok. merge it" (R3 run 2 report, the task PR on the scratch copy, 13:42Z);
 "It should work like a mini company" (#343 07:37Z); "A, approved. go ahead with the plan" (#343 08:11Z).
 
 ## 4. The controller's notes, checked

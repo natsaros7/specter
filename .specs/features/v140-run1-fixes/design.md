@@ -209,7 +209,7 @@ Per task above (tasks 1, 3 and 4 had real alternatives; 2 and 5 have one sensibl
 | **Five tasks, one per fix, delivered by hand** | Each PR small and reverted alone; trust-layer ones merged by the maintainer | Five PRs | One revert per fix | — |
 | Do nothing before run 2 | No work | v110 8 escalates again; issues stay unactionable | — | Run 2 would repeat run 1's misses |
 | One PR for all | One review | Mixes maintainer-merged trust changes with controller-merged polish | One revert undoes all | Breaks the merge split |
-| Run them through the factory | Dogfood | Every task touches `orchestrator/*`: each one escalates by design | — | Impossible by the guard |
+| Run them through the factory | On itself | Every task touches `orchestrator/*`: each one escalates by design | — | Impossible by the guard |
 
 **Fit:** R3 run 2 readiness · verdict: must (tasks 1, 2, 4), prio (3), nice (5).
 

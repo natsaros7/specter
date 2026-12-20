@@ -33,7 +33,7 @@ Builder had its tools). Sources are cited per line. Journal and gate paths are u
   both stacked on task 2 and both extended `kit/scripts/spec_view.py`; after #525 merged, #527 conflicted and its gate run at 3ce71a5 was
   wasted (#508 12-11 08:39Z). `spec_view.py` took 7 non-merge commits and `tests/spec_view_test.py` 12 in the window
   (`git log --no-merges -- <path>`). Root cause: task splitting by feature, not by file, and no conflict probe before queuing gates.
-- **Gates were expensive and noisy enough to cost rounds, and host runs lie.** A host G3/G6 run of the final mirror PR took 69 minutes and failed twice
+- **Gates were expensive and noisy enough to cost rounds, and host runs lie.** A host G3/G6 run of the scratch copy's final PR took 69 minutes and failed twice
   for host-only reasons (G3 13e case-insensitive refs, G6 o19 `timeout` absent on macOS); the same gates passed in a container in about 9 minutes
   (v200 eval Finding 1). A story review's host o17 "had not finished after more than 20 minutes" (`~/.specter-run/v200-close/review-9d2b915.md` section B).
   Four agents ran selftest sections on the host at once (about 20 processes, false rc=124), and one builder `pkill`ed every `selftest.sh` on the machine

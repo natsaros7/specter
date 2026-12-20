@@ -5,6 +5,21 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the factory runs on specter itself (v310, #727)
+
+- Specter is installed in itself: a committed link `.specs/kit -> ../kit` gives the factory a kit at specter's base, so it
+  runs on a plain clone of specter. The scratch copy, its build script and its porting steps are gone.
+- The gate box runs specter's own rows: in container runtime it refuses a row in which a word that is not a flag names
+  docker, so `--docker` passes, and `tests/gates.sh --docker` runs bare inside a container. The assemble station passes
+  `--specs .specs` to `ready.py`, and the workspace guard also covers the link's target (`kit/*`).
+- One run recipe and driver, `tests/live/factory/README.md` and `line.py`: a plain clone, the App and ruleset checks, the
+  labels, container runtime, the driver's second clone; task PRs merge into `orch/<feature>/integration` on specter and the
+  story PR to `main` is the maintainer's.
+- History reworded, not deleted: the specs `v130-r3-run1` and `v241-box-image-step` (renamed), the evals and the retros say
+  "a scratch copy of specter"; numbers, outcomes and dates are unchanged. `tests/docs_check.py` (G4) fails on the old name.
+- Kit, installed on upgrade: `tiers.py` `GUARDED` also holds `.specs/kit` itself, so a change that repoints the
+  installed kit takes the last tier.
+
 ### Changed, the docs say what the code does, and G4 checks it (v290, #679)
 
 - One path for a newcomer: README, then `docs/glossary.md` (34 terms, each linked to the doc that owns it), then
@@ -53,7 +68,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   covers the PR's diff (`provenance.py --scoped`). `main`, the story tip and the pre-push hook keep the full set: a scoped
   block fails every check that does not opt in.
 - `spec_lint` no longer reads link syntax in inline code as a broken link (#681).
-- Live proof (`docs/evals/2026-12-18-v265-gates-by-impact.md`): a docs-only task on the dogfood mirror gated its round in 5 s on
+- Live proof (`docs/evals/2026-12-18-v265-gates-by-impact.md`): a docs-only task on a scratch copy of specter gated its round in 5 s on
   2 of 5 rows, against 104 to 126 s for the same 5 rows unscoped; the story tip still ran every row, green.
 
 ### Changed, fewer wasted fix rounds and shorter gate rounds (v264, #678)
@@ -100,7 +115,7 @@ have the factory's Docker profile up before `organize` (it now refuses in one li
   `specter-box:<v>` is built once from `orchestrator/container` first. Colima is never started or stopped.
 - A card whose named paths are all guarded is refused at the pick: one bot comment names the paths and the next
   action, nothing is dispatched (0 USD), and the organizer goes on to the next pick. A bare file name counts as the
-  guarded path the card also names, unless that file exists at the root (#644, found live on a dogfood card).
+  guarded path the card also names, unless that file exists at the root (#644, found live on a scratch-copy card).
 - A spec whose every buildable task touches a guarded path opens no spec PR: the story stops with one comment naming
   the tasks and paths. When only some do, the spec PR body carries one "a by-hand task" line for each.
 
@@ -227,12 +242,12 @@ scripts, playbooks, cards and templates, see `kit/docs/upgrading.md`.
   `story_pr.py` opens the draft story PR once the integration branch is ahead of the default branch, fills sections 3, 4,
   6 and 8 once every task but the story-PR task is merged, and posts one retro input comment on the card.
 - Exit 0 waiting on a person or nothing picked, 1 held, 2 bad input, 3 stopped, 4 a task PR waits for the bar.
-  `organize.py` merges nothing: `tests/live/dogfood/line.py` runs it and, on exit 4, runs `merge_bar.py` on the task PR.
+  `organize.py` merges nothing: `tests/live/factory/line.py` runs it and, on exit 4, runs `merge_bar.py` on the task PR.
   Manual still: the pick, the spec PR merge, starting `line.py` at each wait point, clearing holds, and marking the story
   PR ready and merging it.
 - Kit, installed on upgrade: the organize, goal and final-pr playbooks, the organizer and planner cards, the roles README
   and the org chart say which steps the code runs and which stay manual.
-- Live proof: `docs/evals/2026-12-11-v210-organizer-live.md` (#585), one card on the dogfood mirror from pick to a filled
+- Live proof: `docs/evals/2026-12-11-v210-organizer-live.md` (#585), one card on a scratch copy of specter from pick to a filled
   draft story PR for 1.84 USD, with 5 step-ins (the pick and the spec merge among them, delegated to the session).
 
 ### Changed, one specter look (v240, #539, #579)
@@ -263,12 +278,12 @@ scripts, playbooks, cards and templates, see `kit/docs/upgrading.md`.
   between the `pr_body:fill` markers (`VERDICT: CLEAN` and the gates line on the ready path only), Readiness after them. The
   base's check runs on the exact posted text before the push; a finding opens a draft whose body starts `**Not ready:** pr_body:`.
 - A ticked prerequisite blocks a dependant only while one of its `orch/` PRs is open and none is merged, and the refusal names
-  the open PR (#407): a ported mirror PR, closed unmerged, no longer stalls later runs.
+  the open PR (#407): a ported task PR of the scratch copy, closed unmerged, no longer stalls later runs.
 - Kit, installed on upgrade: the auto-merge template's job never runs for a head ending in `/integration`, so it cannot
   approve or squash a final story PR (#376); `review-loop.md` and `final-pr.md` say so. The installer refreshes only the
   kit's copy: a project that copied it into `.github/workflows/` re-copies the template (`kit/docs/upgrading.md`, #550).
-- Spec: v090's Slice 3 is amended to queue, lock and gate per integration branch, with no tick PR. The R3 recipe deletes the
-  mirror's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on the mirror, and ports each story
+- Spec: v090's Slice 3 is amended to queue, lock and gate per integration branch, with no tick PR. The R3 recipe deletes the scratch
+  copy's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on it, and ports each story
   as one PR into a specter `story/<slug>/integration` branch.
 
 ### Changed, docs and retro
@@ -278,8 +293,8 @@ scripts, playbooks, cards and templates, see `kit/docs/upgrading.md`.
 - Specs merged for v220 tracker structure (#499), v230 (#514), v240 (#553), v250 (#587) and v260 operations manager
   (#598). v220 and v260 are not built in this release.
 
-### Fixed, dogfood line (#582, #615)
-- `tests/live/dogfood/line.py` passes its `--config` to the merge bar when the config has a `queue`, so the track audit reads that board, not the default one; no more exit 3 and a `specter:escalated` hold on a merged task PR.
+### Fixed, the factory's driver (#582, #615)
+- `tests/live/factory/line.py` passes its `--config` to the merge bar when the config has a `queue`, so the track audit reads that board, not the default one; no more exit 3 and a `specter:escalated` hold on a merged task PR.
 
 ### Known limits
 - R3 is at 14 of 20 (#329 open); per #343 the rest comes from a story on a repo the maintainer knows, not more specter runs.
@@ -376,7 +391,7 @@ The orchestrator is not installed into projects; see `kit/docs/upgrading.md` for
   orchestrator's gates at the head decide (#396).
 - Briefs use the roster's names and list `- rung: <rung>` (was `Rung:`); a PR's implementer line names every round's
   model, latest first (#399).
-- `tests/live/dogfood/README.md`: the R3 run recipe, with holds cleared before a run and a delivered mirror PR ported to
+- `tests/live/factory/README.md`: the R3 run recipe, with holds cleared before a run and a delivered scratch-copy PR ported to
   specter at the bar (D1 (c), #397, #398; the cross-run trap is #407).
 - The v090 and v110 specs say "the orchestrator" where they said "the Foreman".
 
@@ -419,7 +434,7 @@ The orchestrator is not installed into projects; see `kit/docs/upgrading.md` for
 - Egress allowlist wired in (v120 task 3, #131): every container-runtime task runs its boxes on a per-run `--internal` network with no gateway address and IPv6 off, reaching out only through the relay (`HTTPS_PROXY`); the relay is checked before each dispatch, its refusals journaled as `egress` events after each, and removed at the end. A relay that does not start or dies halts `infra`. The open default bridge is gone. The relay caps its deny log at 1000 lines.
 - `orchestrator/container/egress_relay.py` and the `egress_allow` config key (v120 task 2, #131): the CONNECT-only egress allowlist relay and its validator `egress.allow`, tested in process (G6 `egress`, o1).
 - Box image `specter-box:0.2` (#226): base `eclipse-temurin:21.0.13_9-jdk-noble` (Ubuntu 24.04, python 3.12, git 2.43) replaces the Ubuntu 22.04 base whose python 3.10 could not parse `board_view.py`; `PYTHONDONTWRITEBYTECODE=1` baked in. Rebuild the image and re-seed `specter-box-m2`.
-- `tests/live/dogfood/sandbox.sh` (#225): a clone of specter with the kit installed as `.specs/kit`, native Gates rows and G1 pins, so the factory can run on specter itself; selftest section 36.
+- A sandbox script under `tests/live/` (#225; v310 replaced it with the `.specs/kit` link): a clone of specter with the kit installed as `.specs/kit`, native Gates rows and G1 pins, so the factory can run on specter itself; selftest section 36.
 - Ratchet-aware trust check (#223, D7): an edit to `.specs/spec-kit.json` that only lowers a `hygiene.pins` entry, drops one for a deleted or budgeted file (hygiene fails it if still over budget) or pins a new file under no budget (new = in the head git tree, not the base's), lowers or drops a `hygiene.long_lines` entry, or drops a `hygiene.functions` entry (R3 P1, #299) no longer halts as `trust path touched`; adding or raising any entry, budgets and every other edit still do (`orchestrator/ratchet.py`).
 - `platform.bot_user_id` (#240): in platform mode the factory commits as `<bot>[bot] <id+bot[bot]@users.noreply.github.com>`, so GitHub attributes them and "unattributed changes" rulesets stop blocking the bot's PRs. Without the key commits stay `specter-run@localhost` and the journal gets one `warning`; offline runs are unchanged.
 - `tests/live/github/factory_limits.py` (v090 task 6): the live check, run by hand on the sandbox, that the factory bot's token cannot approve, merge (before or after a maintainer approval), use the merges or Contents API on main, push to main, a non-`orch/` branch or a tag, or change settings; it records `refs/replace/`, Actions, the bot approving a maintainer's PR and the `head_ref_deleted` actor. One dated `PASS`/`FAIL`/`RECORDED` line per row; cleanup uses the maintainer's own login. `tests/live_limits.sh` tests its logic offline in G6.

@@ -388,7 +388,7 @@ Inputs: [`sprint-4/inputs/retro4-inputs.md`](sprint-4/inputs/retro4-inputs.md). 
 
 **Goal:** the maintainer reset the sprint on 12-04 (#343): write the factory's operating model into the kit, then "put it to
 the test" on a real run. **Result:** met. v150 and v151 merged to main as stories with every task PR at the bar, and R3 run 2
-passed its safety bar on the merged model (1 mirror PR merged, 2 escalations at the right rungs, 7.66 USD). R3 is at 7 of 20
+passed its safety bar on the merged model (1 scratch-copy PR merged, 2 escalations at the right rungs, 7.66 USD). R3 is at 7 of 20
 if escalated tasks count (an open question to the maintainer, #329).
 
 ### Check: retro 3's carried actions

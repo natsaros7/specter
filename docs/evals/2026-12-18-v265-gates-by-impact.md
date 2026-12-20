@@ -1,15 +1,15 @@
 # Eval 2026-12-18: v265 live proof, a docs-only task gated by what it changed (#669)
 
-REQ-V265-08 asks for a factory run of a docs-only task on the dogfood mirror that gates each round with the scoped set, the
+REQ-V265-08 asks for a factory run of a docs-only task on a scratch copy of specter that gates each round with the scoped set, the
 rounds' rows and times against an unscoped round, the scope line of every task PR of this story, the first scoped merge's
 transcript, and the story tip's full block.
 
-**Verdict: met for the task line; the specter story tip's `gates.py --head` block comes with the story PR.** The mirror's card
-(dogfood#52, feature `v266-docs-relative-links`, 2 docs tasks) ran 2 task rounds of 5 s each, on 2 of 5 rows, 0 fix rounds. The
+**Verdict: met for the task line; the specter story tip's `gates.py --head` block comes with the story PR.** The scratch copy's card
+(the card, feature `v266-docs-relative-links`, 2 docs tasks) ran 2 task rounds of 5 s each, on 2 of 5 rows, 0 fix rounds. The
 same-era comparison is an unscoped round of the same 5 rows: 104 to 126 s by hand on the specter tree (G3 104 to 123 s and G6
 110 to 126 s side by side, in the task 5, 6 and 7 gate outputs; v262 measured 85 s). Scope is credited with that gap, about 100
 to 120 s a round. Run 9's three 13.5 min rounds are not the baseline: they ran at `box_cpus: 2`, before v262 and v263. Both
-task PRs merged at the bar with provenance `scoped: 2 of 5 rows`. The mirror's story tip gated every row, unscoped, green:
+task PRs merged at the bar with provenance `scoped: 2 of 5 rows`. The scratch copy's story tip gated every row, unscoped, green:
 `- verdict: ready (5 passed)`, no `- scope:` line. The live run found three faults: #681 (inline code read as a link, fixed in
 #683), the own-table sweep failing on an installed copy's `.claude/` files (fixed in #685), and #673 (filed, not fixed).
 
@@ -18,29 +18,29 @@ task PRs merged at the bar with provenance `scoped: 2 of 5 rows`. The mirror's s
 | Item | Value |
 |---|---|
 | Orchestrator under test | `story/gates-by-impact/integration`: `eee8d44` for runs 1 and 2 (tasks 1 to 4, v263; no task 6, which is why line-2 met #681), `f875f64` for run 3 (with task 6), `12c9d77` (with task 7, #685) for run 4 |
-| Mirror `main` | `bd59866` (runs 1, 2), `404f436` (run 3, rebuilt from `f875f64`), `530e5e6` (run 4, rebuilt from `12c9d77`); each pushed with a `-s ours` merge over the last main |
-| Mirror story branch | `orch/v266-docs-relative-links/integration`: main merged in before run 3 (`f21d601`) and run 4 (`8678f90`) so the base holds the fixed kit |
-| Card | dogfood#52: broken relative links in `docs/retro/...` and `docs/design/factory-v2/...`; story PR dogfood#54, spec PR dogfood#53 |
+| Scratch copy `main` | `bd59866` (runs 1, 2), `404f436` (run 3, rebuilt from `f875f64`), `530e5e6` (run 4, rebuilt from `12c9d77`); each pushed with a `-s ours` merge over the last main |
+| Scratch copy story branch | `orch/v266-docs-relative-links/integration`: main merged in before run 3 (`f21d601`) and run 4 (`8678f90`) so the base holds the fixed kit |
+| Card | the card: broken relative links in `docs/retro/...` and `docs/design/factory-v2/...`; with its story PR and spec PR |
 | Runtime | container, `factory` Colima profile (10 CPUs, 18 GiB); `gate_cpus` 10, boxes 2 CPUs and 4g, lean runners (v263) |
 | Config | `~/.specter-run/v265-live/config.json`; spend cap 10 USD |
-| Holds at start | dogfood#10, #11, #14, #15 (other features, left as they are) |
+| Holds at start | four escalation issues of earlier runs (other features, left as they are) |
 
 ## Controller runs
 
 | Run | rc | Wall | What it did |
 |---|---|---|---|
-| line-1 | 0 | 172 s | picked #52; the spec station wrote spec PR dogfood#53 (3 tasks: 2 docs, 1 story task); the session merged it on the maintainer's login |
-| line-2 | 1 | 129 s | task 1: the round was 5 s, on 2 of 5 rows, then G4 red: `spec_lint` read a link inside the Inspector's inline code as broken (#681). Then the Builder said the pass list was not its to edit and wrote "Decision needed: None for this task.", which the parser took as a decision (#673): held at the board rung, dogfood#55 |
-| line-3 | 1 | 1006 s | after #683 and a rebuilt mirror (hold #55 cleared): tasks 1 and 2 merged at the bar (table below); the story-end tip gate at `a4172f9` was red on G3 (#685); held at the build rung, dogfood#52 |
-| line-4 | 0 | 762 s | after #685, a rebuilt mirror and the hold cleared: the story end alone, the tip gate at `8678f90` green, the story PR dogfood#54 waiting on final review |
+| line-1 | 0 | 172 s | picked the card; the spec station wrote the spec PR (3 tasks: 2 docs, 1 story task); the session merged it on the maintainer's login |
+| line-2 | 1 | 129 s | task 1: the round was 5 s, on 2 of 5 rows, then G4 red: `spec_lint` read a link inside the Inspector's inline code as broken (#681). Then the Builder said the pass list was not its to edit and wrote "Decision needed: None for this task.", which the parser took as a decision (#673): held at the board rung, the board hold |
+| line-3 | 1 | 1006 s | after #683 and a rebuilt scratch copy (the board hold cleared): tasks 1 and 2 merged at the bar (table below); the story-end tip gate at `a4172f9` was red on G3 (#685); held at the build rung, the card |
+| line-4 | 0 | 762 s | after #685, a rebuilt scratch copy and the hold cleared: the story end alone, the tip gate at `8678f90` green, the story PR waiting on final review |
 
 ## Rounds
 
 | Task | Run | Fix rounds | Gate round | Scope line | Verdict | Task run | Cost |
 |---|---|---|---|---|---|---|---|
-| mirror task 1 (PR dogfood#56) | line-3 | 0 | 5 s | `3 changed paths since f21d601; 2 of 5 rows` | ready (2 passed, 3 out of scope) | 2 min 14 s | 0.29 USD |
-| mirror task 2 (PR dogfood#57) | line-3 | 0 | 5 s | `3 changed paths since 7116a33; 2 of 5 rows` | ready (2 passed, 3 out of scope) | 2 min 12 s | 0.31 USD |
-| run 9, v260 dogfood#42 task 2 (docs-only, `box_cpus: 2`, before v262 and v263; context, not the baseline) | | 2 and a Planner | 3 rounds of 13.5 min | none | escalated | 62 min | 0.86 USD |
+| scratch-copy task 1 (the task 1 PR) | line-3 | 0 | 5 s | `3 changed paths since f21d601; 2 of 5 rows` | ready (2 passed, 3 out of scope) | 2 min 14 s | 0.29 USD |
+| scratch-copy task 2 (the task 2 PR) | line-3 | 0 | 5 s | `3 changed paths since 7116a33; 2 of 5 rows` | ready (2 passed, 3 out of scope) | 2 min 12 s | 0.31 USD |
+| run 9, the v260 buildable card's task 2 (docs-only, `box_cpus: 2`, before v262 and v263; context, not the baseline) | | 2 and a Planner | 3 rounds of 13.5 min | none | escalated | 62 min | 0.86 USD |
 | same 5 rows, unscoped, by hand on the specter tree (task 5, 6, 7 heads) | | | 104 to 126 s | none | ready (5 passed) | | |
 
 G1 and G4 ran in the container (1 s and 0 s of the 5 s); G2, G3 and G6 were skipped. The first gate round of line-2 was also 5 s,
@@ -73,7 +73,7 @@ merge_bar: merged #676 at 40c1736216fb25b51dd6a82741d91c816415ada9 into story/ga
 merge_bar: deleted the remote branch story/gates-by-impact/task-4
 ```
 
-## The mirror's story tip (unscoped, REQ-V265-04)
+## The scratch copy's story tip (unscoped, REQ-V265-04)
 
 The factory's tip gate, in the gate container, on a fresh export of the tip:
 
@@ -100,15 +100,15 @@ The tip gate ran every row on purpose: scoping stops at the task PR. The specter
 
 | What | Why | By whom |
 |---|---|---|
-| picked #52 and merged spec PR dogfood#53 | the maintainer's seats | session, on the maintainer's login (#76) |
-| #681 fixed (#683); mirror rebuilt, main merged into the story branch, hold dogfood#55 cleared | line-2 held on a spec_lint false positive | session (fix, rebuild); session at the board rung (hold #55) |
-| #685 merged; mirror rebuilt, main merged into the story branch (`8678f90`), `specter:escalated` removed from dogfood#52 with a why-comment | line-3's tip gate was red on the own-table sweep | session at the build manager's rung |
+| picked the card and merged the spec PR | the maintainer's seats | session, on the maintainer's login (#76) |
+| #681 fixed (#683); scratch copy rebuilt, main merged into the story branch, the board hold cleared | line-2 held on a spec_lint false positive | session (fix, rebuild); session at the board rung (the board hold) |
+| #685 merged; scratch copy rebuilt, main merged into the story branch (`8678f90`), `specter:escalated` removed from the card with a why-comment | line-3's tip gate was red on the own-table sweep | session at the build manager's rung |
 
 The story's own fixes are findings the live run paid for; no orchestrator code was changed during a run.
 
 ## Findings
 
-1. **The scope pays off where the round was the cost.** A docs-only task's gate round is 5 s on 2 rows, against 104 to 126 s for the same 5 rows unscoped (specter tree, by hand; the mirror's tree was not timed unscoped). Run 9's 13.5 min is not comparable: `box_cpus: 2`, before v262 and v263. The
+1. **The scope pays off where the round was the cost.** A docs-only task's gate round is 5 s on 2 rows, against 104 to 126 s for the same 5 rows unscoped (specter tree, by hand; the scratch copy's tree was not timed unscoped). Run 9's 13.5 min is not comparable: `box_cpus: 2`, before v262 and v263. The
    task run is 2 min 13 s end to end.
 2. **The story tip is now the slow step.** G6 took 628 s and 700 s in the factory's tip-gate container; the same rows by hand
    through `gates.py --head` took about 104 to 126 s (task 5, 6, 7 gate outputs, specter tree). Not caused by this story; a lead for #656.

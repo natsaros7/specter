@@ -553,7 +553,7 @@ def status():
                  f'<div class="pt">{b}</div><div style="margin-top:8px">{chip(s, {"dest": None, "now": "current", "todo": None}[s])}</div>'
                  f'<div class="mono muted" style="margin-top:6px">{c}</div></div>' for s, a, b, c in phases)
     nxt = [("review", "#528 v230 flow docs: merge it, or say OK and the Organizer merges at the bar."),
-           ("now", "v200 task 8: the live proof's final mirror PR is gating; then v200's story PR."),
+           ("now", "v200 task 8: the live proof's final scratch-copy PR is gating; then v200's story PR."),
            ("now", "v210 tasks 4 to 7; task 6 carries P2's exit test."),
            ("todo", "#330 retro gate and #333 factory intake: each needs its spec first, so P2's scope grows."),
            ("todo", "#539 one look for specter: its own story after v230 (WIP limit).")]

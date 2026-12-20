@@ -87,7 +87,7 @@ class PassListCitesTest(unittest.TestCase):
                               kit=lambda *a: SimpleNamespace(stdout=out, stderr="", returncode=1))
         return passlist.PassList.bad_cites(run)
 
-    def test_should_report_a_missing_symbol_when_its_file_is_not_one_the_task_touches(self):  # dogfood#42, v260 live run 9
+    def test_should_report_a_missing_symbol_when_its_file_is_not_one_the_task_touches(self):  # a scratch-copy task PR, v260 live run 9
         self.assertEqual(len(self.bad([(self.OWN, "specter_run.py#task_items", "symbol not found")], ["docs/ui/brief.md"])), 1)
 
     def test_should_leave_a_missing_symbol_to_the_gates_when_the_task_touches_its_file(self):

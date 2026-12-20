@@ -45,7 +45,7 @@ class PassList:
     def bad_cites(self):
         """The base's spec_lint --cites on the task's specs: its FAIL lines that name the pass list and that no build can cure (an
         ambiguous path or symbol, an unknown repo prefix, or a missing symbol or line in a file the task does not touch, which the
-        builder may neither add nor edit out of the list: dogfood#42 spent two fix rounds on one). Others are the gates' business."""
+        builder may neither add nor edit out of the list: a scratch copy's task PR spent two fix rounds on one). Others are the gates' business."""
         r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), "--cites", "--json")
         if r is None:
             raise Halt(1, ".specs/kit/scripts/spec_lint.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)

@@ -1,7 +1,7 @@
 # Retro 5 inputs (facts only), window 2026-12-04 17:43Z to 2026-12-11 ~12:45Z
 
 Collected read-only on 2026-12-11 by the session acting as Organizer. Sprint start: retro 4 merged as #406 at
-2026-12-04T17:42:42Z. Repos: natsaros7/specter (default) and natsaros7/specter-dogfood (the mirror). "NOT VERIFIED"
+2026-12-04T17:42:42Z. Repos: natsaros7/specter (default) and a scratch copy of specter. "NOT VERIFIED"
 marks anything not found in a source. "Controller's notes" marks a fact the controller reported on 2026-12-11 that is on no
 issue or PR when this file was written.
 
@@ -135,7 +135,7 @@ On #508 (12-10 to 12-11), each a comment by the session:
 - 12-11 08:39Z: v230 tasks 3 and 4 both stacked on task 2 and both extended `spec_view.py`; after #525 merged, #527 conflicted, and its full gate run at 3ce71a5 was spent on a head that could not merge. Candidate: `git merge-tree --write-tree` before queuing gates.
 - 12-11 09:20Z: the v200 live-proof builder stalled 3 times right after its own background runs finished.
 - 12-11 09:59Z: no merged task line in v210, v220 or v230 was ticked in `tasks.md`; the v230 page showed "0 of 7 tasks done" with 5 merged.
-- 12-11 11:16Z: the mirror PR's Gates block came from a container with a read-only mount and a clone inside; a native `gates.py` on the Mac host hits host-only failures (G3 13e case-insensitive refs, o19 timeout).
+- 12-11 11:16Z: the scratch-copy PR's Gates block came from a container with a read-only mount and a clone inside; a native `gates.py` on the Mac host hits host-only failures (G3 13e case-insensitive refs, o19 timeout).
 
 `### Retro notes` in PR bodies (15 PRs, quoted in each body): #416, #423, #425, #426, #427, #428, #429, #437, #439, #440,
 #441, #444, #447, #448, #449. Among them: #427 (a vacuous red assertion), #428 (the first-parent bug passed four reviews;
@@ -216,7 +216,7 @@ check` passed overflowing SVG text; a reviewer rendering caught it; a builder re
 | #532 | 12-11 09:41Z | visual-spec-review | test(kit): G2 and G4 render every feature page (v230 task 5) |
 | #528 | 12-11 10:38Z | visual-spec-review | docs(kit): the spec flow produces the page (v230 task 6) |
 | #534 | 12-11 10:38Z | visual-spec-review | test(spec-view): browser proof on real specs |
-| #544 | 12-11 11:20Z | integration-publishing | docs(evals): v200 live proof on the dogfood mirror (v200 task 8) |
+| #544 | 12-11 11:20Z | integration-publishing | docs(evals): v200 live proof on a scratch copy of specter (v200 task 8) |
 | #547 | 12-11 12:01Z | visual-spec-review | feat(kit): the spec page wears the one specter look (v230 task 8) |
 | #545 | 12-11 12:16Z | main | feat(orchestrator): integration-branch publishing (v200) |
 | #549 | 12-11 12:18Z | visual-spec-review | fix(spec_view): wrap the progress stars on narrow screens (v230 task 9 |

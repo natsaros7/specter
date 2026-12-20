@@ -170,6 +170,15 @@ class SelfHostTest(unittest.TestCase):
         with self.assertRaises(Halt):
             workspace.Workspace.guarded(ws, ["docs/x.md"])
 
+    def test_should_guard_a_repoint_of_the_link(self):
+        ws = self.linked(lambda d: "../kit")
+        self.assertEqual(workspace.Workspace.guarded(ws, [".specs/kit", "docs/x.md"]), [".specs/kit"])
+
+    def test_should_halt_when_the_kit_links_to_the_base_itself(self):
+        ws = self.linked(lambda d: "..")  # `.specs/kit -> ..` is the repo root: guarding `./*` would guard nothing by name
+        with self.assertRaises(Halt):
+            workspace.Workspace.guarded(ws, ["docs/x.md"])
+
 
 class ScopeTest(unittest.TestCase):
     """v265 (REQ-V265-06, REQ-V265-04): a task's gate runs pass --scope <run base>; the story tip's argv has none."""
