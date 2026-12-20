@@ -15,9 +15,10 @@ kh 0.4.1 scripts/tiers.py scripts/ready.py scripts/gates.py scripts/readme_check
 B15="$TMP/t15/base"; mkdir -p "$B15/.claude"; gitq -C "$B15" init
 "$KH/install.sh" "$B15" --agents=claude >/dev/null
 [ -f "$B15/.specs/kit/MANIFEST" ] || fail "15: install wrote no MANIFEST"
-rm -f "$B15/.specs/kit/MANIFEST"  # a 0.4.1 install has none
+rm -f "$B15/.specs/kit/MANIFEST"; echo 0.4.1 > "$B15/.specs/kit/VERSION"  # a 0.4.1 install has no MANIFEST and no +<commit>
 kh "$NEWV"
 up15() { "$KH/install.sh" "$1" --agents=claude 2>&1; }
+kv() { echo "$(cat "$KH/VERSION")+$(git -C "$KH" rev-parse --short=12 HEAD)"; }  # the label a git source installs
 baks() { find "$1/.specs" -maxdepth 1 -name 'kit.bak-*' | sort; }
 edit15() { echo "# mine" >> "$1/.specs/kit/playbooks/setup.md"; echo "x = 1" > "$1/.specs/kit/scripts/mine.py"; echo "# mine" >> "$1/.claude/agents/inspector.md"; }
 
@@ -38,14 +39,15 @@ A15="$TMP/t15/c"; cp -R "$B15" "$A15"; edit15 "$A15"
 NG="$TMP/t15/nogit"; mkdir -p "$NG"; cp -R "$KH/kit" "$KH/install.sh" "$KH/VERSION" "$KH/README.md" "$NG/"  # a tarball: no .git, so no tag
 out=$("$NG/install.sh" "$A15" --agents=claude 2>&1); BK="$A15/.specs/kit.bak-0.4.1"
 echo "$out" | grep -q "could not verify" || fail "15c: output does not say could not verify: $out"
+grep -qx "$(cat "$NG/VERSION")" "$A15/.specs/kit/VERSION" || fail "15c: a tarball source must write the label alone: $(cat "$A15/.specs/kit/VERSION")"
 for f in playbooks/setup.md scripts/mine.py playbooks/sync.md project/.claude/agents/inspector.md; do [ -f "$BK/$f" ] || fail "15c: unverified backup lacks $f"; done
 [ ! -e "$BK/AGENT_RULES.md" ] || fail "15c: backed up a file equal to the new kit"
 
-A15="$TMP/t15/d"; cp -R "$B15" "$A15"; up15 "$A15" >/dev/null
+A15="$TMP/t15/d"; cp -R "$B15" "$A15"; up15 "$A15" >/dev/null; IV=$(kv)
 echo "e1" >> "$A15/.specs/kit/playbooks/setup.md"; cp "$A15/.specs/kit/playbooks/setup.md" "$TMP/t15/x-e1"; up15 "$A15" >/dev/null
-cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$NEWV/playbooks/setup.md" || fail "15d: same-version re-run did not back up the edit"
+cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$IV/playbooks/setup.md" || fail "15d: same-version re-run did not back up the edit"
 echo "e2" >> "$A15/.specs/kit/playbooks/setup.md"; cp "$A15/.specs/kit/playbooks/setup.md" "$TMP/t15/x-e2"; up15 "$A15" >/dev/null
-cmp -s "$TMP/t15/x-e2" "$A15/.specs/kit.bak-$NEWV-2/playbooks/setup.md" && cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$NEWV/playbooks/setup.md" || fail "15d: second edit did not get its own -2 folder"
+cmp -s "$TMP/t15/x-e2" "$A15/.specs/kit.bak-$IV-2/playbooks/setup.md" && cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$IV/playbooks/setup.md" || fail "15d: second edit did not get its own -2 folder"
 
 out=$("$KH/install.sh" "$B15B" --uninstall 2>&1)
 [ -f "$B15B/.specs/kit.bak-0.4.1/playbooks/setup.md" ] || fail "15f: uninstall removed the backup"
@@ -62,7 +64,7 @@ as15() { if [ "$(id -u)" = 0 ]; then chmod 711 "$TMP"; chown -R 65534 "$RO"
   else "$@"; fi; }
 rc=0; out=$(as15 "$KH/install.sh" "$RO" --agents=claude 2>&1) || rc=$?
 (cd "$KH/kit/scripts" && find . -type f ! -name install.py ! -path '*__pycache__*' | sort) > "$TMP/t15/ro.want"
-(cd "$RO/.specs/kit/scripts" && find . -type f | sort) | cmp -s - "$TMP/t15/ro.want" && cmp -s "$KH/VERSION" "$RO/.specs/kit/VERSION" &&
+(cd "$RO/.specs/kit/scripts" && find . -type f | sort) | cmp -s - "$TMP/t15/ro.want" && grep -qx "$(kv)" "$RO/.specs/kit/VERSION" &&
   grep -q " .specs/kit/scripts/spec_lint.py$" "$RO/.specs/kit/MANIFEST" && [ "$rc" = 0 ] || fail "15j: a read-only folder left a broken kit: rc=$rc $out"
 [ "$(echo "$out" | grep -c 'kit\.bak-old-')" = 1 ] || fail "15j: not one warning naming the leftover: $out"
 as15 git -C "$RO" add -A; as15 git -c user.name=t -c user.email=t@t -C "$RO" commit -qm up >/dev/null 2>&1 || fail "15j: git commit through the hook failed"
@@ -74,7 +76,7 @@ mkdir -p "$RO/.specs/kit.bak-new/x"; as15 "$KH/install.sh" "$RO" --agents=claude
 for n in 4242 4242-0; do mkdir -p "$RO/.specs/kit.bak-old-$n/ro"; : > "$RO/.specs/kit.bak-old-$n/ro/f"; chmod 555 "$RO/.specs/kit.bak-old-$n/ro"; done
 rc=0; out=$(as15 python3 -c 'import os, runpy, sys; os.getpid = lambda: 4242; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' \
   "$KH/kit/scripts/install.py" "$KH" "$RO" --agents=claude 2>&1) || rc=$?
-[ "$rc" = 0 ] && cmp -s "$KH/VERSION" "$RO/.specs/kit/VERSION" && echo "$out" | grep -qF "kit.bak-old-4242/" || fail "15j: a pid clash: rc=$rc $out"
+[ "$rc" = 0 ] && grep -qx "$(kv)" "$RO/.specs/kit/VERSION" && echo "$out" | grep -qF "kit.bak-old-4242/" || fail "15j: a pid clash: rc=$rc $out"
 chmod -R u+w "$RO/.specs"
 fi; if sect 15b "upgrading.md: a block per CHANGELOG release above 0.4.1, and each key default equals the script's"; then
 UG="$KIT/kit/docs/upgrading.md"
@@ -121,6 +123,22 @@ for old in 0.0.x 99.0.0; do
     echo "$out" | grep -q "not a release number" || fail "15h: no unparsed-version note: $out"
   else ! echo "$out" | grep -q "action needed" || fail "15h: a future VERSION printed actions: $out"; fi
 done
+# 15h (REQ-V330-01): dev labels. A git source adds +<12-char commit>, a tarball writes the label alone; old dev = just below
+# its release, new dev = its release, a + part ignored, and two commits of one label still print the upgrade and report
+DV="$TMP/t15/dev"; mkdir -p "$DV"; cp -R "$KH/kit" "$KH/install.sh" "$KH/README.md" "$DV/"; echo 0.15.0-dev > "$DV/VERSION"
+gitq -C "$DV" init; gitq -C "$DV" add -A; gitq -C "$DV" commit -qm dev
+R15="$TMP/t15/rdev"; cp -R "$B15" "$R15"; echo 0.14.0 > "$R15/.specs/kit/VERSION"
+python3 -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c.pop("cite_docs",None); json.dump(c,open(p,"w"))' "$R15/.specs/spec-kit.json"
+up15h() { "$1/install.sh" "$R15" --agents=claude 2>&1; }
+blk15h() { echo "$out" | grep -qE "^ +cite_docs = \[\] \(0\.15\.0\)" && ! echo "$out" | grep -qE "not a release number|^ +0\.14\.0: "; }
+out=$(up15h "$DV"); blk15h || fail "15h: 0.14.0 -> 0.15.0-dev must show the 0.15.0 block only: $out"
+grep -qx "0.15.0-dev+$(git -C "$DV" rev-parse --short=12 HEAD)" "$R15/.specs/kit/VERSION" || fail "15h: a git source must write <label>+<commit>"
+echo 0.15.0-dev+aaa > "$R15/.specs/kit/VERSION"; out=$(up15h "$DV")
+echo "$out" | grep -q "upgrade 0.15.0-dev+aaa -> 0.15.0-dev+" && echo "$out" | grep -q "kit files: " && ! echo "$out" | grep -q "not a release" ||
+  fail "15h: dev+aaa -> dev+<commit> must print the upgrade line and report: $out"
+TB="$TMP/t15/rel"; mkdir -p "$TB"; cp -R "$KH/kit" "$KH/install.sh" "$KH/README.md" "$TB/"; echo 0.15.0 > "$TB/VERSION"
+echo 0.15.0-dev+aaa > "$R15/.specs/kit/VERSION"; out=$(up15h "$TB"); blk15h || fail "15h: 0.15.0-dev+aaa -> 0.15.0 must show the 0.15.0 block only: $out"
+grep -qx 0.15.0 "$R15/.specs/kit/VERSION" || fail "15h: a tarball source must write the label alone: $(cat "$R15/.specs/kit/VERSION")"
 R15="$TMP/t15/rp"; cp -R "$B15" "$R15"; rm "$R15/.specs/steering/project-profile.md"
 out=$("$KH/install.sh" "$R15" --agents=claude 2>&1)
 [ ! -e "$R15/.specs/steering/project-profile.md" ] && echo "$out" | grep -q "project-profile.md is missing" || fail "15i: upgrade reseeded or did not report the missing profile: $out"
@@ -190,7 +208,7 @@ SK="$S15/k"; cp -R "$B15" "$SK"; mv "$SK/.specs/kit" "$SK/.specs/kit.bak-old-1"
 # a newer, partly deleted leftover beside it (a removal that failed earlier) is never the one put back
 mkdir -p "$SK/.specs/kit.bak-old-0/scripts"; : > "$SK/.specs/kit.bak-old-0/scripts/x"; touch -t 203001010000 "$SK/.specs/kit.bak-old-0"
 rc=0; out=$(up15 "$SK") || rc=$?; [ "$rc" = 0 ] || fail "15c k: rc=$rc: $out"
-grep -qx "$NEWV" "$SK/.specs/kit/VERSION" && [ -z "$(baks "$SK")" ] && echo "$out" | grep -q "upgrade 0.4.1 -> $NEWV" || fail "15c k: not restored: $out"
+grep -qx "$(kv)" "$SK/.specs/kit/VERSION" && [ -z "$(baks "$SK")" ] && echo "$out" | grep -q "upgrade 0.4.1 -> $NEWV" || fail "15c k: not restored: $out"
 # REQ-V255-08: a teammate's clone at another path writes the same bytes, and SKILL.md links the public repository
 K2="$S15/clone2"; cp -R "$KH" "$K2"; SQ="$S15/q"; cp -R "$SA" "$SQ"; Q=.claude/skills/spec-first/SKILL.md
 cp "$SQ/$Q" "$S15/q-skill"; cp "$SQ/.specs/kit/MANIFEST" "$S15/q-man"; "$K2/install.sh" "$SQ" --agents=claude >/dev/null

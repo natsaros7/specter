@@ -2,7 +2,8 @@
 
 ## Supported versions
 
-Only the latest release gets fixes. It is the newest tag and GitHub Release; `VERSION` names it.
+Only the latest release gets fixes. It is the newest `vX.Y.Z` tag and GitHub Release; between releases `VERSION` on `main`
+reads the next one with `-dev`.
 
 ## Reporting a vulnerability
 

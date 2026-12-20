@@ -18,7 +18,7 @@ outside its window. No new config key, no new gate row, no new dependency.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/seamless-upgrades/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
 
-- [ ] 1 **The dev label and the source commit.** VERSION 0.15.0-dev, `+<commit>`, notes, release checks — [REQ-V330-01]
+- [x] 1 **The dev label and the source commit.** VERSION 0.15.0-dev, `+<commit>`, notes, release checks — [REQ-V330-01]
   Goal: a project's `.specs/kit/VERSION` says which commit it came from, an upgrade between two commits of main says
   so and shows the open block, and specter's own release checks accept a dev label
   Read: design.md The dev label, Q1, Q2; `kit/scripts/install.py#install`, `kit/scripts/install.py#vtuple`,

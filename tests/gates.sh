@@ -16,7 +16,7 @@ done
 # shortcut: /.dockerenv is Docker's marker; Podman writes /run/.containerenv, add it when a Podman gate box exists
 [ "$docker" = 1 ] && [ -f /.dockerenv ] && docker=0
 
-# A release (VERSION differs from the merge base with origin/main) must refresh docs/overview; empty when there is no merge base
+# A release (VERSION differs from the merge base with origin/main, and is no X.Y.Z-dev label) must refresh docs/overview; empty when there is no merge base
 # (skip). The merge base, not origin/main: a release landing there must not fail a task PR cut before it (#491).
 # Computed here because the container copy may not carry a usable .git.
 # shortcut: a shallow clone has no merge base, so a release there skips the overview check; deepen the fetch if gates ever run in CI.
@@ -114,7 +114,7 @@ gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path
   echo "G1: $s shell files parse"; python3 kit/scripts/hygiene.py --specs .specs'
 gate G2 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs examples/acme-shop/.specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
-gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 tests/org_check.py --root . --config orchestrator/config.example.json && python3 tests/org_check.py --root . --config orchestrator/config.container.example.json && python3 tests/look_check.py && python3 tests/docs_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
+gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 tests/org_check.py --root . --config orchestrator/config.example.json && python3 tests/org_check.py --root . --config orchestrator/config.container.example.json && python3 tests/look_check.py && python3 tests/docs_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || [ "${v%-dev}" != "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
 gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
 wait
 for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done

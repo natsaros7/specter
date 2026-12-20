@@ -49,7 +49,10 @@ wrong = sorted(vers - {VERSION})
 for f in ("docs/overview/deck/specter-overview.html", "docs/overview/roadmap.svg"):
     if VERSION not in rd(*f.split("/")):
         wrong.append(f + " lacks " + VERSION)
-rec("FAIL" if wrong else "PASS", "C5", "stale: " + ", ".join(wrong) if wrong else "README, deck and roadmap name " + VERSION)
+if VERSION.endswith("-dev"):  # main between releases: the release commit drops -dev and is checked then
+    rec("PASS", "C5", "dev label: checked at the release")
+else:
+    rec("FAIL" if wrong else "PASS", "C5", "stale: " + ", ".join(wrong) if wrong else "README, deck and roadmap name " + VERSION)
 
 # C7 required sections, in order, License last
 need = ["Try it", "Set it up", "Decisions", "How it compares", "Limits", "Security", "Contributing", "License"]

@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, seamless kit upgrades (v330, #738)
+
+- `VERSION` on `main` reads the next release with `-dev` (`0.15.0-dev`); a release drops `-dev`, is tagged, and the next
+  commit opens the next dev label. G4's overview check and README check C5 skip a dev label.
+- Kit, installed on upgrade: `.specs/kit/VERSION` names the source commit when `install.sh` runs from a git checkout
+  (`0.15.0-dev+<12-char commit>`). An upgrade between two commits of `main` prints its `upgrade A -> B` line and file
+  report, where it used to print "is current". A dev label reads as just below its release when it is yours and as its
+  release when it is the new one, so the release's open `upgrading.md` block shows.
+
 ### Fixed
 
 - `spec_lint.py` FAILs a Gates table in `steering/spec-rules.md` that `gates.py` would refuse, such as an unescaped `|`
