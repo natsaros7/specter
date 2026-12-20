@@ -33,7 +33,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   (`upgrade 0.14.0 -> 0.15.0-dev+<commit>`). Trust and guarded: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY="15 15b 15c" sh tests/selftest.sh` exits 0; `sh tests/gates.sh --docker --only G1`,
   `--only G3` and `--only G4` exit 0; then the full gates through `gates.py --head`
-- [ ] 2 **No manual step: stubs and the rule.** pipeline.md and org_check.py stubs, 15b check, .gitignore · after: 1 — [REQ-V330-02]
+- [x] 2 **No manual step: stubs and the rule.** pipeline.md and org_check.py stubs, 15b check, .gitignore · after: 1 — [REQ-V330-02]
   Goal: a 0.14.0 project's links and gate rows into the kit keep working after the upgrade, and a release block can't
   ask for a manual step again
   Read: design.md No manual step, Q3, Q4; `kit/docs/upgrading.md`; `git show v0.14.0:kit/docs/pipeline.md` and

@@ -13,6 +13,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   (`0.15.0-dev+<12-char commit>`). An upgrade between two commits of `main` prints its `upgrade A -> B` line and file
   report, where it used to print "is current". A dev label reads as just below its release when it is yours and as its
   release when it is the new one, so the release's open `upgrading.md` block shows.
+- Kit, installed on upgrade: no manual step from 0.15.0 on. A file a release removes stays at its old path as a stub that
+  points at its replacement, for good: `docs/pipeline.md` (to `review-loop.md`, section "The stages of a change", with
+  each old `##` heading) and `scripts/org_check.py` (prints that the org check is specter's own and exits 0). One list,
+  `## Stubs` in `upgrading.md`, names every stub; G3 15b fails on a missing, unmarked or unlisted stub, a missing target or
+  heading, and on a `- action:` line in a 0.15.0 or later block.
+- Kit, installed on upgrade: `.specs/.gitignore` also gets `__pycache__/` (dropped on uninstall), so a kit script run leaves
+  the tree clean. The closing line asks you to walk action lines only when the report printed some.
 
 ### Fixed
 

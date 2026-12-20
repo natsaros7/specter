@@ -95,6 +95,43 @@ assert keys, "no key lines"
 for k, v in keys:
     assert k in defaults and json.loads(v) == defaults[k], k
 PY
+# REQ-V330-02: no action line from 0.15.0 on, and the stub list is whole and real; each check proved by a planted red on a copy
+python3 -I - "$KIT/kit" "$TMP/t15b" <<'PY' || fail "15b: the no-action rule or the stub list (above)"
+import re, shutil, sys
+from pathlib import Path
+def bad(kit):
+    ug, out = (kit / "docs/upgrading.md").read_text(), []
+    for m in re.finditer(r"^## (\d+)\.(\d+)\.(\d+)\n(.*?)(?=^## |\Z)", ug, re.M | re.S):
+        if tuple(map(int, m.groups()[:3])) >= (0, 15, 0) and re.search(r"^- action:", m[4], re.M):
+            out.append("action line in the %s.%s.%s block" % m.groups()[:3])
+    stubs = re.findall(r"^- stub: (\S+) -> ([^#\n]+?)(?:#(.+))?$", ug, re.M)
+    head2 = lambda f: "".join(f.read_text(errors="replace").splitlines(True)[:2])
+    for path, target, heading in stubs:
+        line = "- stub: %s -> %s" % (path, target)
+        if not (kit / path).is_file() or "specter-stub" not in head2(kit / path):
+            out.append("listed stub missing or unmarked: " + line)
+        if not (kit / target).is_file():
+            out.append("stub target missing: " + line)
+        elif heading and heading not in re.findall(r"^#{2,3} (.+?)\s*$", (kit / target).read_text(), re.M):
+            out.append("stub target has no heading '%s': %s" % (heading, line))
+    listed = {p for p, _, _ in stubs}
+    out += ["marked but not listed under Stubs: " + f.relative_to(kit).as_posix() for f in sorted(kit.rglob("*"))
+            if f.is_file() and "__pycache__" not in f.parts and "specter-stub" in head2(f) and f.relative_to(kit).as_posix() not in listed]
+    return out
+kit, tmp = Path(sys.argv[1]), Path(sys.argv[2])
+assert not bad(kit), bad(kit)
+def plant(name, fn, want):
+    c = tmp / name; shutil.copytree(str(kit), str(c), ignore=shutil.ignore_patterns("__pycache__")); fn(c)
+    got = bad(c); assert any(want in g for g in got), (name, got)
+    print("ok 15b planted red:", name, "->", got[0])
+ugsub = lambda a, b: lambda c: (c / "docs/upgrading.md").write_text((c / "docs/upgrading.md").read_text().replace(a, b, 1))
+plant("action", ugsub("## 0.15.0\n", "## 0.15.0\n\n- action: x\n"), "action line in the 0.15.0 block")
+plant("missing", lambda c: (c / "docs/pipeline.md").unlink(), "missing or unmarked: - stub: docs/pipeline.md")
+plant("unmarked", lambda c: (c / "docs/pipeline.md").write_text("# Pipeline\n"), "missing or unmarked: - stub: docs/pipeline.md")
+plant("unlisted", lambda c: (c / "docs/old.md").write_text("<!-- specter-stub -->\n"), "not listed under Stubs: docs/old.md")
+plant("target", ugsub("-> docs/review-loop.md#", "-> docs/nope.md#"), "stub target missing: - stub: docs/pipeline.md -> docs/nope.md")
+plant("heading", ugsub("#The stages of a change", "#No such heading"), "no heading 'No such heading'")
+PY
 
 # c to h: the upgrade report, on the 0.4.1 fixture of section 15 (a project that ran setup has spec-rules.md)
 R15="$TMP/t15/r"; cp -R "$B15" "$R15"; : > "$R15/.specs/steering/spec-rules.md"
@@ -136,6 +173,7 @@ grep -qx "0.15.0-dev+$(git -C "$DV" rev-parse --short=12 HEAD)" "$R15/.specs/kit
 echo 0.15.0-dev+aaa > "$R15/.specs/kit/VERSION"; out=$(up15h "$DV")
 echo "$out" | grep -q "upgrade 0.15.0-dev+aaa -> 0.15.0-dev+" && echo "$out" | grep -q "kit files: " && ! echo "$out" | grep -q "not a release" ||
   fail "15h: dev+aaa -> dev+<commit> must print the upgrade line and report: $out"
+[ "$(echo "$out" | tail -n 1)" = "Done. Check any .specs/kit.bak-*/ backup." ] || fail "15h: no action line, so no 'Walk the action lines': $out"
 TB="$TMP/t15/rel"; mkdir -p "$TB"; cp -R "$KH/kit" "$KH/install.sh" "$KH/README.md" "$TB/"; echo 0.15.0 > "$TB/VERSION"
 echo 0.15.0-dev+aaa > "$R15/.specs/kit/VERSION"; out=$(up15h "$TB"); blk15h || fail "15h: 0.15.0-dev+aaa -> 0.15.0 must show the 0.15.0 block only: $out"
 grep -qx 0.15.0 "$R15/.specs/kit/VERSION" || fail "15h: a tarball source must write the label alone: $(cat "$R15/.specs/kit/VERSION")"

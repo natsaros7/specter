@@ -476,8 +476,7 @@ def install(c, kit_home):
     repos = nested_repos(target)
     if not config_path.exists() and how != "upgrade":
         config = json.loads((src_kit / "spec-kit.json").read_text())
-        if repos or not is_repo:
-            config["spec_sync"] = "off"
+        if repos or not is_repo: config["spec_sync"] = "off"  # no hook to drive it
         config["code_globs"] = detect_code_globs(target) or config["code_globs"]
         config["kit_version"] = version
         put_file(c, config_path, json.dumps(config, indent=2) + "\n")
@@ -491,7 +490,7 @@ def install(c, kit_home):
         for line in (["upgrade " + old_version + " -> " + version + " (your settings kept)"] + report if old_version != version
                      else ["kit " + version + " is current: nothing to change"]):
             say(c, line, True)
-    ensure_line(c, specs / ".gitignore", "report.html", "kit.bak-*/")  # one write: --dry-run lists the file once
+    ensure_line(c, specs / ".gitignore", "report.html", "kit.bak-*/", "__pycache__/")  # one write: --dry-run lists the file once
     profile = specs / "steering" / "project-profile.md"
     if how == "upgrade" and not profile.exists():
         say(c, ".specs/steering/project-profile.md is missing: not recreated on an upgrade; run setup (.specs/kit/playbooks/setup.md) to write it", True)
@@ -559,7 +558,8 @@ def install(c, kit_home):
     if dry(c):
         print("\nDry run done (mode: " + how + "). Nothing was written.")
     elif how == "upgrade":
-        print("\nDone. Walk the action lines above and any .specs/kit.bak-*/ backup.")
+        print("\nDone.", "Walk the action lines above and any" if any(l.startswith("action needed") for l in report) else "Check any",
+              ".specs/kit.bak-*/ backup.")
     elif "--from-go" in c.args and how == "adopt":
         print("\nDone. Setup interview skipped: your specs were kept. Next: read the README section on adding specter to a "
               "project that already has specs (tracker_pattern, merged_ref).")
@@ -649,7 +649,7 @@ def uninstall(c):
                 removed.append(shown(c, f))
         else:
             kept.append(".specs/kit/ (not specter's)")
-    if sum(drop_line(specs / ".gitignore", line) for line in ("report.html", "kit.bak-*/")):
+    if sum(drop_line(specs / ".gitignore", line) for line in ("report.html", "kit.bak-*/", "__pycache__/")):
         removed.append(".specs/.gitignore line")
     for f in ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md"):
         if drop_block(c, target / f):
