@@ -272,18 +272,19 @@ def drop_block(c, path):
 GITIGNORE_TAG = "# specter"
 
 
-def ensure_line(c, path, line):
-    """Append line under a `# specter` comment, unless the file already has it (then it is the user's). A file without a
-    trailing newline (or empty) gets no final newline, so drop_line can restore the exact bytes."""
+def ensure_line(c, path, *lines):
+    """Append each line under a `# specter` comment, in one write, unless the file already has it (then it is the user's).
+    A file without a trailing newline (or empty) gets no final newline, so drop_line can restore the exact bytes."""
     text = read_raw(path) if path.exists() else ""
-    if line in text.splitlines():
+    new = [line for line in lines if line not in text.splitlines()]
+    if not new:
         return
     nl = "\r\n" if "\r\n" in text else "\n"
     def go():
         path.parent.mkdir(parents=True, exist_ok=True)
         tail = nl if (not path.exists() or text.endswith(("\n", "\r"))) else ""
         with open(path, "w", newline="") as f:
-            f.write(text + ("" if not text or text.endswith(("\n", "\r")) else nl) + GITIGNORE_TAG + nl + line + tail)
+            f.write(text + ("" if not text or text.endswith(("\n", "\r")) else nl) + nl.join(GITIGNORE_TAG + nl + x for x in new) + tail)
     write(c, path, "modify" if path.exists() else "create", go)
 
 
@@ -491,8 +492,7 @@ def install(c, kit_home):
                 say(c, line, True)
         else:
             say(c, "kit " + version + " is current: nothing to change", True)
-    for line in ("report.html", "kit.bak-*/"):
-        ensure_line(c, specs / ".gitignore", line)
+    ensure_line(c, specs / ".gitignore", "report.html", "kit.bak-*/")  # one write: --dry-run lists the file once
     profile = specs / "steering" / "project-profile.md"
     if how == "upgrade" and not profile.exists():
         say(c, ".specs/steering/project-profile.md is missing: not recreated on an upgrade; run setup (.specs/kit/playbooks/setup.md) to write it", True)

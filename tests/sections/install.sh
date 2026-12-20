@@ -51,6 +51,13 @@ out=$(cd "$P" && git -c user.name=t -c user.email=t@t commit -m "latin-1 name" 2
 [ "$rc" = 0 ] && echo "$out" | grep -q "spec-sync WARN" && ! echo "$out" | grep -q Traceback ||
   fail "3: a non-UTF-8 name in warn mode must warn and commit (rc=$rc): $out"
 gitq -C "$P" commit -qam "restore warn mode" || true
+# #736: every worktree shares .git/hooks, so a checkout without .specs/kit (the root commit here) must still commit
+W3="$TMP/t3-nokit"; gitq -C "$P" worktree add --quiet --detach "$W3" "$(git -C "$P" rev-list --max-parents=0 HEAD)"
+[ ! -e "$W3/.specs/kit" ] || fail "3: the no-kit worktree has .specs/kit"
+echo "n" > "$W3/n.txt"; gitq -C "$W3" add n.txt
+out=$(cd "$W3" && git -c user.name=t -c user.email=t@t commit -qm "no kit here" 2>&1) && rc=0 || rc=$?
+[ "$rc" = 0 ] || fail "3: the hook must let a checkout without .specs/kit commit (rc=$rc): $out"
+gitq -C "$P" worktree remove --force "$W3"
 
 fi; if sect 4 "lint in a fresh install: setup-incomplete warning, exit 0"; then
 out=$(python3 "$P/.specs/kit/scripts/spec_lint.py"); echo "$out" | grep -q "setup incomplete" || fail "no setup warning"

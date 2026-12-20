@@ -171,7 +171,7 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
 ## Security
 
 Report a bypass of the human check privately: see [`SECURITY.md`](SECURITY.md). The installer writes `.specs/kit/`, marker blocks in agent
-files and, only with `--hook`, a pre-commit hook. `install.sh <project> --dry-run` lists every path first; `--uninstall` removes them.
+files and a pre-commit hook (a fresh install in a git repo; adopting adds it only with `--hook`). `install.sh <project> --dry-run` lists every path first; `--uninstall` removes them.
 
 ## Docs
 
