@@ -49,10 +49,15 @@ for the maintainer's story-PR merge: the `.specs/kit` link, the `GUARDED` entry,
   file) is guarded in every project, where today it is not. The factory itself already halts on a symlink change
   (`orchestrator/build.py`); this entry serves the tier label and hand-made PRs.
 - `orchestrator/gatebox.py#refusal`, container mode: refuse a row only when one of its `_segments` has `docker` as its
-  command word (`docker run ...`), not when `--docker` is an argument. Specter's rows (`sh tests/gates.sh --docker --only
+  command word (`docker run ...`), not when `--docker` is an argument; or, the builder's choice, refuse a segment when any
+  word not starting with `-` matches `\bdocker\b` (which also keeps `sudo docker` and `sh -c "docker run"`); the G6 case
+  names the rule chosen. An unparseable command (`_segments` raises ValueError) is refused with "cannot parse", as in
+  host mode. Specter's rows (`sh tests/gates.sh --docker --only
   G1`) then pass `orchestrator/prepare.py#check_gates`; a `docker` command is still refused. Host mode is unchanged and
   still refuses specter's rows (unguarded `tests/gates.sh`): the recipe runs the factory in container runtime.
-- `orchestrator/workspace.py#Workspace` (`guarded`): when `base_wt/.specs/kit` is a symlink, its resolved target, relative
+- `orchestrator/workspace.py#Workspace` (`guarded`), inline and from `self.base_wt` only (`orchestrator/operations.py` calls
+  `Workspace.guarded` with a `SimpleNamespace` holding `base_wt`, `sandbox`, `base` and `journal`, so a new helper method
+  would raise there): when `base_wt/.specs/kit` is a symlink, its resolved target, relative
   to the base and inside it, plus `/*` (here `kit/*`) joins `GUARD_EXTRA` for that call; a target outside the base halts
   (`kind="decision"`, cause environment). About 4 lines. A task that edits `kit/` then hands off as `guarded-task`, as
   the trust row says.
@@ -66,8 +71,9 @@ for the maintainer's story-PR merge: the `.specs/kit` link, the `GUARDED` entry,
 - Section 36 keeps its id and moves to `tests/sections/selfhost.sh` (`tests/selftest.sh` FILES): the tree copy and
   `plan v090-orchestrator` stay; `sandbox.sh`, the path-leak and the remote checks go (no copy is built); the link, the
   hygiene count and the in-container G1 run are new.
-- G6 cases (`orchestrator/tests/`): specter's own Gates table gets no refusal with `container=True` and `docker run x` is
-  refused; `check_gates` passes on a link clone; an edit to `kit/scripts/x.py` under a linked kit is guarded; the
+- G6 cases (`orchestrator/tests/`): specter's own Gates table gets no refusal with `container=True`, `docker run x` is
+  refused and an unparseable row is refused; `check_gates` passes on a link clone; an edit to `kit/scripts/x.py` under a
+  linked kit is guarded, through `Workspace.guarded` and through `operations.card_guarded` (the `SimpleNamespace` caller); the
   assemble station's `ready.py` argv holds `--specs .specs`.
 
 ### The recipe on specter ([REQ-V310-02], Q2 a, Q3 a)
@@ -87,10 +93,10 @@ section file deleted. Placeholders: `<repo>` becomes `natsaros7/specter`, `<src>
 | §1.7 admin push `HEAD:main` | publish the copy | gone |
 | §1.8 sandbox equals `origin/main`, clean | the driver refuses otherwise | kept |
 | §1.9 keep the last run's tree | kept worktrees point into it | kept |
-| new §1 step | — | check the App is installed on specter (`gh api repos/natsaros7/specter/installation` with the App's JWT, or the App's page) and the four rulesets exist (`gh api repos/natsaros7/specter/rulesets --jq length` prints 4); the run's config names `platform.repo`, `token_cmd` (`orchestrator/app-token.sh`) and `"runtime": "container"`; create the `specter:*` labels once (`gh label create` for each name `orchestrator/prepare.py` checks; it halts on a missing one); make the driver's `--clone`, a second clean clone at `origin/main` (`line.py`'s `check_clone` refuses the sandbox and its worktrees); a manual `.specs/kit/scripts/*` run on specter passes `--specs .specs` |
+| new §1 step | — | check the App is installed on specter (`gh api repos/natsaros7/specter/installation` with the App's JWT, or the App's page) and the four rulesets exist (`gh api repos/natsaros7/specter/rulesets --jq length` prints 4); the run's config names `platform.repo`, `token_cmd` (`orchestrator/app-token.sh`), `"runtime": "container"` and `"container_allowed": "<YYYY-MM-DD> <who>"`, and the box token is in the environment (`orchestrator/core.py#load_config` dies without them; the orchestrator README's Container runtime section); create the `specter:*` labels once (`gh label create` for each name `orchestrator/prepare.py` checks; it halts on a missing one); make the driver's `--clone`, a second clean clone at `origin/main` (`line.py`'s `check_clone` refuses the sandbox and its worktrees); a manual `.specs/kit/scripts/*` run on specter passes `--specs .specs` |
 | §2 plan checks | `plan` in `<src>` | kept; the "specter checkout has no `.specs/kit`" note goes |
 | §3 holds | list and clear `specter:escalated` | kept, on specter |
-| §4 run a task, stop rule | the driver, `merge_bar.py` into the integration branch | kept, `--repo natsaros7/specter` |
+| §4 run a task, stop rule | the driver, `merge_bar.py` into the integration branch | kept, `--repo natsaros7/specter`; one line: a card or task touching `kit/` is guarded on specter (the link-target guard, `operations.card_guarded`), so its hand-off is expected, not a surprise hold |
 | §5 intro (D1: "the story then reaches specter as one port") | why task PRs merge on the copy | reworded: task PRs merge into `orch/<feature>/integration` on specter; the story PR to `main` is the maintainer's |
 | §5 re-gate, review time | after a delivered PR | kept |
 | §5.3 port each story into specter | one PR per story | gone: the factory's `orch/<feature>/integration` is on specter; its story PR to `main` is the maintainer's merge |
@@ -101,8 +107,9 @@ Live references to the new path: `orchestrator/workspace.py#GUARD_EXTRA`, `orche
 `orchestrator/README.md` (two lines), `line.py`'s docstring (its shortcut now says "while the factory has no schedule"),
 `kit/roles/organizer.md`, `kit/playbooks/organize.md` (both keep "not installed"), `docs/glossary.md`,
 `docs/guardrails.md`, `docs/lifecycle.md` (B02, B13, K70), `docs/overview/task-flow.html` (regenerated),
-`orchestrator/tests/sections/taskloop.sh` (o32i), `tests/gates_head_test.py` (its 4 hits: the two scope lists, and `FALLBACK_DIRS` with its two installed-copy `.claude/`
-cases, dropped: nothing builds an installed copy of specter any more), `tests/live/github/README.md`
+`orchestrator/tests/sections/taskloop.sh` (o32i), `tests/gates_head_test.py` (its 4 hits: the two scope lists, and the comment over `FALLBACK_DIRS` and its two `.claude/`
+cases, reworded only: `FALLBACK_DIRS` and both cases stay, since an untracked `.claude/settings.json` in a checkout reaches
+the dirty-tree `--docker` copy and must stay an intended fallback, not an unclaimed path), `tests/live/github/README.md`
 (its paragraph about the old `sandbox.sh` goes).
 
 ### History ([REQ-V310-03], Q4 a)
@@ -192,8 +199,8 @@ rename is a `git mv` back. A schedule story can move `line.py` beside the tick l
 - G3 section 36 (`tests/sections/selfhost.sh`): the link, `plan` preconditions, hygiene count, G1 inside the container.
 - G3 `tests/sections/tiers_label.sh` section 13b3: a diff of only `.specs/kit` is guarded.
 - G6 o32i: the driver imported from `tests/live/factory`.
-- G6 (task 1): no refusal for specter's table with `container=True`, `docker run x` refused; `check_gates` on a link
-  clone; a `kit/scripts/x.py` edit under a linked kit guarded; the assemble `ready.py` argv holds `--specs .specs`.
+- G6 (task 1): no refusal for specter's table with `container=True`, `docker run x` and an unparseable row refused;
+  `check_gates` on a link clone; a `kit/scripts/x.py` edit under a linked kit guarded, also through `card_guarded`; the assemble `ready.py` argv holds `--specs .specs`.
 - G4: `docs_diagrams.py check`, `spec_lint --cites` (lifecycle's citations at the new path), `org_check.py`,
   `docs_check.py` (links and the new name check).
 
