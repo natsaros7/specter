@@ -5,7 +5,7 @@ The why, the roster, the decision rights, the playbooks and the 12 main contradi
 This file fixes what each task changes and how it is proven. When the two disagree, the approved design wins and this
 file gets fixed.
 
-How it is delivered, the model dogfooding itself:
+How it is delivered, the model run on itself:
 - Every task is a PR from `story/operating-model/task-<n>` into `story/operating-model/integration`. It merges at the
   bar through `~/.specter-run/merge-at-bar.sh`: gates at the head, a clean review at the head, `provenance.py` PASS.
   `provenance.py` reads the PR's own base (`baseRefName`), so today's tool works for a story branch.
@@ -221,7 +221,7 @@ characters, and no `.specs/spec-kit.json` count or pin changes unless the task s
 These inputs no task above exercises on its own, each with the test that pins it:
 1. **An installed project whose user edited `generator.md`.** The upgrade keeps the edits and warns, never deletes.
    (Task 7: the G3 `upgrade` case with an edited agent.)
-2. **The dogfood mirror's real config still uses `generator` and `reviewer`.** It must run with a warning, and a config
+2. **The scratch copy of specter's real config still uses `generator` and `reviewer`.** It must run with a warning, and a config
    naming both `generator` and `builder` must exit 2. (Task 6: the config case.)
 3. **A target repo whose installed kit predates `builder.md`.** The dispatch falls back to `generator.md`. (Task 6: the
    o4 fallback case.)

@@ -86,15 +86,22 @@ def _rel(path):
 
 
 def refusal(cmds, container, guarded):
-    """Why these Gates rows may not run, or None. Container: the gate container has no docker, so a row naming docker is
-    refused. Host: every segment must be `sh|bash|python3 <guarded path> ...` or `mkdir -p <dir>...`, nothing else.
+    """Why these Gates rows may not run, or None. Container: the gate container has no docker, so a row with a word (not a
+    flag) naming docker is refused. Host: every segment must be `sh|bash|python3 <guarded path> ...` or `mkdir -p <dir>...`, nothing else.
     guarded(paths) returns the subset a worker may not edit.
     shortcut: host mode is detection-only for build tools: a guarded script that runs a build tool on the host still runs
     worker files (pom.xml plugins, Makefiles); upgrade by using runtime container, where the gates run in the gate container."""
     if container:
-        row = next((c for c in cmds if re.search(r"\bdocker\b", c)), None)
-        return row and (f"gates: runtime container runs every Gates row inside the gate container, which has no docker; this row "
-                        f"needs it: {row!r} (use rows that run directly, e.g. a sandbox from eval/sandbox.sh --container)")
+        for cmd in cmds:
+            try:
+                segs = list(_segments(cmd))
+            except ValueError:
+                return f"gates: cannot parse the command {cmd!r}"
+            # a word naming docker refuses (`docker`, `sudo docker`, `sh -c "docker run"`); a flag (`--docker`) does not
+            if any(re.search(r"\bdocker\b", t) for w in segs for t in w if not t.startswith("-")):
+                return (f"gates: runtime container runs every Gates row inside the gate container, which has no docker; this row "
+                        f"needs it: {cmd!r} (use rows that run directly, e.g. a sandbox from eval/sandbox.sh --container)")
+        return None
     paths = {}
     for cmd in cmds:
         try:

@@ -145,7 +145,7 @@ class Assemble:
         def text(clean):  # Gates and Review inside the fill markers: the bar reads one verdict there, Readiness's comes after
             # shortcut: the factory inspector's CLEAN clears the bar for task PRs into an integration branch (bounded by o5's tier
             # halt and the final PR's review); move to a driver review (Q2 (b)) when a final review finds a defect a task's
-            # inspector passed, or before the first repo beyond the dogfood mirror
+            # inspector passed, or before the factory's first repo beyond specter
             rv = review[0].replace("### Review\n", f"### Review\n{VERDICT_LINE}\n", 1) if clean else review[0]
             return "\n\n".join(head + [fill()[0], gate_block, "\n".join([rv, *review[1:]] + ["", self.gates_line()] * clean), fill()[1]]) + "\n"
         self.runs.mkdir(parents=True, exist_ok=True)
@@ -154,7 +154,7 @@ class Assemble:
         title, hits = pr_text(f"{self.words} [{self.feature}/{self.n}]")  # the task's own words, screened: a hit keeps the old plain title
         (self.runs / "pr-title.txt").write_text(f"orch: {self.feature} task {self.n}" if hits else title)
         scoped = ("--scoped",) if gatebox.takes_scope(self.base_wt) else ()  # v265: exactly when the rounds were scoped
-        rd = self.kit("ready.py", "--range", rng, *scoped, "--pr", str(pr))
+        rd = self.kit("ready.py", "--specs", ".specs", "--range", rng, *scoped, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
         if rd.returncode or not bullets:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts

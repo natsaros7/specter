@@ -246,7 +246,7 @@ class CardGuardTest(Base):
         self.assertFalse(self.seat().card_guarded(self.card("Rename `run` and `choose`")))
 
     def test_should_skip_when_a_bare_name_is_the_basename_of_a_named_guarded_path(self):
-        card = {"number": 43, "title": "escalation.py: the KINDS comment still says there is no routing", "body": CARD_43}  # dogfood card #43 (#604)
+        card = {"number": 43, "title": "escalation.py: the KINDS comment still says there is no routing", "body": CARD_43}  # a scratch-copy card (#604)
         self.assertTrue(self.seat().card_guarded(card))
 
     def test_should_go_on_when_a_bare_root_name_is_named_next_to_an_unrelated_guarded_path(self):
@@ -393,5 +393,5 @@ class HeldTest(Base):
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
     from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
-    from operations_seat_test import StorySeatTest  # noqa: F401  (story holds and their seat, split for the line budget)
+    from operations_seat_test import LinkedKitCardTest, StorySeatTest  # noqa: F401  (story holds, their seat, a linked kit)
     unittest.main(verbosity=2)

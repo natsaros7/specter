@@ -202,7 +202,7 @@ class Resume:
 def unmerged(plat, feature, n, tasks_md):
     """[(m, open PR number)] for the ticked prerequisites of task n with an open orch/ PR and no merged one: that change may still land
     later, so the tick does not count yet (#157). A tick with no open PR counts (#407): on an integration branch a tick reaches the
-    base only with its task PR's merge or through another reviewed merge (a port, whose mirror PR is closed unmerged); with no orch/
+    base only with its task PR's merge or through another reviewed merge (a port, whose task PR on the scratch copy is closed unmerged); with no orch/
     PR at all it is a DECISION task's or a maintainer's (O9)."""
     items = core.task_items(tasks_md)
     after = core.after(next((i for m, _, i in items if m == n), ""))

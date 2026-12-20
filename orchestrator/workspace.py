@@ -20,7 +20,7 @@ from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 # The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
 # could still fake a green gate.
-GUARD_EXTRA = ["orchestrator/*", "tests/live/dogfood/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
+GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 REPORT_MAX = 1_000_000
@@ -238,10 +238,16 @@ class Workspace:
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
+        extra, link = GUARD_EXTRA, self.base_wt / ".specs/kit"
+        if link.is_symlink():  # a self-hosted kit (specter: `.specs/kit -> ../kit`): its target is the trusted kit too
+            target = os.path.relpath(os.path.realpath(link), os.path.realpath(self.base_wt)).replace(os.sep, "/")
+            if target in (".", "..") or target.startswith("../"):
+                raise Halt(1, f".specs/kit links outside the base ({target})", kind="decision", cause=escalation.ENVIRONMENT)
+            extra = GUARD_EXTRA + [target + "/*"]
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
-        stdin = json.dumps({"files": files, "rel": rel, "extra": GUARD_EXTRA, "profile": profile.stdout if profile.returncode == 0 else ""})
+        stdin = json.dumps({"files": files, "rel": rel, "extra": extra, "profile": profile.stdout if profile.returncode == 0 else ""})
         try:  # the base's own program (the same globs the tier label uses) in an isolated child: it can exit or crash freely
             r = subprocess.run([sys.executable, "-I", "-B", "-c", TIERS_CHILD, str(scripts)], input=stdin, capture_output=True, text=True,
                                cwd=scripts, env=env, timeout=60)

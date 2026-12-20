@@ -1,4 +1,4 @@
-# v130 Dogfood run 1 (R3 run 1 workload) — Design
+# v130 Run 1 (R3 run 1 workload) — Design
 
 Low risk per task: a docs re-arrangement, a two-call kit fix with its test, and a small CLI flag. The run itself is the
 risk: task 3 is trust-tier kit code (deep review, the maintainer merges, #299 D6), and task 4 changes the orchestrator,
@@ -87,7 +87,7 @@ the run. Later runs add features in the same shape; the fitness function is the 
 escalations.
 
 Known overlap: v110 task 8 rewrites fixture writers in `tests/sections/*.sh`, which includes `ready.sh` from task 3. The
-run is serial and nothing merges during it, so the second mirror PR may need a rebase; the controller gates the new tip
+run is serial and nothing merges during it, so the second scratch-copy PR may need a rebase; the controller gates the new tip
 before the next run (R2's semantic-conflict lesson).
 
 ## Tests

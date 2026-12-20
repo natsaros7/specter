@@ -33,7 +33,7 @@ listed in `platform.maintainers`, and the platform's own refusals once they have
 kit scripts run as programs from a trusted worktree of the base, never from agent text. The orchestrator opens PRs; it
 never approves or merges. A task PR reaches its story's integration branch only through the merge bar
 (`kit/scripts/merge_bar.py`), a script and never an agent, which merges when provenance holds at the head; the driver
-(`tests/live/dogfood/line.py`) or the session running the story calls it. Only the Maintainer merges the final story PR
+(`tests/live/factory/line.py`) or the session running the story calls it. Only the Maintainer merges the final story PR
 into `main` (#343, #368).
 
 **Host runtime.** Containment on the host detects a buggy or over-eager agent; it is no guarantee against a deliberate

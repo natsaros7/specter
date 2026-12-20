@@ -11,7 +11,7 @@ see it fail for the stated reason, then fix, then G1 to G4 (AGENTS.md).
 | [REQ-V061-02] | slice 4 deep review advisories 5, 7, 9 |
 | [REQ-V061-03] | slice 4 confirmation review C3, C4 |
 | [REQ-V061-04] | slice 4 final review D1 to D4, and its "not checked" case-folded branch names (probed below, task 15) |
-| [REQ-V061-05] | Nikos, 2026-11-24: specter should use its own trust layer (dogfooding) |
+| [REQ-V061-05] | Nikos, 2026-11-24: specter should use its own trust layer (run it on itself) |
 | [REQ-V061-06] | Nikos, 2026-11-24: the README rewritten along Story, How, Output, Worth |
 | [REQ-V061-07] | Nikos, 2026-11-24: the issues are public, so future bypasses go to private advisories |
 | [REQ-V061-08] | Nikos, 2026-11-24: five parallel selftests drained the laptop; make it faster and deterministic |

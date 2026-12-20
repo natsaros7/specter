@@ -6,7 +6,7 @@ deliver any of them.** The session's builders deliver each one by hand on `story
 tier (working rule 3), as a PR into `story/merge-bar/integration`.
 
 Merge split (#343, decision A): tasks 1 to 3 merge into the story branch through today's out-of-repo script; from task 4
-on, the kit's own bar merges them, run from the story worktree (dogfood, and the first landings the audit sees). The
+on, the kit's own bar merges them, run from the story worktree (specter on itself, and the first landings the audit sees). The
 maintainer merges the story PR to `main`. Review depth: deep and adversarial for tasks 1 to 5 (the check, the filler, the
 bar and its audit decide what merges; task 5 changes `parallel.md`); deep for task 6 (trust tier: `tests/live/`); the
 story's final review is deep and adversarial (`kit/playbooks/final-pr.md` step 5).
@@ -178,7 +178,7 @@ argument or a git or gh failure of the audit itself:
 - `shortcut: orchestrator/assemble.py writes the review-loop table form with none of the five parts, no Evidence, no VERDICT:
   line and no gates line, so the check refuses factory-built bodies; upgrade when #368 publishes task PRs to an integration
   branch, which must adapt assemble.py's body to the check.` No factory body reaches the bar today: the orchestrator opens
-  its PRs against the default branch, and a ported mirror PR (`tests/live/dogfood/README.md` step 3) is opened at specter
+  its PRs against the default branch, and a ported scratch-copy PR (`tests/live/factory/README.md` step 3 of section 5, as it was then) is opened at specter
   by the session, which writes its body to the format.
 - Blockers named with other words ("Critical", "P1", a `### Must fix` heading over plain lines) pass under CLEAN: the
   limit of a word rule. The inspector card names the vocabulary (task 5), and the fitness function counts misses.

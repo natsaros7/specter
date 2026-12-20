@@ -257,16 +257,16 @@ release (watch: a high count means the seats release too easily).
 ### Task 5: live proof (no code)
 
 - **Touches:** `docs/evals/2026-12-<dd>-v180-routing-live.md` (new), a comment on #369.
-- Run on the dogfood mirror with the container runtime (Colima up only for the run), the real Opus seat and the bot:
-  1. **Release.** A fixture task in a throwaway feature on the mirror. Its gate floods its output (`gate-limit`, rung build
+- Run on a scratch copy of specter with the container runtime (Colima up only for the run), the real Opus seat and the bot:
+  1. **Release.** A fixture task in a throwaway feature on the scratch copy. Its gate floods its output (`gate-limit`, rung build
      manager, right after round 0). Its design says a flood on this task is a known fixture fault and a release is the
      two-way call; the seat reads that through `{spec}`. Expected: one dispatch with role `build-manager`, a release
      comment on the plan issue, no `specter:escalated` label for that run, and a rerun journaled at row 15 with no
-     maintainer write on the mirror in between.
+     maintainer write on the scratch copy in between.
   2. **Bound.** The rerun floods again. Expected: no manager dispatch, held at `board`.
   3. **Hard stop.** A fresh fixture task in the same throwaway feature whose Touches name a guarded path (for example
      `orchestrator/README.md`), so it halts as `guarded-task` after its builder runs. Expected: no manager dispatch, held at
-     `maintainer`, a rerun at row 2. Mirror #11 (v130 4) is left as it is: the maintainer is not asked to clear it.
+     `maintainer`, a rerun at row 2. The scratch copy's held escalation issue (v130 4) is left as it is: the maintainer is not asked to clear it.
 - The tripwire stays proven by G6 o23 only, because a live tripwire needs a misbehaving agent.
 - Task 5 is done only with a live release. If the real seat answers `board` or `maintainer` in step 1, the note records
   that answer, the fixture's spec or brief is corrected, and step 1 runs again on a fresh copy of the fixture task (a new
@@ -297,7 +297,7 @@ runners (Q1 b) and a rerun by the organizer (Q3) slot in without changing the an
 | Claim | Fake run (gate) | Live run |
 |---|---|---|
 | A manager-rung halt is answered by its seat | G6 o22: `disp build-manager` is 1, record in the post | Task 5 step 1 |
-| …and released without the maintainer | G6 o23: plan-issue comment, no `issue create` or `--add-label` in `gh.log`, `released` + `reset`, rerun at row 15 with nothing seeded | Task 5 step 1: rerun at row 15, no maintainer write on the mirror in between |
+| …and released without the maintainer | G6 o23: plan-issue comment, no `issue create` or `--add-label` in `gh.log`, `released` + `reset`, rerun at row 15 with nothing seeded | Task 5 step 1: rerun at row 15, no maintainer write on the scratch copy in between |
 | A release cannot loop | G6 o23: second halt held at `board`, no manager dispatch; a maintainer reset (row 14) lifts the bound | Task 5 step 2 |
 | `tripwire` still hard-stops | G6 o23: no manager dispatch, labelled at `maintainer`, rerun at row 2 | not live (needs a misbehaving agent) |
 | `guarded-task` still hard-stops | G6 o23 (`trust.sh`, the path declared in Touches): same | Task 5 step 3 (a fresh fixture task) |

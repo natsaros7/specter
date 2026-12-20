@@ -2,7 +2,7 @@
 
 Status: Done 2026-12-09 (run 3 complete, 7 of 7 delivered; report `docs/evals/2026-12-09-specter-r3-run3.md`)
 Tracker: #329 (R3); the tasks' own issues are #221, #206, #195, #393, #387 and #95. Branch `spec/r3-run3`. Size S: seven
-single-PR tasks, run by specter-run on the `specter-dogfood` mirror, one task per invocation, after v180 (#369) lands.
+single-PR tasks, run by specter-run on a scratch copy of specter, one task per invocation, after v180 (#369) lands.
 
 ## Why
 
@@ -59,7 +59,7 @@ real factory work and the new manager seats meet real halts.
 - #387's `install.py` message (lines 518 and 523): `install.py` is also task 3's file and at its pin; a hand follow-up.
 - The rest of #393: the deck (items 2 and 4) is refreshed at the next release; item 3 edits the approved #343 model page;
   item 5 is an alias nit; item 6 collides with v172 and v180; item 8 edits a guarded tasks.md.
-- Close-out: the controller ticks each task here when its mirror PR is ported to specter.
+- Close-out: the controller ticks each task here when its scratch-copy PR is ported to specter.
 
 ## Open decisions
 

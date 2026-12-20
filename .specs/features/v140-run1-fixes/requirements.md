@@ -18,7 +18,7 @@ Verified on `main` 2026-12-03 (`4efc8e5`):
   prompt never says what the counts are: the builder only meets them in a red hygiene run, after it has changed the files.
 - **The escalation does not say why the ratchet refused (finding 2).** `orchestrator/build.py#trust_check` halts with
   `trust path touched: .specs/spec-kit.json`; the verdict goes to the journal's `ratchet` event only
-  (`orchestrator/build.py#ratchet_ok`). Mirror issue #6 read "No command output for this reason". And
+  (`orchestrator/build.py#ratchet_ok`). The escalation issue on the scratch copy read "No command output for this reason". And
   `orchestrator/ratchet.py#check` returns at the first raise, so the verdict named one of the three.
 - **The generator never runs in the configured `bypassPermissions` (#307, finding 3).** In run 1 every generator
   dispatch reported `permissionMode: default` in its stream-json `init` event; the reviewer runner, configured with
