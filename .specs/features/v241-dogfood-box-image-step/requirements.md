@@ -8,7 +8,7 @@ Tracker: specter#583 (retro of the v210 live proof; seen in specter#475, run 1).
 
 Verified on `main` 2026-12-11 (the checkout handed to the spec station; it has no readable git metadata, so no sha):
 
-- `tests/live/dogfood/README.md:7` ("## 1. Build the mirror") and its steps 1 to 8 (`tests/live/dogfood/README.md:9-21`) set up the
+- Section 1 of `tests/live/factory/README.md` ("## 1. Build the mirror" then) and its steps 1 to 8 set up the
   specter checkout, the sandbox `<src>`, the mirror and the push. No step names the box image: `rg -n "specter-box|docker build|image"
   tests/live/dogfood/README.md` finds nothing.
 - `orchestrator/README.md` (line 190 at `efe72d6`) says "Build the image (once, and after a version bump): `docker build -t specter-box:0.2
@@ -20,7 +20,7 @@ Verified on `main` 2026-12-11 (the checkout handed to the spec station; it has n
 - `orchestrator/container/Dockerfile` exists: the build context the command above names.
 - What went wrong (specter#475, run 1, reported in specter#583): on a profile without the image the first dispatch failed with
   `Unable to find image 'specter-box:0.2' locally`, and the organizer held the picked card (`specter:escalated`). A setup gap became
-  a hold only the maintainer may clear (`tests/live/dogfood/README.md:47-58`).
+  a hold only the maintainer may clear (`tests/live/factory/README.md` section 3, Holds).
 - Step numbers of section 1 are not cited elsewhere: `rg -n "dogfood/README" .specs orchestrator docs kit tests CHANGELOG.md` finds
   `orchestrator/README.md` (line 337 at `efe72d6`) (no step number), v200's requirements ("section 1", no step) and v170's design ("step 3", which is
   section 5's port step). No test reads the recipe: `rg -ln "Build the mirror" tests orchestrator/tests kit/scripts` finds only the recipe.
