@@ -80,6 +80,7 @@ python3 .specs/kit/scripts/tiers.py --check       # validate the Tiers table in 
 python3 .specs/kit/scripts/tiers.py --evidence    # per tier from merged history: eligible, hold (why) or breach (metric, plus the demote: line); edits nothing
 python3 .specs/kit/scripts/readme_check.py       # README: links, anchors, alt text, line cap; `readme` in spec-kit.json adds sections and denied words (exit 1 a FAIL, 2 a bad setting)
 python3 .specs/kit/scripts/hygiene.py            # size budgets as a ratchet, 80-line functions, `VAR=x func` in shell; `hygiene` in spec-kit.json (exit 1 a FAIL or no file, 2 a bad setting)
+python3 .specs/kit/scripts/report_table.py <state-dir> [<run-id>...] [--since ISO]  # a factory run's table and totals from its journals: type no number it does not print
 python3 .specs/kit/scripts/provenance.py <pr> [--repo R] [--specs S]  # is the PR head the reviewed and gated head? (the merge bar)
 python3 .specs/kit/scripts/provenance.py <pr> --scoped   # also a scoped Gates block covering the diff, under the base's table (the bar; never main)
 python3 .specs/kit/scripts/ready.py --range A...B --scoped --pr F  # the same for a factory task PR into its integration branch (no --auto-merge)

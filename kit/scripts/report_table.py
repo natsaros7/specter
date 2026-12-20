@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Print an eval run report's numbers from the orchestrator's journals, so nobody types them.
+"""Print a factory run report's numbers from its journals, so nobody types them.
 
-usage: report_table.py <state-dir> [<run-id>...] [--since <iso>]     (state dir: ~/.specter-run)
+usage: python3 .specs/kit/scripts/report_table.py <state-dir> [<run-id>...] [--since <iso>]
+       (state dir: the factory's, ~/.specter-run by default)
 
 Reads <state>/journal/<id>.jsonl and <state>/runs/<id>/{pr.md,dispatch/*.stdout}. All of it is data written by agents'
 boxes: every read is capped, nothing is executed, control characters are stripped before anything is printed."""
@@ -46,7 +47,7 @@ def jsonl(path):
             yield e
 
 
-# ts() and num() are copied from orchestrator/board_model.py: this script ships alone in examples/
+# ts() and num() are copies of the factory board's readers: this kit script ships alone and imports nothing of the factory
 def ts(s):
     """Epoch seconds of a journal timestamp; None when odd or outside 2000-2100."""
     try:
@@ -154,8 +155,10 @@ def main(argv):
             runs.append(r)
     if not runs:
         die("no journal for those run ids")
-    out = ["| Feature task | Outcome | Tier / human | Ready | Dispatches | Fix rounds | Wall | Cost (USD) |", "|---|---|---|---|---|---|---|---|"]
-    out += [f"| {r['who']} | {r['outcome']} | {r['tier']} | {r['ready']} | {r['disp']} | {r['rounds']} | {r['wall']} | {math.fsum(r['costs']):.3f} |" for r in runs]
+    out = ["| Feature task | Outcome | Tier / human | Ready | Dispatches | Fix rounds | Wall | Cost (USD) |",
+           "|---|---|---|---|---|---|---|---|"]
+    out += [f"| {r['who']} | {r['outcome']} | {r['tier']} | {r['ready']} | {r['disp']} | {r['rounds']} | {r['wall']} | "
+            f"{math.fsum(r['costs']):.3f} |" for r in runs]
     pushed, nesc = [r for r in runs if r["pushed"]], sum(r["esc"] for r in runs)
     goals = {str(r["start"].get("feature")) for r in pushed if r["start"]}
     exact = math.fsum(c for r in runs for c in r["costs"])
@@ -183,9 +186,12 @@ def main(argv):
             f = f"review-{e.get('round')}.report.md"
             cov["withheld" if any(x.get("file") == f for x in w) else "masked" if any(x.get("file") == f for x in m) else "unmasked"] += 1
     n = sum(cov.values())
-    out += ["", "Call numbers are numbered from 1, in the order of the dispatch's `.stdout`: `5 → 12 (X)` is a failing test run naming class X at Bash call 5 (a result with a failure or `BUILD FAILURE`),",
-            "then a passing run (`Failures: 0, Errors: 0` or `BUILD SUCCESS`) at call 12, in the same dispatch; `not shown` when there is none. The `tools` event is reported by the box: evidence, not a verdict.",
-            "**This is not evidence of a new test failing on the base.** The failing class may be an existing test broken by the change. The report author confirms it from `dispatch/*.stdout`, or writes \"not shown\".", "",
+    out += ["", "Call numbers are numbered from 1, in the order of the dispatch's `.stdout`: `5 → 12 (X)` is a failing test run "
+            "naming class X at Bash call 5 (a result with a failure or `BUILD FAILURE`),",
+            "then a passing run (`Failures: 0, Errors: 0` or `BUILD SUCCESS`) at call 12, in the same dispatch; `not shown` when "
+            "there is none. The `tools` event is reported by the box: evidence, not a verdict.",
+            "**This is not evidence of a new test failing on the base.** The failing class may be an existing test broken by the "
+            "change. The report author confirms it from `dispatch/*.stdout`, or writes \"not shown\".", "",
             f"- masked: {masked} ({lines} lines); withheld: {withheld}", f"- reviewer denials: {den}", "",
             "### Inspector coverage (the Builder's report as the reviewer saw it)", "",
             f"unmasked {cov['unmasked']} of {n}, masked {cov['masked']}, withheld {cov['withheld']}"]
