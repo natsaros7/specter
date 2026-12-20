@@ -33,7 +33,7 @@ the `refusal` change, the JDK mount in box and gate, the prep container's networ
 | v310 (#727) | Its narrowed `refusal`, `.specs/kit` link and recipe at `tests/live/factory/README.md` | all |
 | #736 (PR #739) | The spec-sync hook skips checkouts without the kit, so a factory sandbox at an older base can commit | task 5 |
 | url-shortener's setup PR (that repo, its own session) | `.specs/` with a Gates table (it keeps G4, which passes on the host today) and a story `In progress` with a ready task (`orchestrator/core.py#preconditions`) | task 5 |
-| url-shortener's first-run prep PR (that repo) | At the first run's base, url-shortener's Gates table has no live G4 row: either #735 has landed, or G4 is marked disabled with #735 as the reason, done in url-shortener in the PR that prepares the first run (its rule: disable with a reason, never fake green); so no round and no tip runs G4 live. `kit/scripts/gates.py` has no disabled state: it runs every row of the first Gate/Command table (`kit/scripts/gates.py#gate_rows`), so a disabled G4 is one kept outside that table, with its reason beside it, and the Gates block then has no G4 line | task 5 |
+| url-shortener's first-run prep PR (that repo) | At the first run's base, no live G4 row: either #735 has landed, or G4 is not in the first Gate/Command table of url-shortener's `.specs/steering/spec-rules.md`; it is moved below the table with #735 as the reason, in url-shortener's PR that prepares the first run (its rule: disable with a reason, never fake green); so no round and no tip runs G4, and the Gates block has no G4 line. `kit/scripts/gates.py#gate_rows` reads only the `#`, `Gate`, `Command` and `Runs on` cells, so a Status cell saying disabled is ignored and the row runs; a row with no code span (url-shortener's `CLAUDE.md` G2, "added in the v3 plan") raises ValueError and makes `gates.py` exit 2 (and `orchestrator/prepare.py#check_gates` refuse) if copied into the table as is | task 5 |
 | The factory App and labels on url-shortener | The App installed, `platform.repo` set, the `specter:*` labels made (`precheck`, `orchestrator/prepare.py`) | task 5 |
 
 ## Approach
@@ -141,7 +141,9 @@ gate image and never builds it (v260 Q1 b). The README's build step lists both l
 
 `toolchain.jdk(base_wt, paths)` returns `(id, source)` or `(None, None)`; about 30 lines, reads only under `base_wt`:
 
-- For each path (a Touches token with any `#symbol` cut; absolute, `..` and empty tokens skipped), start at the token
+- For each path token (a Touches token with any `#symbol` cut, counted only when it holds no whitespace and either
+  contains a `/` or exists at the base root, so a symbol like `load_config` or a command never pulls in the root's file;
+  absolute, `..` and empty tokens skipped), start at the token
   itself when it is a directory in the base worktree, else at its directory, and walk up to the root; take the first
   `.sdkmanrc` that is a regular file (`os.lstat`, never followed) and whose `realpath` is under `base_wt`'s (one reached
   through a symlinked directory that leads out halts `decision`, naming it). No paths: the root's. Paths with no file
@@ -420,7 +422,7 @@ and sidecar without changing them.
 
 ## Tests
 
-- G6, `toolchain.jdk` (pure): nearest wins; root covers nested; a directory token reads its own file; two ids halt naming
+- G6, `toolchain.jdk` (pure): nearest wins; root covers nested; root `java=21…` plus `services/a` `java=25…`, with Touches `services/a/X.java` (`create`) and a symbol token, resolves to 25 with no halt; a directory token reads its own file; two ids halt naming
   both; malformed, second `java=`, bad id, `25-tem/../x`, a symlinked `.sdkmanrc` and one reached through a symlinked
   directory outside the base halt; a CRLF file parses; none gives `(None, None)`; no paths reads the root; `#symbol` and
   `..` tokens skipped.
