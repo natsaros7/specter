@@ -8,8 +8,8 @@ R3 recipe, the kit's retro playbook and acme's eval README say numbers come only
 
 Trust: tasks 1 and 2 touch `kit/scripts/*` and `tests/*` (the trust row), task 1 also `examples/acme-shop/eval/` (G5 must
 run, once: every acme edit is in task 1) and `.specs/spec-kit.json` (one hygiene key removed: a rules change, on the reserved list): **built by hand on deep,
-reviewed deep**. Task 3 touches `tests/live/dogfood/README.md` (trust row, so the factory's guard would trip),
-`kit/playbooks/retro.md` and docs: built by hand, standard review. The factory builds none of it: every task names a
+reviewed deep**. Task 3 touches `tests/live/dogfood/README.md` (trust row: built by hand and reviewed deep, autonomy.md
+Tiers), `kit/playbooks/retro.md` and `CHANGELOG.md`. The factory builds none of it: every task names a
 trust path.
 
 ## Depends on (by name, not re-specified)
@@ -21,7 +21,7 @@ trust path.
 | `orchestrator/escalate.py#escalate` | The `escalated` line: `category`, `kind`, `rung`, `cause` (v280) | task 2 |
 | `orchestrator/route.py#release`, `orchestrator/organize.py#released` | `released` and `story_released`: a seat let a halt through | task 2 |
 | `orchestrator/organize.py#hold` | `organize_held` with `rung` and `cause` | task 2 |
-| `orchestrator/resume.py#escalation_row` | A held start: `reconciled` then `escalated`, no `task_start` | task 2 |
+| `orchestrator/resume.py#escalation_row`, `orchestrator/resume.py#resume` | A held start: `reconciled` row 2, then `escalated`, no `task_start`; the other reconcile halts (rows 5, 9, 10, infra) are escalations | task 2 |
 | `orchestrator/board_model.py#ts` | The timestamp parser the tool's copy matches | task 2 |
 | `kit/scripts/hygiene.py#check` | 160-character lines; the `long_lines` key goes with the old path | task 1 |
 
@@ -49,14 +49,16 @@ from specter's root, with the two rules (Numbers from the tool): every acme edit
 ### Rows and wall ([REQ-V300-02], Q2 a, Q4 a)
 
 `row(state, rid)` replaces `task`. Start: `datetime.strptime(rid.split("-")[0], "%Y%m%dT%H%M%S")` in UTC when `rid`
-matches `\d{8}T\d{6}-\d+`, else `ts` of the first parsed line; end: `ts` of the last parsed line with one; wall = end −
+matches `\d{8}T\d{6}-\d+` and parses (a `ValueError`, such as month 13, falls back) to a year in 2000-2100, as `ts()`
+bounds it; else `ts` of the first parsed line; end: `ts` of the last parsed line with one; wall = end −
 start, `n/a` when either is missing or the wall is negative. The kind decides the label and outcome:
 
 | Kind | Feature task | Outcome |
 |---|---|---|
 | task run (`task_start`) | `<feature> <n>` | `pushed`, `pushed draft`, `escalated (<category>)`, else `stopped (no end line)` |
-| held start (`escalated`, no `task_start`) | `held start (<id>)` | `held (<category>)` |
-| organizer run (an event starting `organize_`) | `organizer (<id>)` | `held` with an `organize_held` line, else `staged` with an `organize_stage` line, else `stopped (no end line)` |
+| held start (no `task_start`; `escalated` after a `reconciled` line with `row` 2) | `held start (<id>)` | `held (<category>)` |
+| reconcile halt (no `task_start`; any other `escalated`) | `<id>` | `escalated (<category>)`, counted as an escalation |
+| organizer run (an event starting `organize_`) | `organizer (<id>)` | `released` when `story_released` follows the last `organize_held`, else `held` with an `organize_held` line, else `staged` with an `organize_stage` line, else `idle` with only `organize_skip` lines, else `stopped (no end line)` |
 | anything else | `<id>` | `stopped (no end line)` |
 
 `--since` filters on the start, so a held start (no `task_start`) is kept or dropped like any run.
@@ -69,14 +71,14 @@ released` follows the rung when a `released` or `story_released` line comes afte
 line. Every value goes through `clean`. The totals block:
 
 ```
-**Totals: <D> dispatches, <C> USD exact (sum of the unrounded `usage` costs, not of the rows above), <P> of <A> tasks delivered over <G> goals, <E> escalations, <H> holds, total wall <W>.**
+**Totals: <D> dispatches, <C> USD exact (sum of the unrounded `usage` costs, not of the rows above), <P> of <A> tasks delivered over <G> goals, <E> escalation(s), <H> hold(s), total wall <W>.**
 
 - by rung: <rung> <count>, ... (sorted by rung; `n/a` for lines without one)
 - by cause: <cause> <count>, ...
 - released by a seat: <R>
 ```
 
-A delivered task is a task run with a `pushed` line whose `draft` is not `true`; a goal is a delivered task's feature. The
+Both counts take the singular at 1 (`1 hold`, `2 escalations`), as the tool already does for escalations. A delivered task is a task run with a `pushed` line whose `draft` is not `true`; a goal is a delivered task's feature. The
 wall note under it says: from the run's start (the time in its run id, else its first line) to its last journal line; the
 process runs a few seconds past its last line, which no journal holds. Splitting `main` into the table, the totals and the
 tool-use section keeps each function under hygiene's 80 lines.
@@ -94,7 +96,8 @@ the real one, trimmed to:
 | `dispatched` | `role` |
 | `usage` | `role`, `total_cost_usd` |
 | `commit` | `round` |
-| `tier` | `tier` |
+| `reconciled` | `row` |
+| `tier` | `tier` trimmed to `{tier, human}` |
 | `escalated` | `category`, `round`, `reason` (two public strings: the hold text and `gates still red after 2 fix rounds` / `trust path touched: orchestrator/README.md, orchestrator/specter_run.py`) |
 | `pushed` | `draft` |
 | `tools` | `role`, `dispatch`, `counts`, `denials` as that many `{}` |
@@ -112,7 +115,8 @@ Expected rows and totals (computed at `a6c1f8c` from the local journals):
 
 Totals: 13 dispatches, 7.656 USD, 1 of 3 tasks delivered, 2 escalations, 1 hold, total wall 61 min 22 s; by rung `n/a 3`,
 by cause `n/a 3` (pre-v280 lines). The report's 61 min 32 s is the driver's `summary.txt` (17 + 2562 + 996 + 117 s);
-the 10 s are 3, 3, 2 and 2 s each process ran after its last line.
+the 10 s fall outside the journal's span (driver clock, 1 s resolution): about 1 s of start-up before each run id and
+1 to 2 s after each last line. Section 31 pins the full phrase `2 escalations, 1 hold, total wall 61 min 22 s.`
 
 ### Numbers from the tool ([REQ-V300-05], Q5 a)
 
@@ -139,7 +143,7 @@ source (a timed read, a log line, a comment) or says \"not measured\"."
 - a: From the time in its run id (else its first line) to its last journal line — the whole process as the journal sees it, held starts included; R3 run 2 prints 61 min 22 s, 10 s under the driver's 61 min 32 s.
 - b: `task_start` to `pushed` or `escalated` (today) — misses the reconcile, the PR open and every held start: 59 min 54 s.
 - c: Read the driver's `summary.txt` — reproduces 61 min 32 s; a hand driver's file, not a journal, absent from organizer runs.
-- d: A `run_end` journal line at exit — exact from now on; a guarded orchestrator change for 2 to 3 s a run, and past journals still need a.
+- d: A `run_end` journal line at exit — closes only the tail (1 to 2 s a run), not the ~1 s of start-up before the run id; a guarded orchestrator change, and past journals still need a.
 - recommended: a
 - decided: a 2026-12-20 planner (maintainer's delegation, #686); #401's "61 min 32 s" acceptance becomes 61 min 22 s with the 10 s explained
 
@@ -151,7 +155,7 @@ source (a timed read, a log line, a comment) or says \"not measured\"."
 - decided: a 2026-12-20 planner (maintainer's delegation, #686)
 
 ### Q4 What is a hold and what an escalation?
-- a: An `escalated` line in a task run is an escalation; one in a journal with no `task_start` (a held start) and every `organize_held` line are holds — the R3 report's own split (2 escalations, 1 hold); a hold costs no dispatch.
+- a: An `escalated` line in a task run is an escalation; a reconcile halt before any `task_start` (rows 5, 9, 10, infra) is one too; a held start (`reconciled` row 2, then `escalated`) and every `organize_held` line are holds — the R3 report's own split (2 escalations, 1 hold); a hold costs no dispatch.
 - b: Every `escalated` line is an escalation (today: 3 for R3) — a held start inflates the halt rate.
 - recommended: a
 - decided: a 2026-12-20 planner (maintainer's delegation, #686)
@@ -190,14 +194,15 @@ source (a timed read, a log line, a comment) or says \"not measured\"."
 **Fit:** v1 (#686) item 4, "measurement". Verdict: must: the first real-repo run (#542) is judged by these numbers.
 
 **Reversibility and future look:** two-way door. Reverting task 2 leaves the moved tool with today's rules; reverting
-task 1 puts it back in acme. A later `run_end` line (Q2 d) changes only the end rule. Review minutes per PR (#686) can join
+task 1 puts it back in acme. A later `run_end` line (Q2 d) changes only the end rule and closes only the tail. Review minutes per PR (#686) can join
 as a column once a journal records them.
 
 ## Tests
 
 - `tests/sections/eval.sh` section 31 (G3): today's cases after the move; then the wall, held-start, organizer, rung,
   cause, release, draft and `--since` cases on the synthetic fixture; the R3 pins and the privacy grep on the trimmed one;
-  the hostile-journal cases unchanged, plus a hostile `rung`.
+  the reconcile row 10 escalation, the organizer `released` and `idle` outcomes, a run id with month 13 (falls
+  back to the first line); the hostile-journal cases unchanged, plus a hostile `rung`.
 - G1: hygiene on the moved file with no `long_lines` key.
 - G5 (`sh tests/acme-build.sh --docker`): mandatory once, task 1 touches `examples/acme-shop/eval/`.
 - G4: `tests/org_check.py` (the retro playbook names no specter-only path without "not installed"), `tests/docs_check.py`.
@@ -224,7 +229,8 @@ Order: 1, 2, 3. The full task text is in tasks.md.
 
 ### Task 2
 - **Touches:** `kit/scripts/report_table.py`, `tests/sections/eval.sh` (section 31), `tests/fixtures/report-table/journal/`
-  (rt-c's escalated line gains `kind`, `rung`, `cause` and a `released` line; new `rt-o.jsonl`; the four trimmed
+  (rt-c's escalated line gains `kind`, `rung`, `cause` and a `released` line; new `rt-o.jsonl` (organizer: held then released), `rt-i.jsonl`
+  (organizer: `organize_skip` only), `rt-r.jsonl` (`reconciled` row 10, then `escalated`); the four trimmed
   `20261204T*.jsonl`).
 
 ### Task 3

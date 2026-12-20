@@ -11,7 +11,7 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   number it does not print.
 - **How.** Story branch `story/run-report/integration` from `main` (`a6c1f8c` or later); task branches
   `story/run-report/task-<n>`. Every task touches the trust row (`kit/scripts/*`, `tests/*`): built by hand on deep;
-  tasks 1 and 2 reviewed deep, task 3 standard. Serial: 1, 2, 3.
+  every task reviewed deep (trust row, autonomy.md Tiers). Serial: 1, 2, 3.
 - **Decisions.** Q1 to Q6 in design.md, decided 2026-12-20 by the planner on the maintainer's delegation (#686). Q2
   changes #401's acceptance: the journals give 61 min 22 s; the report's 61 min 32 s is the driver's clock.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
@@ -37,7 +37,7 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   `orchestrator/resume.py#escalation_row`; the four local journals `~/.specter-run/journal/20261204T125612-22141.jsonl`,
   `T125711-22914`, `T134342-67082`, `T140919-92667`
   Do: red first: trim the four journals into the fixture by design.md's field table (a one-off script, in the PR
-  transcript, not committed), add rt-o and rt-c's v280 fields, and add section 31's new pins and the privacy grep: they
+  transcript, not committed), add rt-o, rt-i, rt-r (design.md Task 2 Touches) and rt-c's v280 fields, and add section 31's new pins and the privacy grep: they
   fail on task 1's tool. Then `row` (start, end, kind, outcome), the Rung and Cause columns, the totals block, `main` split
   under 80 lines a function; update section 31's existing wall pins to the run-start rule (each change named in the PR).
   In the PR: the untrimmed and trimmed runs of the R3 command side by side (same table), and the 10 s explanation for
@@ -52,8 +52,8 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   Do: the recipe's cost one-liner becomes the tool's `--since` command and the two rules; the retro playbook's "Run
   journals, read only." gains the command and the two rules, naming no specter-only path; CHANGELOG (the story; the script
   under "Kit, installed on upgrade"). Then open the story PR to `main`, summary first: before → after, the R3 transcript,
-  the reserved-list item (the hygiene key), #401's amended acceptance (61 min 22 s). By hand (trust row: `tests/live/`);
-  standard review. The maintainer merges it
+  the reserved-list item (the hygiene key), #401's amended acceptance (61 min 22 s). Trust row: built by hand and reviewed deep
+  (autonomy.md Tiers). The maintainer merges it
   Verify: `git grep -n "total_cost_usd" tests/live/dogfood/README.md` prints nothing; `git grep -ln "not measured"
   tests/live/dogfood/README.md kit/playbooks/retro.md examples/acme-shop/eval/README.md` lists all three;
   `python3 tests/org_check.py --root . --config orchestrator/config.example.json` and `python3 tests/docs_check.py` exit 0;
