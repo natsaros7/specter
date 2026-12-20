@@ -75,24 +75,35 @@ no-action and stub rule, the release tree streamed by `tests/gates.sh`, `kit/CON
   does it, or the old path keeps working." The 0.15.0 block loses its action and says: `.specs/kit/docs/pipeline.md`
   is now a pointer to `review-loop.md`, so links to it keep working; `scripts/org_check.py` is a stub, because the
   org check is specter's own; the `.specs/.gitignore` gains `__pycache__/`.
-- `kit/docs/pipeline.md`: its title, one line that links `review-loop.md`, section "The stages of a change", then each
+- `kit/docs/pipeline.md`: `<!-- specter-stub -->`, its title, one line that links `review-loop.md`, section "The stages of a change", then each
   old `##` heading (`When the human enters`, `The PR blocks`, `The queue is the host's`) with one line pointing to its
   new place. About 12 lines.
-- `kit/scripts/org_check.py`: a docstring and `print("org: specter checks its own org before each release; nothing to
+- `kit/scripts/org_check.py`: `# specter-stub` on line 2 (after the shebang), a docstring and `print("org: specter checks its own org before each release; nothing to
   check in a project")`, exit 0, as it exited in a project at 0.14.0. A specter-only path it names
   says "not installed" (`tests/org_check.py`'s rule).
 - `.specs/.gitignore`: `__pycache__/` joins `report.html` and `kit.bak-*/` in the one `ensure_line` call (#739) and in
   the uninstall's `drop_line` list.
 - The closing `Done.` line says "Walk the action lines above and any backup" only when the report printed `action
   needed`; otherwise "Check any .specs/kit.bak-*/ backup".
-- `## Stubs` in `kit/docs/upgrading.md`, before the first version block: a `| Stub | Points to |` table of repo-root
-  paths, today `kit/docs/pipeline.md` to `kit/docs/review-loop.md` and `kit/scripts/org_check.py` to
-  `tests/org_check.py` (not installed). `notes` skips it, because `Stubs` is not a version. This is the one list the
-  maintainer asked for (#738, Q4).
+- The one list (#738, Q4): `## Stubs` in `kit/docs/upgrading.md`, before the first version block, holds one
+  machine-read line per stub, a third line form beside `- action:` and `- key:`:
+  `- stub: docs/pipeline.md -> docs/review-loop.md#The stages of a change` and
+  `- stub: scripts/org_check.py -> docs/upgrading.md#0.15.0`. Paths are relative to the kit (`kit/` here,
+  `.specs/kit/` in a project), so every target resolves where the stub is installed. A `#<heading>` is the exact text of
+  a `##` or `###` line in the target. The org check's real home, `tests/org_check.py`, is outside the kit, so its stub
+  points at the 0.15.0 block that says where it went, and names `tests/org_check.py` as not installed. `notes` skips the
+  section, because `Stubs` is not a version, and it reads only `- action:` and `- key:` lines. `install.py` doesn't
+  change: the check lives in G3.
 - The stub script amends v255's "The kit ships only what users can use" (`.specs/features/v255-recalibrate/requirements.md`). v255 moved the org check to `tests/` because projects can't use it. The stub keeps
   that true (it checks nothing) and keeps a gate row or link that named the old path working.
-- G3 15b: its Python block also fails when a block whose version is 0.15.0 or later holds `^- action:`, naming the
-  version, and when a `## Stubs` row's stub or target is missing from the tree. Planted copies prove both.
+- G3 15b, in its Python block, reading `$KIT/kit`: (1) a block whose version is 0.15.0 or later holds `^- action:`;
+  (2) a `- stub:` path is missing or lacks `specter-stub` in its first two lines; (3) a kit file with that marker has no
+  `- stub:` line; (4) a target path is missing; (5) a target `#<heading>` is not a heading of the target. Each FAIL names
+  the line or file. The check is a function over a kit folder, so each planted red runs it on a copy with one change.
+- 15r holds the other half (task 3), because only it has the release tree: every file of the release's kit (but
+  `install.py`) exists in the upgraded kit, and every `##` heading of a release doc that is now a listed stub is a
+  heading of the stub. A file removed from the kit without a stub fails there, and once it is back as a stub, (2) and
+  (3) make it listed. Together the two halves make "every file removed since the last release is listed".
 
 ### The real-release test ([REQ-V330-03], Q5)
 
@@ -234,16 +245,17 @@ Verdict: must (the maintainer, 2026-12-20: "seamless updates in specter versions
 **Reversibility and future look:** two-way doors. An older installer reads a `+<commit>` label as "not a release number"
 and shows every block, which is noisy but safe. The stubs and `kit/CONTRACT` revert with their PRs. The factory
 upgrading projects (#738 item 5) can call `install.sh` and read the contract later. The fitness functions are 15b
-(no action, the stub list), 15r (the real upgrade; no missing file is Q4's check) and G6 (the surface list and the
+(no action, the five stub-list checks), 15r (the real upgrade; no missing file and no lost heading are Q4's half there) and G6 (the surface list and the
 contract pair).
 
 ## Tests
 
 - G3 section 15b: the four label cases of [REQ-V330-01] (labelled 15h), no `- action:` in 0.15.0 or later, the
-  `## Stubs` rows; planted copies prove the last two.
+  four `- stub:` checks; a planted red proves each of the last five.
 - G3 section 15: its 15d and 15j cases read the installed label.
 - G3 sections 2 and 6 (install, uninstall): `__pycache__/` in `.specs/.gitignore`, gone after `--uninstall`.
-- G3 section 15r: the last release upgraded to HEAD; its seconds in the PR, and in `G3_WEIGHT` (`tests/selftest.sh`).
+- G3 section 15r: the last release upgraded to HEAD, and Q4's file and heading check with two planted reds; its seconds
+  in the PR, and in `G3_WEIGHT` (`tests/selftest.sh`).
 - G4: the release check and C5 pass with `VERSION` `0.15.0-dev`; `docs_diagrams.py check` passes after the roadmap is
   regenerated.
 - G6: the `preconditions` window cases, `takes_scope` on contract 1 and 2, the surface case (with line.py), the

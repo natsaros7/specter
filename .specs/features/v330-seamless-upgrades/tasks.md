@@ -39,10 +39,12 @@ outside its window. No new config key, no new gate row, no new dependency.
   Read: design.md No manual step, Q3, Q4; `kit/docs/upgrading.md`; `git show v0.14.0:kit/docs/pipeline.md` and
   `git show v0.14.0:kit/scripts/org_check.py`; `kit/scripts/install.py#upgrade_report`; `tests/sections/upgrade.sh` (15b)
   Do: red first: 15b with a planted `- action:` in the 0.15.0 block passes on today's tree (it must fail), and sections 2
-  and 6 find no `__pycache__/` line. Then the upgrading.md header, its `## Stubs` table and the 0.15.0 block, the two
-  stubs (the script's specter-only path marked "not installed"; the 0.15.0 block and the stub name v255's "The kit ships only what users can use" as amended),
-  15b's stub-list check, `__pycache__/` in the `ensure_line` call and the uninstall list, the
-  closing line, 15b's check. CHANGELOG. Kit and installer: built by hand on deep; deep review
+  and 6 find no `__pycache__/` line. Then the upgrading.md header, its `## Stubs` section with the two `- stub:` lines,
+  the 0.15.0 block, the two stubs with their `specter-stub` marker (the script names `tests/org_check.py` as not
+  installed; the 0.15.0 block and the stub name v255's "The kit ships only what users can use" as amended), 15b's five
+  checks, each proved by a planted red on a copy (a missing stub, an unlisted marked file, a missing target, a missing
+  heading, an action line), the transcript in the PR, `__pycache__/` in the `ensure_line` call and the uninstall list, the
+  closing line. CHANGELOG. Kit and installer: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY="2 6 7 15b" sh tests/selftest.sh` exits 0 (2 and 6 hold the `.gitignore` rows); `python3 tests/org_check.py --root . --config orchestrator/config.example.json` exits 0;
   `sh tests/gates.sh --docker --only G3` and `--only G4` exit 0; then the full gates through `gates.py --head`
 - [ ] 3 **Upgrade test from the last release.** Section 15r, the release tree streamed into the container · after: 2 — [REQ-V330-03]
@@ -52,7 +54,9 @@ outside its window. No new config key, no new gate row, no new dependency.
   `orchestrator/gatebox.py#export`; `tests/sections/upgrade.sh` (15, 15c); `tests/lib.sh` (`sect`)
   Do: red first: 15r on a tree with tasks 1 and 2 reverted fails on the "is current" line and the broken
   `pipeline.md` link. Then the `--docker` stream (`git archive --prefix=.release/`, `tar -xif -`, the move to
-  `/tmp/release`, `SPECTER_RELEASE_TREE`), 15r with its SKIP line, `tests/sections.order`. In the PR: 15r's seconds in
+  `/tmp/release`, `SPECTER_RELEASE_TREE`), 15r with its SKIP line and Q4's file check (no release kit file missing, each listed doc
+  stub keeps its release `##` headings), `tests/sections.order`, `G3_WEIGHT`. Planted reds after the upgrade: one deleted
+  kit file, one heading dropped from the stub, each FAILs naming it. In the PR: 15r's seconds in
   the G3 container, the G3 total before and after, and the url-shortener transcript of [REQ-V330-03] (a scratch clone;
   the checkout in `~/Developer` stays read-only). Guarded (`tests/gates.sh`): built by hand on deep; deep review
   Verify: `SELFTEST_ONLY=15r sh tests/selftest.sh` exits 0 on the host; `sh tests/gates.sh --docker --only G3` exits 0
