@@ -43,10 +43,10 @@ flowchart LR
    feature's `tasks.md`, or an issue); advisories never block. **A task gets at most 2 fix rounds.** A round is one
    attempt to fix a red gate or the complete blockers of a review: round 1 is the Builder's retry, round 2 the
    deep fix round with the spec, the diff and both outputs. A disputed finding goes to the Inspection manager. When
-   round 2 ends with a red gate, the task goes to the Build manager; with a complete blocker, to the Inspection manager. Each gets both rounds' outputs
-   (the gate output or the verdict table), never to "the human", and no agent retries it until the manager acts.
-   In a platform run in the container runtime, the seat of that manager answers it (one call: release, Board or
-   Maintainer); elsewhere it waits at the Build manager's rung for a person. The lead writes `rounds: <n>` in `### Review`;
+   round 2 ends with a red gate, the task goes to the Build manager; with a complete blocker, to the Inspection
+   manager. Each gets both rounds' outputs (the gate output or the verdict table), never "the human", and no agent
+   retries it until the manager acts. In a platform run in the container runtime, the seat of that manager answers it
+   (one call: release, Board or Maintainer); elsewhere it waits at that manager's rung for a person. The lead writes `rounds: <n>` in `### Review`;
    `ready.py` says `not ready` above 2 and warns when the line is missing.
    <!-- shortcut: the cap is fixed at 2; make it a profile value when a repository asks for another number. -->
    <!-- shortcut: rounds are declared by the lead, not counted by a script; count them from the frozen patch files when the declared numbers prove wrong. -->
