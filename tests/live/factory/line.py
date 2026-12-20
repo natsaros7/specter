@@ -136,8 +136,12 @@ def main(argv=None):
         print(f"line: --config: {e}", file=sys.stderr)
         return 2
     organize = [sys.executable, str(ORCH / "organize.py"), "--config", str(a.config.resolve()), "--sandbox", str(a.sandbox.resolve())]
-    merge = [sys.executable, str(a.clone.resolve() / "kit/scripts/merge_bar.py")]
-    return drive(organize, merge, ["gh"], a.clone.resolve(), raw, a.sandbox.resolve(), config=a.config.resolve())
+    return drive(organize, merge_cmd(a.clone), ["gh"], a.clone.resolve(), raw, a.sandbox.resolve(), config=a.config.resolve())
+
+
+def merge_cmd(clone):
+    """The project's own installed merge bar: every target repo has `.specs/kit/` (specter through its link), only specter has `kit/`."""
+    return [sys.executable, str(clone.resolve() / ".specs/kit/scripts/merge_bar.py")]
 
 
 if __name__ == "__main__":
