@@ -66,13 +66,18 @@ def screened(text):
     return tilde(out[0], os.environ.get("HOME", "")) if out else "(withheld: the injection scanner did not load)"
 
 
-def by_hand(tasks_md, design_md, guarded):
-    """([one line per buildable task that touches a guarded path], buildable task count). The story-PR task and decision tasks
-    are not buildable. A task's paths are the backticked tokens of its design Touches; guarded(paths) is Workspace.guarded."""
+def buildable(tasks_md):
+    """The numbers of the buildable tasks in tasks_md: neither the story-PR task nor a decision task."""
     items = core.task_items(tasks_md)
     last = story_task(items)
+    return [n for n, _, item in items if n != last and "DECISION" not in item]
+
+
+def by_hand(tasks_md, design_md, guarded):
+    """([one line per buildable task that touches a guarded path], buildable task count). A task's paths are the backticked tokens
+    of its design Touches; guarded(paths) is Workspace.guarded."""
     want = {n: re.findall(r"`([^`]+)`", core.touches(design_md, n) or "")  # every token: a symbol is never a guard hit
-            for n, _, item in items if n != last and "DECISION" not in item}
+            for n in buildable(tasks_md)}
     hits = set(guarded(sorted({p for ps in want.values() for p in ps}))) if any(want.values()) else set()
     return ([f"Task {n} touches {', '.join(h)}: a by-hand task (the factory halts it as guarded-task)"
              for n, ps in sorted(want.items()) for h in [[p for p in ps if p in hits]] if h], len(want))
@@ -170,14 +175,15 @@ class Operations:
         """[REQ-V260-07] The story's tip gated at its exact head, before the fill: git merge-tree against the default tip first (a
         conflict runs nothing), then the default branch's Gates on a fresh export of tip in the gate container, the block posted on
         story PR pr as one bot comment keyed by tip and the exit code. Returns on green, else Held; a result posted at tip is reused,
-        so the same tip never runs twice. Red is read first: a red tip is never taken for green. A conflict posts one line on pr."""
+        so the same tip never runs twice. Red is read first: a red tip is never taken for green. A conflict posts one line on pr.
+        Red and a conflict hold with seat=False: a rerun meets the same result, so a seat's release would buy nothing ([REQ-V280-03])."""
         key, red = f"tip={tip}", f"read the gate output on the story PR; fix in a task, {RELEASE}"
         # a result is the marker our own comment ends with (Platform._body), never a marker line quoted inside a body
         end = re.compile(rf"\n<!-- specter:bot obj=gates {key} rc=([01]) -->\n?\Z")
         seen = {m[1] for c in self.plat._list(f"issues/{pr}/comments?per_page=100") if self.plat.is_our_bot(c.get("user"))
                 for m in [end.search(c.get("body") or "")] if m}
         if "1" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", escalation.BUILD, red)
+            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red, seat=False)
         if "0" in seen:  # guard: ORCH_SELFTEST_ONLY=o30
             return
         with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, main):
@@ -190,11 +196,11 @@ class Operations:
                 if not self.plat.find_comment(pr, "gates-conflict", key):  # guard: ORCH_SELFTEST_ONLY=o30
                     self.plat.post_comment(pr, "gates-conflict", key, f"The story's tip {tip} conflicts with the default branch ({main[:12]}): "
                                            f"rebase orch/{f}/integration onto the default branch first; no gate ran.")
-                raise Held(s.n, f"the story's tip {tip[:12]} conflicts with the default branch ({main[:12]}): no gate ran", escalation.BUILD,
-                           f"rebase orch/{f}/integration onto the default branch, {RELEASE}")
+                raise Held(s.n, f"the story's tip {tip[:12]} conflicts with the default branch ({main[:12]}): no gate ran", "gates",
+                           f"rebase orch/{f}/integration onto the default branch, {RELEASE}", seat=False)
             if bad or m.returncode:  # guard: ORCH_SELFTEST_ONLY=o30
                 why = f"{', '.join(x[:12] for x in bad)} not a commit in the owned clone" if bad else m.stderr.strip()[-200:]
-                raise Held(s.n, f"git merge-tree could not check the tip: {why}", escalation.OPERATIONS, f"fix the cause named in the reason, {RELEASE}")
+                raise Held(s.n, f"git merge-tree could not check the tip: {why}", "infra", f"fix the cause named in the reason, {RELEASE}")
             rc, text = self.tip_run(s, tip, base)
         lines = text.rstrip().splitlines()
         at = max(i for i, l in enumerate(lines) if l == "### Gates") if "### Gates" in lines else len(lines)
@@ -204,7 +210,7 @@ class Operations:
                 f"default branch's ({main[:12]}) gates.py and Gates table).\n\n" + escalation._fence("\n".join(shown)))
         self.plat.post_comment(pr, "gates", f"{key} rc={rc}", tilde(self.screen(s, body), os.environ.get("HOME", "")))
         if rc:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", escalation.BUILD, red)
+            raise Held(s.n, f"the story's tip {tip[:12]} is red (its Gates block is on the story PR)", "gates", red, seat=False)
 
     def tip_run(self, s, tip, base):
         """(0 or 1, the output) of one gate container on a fresh export of tip, base (the default tip) holding the trusted gates.py and
@@ -213,12 +219,13 @@ class Operations:
         table = rules.read_text(errors="replace") if rules.is_file() else ""
         cmds, why = gatebox.gates(table, True, None)  # runtime container: guarded is never read
         if why or not cmds:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Held(s.n, why or "gates: no Gate/Command table with a command on the default branch", escalation.BOARD,
-                       f"fix the Gates table on the default branch, {RELEASE}")
+            raise Held(s.n, why or "gates: no Gate/Command table with a command on the default branch", "decision",
+                       f"fix the Gates table on the default branch, {RELEASE}", cause=escalation.IMPOSSIBLE)
         c, run = self.cfg, self.journal.path.stem
         dest, out, name = base.parent / "gates" / tip[:12], base.parent / f"gates-{tip[:12]}.out", f"specter-{run}-gates-tip"
         dest.parent.mkdir(parents=True, exist_ok=True)
-        hold = lambda why, rung: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", rung, f"read the output named, {RELEASE}")
+        # the kinds gaterun.Gates.gates gives the same fault in a task run (v280 D2): one map, one rung
+        hold = lambda why, kind: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", kind, f"read the output named, {RELEASE}")
         try:
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
@@ -226,26 +233,26 @@ class Operations:
             rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"})
             used = gatebox.disk_use(dest)
         except (OSError, RuntimeError) as e:
-            raise hold(f"gate container: {e}", escalation.OPERATIONS)
+            raise hold(f"gate container: {e}", "infra")
         finally:
             shutil.rmtree(dest, ignore_errors=True)
         self.journal.write("tip_gates", tip=tip, rc=rc, output=str(out))
         text = out.read_text(errors="replace")
         if used > gatebox.EXPORT_MAX or rc is None:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"the export grew to {used} bytes" if used > gatebox.EXPORT_MAX else f"timed out after {c['timeout_s']}s", escalation.MAINTAINER)
+            raise hold(f"the export grew to {used} bytes" if used > gatebox.EXPORT_MAX else f"timed out after {c['timeout_s']}s", "gate-limit")
         fault = rc and env_fault(text)
         if fault:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"environment: {escalation.clean(fault, 200)!r}", escalation.OPERATIONS)
+            raise hold(f"environment: {escalation.clean(fault, 200)!r}", "docker")
         if rc == -signal.SIGXFSZ or rc and out.stat().st_size >= gatebox.OUT_MAX:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"output over {gatebox.OUT_MAX} bytes", escalation.MAINTAINER)
+            raise hold(f"output over {gatebox.OUT_MAX} bytes", "gate-limit")
         if rc not in (0, 1):  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"gates exited {rc} (neither green nor red)", escalation.MAINTAINER)
+            raise hold(f"gates exited {rc} (neither green nor red)", "unexpected")
         if rc == 0 and not one_block(text):  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold("green output must end in exactly one Gates block", escalation.MAINTAINER)
+            raise hold("green output must end in exactly one Gates block", "tripwire")
         labels = [label for label, _ in kit("gates").gate_rows(table)]
         bad = rc == 0 and kit("ready").check_gates(text, labels, tip, True)["problems"]  # the block must name tip, clean, every row passed
         if bad:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"the green block is not ready at the tip: {'; '.join(bad)[:300]}", escalation.MAINTAINER)
+            raise hold(f"the green block is not ready at the tip: {'; '.join(bad)[:300]}", "tripwire")
         return rc, text
 
     def story_runs(self, s, f):

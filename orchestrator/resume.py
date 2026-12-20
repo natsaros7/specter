@@ -7,6 +7,7 @@ import re
 import subprocess
 
 import core
+import escalation
 from halt import Halt
 from platform_gh import PlatformError
 from core import STATE
@@ -80,8 +81,9 @@ class Resume:
     def row(self, n, act, msg="", **kw):
         return {"row": n, "act": act, "msg": msg, **kw}
 
-    def unexpected(self, n, msg):
-        return self.row(n, "halt", msg, kind="unexpected")
+    def unexpected(self, n, msg, cause=None):
+        """A row no plan explains: kind unexpected, whose cause is a factory defect unless the row names another."""
+        return self.row(n, "halt", msg, kind="unexpected", cause=cause)
 
     def mark(self, p):
         """The head the PR's own marker names."""
@@ -110,14 +112,16 @@ class Resume:
 
     def post_row(self, pr):
         esc = next((e for e in reversed(self.mine) if e["event"] == "escalated"), {})
-        return self.row(13, "post", "the escalation never reached the platform", run=self.run, pr=pr and pr["number"], category=esc.get("category"))
+        return self.row(13, "post", "the escalation never reached the platform", run=self.run, pr=pr and pr["number"], category=esc.get("category"),
+                        cause=esc.get("cause"))
 
     def escalation_row(self, pr):
         """Row 2, an item labelled specter:escalated holds the task. Deviation: when the journal's last run escalated and its own item is
         missing (killed between the label and the comment), the rest is posted first: one escalation per run, never none."""
         if self.state == "escalated" and not self.own_item(pr):
             return self.post_row(pr)
-        return self.row(2, "halt", "waiting for a human: an item labelled specter:escalated holds this task (remove the label to clear it)", kind="decision")
+        return self.row(2, "halt", "waiting for a human: an item labelled specter:escalated holds this task (remove the label to clear it)",
+                        kind="decision", cause=escalation.CORRECT)
 
     def decide(self):
         pr = next((p for p in self.prs if self.ours(p) and ESCALATED in {(x or {}).get("name") for x in p.get("labels") or []}), None)
@@ -148,7 +152,8 @@ class Resume:
             return self.row(7, "exit", "merged: nothing to do")
         if st == "CLOSED":
             if self.sha:
-                return self.row(9, "halt", "the PR was closed without a merge and its branch remains: delete the branch to allow a new run", kind="decision")
+                return self.row(9, "halt", "the PR was closed without a merge and its branch remains: delete the branch to allow a new run",
+                                kind="decision", cause=escalation.CORRECT)
             return self.closed_gone(p)
         if st != "OPEN" or self.sha != h:
             return self.unexpected(10, f"{self.branch} or its PR is not as the bot left it (branch {self.sha or 'absent'})")
@@ -170,7 +175,7 @@ class Resume:
             ok = ok and self.human(latest(ev, "unlabeled", ESCALATED))
         if ok:
             return self.row(8, "reset", "a maintainer closed the PR and deleted its branch")
-        return self.unexpected("8a", "the PR was closed and its branch deleted, but not (all) by a listed maintainer")
+        return self.unexpected("8a", "the PR was closed and its branch deleted, but not (all) by a listed maintainer", escalation.CORRECT)
 
     def quiet_rows(self):
         """No branch, no PR, no journaled push."""
@@ -180,14 +185,14 @@ class Resume:
                 return self.row(11, "exit", f"an earlier run is still running (pid {ts['pid']})")
             rnd = max((e["round"] for e in self.mine if isinstance(e.get("round"), int)), default=0)
             return self.unexpected(12, f"an earlier run was interrupted at round {rnd} (its process is gone): check that nothing was pushed, then "
-                                       f"delete its journal file, {self.run}.jsonl in the state directory's journal folder, and rerun")
+                                       f"delete its journal file, {self.run}.jsonl in the state directory's journal folder, and rerun", escalation.ENVIRONMENT)
         if self.state == "escalated":
             item = self.plat.find_issue(None, "escalation", f"{self.task} run={self.run}")
             if not item:
                 return self.post_row(None)
             if self.human(latest(self.plat.events(item["number"]), "unlabeled", ESCALATED)):
                 return self.row(14, "reset", "a maintainer cleared the escalation")
-            return self.unexpected("14a", "the escalation label went, but not by a listed maintainer")
+            return self.unexpected("14a", "the escalation label went, but not by a listed maintainer", escalation.CORRECT)
         if self.state in ("none", "stopped"):
             return self.row(15, "fresh", "a fresh task")
         # a safety net: no journal this code writes reaches it (only a hand-made or damaged one); a new journal state must add its row above first
@@ -219,7 +224,7 @@ def resume(run):
         raise Halt(1, str(e), kind="infra")
     run.journal.write("reconciled", row=d["row"], act=d["act"], reason=d["msg"])
     if d["act"] == "halt":
-        raise Halt(1, d["msg"], kind=d["kind"])
+        raise Halt(1, d["msg"], kind=d["kind"], cause=d.get("cause"))  # the row's cause: a rerun of a held task keeps its reason
     if d["act"] == "exit":
         print(f"{run.branch}: {d['msg']}")
         return 0
@@ -252,7 +257,7 @@ class Reconcile:
         and the plan row finish; a draft (not ready) goes on to its escalation, as the first run would have. Exit 0, or the Halt."""
         run_id, push = d["push"]
         self.runs, self.head = STATE / "runs" / run_id, push["head"]
-        self.stop = Halt(1, push["reason"], kind="decision") if push.get("draft") and push.get("reason") else None
+        self.stop = Halt(1, push["reason"], kind="decision", cause=escalation.FACTORY) if push.get("draft") and push.get("reason") else None
         self.claim()
         if d["act"] == "create_pr":
             if not (self.runs / "pr.md").is_file():

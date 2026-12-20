@@ -1,7 +1,6 @@
 # v264 Stop doomed fix rounds, balance gate shards by time — Requirements
 
-Status: In progress 2026-12-18 (one PR to main from perf/v264-rounds-shards; the maintainer, 2026-12-18: "go on with what
-you deemed medium")
+Status: Done 2026-12-18 (PR #680 merged to main at 1f57383: gates 5/5 and deep review clean at 85581b4; the maintainer, 2026-12-18: "go on with what you deemed medium")
 Tracker: #678 (v264: stop doomed fix rounds, balance gate shards by time), from the #656 medium levers and #133;
 milestone 0.15.0. Branch `perf/v264-rounds-shards`, one PR into `main`, merged after the v265 live run's measurement.
 Size S.

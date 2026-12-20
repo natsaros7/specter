@@ -1,12 +1,17 @@
-"""review.parse_review: the reviewer's verdict table, parsed fail closed (o5). Pure: no task run. Run: python3 review_test.py"""
+"""review.parse_review: the reviewer's verdict table, parsed fail closed (o5); one reformat per format slip (REQ-V280-06),
+through the real dispatch_once around a stubbed agent run. No task run, no git. Run: python3 review_test.py"""
 import json
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import build  # noqa: E402
+import dispatch  # noqa: E402
 import passlist  # noqa: E402
 import review  # noqa: E402
 from halt import Halt  # noqa: E402
@@ -104,6 +109,150 @@ class PassListCitesTest(unittest.TestCase):
 
     def test_should_ignore_a_fail_in_another_file(self):
         self.assertEqual(self.bad([(".specs/features/f/design.md", "x.py#y", "ambiguous")], []), [])
+
+
+BEH = "done\n\n### Behaviour\n- Visible change: nothing visible\n"
+
+
+class Line(review.Review, build.Build, dispatch.Dispatch):
+    """A task line whose agent run writes the report scripted for its dispatch name; one named in `edit` also writes into
+    the task worktree. The real prompts, dispatch_once and its containment check; commit and trust check stubbed and logged."""
+    egress, plat, feedback, done, round, outputs, ident = None, None, "", "", 0, [], ""
+
+    def __init__(self, script, edit=()):
+        tmp = Path(tempfile.mkdtemp())
+        self.task_wt, self.reports, self.outbox, self.runs = tmp / "wt", tmp / "reports", tmp / "outbox", tmp / "runs"
+        for d in (self.task_wt, self.reports, self.outbox):
+            d.mkdir()
+        self.templates = {p.stem: p.read_text() for p in (Path(review.__file__).parent / "prompts").glob("*.md")}
+        self.cfg = {"max_dispatches": 7, "runtime": "host", "timeout_s": 60, "runners": {r: {} for r in ("builder", "planner", "inspector")}}
+        self.dispatches, self.journal, self.script, self.edit, self.names, self.trip = 0, mock.Mock(), dict(script), set(edit), [], None
+
+    def run(self, role, runner, prompt, cwd, report, timeout, journal, box=None, logbase=None):
+        name = Path(report).parent.name
+        self.names.append(name)
+        if name in self.edit:
+            (self.task_wt / "rogue.txt").write_text("x")
+        Path(report).write_text(self.script[name])
+        return {"rc": 0, "timed_out": False, "report_exists": True}
+
+    def commit(self, *a):
+        self.names.append("commit")
+
+    def trust_check(self):
+        self.names.append("trust")
+        if self.trip:
+            raise Halt(1, "trust path touched: x", kind="tripwire")
+
+    card = task_line = spec = hygiene_note = lambda self, *a: ""
+    hygiene_cfg = usage = box = lambda self, *a: None
+    snapshot = verify = lambda self, *a: {"task": sorted(p.name for p in self.task_wt.iterdir())}
+
+    def warnings(self):
+        return [c.kwargs["message"] for c in self.journal.write.call_args_list if c.args == ("warning",)]
+
+
+class ReformatTest(unittest.TestCase):
+    """REQ-V280-06: a format slip gets one reformat dispatch, a retry in its outbox; a reformat never loses a complete blocker."""
+    def setUp(self):
+        mock.patch.object(dispatch, "stop_requested", lambda: False).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def line(self, script, edit=()):
+        r = Line(script, edit)
+        mock.patch.object(dispatch, "run_role", r.run).start()
+        return r
+
+    def halt(self, fn, *a):
+        with self.assertRaises(Halt) as c:
+            fn(*a)
+        return c.exception
+
+    def test_should_return_the_verdict_after_one_reformat_when_the_table_is_malformed(self):
+        r = self.line({"review-0-reformat": report(ROW)})
+        self.assertFalse(r.verdict("looks bad to me | blocker in a.py:3\n"))
+        self.assertEqual((r.names, r.dispatches, r.retries), (["review-0-reformat"], 1, 1))
+        self.assertIn("| blocker | a.py:3 |", r.feedback)
+        prompt = (r.reports / "review-0-reformat.prompt.md").read_text()
+        for want in ("no verdict table", "looks bad to me | blocker in a.py:3", review.HEADER, "REPORT: "):
+            self.assertIn(want, prompt)
+
+    def test_should_halt_review_shape_when_the_reformat_is_malformed_too(self):
+        r = self.line({"review-0-reformat": "still no table\n"})
+        h = self.halt(r.verdict, "no table\n")
+        self.assertEqual((h.kind, h.cause), ("review-shape", "factory defect"))
+        self.assertEqual(r.names, ["review-0-reformat"])
+
+    def test_should_halt_review_shape_when_a_reformat_drops_a_blocker_from_outside_the_table(self):
+        r = self.line({"review-0-reformat": report()})
+        h = self.halt(r.verdict, report(ROW, extra="\n- " + ROW + "\n"))
+        self.assertEqual((h.kind, h.cause), ("review-shape", "factory defect"))
+        self.assertIn("0 complete blockers", h.reason)
+
+    def test_should_halt_review_shape_when_a_reformat_keeps_a_blocker_but_blanks_its_evidence(self):
+        r = self.line({"review-0-reformat": report("| blocker | a.py:3 |  | on x | y | fix z |")})
+        h = self.halt(r.verdict, report("| blocker | a.py:3 | it breaks | on x | y |"))  # 5 cells: counts as complete
+        self.assertEqual(h.kind, "review-shape")
+        self.assertEqual(r.names, ["review-0-reformat"])
+
+    def test_should_take_an_incomplete_blocker_as_an_advisory_with_a_warning(self):
+        r = self.line({})
+        self.assertTrue(r.verdict(report("| blocker | a.py:1 |  | t | c | f |")))
+        self.assertEqual((r.names, r.feedback), ([], ""))
+        self.assertEqual(len(r.warnings()), 1)
+        self.assertIn("a.py:1", r.warnings()[0])
+        self.assertIn("| blocker | a.py:1 |", (r.runs / "advisories.md").read_text())
+
+    def test_should_keep_a_blocker_with_an_empty_fix_as_a_blocker(self):
+        r = self.line({})
+        self.assertFalse(r.verdict(report("| blocker | b.py:2 | e | t | c |  |")))
+        self.assertIn("b.py:2", r.feedback)
+        self.assertEqual(r.warnings(), [])
+
+    def test_should_go_on_after_a_complete_blocker_kept_by_the_reformat(self):
+        r = self.line({"review-0-reformat": report(ROW)})
+        self.assertFalse(r.verdict(report(ROW, extra=review.HEADER + "\n")))  # the header twice: one complete blocker
+        self.assertIn("| blocker | a.py:3 |", r.feedback)
+
+    def test_should_count_a_blocker_word_but_not_a_blockers_summary_row(self):  # a clean reformat of `| Blockers | 0 |` goes on
+        rows = ("| Blockers | 0 |", "| P1 blocker | a.py:3 |", "| _blocker_ | b.py:4 |", "| **Blocker** | c.py:5 |")
+        self.assertEqual(review.complete_blockers("\n".join(rows)), 3)
+        r = self.line({"review-0-reformat": report()})
+        self.assertTrue(r.verdict("no table\n| Blockers | 0 |\n"))
+
+    def test_should_count_a_short_blocker_row_with_an_empty_cell_as_complete(self):  # REQ-V280-06: a reformat may not lose it
+        self.assertEqual(review.complete_blockers("| blocker | | lost on a short row |"), 1)
+
+    def test_should_count_a_blocker_twice_when_the_report_writes_it_twice(self):  # fail closed: the reformat may not merge them
+        r = self.line({"review-0-reformat": report(ROW)})
+        self.assertEqual(self.halt(r.verdict, report(ROW, extra="\n" + ROW + "\n")).kind, "review-shape")
+
+    def test_should_reformat_a_writer_report_once_after_the_trust_check_when_it_has_no_behaviour(self):
+        r = self.line({"builder-0": "done\n", "builder-0-reformat": BEH})
+        r.build()  # build() returns before the gates: the caller runs them next
+        self.assertEqual((r.names, r.retries, r.last_report), (["builder-0", "commit", "trust", "builder-0-reformat"], 1, BEH))
+        self.assertIn("### Behaviour", (r.reports / "builder-0-reformat.prompt.md").read_text())
+
+    def test_should_halt_unexpected_before_the_gates_when_the_reformat_has_no_behaviour_either(self):
+        r = self.line({"builder-0": "done\n", "builder-0-reformat": "done again\n"})
+        h = self.halt(r.build)
+        self.assertEqual((h.kind, h.cause, r.names[-1]), ("unexpected", "factory defect", "builder-0-reformat"))
+
+    def test_should_halt_tripwire_when_a_builder_reformat_edits_the_task_worktree(self):
+        r = self.line({"builder-0": "done\n", "builder-0-reformat": BEH}, edit={"builder-0-reformat"})
+        self.assertEqual(self.halt(r.build).kind, "tripwire")
+        self.assertEqual(r.names[-1], "builder-0-reformat")
+
+    def test_should_trip_before_any_reformat_when_a_writer_without_behaviour_touched_a_trust_path(self):
+        r = self.line({"builder-0": "done\n"})
+        r.trip = True
+        self.assertEqual(self.halt(r.build).kind, "tripwire")
+        self.assertEqual(r.names, ["builder-0", "commit", "trust"])
+
+    def test_should_not_reformat_a_writer_report_that_asks_for_a_decision(self):
+        r = self.line({"builder-0": "## Decision needed\nWhich API, a or b?\n"})
+        self.assertEqual(self.halt(r.build).kind, "decision")
+        self.assertEqual(r.names, ["builder-0", "commit", "trust"])
 
 
 if __name__ == "__main__":

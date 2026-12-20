@@ -8,6 +8,7 @@ import re
 import subprocess
 
 from assemble import VERDICT_LINE
+import escalation
 from halt import Halt
 from platform_gh import PlatformError
 from record import FOLLOW_UP
@@ -119,7 +120,7 @@ class Publish:
             found = [f"the check did not run: exit {r.returncode}: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-200:]]
         self.journal.write("pr_body", findings=found[:5])
         if found:  # guard: ORCH_SELFTEST_ONLY=o19 O19_CASE=n
-            self.stop = Halt(1, "pr_body: " + found[0][:200], kind="decision")
+            self.stop = Halt(1, "pr_body: " + found[0][:200], kind="decision", cause=escalation.FACTORY)
 
     def open_pr(self):
         """The PR from post_text (a draft when self.stop is set); a rerun after a failed create calls this too."""

@@ -21,7 +21,7 @@ class PassList:
 
     def pass_list(self):
         """The reviewer's numbered pass list, committed as round 0: what the build is accepted against. Its citations must pass
-        the gates' own check first (#477): one more inspector dispatch on a FAIL, then a halt."""
+        the gates' own check first (#477): one more inspector dispatch on a FAIL, a retry outside max_dispatches, then a halt."""
         self.write_list("passlist", "")
         bad = self.bad_cites()
         if bad:  # guard: ORCH_SELFTEST_ONLY=o11
@@ -29,16 +29,17 @@ class PassList:
             self.write_list("passlist-cites", CITE_FIX.format(escalation._fence("\n".join(bad))))
             bad = self.bad_cites()
             if bad:
-                raise Halt(1, f"the pass list fails the citation check twice ({len(bad)} FAIL; reports/passlist-cites.md): {bad[0]}", kind="review-shape")
+                raise Halt(1, f"the pass list fails the citation check twice ({len(bad)} FAIL; reports/passlist-cites.md): {bad[0]}",
+                           kind="review-shape", cause=escalation.SPEC)
         self.commit("round 0: pass list", self.ident)
         self.round0 = self.head
 
     def write_list(self, name, cites):
-        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, cites=cites).strip()
+        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, retry=name == "passlist-cites", cites=cites).strip()
         if escalation.asks_decision(self.done):  # the brief quotes it from last_report
-            raise Halt(1, "the inspector asks for a decision (its report's Decision needed section)", kind="decision")
+            raise Halt(1, "the inspector asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):
-            raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list", kind="decision")
+            raise Halt(1, "vague acceptance: the pass list is empty or not a numbered list", kind="decision", cause=escalation.SPEC)
         (self.task_wt / self.passlist).write_text(self.done + "\n")
 
     def bad_cites(self):
@@ -47,7 +48,7 @@ class PassList:
         builder may neither add nor edit out of the list: dogfood#42 spent two fix rounds on one). Others are the gates' business."""
         r = self.kit("spec_lint.py", "--specs", str(self.task_wt / ".specs"), "--cites", "--json")
         if r is None:
-            raise Halt(1, ".specs/kit/scripts/spec_lint.py missing at base", kind="decision")
+            raise Halt(1, ".specs/kit/scripts/spec_lint.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
         try:
             problems = json.loads(r.stdout)["problems"]
         except (ValueError, KeyError, TypeError):

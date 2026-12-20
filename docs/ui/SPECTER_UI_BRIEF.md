@@ -144,7 +144,8 @@ escalates at once (kinds in 2.3); red Gates and Review blockers take the next ro
 
 Step states: `todo` (projected) → `live` → `ok`|`bad` (`board_model.py#_step`, `#project`). On `escalated` or `stopped` the live step
 turns `bad`; in a stale run it turns `bad` with the note "no closing event" (`board_model.py#_end`, `#build_run`). Caps: 3 rounds,
-`max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews).
+`max_dispatches` agent runs (default 7: pass list + 3 builds + 3 reviews); retries (network, pass-list citation, reformat) and manager
+seats run outside it.
 
 ### 2.3 Escalation categories — **exists**
 
@@ -157,7 +158,8 @@ turns `bad`; in a stale run it turns `bad` with the note "no closing event" (`bo
 | gates red the same way twice | `gates-repeat` (two red rounds in a row with the same failure, before the cap; v264) |
 | review blockers | `review` |
 | trust or security tripwire | `tripwire` (change outside the worktree, guarded path, symlink, nested repo, planted report), `guarded-task` (the task's own Touches name the guarded path: deliver it by hand) |
-| decision needed | `decision` (`max_dispatches` reached, vague pass list, missing kit file, not ready, unsafe remote) |
+| AI-run budget spent | `budget-build` (build manager), `budget-review` (inspection manager): `max_dispatches` reached before that step |
+| decision needed | `decision` (vague pass list, missing kit file, not ready, unsafe remote) |
 | unexpected state | `unexpected`, `review-shape` |
 
 ### 2.4 Feature, task, PR, queue

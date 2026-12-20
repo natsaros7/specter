@@ -52,26 +52,28 @@ SEAT_RUNNER = "planner"
 
 class Dispatch:
     """Prompt, box, run, verify, report; one retry on a network error."""
+    retries = 0  # retry dispatches so far: counted and costed, outside max_dispatches (REQ-V280-05)
 
-    def dispatch(self, role, template, name, cwd, **fields):
+    def dispatch(self, role, template, name, cwd, retry=False, **fields):
         """One agent run with the checks around it; returns the report text. Escalates on every misbehaviour, except that a clear network
-        error (NET_ERROR in its logs) gets one more run under a new name: its own prompt, outbox and logs, counted and costed as a dispatch."""
+        error (NET_ERROR in its logs) gets one more run under a new name: its own prompt, outbox and logs, counted and costed as a dispatch,
+        a retry also at the cap. retry: this dispatch is itself a retry (the pass list's citation retry)."""
         try:
-            return self.dispatch_once(role, template, name, cwd, **fields)
+            return self.dispatch_once(role, template, name, cwd, retry, **fields)
         except Halt as h:
-            capped = role not in SEATS.values() and self.dispatches >= self.cfg["max_dispatches"]
-            if not getattr(h, "network", False) or capped:  # at the cap the fault stays infra, not "max_dispatches reached"
+            if not getattr(h, "network", False):
                 raise
         self.journal.write("dispatch_retry", role=role, dispatch=name, reason="network error")
         time.sleep(retry_wait())
-        return self.dispatch_once(role, template, f"{name}-retry", cwd, **fields)
+        return self.dispatch_once(role, template, f"{name}-retry", cwd, True, **fields)
 
-    def dispatch_once(self, role, template, name, cwd, **fields):
+    def dispatch_once(self, role, template, name, cwd, retry=False, **fields):
         if stop_requested():
             raise Halt(3, "STOP file present")
         seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
-        if not seat and self.dispatches >= self.cfg["max_dispatches"]:
-            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached", kind="decision")
+        if not (seat or retry) and self.dispatches - self.retries >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o3
+            raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached before {role}", kind="budget-review" if role == "inspector"
+                       else "budget-build")  # the step that ran out goes to its manager
         if self.egress:
             self.egress.check()  # before anything is made: a dead relay costs no dispatch
         brief = self.card(role)
@@ -90,6 +92,7 @@ class Dispatch:
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1
+        self.retries += retry  # guard: ORCH_SELFTEST_ONLY=o3
         try:
             res = run_role(role, self.cfg["runners"][SEAT_RUNNER if seat else role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except (Halt, Stop):
@@ -101,7 +104,7 @@ class Dispatch:
                 self.egress.drain(self.journal, name)
         self.usage(role, logs)
         after = self.verify(role)
-        if (role == "inspector" or seat) and after["task"] != before["task"]:  # guard: ORCH_SELFTEST_ONLY=o22
+        if (role == "inspector" or seat or template == "reformat") and after["task"] != before["task"]:  # guard: ORCH_SELFTEST_ONLY=o22
             raise Halt(1, f"worker changed something outside its worktree ({role}: task worktree)", kind="tripwire")
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")

@@ -9,6 +9,7 @@ import subprocess
 from pathlib import Path
 
 import gatebox
+import escalation
 from halt import Halt
 from platform_gh import PlatformError
 from record import FOLLOW_UP
@@ -125,6 +126,6 @@ class Prepare:
         """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
         cmds, why = gatebox.gates(self.at_base(".specs/steering/spec-rules.md"), self.cfg["runtime"] == "container", self.guarded)
         if not cmds and not why:
-            raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision")
+            raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision", cause=escalation.IMPOSSIBLE)
         if why:
-            raise Halt(1, why, kind="decision")
+            raise Halt(1, why, kind="decision", cause=escalation.IMPOSSIBLE)
