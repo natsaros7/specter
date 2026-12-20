@@ -160,7 +160,7 @@ seats sentence of how-it-works (Wrong 4), README routing and budget, `kit/playbo
 | 16 | `orchestrator/escalation.py` docstring | "no routing yet" (#538 item 1) | removed, if v280 left it | 3 |
 | map | `AGENTS.md` | adapters row names Claude and Cursor; no gate display names (#507) | claude, copilot, cursor, gemini; the names in the gates prose | 3 |
 | 3 | `kit/docs/model-routing.md`, `kit/docs/review-loop.md`, `docs/how-it-works.md` | "Today the orchestrator still stops every halt for the human" | the condition: a manager seat answers a routed halt on a platform run in the container runtime | 4 |
-| 5 | `kit/roles/builder.md`, `kit/playbooks/next-task.md`, `kit/docs/review-loop.md` | the Builder runs the Gates and `handover.py` | a line: in a factory run the orchestrator runs them | 4 |
+| 5 | `kit/roles/builder.md`, `kit/playbooks/next-task.md`, `kit/docs/review-loop.md` | the Builder runs the Gates and `handover.py` | a line: in a factory run the orchestrator runs the gates and its own publish, not `handover.py` | 4, 6 |
 | 6 | `kit/roles/inspector.md`, `kit/docs/review-loop.md` | "the Organizer's gates line" | the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) | 4 |
 | 7 | `kit/roles/README.md`, `kit/roles/inspector.md`, `docs/reference.md`, `kit/docs/model-routing.md` | Inspector standard, no caveat (#538 item 2) | standard; the shipped configs run it on deep until #370 | 4 |
 | 8 | `docs/how-it-works.md` | Build "Sonnet", E2 times | rewritten around the views | 4 |

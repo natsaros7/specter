@@ -20,6 +20,7 @@ Board, and named first under the final PR's "Where to look". An unplanned one is
    now, and the full gate before a push. An agent gates a head one way:
    `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>` (on specter itself
    `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`).
+   In a factory run the orchestrator runs the gates and the publish itself, not `handover.py`; this step and step 8 are for a session.
    - On failure, fix it and run once more with the full error output in front of you.
    - A second failure goes to the deep fix round (planner-fix) with the spec, the diff and both error outputs (see
      `.specs/kit/docs/review-loop.md`). If that fails too, the task goes to the Build manager, who decides or convenes the Board.

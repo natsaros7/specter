@@ -53,7 +53,8 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 
 ## Finishing
 
-The gated head must be the head you hand over, so the order is fixed:
+The gated head must be the head you hand over, so the order is fixed. (In a factory run the orchestrator runs the gates and
+the publish itself: the tick, the push and the PR text check; steps 2 and 3 are for a session or a hand-run Builder.)
 
 1. When the brief has you push, make your last commit with your task line ticked (`- [x]`).
 2. Gate that head with the one agent gate command, `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha>
@@ -84,7 +85,7 @@ The gated head must be the head you hand over, so the order is fixed:
 
 - **The bar** before any merge: the project's gates (the Gates table in its `AGENTS.md`) run in full, never weakened,
   and green at the head, an Evidence block, a fresh-context review clean at the head, and provenance:
-  [review-loop.md](../docs/review-loop.md), [pipeline.md](../docs/pipeline.md).
+  [review-loop.md](../docs/review-loop.md), [the roles README](README.md).
 - Read the project's standards before you change code: `.specs/steering/code-standards.md`, `.specs/steering/lessons.md`
   (when present) and the repo's `AGENTS.md`.
 - [`../AGENT_RULES.md`](../AGENT_RULES.md), the decision rights in [README.md](README.md#decision-rights), and

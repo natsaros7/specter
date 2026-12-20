@@ -5,6 +5,28 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the docs say what the code does, and G4 checks it (v290, #679)
+
+- One path for a newcomer: README, then `docs/glossary.md` (34 terms, each linked to the doc that owns it), then
+  `docs/how-it-works.md`, rewritten short around two generated pictures.
+- `docs/lifecycle.md` lists every step and check a story and a task go through (102 steps, 79 checks), each with a checked
+  `path#symbol`. `docs_diagrams.py` draws `docs/overview/task-flow.html`, `docs/img/story-journey.svg` and
+  `docs/img/task-run.svg` from it and reads models, halt kinds, rungs, rounds and the roster from the code; when one of them
+  changes, `docs_diagrams.py check` (G4) prints `stale:`. The factory-line, factory-flow and factory-cast pictures, the
+  factory appendix and `docs/design/factory-v2/` are gone: one picture per subject.
+- `orchestrator/README.md` is a 200-line operator guide. Every config key, its default and its range are in
+  `docs/factory-config.md` (30 keys); `tests/docs_check.py`, now in G4, fails on a missing row, a wrong default or a bad
+  range. The threat model moved to `docs/guardrails.md`, whose code pointers (159) now cite a symbol, never a line.
+- The wrong or stale claims the audit found are fixed (v290 design.md, "Claims fixed"), among them "the orchestrator still
+  stops every halt for the human", the Builder running the gates in a factory run, the Inspector's tier and GO's question
+  count.
+- Kit, installed on upgrade: `spec-kit.json` takes `cite_docs`, globs of docs outside `.specs/` whose citations
+  `spec_lint --cites` checks (default `[]`: nothing changes until you list some). In a checked doc a line citation FAILs;
+  the pinned form passes. A citation may name a module constant (`NAME =` at column 0 of a `.py` file with no def or
+  class of that name). `.specs/kit/docs/pipeline.md` is gone: its stages table is in `review-loop.md`. The kit's roles and
+  docs say who runs the gates and the publish in a factory run (not `handover.py`), and that the shipped configs run the
+  Inspector on deep until #370.
+
 ### Changed, every stop names its cause and goes to the seat that owns it (v280, #686)
 
 - Each escalation carries a cause (factory defect, environment, spec, correct stop, impossible task), next to its kind and rung, on the
@@ -243,7 +265,8 @@ scripts, playbooks, cards and templates, see `kit/docs/upgrading.md`.
 - A ticked prerequisite blocks a dependant only while one of its `orch/` PRs is open and none is merged, and the refusal names
   the open PR (#407): a ported mirror PR, closed unmerged, no longer stalls later runs.
 - Kit, installed on upgrade: the auto-merge template's job never runs for a head ending in `/integration`, so it cannot
-  approve or squash a final story PR (#376); `review-loop.md` and `final-pr.md` say so.
+  approve or squash a final story PR (#376); `review-loop.md` and `final-pr.md` say so. The installer refreshes only the
+  kit's copy: a project that copied it into `.github/workflows/` re-copies the template (`kit/docs/upgrading.md`, #550).
 - Spec: v090's Slice 3 is amended to queue, lock and gate per integration branch, with no tick PR. The R3 recipe deletes the
   mirror's `orch/*/integration` branches before each rebuild, merges task PRs at the bar on the mirror, and ports each story
   as one PR into a specter `story/<slug>/integration` branch.

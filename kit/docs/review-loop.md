@@ -1,8 +1,7 @@
 # Review loop (optional)
 
 An agent reviewing its own work in the same context mostly confirms what it already believes. The loop below makes
-review independent and makes the feedback reach the implementer. The stages around it and when the human enters are in
-[pipeline.md](pipeline.md). Roles and decision rights: [`../roles/README.md`](../roles/README.md).
+review independent and makes the feedback reach the implementer. Roles and decision rights, and when the human enters: [`../roles/README.md`](../roles/README.md).
 
 ```mermaid
 flowchart LR
@@ -23,7 +22,7 @@ flowchart LR
 
 1. **Builder** implements one task and runs the gate. It reports the exit code and any failing output verbatim. It
    never reports success without a green gate. **Builders commit only when the brief has them push the task branch**,
-   and then hand over with `handover.py`.
+   and then hand over with `handover.py`. In a factory run the orchestrator runs the gates and the publish itself; the Builder runs neither.
 2. **Freeze the diff:** save it to a patch file (`git diff > /tmp/<feature>-task-N.patch`) so later edits don't blur
    what was reviewed.
 3. **Inspector** starts in a **fresh context** (a new session or sub-agent) with only the patch, the feature spec and
@@ -44,9 +43,10 @@ flowchart LR
    feature's `tasks.md`, or an issue); advisories never block. **A task gets at most 2 fix rounds.** A round is one
    attempt to fix a red gate or the complete blockers of a review: round 1 is the Builder's retry, round 2 the
    deep fix round with the spec, the diff and both outputs. A disputed finding goes to the Inspection manager. When
-   round 2 ends with a red gate or a complete blocker, the task goes to the Build manager with both rounds' outputs
-   (the gate output or the verdict table), never to "the human", and no agent retries it until the manager acts.
-   Today the orchestrator still stops it for the human. The lead writes `rounds: <n>` in `### Review`;
+   round 2 ends with a red gate, the task goes to the Build manager; with a complete blocker, to the Inspection
+   manager. Each gets both rounds' outputs (the gate output or the verdict table), never "the human", and no agent
+   retries it until the manager acts. In a platform run in the container runtime, the seat of that manager answers it
+   (one call: release, Board or Maintainer); elsewhere it waits at that manager's rung for a person. The lead writes `rounds: <n>` in `### Review`;
    `ready.py` says `not ready` above 2 and warns when the line is missing.
    <!-- shortcut: the cap is fixed at 2; make it a profile value when a repository asks for another number. -->
    <!-- shortcut: rounds are declared by the lead, not counted by a script; count them from the frozen patch files when the declared numbers prove wrong. -->
@@ -162,6 +162,25 @@ A review finding that reaches `human: none` or `auto-merge: yes` without a human
 privately, through the project's `SECURITY.md` channel (on GitHub, a draft advisory), not as a public issue or
 review doc, and publish it after the fix ships.
 
+## The stages of a change
+
+Who does each stage and what it hands on. Who decides what: [`../roles/README.md`](../roles/README.md). The whole story and when a human acts: the factory overview in specter (`docs/how-it-works.md`).
+
+| Stage | Done by | Hands on |
+|---|---|---|
+| Triage | Planner, [`new-feature.md`](../playbooks/new-feature.md) (a small change skips it) | approved spec and tasks, or "small change" |
+| Implement | Builder (light), [`next-task.md`](../playbooks/next-task.md) | the frozen patch and the `### Gates` block (`gates.py`) |
+| Review | Inspector at the label's tier, [`review-loop.md`](review-loop.md) | the verdict table and the `### Review` block with `reviewed at: <sha>` and `rounds: <n>`; the `### Risk tier` block (`tiers.py`) and the `### Readiness` block (`ready.py`) |
+| Merge | `provenance.py <PR>` first (the head is the reviewed and gated one; merge with `gh pr merge --match-head-commit <the sha it prints>`). A task PR into the story's integration branch merges at the bar, by a script, never an agent. The final story PR into the default branch gets a human approval, or for Human `none` only the approval of a non-required job that runs `ready.py --range <base sha>...<head sha> … --auto-merge` and approves with a non-agent identity; the merge queue re-runs the Gates ([review-loop.md](review-loop.md) step 5) | the merge commit, with `Human-Findings: <n>` when a human checked |
+| Evidence (after merge) | `tiers.py --evidence` over the trailers `Human-Findings:` and `Fixes:` ([sync.md](../playbooks/sync.md) § Trailers) | per tier: eligible, hold or breach; on breach, a `demote:` line |
+
+## The queue is the host's
+
+Issues, draft PRs, CI and the platform's merge queue hold the work in flight. The kit ships no queue or scheduler, and nothing in it
+merges into the default branch: that merge is the platform's, on the Gates as required checks. One script merges a task PR into a
+story's integration branch, at the bar: `merge_bar.py` (note 4 of [`../roles/README.md`](../roles/README.md)). An orchestrator you build
+or buy reads the `### Gates`, `### Review`, `### Risk tier` and `### Readiness` blocks, plus `--evidence` after the merge.
+
 ## Inspector prompt (works with any agent)
 
 ```text
@@ -176,7 +195,7 @@ Trigger (the input or state that fails) and Consequence (what goes wrong). A blo
 No style nits the linter already covers. Do not edit files.
 ```
 
-The reviewer cites the Organizer's gates line and never re-runs G3 or G6; the Organizer gated the head with
+The reviewer cites the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) and never re-runs G3 or G6; the head was gated with
 `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`. A reviewer may run one named test
 to check a claim. Probe inputs that name blockers go inside a code fence: a list item that names a blocker counts as an
 open blocker at the bar.

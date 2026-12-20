@@ -190,7 +190,6 @@ SURFACES = None
 
 # Dated records and history, not surfaces: the audit would only report what they were drawn with.
 EXEMPT = {
-    "docs/design/factory-v2/": "the 12-02 design brief in the old navy, kept as history",
     "docs/retro/": "dated retro records",
     "docs/research/": "dated research records",
 }

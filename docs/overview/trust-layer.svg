@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1300 680" width="1300" height="680" role="img" aria-labelledby="trust-layer-title trust-layer-desc">
-<title id="trust-layer-title">Specter trust layer at 0.8.0</title>
+<title id="trust-layer-title">Specter trust layer</title>
 <desc id="trust-layer-desc">How a change is judged: tiers and guardrails give a label, gates, review and verification feed a readiness verdict for the human, and merged history reports which tier earned more autonomy.</desc>
 <defs><marker id="trust-layer-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#e6d6cb"/></marker><marker id="trust-layer-ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,1 L9,5 L0,9 z" fill="#fbb460"/></marker></defs>
 <style>
@@ -101,7 +101,7 @@
 <text class="s" x="676" y="388">exit 1 means not ready</text>
 <path d="M985.0,320.8 L1215.0,319.7 Q1219.4,319.2 1218.9,325.3 L1219.2,390.9 Q1219.2,395.2 1215.1,397.1 L985.0,395.5 Q981.3,395.7 980.3,390.5 L980.4,324.8 Q980.6,320.8 985.9,319.6Z" fill="#32252c" stroke="none"/><path d="M985.0,320.8 L1215.0,319.7 Q1219.4,319.2 1218.9,325.3 L1219.2,390.9 Q1219.2,395.2 1215.1,397.1 L985.0,395.5 Q981.3,395.7 980.3,390.5 L980.4,324.8 Q980.6,320.8 985.9,319.6Z" fill="none" stroke="#e6d6cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M985.0,320.8 L1215.0,319.7 Q1219.4,319.2 1218.9,325.3 L1219.2,390.9 Q1219.2,395.2 1215.1,397.1 L985.0,395.5 Q981.3,395.7 980.3,390.5 L980.4,324.8 Q980.6,320.8 985.9,319.6Z" fill="none" stroke="#e6d6cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text class="n" x="996" y="346">Human check</text>
-<text class="s" x="996" y="366">still every change (0.8.0)</text>
+<text class="s" x="996" y="366">per tier: none, spot or required</text>
 <text class="s" x="996" y="382">adds Human-Findings: n</text>
 <path d="M985.4,489.9 L1214.1,489.0 Q1220.0,491.2 1220.2,496.0 L1220.8,579.9 Q1219.4,586.9 1213.1,587.0 L987.0,586.1 Q980.0,584.9 979.2,580.7 L980.6,496.3 Q979.1,490.6 987.3,491.0Z" fill="#271c22" stroke="none"/><path d="M985.4,489.9 L1214.1,489.0 Q1220.0,491.2 1220.2,496.0 L1220.8,579.9 Q1219.4,586.9 1213.1,587.0 L987.0,586.1 Q980.0,584.9 979.2,580.7 L980.6,496.3 Q979.1,490.6 987.3,491.0Z" fill="none" stroke="#e6d6cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" opacity="0.75"/><path d="M985.4,489.9 L1214.1,489.0 Q1220.0,491.2 1220.2,496.0 L1220.8,579.9 Q1219.4,586.9 1213.1,587.0 L987.0,586.1 Q980.0,584.9 979.2,580.7 L980.6,496.3 Q979.1,490.6 987.3,491.0Z" fill="none" stroke="#e6d6cb" stroke-linecap="round" stroke-linejoin="round" stroke-width="1" opacity="0.35" transform="translate(1 1)"/>
 <text class="n id" x="996" y="516">tiers.py --evidence</text>

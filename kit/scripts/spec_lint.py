@@ -19,6 +19,8 @@ Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature-d
       definition line in the file: in .py a def or `class X(`/`class X:`; elsewhere a class/interface/record/enum/function
       declaration, and in .sh/.bash/.zsh/.ksh also a name() head. A URL (`https://…`) is not a citation.
       `path` (lines 9-19 at `<sha>`), the plain-text form pinned to a commit, is counted as pinned and never resolved.
+      In .py a column-0 assignment (`NAME =`, `NAME: T =`) is a definition too. cite_docs (fnmatch globs on root-relative
+      paths, default []) adds checked docs outside .specs/: read once, cited like a spec, and a line citation there FAILs.
       FAIL: no such file, ambiguous, unknown repo prefix, past EOF, a blank cited range, symbol not found or ambiguous.
       WARN (exit code unaffected), only in a feature whose Status is not Done or Dropped: a line citation into a file its
       design.md names on a `- **Touches:**` bullet (fnmatch; a bare name matches in any folder), or into another
@@ -101,7 +103,7 @@ FENCE = re.compile(r"^```.*?^```", re.M | re.S)
 CODE = re.compile(r"(?<!`)(`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)\1(?!`)", re.S)  # an inline span: N backticks close on N, no blank line
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 DEFAULTS = {"req_id_pattern": "REQ-[A-Z0-9]+-[0-9]+", "upstream_req_pattern": None, "required_sections": {},
-            "cite_aliases": {}, "cite_ignore_globs": [], "drift_max_age_days": 90,
+            "cite_aliases": {}, "cite_ignore_globs": [], "cite_docs": [], "drift_max_age_days": 90,
             "tracker_pattern": None, "merged_ref": None, "decisions": {}, "denylist_sha256": [], "unresolved_req": "warn",
             "layer": None, "members_root": None,
             "hot_globs": ["*.proto", "*.sql", "*/db/migration/*", "*openapi*", "*/security/*", "*Security*", "*/auth/*", "*Auth*",
@@ -751,7 +753,11 @@ def definitions(lines, symbol, path):
         if path.endswith(SHELLS):
             form += r"|" + s + r"\s*\(\s*\)"
     pattern = re.compile(r"^\s*(?:" + form + ")")
-    return [i + 1 for i, line in enumerate(lines) if pattern.match(line)]
+    found = [i + 1 for i, line in enumerate(lines) if pattern.match(line)]
+    if found or not path.endswith(".py"):
+        return found  # a def or class wins, so `NAME = wrap(NAME)` after it stays unambiguous
+    const = re.compile(s + r"\s*(?::[^=]+)?=(?!=)")  # a module constant: column 0, so class attributes and locals stay out
+    return [i + 1 for i, line in enumerate(lines) if const.match(line)]
 
 
 def parse_ranges(colon, start, end):
@@ -825,7 +831,7 @@ def cites(specs):
             return True
         tails = [f for f in pool if f == tail or f.endswith("/" + tail)]
         hits = [f for f in tails if has_heads(f)] or tails
-        parts = md.relative_to(specs).parts
+        parts = Path(os.path.relpath(md, specs)).parts  # a checked doc starts with '..': no domain tie-break
         if len(hits) > 1 and parts[0] == "domains":
             hits = [f for f in hits if parts[1] in f.split("/")[0]] or hits
         if len(hits) > 1 and ignore:
@@ -835,9 +841,10 @@ def cites(specs):
         if len(hits) == 1:
             return root / hits[0], None
         return None, "ambiguous (use the repo-relative path): " + ", ".join(hits[:3]) if hits else "no such file"
-    for md in sorted(specs.rglob("*.md")):
-        if skipped(md.relative_to(specs)):
-            continue
+    docs = [md for md in sorted(specs.rglob("*.md")) if not skipped(md.relative_to(specs))]
+    checked = [root / f for f in files if any(fnmatch.fnmatch(f, g) for g in config["cite_docs"]) and (root / f).is_file()]
+    checked = [md for md in dict.fromkeys(checked) if md not in docs]
+    for md in docs + checked:
         text = FENCE.sub("", md.read_text())
         pinned += len(PINNED.findall(text))
         for m in CITE.finditer(text):
@@ -845,7 +852,7 @@ def cites(specs):
                 continue
             count += 1
             prefix, path, symbol = m.group(1), m.group(2), m.group(6)
-            cite, file = m.group(0).strip("`"), str(md.relative_to(specs))
+            cite, file = m.group(0).strip("`"), os.path.relpath(md, specs)
             target, reason = resolve(md, prefix, path)
             if reason:
                 problems.append({"file": file, "cite": cite, "reason": reason})
@@ -872,6 +879,9 @@ def cites(specs):
                     continue
                 problems.append({"file": file, "cite": cite, "reason": label + why})
                 ok = False
+            if ok and md in checked:  # a line pointer outside a spec has no Status that ends it
+                problems.append({"file": file, "cite": cite, "reason": "line citation in a checked doc: cite a symbol"})
+                continue
             why = ok and line_warn(md, target)
             if why:
                 warnings.append({"file": file, "cite": cite, "reason": why})

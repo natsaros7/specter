@@ -16,7 +16,7 @@ change in place. No installer change, no config key for the factory, no new gate
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/docs-truth/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
 
-- [ ] 1 **Docs cite code by symbol, checked.** `cite_docs`, the line rule, constants; guardrails.md by symbol — [REQ-V290-01] [REQ-V290-07] [REQ-V290-08]
+- [x] 1 **Docs cite code by symbol, checked.** `cite_docs`, the line rule, constants; guardrails.md by symbol — [REQ-V290-01] [REQ-V290-07] [REQ-V290-08]
   Goal: a renamed function or constant turns G4 red in every doc that cites it, and no doc cites a line number
   Read: design.md Checked docs, Claims fixed (task 1 rows), Q1; `kit/scripts/spec_lint.py#cites`;
   `kit/scripts/spec_lint.py#definitions`; `tests/sections/citations.sh`
@@ -30,7 +30,7 @@ change in place. No installer change, no config key for the factory, no new gate
   Verify: `sh tests/gates.sh --docker --only G3` exits 0 with the new citations cases; `python3 kit/scripts/spec_lint.py
   --specs .specs --cites` exits 0 and its count grows by guardrails.md's citations; `sh tests/gates.sh --docker --only G1`
   and `--only G4` exit 0; then the full gates through `gates.py --head`
-- [ ] 2 **Every picture from code-derived data.** `docs/lifecycle.md`, the views, fact labels read, duplicates out · after: 1 — [REQ-V290-02] [REQ-V290-03] [REQ-V290-04]
+- [x] 2 **Every picture from code-derived data.** `docs/lifecycle.md`, the views, fact labels read, duplicates out · after: 1 — [REQ-V290-02] [REQ-V290-03] [REQ-V290-04]
   Goal: the maintainer's task-flow page lives in the repo, and a change to the code, the config or the roster makes the
   pictures that draw it stale in G4
   Read: design.md The lifecycle table, The views, One picture per subject, Q2 to Q4;
@@ -48,7 +48,7 @@ change in place. No installer change, no config key for the factory, no new gate
   exits 0; `python3 tests/look_check.py` and `python3 tests/org_check.py --root . --config orchestrator/config.example.json`
   exit 0; `git grep` of each deleted name outside dated records prints nothing; then the full gates through `gates.py
   --head`
-- [ ] 3 **Operator guide, config reference, check.** README split, `docs/factory-config.md`, `tests/docs_check.py` in G4 · after: 1 — [REQ-V290-05] [REQ-V290-07] [REQ-V290-08]
+- [x] 3 **Operator guide, config reference, check.** README split, `docs/factory-config.md`, `tests/docs_check.py` in G4 · after: 1 — [REQ-V290-05] [REQ-V290-07] [REQ-V290-08]
   Goal: the operator reads a short guide; every config key and default is written down, and G4 fails when the code and
   the page disagree
   Read: design.md Operator guide, config reference, docs check, Claims fixed (task 3 rows), Q6, Q7;
@@ -62,7 +62,7 @@ change in place. No installer change, no config key for the factory, no new gate
   and both values), and G4's host wall time before and after. Guarded and trust layer: built by hand on deep; deep review
   Verify: `python3 tests/docs_check.py` exits 0; `wc -l orchestrator/README.md` ≤ 200; `python3 kit/scripts/spec_lint.py --specs .specs --cites` exits 0 (no
   citation past the shorter README); `sh tests/gates.sh --docker --only G4` and `--only G6` exit 0; then the full gates through `gates.py --head`
-- [ ] 4 **One newcomer path, short pages first.** Glossary, how-it-works rewritten, pipeline.md merged, kit claims fixed · after: 2, 3 — [REQ-V290-06] [REQ-V290-07]
+- [x] 4 **One newcomer path, short pages first.** Glossary, how-it-works rewritten, pipeline.md merged, kit claims fixed · after: 2, 3 — [REQ-V290-06] [REQ-V290-07]
   Goal: a newcomer reads README, the glossary and a 120-line how-it-works and knows what runs, who acts and where to
   look next
   Read: design.md Newcomer path, Claims fixed (task 4 rows), Q5; `docs/lifecycle.md`; `docs/overview/task-flow.html`;
@@ -77,7 +77,7 @@ change in place. No installer change, no config key for the factory, no new gate
   --config orchestrator/config.example.json` exit 0; `wc -l docs/how-it-works.md` ≤ 120; `git grep -n 'pipeline\.md'` outside dated
   records, `tests/sections/upgrade.sh` and `examples/acme-shop/eval/README.md` prints nothing; `spec_lint --cites` exits 0; `sh tests/gates.sh --docker --only G3` exits 0 (the upgrade cases);
   then the full gates through `gates.py --head`
-- [ ] 5 **Story PR, proof, release notes.** CHANGELOG and the full gate at the story tip · after: 1, 2, 3, 4 — [REQ-V290-07] [REQ-V290-08]
+- [x] 5 **Story PR, proof, release notes.** CHANGELOG and the full gate at the story tip · after: 1, 2, 3, 4 — [REQ-V290-07] [REQ-V290-08]
   Goal: the maintainer merges one story PR whose docs match the code, with the drift checks shown going red and green
   Read: the task PRs' transcripts; `docs/overview/README.md` (the release refresh rule)
   Do: CHANGELOG (the story; `cite_docs` and the deleted `pipeline.md` under "Kit, installed on upgrade"; the #550 line);
