@@ -276,7 +276,7 @@ def sidecar(name, cfg, env):
     finally:  # the gate container too: a timed-out one is only confirmed stopped, and it holds the volume until removed
         left = [obj for obj, args in ((name, ("rm", "-f", name)), (side, ("rm", "-fv", side)), (vol, ("volume", "rm", vol)),
                                       (net, ("network", "rm", net)))
-                if (r := dk(*args)).returncode and not re.search(r"no such|not found", r.stderr, re.I)]
+                if (r := dk(*args)).returncode and not re.search(r"no such|not found|already in progress", r.stderr, re.I)]
         if left:
             raise RuntimeError(f"gate sidecar: left over {', '.join(left)}; remove by hand: docker rm -fv {side} {name}; "
                                f"docker volume rm {vol}; docker network rm {net}")

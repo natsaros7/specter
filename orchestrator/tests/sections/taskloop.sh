@@ -252,7 +252,7 @@ wrap32; end32; keepj=1; org32 "$S/c" "$PC"; keepj=; d32=$(body32 organize 100-di
   && [ "$(ls "$W/journal" | grep -c '^20260101T00000[1-4]-')" = 4 ] \
   && [ "$(git -C "$S/c" branch --list 'orch/f/*' --format='%(refname:short)')" = orch/f/integration ] \
   || fail "o32l: story end wanted the ended runs' things gone, the live run's and X32's kept (rc=$rc): $out $err $(cat "$LOG")"
-for w32 in 'Merged since' 'In flight' 'Waiting on you' 'Milestones' '- removed: 2 containers, 1 networks, 2 work dirs, 2 local branches'; do
+for w32 in 'Merged since' 'In flight' 'Waiting on you' 'Milestones' '- removed: 2 containers, 1 networks, 0 volumes, 2 work dirs, 2 local branches'; do
   printf '%s\n' "$d32" | grep -qF -- "$w32" || fail "o32l: the digest wanted '$w32': $d32"; done
 printf '%s\n' "$d32" | grep -q '^- next: final review of #1; command: ' && body32 story 100 | grep -qx -- "- cleaned: $tip" && [ "$(on100 100)" = 1 ] \
   || fail "o32l: wanted one digest on the card with the ask, and the marker's cleaned: $d32 / $(body32 story 100)"
