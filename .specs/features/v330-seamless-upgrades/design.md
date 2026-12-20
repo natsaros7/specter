@@ -7,8 +7,7 @@ both. **Test from a real release**: section 15r installs the last tag, edits it 
 
 Trust: task 1 touches `kit/scripts/install.py` (the installer), `tests/gates.sh`, `tests/*` and `VERSION`; task 2
 touches `kit/docs/`, `kit/scripts/` (installed in projects) and the installer; task 3 touches `tests/gates.sh` and
-`tests/sections/`; task 4 touches `orchestrator/*`, `tests/live/factory/line.py` (guarded by `orchestrator/workspace.py#GUARD_EXTRA`), `kit/CONTRACT`
-and the installer's `KIT_PARTS`. Each is on the trust
+`tests/sections/`; task 4 touches `orchestrator/*`, `kit/CONTRACT` and the installer's `KIT_PARTS`. Each is on the trust
 row or a guarded path: **built by hand on deep, reviewed deep** (autonomy.md Tiers). Reserved-list items for the
 maintainer's story-PR merge: the dev label and its release steps, the `+<commit>` in `.specs/kit/VERSION`, the
 no-action and stub rule, the release tree streamed by `tests/gates.sh`, `kit/CONTRACT` and the preflight halt.
@@ -26,8 +25,7 @@ no-action and stub rule, the release tree streamed by `tests/gates.sh`, `kit/CON
 | `kit/scripts/spec_lint.py#broken_links` | Checks a link's path, not its anchor: a stub at the path is enough | task 2 |
 | `orchestrator/core.py#preconditions` | The preflight that `plan`, `prepare` and `organize` run at HEAD | task 4 |
 | `orchestrator/gatebox.py#takes_scope` | The one fit probe today; becomes a contract read | task 4 |
-| `tests/live/factory/line.py#main` | The line driver's merge command, today `<clone>/kit/scripts/merge_bar.py` | task 4 |
-| `orchestrator/gatebox.py#export` | Shallow, no tags: the gate box has no release tree | task 3 |
+| The line driver's merge path fix (separate PR, `line.merge_cmd`) | `tests/live/factory/line.py` runs the clone's `.specs/kit/scripts/merge_bar.py` | task 4 (its surface check) |
 
 ## Approach
 
@@ -36,7 +34,7 @@ no-action and stub rule, the release tree streamed by `tests/gates.sh`, `kit/CON
 | The dev label | `VERSION`, `kit/scripts/install.py` (`install`, `vtuple`, `notes`), `tests/gates.sh` (G4 row), `tests/readme_check.py` C5, `docs/overview/roadmap.svg`, release steps | [REQ-V330-01] |
 | No manual step | `kit/docs/upgrading.md`, two stubs, `.specs/.gitignore`, G3 15b | [REQ-V330-02] |
 | The real-release test | `tests/sections/upgrade.sh` (15r), `tests/sections.order`, `tests/gates.sh` (`--docker` stream) | [REQ-V330-03] |
-| The kit contract | `kit/CONTRACT`, `orchestrator/kitload.py`, `orchestrator/gatebox.py`, `orchestrator/core.py`, `tests/live/factory/line.py`, G6 | [REQ-V330-04] |
+| The kit contract | `kit/CONTRACT`, `orchestrator/kitload.py`, `orchestrator/gatebox.py`, `orchestrator/core.py`, G6 | [REQ-V330-04] |
 
 ### The dev label ([REQ-V330-01], Q1, Q2)
 
@@ -139,18 +137,17 @@ The surface, every base-kit path the orchestrator runs, reads or prints at `0f1c
 | `scripts/track.py` | `orchestrator/operations.py#story_end` | `--status --repo` (printed) |
 | `roles/<role>.md` | `orchestrator/dispatch.py#card` | the card text; retired names as fallback |
 | `playbooks/goal.md`, `playbooks/new-feature.md` | `orchestrator/spec_station.py#write` | the playbook text |
-| `scripts/merge_bar.py` | `tests/live/factory/line.py#main` (from this story) | `<pr> --repo` with `--config FILE` or `--skip-track`; `--audit`; exit 3 means the audit failed |
+| `scripts/merge_bar.py` | `tests/live/factory/line.py` (`merge_cmd`, separate PR) | `<pr> --repo` with `--config FILE` or `--skip-track`; `--audit`; exit 3 means the audit failed |
 | `CONTRACT`, `VERSION` | `contract(base)` in `orchestrator/kitload.py` (from this story) | an integer; the label |
 
 `orchestrator/kitload.py#kit` and `orchestrator/scan.py` load the sibling kit beside the orchestrator, not the base's,
 and `orchestrator/operations.py#TRACK` runs the sibling `track.py`: all three are outside the contract.
 
-**Which merge bar the driver runs.** It runs the project's `.specs/kit/scripts/merge_bar.py` from the `--clone` (a clean
+**Which merge bar the driver runs** (fixed in its own PR; this story only lists it). It runs the project's `.specs/kit/scripts/merge_bar.py` from the `--clone` (a clean
 clone at `origin/main`, so its kit is the trusted one). The alternative was the driver's own specter copy. The project's
 copy wins because `merge_bar.py` imports `pr_body` and `_lib` beside it, and its bar must read a PR body as that project's
 `ready.py` and `pr_body.py` write it. A newer copy from specter could refuse a body the project's older kit wrote, which is
-the skew this story removes. `v0.14.0`'s `merge_bar.py` has the same usage, so the call is in contract 1. On specter,
-`.specs/kit` links to `../kit` (v310), so the same path works there.
+the skew this story removes. `v0.14.0`'s `merge_bar.py` has the same usage, so the call is in contract 1.
 
 - `kit/CONTRACT`: `2\n`. Contract 1 is `v0.14.0`'s surface (no `--scope`), contract 2 today's. `KIT_PARTS` gains
   `"CONTRACT"` (one tuple element), so it is copied, listed in MANIFEST and removed on uninstall with the kit.
@@ -167,15 +164,12 @@ the skew this story removes. `v0.14.0`'s `merge_bar.py` has the same usage, so t
   `contract_fail(base, repo)` (in `kitload.py`) returns the fail line or None. The three lines that check
   `spec_lint.py` (`script = ...`, `if not script.is_file():`, `return [...]`) become three that check both:
   `script, why = ..., contract_fail(base, repo)`, `if why or not script.is_file():`, `return [why or <the old line>]`.
-- `tests/live/factory/line.py#main`: `merge` runs `a.clone.resolve() / ".specs/kit/scripts/merge_bar.py"`.
-- Between task 1 and task 4, specter's own kit reads `0.15.0-dev` with no `CONTRACT`. It counts as contract 1, so its
-  rounds run every gate row (no `--scope`). That is harmless, since every task here is built by hand.
 - G6 cases: the five `preconditions` cases of [REQ-V330-04] on fixture repos. The surface case greps `orchestrator/*.py`
   and `tests/live/factory/line.py` for `.specs/kit/<file>`, a path ending in a file name (`\.specs/kit/[\w/{}.-]+\.(py|md)`
   or `CONTRACT`/`VERSION`, so bare folders like `.specs/kit/scripts` and `.specs/kit` are not names); for
   `self.kit("<script>"`; and for `import <name>` inside a `*_CHILD` string. It fails on a name `KIT_SURFACE` lacks; an
-  f-string part such as `roles/{role}.md` is listed as written. The equality case reads the sibling `kit/CONTRACT`. Section o32's o32i case
-  (`orchestrator/tests/sections/taskloop.sh`) asserts the driver's merge command.
+  f-string part such as `roles/{role}.md` is listed as written. The equality case reads the sibling `kit/CONTRACT`. line.py is read only, never
+  changed, here.
 
 ## Decisions
 
@@ -207,7 +201,7 @@ the skew this story removes. `v0.14.0`'s `merge_bar.py` has the same usage, so t
 - decided: a 2026-12-20 maintainer (#738 comment: "stays as a stub for good ... One list in the kit names every stub, and a check keeps their targets real"; a deliberate exception to clean removal, for installed files only)
 
 ### Q5 Where does the real-release test get the release?
-- a: The last tag from git: `tests/gates.sh --docker` streams its archive with HEAD's, a bare run uses `git archive`, and a checkout without the tag (the gate box) prints a SKIP line — no fixture to keep; the factory's own G3 skips it, the story gates run it.
+- a: The last tag from git: `tests/gates.sh --docker` streams its archive with HEAD's, a bare run uses `git archive`, and a checkout without the tag prints a SKIP line — no fixture to keep; a shallow or tagless bare run skips it, the run of record runs it.
 - b: Commit a frozen copy of the `v0.14.0` kit under `tests/fixtures/` — runs everywhere; 86 files to refresh each release.
 - c: Download the release from GitHub — needs network; G3 has none.
 - recommended: a
@@ -259,7 +253,7 @@ contract pair).
 - G4: the release check and C5 pass with `VERSION` `0.15.0-dev`; `docs_diagrams.py check` passes after the roadmap is
   regenerated.
 - G6: the `preconditions` window cases, `takes_scope` on contract 1 and 2, the surface case (with line.py), the
-  `CONTRACT` pair, the merge command in section o32 (o32i).
+  `CONTRACT` pair.
 
 ## Rollout / rollback
 
@@ -293,5 +287,5 @@ Order: 1, 2, 3, 4. The full task text is in tasks.md.
 ### Task 4
 - **Touches:** `kit/CONTRACT` (new), `kit/scripts/install.py` (`KIT_PARTS`), `orchestrator/kitload.py` (`CONTRACTS`,
   `contract`, `contract_fail`, `KIT_SURFACE`), `orchestrator/gatebox.py` (`takes_scope`), `orchestrator/core.py`
-  (`_lint`, the import), `tests/live/factory/line.py` (`main`), `orchestrator/tests/sections/taskloop.sh` (section o32, its o32i case),
+  (`_lint`, the import),
   `orchestrator/tests/` (the G6 cases; the file each lands in is the builder's), `kit/docs/upgrading.md` (one line in 0.15.0), `CHANGELOG.md`.

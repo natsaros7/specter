@@ -51,7 +51,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   Goal: G3 installs the last tag into a fixture, edits it as a user would, upgrades it to HEAD and gates it, with no
   manual step and in under 10 s
   Read: design.md The real-release test, Q5; `tests/gates.sh` (the `--docker` clean and dirty paths);
-  `orchestrator/gatebox.py#export`; `tests/sections/upgrade.sh` (15, 15c); `tests/lib.sh` (`sect`)
+  `tests/sections/upgrade.sh` (15, 15c); `tests/lib.sh` (`sect`)
   Do: red first: 15r on a tree with tasks 1 and 2 reverted fails on the "is current" line and the broken
   `pipeline.md` link. Then the `--docker` stream (`git archive --prefix=.release/`, `tar -xif -`, the move to
   `/tmp/release`, `SPECTER_RELEASE_TREE`), 15r with its SKIP line and Q4's file check (no release kit file missing, each listed doc
@@ -64,16 +64,14 @@ outside its window. No new config key, no new gate row, no new dependency.
 - [ ] 4 **The kit contract at preflight.** kit/CONTRACT, the orchestrator's window, the surface list; story PR · after: 1 — [REQ-V330-04]
   Goal: the factory runs on a kit of the current or the previous contract, stops at preflight on any other with the
   command that fixes it, and the list of what it calls in the kit can't drift
-  Read: design.md The kit contract (the surface table, which merge bar the driver runs), Q6;
-  `orchestrator/gatebox.py#takes_scope`; `orchestrator/core.py#preconditions` and `orchestrator/core.py#_lint`;
-  `orchestrator/kitload.py#kit`; `orchestrator/workspace.py#kit`; `tests/live/factory/line.py#main`;
+  Read: design.md The kit contract (the surface table), Q6; `orchestrator/gatebox.py#takes_scope`;
+  `orchestrator/core.py#preconditions` and `orchestrator/core.py#_lint`; `orchestrator/kitload.py#kit`;
+  `orchestrator/workspace.py#kit`; `tests/live/factory/line.py` (read only: its merge path is fixed in its own PR);
   `kit/scripts/install.py#KIT_PARTS`
-  Do: red first: the G6 cases of [REQ-V330-04] fail on today's tree, and the surface case names line.py's
-  `kit/scripts/merge_bar.py`. Then `kit/CONTRACT`, `KIT_PARTS`, `CONTRACTS`, `contract`, `contract_fail` and
+  Do: red first: the G6 cases of [REQ-V330-04] fail on today's tree. Then `kit/CONTRACT`, `KIT_PARTS`, `CONTRACTS`, `contract`, `contract_fail` and
   `KIT_SURFACE` in `kitload.py` with the bump rule as its comment, `takes_scope`, the check in `_lint` (net 0 lines,
-  `core.py` at or under 400), line.py's merge command and its o32i case, one line in the 0.15.0 block of `upgrading.md`, CHANGELOG. Then open the story PR to `main`, summary
+  `core.py` at or under 400), one line in the 0.15.0 block of `upgrading.md`, CHANGELOG. Then open the story PR to `main`, summary
   first, with the reserved-list items. Guarded (`orchestrator/*`) and installer: built by hand on deep; deep review. The
   maintainer merges the story PR
-  Verify: `ORCH_SELFTEST_ONLY=o32 sh orchestrator/selftest.sh` exits 0; `sh tests/gates.sh --docker --only G6` and
-  `--only G3` exit 0; `SELFTEST_ONLY=15r sh tests/selftest.sh` exits
+  Verify: `sh tests/gates.sh --docker --only G6` and `--only G3` exit 0; `SELFTEST_ONLY=15r sh tests/selftest.sh` exits
   0 (the upgraded kit holds `CONTRACT`); then the full gates at the story tip through `gates.py --head`
