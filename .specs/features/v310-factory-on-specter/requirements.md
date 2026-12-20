@@ -1,6 +1,6 @@
 # v310 Factory on specter: the factory runs on specter itself, and the deleted mirror leaves no trace — Requirements
 
-Status: Proposed 2026-12-20 (Q1 to Q5 decided by the planner on the maintainer's delegation, #686 and #727; see design.md Decisions)
+Status: Done 2026-12-20 (story PR #741 to main; tasks #733, #737, #740; Q1 to Q5 decided by the planner on the maintainer's delegation, #686 and #727; see design.md Decisions)
 Tracker: #727 (the factory runs on specter itself; no mirror reference left in the repo). Part of v1 (#686), before its
 item 4 resumes: v300 (#401) tasks 2 and 3 run after this story, on the recipe it renames.
 Story branch `story/factory-on-specter/integration`, cut from `main` at `ae6bc26` or later.

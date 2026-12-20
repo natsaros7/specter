@@ -17,7 +17,7 @@ driver live in `tests/live/factory/`. No installer change, no config key, no new
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/factory-on-specter/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
 
-- [ ] 1 **Specter installed in itself.** The `.specs/kit` link, guards on it and `kit/`, the box's docker rule, `--specs` — [REQ-V310-01]
+- [x] 1 **Specter installed in itself.** The `.specs/kit` link, guards on it and `kit/`, the box's docker rule, `--specs` — [REQ-V310-01]
   Goal: `specter_run.py plan` and `check_gates` pass on a plain clone of specter, the gate box can run specter's own rows,
   the assemble station's `ready.py` reads `.specs`, and a task that repoints the link or edits `kit/` trips the guard
   Read: design.md Installed in itself, Q1; `orchestrator/core.py#preconditions`; `orchestrator/gatebox.py#argv`;
@@ -33,7 +33,7 @@ driver live in `tests/live/factory/`. No installer change, no config key, no new
   Verify: `SELFTEST_ONLY="36 13b3" sh tests/selftest.sh` exits 0 (13b3: the guards cases); `sh tests/gates.sh
   --docker --only G1`, `--only G3` and `--only G6` exit 0 (G3 runs in the container, so section 36's in-container case runs); then the
   full gates through `gates.py --head`
-- [ ] 2 **One recipe on specter.** Recipe and driver moved to tests/live/factory, mirror steps gone · after: 1 — [REQ-V310-02]
+- [x] 2 **One recipe on specter.** Recipe and driver moved to tests/live/factory, mirror steps gone · after: 1 — [REQ-V310-02]
   Goal: the maintainer runs the factory on specter from `tests/live/factory/README.md` with a plain clone, and every live
   file names the new path
   Read: design.md The recipe on specter (the step table), Q2, Q3; the old recipe and `line.py`;
@@ -46,7 +46,7 @@ driver live in `tests/live/factory/`. No installer change, no config key, no new
   docs/design/docs_diagrams.py check`, `python3 kit/scripts/spec_lint.py --specs .specs --cites`, `python3 tests/org_check.py
   --root . --config orchestrator/config.example.json` and `python3 tests/docs_check.py` exit 0; `sh tests/gates.sh --docker
   --only G6` exits 0; then the full gates through `gates.py --head`
-- [ ] 3 **History reworded; the name check; story PR.** Two folders renamed, 80 files reworded, G4 check · after: 2 — [REQ-V310-03] [REQ-V310-04]
+- [x] 3 **History reworded; the name check; story PR.** Two folders renamed, 80 files reworded, G4 check · after: 2 — [REQ-V310-03] [REQ-V310-04]
   Goal: `git grep -i` on the old name prints nothing, every fact in the history still reads the same, and G4 fails if the
   name comes back
   Read: design.md History, The check, Q4, Q5; `git grep -il` output after task 2
