@@ -13,13 +13,14 @@ import subprocess
 from pathlib import Path
 
 import escalation
+import gatebox
 from halt import Halt
 from stream import _open_regular, read_result
 from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
-# The scripts a Gates row runs (scripts/, mvnw, .mvn/) are guarded: host mode runs them on the host, and in container mode an edit
-# could still fake a green gate.
+# The scripts a Gates row runs are guarded: these usual homes (scripts/, mvnw, .mvn/), plus each row's own entry script at base
+# (Workspace.guarded). Host mode runs them on the host, and in container mode an edit could still fake a green gate.
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
@@ -244,6 +245,13 @@ class Workspace:
             if target in (".", "..") or target.startswith("../"):
                 raise Halt(1, f".specs/kit links outside the base ({target})", kind="decision", cause=escalation.ENVIRONMENT)
             extra = GUARD_EXTRA + [target + "/*"]
+        try:  # each Gates row's entry script (tests/gates.sh on specter), only the base's table: a task may not edit its own judge
+            # Entry scripts only, not the tests they run (tests/sections/*): guarding every test would make normal work a by-hand
+            # task, and the Inspector reads a test edit; the script that decides what runs and what passes is what must not move.
+            entry = gatebox.entry_scripts(gatebox.rows((self.base_wt / ".specs/steering/spec-rules.md").read_text(encoding="utf-8")))
+        except (OSError, ValueError):  # no rules file, or a table check_gates refuses before any dispatch
+            entry = []
+        extra = extra + entry
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}

@@ -85,6 +85,23 @@ def _rel(path):
     return not path.startswith(("-", "/", "~")) and ".." not in path.split("/")
 
 
+def _script(w):
+    """The repo script a segment `sh|bash|python3 <path> ...` runs, or None."""
+    return posixpath.normpath(w[1]) if w[0] in ("sh", "bash", "python3") and len(w) > 1 and _rel(w[1]) else None
+
+
+def entry_scripts(cmds):
+    """The repo scripts the rows start: `sh|bash|python3 <path>` and `./<path>`; an unparseable row names none (refusal refuses it)."""
+    out = set()
+    for cmd in cmds:
+        try:
+            segs = [w for w in _segments(cmd) if w]
+        except ValueError:
+            continue
+        out |= {p for w in segs for p in (_script(w), posixpath.normpath(w[0]) if "/" in w[0] and _rel(w[0]) else None) if p}
+    return sorted(out)
+
+
 def refusal(cmds, container, guarded):
     """Why these Gates rows may not run, or None. Container: the gate container has no docker, so a row with a word (not a
     flag) naming docker is refused. Host: every segment must be `sh|bash|python3 <guarded path> ...` or `mkdir -p <dir>...`, nothing else.
@@ -112,8 +129,8 @@ def refusal(cmds, container, guarded):
             plain = not any(ch in t for t in w for ch in "`$()")  # no substitution or subshell
             if plain and w[0] == "mkdir" and w[1:2] == ["-p"] and len(w) > 2 and all(map(_rel, w[2:])):
                 continue
-            if plain and w[0] in ("sh", "bash", "python3") and len(w) > 1 and _rel(w[1]):
-                paths[posixpath.normpath(w[1])] = cmd
+            if plain and _script(w):
+                paths[_script(w)] = cmd
                 continue
             return (f"gates: runtime host runs only `sh|bash|python3 <guarded script> ...` and `mkdir -p <dir>` on the host, where a "
                     f"build tool or interpreter would run files a worker can edit; refused {' '.join(w)!r} in {cmd!r} "

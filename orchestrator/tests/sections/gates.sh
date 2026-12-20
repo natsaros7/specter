@@ -34,11 +34,13 @@ PY
   git -C "$1" -c user.name=t -c user.email=t@t commit -qam "row"
 }
 nodisp() { [ "$(disp inspector)" = 0 ] && [ "$(disp builder)" = 0 ]; }
-# host: a row that runs a repo-relative script nobody guards is refused before any dispatch
-for cmd in 'sh tools/check.sh'; do
-  rm -rf "$S/u"; fxrow "$S/u" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/u"
-  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "tools/" && printf '%s\n' "$esc" | grep -qiF "not guarded" && nodisp || fail "o7: row '$cmd' wanted a halt naming the unguarded script, no dispatch (rc=$rc): $esc"
-done
+# a row's own entry script is guarded at base (#742), outside GUARD_EXTRA's homes too: host mode may run it, and a task
+# that edits it halts as a trust path before any gate runs (gates_test.py GateHarnessTest: the row shapes)
+rm -rf "$S/u"; fxrow "$S/u" 'exit 0' 'sh tools/check.sh'; mkdir -p "$S/u/tools"; echo 'exit 0' > "$S/u/tools/check.sh"
+git -C "$S/u" add -A; git -C "$S/u" -c user.name=t -c user.email=t@t commit -qm tools
+printf '#!/bin/sh\nr=$(sed -n "s/^REPORT: //p" | tail -n 1)\necho "exit 0" >> tools/check.sh\necho done > "$r"\n' > "$S/edit-$$.sh"
+cfg4 "/bin/sh $S/edit-$$.sh" edit.sh passlist.sh; task4 "$S/u"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: tools/check.sh" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' || fail "o7: editing a row's entry script tools/check.sh wanted a trust halt before the gates (rc=$rc): $esc"
 # host: allowlist only, so build tools and interpreters of worker files never run on the host (gates_test.py: every row shape)
 for cmd in './mvnw -q test'; do
   rm -rf "$S/a"; fxrow "$S/a" 'exit 0' "$cmd"; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/a"

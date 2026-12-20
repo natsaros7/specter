@@ -24,8 +24,10 @@ of specter), `<clone>` the driver's second clone, `<run>` a directory for the ru
    `platform.token_cmd` runs `orchestrator/app-token.sh` with the factory App's ids, `"runtime": "container"` and
    `"container_allowed": "<YYYY-MM-DD> <who>"`, and the box token is in the shell's environment (`orchestrator/core.py#load_config`
    exits 2 without them; the orchestrator README, Container runtime). A config copied from a run on an earlier scratch copy gets
-   three values wrong: `app-token.sh`'s 4th argument (the repo name) is `specter`, `platform.bot` is the factory App's bot login
-   on specter, and `platform.maintainers` lists the logins that may clear a hold on specter.
+   `app-token.sh`'s 4th argument (the repo name) wrong: it is `specter`. Check `platform.maintainers`, the logins that may clear a
+   hold on specter. `platform.bot` belongs to the App, so it stays the same when the same App is installed on specter. A config
+   written fresh from the example has no `platform.bot_user_id`: set it to the bot's GitHub user id, or the factory's commits come
+   out as `specter-run@localhost` and are not attributed (#283).
 6. Make the driver's `<clone>`: a second clone of specter, clean at `origin/main`, neither `<src>` nor a worktree of it
    (`line.py` refuses both): `git clone -q git@github.com:natsaros7/specter.git "$(mktemp -d "$HOME/specter-clone.XXXXXX")"`.
 7. A kit script run by hand on specter passes `--specs .specs` (`python3 .specs/kit/scripts/<script> --specs .specs ...`): through
