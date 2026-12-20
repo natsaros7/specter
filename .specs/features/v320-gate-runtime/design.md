@@ -89,7 +89,7 @@ Images, not committed.
    read (the design's default: a one-shot `chmod 1777` of the fresh volume by a root container with `--cap-drop ALL`,
    `--network none`). Record how long the sidecar's removal takes with its inner images (the teardown's bound).
 4. Two such pairs at once: no port or name clash, both green; memory of both pairs plus two boxes against the VM's.
-5. The prep step with design.md's exact prep argv (below), not a looser one: `25.0.4-tem` into a fresh `specter-jdk`
+5. The prep step with design.md's exact prep argv (below), not a looser one: `25.0.4-tem` into a `specter-jdk` that has never existed (its owner then comes from the image)
    (miss), again (hit), and two at once on an empty volume (the lock holds, both see a complete JDK). Record sdkman's
    version and whether its install output shows a checksum check; pin the installer if a pin exists, else the
    Dockerfile's `shortcut:` stands.
@@ -126,7 +126,9 @@ orchestrator/container` (the README, the factory recipe, `preflight`) still buil
 `orchestrator/container/gate.Dockerfile`, holds two stages, each built with `-f` and `--target`:
 
 - `toolchain`: `FROM ubuntu:24.04` (pinned like the box's base), `curl ca-certificates zip unzip tar bash`, a non-root
-  user owning `/opt/sdkman`, sdkman installed there with `sdkman_auto_answer=true` and `sdkman_selfupdate_feature=false`.
+  user owning `/opt/sdkman` and `/opt/sdkman/candidates/java` (the volume's mount point, created in the image so a
+  fresh `specter-jdk` takes that user as owner on first mount; sdkman's installer makes `candidates/` but not `java/`),
+  sdkman installed there with `sdkman_auto_answer=true` and `sdkman_selfupdate_feature=false`.
   `docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.1 orchestrator/container`.
   The installer is pinned if task 1 finds a pin; else `shortcut: sdkman installer fetched unpinned at build time, upgrade
   to a pinned release when a rebuild changes sdkman's version`.
@@ -178,9 +180,11 @@ bridge, which has outbound and is not the box's `--internal` network. It runs as
 volume takes that user's ownership from the image's directory on first mount, and a non-root `tar` never tries to restore
 the archive's owners, which `--cap-drop ALL` would refuse. The script (a constant) takes the id as `$1`: with
 `C=/opt/sdkman/candidates/java` (the volume is sdkman's java candidates dir, so an install lands at the volume's
-`/<id>/`), `flock -w 600 $C/.lock`, then a hit when `$C/$1/.specter-ok` exists, else remove any partial `$C/$1`, `sdk
+`/<id>/`), `flock -w $W $C/.lock` with `W = PREP_TIMEOUT_S` passed in, then a hit when `$C/$1/.specter-ok` exists, else remove any partial `$C/$1`, `sdk
 install java "$1"`, `touch $C/$1/.specter-ok` last (sdkman's own `current` link there is unused). It prints `hit` or
-`miss`. The client runs under `subprocess.run(timeout=PREP_TIMEOUT_S)` (a constant, 900 until task 1 measures a miss), and
+`miss`. `PREP_TIMEOUT_S` is one install's bound (a constant, 900 until task 1 measures a miss); the lock waits at most one
+install, so the client runs under `subprocess.run(timeout=2 * PREP_TIMEOUT_S + 30)`: a waiter outlasts the holder's whole
+install, then makes its own. And
 `finally` calls `_box_kill(<name>)` with confirm, so a killed client never leaves a container holding the lock. A non-zero
 exit, a timeout or the lock's `-w` running out halts `infra` with the last output line quoted (`escalation.clean`).
 
@@ -204,10 +208,15 @@ extra argv. About 50 lines. For gate container `<name>`:
 |---|---|---|
 | Network | `<name>-net` | `docker network create --label specter-run=<run>` (a normal bridge, not `--internal`, not `bridge`) |
 | Tree volume | `<name>-tree` | `docker volume inspect` must fail first (`create` succeeds on an existing name), then `docker volume create --label ...` and task 1's ownership recipe |
-| Sidecar | `<name>-docker` | `docker run -d --rm --init --name ... --label ... --network <name>-net <task 1's flags and env, the API forward to 127.0.0.1:2375> --memory <box_memory> --cpus <gate_cpus> --pids-limit 4096 -v <name>-tree:/gates-tree --entrypoint timeout <DIND> -k 10 <timeout_s + 60> <the image's entrypoint and task 1's daemon args>` |
+| Sidecar | `<name>-docker` | `docker run -d --rm --init --name ... --label ... --network <name>-net <task 1's flags and env, the API forward to 127.0.0.1:2375> --memory <box_memory> --cpus <gate_cpus> --pids-limit 4096 -v <name>-tree:/gates-tree --entrypoint timeout <DIND> -k 10 <SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S> <the image's entrypoint and task 1's daemon args>` |
 
 The `timeout` bounds the daemon as the box's and the gate's bound theirs, so a crashed or SIGKILLed orchestrator never
-leaves a daemon a hostile diff controls running with open outbound. Ready when `docker exec <name>-docker docker -H
+leaves a daemon a hostile diff controls running with open outbound. Its bound, `SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S`, never fires before the
+orchestrator is done with the gate run: the sidecar's clock starts up to `SIDECAR_WAIT_S` before the gate's; the gate's
+own bound is `timeout -k 10 <timeout_s + 30>`, so 40 s past `timeout_s`; `TEARDOWN_S` (a constant, task 1's sidecar
+removal time plus margin) covers the kill and the wait for removal. So a slow run, green or red, ends as the orchestrator
+decides, never as a lost daemon (`Cannot connect to the Docker daemon`, which `orchestrator/gaterun.py#env_fault` would
+turn into a `docker` halt). Ready when `docker exec <name>-docker docker -H
 tcp://127.0.0.1:2375 info` exits 0, polled for `SIDECAR_WAIT_S` (a constant, 60 until task 1 measures). The gate's extra
 argv replaces `--network none` with `--network container:<name>-docker` and adds `-e DOCKER_HOST=tcp://127.0.0.1:2375 -e
 TESTCONTAINERS_RYUK_DISABLED=true -e GATES_TREE=/gates-tree/t -v <name>-tree:/gates-tree`. `PREP` copies into
@@ -215,9 +224,10 @@ TESTCONTAINERS_RYUK_DISABLED=true -e GATES_TREE=/gates-tree/t -v <name>-tree:/ga
 in the daemon. Ryuk is off because the whole daemon goes with the run.
 
 Teardown (the context manager's exit, also on SystemExit from SIGTERM): `_box_kill(<name>)` and
-`_box_kill(<name>-docker)`, both with `gone=True`: `orchestrator/core.py#_box_kill` gains that flag, which waits (bounded,
-`wait_s` from task 1's removal time) until `docker container inspect` says "No such container", not only stopped, because
-`--rm` removes a container, and the sidecar's anonymous storage with it, after it stops. Only then `docker volume rm
+`_box_kill(<name>-docker)`, both with `gone=True`: `orchestrator/core.py#_box_kill` gains that flag, which runs one `docker container wait
+--condition removed <name>` per container under one subprocess timeout (`TEARDOWN_S`), and counts its "No such
+container" as gone, instead of an inspect poll every 0.5 s: under the corporate scanners each process is expensive. It
+waits for removal, not only a stop, because `--rm` removes a container, and the sidecar's anonymous storage with it, after it stops. Only then `docker volume rm
 <name>-tree` and `docker network rm <name>-net`. Every failure is collected; any failure raises `RuntimeError` naming the
 leftovers and `docker rm -fv <name>-docker; docker volume rm <name>-tree; docker network rm <name>-net`, which both
 callers already turn into an `infra` halt. During SIGTERM that turns the run's end from exit 143 into an `infra` halt: a
@@ -254,8 +264,10 @@ than `container`, or without `gate_image`, exits 2 naming the key. `docs/factory
 ### Operator docs ([REQ-V320-06])
 
 The orchestrator README's Container runtime section: the two build lines; seeding `specter-box-m2` and `specter-acme-m2`
-for a JDK 25 project (`./mvnw -B dependency:go-offline` in the box image with `specter-jdk` mounted and `JAVA_HOME` set,
-the checkout on a path the VM sees); one line for #728's ask 3: "With `gate_docker`, stack gates (compose) are plain
+for a JDK 25 project (first the JDK installed with the prep's own argv, so `specter-toolchain` creates `specter-jdk` and its user owns it;
+then `./mvnw -B dependency:go-offline` in the box image with `specter-jdk:ro` mounted and `JAVA_HOME` set, the checkout
+on a path the VM sees; mounting `specter-jdk` in the box image first would create the volume root-owned and every later
+prep would fail); one line for #728's ask 3: "With `gate_docker`, stack gates (compose) are plain
 Gates rows run in the gate container against that gate run's own daemon; its fixed ports (8080 on `127.0.0.1`) live in the
 sidecar's network namespace, so two runs, or the maintainer's own stack on the VM, never clash"; the leftovers line
 (`docker ps -a`, `docker network ls`, `docker volume ls` with `--filter label=specter-run`; remove one run's by name with
@@ -427,14 +439,15 @@ and sidecar without changing them.
   directory outside the base halt; a CRLF file parses; none gives `(None, None)`; no paths reads the root; `#symbol` and
   `..` tokens skipped.
 - G6, guard: a diff touching `.sdkmanrc` or `services/a/.sdkmanrc` is a guarded hit (`Workspace.guarded`), the tripwire.
-- G6, fake docker, prep: the exact argv (no `--network`, the volume rw, the id its own argv item, the image, `flock -w`
-  in the script); a failed prep and a hung one (subprocess timeout, then `_box_kill`, confirmed) halt `infra` quoting the
+- G6, fake docker, prep: the exact argv (no `--network`, the volume rw, the id its own argv item, the image, `flock -w` at
+  `PREP_TIMEOUT_S`, the client's timeout `2 * PREP_TIMEOUT_S + 30`); a failed prep and a hung one (subprocess timeout, then `_box_kill`, confirmed) halt `infra` quoting the
   last line; `toolchain` journaled with id, source, hit, seconds, or `jdk: "image"` with a `warning`; the tip gate
   installs; box and gate argv carry the `:ro` mount, `JAVA_HOME` and the PATH shim only with an id.
-- G6, fake docker, `gate_docker`: network, volume and sidecar argv, with `timeout -k 10` and the API forward; the gate argv
+- G6, fake docker, `gate_docker`: network, volume and sidecar argv, with `timeout -k 10 <SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S>` and the API forward; the gate argv
   on (no `--network none`; the env and volume) and off (today's flags and mounts; `PREP` whose guarded parts run today's
-  copy when unset); teardown on green, red, timeout and SIGTERM, where inspect reports stopped, then "No such container",
-  before `volume rm` and `network rm` run; a sidecar still running after kill, an existing name, a daemon never ready and
+  copy when unset); teardown on green, red, timeout and SIGTERM: one `docker container wait --condition removed` per
+  container, its "No such container" counted as gone, before `volume rm` and `network rm` run, and a wait past `TEARDOWN_S`
+  halts `infra`; a sidecar still running after kill, an existing name, a daemon never ready and
   a failed volume removal each halt `infra` naming the by-hand line; SIGTERM with a failing teardown ends `infra`; the tip
   gate uses the same context.
 - G6, `cleanup`: an ended run's `specter-<run>-*` volumes are listed and removed; containers go with `rm -fv`;

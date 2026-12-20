@@ -33,7 +33,7 @@ guarded.
   hand from a scratch copy of design.md Images (not committed); the prep with design.md's exact argv. Write
   `docs/evals/<date>-gate-docker-spike.md` (every command, its output trimmed, the numbers, what the gate reached) and
   fill design.md's Measured table, the sidecar's command, env and flags, the pinned sources, the ownership recipe, the
-  sdkman pin or its `shortcut:`, and the constants (`SIDECAR_WAIT_S`, `PREP_TIMEOUT_S`, the teardown's `wait_s`). Take
+  sdkman pin or its `shortcut:`, and the constants (`SIDECAR_WAIT_S`, `PREP_TIMEOUT_S`, `TEARDOWN_S`). Take
   each stop rule whose condition holds, and post the result on #728
   Verify: `python3 -B kit/scripts/spec_lint.py --specs .specs` and `--cites` exit 0; no `specter-run` labelled container,
   network or volume left on `factory` (`docker ps -a`, `docker network ls`, `docker volume ls` with
@@ -74,7 +74,7 @@ guarded.
   `orchestrator/operations.py#tip_run`; `orchestrator/operations.py#cleanup`; `orchestrator/core.py#load_config`;
   `docs/factory-config.md`
   Do: red first: design.md Tests' `gate_docker`, `cleanup`, `refusal` and `load_config` cases fail on today's tree. Then
-  the key in `load_config` and its `docs/factory-config.md` row, `_box_kill(gone=True)`, `gatebox.sidecar` (task 1's
+  the key in `load_config` and its `docs/factory-config.md` row, `_box_kill(gone=True)` (one `docker container wait --condition removed`), `gatebox.sidecar` (task 1's
   command and API forward, `timeout -k`, the wait until gone before volume and network) with its three `shortcut:`
   comments, `argv` and `PREP`'s guarded tree path, `gates`/`refusal` with `docker`, both callers and `check_gates`,
   `cleanup`'s volumes and `rm -fv`. Docs: the gate-container row and the sidecar row in `docs/guardrails.md`, the README's
