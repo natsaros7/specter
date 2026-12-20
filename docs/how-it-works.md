@@ -24,7 +24,7 @@ A task run ends at a pushed branch with a PR, or at a halt. Every check and wher
 ![One task run, every check: the stations from start to publish, the checks each makes, the fix-round loops back to Build, and the halt kind and rung each failure goes to](img/task-run.svg)
 
 - **Setup.** Checks the task is ready, reconciles it with the journal and the platform so a rerun picks up where it stopped, and prepares the worktrees. No agent.
-- **Pass list.** The Planner writes what done means for this task from the spec. It is committed before any code and the Builder may not edit it.
+- **Pass list.** The Inspector writes what done means for this task from the spec. It is committed before any code and the Builder may not edit it.
 - **Build.** The Builder writes the failing test, then the code, in a box container. A fix round runs here again with the failure as input.
 - **Gates.** The project's gates run from a trusted copy of the base in a second container with no network. No agent.
 - **Review.** The Inspector reads the diff against the spec and the pass list in a fresh context and lists blockers and advisories.
@@ -39,7 +39,7 @@ Exit codes of `specter-run`: 0 done, 1 escalated, 2 bad input, 3 stopped. The or
 
 A halt has a kind, a cause and a rung; each kind maps to one rung in `orchestrator/escalation.py#KINDS`. [The rung table](../orchestrator/README.md#routing-by-rung-v180-routepy-story-holds-and-factory-defects-v280) says which seat answers each and what a release does.
 
-- **Two fix rounds spent.** A red gate or a complete blocker after round 2 goes to the Build manager with both rounds' outputs, and no agent retries it until the manager acts. The same failure twice in a row skips the Planner's round (`gates-repeat`).
+- **Two fix rounds spent.** A red gate after round 2 goes to the Build manager, and a complete review blocker to the Inspection manager, each with both rounds' outputs. No agent retries it until the manager acts. The same failure twice in a row skips the Planner's round (`gates-repeat`).
 - **A disputed finding.** It goes to the Inspection manager, and the Board settles it if it stays disputed.
 - **An unplanned edit to a guarded path.** A tripwire: a hard stop for that task, released only by the Maintainer. A factory defect asks no seat and is filed as its own issue.
 - **A manager rung.** Only in a platform run in the container runtime does that manager's seat answer, with one call: release, Board or Maintainer. Anywhere else, or when the seat gives no valid answer, the item is held at its rung for a person.
@@ -64,6 +64,7 @@ Every wave ends in a short retro and every story in a full one, where the Board'
 
 ## Links
 
+- [`review-loop.md`](../kit/docs/review-loop.md): the stages of a change, hand by hand, in the kit.
 - [`lifecycle.md`](lifecycle.md): every step and check, the source of both pictures.
 - [`task-flow.html`](overview/task-flow.html): the story and one task, drawn.
 - [`guardrails.md`](guardrails.md): every check, the code that does it and the test that proves it, and the known gaps.

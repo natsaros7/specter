@@ -7,8 +7,8 @@ Every term the docs use, in one line each. Read [`how-it-works.md`](how-it-works
 | a vNNN id | The internal id of a feature spec (`.specs/features/v290-*`). It is not a release number | [CHANGELOG](../CHANGELOG.md) |
 | bar, the | The rule a task PR must meet before it merges into the story's integration branch: gates green at the head, a clean review at the head, an Evidence block and provenance | [roles README](../kit/roles/README.md) |
 | card | The issue a Maintainer labels `specter:pick` to start a story; the Organizer carries it from spec PR to story PR | [organize playbook](../kit/playbooks/organize.md) |
-| cause | Why a halt happened: correct, environment, factory or impossible. It tells the reader whether to fix the work or the factory | [orchestrator README](../orchestrator/README.md) |
-| decision A | The rule that a trust-layer change is planned, built by hand on deep, inspected deep and merged only by the Maintainer | [escalate playbook](../kit/playbooks/escalate.md) |
+| cause | Why a halt happened: factory defect, environment, spec, correct stop or impossible task. It tells the reader whether to fix the work or the factory | [orchestrator README](../orchestrator/README.md) |
+| decision A | The rule for a trust-layer change: planned in the design, built by hand on deep (never by the factory), inspected deep and adversarially, recorded by the Board, merged at the bar and named first in the story PR. An unplanned one is a tripwire to the Maintainer | [escalate playbook](../kit/playbooks/escalate.md) |
 | design ids (D7, O9, Q3) | Labels from design records: D7 is the R3 stop rule, O9 and O10 are the sandbox rulesets on `main` and tags, Q3 is the third open question of one feature design | [R3 run 1 report](evals/2026-12-03-specter-r3-run1.md) |
 | driver, the | The script (`tests/live/dogfood/line.py`) that starts `organize.py` at each wait point and runs `merge_bar.py` on exit 4 | [orchestrator README](../orchestrator/README.md) |
 | epic | The issue that holds a goal and its waves; a story is one slice of it | [new-feature playbook](../kit/playbooks/new-feature.md) |
