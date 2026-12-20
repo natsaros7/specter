@@ -33,7 +33,7 @@ the `refusal` change, the JDK mount in box and gate, the prep container's networ
 | v310 (#727) | Its narrowed `refusal`, `.specs/kit` link and recipe at `tests/live/factory/README.md` | all |
 | #736 (PR #739) | The spec-sync hook skips checkouts without the kit, so a factory sandbox at an older base can commit | task 5 |
 | url-shortener's setup PR (that repo, its own session) | `.specs/` with a Gates table (it keeps G4, which passes on the host today) and a story `In progress` with a ready task (`orchestrator/core.py#preconditions`) | task 5 |
-| url-shortener's first-run prep PR (that repo) | At the first run's base, url-shortener's Gates table has no live G4 row: either #735 has landed, or G4 is marked disabled with #735 as the reason, done in url-shortener in the PR that prepares the first run (its rule: disable with a reason, never fake green); so no round and no tip runs G4 live | task 5 |
+| url-shortener's first-run prep PR (that repo) | At the first run's base, url-shortener's Gates table has no live G4 row: either #735 has landed, or G4 is marked disabled with #735 as the reason, done in url-shortener in the PR that prepares the first run (its rule: disable with a reason, never fake green); so no round and no tip runs G4 live. `kit/scripts/gates.py` has no disabled state: it runs every row of the first Gate/Command table (`kit/scripts/gates.py#gate_rows`), so a disabled G4 is one kept outside that table, with its reason beside it, and the Gates block then has no G4 line | task 5 |
 | The factory App and labels on url-shortener | The App installed, `platform.repo` set, the `specter:*` labels made (`precheck`, `orchestrator/prepare.py`) | task 5 |
 
 ## Approach

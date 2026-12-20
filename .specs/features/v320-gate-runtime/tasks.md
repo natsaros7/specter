@@ -94,6 +94,5 @@ guarded.
   empty. Write `docs/evals/<date>-url-shortener-gates.md` (journal lines, the green round's Gates block, the probes, times
   against task 1's), comment on #728, CHANGELOG (the story; the setup row under "Kit, installed on upgrade"). Then the
   story PR to `main`, summary first, with the reserved-list items; the maintainer merges it
-  Verify: the journal shows `toolchain` with `25.0.4-tem` and the green round's `gate` rc 0, and that round's Gates block
-  reads G1 pass, G3 pass, G4 disabled or out of scope, verdict green; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
+  Verify: the journal shows `toolchain` with `25.0.4-tem` and the green round's `gate` rc 0, and the green round's Gates block (`kit/scripts/gates.py#main`'s form): `- G1 …: pass (…)` and `- G3 …: pass (…)`; no G4 line while G4 is disabled (`- G4 …: pass (…)` if #735 has landed); a row outside a task round's scope reads `skipped (out of scope)`; `- verdict: ready (N passed)` or `ready (N passed, S out of scope)`; rc 0; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`
