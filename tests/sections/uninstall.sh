@@ -80,6 +80,8 @@ out=$("$KIT/install.sh" "$X" --dry-run) || fail "dry run failed"
 [ "$before" = "$(xsnap)" ] || fail "dry run wrote a file"
 [ ! -e "$X/.specs/kit" ] && [ ! -e "$X/.git/hooks/pre-commit" ] && [ ! -e "$X/.claude/skills" ] && [ ! -e "$X/.specs/.gitignore" ] || fail "dry run created paths"
 echo "$out" | grep -q "mode: adopt" && echo "$out" | grep -q "create .specs/kit" && echo "$out" | grep -q "modify .*AGENTS.md" || fail "dry run list: $out"
+dup=$(echo "$out" | awk '$1 ~ /^(create|modify|replace)$/ {print $2}' | sort | uniq -d)  # #736: .gitignore gets two lines
+[ -z "$dup" ] || fail "7: the dry run lists a path twice: $dup"
 echo "$out" | grep -q "user-level planner agent found: the project copy takes precedence in this project" || fail "dry run silent on user-level agent"
 out=$("$KIT/install.sh" "$X") || fail "adopt install failed"
 echo "$out" | grep -q "mode: adopt" || fail "adopt not announced"
