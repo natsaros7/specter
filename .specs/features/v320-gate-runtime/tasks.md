@@ -18,8 +18,8 @@ guarded.
   the gate-only Colima profile (Q4); tasks 2 to 5 wait for a new decision here. If pulls per run times the expected gate
   runs per hour exceed Docker Hub's `ratelimit-limit`, Q9 is decided again (b or d) before task 4. If the working set needs
   `--privileged` or a VM sysctl, task 1 asks the maintainer on #728; task 4 waits for the answer.
-- **Before task 5 (not tasks here).** url-shortener's setup PR merged (`.specs/`, a Gates table of G1 and G3 only until
-  #735, a story `In progress` with a ready task), the factory App installed there with the `specter:*` labels, and #736
+- **Before task 5 (not tasks here).** url-shortener's setup PR merged (`.specs/`, a story `In progress` with a ready task);
+  at the first run's base, url-shortener's Gates table has no live G4 row: either #735 has landed, or G4 is marked disabled with #735 as the reason, done in url-shortener in the PR that prepares the first run (its rule: disable with a reason, never fake green); the factory App installed there with the `specter:*` labels, and #736
   (PR #739) merged.
 - **Decisions.** Q1 to Q5 by the maintainer (#728, 2026-12-20); Q6 to Q13 by the planner on the maintainer's delegation.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
@@ -86,7 +86,7 @@ guarded.
   Goal: #728's Done when, with evidence a reviewer can check
   Read: design.md Depends on, Threat model, Measured; requirements.md [REQ-V320-07]; `tests/live/factory/README.md`
   (after v310)
-  Do: check the preconditions of design.md Depends on (url-shortener's setup PR merged with G1 and G3 only, a ready task,
+  Do: check the preconditions of design.md Depends on (url-shortener's setup PR merged, a ready task, no live G4 row at the run's base,
   the App and labels, #736). Build the images on `factory`, seed the Maven caches, write url-shortener's run config
   (`runtime: container`, `gate_image: specter-gate:0.2`, `gate_docker: true`, `platform.repo: natsaros7/url-shortener`);
   run one factory task to its green gates. Then the probes of [REQ-V320-07], offline, on a scratch copy of url-shortener
@@ -95,5 +95,5 @@ guarded.
   against task 1's), comment on #728, CHANGELOG (the story; the setup row under "Kit, installed on upgrade"). Then the
   story PR to `main`, summary first, with the reserved-list items; the maintainer merges it
   Verify: the journal shows `toolchain` with `25.0.4-tem` and the green round's `gate` rc 0, and that round's Gates block
-  reads G1 pass and G3 pass, no other row, verdict green; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
+  reads G1 pass, G3 pass, G4 disabled or out of scope, verdict green; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`
