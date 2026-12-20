@@ -12,7 +12,7 @@ explaining much. The same day he added: "of course also add prompt injection sca
 
 Verified 2026-11-30 at the #154 merge (task.py lines re-pointed):
 
-- `kit/playbooks/next-task.md:11-12`: "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
+- `kit/playbooks/next-task.md` (lines 11-12 at `840a001`): "continue" reads the `▶ Resume here` block, and the pinned plan issue only "when the
   project has a tracker". No kit file says how to keep that issue, what goes in it, or that decisions are logged there.
   `grep -rn "Log every decision" kit/` finds nothing. The rule exists only in #76's own body ("How to work").
 - `kit/templates/feature/tasks.md:3`: the Resume block template names "the pinned plan issue (if the project has a
