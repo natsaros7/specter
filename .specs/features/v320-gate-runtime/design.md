@@ -63,7 +63,7 @@ sequenceDiagram
   O->>S: network create, tree volume, docker run (gate_docker)
   O->>G: docker run --network container:S, DOCKER_HOST=tcp://127.0.0.1:2375, specter-jdk:ro
   G->>S: Testcontainers, docker build, compose up
-  O->>S: kill, wait until gone, volume rm, network rm (every way out)
+  O->>S: docker rm -fv, volume rm, network rm (every way out)
 ```
 
 ### The spike ([REQ-V320-01], Q4, Q9)
@@ -87,8 +87,8 @@ Images, not committed.
    `TESTCONTAINERS_RYUK_DISABLED=true`; then `scripts/stack-up.sh local && scripts/smoke.sh; scripts/stack-down.sh` with
    the tree on a volume at the same path in both. Run url-shortener's actual G1 and G3 rows at `47cd089` first and record
    the failure (inline `JAVA_HOME` and `DOCKER_HOST` point at host paths), then the same rows in the host-path-exists form (Q14),
-   in a scratch copy, passing; record whether Testcontainers needs `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` set, unset or
-   empty in the gate. Record the docker CLI, compose and buildx plugin sources that make
+   in a scratch copy, passing; record which the gate needs for `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE`: an empty value (the script
+   leaves it, `${VAR+x}`) or a value, and that Testcontainers reads empty as unset. Record the docker CLI, compose and buildx plugin sources that make
    `compose up --build` and `docker build` work, and the ownership recipe that lets the gate's uid write and the daemon
    read (the design's default: a one-shot `chmod 1777` of the fresh volume by a root container with `--cap-drop ALL`,
    `--network none`). Record how long the sidecar's removal takes with its inner images (the teardown's bound).
@@ -178,20 +178,21 @@ as `guarded-task`; a JDK change is a by-hand change, effective for the tasks who
 ```
 docker run --rm --init --name <name> --cap-drop ALL --security-opt no-new-privileges
   --memory 1g --pids-limit 256 -v specter-jdk:/opt/sdkman/candidates/java specter-toolchain:0.1
-  bash -c '<script>' bash <id>
+  bash -c '<script>' bash <id> <W>
 ```
 
 `<name>` is `specter-<run>-toolchain` for a task run, `specter-<run>-toolchain-tip` for the tip. No `--network`: the default
 bridge, which has outbound and is not the box's `--internal` network. It runs as the image's non-root user: a fresh named
 volume takes that user's ownership from the image's directory on first mount, and a non-root `tar` never tries to restore
-the archive's owners, which `--cap-drop ALL` would refuse. The script (a constant) takes the id as `$1`: with
+the archive's owners, which `--cap-drop ALL` would refuse. The script (a constant) takes the id as `$1` and `W =
+PREP_TIMEOUT_S` (one install's bound, a constant, 900 until task 1 measures a miss) as `$2`: with
 `C=/opt/sdkman/candidates/java` (the volume is sdkman's java candidates dir, so an install lands at the volume's
-`/<id>/`), `flock -w $W $C/.lock` with `W = PREP_TIMEOUT_S` passed in, then a hit when `$C/$1/.specter-ok` exists, else remove any partial `$C/$1`, `sdk
-install java "$1"`, `touch $C/$1/.specter-ok` last (sdkman's own `current` link there is unused). It prints `hit` or
-`miss`. `PREP_TIMEOUT_S` is one install's bound (a constant, 900 until task 1 measures a miss); the lock waits at most one
-install, so the client runs under `subprocess.run(timeout=2 * PREP_TIMEOUT_S + 30)`: a waiter outlasts the holder's whole
-install, then makes its own. And
-`finally` calls `_box_kill(<name>)` with confirm, so a killed client never leaves a container holding the lock. A non-zero
+`/<id>/`), `flock -w $((W + 30)) $C/.lock`, then a hit when `$C/$1/.specter-ok` exists, else remove any partial `$C/$1`,
+`timeout -k 10 "$W" bash -c '. /opt/sdkman/bin/sdkman-init.sh && sdk install java "$1"' bash "$1"` (`sdk` is a shell
+function, so `timeout` runs a shell; coreutils `timeout` is in `ubuntu:24.04`), and `touch $C/$1/.specter-ok` last
+(sdkman's own `current` link there is unused). It prints `hit` or `miss`. By construction a holder keeps the lock at most
+`W + 10` plus a remove and a `touch`, so a waiter's `-w $((W + 30))` outlasts any holder, and the client's
+`subprocess.run(timeout=2 * W + 60)` covers one wait plus one install of its own. And `finally` calls `_box_kill(<name>)` with confirm, so a killed client never leaves a container holding the lock. A non-zero
 exit, a timeout or the lock's `-w` running out halts `infra` with the last output line quoted (`escalation.clean`).
 
 Mounts, only when an id is resolved:
@@ -214,13 +215,13 @@ extra argv. About 50 lines. For gate container `<name>`:
 |---|---|---|
 | Network | `<name>-net` | `docker network create --label specter-run=<run>` (a normal bridge, not `--internal`, not `bridge`) |
 | Tree volume | `<name>-tree` | `docker volume inspect` must fail first (`create` succeeds on an existing name), then `docker volume create --label ...` and task 1's ownership recipe |
-| Sidecar | `<name>-docker` | `docker run -d --rm --init --name ... --label ... --network <name>-net <task 1's flags and env, the API forward to 127.0.0.1:2375> --memory <box_memory> --cpus <gate_cpus> --pids-limit 4096 -v <name>-tree:/gates-tree --entrypoint timeout <DIND> -k 10 <SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S> <the image's entrypoint and task 1's daemon args>` |
+| Sidecar | `<name>-docker` | `docker run -d --init --name ... --label ... --network <name>-net <task 1's flags and env, the API forward to 127.0.0.1:2375> --memory <box_memory> --cpus <gate_cpus> --pids-limit 4096 -v <name>-tree:/gates-tree --entrypoint timeout <DIND> -k 10 <SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S> <the image's entrypoint and task 1's daemon args>` |
 
 The `timeout` bounds the daemon as the box's and the gate's bound theirs, so a crashed or SIGKILLed orchestrator never
 leaves a daemon a hostile diff controls running with open outbound. Its bound, `SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S`, never fires before the
 orchestrator is done with the gate run: the sidecar's clock starts up to `SIDECAR_WAIT_S` before the gate's; the gate's
 own bound is `timeout -k 10 <timeout_s + 30>`, so 40 s past `timeout_s`; `TEARDOWN_S` (a constant, task 1's sidecar
-removal time plus margin) covers the kill and the wait for removal. So a slow run, green or red, ends as the orchestrator
+removal time plus margin) covers the teardown. So a slow run, green or red, ends as the orchestrator
 decides, never as a lost daemon (`Cannot connect to the Docker daemon`, which `orchestrator/gaterun.py#env_fault` would
 turn into a `docker` halt). Ready when `docker exec <name>-docker docker -H
 tcp://127.0.0.1:2375 info` exits 0, polled for `SIDECAR_WAIT_S` (a constant, 60 until task 1 measures). The gate's extra
@@ -230,12 +231,19 @@ task 1 finds Testcontainers needs one; Q14: rows read these from the env). `PREP
 `${GATES_TREE:-$HOME/gates-tree}`: the rows run on the volume, so compose's `../edge/nginx.conf` resolves to the same path
 in the daemon. Ryuk is off because the whole daemon goes with the run.
 
-Teardown (the context manager's exit, also on SystemExit from SIGTERM): `_box_kill(<name>)` and
-`_box_kill(<name>-docker)`, both with `gone=True`: `orchestrator/core.py#_box_kill` gains that flag, which runs one `docker container wait
---condition removed <name>` per container under one subprocess timeout (`TEARDOWN_S`), and counts its "No such
-container" as gone, instead of an inspect poll every 0.5 s: under the corporate scanners each process is expensive. It
-waits for removal, not only a stop, because `--rm` removes a container, and the sidecar's anonymous storage with it, after it stops. Only then `docker volume rm
-<name>-tree` and `docker network rm <name>-net`. Every failure is collected; any failure raises `RuntimeError` naming the
+Teardown (the context manager's exit, also on SystemExit from SIGTERM), in order:
+
+1. The gate container: a foreground `--rm` client, so a normal exit returns after Docker removed it. On its timeout path
+   `orchestrator/gatebox.py#run` kills it with today's stopped-is-enough confirm, so the exit calls `_box_kill(<name>,
+   gone=True)`: `orchestrator/core.py#_box_kill` gains that flag, an inspect poll at a 2 s interval, bounded by
+   `TEARDOWN_S`, until "No such container" (on a normal exit the first inspect already says so).
+2. The sidecar, which runs without `--rm`: one synchronous `docker rm -fv <name>-docker` under a subprocess timeout of
+   `TEARDOWN_S`. It returns once the container and its anonymous storage are gone; rc 0 or "No such container" counts as
+   gone. One process instead of a poll matters under the corporate scanners.
+3. `docker volume rm <name>-tree`, then `docker network rm <name>-net`.
+
+On the crash path (the orchestrator SIGKILLed), the sidecar's own `timeout` stops it and it stays, stopped, until
+`orchestrator/operations.py#cleanup`'s `rm -fv` sweep removes it with its storage. Every failure is collected; any failure raises `RuntimeError` naming the
 leftovers and `docker rm -fv <name>-docker; docker volume rm <name>-tree; docker network rm <name>-net`, which both
 callers already turn into an `infra` halt. During SIGTERM that turns the run's end from exit 143 into an `infra` halt: a
 leftover is worth the louder end, and a G6 case pins it. An existing name fails the start the same way: nothing left over
@@ -280,8 +288,8 @@ sidecar's network namespace, so two runs, or the maintainer's own stack on the V
 (`docker ps -a`, `docker network ls`, `docker volume ls` with `--filter label=specter-run`; remove one run's by name with
 `docker rm -fv`, `docker volume rm`, `docker network rm`); and `docker volume rm specter-jdk` (no run up) to clear the JDK
 cache. `kit/playbooks/setup.md` Phase 1's scan table gains the Toolchain row of Q11, which also flags a Gates row that pins
-`JAVA_HOME`, `DOCKER_HOST` or `TESTCONTAINERS_*` inline; `kit/templates/steering/spec-rules.md`'s Gates comment states
-Q14's rule: a Gates row pins a host value (`JAVA_HOME`, `DOCKER_HOST`, `TESTCONTAINERS_*`) only when that host path exists, never as an unconditional inline assignment, which overrides the gate container's own env; the recommended form is a sourced script (url-shortener's `scripts/gate-env.sh`) that sets `JAVA_HOME` to `~/.sdkman/candidates/java/<java= of .sdkmanrc>` when that directory exists, `DOCKER_HOST` to the factory Colima socket when that socket exists, and `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` only if it is unset; in the gate neither host path exists, so the gate's env wins, and on the host the result is today's.
+`JAVA_HOME`, `DOCKER_HOST` or `TESTCONTAINERS_*` unconditionally inline; `kit/templates/steering/spec-rules.md`'s Gates
+comment (installed in every project) states Q14's rule generically: a Gates row that runs both on a developer's host and in a gate container pins a host value (a JDK path, a Docker socket, a Testcontainers setting) only when that host path exists, never as an unconditional inline assignment, which overrides the container's own env; the recommended form is a small POSIX `sh` env script the row sources (`. <script> && ...`) that sets each value only when its host path exists, and an override only when it is unset (`${VAR+x}`, so an empty value counts as set). The template names no project, script or socket path; url-shortener's `scripts/gate-env.sh` is this spec's example.
 
 ### Threat model ([REQ-V320-06])
 
@@ -414,7 +422,7 @@ url-shortener's first Gates table at `47cd089` pins host values inline: `JAVA_HO
 at a JDK and a socket that do not exist there (`HOME=/tmp`). v310 removed the factory's row rewriting. The url-shortener
 session measured that the host's ambient values are wrong: a non-interactive shell's `JAVA_HOME` is sdkman's `current`
 (17), and the maintainer's zsh sets `DOCKER_HOST` to the stopped `default` Colima profile.
-- a: A row pins a host value only when that host path exists; the recommended form is a sourced script (url-shortener's `scripts/gate-env.sh`): `JAVA_HOME` to `~/.sdkman/candidates/java/<java= of .sdkmanrc>` when that directory exists, `DOCKER_HOST` to the factory Colima socket when that socket exists, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` only if unset. The gate container exports its own (`JAVA_HOME` from the toolchain, `DOCKER_HOST=tcp://127.0.0.1:2375`, `TESTCONTAINERS_RYUK_DISABLED=true`, the socket override's value or its absence left to task 1); the kit's spec-rules template comment recommends the form and setup flags an unconditional inline pin; url-shortener adopts it in its first-run prep PR — in the gate neither host path exists, so the gate's env wins; on the host the result is today's, so no workaround; each repo edits its rows once.
+- a: A row pins a host value only when that host path exists; the recommended form is a sourced script (url-shortener's `scripts/gate-env.sh`): `JAVA_HOME` to `~/.sdkman/candidates/java/<java= of .sdkmanrc>` when that directory exists, `DOCKER_HOST` to the factory Colima socket when that socket exists, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` only if unset (`${VAR+x}`: unset, not empty, so the gate can export an empty value); POSIX `sh` (the gate's `sh` is dash), sourced as `. scripts/gate-env.sh`, reading `.sdkmanrc` itself and guarded as `scripts/*`. The gate container exports its own (`JAVA_HOME` from the toolchain, `DOCKER_HOST=tcp://127.0.0.1:2375`, `TESTCONTAINERS_RYUK_DISABLED=true`, the socket override's value or its absence left to task 1); the kit's spec-rules template comment recommends the form in general words (no project, script or socket path) and setup flags an unconditional inline pin; url-shortener adopts it in its first-run prep PR — in the gate neither host path exists, so the gate's env wins; on the host the result is today's, so no workaround; each repo edits its rows once.
 - b: Rows read the values as `${VAR:-<host default>}` — one expansion per value; measured to break host runs: the ambient `JAVA_HOME` (17) and `DOCKER_HOST` (the stopped `default` profile) are set, so `:-` keeps the wrong ones.
 - c: The gate rewrites rows — no repo change; the pattern v310 removed, and the gate would run commands nobody reviewed.
 - d: The gate container fakes the host layout (`specter-jdk` mounted at `$HOME/.sdkman/candidates/java/<id>`, a socket proxied to the sidecar at `$HOME/.colima/factory/docker.sock`) — no repo change; ties the gate to one operator's paths and Colima profile name, and the host-path check of a would then pick the fake.
@@ -463,15 +471,17 @@ and sidecar without changing them.
   directory outside the base halt; a CRLF file parses; none gives `(None, None)`; no paths reads the root; `#symbol` and
   `..` tokens skipped.
 - G6, guard: a diff touching `.sdkmanrc` or `services/a/.sdkmanrc` is a guarded hit (`Workspace.guarded`), the tripwire.
-- G6, fake docker, prep: the exact argv (no `--network`, the volume rw, the id its own argv item, the image, `flock -w` at
-  `PREP_TIMEOUT_S`, the client's timeout `2 * PREP_TIMEOUT_S + 30`); a failed prep and a hung one (subprocess timeout, then `_box_kill`, confirmed) halt `infra` quoting the
+- G6, fake docker, prep: the exact argv (no `--network`, the volume rw, the id its own argv item, the image, `W` its own argv item after the id,
+  `flock -w $((W + 30))` and `timeout -k 10 "$W"` in the script, the client's timeout `2 * W + 60`); the script run under
+  `sh` with a fake `sdk` and a small `W`: a holder whose install hangs is ended by its `timeout`, and a waiter gets the lock
+  within `W + 10`; a failed prep and a hung one (subprocess timeout, then `_box_kill`, confirmed) halt `infra` quoting the
   last line; `toolchain` journaled with id, source, hit, seconds, or `jdk: "image"` with a `warning`; the tip gate
   installs; box and gate argv carry the `:ro` mount, `JAVA_HOME` and the PATH shim only with an id.
 - G6, fake docker, `gate_docker`: network, volume and sidecar argv, with `timeout -k 10 <SIDECAR_WAIT_S + timeout_s + 40 + TEARDOWN_S>` and the API forward; the gate argv
   on (no `--network none`; the env and volume) and off (today's flags and mounts; `PREP` whose guarded parts run today's
-  copy when unset); teardown on green, red, timeout and SIGTERM: one `docker container wait --condition removed` per
-  container, its "No such container" counted as gone, before `volume rm` and `network rm` run, and a wait past `TEARDOWN_S`
-  halts `infra`; a sidecar still running after kill, an existing name, a daemon never ready and
+  copy when unset); teardown on green, red, timeout and SIGTERM: the sidecar argv has no `--rm`; the gate's inspect poll
+  (stopped, then "No such container") on the timeout path; one `docker rm -fv <name>-docker` (rc 0 or "No such container"
+  is gone); only then `volume rm` and `network rm`; a poll or `rm -fv` past `TEARDOWN_S` halts `infra`; a sidecar still running after kill, an existing name, a daemon never ready and
   a failed volume removal each halt `infra` naming the by-hand line; SIGTERM with a failing teardown ends `infra`; the tip
   gate uses the same context.
 - G6, `cleanup`: an ended run's `specter-<run>-*` volumes are listed and removed; containers go with `rm -fv`;
@@ -493,7 +503,7 @@ image's JDK.
 
 `docs/guardrails.md` (layer 1 rows), `docs/factory-config.md` (`gate_docker`), `orchestrator/README.md` (Container
 runtime: build lines, seeding, ask 3, leftovers), `kit/playbooks/setup.md` (one row), `CHANGELOG.md` (task 5; the setup
-row under "Kit, installed on upgrade"). No `domains/` file. `docs/overview/` refreshes with the maintainer's release.
+row and the spec-rules template comment under "Kit, installed on upgrade"). No `domains/` file. `docs/overview/` refreshes with the maintainer's release.
 
 ## Tasks
 

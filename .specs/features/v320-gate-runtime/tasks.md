@@ -76,8 +76,8 @@ guarded.
   `orchestrator/operations.py#tip_run`; `orchestrator/operations.py#cleanup`; `orchestrator/core.py#load_config`;
   `docs/factory-config.md`
   Do: red first: design.md Tests' `gate_docker`, `cleanup`, `refusal` and `load_config` cases fail on today's tree. Then
-  the key in `load_config` and its `docs/factory-config.md` row, `_box_kill(gone=True)` (one `docker container wait --condition removed`), `gatebox.sidecar` (task 1's
-  command and API forward, `timeout -k`, the wait until gone before volume and network) with its three `shortcut:`
+  the key in `load_config` and its `docs/factory-config.md` row, `_box_kill(gone=True)` (an inspect poll for the gate container's timeout path), `gatebox.sidecar` (no `--rm`; task 1's
+  command and API forward, `timeout -k`, one synchronous `docker rm -fv` before volume and network) with its three `shortcut:`
   comments, `argv` and `PREP`'s guarded tree path, `gates`/`refusal` with `docker`, both callers and `check_gates`,
   `cleanup`'s volumes and `rm -fv`. Docs: the gate-container row and the sidecar row in `docs/guardrails.md`, the README's
   ask-3 line and leftovers line (`docker rm -fv <name>-docker; docker volume rm <name>-tree; docker network rm
@@ -94,7 +94,7 @@ guarded.
   run one factory task to its green gates. Then the probes of [REQ-V320-07], offline, on a scratch copy of url-shortener
   (a local clone whose Gates table gains a probe row; never pushed) run the same way; after each run, the labelled lists
   empty. Write `docs/evals/<date>-url-shortener-gates.md` (journal lines, the green round's Gates block, the probes, times
-  against task 1's), comment on #728, CHANGELOG (the story; the setup row under "Kit, installed on upgrade"). Then the
+  against task 1's), comment on #728, CHANGELOG (the story; the setup row and the spec-rules template comment under "Kit, installed on upgrade"). Then the
   story PR to `main`, summary first, with the reserved-list items; the maintainer merges it
   Verify: the journal shows `toolchain` with `25.0.4-tem` and the green round's `gate` rc 0, and the green round's Gates block (`kit/scripts/gates.py#gate_table`'s form): a `pass` line for every row of url-shortener's first Gate/Command table at the run's base (today `- S1 …`, `- G1 …` and `- G3 …: pass (…)`); no G4 line while G4 is out of the table (`- G4 …: pass (…)` if #735 has landed); a row outside a task round's scope reads `skipped (out of scope)`; `- verdict: ready (N passed)` or `ready (N passed, S out of scope)`; rc 0; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`
