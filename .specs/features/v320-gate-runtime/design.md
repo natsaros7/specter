@@ -34,6 +34,7 @@ the `refusal` change, the JDK mount in box and gate, the prep container's networ
 | #736 (PR #739) | The spec-sync hook skips checkouts without the kit, so a factory sandbox at an older base can commit | task 5 |
 | url-shortener's setup PR (that repo, its own session) | `.specs/` with a Gates table (it keeps G4, which passes on the host today) and a story `In progress` with a ready task (`orchestrator/core.py#preconditions`) | task 5 |
 | url-shortener's first-run prep PR (that repo) | At the first run's base, no live G4 row: either #735 has landed, or G4 is not in the first Gate/Command table of url-shortener's `.specs/steering/spec-rules.md`; it is moved below the table with #735 as the reason, in url-shortener's PR that prepares the first run (its rule: disable with a reason, never fake green); so no round and no tip runs G4, and the Gates block has no G4 line. `kit/scripts/gates.py#gate_rows` reads only the `#`, `Gate`, `Command` and `Runs on` cells, so a Status cell saying disabled is ignored and the row runs; a row with no code span (url-shortener's `CLAUDE.md` G2, "added in the v3 plan") raises ValueError and makes `gates.py` exit 2 (and `orchestrator/prepare.py#check_gates` refuse) if copied into the table as is | task 5 |
+| url-shortener's rows in the `${VAR:-…}` form (that repo, its first-run prep PR) | G1, G3 (and G4) take `JAVA_HOME`, `DOCKER_HOST` and `TESTCONTAINERS_*` from the environment when set, host defaults otherwise (Q14); host runs unchanged, so not a workaround; that repo's session decides it | task 5 |
 | The factory App and labels on url-shortener | The App installed, `platform.repo` set, the `specter:*` labels made (`precheck`, `orchestrator/prepare.py`) | task 5 |
 
 ## Approach
@@ -84,7 +85,10 @@ Images, not committed.
 3. A gate-shaped container (the `gate` stage, `--cap-drop ALL`, `no-new-privileges`, host uid, `--network
    container:<sidecar>`): `./mvnw -B -ntp clean verify` with Testcontainers' Postgres ITs and
    `TESTCONTAINERS_RYUK_DISABLED=true`; then `scripts/stack-up.sh local && scripts/smoke.sh; scripts/stack-down.sh` with
-   the tree on a volume at the same path in both. Record the docker CLI, compose and buildx plugin sources that make
+   the tree on a volume at the same path in both. Run url-shortener's actual G1 and G3 rows at `47cd089` first and record
+   the failure (inline `JAVA_HOME` and `DOCKER_HOST` point at host paths), then the same rows in the `${VAR:-…}` form (Q14),
+   in a scratch copy, passing; record whether Testcontainers needs `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE` set, unset or
+   empty in the gate. Record the docker CLI, compose and buildx plugin sources that make
    `compose up --build` and `docker build` work, and the ownership recipe that lets the gate's uid write and the daemon
    read (the design's default: a one-shot `chmod 1777` of the fresh volume by a root container with `--cap-drop ALL`,
    `--network none`). Record how long the sidecar's removal takes with its inner images (the teardown's bound).
@@ -133,7 +137,9 @@ orchestrator/container` (the README, the factory recipe, `preflight`) still buil
   The installer is pinned if task 1 finds a pin; else `shortcut: sdkman installer fetched unpinned at build time, upgrade
   to a pinned release when a rebuild changes sdkman's version`.
 - `gate`: `FROM specter-box:0.2`, the docker CLI and the compose and buildx plugins copied from pinned images (task 1 names
-  them). `docker build -f orchestrator/container/gate.Dockerfile --target gate -t specter-gate:0.2 orchestrator/container`,
+  them), and `netcat-openbsd` (G3's `nc -z` pre-check) and `jq` (`scripts/obs-check.sh`, G4 once #735 lands). The rest of
+  what url-shortener's rows and scripts call is already in the box image: `bash`, `curl`, `grep`, `cut`, `head`, `tail`,
+  `tr`, `date`, `dirname`, `seq`, `sleep`, `python3` (S1); `docker build` needs buildx, `compose up --wait` the plugin. `docker build -f orchestrator/container/gate.Dockerfile --target gate -t specter-gate:0.2 orchestrator/container`,
   after the box. The run config sets `gate_image` to it. No `/gates-tree` in the image: the volume mount makes it.
 
 The prep step halts `infra` naming the toolchain build line when the image is missing; `preflight` keeps naming a missing
@@ -219,7 +225,8 @@ decides, never as a lost daemon (`Cannot connect to the Docker daemon`, which `o
 turn into a `docker` halt). Ready when `docker exec <name>-docker docker -H
 tcp://127.0.0.1:2375 info` exits 0, polled for `SIDECAR_WAIT_S` (a constant, 60 until task 1 measures). The gate's extra
 argv replaces `--network none` with `--network container:<name>-docker` and adds `-e DOCKER_HOST=tcp://127.0.0.1:2375 -e
-TESTCONTAINERS_RYUK_DISABLED=true -e GATES_TREE=/gates-tree/t -v <name>-tree:/gates-tree`. `PREP` copies into
+TESTCONTAINERS_RYUK_DISABLED=true -e GATES_TREE=/gates-tree/t -v <name>-tree:/gates-tree` (plus the socket override, if
+task 1 finds Testcontainers needs one; Q14: rows read these from the env). `PREP` copies into
 `${GATES_TREE:-$HOME/gates-tree}`: the rows run on the volume, so compose's `../edge/nginx.conf` resolves to the same path
 in the daemon. Ryuk is off because the whole daemon goes with the run.
 
@@ -272,7 +279,9 @@ Gates rows run in the gate container against that gate run's own daemon; its fix
 sidecar's network namespace, so two runs, or the maintainer's own stack on the VM, never clash"; the leftovers line
 (`docker ps -a`, `docker network ls`, `docker volume ls` with `--filter label=specter-run`; remove one run's by name with
 `docker rm -fv`, `docker volume rm`, `docker network rm`); and `docker volume rm specter-jdk` (no run up) to clear the JDK
-cache. `kit/playbooks/setup.md` Phase 1's scan table gains the Toolchain row of Q11.
+cache. `kit/playbooks/setup.md` Phase 1's scan table gains the Toolchain row of Q11, which also flags a Gates row that pins
+`JAVA_HOME`, `DOCKER_HOST` or `TESTCONTAINERS_*` inline; `kit/templates/steering/spec-rules.md`'s Gates comment states
+Q14's rule: gate rows that run both on the host and in the factory gate take `JAVA_HOME`, `DOCKER_HOST` and `TESTCONTAINERS_*` from the environment when set (`${VAR:-<host default>}`), never as a fixed inline assignment, which overrides the gate container's own env.
 
 ### Threat model ([REQ-V320-06])
 
@@ -398,6 +407,18 @@ The task's Touches name the app it changes; a monorepo can pin a JDK per service
 - recommended: a
 - decided: a 2026-12-20 planner (maintainer's delegation, #728)
 
+### Q14 How do Gates rows that pin host values reach the gate container's env?
+url-shortener's first Gates table at `47cd089` pins host values inline: `JAVA_HOME="$HOME/.sdkman/candidates/java/25.0.4-tem"`,
+`DOCKER_HOST="unix://$HOME/.colima/factory/docker.sock"`, `TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/var/run/docker.sock`.
+`gates.py` runs each row with `sh -c`, so an inline assignment overrides the gate container's env: G1 and G3 would point
+at a JDK and a socket that do not exist there (`HOME=/tmp`). v310 removed the factory's row rewriting.
+- a: A general rule: rows that run both on the host and in the factory gate take `JAVA_HOME`, `DOCKER_HOST` and `TESTCONTAINERS_*` from the environment when set (`${VAR:-<host default>}`); the gate container exports them (`JAVA_HOME` from the toolchain, `DOCKER_HOST=tcp://127.0.0.1:2375`, `TESTCONTAINERS_RYUK_DISABLED=true`, the socket override's value or its absence left to task 1); the kit's spec-rules template comment states the rule and setup flags a row that pins them inline; url-shortener adopts the form in its first-run prep PR — host runs unchanged, so no workaround; one rule for every project; each repo edits its rows once.
+- b: The gate rewrites rows — no repo change; the pattern v310 removed, and the gate would run commands nobody reviewed.
+- c: The gate container fakes the host layout (`specter-jdk` mounted at `$HOME/.sdkman/candidates/java/<id>`, a socket proxied to the sidecar at `$HOME/.colima/factory/docker.sock`) — no repo change; ties the gate to one operator's paths and Colima profile name.
+- d: Rows drop the pins and rely on the shell — simplest rows; host runs break where the shell is not set, the reason the repo pinned them.
+- recommended: a
+- decided: a 2026-12-20 planner (maintainer's delegation, #728)
+
 ## Choices made here
 
 | Choice | Why |
@@ -486,7 +507,8 @@ Order: 1, 2, 3, 4, 5. The full task text is in tasks.md.
 - **Touches:** new `orchestrator/toolchain.py`, `orchestrator/prepare.py` (`prepare`), `orchestrator/dispatch.py` (`box`),
   `orchestrator/core.py` (`box_cmd`), `orchestrator/gatebox.py` (`argv`, `PREP`), `orchestrator/gaterun.py`
   (`gate_container`), `orchestrator/operations.py` (`tip_gates`, `tip_run`), `orchestrator/workspace.py` (`GUARD_EXTRA`),
-  `orchestrator/tests/`, `docs/guardrails.md`, `orchestrator/README.md`, `kit/playbooks/setup.md`.
+  `orchestrator/tests/`, `docs/guardrails.md`, `orchestrator/README.md`, `kit/playbooks/setup.md`,
+  `kit/templates/steering/spec-rules.md`.
 
 ### Task 4
 - **Touches:** `orchestrator/core.py` (`load_config`, `_box_kill`), `orchestrator/gatebox.py` (`sidecar`, `argv`, `PREP`,

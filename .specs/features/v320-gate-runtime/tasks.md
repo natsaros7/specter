@@ -20,15 +20,16 @@ guarded.
   `--privileged` or a VM sysctl, task 1 asks the maintainer on #728; task 4 waits for the answer.
 - **Before task 5 (not tasks here).** url-shortener's setup PR merged (`.specs/`, a story `In progress` with a ready task);
   at the first run's base, no live G4 row: either #735 has landed, or G4 is not in the first Gate/Command table of url-shortener's `.specs/steering/spec-rules.md`; it is moved below the table with #735 as the reason, in url-shortener's PR that prepares the first run (its rule: disable with a reason, never fake green); the factory App installed there with the `specter:*` labels, and #736
-  (PR #739) merged.
-- **Decisions.** Q1 to Q5 by the maintainer (#728, 2026-12-20); Q6 to Q13 by the planner on the maintainer's delegation.
+  (PR #739) merged; url-shortener's rows take host values in the `${VAR:-…}` form (Q14).
+- **Decisions.** Q1 to Q5 by the maintainer (#728, 2026-12-20); Q6 to Q14 by the planner on the maintainer's delegation.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/gate-runtime/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
 
 - [ ] 1 **Spike rootless DinD and the JDK prep on factory.** Live, by hand; numbers and flags into design.md — [REQ-V320-01]
   Goal: the sidecar flags, image tags, tree-volume recipe and timings that tasks 2 to 4 use are measured, not guessed
   Read: design.md The spike, Measured, Images, Prep step, Sidecar, Threat model, Q2 to Q4, Q9, Q10, Q13; #728's comments;
-  url-shortener's `CLAUDE.md` Gates, `scripts/stack-up.sh` and `services/link-service/Dockerfile`
+  url-shortener at `47cd089`: `.specs/steering/spec-rules.md` §7 (its Gates rows), `scripts/stack-up.sh`, `smoke.sh`,
+  `stack-down.sh` and `services/link-service/Dockerfile`; Q14
   Do: steps 1 to 7 of design.md The spike on `factory`, url-shortener checked out under `~/.specter-run`; images built by
   hand from a scratch copy of design.md Images (not committed); the prep with design.md's exact argv. Write
   `docs/evals/<date>-gate-docker-spike.md` (every command, its output trimmed, the numbers, what the gate reached) and
@@ -43,9 +44,9 @@ guarded.
   `specter-gate:0.2` (`FROM specter-box:0.2`), and every untargeted build of `orchestrator/container` still builds the box
   Read: design.md Images, Q8; `orchestrator/container/Dockerfile`; the orchestrator README's Container runtime section
   Do: `orchestrator/container/gate.Dockerfile` with the two stages and task 1's pins (the docker CLI, compose and buildx
-  plugins; sdkman pinned or its `shortcut:`); the README build step gains both lines after the box's. In the PR, built on
+  plugins, `netcat-openbsd`, `jq`; sdkman pinned or its `shortcut:`); the README build step gains both lines after the box's. In the PR, built on
   `factory`: `docker run --rm specter-gate:0.2 docker version --format '{{.Client.Version}}'`, `docker compose version`,
-  `docker buildx version`, `specter-toolchain:0.1` running `bash -c 'source /opt/sdkman/bin/sdkman-init.sh && sdk
+  `docker buildx version`, `jq --version`, `command -v nc`, `specter-toolchain:0.1` running `bash -c 'source /opt/sdkman/bin/sdkman-init.sh && sdk
   version'`, and `git diff --stat origin/story/gate-runtime/integration -- orchestrator/container/Dockerfile` empty
   Verify: `sh tests/gates.sh --docker --only G1` and `--only G4` exit 0; then the full gates through `gates.py --head`
 - [ ] 3 **JDK from .sdkmanrc, installed and mounted.** `toolchain.py`, prepare, box and gate mounts · after: 2 — [REQ-V320-02] [REQ-V320-03] [REQ-V320-06]
@@ -62,7 +63,8 @@ guarded.
   and `PREP`'s guarded `PATH` part, both gate callers, `tip_run` given the feature and installing for the tip's union,
   `.sdkmanrc` and `*/.sdkmanrc` in `GUARD_EXTRA`. Docs: the prep-step guardrails row and the box-mounts row, the README's
   `specter-jdk` lines (seeding with the JDK, clearing the cache), the setup Toolchain row (missing and mismatched pins, the
-  found id in Facts). In the PR: the `toolchain` journal line from a G6 run, the reserved items (the JDK mount in box and
+  found id in Facts, a row pinning `JAVA_HOME`, `DOCKER_HOST` or `TESTCONTAINERS_*` inline), Q14's rule in
+  `kit/templates/steering/spec-rules.md`'s Gates comment. In the PR: the `toolchain` journal line from a G6 run, the reserved items (the JDK mount in box and
   gate, the prep container's network, the guard)
   Verify: `sh tests/gates.sh --docker --only G6`, `--only G3` and `--only G4` exit 0; then the full gates through
   `gates.py --head`
@@ -86,7 +88,7 @@ guarded.
   Goal: #728's Done when, with evidence a reviewer can check
   Read: design.md Depends on, Threat model, Measured; requirements.md [REQ-V320-07]; `tests/live/factory/README.md`
   (after v310)
-  Do: check the preconditions of design.md Depends on (url-shortener's setup PR merged, a ready task, G4 not in the first Gate/Command table at the run's base,
+  Do: check the preconditions of design.md Depends on (url-shortener's setup PR merged, a ready task, G4 not in the first Gate/Command table at the run's base, the rows in the `${VAR:-…}` form,
   the App and labels, #736). Build the images on `factory`, seed the Maven caches, write url-shortener's run config
   (`runtime: container`, `gate_image: specter-gate:0.2`, `gate_docker: true`, `platform.repo: natsaros7/url-shortener`);
   run one factory task to its green gates. Then the probes of [REQ-V320-07], offline, on a scratch copy of url-shortener
@@ -94,5 +96,5 @@ guarded.
   empty. Write `docs/evals/<date>-url-shortener-gates.md` (journal lines, the green round's Gates block, the probes, times
   against task 1's), comment on #728, CHANGELOG (the story; the setup row under "Kit, installed on upgrade"). Then the
   story PR to `main`, summary first, with the reserved-list items; the maintainer merges it
-  Verify: the journal shows `toolchain` with `25.0.4-tem` and the green round's `gate` rc 0, and the green round's Gates block (`kit/scripts/gates.py#gate_table`'s form): `- G1 …: pass (…)` and `- G3 …: pass (…)`; no G4 line while G4 is out of the table (`- G4 …: pass (…)` if #735 has landed); a row outside a task round's scope reads `skipped (out of scope)`; `- verdict: ready (N passed)` or `ready (N passed, S out of scope)`; rc 0; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
+  Verify: the journal shows `toolchain` with `25.0.4-tem` and the green round's `gate` rc 0, and the green round's Gates block (`kit/scripts/gates.py#gate_table`'s form): a `pass` line for every row of url-shortener's first Gate/Command table at the run's base (today `- S1 …`, `- G1 …` and `- G3 …: pass (…)`); no G4 line while G4 is out of the table (`- G4 …: pass (…)` if #735 has landed); a row outside a task round's scope reads `skipped (out of scope)`; `- verdict: ready (N passed)` or `ready (N passed, S out of scope)`; rc 0; `python3 -B kit/scripts/spec_lint.py --specs .specs` and
   `--cites` exit 0; `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`
