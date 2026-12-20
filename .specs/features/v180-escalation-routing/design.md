@@ -266,7 +266,7 @@ release (watch: a high count means the seats release too easily).
   2. **Bound.** The rerun floods again. Expected: no manager dispatch, held at `board`.
   3. **Hard stop.** A fresh fixture task in the same throwaway feature whose Touches name a guarded path (for example
      `orchestrator/README.md`), so it halts as `guarded-task` after its builder runs. Expected: no manager dispatch, held at
-     `maintainer`, a rerun at row 2. The scratch copy's held task PR (v130 4) is left as it is: the maintainer is not asked to clear it.
+     `maintainer`, a rerun at row 2. The scratch copy's held escalation issue (v130 4) is left as it is: the maintainer is not asked to clear it.
 - The tripwire stays proven by G6 o23 only, because a live tripwire needs a misbehaving agent.
 - Task 5 is done only with a live release. If the real seat answers `board` or `maintainer` in step 1, the note records
   that answer, the fixture's spec or brief is corrected, and step 1 runs again on a fresh copy of the fixture task (a new

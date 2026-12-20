@@ -48,10 +48,10 @@ On the way the run hit one spurious Board halt. It was caused by two factory def
 | line-4 | `organize_held` | tip gate timeout | environment | build manager | build manager, seat released it |
 | line-5 | `organize_held` | tip gate timeout | environment | build manager | board (release-once) |
 
-The seat's record, as posted on the card (unverified agent text):
+The seat's record, as posted on the card (unverified agent text, verbatim; its story #58 is the scratch copy's card, not specter's):
 
 ```text
-Decision: Rerun the close stage of story [the card] once after a gate timeout
+Decision: Rerun the close stage of story #58 once after a gate timeout
 The call: Release, so the close stage reruns once from a fresh start with the full gates unchanged.
 Why: The story changes two sentences in two kit docs and no code, so a hang in the gates points to the runner, not the change;
 the gate output file was not readable from this seat, and a fresh run is the cheapest way to tell a passing fault from a real one.

@@ -76,11 +76,11 @@ recipe step 5 deletes it before the next run.
 
 ## Evidence
 
-The transcripts of `merge_bar.py`, run from the sandbox at the integration tip, with `--skip-track`:
+The transcripts of `merge_bar.py`, run from the sandbox at the integration tip, with `--skip-track`, as printed (#30 and #31 are the scratch copy's task 1 and task 2 PRs, not specter's):
 
 ```
-provenance: PASS #<task 1 PR>: reviewed and gated at the head 63d7458f571e316f625df5bf234d4e59d3d46a0b; merge it with: gh pr merge <task 1 PR> --match-head-commit 63d7458f571e316f625df5bf234d4e59d3d46a0b
-merge_bar: merged #<task 1 PR> at 63d7458f571e316f625df5bf234d4e59d3d46a0b into orch/v201-live-fixture/integration
+provenance: PASS #30: reviewed and gated at the head 63d7458f571e316f625df5bf234d4e59d3d46a0b; merge it with: gh pr merge 30 --match-head-commit 63d7458f571e316f625df5bf234d4e59d3d46a0b
+merge_bar: merged #30 at 63d7458f571e316f625df5bf234d4e59d3d46a0b into orch/v201-live-fixture/integration
 merge_bar: deleted the remote branch orch/v201-live-fixture/task-1
 merge_bar: deleted the local branch orch/v201-live-fixture/task-1
 merge_bar: track: skipped
@@ -88,8 +88,8 @@ merge_bar: audit clean
 ```
 
 ```
-provenance: PASS #<task 2 PR>: reviewed and gated at the head 6a3ebc603468bd5d98dd206330e4697f0a479a64; merge it with: gh pr merge <task 2 PR> --match-head-commit 6a3ebc603468bd5d98dd206330e4697f0a479a64
-merge_bar: merged #<task 2 PR> at 6a3ebc603468bd5d98dd206330e4697f0a479a64 into orch/v201-live-fixture/integration
+provenance: PASS #31: reviewed and gated at the head 6a3ebc603468bd5d98dd206330e4697f0a479a64; merge it with: gh pr merge 31 --match-head-commit 6a3ebc603468bd5d98dd206330e4697f0a479a64
+merge_bar: merged #31 at 6a3ebc603468bd5d98dd206330e4697f0a479a64 into orch/v201-live-fixture/integration
 merge_bar: deleted the remote branch orch/v201-live-fixture/task-2
 merge_bar: deleted the local branch orch/v201-live-fixture/task-2
 merge_bar: track: skipped

@@ -176,7 +176,7 @@ gh pr list -R <scratch copy> --label specter:escalated --state all --limit 200
 | Item (2026-12-07) | Task it holds | Owner | Who clears | For run 3 |
 |---|---|---|---|---|
 | the scratch copy's escalation issue (open) | v100-memory task 3 (gates red after the cap, run 2) | build manager rung | the Board seat (the session on the maintainer's login) or the maintainer, by removing the label | holds no v190 task: leave it |
-| the scratch copy's escalated task PR (open) | v130-r3-run1 task 4 (`guarded-task`, run 2) | maintainer rung | the maintainer only | holds no v190 task: leave it |
+| the scratch copy's v130 4 escalation issue (open) | v130-r3-run1 task 4 (`guarded-task`, run 2) | maintainer rung | the maintainer only | holds no v190 task: leave it |
 | anything v180 task 5's live proof leaves | its throwaway fixture feature | per its rung | per its rung | list it; it holds no v190 task |
 
 No v190 task can be held at the start: the feature never ran on the scratch copy. A label on a v190 item at START is a stop.

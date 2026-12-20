@@ -87,13 +87,13 @@ spec_pr_opened, dispatched, usage), `20261211T202811-79234` (story_pr_opened), `
 story_pr_opened), `20261211T205804-10361` and `20261211T212623-39421` (task_start, gates_green, pr_opened, review, tick,
 usage), `20261211T212612-39306` and `20261211T215320-62628` (organize_stage).
 
-The driver's tail in run 6:
+The driver's tail in run 6, as printed except for the feature's old name, replaced by its new one `v241-box-image-step` (#41 is the scratch copy's task 2 PR and story #36 its second card, not specter's):
 
 ```
-merge_bar: merged #<task 2 PR> at bed27f5ff3eaed9cfa54491756c59d0a2e5fa601 into orch/v241-box-image-step/integration
+merge_bar: merged #41 at bed27f5ff3eaed9cfa54491756c59d0a2e5fa601 into orch/v241-box-image-step/integration
 merge_bar: deleted the remote branch orch/v241-box-image-step/task-2
 merge_bar: track: skipped
 merge_bar: audit clean
-story #<second card>: stage close; next: fill the story PR and post the retro input
+story #36: stage close; next: fill the story PR and post the retro input
 waiting: final review
 ```
