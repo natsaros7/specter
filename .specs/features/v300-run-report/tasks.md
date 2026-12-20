@@ -11,7 +11,9 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   number it does not print.
 - **How.** Story branch `story/run-report/integration` from `main` (`a6c1f8c` or later); task branches
   `story/run-report/task-<n>`. Every task touches the trust row (`kit/scripts/*`, `tests/*`): built by hand on deep;
-  every task reviewed deep (trust row, autonomy.md Tiers). Serial: 1, 2, 3.
+  every task reviewed deep (trust row, autonomy.md Tiers). Serial: 1, 2, 3. After v310 (#727) lands on
+  `main`, `story/run-report/integration` merges `main` before task 2 (the renamed `v130-r3-run1`) and task 3 (the recipe
+  at `tests/live/factory/README.md`).
 - **Decisions.** Q1 to Q6 in design.md, decided 2026-12-20 by the planner on the maintainer's delegation (#686). Q2
   changes #401's acceptance: the journals give 61 min 22 s; the report's 61 min 32 s is the driver's clock.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
@@ -40,7 +42,7 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   transcript, not committed), add rt-o, rt-i, rt-r (design.md Task 2 Touches) and rt-c's v280 fields, and add section 31's new pins and the privacy grep: they
   fail on task 1's tool. Then `row` (start, end, kind, outcome), the Rung and Cause columns, the totals block, `main` split
   under 80 lines a function; update section 31's existing wall pins to the run-start rule (each change named in the PR).
-  In the PR: the untrimmed and trimmed runs of the R3 command side by side (same table), and the 10 s explanation for
+  In the PR: the untrimmed and trimmed runs of the R3 command side by side (same table but for the run 1 feature's name), and the 10 s explanation for
   #401. Trust layer: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY=31 sh tests/selftest.sh` exits 0; `python3 kit/scripts/report_table.py tests/fixtures/report-table
   20261204T125612-22141 20261204T125711-22914 20261204T134342-67082 20261204T140919-92667` prints the four rows and totals
@@ -48,13 +50,13 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
 - [ ] 3 **Numbers only from the tool; story PR.** Recipe §6, retro playbook, CHANGELOG · after: 2 — [REQ-V300-05]
   Goal: the next run report (#542) is seeded from the tool's output, and no writer types a number or a reader claim
   without a source
-  Read: design.md Numbers from the tool, Q5; `tests/live/dogfood/README.md` §6; `kit/playbooks/retro.md` Inputs
+  Read: design.md Numbers from the tool, Q5; `tests/live/factory/README.md` §6; `kit/playbooks/retro.md` Inputs
   Do: the recipe's cost one-liner becomes the tool's `--since` command and the two rules; the retro playbook's "Run
   journals, read only." gains the command and the two rules, naming no specter-only path; CHANGELOG (the story; the script
   under "Kit, installed on upgrade"). Then open the story PR to `main`, summary first: before → after, the R3 transcript,
   the reserved-list item (the hygiene key), #401's amended acceptance (61 min 22 s). Trust row: built by hand and reviewed deep
   (autonomy.md Tiers). The maintainer merges it
-  Verify: `git grep -n "total_cost_usd" tests/live/dogfood/README.md` prints nothing; `git grep -ln "not measured"
-  tests/live/dogfood/README.md kit/playbooks/retro.md examples/acme-shop/eval/README.md` lists all three;
+  Verify: `git grep -n "total_cost_usd" tests/live/factory/README.md` prints nothing; `git grep -ln "not measured"
+  tests/live/factory/README.md kit/playbooks/retro.md examples/acme-shop/eval/README.md` lists all three;
   `python3 tests/org_check.py --root . --config orchestrator/config.example.json` and `python3 tests/docs_check.py` exit 0;
   `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`
