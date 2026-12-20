@@ -204,6 +204,17 @@ class GateHarnessTest(unittest.TestCase):
         ws = self.linked(lambda d: "../kit")
         self.assertEqual(workspace.Workspace.guarded(ws, ["tests/gates.sh"]), [])
 
+    def test_should_refuse_an_unguarded_host_script_when_only_the_entry_guard_would_cover_it(self):
+        # #743 review: the entry guard is for the trust check only; host mode still needs the script guarded on purpose, since
+        # a task could edit what it sources (tools/lib.sh) and the host runs it as the user
+        ws = self.base("sh tools/check.sh")
+        stub = SimpleNamespace(at_base=lambda p: (ws.base_wt / p).read_text(), cfg={"runtime": "host"},
+                               guarded=lambda p, **kw: workspace.Workspace.guarded(ws, p, **kw))
+        with self.assertRaises(Halt) as cm:
+            prepare.Prepare.check_gates(stub)
+        self.assertIn("tools/check.sh that are not guarded", str(cm.exception))
+        self.assertEqual(workspace.Workspace.guarded(ws, ["tools/check.sh", "tools/lib.sh"]), ["tools/check.sh"])  # the trust check's view
+
     def test_should_guard_specters_own_harness(self):
         ws = self.base(*gatebox.rows((ROOT / ".specs/steering/spec-rules.md").read_text()))
         self.assertEqual(workspace.Workspace.guarded(ws, ["tests/gates.sh", "tests/sections/selfhost.sh"]), ["tests/gates.sh"])

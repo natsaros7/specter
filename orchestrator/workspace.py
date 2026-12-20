@@ -234,8 +234,9 @@ class Workspace:
         return [f for f in self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "--name-only", "-z",
                                     f"{since}..{self.head}").split("\0") if f]
 
-    def guarded(self, files):
-        """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard, via an isolated child; Halt when it cannot run."""
+    def guarded(self, files, entry=True):
+        """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard (and, with entry, each Gates row's entry
+        script), via an isolated child; Halt when it cannot run. check_gates passes entry=False: host mode trusts explicit guards only."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
@@ -248,10 +249,13 @@ class Workspace:
         try:  # each Gates row's entry script (tests/gates.sh on specter), only the base's table: a task may not edit its own judge
             # Entry scripts only, not the tests they run (tests/sections/*): guarding every test would make normal work a by-hand
             # task, and the Inspector reads a test edit; the script that decides what runs and what passes is what must not move.
-            entry = gatebox.entry_scripts(gatebox.rows((self.base_wt / ".specs/steering/spec-rules.md").read_text(encoding="utf-8")))
+            # Covered: a segment whose first word is sh|bash|python3 then the script, or ./<script>; `sh -e x`, `env X=1 sh x` and
+            # `timeout N sh x` are not parsed. Not for host mode's refusal (entry=False there): the host runs what the script
+            # sources too, so it must be guarded on purpose (tiers.py GUARDED or GUARD_EXTRA, e.g. a whole folder).
+            rules = (self.base_wt / ".specs/steering/spec-rules.md").read_text(encoding="utf-8") if entry else ""
+            extra = extra + gatebox.entry_scripts(gatebox.rows(rules))
         except (OSError, ValueError):  # no rules file, or a table check_gates refuses before any dispatch
-            entry = []
-        extra = extra + entry
+            pass
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}

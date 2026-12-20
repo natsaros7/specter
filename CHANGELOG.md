@@ -13,7 +13,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   docker, so `--docker` passes, and `tests/gates.sh --docker` runs bare inside a container. The assemble station passes
   `--specs .specs` to `ready.py`, and the workspace guard also covers the link's target (`kit/*`).
 - The workspace guard also covers the entry script of each Gates row at base (`tests/gates.sh` on specter), so a factory task
-  cannot edit the harness that judges it; the tests that script runs stay editable (#742).
+  cannot edit the harness that judges it; the tests that script runs stay editable, and host mode's row check still wants
+  the script guarded on purpose (#742).
 - One run recipe and driver, `tests/live/factory/README.md` and `line.py`: a plain clone, the App and ruleset checks, the
   labels, container runtime, the driver's second clone; task PRs merge into `orch/<feature>/integration` on specter and the
   story PR to `main` is the maintainer's.
