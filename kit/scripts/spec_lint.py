@@ -745,16 +745,19 @@ MODS = r"(?:(?:public|private|protected|internal|static|final|abstract|sealed|no
 
 def definitions(lines, symbol, path):
     """1-based lines defining symbol: Python def/class; elsewhere a declaration keyword, plus a name() head in shell."""
-    s, const = re.escape(symbol), ""
+    s = re.escape(symbol)
     if path.endswith(".py"):
         form = r"(?:async\s+)?def\s+" + s + r"\s*\(|class\s+" + s + r"\s*[(:]"  # not prose such as "class X is"
-        const = "|" + s + r"\s*(?::[^=]+)?=(?!=)"  # a module constant: column 0, so class attributes and locals stay out
     else:
         form = MODS + r"(?:class|interface|record|enum|function)\s+" + s + r"\b"
         if path.endswith(SHELLS):
             form += r"|" + s + r"\s*\(\s*\)"
-    pattern = re.compile(r"^(?:\s*(?:" + form + ")" + const + ")")
-    return [i + 1 for i, line in enumerate(lines) if pattern.match(line)]
+    pattern = re.compile(r"^\s*(?:" + form + ")")
+    found = [i + 1 for i, line in enumerate(lines) if pattern.match(line)]
+    if found or not path.endswith(".py"):
+        return found  # a def or class wins, so `NAME = wrap(NAME)` after it stays unambiguous
+    const = re.compile(s + r"\s*(?::[^=]+)?=(?!=)")  # a module constant: column 0, so class attributes and locals stay out
+    return [i + 1 for i, line in enumerate(lines) if const.match(line)]
 
 
 def parse_ranges(colon, start, end):

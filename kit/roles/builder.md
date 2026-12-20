@@ -54,7 +54,7 @@ what the task says. See the decision rights in [README.md](README.md#decision-ri
 ## Finishing
 
 The gated head must be the head you hand over, so the order is fixed. (In a factory run the orchestrator runs the gates and
-`handover.py` itself; steps 2 and 3 are for a session or a hand-run Builder.)
+the publish itself: the tick, the push and the PR text check; steps 2 and 3 are for a session or a hand-run Builder.)
 
 1. When the brief has you push, make your last commit with your task line ticked (`- [x]`).
 2. Gate that head with the one agent gate command, `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha>

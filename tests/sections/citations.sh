@@ -221,12 +221,13 @@ rc=0; out=$(L --specs "$KIT/examples/acme-shop/.specs" --cites) || rc=$?
 # checked docs (REQ-V290-01): cite_docs globs, symbols and column-0 constants resolve, a line citation FAILs
 before=$(L --specs "$S/.specs" --cites); mkdir -p "$S/docs"
 printf 'RUNGS = {}\nROUNDS: tuple = ("build",)\nclass K:\n    LOCAL = 1\n' > "$S/src/k.py"; printf '`src/m.py#nope`\n' > "$S/docs/other.md"
+printf 'def wrapped(x):\n    return x\nwrapped = deco(wrapped)\n' >> "$S/src/k.py"  # a def rebound at column 0 stays one symbol
 dc() { printf '%s\n' "$1" > "$S/docs/checked.md"; rc=0; out=$(L --specs "$S/.specs" --cites) || rc=$?; }
 dc '`src/m.py#run` `src/k.py#RUNGS` `src/k.py#ROUNDS` `src/m.py:3`'
 [ "$rc" = 0 ] && [ "$out" = "$before" ] || fail "5m(k) without cite_docs a doc was read: rc=$rc $out"
 printf '{"cite_docs": ["docs/c*.md", "docs/missing/*.md"]}\n' > "$S/.specs/spec-kit.json"
-dc '`src/m.py#run` `src/k.py#RUNGS` `src/k.py#ROUNDS`'
-[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 5 citation(s)" && ! echo "$out" | grep -q other.md || fail "5m(l) checked doc: rc=$rc $out"
+dc '`src/m.py#run` `src/k.py#RUNGS` `src/k.py#ROUNDS` `src/k.py#wrapped`'
+[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 6 citation(s)" && ! echo "$out" | grep -q other.md || fail "5m(l) checked doc: rc=$rc $out"
 dc '`src/m.py#runner` `src/k.py#LOCAL`'
 [ "$rc" = 1 ] && [ "$(echo "$out" | grep -c 'checked.md: .* symbol not found')" = 2 ] || fail "5m(m) renamed or indented symbol: rc=$rc $out"
 dc '`src/m.py:3` `src/m.py#L3`'
