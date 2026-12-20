@@ -8,7 +8,7 @@ R3 recipe, the kit's retro playbook and acme's eval README say numbers come only
 
 Trust: tasks 1 and 2 touch `kit/scripts/*` and `tests/*` (the trust row), task 1 also `examples/acme-shop/eval/` (G5 must
 run, once: every acme edit is in task 1) and `.specs/spec-kit.json` (one hygiene key removed: a rules change, on the reserved list): **built by hand on deep,
-reviewed deep**. Task 3 touches `tests/live/dogfood/README.md` (trust row: built by hand and reviewed deep, autonomy.md
+reviewed deep**. Task 3 touches `tests/live/factory/README.md` (trust row: built by hand and reviewed deep, autonomy.md
 Tiers), `kit/playbooks/retro.md` and `CHANGELOG.md`. The factory builds none of it: every task names a
 trust path.
 
@@ -33,7 +33,7 @@ trust path.
 | Rows and wall | `report_table.py` `task` (renamed `row`): kind of journal, start, end | [REQ-V300-02] |
 | Rung, cause, deliveries | two columns; the totals block | [REQ-V300-03] |
 | R3 pin | four trimmed journals; section 31 cases | [REQ-V300-04] |
-| Numbers from the tool | `tests/live/dogfood/README.md` §6, `kit/playbooks/retro.md`, `examples/acme-shop/eval/README.md`, `docs/reference.md` | [REQ-V300-05] |
+| Numbers from the tool | `tests/live/factory/README.md` §6, `kit/playbooks/retro.md`, `examples/acme-shop/eval/README.md`, `docs/reference.md` | [REQ-V300-05] |
 
 ### The move ([REQ-V300-01], Q1 a)
 
@@ -92,7 +92,7 @@ the real one, trimmed to:
 | Event | Kept fields |
 |---|---|
 | every line | `event`, `ts` |
-| `task_start` | `feature`, `n` |
+| `task_start` | `feature` (the trim writes R3 run 1's feature as `v130-r3-run1`, the folder v310 renamed), `n` |
 | `dispatched` | `role` |
 | `usage` | `role`, `total_cost_usd` |
 | `commit` | `round` |
@@ -111,7 +111,7 @@ Expected rows and totals (computed at `a6c1f8c` from the local journals):
 | held start (20261204T125612-22141) | held (decision needed) | 0 | 0 | 0 min 14 s | 0.000 |
 | v110-quality 8 | pushed | 7 | 2 | 42 min 39 s | 5.987 |
 | v100-memory 3 | escalated (gates red after the cap) | 4 | 2 | 16 min 34 s | 1.479 |
-| v130-dogfood-run1 4 | escalated (trust or security tripwire) | 2 | 0 | 1 min 55 s | 0.190 |
+| v130-r3-run1 4 | escalated (trust or security tripwire) | 2 | 0 | 1 min 55 s | 0.190 |
 
 Totals: 13 dispatches, 7.656 USD, 1 of 3 tasks delivered, 2 escalations, 1 hold, total wall 61 min 22 s; by rung `n/a 3`,
 by cause `n/a 3` (pre-v280 lines). The report's 61 min 32 s is the driver's `summary.txt` (17 + 2562 + 996 + 117 s);
@@ -120,7 +120,7 @@ the 10 s fall outside the journal's span (driver clock, 1 s resolution): about 1
 
 ### Numbers from the tool ([REQ-V300-05], Q5 a)
 
-- `tests/live/dogfood/README.md` §6: the cost one-liner becomes `python3 kit/scripts/report_table.py ~/.specter-run --since
+- `tests/live/factory/README.md` §6: the cost one-liner becomes `python3 kit/scripts/report_table.py ~/.specter-run --since
   "$(date -u -r <run>/START +%Y-%m-%dT%H:%M:%SZ)"`, pasted as the report's table and totals; then the two rules.
 - `kit/playbooks/retro.md` Inputs: run journals through `python3 .specs/kit/scripts/report_table.py <state-dir> --since <iso>`
   and the two rules (no specter-only path named).
@@ -234,4 +234,4 @@ Order: 1, 2, 3. The full task text is in tasks.md.
   `20261204T*.jsonl`).
 
 ### Task 3
-- **Touches:** `tests/live/dogfood/README.md` (§6), `kit/playbooks/retro.md` (Inputs), `CHANGELOG.md`.
+- **Touches:** `tests/live/factory/README.md` (§6), `kit/playbooks/retro.md` (Inputs), `CHANGELOG.md`.

@@ -48,13 +48,13 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
 - [ ] 3 **Numbers only from the tool; story PR.** Recipe §6, retro playbook, CHANGELOG · after: 2 — [REQ-V300-05]
   Goal: the next run report (#542) is seeded from the tool's output, and no writer types a number or a reader claim
   without a source
-  Read: design.md Numbers from the tool, Q5; `tests/live/dogfood/README.md` §6; `kit/playbooks/retro.md` Inputs
+  Read: design.md Numbers from the tool, Q5; `tests/live/factory/README.md` §6; `kit/playbooks/retro.md` Inputs
   Do: the recipe's cost one-liner becomes the tool's `--since` command and the two rules; the retro playbook's "Run
   journals, read only." gains the command and the two rules, naming no specter-only path; CHANGELOG (the story; the script
   under "Kit, installed on upgrade"). Then open the story PR to `main`, summary first: before → after, the R3 transcript,
   the reserved-list item (the hygiene key), #401's amended acceptance (61 min 22 s). Trust row: built by hand and reviewed deep
   (autonomy.md Tiers). The maintainer merges it
-  Verify: `git grep -n "total_cost_usd" tests/live/dogfood/README.md` prints nothing; `git grep -ln "not measured"
-  tests/live/dogfood/README.md kit/playbooks/retro.md examples/acme-shop/eval/README.md` lists all three;
+  Verify: `git grep -n "total_cost_usd" tests/live/factory/README.md` prints nothing; `git grep -ln "not measured"
+  tests/live/factory/README.md kit/playbooks/retro.md examples/acme-shop/eval/README.md` lists all three;
   `python3 tests/org_check.py --root . --config orchestrator/config.example.json` and `python3 tests/docs_check.py` exit 0;
   `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`
