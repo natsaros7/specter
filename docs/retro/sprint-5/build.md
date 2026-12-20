@@ -16,7 +16,7 @@ Builder had its tools). Sources are cited per line. Journal and gate paths are u
   0 fix rounds, 7.36 of 20 USD (`docs/evals/2026-12-09-specter-r3-run3.md`, Result table). v200 live proof: 2 task runs, each 0 fix
   rounds, PR ticked its own line, body passed `pr_body.py check`, 0.69 USD (`docs/evals/2026-12-11-v200-integration-live.md`, Result).
 - **A factory defect found live was fixed test-first the same day and the run resumed.** Task 2 (builder exit 0, no report) became #458,
-  fixed in #460; task 4 (uncurable citations in the pass list) became #477, fixed in #482; reruns delivered #25 and #27 (run 3 eval,
+  fixed in #460; task 4 (uncurable citations in the pass list) became #477, fixed in #482; reruns delivered the two rerun task PRs on the scratch copy (run 3 eval,
   "Both were fixed test first and merged before the reruns").
 - **Orchestrator modules stayed small.** Largest orchestrator file is `specter_run.py` at 448 lines, the next `board_view.py` at 423
   (`wc -l orchestrator/*.py`). Only kit-side `spec_lint.py` (982) and `tiers.py` (795) are large, and neither was grown by a wave this sprint
