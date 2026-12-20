@@ -22,7 +22,7 @@ echo x > "$S/d.txt"; mt "$S" f 2; rm "$S/d.txt"; [ "$rc" = 2 ] || fail "30: a di
 mt "$S" f 2; [ "$rc" = 1 ] && echo "$out" | grep -q "does not merge cleanly" && [ -z "$(git -C "$S" status --porcelain)" ] && grep -q '^  - \[ \] 2\. two' "$S/$T" \
   || fail "30: a conflict wants exit 1, a clean tree and task 2 still open (rc=$rc): $out"
 fi; if sect 31 "eval report_table.py: table, exact cost total, red-then-green, coverage"; then
-RT="$KIT/examples/acme-shop/eval/report_table.py"; FX="$KIT/examples/acme-shop/eval/fixtures/report-table"
+RT="$KIT/kit/scripts/report_table.py"; FX="$KIT/tests/fixtures/report-table"
 out=$(python3 -I "$RT" "$FX" rt-a rt-b rt-c) || fail "31: report_table exit"
 has() { printf '%s\n' "$out" | grep -qF -- "$1" || fail "31: want '$1' in: $out"; }
 has "| f-one 1 | pushed | domain / spot | ready (6 passed) | 3 | 0 | 3 min 12 s | 0.400 |"
