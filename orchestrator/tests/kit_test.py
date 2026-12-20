@@ -2,6 +2,7 @@
 orchestrator follow. Pure: no task run. Run: python3 kit_test.py"""
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -71,6 +72,16 @@ class MarkersTest(unittest.TestCase):
         with mock.patch.object(pr_body, "OPEN", "<!-- o -->"), mock.patch.object(pr_body, "CLOSE", "<!-- c -->"):
             self.assertEqual(record.fill(), ("<!-- o -->", "<!-- c -->"))
             self.assertEqual(story_pr.fill(), ("<!-- o -->", "<!-- c -->"))
+
+
+class DriverKitTest(unittest.TestCase):
+    def test_should_run_the_projects_installed_merge_bar_when_the_driver_merges(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/live/factory"))
+        import line  # noqa: E402 (an installed project has the kit under .specs/kit/ only, no kit/ at its root)
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".specs/kit/scripts").mkdir(parents=True)
+            (Path(d) / ".specs/kit/scripts/merge_bar.py").write_text("")
+            self.assertTrue(Path(line.merge_cmd(Path(d))[1]).is_file())
 
 
 if __name__ == "__main__":
