@@ -166,7 +166,7 @@ PY
 # organize gets the box token, the DOCKER_* names and env_pass, no platform token, and an empty GH_CONFIG_DIR
 git clone -q "$RT" "$S/clone"
 DOCKER_HOST=unix:///x DOCKER_CONTEXT=c DOCKER_CONFIG=/y CLAUDE_CODE_OAUTH_TOKEN=box GH_TOKEN=no GITHUB_TOKEN=no FAKE_X=1 \
-  python3 - "$O/../tests/live/dogfood" "$S" "$RT" <<'PY' || fail "o32i: drive (above)"
+  python3 - "$O/../tests/live/factory" "$S" "$RT" <<'PY' || fail "o32i: drive (above)"
 import json, os, subprocess, sys
 from pathlib import Path
 sys.path.insert(0, sys.argv[1])

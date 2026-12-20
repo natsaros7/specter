@@ -7,7 +7,7 @@ the integration tip, until a task PR waits for the merge bar). From stage `tasks
 integration branch is ahead of the default branch; at `close` its scripted sections are filled and the retro input is posted,
 then the operations seat's story end (v260: cleanup and the digest), retried at `review` until the marker's `cleaned` names the tip.
 Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
-3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/dogfood/line.py merges it).
+3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/factory/line.py merges it).
 --dry-run writes nothing to the platform or the remote."""
 import sys
 sys.dont_write_bytecode = True

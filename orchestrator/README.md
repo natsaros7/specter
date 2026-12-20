@@ -105,7 +105,7 @@ Every write checks STOP and the plan issue's `specter:stop` label first (exit 3)
   deletes a branch or removes `specter:escalated` (G6 greps for it).
 - **Escalation.** The draft PR is labelled `specter:escalated` and commented, or a bot issue is opened; the plan comment on the
   `--plan` issue is the claim. `advisories.md` becomes one `specter:follow-up` issue per PR. The label holds the task until a
-  maintainer clears it, as [`tests/live/dogfood/README.md`](../tests/live/dogfood/README.md) says.
+  maintainer clears it, as [`tests/live/factory/README.md`](../tests/live/factory/README.md) says.
 
 ### Routing by rung (v180, `route.py`; story holds and factory defects v280)
 
@@ -196,5 +196,5 @@ within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR. A
 runs' containers, networks and work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
 registrations; a live run keeps everything, journals stay, remote branches are listed, never deleted, and a failure is a line
 in the one digest it posts (on `organize.status_issue` when set), never a hold. Exit: 0 waiting on a person or nothing picked, 1 held,
-2 bad input, 3 stopped, 4 a task PR waits for the bar. It merges nothing: `tests/live/dogfood/line.py` runs it and, on exit 4,
+2 bad input, 3 stopped, 4 a task PR waits for the bar. It merges nothing: `tests/live/factory/line.py` runs it and, on exit 4,
 runs `merge_bar.py`. Every stage and what stays manual: [`kit/playbooks/organize.md`](../kit/playbooks/organize.md).

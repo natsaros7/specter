@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """line.py (v210 task 3, decision Q3): the hand driver of the organizer. Runs orchestrator/organize.py until it exits with anything but
 4; on 4 it merges the task PR named on organize's last line with the unchanged merge bar, as the caller's gh login, from --clone.
-Usage: python3 tests/live/dogfood/line.py --config FILE --sandbox DIR --clone DIR
+Usage: python3 tests/live/factory/line.py --config FILE --sandbox DIR --clone DIR
 --clone: a clone of platform.repo (its origin is platform.remote when set) at origin/<default branch> with a clean tree, neither
 the sandbox nor a worktree of it; checked before organize runs and again before each merge. organize gets the run's env names
 (ENV_ALLOW, the box token, GATES_ENV_EXTRA, every runner's env_pass), never a platform token, and an empty GH_CONFIG_DIR.
 Exit: organize's own exit code; 1 a refused merge, or an exit 3 whose --audit still fails after five tries (the task PR is
 commented and labelled specter:escalated, one line goes on the picked issue); 2 a bad clone, config or PR.
-shortcut: the driver lives under tests/live/ while the factory runs on the mirror; move it beside the tick when the schedule story lands"""
+shortcut: the driver lives under tests/live/ while the factory has no schedule; move it beside the tick when the schedule story lands"""
 import sys
 sys.dont_write_bytecode = True
 import argparse
