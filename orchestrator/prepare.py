@@ -124,7 +124,8 @@ class Prepare:
 
     def check_gates(self):
         """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
-        cmds, why = gatebox.gates(self.at_base(".specs/steering/spec-rules.md"), self.cfg["runtime"] == "container", self.guarded)
+        cmds, why = gatebox.gates(self.at_base(".specs/steering/spec-rules.md"), self.cfg["runtime"] == "container",
+                                  lambda paths: self.guarded(paths, entry=False))  # explicit guards only: the entry guard is the trust check's
         if not cmds and not why:
             raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision", cause=escalation.IMPOSSIBLE)
         if why:
