@@ -154,7 +154,7 @@ class Assemble:
         title, hits = pr_text(f"{self.words} [{self.feature}/{self.n}]")  # the task's own words, screened: a hit keeps the old plain title
         (self.runs / "pr-title.txt").write_text(f"orch: {self.feature} task {self.n}" if hits else title)
         scoped = ("--scoped",) if gatebox.takes_scope(self.base_wt) else ()  # v265: exactly when the rounds were scoped
-        rd = self.kit("ready.py", "--range", rng, *scoped, "--pr", str(pr))
+        rd = self.kit("ready.py", "--specs", ".specs", "--range", rng, *scoped, "--pr", str(pr))
         if rd is None:
             raise Halt(1, ".specs/kit/scripts/ready.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
         if rd.returncode or not bullets:  # a draft carries no verdict and no gates line, so the bar refuses it on both counts

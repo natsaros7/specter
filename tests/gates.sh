@@ -12,6 +12,9 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# Already inside a container (the factory's gate box, or this script's own --docker copy): no Docker there, run bare.
+# shortcut: /.dockerenv is Docker's marker; Podman writes /run/.containerenv, add it when a Podman gate box exists
+[ "$docker" = 1 ] && [ -f /.dockerenv ] && docker=0
 
 # A release (VERSION differs from the merge base with origin/main) must refresh docs/overview; empty when there is no merge base
 # (skip). The merge base, not origin/main: a release landing there must not fail a task PR cut before it (#491).

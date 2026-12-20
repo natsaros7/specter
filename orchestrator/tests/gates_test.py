@@ -14,6 +14,12 @@ import board_model  # noqa: E402
 import gatebox  # noqa: E402
 import gaterun  # noqa: E402
 import ratchet  # noqa: E402
+import prepare  # noqa: E402
+import workspace  # noqa: E402
+from halt import Halt  # noqa: E402
+from types import SimpleNamespace  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
 
 # the base of the shell cases: budgets only for *.sh (p*.sh first); old.py (unbudgeted) and p.sh (budgeted) pinned and in long_lines,
 # mid.py exists unpinned
@@ -128,6 +134,43 @@ class RefusalTest(unittest.TestCase):
         self.assertIn("cannot parse", refused("sh 'scripts/x"))
 
 
+class SelfHostTest(unittest.TestCase):
+    """v310 (specter installed in itself through `.specs/kit -> ../kit`): the container rule refuses a segment when a word
+    that is not a flag names docker, so `--docker` passes; the link's target is guarded."""
+    def test_should_refuse_a_container_row_when_a_word_that_is_not_a_flag_names_docker(self):
+        for cmd in ("docker run x", "sudo docker ps", 'sh -c "docker run x"', "sh scripts/a.sh && /usr/bin/docker ps"):
+            with self.subTest(cmd):
+                self.assertIn("no docker", refused(cmd, container=True))
+
+    def test_should_pass_a_container_row_when_docker_is_only_a_flag(self):
+        self.assertIsNone(refused("sh tests/gates.sh --docker --only G1", container=True))
+
+    def test_should_refuse_a_container_row_when_it_cannot_be_parsed(self):
+        self.assertIn("cannot parse", refused("sh 'scripts/x", container=True))
+
+    def test_should_pass_check_gates_when_the_table_is_specters_own_in_container_runtime(self):
+        stub = SimpleNamespace(at_base=lambda p: (ROOT / p).read_text(), cfg={"runtime": "container"}, guarded=None)
+        prepare.Prepare.check_gates(stub)  # a refusal raises Halt
+
+    def linked(self, target):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "kit").mkdir()
+        (d / "kit/scripts").symlink_to(ROOT / "kit/scripts")
+        (d / ".specs").mkdir()
+        (d / ".specs/kit").symlink_to(target(d))
+        return SimpleNamespace(base_wt=d, sandbox=d, base="HEAD", journal=None)  # operations.card_guarded's caller shape
+
+    def test_should_guard_the_link_target_when_the_kit_is_a_link(self):
+        ws = self.linked(lambda d: "../kit")
+        self.assertEqual(workspace.Workspace.guarded(ws, ["kit/scripts/x.py", "docs/x.md"]), ["kit/scripts/x.py"])
+
+    def test_should_halt_when_the_kit_links_outside_the_base(self):
+        ws = self.linked(lambda d: ROOT / "kit")  # a kit outside the base: no glob inside the repo can name it
+        with self.assertRaises(Halt):
+            workspace.Workspace.guarded(ws, ["docs/x.md"])
+
+
 class ScopeTest(unittest.TestCase):
     """v265 (REQ-V265-06, REQ-V265-04): a task's gate runs pass --scope <run base>; the story tip's argv has none."""
     ARGS = ("n", "img", "4g", 6, "/base", "/exp", 60)
@@ -233,7 +276,7 @@ class ScopeTest(unittest.TestCase):
     def test_should_ask_ready_py_for_the_scoped_check_when_the_round_was_scoped(self):
         d = self.tmp()
         args, a = self.pr(self.stub(d), d)
-        self.assertEqual(args, ("--range", "%s...%s" % (a.base, a.head), "--scoped", "--pr", str(a.runs / "pr.md")))
+        self.assertEqual(args, ("--specs", ".specs", "--range", "%s...%s" % (a.base, a.head), "--scoped", "--pr", str(a.runs / "pr.md")))
         self.assertIsNone(a.stop)  # ready: no draft, no halt
         self.assertIn("- verdict: ready (1 passed, 1 out of scope)", (a.runs / "pr.md").read_text())
 

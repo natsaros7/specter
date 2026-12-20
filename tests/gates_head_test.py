@@ -667,7 +667,7 @@ case("own table: docs/design/x.py runs G3 (hygiene parses every .py on G3's Pyth
 case("own table: a new zz/new.py runs G3 and G4 (G4's citations resolve bare names against every file)",
      own_rows("zz/new.py", ["G1", "G3", "G4"], at_least=True))
 case("own table: what G3 reads runs G3", floor(["G3"], [
-    "tests/gates.sh", "tests/sections/dogfood.sh", "tests/x.py", "install.sh", "AGENTS.md", "CLAUDE.md", "README.md",
+    "tests/gates.sh", "tests/sections/selfhost.sh", "tests/x.py", "install.sh", "AGENTS.md", "CLAUDE.md", "README.md",
     "CHANGELOG.md", "VERSION", ".githooks/pre-push", ".specs/steering/x.md", ".specs/spec-kit.json", "kit/x.md",
     "examples/acme-shop/x", "examples/cite-demo/x", ".specs/features/v090-orchestrator/design.md", "orchestrator/x.py",
     "docs/reference.md"]))

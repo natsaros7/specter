@@ -238,10 +238,16 @@ class Workspace:
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
+        extra, link = GUARD_EXTRA, self.base_wt / ".specs/kit"
+        if link.is_symlink():  # a self-hosted kit (specter: `.specs/kit -> ../kit`): its target is the trusted kit too
+            target = os.path.relpath(os.path.realpath(link), os.path.realpath(self.base_wt)).replace(os.sep, "/")
+            if target in (".", "..") or target.startswith("../"):
+                raise Halt(1, f".specs/kit links outside the base ({target})", kind="decision", cause=escalation.ENVIRONMENT)
+            extra = GUARD_EXTRA + [target + "/*"]
         rel = ".specs/steering/autonomy.md"
         profile = _git(self.sandbox, "show", f"{self.base}:{rel}")
         env = {**child_env(git=True), "PYTHONDONTWRITEBYTECODE": "1"}
-        stdin = json.dumps({"files": files, "rel": rel, "extra": GUARD_EXTRA, "profile": profile.stdout if profile.returncode == 0 else ""})
+        stdin = json.dumps({"files": files, "rel": rel, "extra": extra, "profile": profile.stdout if profile.returncode == 0 else ""})
         try:  # the base's own program (the same globs the tier label uses) in an isolated child: it can exit or crash freely
             r = subprocess.run([sys.executable, "-I", "-B", "-c", TIERS_CHILD, str(scripts)], input=stdin, capture_output=True, text=True,
                                cwd=scripts, env=env, timeout=60)
