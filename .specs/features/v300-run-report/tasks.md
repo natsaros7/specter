@@ -40,7 +40,7 @@ change, no config key, no new gate row; `.specs/spec-kit.json` loses one hygiene
   transcript, not committed), add rt-o, rt-i, rt-r (design.md Task 2 Touches) and rt-c's v280 fields, and add section 31's new pins and the privacy grep: they
   fail on task 1's tool. Then `row` (start, end, kind, outcome), the Rung and Cause columns, the totals block, `main` split
   under 80 lines a function; update section 31's existing wall pins to the run-start rule (each change named in the PR).
-  In the PR: the untrimmed and trimmed runs of the R3 command side by side (same table), and the 10 s explanation for
+  In the PR: the untrimmed and trimmed runs of the R3 command side by side (same table but for the run 1 feature's name), and the 10 s explanation for
   #401. Trust layer: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY=31 sh tests/selftest.sh` exits 0; `python3 kit/scripts/report_table.py tests/fixtures/report-table
   20261204T125612-22141 20261204T125711-22914 20261204T134342-67082 20261204T140919-92667` prints the four rows and totals

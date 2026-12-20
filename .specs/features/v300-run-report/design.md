@@ -103,7 +103,7 @@ the real one, trimmed to:
 | `tools` | `role`, `dispatch`, `counts`, `denials` as that many `{}` |
 
 The one-off trim runs once, by hand, in the task's PR transcript, with the untrimmed run of the same command beside the
-trimmed one: the same table. No `runs/` folder is copied, so Ready prints `n/a` and the tool-use rows print `not shown`.
+trimmed one: the same table but for the run 1 feature's name. Of the kept fields, only that `task_start.feature` holds the deleted mirror's name (checked at `ae6bc26`). No `runs/` folder is copied, so Ready prints `n/a` and the tool-use rows print `not shown`.
 Expected rows and totals (computed at `a6c1f8c` from the local journals):
 
 | Feature task | Outcome | Dispatches | Fix rounds | Wall | Cost (USD) |
