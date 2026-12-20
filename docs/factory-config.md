@@ -25,6 +25,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `box_memory` | `"4g"` | a string like `4g` or `512m` | Memory of each box and gate container. |
 | `box_cpus` | `2` | above 0, up to 64 | CPUs of each agent box. |
 | `gate_cpus` | = `box_cpus` | above 0, up to 64 | CPUs of each gate container. `tests/gates.sh` shards G3 and G6 only at 4 or more; more than the VM has makes `docker run` fail. |
+| `gate_docker` | `false` | `true` or `false` | Each gate run gets its own rootless Docker daemon in a sidecar (`orchestrator/gatebox.py#sidecar`), for Testcontainers and compose gates; Gates rows may then name `docker`. Needs `runtime: container` and a `gate_image` with the docker CLI (`specter-gate:0.2`). |
 | `preflight` | - | a non-empty list of strings | A command (for example `["docker", "info"]`) run once with the gates' environment before the first dispatch; a non-zero exit halts `preflight`. |
 | `egress_allow` | `["api.anthropic.com"]` | 1 to 10 lowercase DNS names | The only names a box may reach, on port 443, through the egress relay (`orchestrator/egress.py#allow`). |
 | `queue` | - | `{"owner": "<login>", "project": <number>}` | The GitHub Project the board's Queue pane shows (`orchestrator/board_queue.py#queue_of`). |

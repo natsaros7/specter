@@ -22,7 +22,7 @@ from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 # The scripts a Gates row runs are guarded: these usual homes (scripts/, mvnw, .mvn/), plus each row's own entry script at base
 # (Workspace.guarded). Host mode runs them on the host, and in container mode an edit could still fake a green gate.
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
-               "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
+               "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", ".sdkmanrc", "*/.sdkmanrc"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 REPORT_MAX = 1_000_000
 def ident(name, email):

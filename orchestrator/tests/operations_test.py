@@ -29,6 +29,7 @@ case $1 in
   build) [ ! -e "{d}/buildfail" ] || exit 1; echo "$3" >> "{d}/images";;
   ps) cat "{d}/containers" 2>/dev/null;;
   network) [ "$2" = ls ] && cat "{d}/networks" 2>/dev/null; [ "$2" != rm ] || [ ! -e "{d}/rmfail" ] || exit 1;;
+  volume) [ "$2" = ls ] && cat "{d}/volumes" 2>/dev/null; [ "$2" != rm ] || [ ! -e "{d}/rmfail" ] || exit 1;;
   rm) [ ! -e "{d}/rmfail" ] || exit 1;;
 esac
 """

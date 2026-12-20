@@ -1,0 +1,71 @@
+"""The JDK a project pins in its root `.sdkmanrc` (container runtime, v320): read at the base, installed once into the
+`specter-jdk` volume by a short container on the default bridge (the only one with egress), and mounted read-only in the box
+(core.box_cmd) and the gate (gatebox.argv). No file keeps the image's JDK.
+
+    jdk(base)                       the java id, None, or ValueError naming the file
+    prep(base, name, env, journal)  the id once it is in the volume, or None
+    mount(ident) / PATH_FIRST       the docker args and the shell prefix that put it first
+"""
+import sys
+sys.dont_write_bytecode = True
+import re
+import subprocess
+import time
+from pathlib import Path
+
+import escalation
+
+IMAGE = "specter-toolchain:0.1"  # orchestrator/container/gate.Dockerfile, --target toolchain
+VOLUME = "specter-jdk"
+INSTALL_S = 900  # one install's bound; the spike's miss took 20 s
+# A hit is a check in the volume; a miss removes any partial install, then marks the finished one last. The id is $1, never shell text.
+# shortcut: one install at a time (the orchestrator runs one task at a time), add a lock when runs go parallel
+SCRIPT = ('C=/opt/sdkman/candidates/java; if [ -e "$C/$1/.specter-ok" ]; then echo hit; exit 0; fi; rm -rf "$C/$1" && '
+          '. /opt/sdkman/bin/sdkman-init.sh && sdk install java "$1" && touch "$C/$1/.specter-ok" && echo miss')
+PATH_FIRST = 'PATH="$JAVA_HOME/bin:$PATH"; export PATH; '
+
+
+def jdk(base):
+    """The `java=` id of base's root .sdkmanrc, or None when there is none; ValueError naming the file when it does not hold
+    exactly one id sdkman could name (so `$C/$1` never leaves its directory). Other keys are ignored.
+    shortcut: root .sdkmanrc only, read a per-service pin when a repo has two JDKs"""
+    f = Path(base) / ".sdkmanrc"
+    if not f.is_file():
+        return None
+    ids = [v.strip() for k, _, v in (l.partition("=") for l in f.read_text(errors="replace").splitlines()) if k.strip() == "java"]
+    if len(ids) != 1 or not re.fullmatch(r"[0-9][0-9A-Za-z._]*-[a-z]+", ids[0]):
+        raise ValueError(f".sdkmanrc at the base: want one java=<sdkman id> line like java=25.0.4-tem, found {escalation.clean(repr(ids), 120)}")
+    return ids[0]
+
+
+def prep(base, name, env, journal):
+    """The id once `specter-jdk` holds it (one container, `name`: a hit only checks), or None: the image's JDK. ValueError: a
+    malformed file; RuntimeError: the install failed or timed out (the container then killed by name)."""
+    from core import _box_kill  # here: core imports this module
+    ident = jdk(base)
+    if not ident:
+        journal.write("toolchain", jdk="image", warning="no .sdkmanrc at the base root: the image's JDK")
+        return None
+    cmd = ["docker", "run", "--rm", "--init", "--name", name, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "1g",
+           "--pids-limit", "256", "-v", f"{VOLUME}:/opt/sdkman/candidates/java", IMAGE, "timeout", "-k", "10", str(INSTALL_S),
+           "bash", "-c", SCRIPT, "bash", ident]
+    t, r = time.time(), None
+    try:
+        r = subprocess.run(cmd, env=env, capture_output=True, text=True, timeout=INSTALL_S + 60)
+    except subprocess.TimeoutExpired:
+        pass
+    finally:
+        if r is None:  # timed out or interrupted: the container may still be writing into the volume
+            _box_kill(name, env)
+    if r is None:
+        raise RuntimeError(f"the install of java {ident} timed out after {INSTALL_S + 60}s")
+    last = ((r.stdout + r.stderr).strip().splitlines() or ["no output"])[-1]
+    if r.returncode:
+        raise RuntimeError(f"the install of java {ident} exited {r.returncode}: {escalation.clean(last, 200)!r}")
+    journal.write("toolchain", jdk=ident, hit=r.stdout.strip().endswith("hit"), secs=round(time.time() - t, 1))
+    return ident
+
+
+def mount(ident):
+    """docker run args that give a box or gate the JDK read-only, or none."""
+    return ["-v", f"{VOLUME}:/opt/specter-jdk:ro", "-e", f"JAVA_HOME=/opt/specter-jdk/{ident}"] if ident else []

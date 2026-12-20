@@ -56,6 +56,7 @@ class StoryEndTest(Base):
             self.git(self.sb, "branch", b)
         (self.d / "containers").write_text("".join(f"specter-{r}-builder-1\n" for r in self.runs.values()) + "unrelated\n")
         (self.d / "networks").write_text(f"specter-{self.runs['a']}-net\nspecter-{self.runs['live']}-net\nbridge\n")
+        (self.d / "volumes").write_text(f"specter-{self.runs['a']}-gates-0-tree\nspecter-{self.runs['live']}-gates-0-tree\nspecter-jdk\n")
         self.track = self.tmp / "track" / "track.py"
         self.track.parent.mkdir()
         self.track.write_text(FAKE_TRACK)
@@ -76,7 +77,7 @@ class StoryEndTest(Base):
         return o, s
 
     def rm(self):
-        return [c for c in self.calls() if c.startswith(("rm ", "network rm "))]
+        return [c for c in self.calls() if c.startswith(("rm ", "network rm ", "volume rm "))]
 
     def digest(self):
         return [p for p in self.plat.posts if p[2] == "key=7-digest"]
@@ -84,8 +85,8 @@ class StoryEndTest(Base):
     def test_should_remove_the_ended_runs_of_this_story_and_keep_the_live_run_and_other_stories(self):
         self.end()
         a, b, live, other = (self.runs[k] for k in ("a", "b", "live", "other"))
-        self.assertEqual(sorted(self.rm()), sorted([f"rm -f specter-{a}-builder-1", f"rm -f specter-{b}-builder-1",
-                                                    f"network rm specter-{a}-net"]))
+        self.assertEqual(sorted(self.rm()), sorted([f"rm -fv specter-{a}-builder-1", f"rm -fv specter-{b}-builder-1",
+                                                    f"network rm specter-{a}-net", f"volume rm specter-{a}-gates-0-tree"]))
         work = self.tmp / "state" / "work"
         self.assertEqual(sorted(p.name for p in work.iterdir()), sorted([live, other]))
         self.assertEqual(len(list((self.tmp / "state" / "journal").glob("2026*.jsonl"))), 4)  # the journals stay
@@ -128,7 +129,7 @@ class StoryEndTest(Base):
         self.end()
         (n, obj, key, text, found), = self.digest()
         self.assertEqual((n, obj), (7, "organize"))
-        for want in ("Merged since", "In flight", "Waiting on you", "Milestones", "#5 quiet one", "removed: 2 containers, 1 networks, 2 work dirs",
+        for want in ("Merged since", "In flight", "Waiting on you", "Milestones", "#5 quiet one", "removed: 2 containers, 1 networks, 1 volumes, 2 work dirs",
                      self.runs["live"], "orch/f/task-1", "token: tok", "--since 2026-12-13T09:00:00Z", "--stale 45m", "--repo o/r"):
             self.assertIn(want, text)
         self.assertRegex(text, r"(?m)^- next: final review of #12; command: python3 \.specs/kit/scripts/pr_body\.py fill --pr 12 --repo o/r ")

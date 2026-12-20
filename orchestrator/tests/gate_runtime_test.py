@@ -1,0 +1,136 @@
+"""v320 (#728), o7: the JDK from the base's root .sdkmanrc, and gate_docker's rootless sidecar, through a fake docker (a recorder
+in place of subprocess.run). Pure: no task run. Run: python3 gate_runtime_test.py"""
+import os
+import subprocess
+import sys
+import unittest
+from unittest import mock
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import core  # noqa: E402
+import gatebox  # noqa: E402
+import prepare  # noqa: E402
+import toolchain  # noqa: E402
+import workspace  # noqa: E402
+import gates_test  # noqa: E402
+from halt import Halt  # noqa: E402
+
+ARGS = ("g", "img", "4g", 6, "/base", "/exp", 60)
+
+
+def fake_docker(seen, out="miss\n"):
+    """subprocess.run as a docker that records each argv (without `docker`) and exits 0."""
+    return lambda cmd, **kw: seen.append(cmd[1:]) or subprocess.CompletedProcess(cmd, 0, out, "")
+
+
+class GateDockerTest(unittest.TestCase):
+    tmp, stub = gates_test.ScopeTest.tmp, gates_test.ScopeTest.stub
+
+    def test_should_keep_todays_argv_when_the_key_is_off(self):
+        self.assertEqual(gatebox.argv(*ARGS, m2=False, jdk=None, docker=False), [
+            "docker", "run", "--rm", "--init", "--name", "g", "--user", f"{os.getuid()}:{os.getgid()}", "--memory", "4g", "--cpus", "6",
+            "--pids-limit", "1024", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
+            "-v", "/base:/base:ro", "-v", "/exp:/exp:ro", "-w", "/exp", "img", "timeout", "-k", "10", "90", "sh", "-c", gatebox.PREP, "sh",
+            "python3", "-I", "-B", "/base/.specs/kit/scripts/gates.py", "--specs", ".specs", "--file", "/base/.specs/steering/spec-rules.md"])
+
+    def test_should_run_the_gate_in_its_own_sidecar_and_tear_it_down_when_the_gate_ends_or_times_out(self):
+        for why, gate_rc in (("exit", 1), ("timeout", None), ("error", RuntimeError("boom"))):
+            with self.subTest(why):
+                d, seen = self.tmp(), []
+                run = self.stub(d)
+                run.cfg.update(gate_docker=True, gate_image="specter-gate:0.2")
+
+                def gate(cmd, *a):
+                    seen.append(["<gate>", *cmd])
+                    if isinstance(gate_rc, Exception):
+                        raise gate_rc
+                    return gate_rc
+                with mock.patch.object(gatebox, "export"), mock.patch.object(gatebox.subprocess, "run", fake_docker(seen)), \
+                        mock.patch.object(gatebox, "run", gate):
+                    if isinstance(gate_rc, Exception):
+                        self.assertRaises(Halt, run.gate_container, d / "gate-0.out", {})
+                    else:
+                        self.assertEqual(run.gate_container(d / "gate-0.out", {}), gate_rc)
+                n = "specter-run-1-gates-0"
+                side, vol, net = f"{n}-docker", f"{n}-tree", f"{n}-net"
+                label = f"specter-run={n}"
+                self.assertEqual(seen[:3], [["network", "create", "--label", label, net], ["volume", "create", "--label", label, vol], [
+                    "run", "-d", "--init", "--name", side, "--label", label, "--network", net, "--security-opt", "seccomp=unconfined",
+                    "--security-opt", "apparmor=rootlesskit", "--security-opt", "systempaths=unconfined", "--device", "/dev/net/tun",
+                    "-e", "DOCKER_TLS_CERTDIR=", "-e", "DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS=-p 127.0.0.1:2375:2375/tcp",
+                    "--memory", "4g", "--cpus", "6", "--pids-limit", "4096", "-v", f"{vol}:/gates-tree", "--entrypoint", "timeout",
+                    gatebox.DIND, "-k", "10", "210", "dockerd-entrypoint.sh", "dockerd", "--host=unix:///run/user/1000/docker.sock",
+                    "--host=tcp://0.0.0.0:2375", "--tls=false"]])
+                self.assertEqual(seen[3:5], [["exec", side, "docker", "-H", "tcp://127.0.0.1:2375", "info"],
+                                             ["exec", "-u", "0", side, "chmod", "1777", "/gates-tree"]])
+                g = seen[5]
+                self.assertEqual(g[0], "<gate>")
+                for pair in (["--network", f"container:{side}"], ["-e", "HOME=/gates-tree"], ["-e", "DOCKER_HOST=tcp://127.0.0.1:2375"],
+                             ["-e", "TESTCONTAINERS_RYUK_DISABLED=true"], ["-v", f"{vol}:/gates-tree"]):
+                    self.assertTrue(any(g[i:i + 2] == pair for i in range(len(g))), pair)
+                self.assertNotIn("none", g)
+                self.assertEqual(seen[6:], [["rm", "-f", n], ["rm", "-fv", side], ["volume", "rm", vol], ["network", "rm", net]])
+
+    def test_should_let_a_docker_row_through_only_when_the_key_is_on(self):
+        self.assertIsNone(gatebox.refusal(["docker compose up -d"], True, None, docker=True))
+        self.assertIn("no docker", gatebox.refusal(["docker compose up -d"], True, None))
+
+
+class SdkmanrcTest(unittest.TestCase):
+    tmp, linked = gates_test.ScopeTest.tmp, gates_test.SelfHostTest.linked
+
+    def prep(self, text):
+        """(Prepare.jdk_prep's result, the docker calls, the journal) on a base whose root .sdkmanrc holds text (None: no file)."""
+        base, seen, journal = self.tmp(), [], mock.Mock()
+        if text is not None:
+            (base / ".sdkmanrc").write_text(text)
+        stub = SimpleNamespace(cfg={"runtime": "container"}, base_wt=base, journal=mock.Mock(path=Path("run-1.jsonl")),
+                               gates_env=lambda: {})
+        stub.journal.write = journal
+        with mock.patch.object(toolchain.subprocess, "run", fake_docker(seen)):
+            return prepare.Prepare.jdk_prep(stub), seen, journal
+
+    def test_should_install_the_pinned_jdk_and_mount_it_in_the_box_and_the_gate_when_the_id_is_valid(self):
+        jdk, seen, journal = self.prep("# pins\r\njava=25.0.4-tem\r\nmaven=3.9.9\r\n")
+        self.assertEqual(jdk, "25.0.4-tem")
+        self.assertEqual(seen, [["run", "--rm", "--init", "--name", "specter-run-1-toolchain", "--cap-drop", "ALL", "--security-opt",
+                                 "no-new-privileges", "--memory", "1g", "--pids-limit", "256", "-v", "specter-jdk:/opt/sdkman/candidates/java",
+                                 "specter-toolchain:0.1", "timeout", "-k", "10", "900", "bash", "-c", toolchain.SCRIPT, "bash", "25.0.4-tem"]])
+        self.assertEqual(journal.call_args[0][0], "toolchain")
+        self.assertEqual({k: journal.call_args[1][k] for k in ("jdk", "hit")}, {"jdk": "25.0.4-tem", "hit": False})
+        mount = ["-v", "specter-jdk:/opt/specter-jdk:ro", "-e", "JAVA_HOME=/opt/specter-jdk/25.0.4-tem"]
+        g = gatebox.argv(*ARGS, jdk=jdk)
+        box = core.box_cmd({"name": "b", "memory": "4g", "cpus": 2, "network": "n", "proxy": "p", "mounts": [], "image": "img", "jdk": jdk},
+                           ["claude", "-p"], "/w", 60)
+        for argv in (g, box):
+            self.assertEqual(argv[argv.index("img") - 4:argv.index("img")], mount)
+        self.assertEqual(g[g.index("-c") + 1], toolchain.PATH_FIRST + gatebox.PREP)
+        self.assertEqual(box[-6:], ["sh", "-c", toolchain.PATH_FIRST + 'exec "$@"', "sh", "claude", "-p"])
+
+    def test_should_halt_naming_the_file_when_it_is_malformed(self):
+        for text in ("java=25-tem/../x\n", "java=25.0.4-tem\njava=21.0.9-tem\n", "maven=3.9.9\n", "java=latest\n"):
+            with self.subTest(text):
+                with self.assertRaises(Halt) as cm:
+                    self.prep(text)
+                self.assertEqual(cm.exception.kind, "decision")
+                self.assertIn(".sdkmanrc", str(cm.exception))
+
+    def test_should_keep_the_image_jdk_with_one_journal_line_when_there_is_no_file(self):
+        jdk, seen, journal = self.prep(None)
+        self.assertEqual((jdk, seen), (None, []))
+        self.assertEqual(journal.call_args[0][0], "toolchain")
+        self.assertEqual(journal.call_args[1]["jdk"], "image")
+        self.assertNotIn("JAVA_HOME", " ".join(gatebox.argv(*ARGS, jdk=None)))
+
+    def test_should_guard_a_diff_that_touches_an_sdkmanrc(self):
+        ws = self.linked(lambda d: "../kit")
+        self.assertCountEqual(workspace.Workspace.guarded(ws, [".sdkmanrc", "services/a/.sdkmanrc", "docs/x.md"]),
+                              [".sdkmanrc", "services/a/.sdkmanrc"])
+
+
+if __name__ == "__main__":
+    unittest.main()
