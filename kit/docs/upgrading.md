@@ -18,6 +18,7 @@ Two line forms are machine-read; everything else is prose:
 backticked globs (see the template's `spec-rules.md`); a table without it runs every row, and nothing changes until a caller passes `--scope`.
 
 - key: `cite_docs` = `[]`: docs outside `.specs/` (fnmatch globs on root-relative paths) whose citations `spec_lint --cites` checks; a line citation there FAILs.
+- action: the upgrade removes `docs/pipeline.md`; point any link of yours to it at `review-loop.md`, section "The stages of a change".
 
 ## 0.14.0
 

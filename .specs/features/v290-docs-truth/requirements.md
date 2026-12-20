@@ -1,6 +1,6 @@
 # v290 Docs truth: one newcomer path, pictures drawn from the code, a drift check for each — Requirements
 
-Status: Proposed 2026-12-18 (Q1 to Q7 decided by the planner on the maintainer's delegation, #686; see design.md Decisions)
+Status: Done 2026-12-20 (story PR to main; Q1 to Q7 decided by the planner on the maintainer's delegation, #686; see design.md Decisions)
 Tracker: #679 (docs and diagrams audit; folds #91, #507, #538, #550). Part of v1 (#686), its item 5 "lean the docs".
 Branch `spec/v290-docs-truth`; story branch `story/docs-truth/integration`, cut from `main` once v280 (#691) is there.
 Size M: one kit rule, one data table, one generator module, one docs check; the rest is prose.
