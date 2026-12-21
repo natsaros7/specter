@@ -28,7 +28,8 @@ def plan(repo, feature):
     for n in ready:
         print(f"  task {n}: touches: {touches(design, n) or 'none declared (runs alone)'}")
     # #754: a ready task that names a guarded path is a by-hand task; say so before any dispatch spends on it. The run's own
-    # guard (Workspace.guarded) on this checkout at HEAD, so plan and the trust check agree on what is guarded.
+    # guard (Workspace.guarded) on this checkout (tiers.py and the Gates rows as checked out, autonomy.md at HEAD), so plan and
+    # the trust check agree on what is guarded.
     here = SimpleNamespace(base_wt=repo, sandbox=repo, base="HEAD", journal=SimpleNamespace(write=lambda *a, **k: None))
     try:
         lines, _ = by_hand(_show(repo, f"{base}/tasks.md"), design, lambda paths: Workspace.guarded(here, paths))
