@@ -17,11 +17,17 @@ Placeholders: `<specter>` a specter checkout on `main` (`git pull --ff-only`; it
    (both need `"runtime": "container"`). The run installs the pinned JDK once into the `specter-jdk` volume. The build
    commands are in step 1 of the [container runtime](../orchestrator/README.md#container-runtime-trial), the keys and what
    `gate_docker` opens up in [factory-config.md](factory-config.md).
-2. A GitHub App of your own: the factory's bot. `orchestrator/app-token.sh` asks for contents, pull requests and issues write,
+2. Paths the Docker VM can see. `<specter>`, the sandbox `<src>` and the second clone `<clone>` must all sit under a path the
+   VM mounts; read-only is enough. `~/.specter-run/` must be mounted writable: the containers write only under
+   `~/.specter-run/work/<run-id>/`. With Colima, check the `mounts` list in `~/.colima/<profile>/colima.yaml`. A safe place
+   for everything is `~/.specter-run/runs/<run>/`. If the VM cannot see `<specter>`, the egress relay's script
+   (`orchestrator/container/egress_relay.py`, bind-mounted by `orchestrator/egress.py#start`) arrives as an empty directory
+   and the relay dies.
+3. A GitHub App of your own: the factory's bot. `orchestrator/app-token.sh` asks for contents, pull requests and issues write,
    and its header says how to keep the App's private key in the macOS keychain, never in a file.
-3. A Claude login for the box: `export CLAUDE_CODE_OAUTH_TOKEN=...` in the shell that starts a run, never in a file
+4. A Claude login for the box: `export CLAUDE_CODE_OAUTH_TOKEN=...` in the shell that starts a run, never in a file
    (`orchestrator/core.py#load_config` exits 2 without it).
-4. `gh`, logged in as a maintainer of the repository: the merge bar and the hold releases run as you.
+5. `gh`, logged in as a maintainer of the repository: the merge bar and the hold releases run as you.
 
 ## Onboard the repository (once)
 
