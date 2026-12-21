@@ -115,6 +115,21 @@ Every write checks STOP and the plan issue's `specter:stop` label first (exit 3)
   `--plan` issue is the claim. `advisories.md` becomes one `specter:follow-up` issue per PR. The label holds the task until a
   maintainer clears it, as [`tests/live/factory/README.md`](../tests/live/factory/README.md) says.
 
+### Onboard a repo (`onboard.py`)
+
+`python3 orchestrator/onboard.py <owner/repo> --config <config.json> [--dry-run]` sets a repo up for the factory in one
+idempotent command, with the maintainer's own `gh` login (an admin of the repo):
+
+1. The config's `token_cmd` mints a token that can read the repo; the token is never printed. If the App is missing, it
+   prints the install link and changes nothing.
+2. It creates any missing label of `organize.LABELS` (`specter:pick`, `specter:escalated`, `specter:follow-up`, `specter:stop`).
+3. It creates any of the four rulesets in `orchestrator/rulesets/` that the repo lacks, matched by name. A ruleset with the
+   same name is left alone, whatever its rules, and nothing is edited or deleted.
+
+It prints one line per object: `ok` (already there), `done` (created) or `would create` (`--dry-run`). On a repo that has
+everything, that is 9 `ok` lines. Exit 0 all there, 1 a check or `gh` call failed, 2 bad input (the config's
+`platform.repo` must be the repo named).
+
 ### Routing by rung (v180, `route.py`; story holds and factory defects v280)
 
 A seat answers a halt of the three manager rungs (build, inspection, operations), and only when all of these hold: a specter-run with the
