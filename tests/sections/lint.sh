@@ -111,6 +111,12 @@ out=$(L --specs "$C") || fail "Checked by naming real gates (G1, Shell syntax) o
 printf '| D-4 | a | b | words | G9 | |\n' >> "$CD"
 rc=0; out=$(L --specs "$C") || rc=$?; [ "$rc" = 1 ] && echo "$out" | grep -q "FAIL steering/decisions.md:6: D-4 is checked by G9, which is no row of the Gates table in steering/spec-rules.md" || fail "unknown Checked by gate: rc=$rc $out"
 printf '| D-5 | a | b | words | | D-4 |\n' >> "$CD"; out=$(L --specs "$C") || fail "superseded row's Checked by still checked: $out"
+X="$TMP/t12x/.specs"; mkdir -p "$X/steering"; : > "$X/steering/project-profile.md"  # #747: lint fails what gates.py refuses
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | either | `a || b` |\n' > "$X/steering/spec-rules.md"
+rc=0; out=$(L --specs "$X") || rc=$?
+[ "$rc" = 1 ] && echo "$out" | grep -q "FAIL steering/spec-rules.md: gate 'G1 either' needs exactly one" || fail "12x: an unescaped | passed: rc=$rc $out"
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | either | `a \\|\\| b` |\n' > "$X/steering/spec-rules.md"
+out=$(L --specs "$X") || fail "12x: an escaped \\| failed: $out"
 GT="$TMP/t12g"; mkdir -p "$GT/.specs/steering"; gitq -C "$GT" init
 printf '| # | Gate | Command |\n|---|---|---|\n| G1 | makes output | `touch out.log; echo made` |\n' > "$GT/.specs/steering/spec-rules.md"
 gitq -C "$GT" add .; gitq -C "$GT" commit -m x

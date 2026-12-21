@@ -17,7 +17,7 @@
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
       "kit/scripts/install.py": 732,
-      "kit/scripts/spec_lint.py": 992,
+      "kit/scripts/spec_lint.py": 991,
       "kit/scripts/tiers.py": 811,
       "tests/live/github/sandbox.sh": 180
     },
@@ -27,7 +27,7 @@
       "examples/acme-shop/scripts/scan-agent-text.sh": 3,
       "kit/scripts/install.py": 1,
       "kit/scripts/ready.py": 5,
-      "kit/scripts/spec_lint.py": 7,
+      "kit/scripts/spec_lint.py": 6,
       "kit/scripts/spec_report.py": 4,
       "kit/scripts/tiers.py": 13,
       "orchestrator/assemble.py": 2,
