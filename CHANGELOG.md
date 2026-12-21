@@ -11,6 +11,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   missing `specter:*` label and any of the four rulesets (`orchestrator/rulesets/`, specter's own) with the maintainer's `gh`
   login. It is idempotent and never edits or deletes; one `ok`, `done` or `would create` line per object.
 
+### Fixed, the factory mounts no checkout (#752)
+
+- The egress relay runs a copy of its script in the run's own folder under `~/.specter-run`, so the factory runs from a
+  specter checkout anywhere. Before, a checkout the Docker VM did not share made the relay die at once, and the run halted
+  with an unrelated "marked for removal" error.
+
 ### Changed, seamless kit upgrades (v330, #738)
 
 - `VERSION` on `main` reads the next release with `-dev` (`0.15.0-dev`); a release drops `-dev`, is tagged, and the next
