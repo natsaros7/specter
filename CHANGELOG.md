@@ -42,6 +42,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `KIT_SURFACE` in `orchestrator/kitload.py` lists every base-kit path the orchestrator and the line driver call (G6 fails
   on a missing one).
 
+### Docs
+
+- `docs/run-the-factory.md`: how an agent runs the factory on a repository when told "onboard <repo>" or "run <story> on
+  <repo>", end to end: the prerequisites, onboarding (`onboard.py`, a current kit, the config), a story, a run, the merges,
+  holds and stops, and filing a factory bug; the maintainer sets the goal, approves the spec, decides escalations and merges
+  the story PR. `tests/live/factory/README.md` now covers only the driver `line.py`; the factory no longer runs on specter.
+
 ### Added, the JDK from `.sdkmanrc` and Docker for gates (v320, #728)
 
 - Container runtime reads the `java=` id of the base's root `.sdkmanrc`, installs that JDK once into the `specter-jdk`

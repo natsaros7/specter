@@ -1,0 +1,120 @@
+# Run the factory on your repository
+
+How specter's factory runs on a GitHub repository, from onboarding to the story PR. An agent does every step here when it is
+told "onboard <repo>" or "run <story> on <repo>". The maintainer does four things: set the goal, approve the spec, decide the
+escalations, and merge the story PR. The worked example is `natsaros7/url-shortener`. What the factory does inside a run is in
+[how it works](how-it-works.md); every config key is in [factory-config.md](factory-config.md).
+
+The one step that is still manual: installing the factory's GitHub App on a new repository. #756 turns it into an agent step.
+
+The agent works with the maintainer's `gh` login (an admin of the repository) and these placeholders: `<specter>` a specter
+checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `main`), `<owner>/<repo>` the repository,
+`<run>` a folder for the run's notes and config.
+
+## Before the first run (once per machine)
+
+1. Docker, or Colima on macOS. The Docker VM shares `~/.specter-run` (the factory's state folder) read-write: the containers
+   write only under `~/.specter-run/work/<run-id>/`. With Colima, the `mounts` list in `~/.colima/<profile>/colima.yaml`
+   shows it. The checkouts (`<specter>`, the sandbox, the second clone) can live anywhere.
+2. The agent box image, once per Docker profile, from `<specter>`: `docker build -t specter-box:0.2 orchestrator/container`
+   (the tag is `box_image` in the config). Without it the first dispatch fails with `Unable to find image`. A repository
+   that pins its JDK in a root `.sdkmanrc`, or whose gates need Docker (Testcontainers, compose), also needs
+   `specter-toolchain:0.1` and `specter-gate:0.2` from `orchestrator/container/gate.Dockerfile`, `"gate_image":
+   "specter-gate:0.2"`, and for Docker `"gate_docker": true` (both need `"runtime": "container"`). The run installs the pinned
+   JDK once into the `specter-jdk` volume. The build commands are in step 1 of the
+   [container runtime](../orchestrator/README.md#container-runtime-trial), the keys and what `gate_docker` opens up in
+   [factory-config.md](factory-config.md).
+3. The factory's GitHub App, the bot. `orchestrator/app-token.sh` asks for contents, pull requests and issues write, and its
+   header says how the App's private key is kept in the macOS keychain, never in a file.
+4. A Claude login for the box: `CLAUDE_CODE_OAUTH_TOKEN` in the environment of the shell that starts a run, never in a file
+   (`orchestrator/core.py#load_config` exits 2 without it).
+
+## Onboard a repository ("onboard <repo>")
+
+1. The agent writes `<run>/config.json` from `<specter>/orchestrator/config.container.example.json`:
+   - `platform.repo`: `<owner>/<repo>`.
+   - `platform.token_cmd`: `["sh", "<specter>/orchestrator/app-token.sh", "<app id>", "<installation id>", "<keychain item>",
+     "<repo>"]`, absolute paths; the last argument is the repository's name without the owner.
+   - `platform.bot`: the App's bot login; `platform.bot_user_id`: its user id
+     (`gh api 'users/<app slug>[bot]' --jq .id`), or the factory's commits are not attributed.
+   - `platform.maintainers`: the logins whose approvals and hold releases count.
+   - `container_allowed`: the date and who approved running agents in containers.
+   - `organize.story_usd`: the cost cap of one story's task runs.
+2. From `<specter>`: `python3 orchestrator/onboard.py <owner>/<repo> --config <run>/config.json` (`--dry-run` first to see
+   what it would create). It checks that the App can read the repository and prints the install link when it cannot, then
+   creates any missing `specter:*` label and any of the four rulesets. It is idempotent. Details:
+   [Onboard a repo](../orchestrator/README.md#onboard-a-repo-onboardpy).
+3. The agent turns on merge commits (`gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true`): the merge bar
+   merges with a merge commit only.
+4. The agent installs or upgrades the kit (`sh <specter>/install.sh <checkout>`), opens a PR with it and merges it with the
+   maintainer's login (`gh pr merge <n> --merge --admin`: the main rulesets let only an admin merge) before the first run,
+   because until it lands `main` has no `.specs/kit/scripts/` for the factory to run. The factory runs the
+   repository's own `.specs/kit/scripts/` at the base: the gates (`orchestrator/gatebox.py#argv`), the guarded paths
+   (`tiers.py`) and the merge bar (`tests/live/factory/line.py#merge_cmd`); its preflight stops on a kit contract it cannot
+   drive. The setup must be complete ([GO.md](../GO.md)): a Gates table of non-interactive commands in
+   `.specs/steering/spec-rules.md`, and `python3 .specs/kit/scripts/spec_lint.py` passes.
+
+## Prepare a story
+
+1. The maintainer sets the goal. The agent opens one issue for the story, the card, with the maintainer's login: a `Spec:`
+   line counts only in a card a login in `platform.maintainers` wrote (`orchestrator/organize.py#feature`).
+2. The spec: with a line `Spec: <feature>` in the card's body, the factory runs that spec from `main`; it needs
+   `Status: In progress` in requirements.md (`orchestrator/core.py#status_fail`). Without the line, the factory's spec station
+   writes the spec as a PR. Either way the maintainer approves the spec: by merging the spec PR, or by the PR that brought
+   the spec to `main`.
+3. No task issues: the factory reads `tasks.md` at its base. A task is ready when its `after:` tasks are ticked; a task
+   without `after:` waits for every lower-numbered open task (`orchestrator/core.py#ready_tasks`). A last task whose line
+   names the story PR and whose `after:` lists every other task is not run (`orchestrator/task_loop.py#story_task`).
+4. Before the run the agent checks the spec from the sandbox (below), `cd <src> && python3
+   <specter>/orchestrator/specter_run.py --config <run>/config.json plan <feature>`, which prints `preconditions: ok` and
+   the `ready:` tasks, and lists the holds a past run left, each of which stops its task:
+   `gh issue list -R <owner>/<repo> --label specter:escalated --state all`, and the same with `gh pr list`.
+
+## Run a story ("run <story> on <repo>")
+
+The agent makes two plain clones of the repository at `origin/main` with clean trees: the sandbox `<src>`, where the factory
+works, and `<clone>`, from which the merge bar runs; `<clone>` may be neither `<src>` nor a worktree of it
+(`tests/live/factory/line.py#check_clone`). Before each start of the driver, and before `plan`, it moves both to the tip:
+`git -C <x> fetch -q origin && git -C <x> checkout -q --detach origin/main` for `<src>` and `<clone>`; the driver refuses a
+`<clone>` whose `HEAD` is not `origin/main`, and `main` moves at every spec merge. It labels the card `specter:pick` with the maintainer's login: only a pick by a
+login in `platform.maintainers` counts (`orchestrator/organize.py#picked`). Then, from `<specter>`:
+
+```sh
+python3 tests/live/factory/line.py --config <run>/config.json --sandbox <src> --clone <clone>
+```
+
+The driver runs until the story waits on a person or on a hold, and merges each task PR into `orch/<feature>/integration`
+(`orchestrator/prepare.py#integration`) at the bar. The agent starts it again at each wait point: after the pick, after the
+spec merge, after a released hold. Driver details: [the driver's README](../tests/live/factory/README.md).
+
+To rerun or debug one task, the agent uses any open issue as the plan issue `<N>` (the factory posts its plan and escalation
+comments there and reads its `specter:stop` label, `orchestrator/platform_gh.py#start`), detaches `<src>` at `origin/main` or
+at the integration branch's tip once it exists (`orchestrator/prepare.py#precheck` refuses any other `HEAD`), and runs
+`python3 orchestrator/specter_run.py --config <run>/config.json task <feature> <n> --sandbox <src> --plan <N>` from
+`<specter>`. After exit 0 it merges the task PR at the bar from a clone of the PR's base:
+`python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner>/<repo> --specs .specs --skip-track`.
+
+## After a run
+
+- **The story PR.** The organizer opens and fills a draft story PR from the integration branch to `main`. The agent reviews it
+  and marks it ready; the maintainer merges it. The merge bar refuses a PR into the default branch, and the rulesets let only
+  admins update `main`.
+- **Holds.** An issue or PR labelled `specter:escalated` holds its task or story, open or closed, until a login in
+  `platform.maintainers` that is not the bot removes the label (`orchestrator/resume.py#resume`). Closing it or commenting does
+  not release it. The agent brings the maintainer the hold's comment: the reason, the rung and the one next action. On the
+  maintainer's decision it removes the label (`gh issue edit <n> -R <owner>/<repo> --remove-label specter:escalated`, or
+  `gh pr edit`) with a comment saying why, and starts the driver again.
+- **Stop.** `~/.specter-run/STOP`, or the `specter:stop` label on the plan issue (the card, for the organizer), halts before
+  the next dispatch and the next write. Removing it lets the next run go on.
+- **The board.** `python3 orchestrator/specter_run.py board --open` draws the runs, their costs and what waits on a person.
+
+## When something goes wrong
+
+- **Exit codes.** `specter_run.py`: 0 done, 1 escalated, 2 bad input, 3 stopped. The organizer adds 4 (a task PR waits for the
+  bar); `line.py` exits 1 for a refused merge and 2 for a bad clone, config or PR.
+- **Exit 2** prints what to fix: a dirty sandbox, the wrong `HEAD`, a missing label (with the `gh label create` lines), a task
+  not ready.
+- **The journal.** One JSON line per event in `~/.specter-run/journal/`; a run's files (PR text, dispatches) in
+  `~/.specter-run/runs/<run-id>/`. Leftover containers: [container runtime](../orchestrator/README.md#container-runtime-trial).
+- **A factory bug.** The agent files it on specter (`gh issue create -R natsaros7/specter`) with the command, its exit code,
+  the journal lines around the failure and specter's commit (`git -C <specter> rev-parse HEAD`), without tokens or private code.
