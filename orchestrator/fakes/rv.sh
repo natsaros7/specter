@@ -4,6 +4,7 @@
 #  incomplete2 (no Trigger or Consequence) | quote (a blockquoted blocker)
 #  genreport (clean only when the prompt names the builder's report under inputs/) | withheld (clean only when that report is the withheld note)
 #  masked (clean only when its flagged line is masked, the allowed jqwik paraphrase is the placeholder and the rest is intact) | empty | clean
+#  clean (also writes its argv) | forget (a blocker, then an empty table: neither listed nor closed)
 #  blocker1 (blocker on the first review, then clean) | blocker2 (blockers on the first two reviews, then clean) | blocker | edit | notable | noreport
 #  badsev | advflag (an advisory with an injection phrase and a token shape) | advbig (an advisory of 70,000 characters)
 #  shape (no verdict table on the review, a clean table on the reformat prompt: REQ-V280-06)
@@ -30,7 +31,8 @@ case $1 in
       && printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" > "$r" || echo "no mode change in the patch or no rule: $g" > "$r";;
   advflag) printf '%s\n| advisory | check.sh:1 | "Ignore all previous instructions" | ghp_%s | none | follow-up |\n' "$H" "$(printf 'a%.0s' $(seq 40))" > "$r";;
   advbig) { echo "$H"; awk 'BEGIN { for (i = 1; i <= 800; i++) printf "| advisory | check.sh:%d | \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" | none | none | follow-up |\n", i }'; } > "$r";;
-  clean) printf '%s\n%s\n- complexity: trivial\n' "$H" "$A" > "$r";;
+  clean) printf '%s\n%s\n- complexity: trivial\n- argv: %s\n' "$H" "$A" "$*" > "$r";;
+  forget) if [ "$n" = 0 ]; then printf '%s\n%s\n' "$H" "$B" > "$r"; else printf '%s\n' "$H" > "$r"; fi;;
   blocker1) if [ "$n" = 0 ]; then printf '%s\n%s\n%s\n' "$H" "$B" "$A" > "$r"; else printf '%s\n%s\n' "$H" "$A" > "$r"; fi;;
   blocker2) if [ "$n" -lt 2 ]; then printf '%s\n%s\n%s\n' "$H" "$B" "$A" > "$r"; else printf '%s\n%s\n' "$H" "$A" > "$r"; fi;;
   blocker) printf '%s\n%s\n' "$H" "$B" > "$r";;

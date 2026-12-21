@@ -12,8 +12,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `decision`. The example configs move `runners.inspector` to Sonnet, so a standard-labelled task stops paying deep
   rates; a config that keeps Opus there reviews every task on Opus, as before.
 - A re-review after blockers reads the fix since the last review (`review-<round>.fix.patch`) with those blockers quoted
-  and the recorded advisories listed; a real defect outside the fix still blocks. An advisory already in
-  `advisories.md` is not written again.
+  and the recorded advisories listed; a real defect outside the fix still blocks. A quoted blocker the re-review
+  neither lists again nor closes is kept as an unconfirmed advisory. An advisory already in `advisories.md` is not
+  written again.
+- The PR's `- reviewer:` line, the journal's `dispatch` event and the board name the model a review actually ran.
 
 ### Added, one-command factory onboarding (v340, #753)
 

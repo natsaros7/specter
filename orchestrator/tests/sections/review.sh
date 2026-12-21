@@ -35,6 +35,7 @@ printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf
 sonnet_rv() { python3 - "$C.4" "${1:-claude-opus-5-5}" <<'PY'
 import json, sys
 c = json.load(open(sys.argv[1])); c["runners"]["builder"]["model"] = "claude-haiku-5-5"; c["runners"]["inspector"]["model"] = "claude-sonnet-5-5"
+c["runners"]["inspector"]["cmd"] += ["--model", "claude-sonnet-5-5"]  # a token for the deep review to swap (no token: a halt)
 c["runners"]["planner"]["model"] = sys.argv[2]; json.dump(c, open(sys.argv[1], "w"))
 PY
 }
@@ -46,6 +47,7 @@ cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/under"
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" \
   && printf '%s\n' "$jr" | grep -F '"event": "review_depth"' | grep -qF '"tier": "deep", "model": "claude-opus-5-5", "via": "planner model"' \
   && grep -qF "Depth: deep, adversarial." "$W"/runs/*/dispatch/review-0.prompt.md \
+  && grep -qF -- "- argv: clean --model claude-opus-5-5" "$W"/runs/*/dispatch/review-0.report.md \
   || fail "o5: a sonnet reviewer under a critical label must review on the planner's opus, deep and adversarial (rc=$rc): $out
 $esc"
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv claude-sonnet-5-5; task5 "$S/under2"
@@ -73,6 +75,12 @@ $jr"
 grep -qF "review-1.fix.patch" "$W"/runs/*/dispatch/review-1.prompt.md && grep -qF '| blocker | edited.txt:1 |' "$W"/runs/*/dispatch/review-1.prompt.md \
   && grep -qF "first review of this change" "$W"/runs/*/dispatch/review-0.prompt.md && [ "$(grep -c '| check.sh:1 |' "$W"/runs/*/advisories.md)" = 1 ] \
   || fail "o5: the re-review must name the fix patch and quote the first review's blocker, and a repeated advisory be kept once: $(cat "$W"/runs/*/dispatch/review-1.prompt.md)"
+# a re-review that neither lists nor closes the quoted blocker: no stop, the blocker reaches the PR as an unconfirmed advisory
+fx "$S/forget" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh forget"; task5 "$S/forget"
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qF "| advisory | edited.txt:1 |" && printf '%s\n' "$pr" | grep -qF "unconfirmed: the re-review" \
+  && printf '%s\n' "$jr" | grep -qF "edited.txt:1 is unconfirmed" \
+  || fail "o5: a re-review that drops a quoted blocker must record it unconfirmed (rc=$rc): $out
+$esc"
 [ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
 # every round's model: blockers twice send the work to the planner's fix round, and the Review block names both writers
 fx "$S/r2" 'test -f edited.txt'; cfg4 gen.sh gen.sh "/bin/sh $F/rv.sh blocker2"; task5 "$S/r2"

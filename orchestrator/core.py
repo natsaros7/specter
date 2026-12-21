@@ -243,7 +243,7 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10, 
                 finally:
                     # session leader: pgid == pid; a failed exec is already reaped
                     pgid = getattr(proc, "pid", None) if getattr(proc, "returncode", 0) is None else None
-                journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s)
+                journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s, model=runner["model"])
                 try:
                     proc.wait(timeout=timeout_s)
                 except subprocess.TimeoutExpired:

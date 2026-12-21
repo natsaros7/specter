@@ -10,6 +10,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from review_test import ROW, Line, report  # noqa: E402  (it puts orchestrator/ on the path)
+import review  # noqa: E402
 import dispatch  # noqa: E402
 from halt import Halt  # noqa: E402
 
@@ -75,15 +76,18 @@ class DepthTest(unittest.TestCase):
         self.assertEqual(h.kind, "decision")
         self.assertIn("runners.builder.model", h.reason)
 
-    def test_should_name_the_model_on_a_command_that_names_none_or_uses_the_equals_form(self):
-        r = Depth("deep")
-        r.cfg["runners"]["inspector"]["cmd"] = ["/bin/sh", "rv.sh", "clean"]
-        r.tier()
-        self.assertEqual(r.review_runner["cmd"], ["/bin/sh", "rv.sh", "clean", "--model", OPUS])
+    def test_should_swap_the_equals_form_and_halt_when_the_command_names_no_model_token(self):
         r = Depth("deep")
         r.cfg["runners"]["inspector"]["cmd"] = ["claude", f"--model={SONNET}"]
         r.tier()
         self.assertEqual(r.review_runner["cmd"], ["claude", f"--model={OPUS}"])
+        for cmd in (["/bin/sh", "rv.sh", "clean"], ["sh", "-c", f"exec claude -p --model {SONNET}"]):  # an appended flag may never arrive
+            r = Depth("deep")
+            r.cfg["runners"]["inspector"]["cmd"] = cmd
+            self.assertIn("names no --model", self.halt(r).reason, cmd)
+
+    def test_should_halt_as_a_decision_when_the_planner_family_is_unknown(self):  # it proves no tier
+        self.assertEqual(self.halt(Depth("deep", planner="claude-fable-5-5")).kind, "decision")
 
     def test_should_run_the_chosen_runner_and_fill_depth_and_scope_when_the_review_dispatches(self):
         mock.patch.object(dispatch, "stop_requested", lambda: False).start()
@@ -94,6 +98,10 @@ class DepthTest(unittest.TestCase):
         r.tier()
         r.dispatch("inspector", "inspector", "review-0", None, runner=r.review_runner, depth=r.depth, scope="SCOPE LINE")
         self.assertIs(r.ran, r.review_runner)
+        self.assertEqual(r.review_model, OPUS)  # the Review block's claim comes from what ran
+        r.script["review-1"] = report()
+        r.dispatch("inspector", "inspector", "review-1", None, depth=r.depth, scope="")
+        self.assertEqual((r.ran, r.review_model), (r.cfg["runners"]["inspector"], SONNET))
         prompt = (r.reports / "review-0.prompt.md").read_text()
         self.assertIn("Depth: deep, adversarial.", prompt)
         self.assertIn("SCOPE LINE", prompt)
@@ -134,12 +142,18 @@ class ScopeTest(unittest.TestCase):
         fence = "`" * 3
         self.assertLess(text.index(fence), text.index(ROW))
 
-    def test_should_fence_the_quotes_longer_than_any_backtick_run_inside_them(self):
+    def test_should_record_a_quoted_blocker_as_unconfirmed_when_the_re_review_neither_lists_nor_closes_it(self):
         r = Scope()
-        row = "| blocker | a.py:3 | ````x```` | on x | y | fix z |"
-        r.verdict(report(row))
-        r.reviewed = "a" * 40
-        self.assertIn("`````\n" + row, r.scope())
+        self.assertTrue(r.verdict(report(), quoted=[ROW]))  # the header only: no stop, but the blocker is not lost
+        want = "| advisory | a.py:3 | it breaks | on x | y | unconfirmed: the re-review did not say it was closed. fix z |"
+        self.assertEqual(r.rows, [want])
+        self.assertIn(want, (r.runs / "advisories.md").read_text())
+        self.assertTrue(any("a.py:3 is unconfirmed" in w for w in r.warnings()))
+        r = Scope()
+        self.assertTrue(r.verdict(report(extra="- closed: a.py:3: the check moved to a.py:5\n"), quoted=[ROW]))
+        self.assertEqual((r.rows, r.warnings()), ([], []))
+        self.assertFalse(r.verdict(report("| blocker | a.py:7 | still | on x | y | fix z |"), quoted=[ROW]))  # listed again, moved
+        self.assertEqual(len(r.rows), 1)
 
     def test_should_keep_the_last_blockers_and_forget_them_when_a_review_is_clean(self):
         r = Scope()
@@ -153,11 +167,14 @@ class ScopeTest(unittest.TestCase):
         adv = "| advisory | b.py:1 | e | t | c | f |"
         r.verdict(report(ROW, adv))
         r.round = 1
-        r.verdict(report("| advisory | b.py:1 | e | other trigger | c | f |", "| advisory | c.py:2 | e | t | c | f |"))
+        r.verdict(report("| advisory | b.py:1 | e | other trigger | c | f |", "| advisory | c.py:2 | e | t | c | f |",
+                         "| blocker | b.py:1 | e |  | c | f |"))  # an incomplete blocker on the same spot keeps its severity
         text = (r.runs / "advisories.md").read_text()
-        self.assertEqual(text.count("| b.py:1 | e |"), 1)
+        self.assertEqual(text.count("| advisory | b.py:1 | e |"), 1)
         self.assertIn("| c.py:2 |", text)
-        self.assertEqual([c.kwargs["advisories"] for c in r.journal.write.call_args_list if c.args == ("review",)], [1, 1])
+        self.assertIn("| blocker | b.py:1 | e |", text)
+        self.assertEqual([c.kwargs["advisories"] for c in r.journal.write.call_args_list if c.args == ("review",)], [1, 3])
+        self.assertNotIn(review.HEADER, r.recorded())  # the section headers are not quoted back as rows
 
 
 if __name__ == "__main__":
