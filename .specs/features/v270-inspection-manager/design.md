@@ -116,9 +116,10 @@ returned. In a later round with both set: `review-<round>.fix.patch` (`reviewed.
 `inputs/` (read-only for the reviewer, as the patch is today) and `{scope}` gets the quoted rows, the advisories already in
 `advisories.md` and the ask above. A round reached by a red gate before any review has no scope. `advisories.md` skips a
 row whose Severity, Location and Evidence cells are already in it. A quoted blocker the re-review neither lists
-again (a blocker on the same path) nor closes (a `- closed: <Location>` line) becomes an unconfirmed advisory row
-(amended 2026-12-21, controller): failing closed would cost a fix round and a stop for a forgotten line, and the row
-still reaches the PR and the follow-up.
+again (a blocker row with its Location or Evidence) nor closes (a `- closed: <Location>` line) becomes an unconfirmed
+advisory row of that review (amended 2026-12-21, controller): failing closed would cost a fix round and a stop for a
+forgotten line. The row is in that review's table, so it reaches the PR when that review is the last, and the next
+review, if any, is asked about it again.
 
 ### The story follow-up in the factory ([REQ-V270-08])
 

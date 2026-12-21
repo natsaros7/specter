@@ -152,8 +152,35 @@ class ScopeTest(unittest.TestCase):
         r = Scope()
         self.assertTrue(r.verdict(report(extra="- closed: a.py:3: the check moved to a.py:5\n"), quoted=[ROW]))
         self.assertEqual((r.rows, r.warnings()), ([], []))
-        self.assertFalse(r.verdict(report("| blocker | a.py:7 | still | on x | y | fix z |"), quoted=[ROW]))  # listed again, moved
+        self.assertFalse(r.verdict(report("| blocker | a.py:7 | it breaks | on x | y | fix z |"), quoted=[ROW]))  # listed again, moved
         self.assertEqual(len(r.rows), 1)
+
+    def test_should_not_take_another_blocker_or_a_longer_location_as_an_answer_for_a_quoted_one(self):
+        for answer in (report("| blocker | a.py:40 | other | t | c | f |"), report(extra="- closed: a.py:30: fixed\n")):
+            r = Scope()
+            r.verdict(answer, quoted=[ROW])
+            self.assertTrue(any("unconfirmed" in line and "a.py:3 |" in line for line in r.rows), answer)
+
+    def test_should_read_closed_lines_from_the_report_before_its_reformat(self):
+        r = Scope()
+        r.script = {"review-0-reformat": report()}
+        mock.patch.object(dispatch, "stop_requested", lambda: False).start()
+        mock.patch.object(dispatch, "run_role", r.run).start()
+        self.addCleanup(mock.patch.stopall)
+        self.assertTrue(r.verdict("no table here\n- closed: a.py:3: fixed at a.py:5\n", quoted=[ROW]))
+        self.assertEqual(r.rows, [])
+
+    def test_should_ask_the_next_review_again_and_keep_the_row_when_a_blocker_stays_unconfirmed(self):
+        r = Scope()
+        other = "| blocker | b.py:9 | y breaks | on y | z | fix y |"
+        self.assertFalse(r.verdict(report(other), quoted=[ROW]))  # review 1: X forgotten, Y found
+        r.reviewed = "a" * 40
+        text = r.scope()
+        asked, recorded = text.split("Advisories already recorded:")
+        self.assertIn(ROW, asked)  # X is asked about again as a blocker
+        self.assertNotIn("a.py:3", recorded)  # and not listed as do-not-repeat
+        self.assertTrue(r.verdict(report(extra="- closed: b.py:9: fixed\n"), quoted=r.blocker_rows))  # review 2: Y closed, X forgotten
+        self.assertTrue(any("unconfirmed" in line and "a.py:3 |" in line for line in r.rows))  # X is in the last review's table
 
     def test_should_keep_the_last_blockers_and_forget_them_when_a_review_is_clean(self):
         r = Scope()

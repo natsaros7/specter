@@ -25,6 +25,7 @@ DEEP = ("Depth: deep, adversarial. Follow the card's \"On deep: adversarial\" se
         "or branch, name the test that fails without it and say why; try to refute each claim in the author's report; check that every "
         "fake keeps the real contract.")
 FIRST = "This is the first review of this change in this run: review the whole patch."
+UNCONFIRMED = "unconfirmed:"
 CLOSED = re.compile(r"^\s*-\s*closed:\s*(.+)$", re.M | re.I)
 
 
@@ -44,9 +45,6 @@ def fenced(rows):
     """Quoted rows in a fence: each starts with `| ` (rebuilt or read so), so none can close it."""
     return ["```", *(rows or ["(none)"]), "```"]
 
-
-def path_of(location):
-    return location.split(":", 1)[0].strip("` ")
 
 
 def cells(line):
@@ -162,7 +160,7 @@ class Review:
             "3. A real defect outside the fix is still a blocker; its Fix cell starts `(outside the fix)`.",
             "4. The advisories quoted below are already recorded: do not repeat them.",
             "Blockers of the last review (quoted, not rows of yours):", *fenced(self.blocker_rows),
-            "Advisories already recorded:", *fenced(self.recorded())])
+            "Advisories already recorded:", *fenced([r for r in self.recorded() if not cells(r)[5].startswith(UNCONFIRMED)])])
 
     def recorded(self):
         """The verdict rows advisories.md holds so far in this run (its headers left out)."""
@@ -232,8 +230,10 @@ class Review:
     def verdict(self, text, quoted=()):
         """The review report's verdict, with one reformat dispatch (a retry, in its outbox) for a shape fault: feedback from the complete
         blockers, the rest to advisories.md. quoted: the last review's blockers a scoped re-review was asked about; one it neither
-        lists again (a blocker row on the same path) nor closes (a `- closed: <Location>` line) is kept as an unconfirmed
-        advisory, so it reaches the PR and the follow-up without a stop. True when no complete blocker is left."""
+        lists again (a blocker row with its Location or Evidence) nor closes (a `- closed: <Location>` line) is an unconfirmed
+        advisory row of this review, so it reaches the PR's table and the follow-up without a stop, and is quoted again to the
+        next review. True when no complete blocker is left."""
+        said = text  # the reviewer's own words: a reformat keeps the table, not the `closed` lines
         try:
             self.complexity, rows = parse_review(text)
         except Halt as h:  # parse_review raises review-shape only
@@ -250,17 +250,19 @@ class Review:
                 self.journal.write("warning", message=f"review blocker at {c[1][:80] or '(no location)'} is an advisory: "
                                                       "Location, Evidence, Trigger or Consequence is empty")
         blockers = [line for line, c in rows if complete(c)]
-        paths, closed = {path_of(cells(b)[1]) for b in blockers}, [m.strip() for m in CLOSED.findall(text)]
+        listed = {x for b in blockers for x in cells(b)[1:3]}
+        closed = [m.strip() for m in CLOSED.findall(said + "\n" + text)]
         # shortcut: an unaccounted blocker is an advisory, not a blocker (a forgotten `closed` line would cost a round and a stop);
         # keep it a blocker when a story review finds a defect a re-review dropped
-        unconfirmed = []
+        unconfirmed, ask = [], []
         for q in quoted:
             c = cells(q)
-            if path_of(c[1]) not in paths and not any(m.startswith(c[1]) for m in closed):
+            if not {c[1], c[2]} & listed and not any(m == c[1] or m.startswith((c[1] + ":", c[1] + " ")) for m in closed):
+                ask.append(q)
                 self.journal.write("warning", message=f"review blocker at {c[1][:80]} is unconfirmed: the re-review neither listed nor closed it")
-                unconfirmed.append("| " + " | ".join(["advisory", *c[1:5], f"unconfirmed: the re-review did not say it was closed. {c[5]}"]) + " |")
+                unconfirmed.append("| " + " | ".join(["advisory", *c[1:5], f"{UNCONFIRMED} the re-review did not say it was closed. {c[5]}"]) + " |")
         self.rows += unconfirmed
-        self.blocker_rows = blockers
+        self.blocker_rows = blockers + ask  # the next review, if any, is asked about an unconfirmed one again
         seen = {tuple(cells(line)[:3]) for line in self.recorded()}  # Severity, Location and Evidence: a repeat is not written again
         advisories = [line for line, c in rows if not complete(c)] + unconfirmed
         new = [line for line in advisories if tuple(cells(line)[:3]) not in seen]
