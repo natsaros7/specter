@@ -5,6 +5,31 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, seamless kit upgrades (v330, #738)
+
+- `VERSION` on `main` reads the next release with `-dev` (`0.15.0-dev`); a release drops `-dev`, is tagged, and the next
+  commit opens the next dev label. G4's overview check and README check C5 skip a dev label.
+- Kit, installed on upgrade: `.specs/kit/VERSION` names the source commit when `install.sh` runs from a git checkout
+  (`0.15.0-dev+<12-char commit>`). An upgrade between two commits of `main` prints its `upgrade A -> B` line and file
+  report, where it used to print "is current". A dev label reads as just below its release when it is yours and as its
+  release when it is the new one, so the release's open `upgrading.md` block shows.
+- Kit, installed on upgrade: no manual step from 0.15.0 on. A file a release removes stays at its old path as a stub that
+  points at its replacement, for good: `docs/pipeline.md` (to `review-loop.md`, section "The stages of a change", with
+  each old `##` heading) and `scripts/org_check.py` (prints that the org check is specter's own and exits 0). One list,
+  `## Stubs` in `upgrading.md`, names every stub; G3 15b fails on a missing, unmarked or unlisted stub, a missing target or
+  heading, and on a `- action:` line in a 0.15.0 or later block.
+- Kit, installed on upgrade: `.specs/.gitignore` also gets `__pycache__/` (dropped on uninstall), so a kit script run leaves
+  the tree clean. The closing line asks you to walk action lines only when the report printed some.
+- G3 section 15r upgrades the real last release: it installs the last tag into a git fixture, edits it as a user would
+  (Gates rows, a feature that links `pipeline.md`, a key, a playbook), upgrades it with HEAD's `install.sh` and gates it:
+  no action line, the user's files byte for byte, the hook, a clean tree, and no file of the release's kit lost.
+  `tests/gates.sh --docker` streams the release tree beside HEAD; a checkout without the tag prints `SKIP 15r`.
+- Kit, installed on upgrade: `.specs/kit/CONTRACT` holds the kit contract, `2`. The orchestrator drives contracts 1
+  (0.14.0, no file) and 2, and its preflight stops on any other: an older kit with `sh <specter>/install.sh <repo>`, a newer
+  one with "update specter's checkout". `takes_scope` reads the contract instead of probing the scripts' text, and
+  `KIT_SURFACE` in `orchestrator/kitload.py` lists every base-kit path the orchestrator and the line driver call (G6 fails
+  on a missing one).
+
 ### Added, the JDK from `.sdkmanrc` and Docker for gates (v320, #728)
 
 - Container runtime reads the `java=` id of the base's root `.sdkmanrc`, installs that JDK once into the `specter-jdk`

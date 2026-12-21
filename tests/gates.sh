@@ -16,7 +16,7 @@ done
 # shortcut: /.dockerenv is Docker's marker; Podman writes /run/.containerenv, add it when a Podman gate box exists
 [ "$docker" = 1 ] && [ -f /.dockerenv ] && docker=0
 
-# A release (VERSION differs from the merge base with origin/main) must refresh docs/overview; empty when there is no merge base
+# A release (VERSION differs from the merge base with origin/main, and is no X.Y.Z-dev label) must refresh docs/overview; empty when there is no merge base
 # (skip). The merge base, not origin/main: a release landing there must not fail a task PR cut before it (#491).
 # Computed here because the container copy may not carry a usable .git.
 # shortcut: a shallow clone has no merge base, so a release there skips the overview check; deepen the fetch if gates ever run in CI.
@@ -61,8 +61,12 @@ if [ "$docker" = 1 ]; then
   set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e PROP_SEED="$PROP_SEED" -e GATES_PAR=1 -e GUARDS="$GUARDS"
   if [ -z "$(git -C "$here" status --porcelain)" ]; then
     # A clean tree streams HEAD over stdin: no mount, so a copy under $TMPDIR works on a runtime that shares only some folders.
-    feed() { git -C "$here" archive --format=tar HEAD; }
-    set -- "$@" $img sh -c 'mkdir /tmp/s && tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
+    # With G3 in the run, the last release follows under .release/ for section 15r (the container has no .git to read the tag);
+    # tar -i reads past the first archive's end, and the tree moves out of /tmp/s before any gate runs.
+    rel=; [ -n "$only" ] && [ "$only" != G3 ] || rel=$(git -C "$here" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null) || rel=
+    feed() { git -C "$here" archive --format=tar HEAD && { [ -z "$rel" ] || git -C "$here" archive --format=tar --prefix=.release/ "$rel"; }; }
+    set -- "$@" $img sh -c 'mkdir /tmp/s && tar -xif - -C /tmp/s && cd /tmp/s && { [ ! -d .release ] || { mv .release /tmp/release &&
+      export SPECTER_RELEASE_TREE=/tmp/release; }; } && sh tests/gates.sh "$@"' sh
   else
     # A dirty tree keeps the mount so a hand run sees its edits; Colima and similar runtimes share only some folders, so a
     # tree elsewhere mounts empty, which the first command catches. Only tracked and unignored files go in (no stray
@@ -114,7 +118,7 @@ gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path
   echo "G1: $s shell files parse"; python3 kit/scripts/hygiene.py --specs .specs'
 gate G2 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs examples/acme-shop/.specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
-gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 tests/org_check.py --root . --config orchestrator/config.example.json && python3 tests/org_check.py --root . --config orchestrator/config.container.example.json && python3 tests/look_check.py && python3 tests/docs_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
+gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 tests/org_check.py --root . --config orchestrator/config.example.json && python3 tests/org_check.py --root . --config orchestrator/config.container.example.json && python3 tests/look_check.py && python3 tests/docs_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || [ "${v%-dev}" != "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
 gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
 wait
 for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done

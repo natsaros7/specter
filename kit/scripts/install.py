@@ -11,7 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 
 BEGIN, END = "<!-- specter:begin -->", "<!-- specter:end -->"
-KIT_PARTS = ("AGENT_RULES.md", "CHARTER.md", "playbooks", "templates", "roles", "scripts", "hooks", "docs")
+KIT_PARTS = ("AGENT_RULES.md", "CHARTER.md", "CONTRACT", "playbooks", "templates", "roles", "scripts", "hooks", "docs")
 HOOK_TAG = "specter"
 ROLE_TAG = ".specs/kit/roles/"
 RETIRED = {d + old + ".md": new for old, new in (("generator", "builder"), ("reviewer", "inspector"))
@@ -151,14 +151,15 @@ def keep(c, path, new, rel=None, was=None):
     c.up["saved"].append(key)
 
 
-def vtuple(v):
-    return tuple(map(int, v.split("."))) if re.fullmatch(r"\d+(\.\d+)*", v) else None
+def vtuple(v):  # X.Y.Z[-dev][+commit] -> (X, Y, Z, rank): a dev label ranks -1, just below its release
+    return tuple(map(int, m[1].split("."))) + (-1 if m[2] else 0,) if (m := re.fullmatch(r"(\d+(?:\.\d+)*)(-dev)?(?:\+.*)?", v)) else None
 
 
 def notes(text, old, new):
     """[(version, [action], [(key, default, prose)])] for each `## <version>` block of upgrading.md with old < v <= new.
     An old version that does not parse keeps every block."""
     lo, hi, out = vtuple(old), vtuple(new), []
+    hi = hi and hi[:-1] + (0,)  # a dev new label counts as its release, so its open block shows
     for m in re.finditer(r"^## (\S+)\n(.*?)(?=^## |\Z)", text, re.M | re.S):
         v = vtuple(m.group(1))
         if v is None or (lo is not None and not lo < v) or (hi is not None and v > hi):
@@ -436,7 +437,8 @@ def install(c, kit_home):
         if c.up["rec"] is None:
             say(c, "could not verify what " + old_version + " shipped (no MANIFEST, no v" + old_version + " tag): "
                 "backed up every file that differs from the new kit", True)
-    version, new = (kit_home / "VERSION").read_text().strip(), specs / "kit.bak-new"
+    sha = git(kit_home, "rev-parse", "--short=12", "HEAD").stdout.strip() if (kit_home / ".git").exists() else ""  # not a tarball's host repo
+    version, new = (kit_home / "VERSION").read_text().strip() + ("+" + sha if sha else ""), specs / "kit.bak-new"
     old = next(d for d in (specs / ("kit.bak-old-%d-%d" % (os.getpid(), n)) for n in range(10000)) if not d.exists())  # a reused pid never clashes
     report = upgrade_report(kit, src_kit, specs, old_version, version) if how == "upgrade" else []
     stale = {r: (target / r).read_bytes() for r in RETIRED if how == "upgrade" and (target / r).is_file()}
@@ -474,8 +476,7 @@ def install(c, kit_home):
     repos = nested_repos(target)
     if not config_path.exists() and how != "upgrade":
         config = json.loads((src_kit / "spec-kit.json").read_text())
-        if repos or not is_repo:
-            config["spec_sync"] = "off"
+        if repos or not is_repo: config["spec_sync"] = "off"  # no hook to drive it
         config["code_globs"] = detect_code_globs(target) or config["code_globs"]
         config["kit_version"] = version
         put_file(c, config_path, json.dumps(config, indent=2) + "\n")
@@ -485,14 +486,11 @@ def install(c, kit_home):
         say(c, ".specs/spec-kit.json exists: untouched (set tracker_pattern and merged_ref yourself, see README)")
     elif how == "upgrade" and not config_path.exists():
         say(c, ".specs/spec-kit.json is missing: not recreated on an upgrade (defaults apply); run setup (.specs/kit/playbooks/setup.md) to write it", True)
-    if how == "upgrade":
-        if old_version != version:
-            say(c, "upgrade " + old_version + " -> " + version + " (your settings kept)", True)
-            for line in report:
-                say(c, line, True)
-        else:
-            say(c, "kit " + version + " is current: nothing to change", True)
-    ensure_line(c, specs / ".gitignore", "report.html", "kit.bak-*/")  # one write: --dry-run lists the file once
+    if how == "upgrade":  # whole labels: two commits of one dev label are an upgrade too
+        for line in (["upgrade " + old_version + " -> " + version + " (your settings kept)"] + report if old_version != version
+                     else ["kit " + version + " is current: nothing to change"]):
+            say(c, line, True)
+    ensure_line(c, specs / ".gitignore", "report.html", "kit.bak-*/", "__pycache__/")  # one write: --dry-run lists the file once
     profile = specs / "steering" / "project-profile.md"
     if how == "upgrade" and not profile.exists():
         say(c, ".specs/steering/project-profile.md is missing: not recreated on an upgrade; run setup (.specs/kit/playbooks/setup.md) to write it", True)
@@ -560,7 +558,8 @@ def install(c, kit_home):
     if dry(c):
         print("\nDry run done (mode: " + how + "). Nothing was written.")
     elif how == "upgrade":
-        print("\nDone. Walk the action lines above and any .specs/kit.bak-*/ backup.")
+        print("\nDone.", "Walk the action lines above and any" if any(l.startswith("action needed") for l in report) else "Check any",
+              ".specs/kit.bak-*/ backup.")
     elif "--from-go" in c.args and how == "adopt":
         print("\nDone. Setup interview skipped: your specs were kept. Next: read the README section on adding specter to a "
               "project that already has specs (tracker_pattern, merged_ref).")
@@ -650,7 +649,7 @@ def uninstall(c):
                 removed.append(shown(c, f))
         else:
             kept.append(".specs/kit/ (not specter's)")
-    if sum(drop_line(specs / ".gitignore", line) for line in ("report.html", "kit.bak-*/")):
+    if sum(drop_line(specs / ".gitignore", line) for line in ("report.html", "kit.bak-*/", "__pycache__/")):
         removed.append(".specs/.gitignore line")
     for f in ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", "GEMINI.md"):
         if drop_block(c, target / f):

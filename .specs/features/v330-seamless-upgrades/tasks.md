@@ -18,7 +18,7 @@ outside its window. No new config key, no new gate row, no new dependency.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/story/seamless-upgrades/integration`, rc captured, output under `$TMPDIR`; the PR handed over with `handover.py`.
 
-- [ ] 1 **The dev label and the source commit.** VERSION 0.15.0-dev, `+<commit>`, notes, release checks — [REQ-V330-01]
+- [x] 1 **The dev label and the source commit.** VERSION 0.15.0-dev, `+<commit>`, notes, release checks — [REQ-V330-01]
   Goal: a project's `.specs/kit/VERSION` says which commit it came from, an upgrade between two commits of main says
   so and shows the open block, and specter's own release checks accept a dev label
   Read: design.md The dev label, Q1, Q2; `kit/scripts/install.py#install`, `kit/scripts/install.py#vtuple`,
@@ -33,7 +33,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   (`upgrade 0.14.0 -> 0.15.0-dev+<commit>`). Trust and guarded: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY="15 15b 15c" sh tests/selftest.sh` exits 0; `sh tests/gates.sh --docker --only G1`,
   `--only G3` and `--only G4` exit 0; then the full gates through `gates.py --head`
-- [ ] 2 **No manual step: stubs and the rule.** pipeline.md and org_check.py stubs, 15b check, .gitignore · after: 1 — [REQ-V330-02]
+- [x] 2 **No manual step: stubs and the rule.** pipeline.md and org_check.py stubs, 15b check, .gitignore · after: 1 — [REQ-V330-02]
   Goal: a 0.14.0 project's links and gate rows into the kit keep working after the upgrade, and a release block can't
   ask for a manual step again
   Read: design.md No manual step, Q3, Q4; `kit/docs/upgrading.md`; `git show v0.14.0:kit/docs/pipeline.md` and
@@ -47,7 +47,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   closing line. CHANGELOG. Kit and installer: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY="2 6 7 15b" sh tests/selftest.sh` exits 0 (2 and 6 hold the `.gitignore` rows); `python3 tests/org_check.py --root . --config orchestrator/config.example.json` exits 0;
   `sh tests/gates.sh --docker --only G3` and `--only G4` exit 0; then the full gates through `gates.py --head`
-- [ ] 3 **Upgrade test from the last release.** Section 15r, the release tree streamed into the container · after: 2 — [REQ-V330-03]
+- [x] 3 **Upgrade test from the last release.** Section 15r, the release tree streamed into the container · after: 2 — [REQ-V330-03]
   Goal: G3 installs the last tag into a fixture, edits it as a user would, upgrades it to HEAD and gates it, with no
   manual step and in under 10 s
   Read: design.md The real-release test, Q5; `tests/gates.sh` (the `--docker` clean and dirty paths);
@@ -61,7 +61,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   the checkout in `~/Developer` stays read-only). Guarded (`tests/gates.sh`): built by hand on deep; deep review
   Verify: `SELFTEST_ONLY=15r sh tests/selftest.sh` exits 0 on the host; `sh tests/gates.sh --docker --only G3` exits 0
   and prints no `SKIP 15r`; then the full gates through `gates.py --head`
-- [ ] 4 **The kit contract at preflight.** kit/CONTRACT, the orchestrator's window, the surface list; story PR · after: 1 — [REQ-V330-04]
+- [x] 4 **The kit contract at preflight.** kit/CONTRACT, the orchestrator's window, the surface list; story PR · after: 1 — [REQ-V330-04]
   Goal: the factory runs on a kit of the current or the previous contract, stops at preflight on any other with the
   command that fixes it, and the list of what it calls in the kit can't drift
   Read: design.md The kit contract (the surface table), Q6; `orchestrator/gatebox.py#takes_scope`;
