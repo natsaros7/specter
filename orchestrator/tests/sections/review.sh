@@ -1,5 +1,6 @@
 if sect o5 "task: tier, review, readiness, PR text, push"; then
 ut=$(python3 -B "$O/tests/review_test.py" 2>&1) || fail "o5: review_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/review_depth_test.py" 2>&1) || fail "o5: review_depth_test.py failed: $ut"
 cfg5() { cfg4 "$1" edit.sh "$2"; }  # <builder fake> <reviewer fake and mode>: the planner is never the point here
 task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
 rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }
@@ -29,18 +30,27 @@ git -C "$S/routine" add -A
 git -C "$S/routine" -c user.name=t -c user.email=t@t commit -q -m tiers
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/routine"
 printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep; tier asks standard)" || fail "o5: Review line wants the model's tier (deep) and what the label asks (standard) (#142, #315): $pr"
-# #245: a reviewer model below the label's tier halts as a decision before any reviewer call; at or above the label it proceeds
-sonnet_rv() { python3 - "$C.4" <<'PY'
+# REQ-V270-06: a reviewer model below the label's tier reviews on the planner's model with the inspector's command; a halt
+# (decision, before any reviewer call) only when the planner's model is below the label too. At or above the label: as configured
+sonnet_rv() { python3 - "$C.4" "${1:-claude-opus-5-5}" <<'PY'
 import json, sys
-c = json.load(open(sys.argv[1])); c["runners"]["builder"]["model"] = "claude-haiku-5-5"; c["runners"]["inspector"]["model"] = "claude-sonnet-5-5"; json.dump(c, open(sys.argv[1], "w"))
+c = json.load(open(sys.argv[1])); c["runners"]["builder"]["model"] = "claude-haiku-5-5"; c["runners"]["inspector"]["model"] = "claude-sonnet-5-5"
+c["runners"]["planner"]["model"] = sys.argv[2]; json.dump(c, open(sys.argv[1], "w"))
 PY
 }
 fx "$S/under" 'test -f edited.txt'
 printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `.specs/*` | standard | none |\n| critical | `edited.txt` | deep | required |\n' > "$S/under/.specs/steering/autonomy.md"
 git -C "$S/under" add -A; git -C "$S/under" -c user.name=t -c user.email=t@t commit -q -m tiers
+cp -R "$S/under" "$S/under2"
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv; task5 "$S/under"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reviewer model is standard" && printf '%s\n' "$esc" | grep -qF "label asks for deep" && [ "$(disp inspector)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/under.git/refs/heads/orch/f/task-1" ] \
-  || fail "o5: a sonnet reviewer under a critical label must halt as a decision before the review (the one reviewer dispatch is the pass list) (rc=$rc reviewer=$(disp inspector)): $out
+[ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep)" \
+  && printf '%s\n' "$jr" | grep -F '"event": "review_depth"' | grep -qF '"tier": "deep", "model": "claude-opus-5-5", "via": "planner model"' \
+  && grep -qF "Depth: deep, adversarial." "$W"/runs/*/dispatch/review-0.prompt.md \
+  || fail "o5: a sonnet reviewer under a critical label must review on the planner's opus, deep and adversarial (rc=$rc): $out
+$esc"
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; sonnet_rv claude-sonnet-5-5; task5 "$S/under2"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "reviewer model is standard" && printf '%s\n' "$esc" | grep -qF "label asks for deep" && [ "$(disp inspector)" = 1 ] && [ -z "$(find "$W" -name review-0.prompt.md)" ] && [ ! -e "$S/under2.git/refs/heads/orch/f/task-1" ] \
+  || fail "o5: with the planner on sonnet too, a critical label must halt as a decision before the review (the one reviewer dispatch is the pass list) (rc=$rc reviewer=$(disp inspector)): $out
 $esc"
 fx "$S/atpar" 'test -f edited.txt'
 printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n| routine | `edited.txt` `.specs/*` | standard | none |\n| critical | `secret/*` | deep | required |\n' > "$S/atpar/.specs/steering/autonomy.md"
@@ -59,6 +69,10 @@ fx "$S/fix" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh blocker1"; task5
 [ "$rc" = 0 ] && printf '%s\n' "$pr" | grep -qx -- "- rounds: 1" && [ "$(disp builder)" = 2 ] && [ "$(disp inspector)" = 3 ] || fail "o5: blocker1 wanted exit 0, rounds 1, 2 builder and 3 reviewer runs (rc=$rc): $out
 $jr"
 [ "$(printf '%s\n' "$jr" | grep -c '"event": "gate"')" = 2 ] || fail "o5: gates must run again after the fix round"
+# REQ-V270-07: the re-review reads the fix since the first review, with its blocker quoted; the first review reads it all
+grep -qF "review-1.fix.patch" "$W"/runs/*/dispatch/review-1.prompt.md && grep -qF '| blocker | edited.txt:1 |' "$W"/runs/*/dispatch/review-1.prompt.md \
+  && grep -qF "first review of this change" "$W"/runs/*/dispatch/review-0.prompt.md && [ "$(grep -c '| check.sh:1 |' "$W"/runs/*/advisories.md)" = 1 ] \
+  || fail "o5: the re-review must name the fix patch and quote the first review's blocker, and a repeated advisory be kept once: $(cat "$W"/runs/*/dispatch/review-1.prompt.md)"
 [ ! -e "$S/fix.git/refs/heads/orch/f/task-1" ] && fail "o5: no push after blocker1"
 # every round's model: blockers twice send the work to the planner's fix round, and the Review block names both writers
 fx "$S/r2" 'test -f edited.txt'; cfg4 gen.sh gen.sh "/bin/sh $F/rv.sh blocker2"; task5 "$S/r2"

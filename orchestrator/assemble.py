@@ -131,9 +131,10 @@ class Assemble:
             raise Halt(1, "the last gate output has no ### Gates block", kind="tripwire")
         gate_block = gates_text(self.outputs[-1].read_text()[gates[-1].start():].strip())
         runners = self.cfg["runners"]
-        rt = FAMILY_TIER.get(runners["inspector"]["model"].split("-")[1], "")
+        model = (self.review_runner or runners["inspector"])["model"]  # the model that ran the review, so ready.py's family check reads it
+        rt = FAMILY_TIER.get(model.split("-")[1], "")
         label = f" ({rt}{f'; tier asks {self.tier_reviewer}' if self.tier_reviewer and self.tier_reviewer != rt else ''})" if rt else ""
-        review = [f"### Review\n- implementer: {self.implementers(runners)}\n- reviewer: {runners['inspector']['model']}{label}\n"
+        review = [f"### Review\n- implementer: {self.implementers(runners)}\n- reviewer: {model}{label}\n"
                   f"- rules: {self.base}\n- reviewed at: {self.head}\n- rounds: {self.round}"]  # review() read self.head
         if self.complexity:
             review.append(f"- complexity: {self.complexity}")

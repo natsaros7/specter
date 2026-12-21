@@ -1,0 +1,164 @@
+"""review.Review#pick_runner and #scope: the label picks the review's model (REQ-V270-06), a re-review reads the fix (REQ-V270-07),
+through the real dispatch_once around review_test's stubbed agent run (o5). No task run, no git. Run: python3 review_depth_test.py"""
+import json
+import sys
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from review_test import ROW, Line, report  # noqa: E402  (it puts orchestrator/ on the path)
+import dispatch  # noqa: E402
+from halt import Halt  # noqa: E402
+
+
+OPUS, SONNET, HAIKU = "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"
+
+
+def runner(model, *extra):
+    return {"cmd": ["claude", "-p", "--model", model, *extra], "model": model, "report": "file", "env_pass": []}
+
+
+class Depth(Line):
+    """A Line whose base kit labels the range with `label` (tiers.py --json and the text form)."""
+    def __init__(self, label, inspector=SONNET, planner=OPUS, builder=HAIKU):
+        super().__init__({})
+        self.base, self.head, self.label = "b" * 40, "h" * 40, label
+        self.cfg["runners"] = {"builder": runner(builder, "--tools", "Read,Edit,Write"), "planner": runner(planner, "--tools", "Read,Bash"),
+                               "inspector": runner(inspector, "--tools", "Read,Glob,Grep")}
+
+    def kit(self, script, *args):
+        out = json.dumps({"reviewer": self.label}) if "--json" in args else f"- tier: x (reviewer: {self.label}, human: spot)"
+        return SimpleNamespace(stdout=out, stderr="", returncode=0)
+
+    def run(self, role, runner, prompt, cwd, report, timeout, journal, box=None, logbase=None):
+        self.ran = runner
+        return super().run(role, runner, prompt, cwd, report, timeout, journal, box, logbase)
+
+    def depth_events(self):
+        return [c.kwargs for c in self.journal.write.call_args_list if c.args == ("review_depth",)]
+
+
+class DepthTest(unittest.TestCase):
+    """REQ-V270-06 (Q1 c): the label picks the review's model; a deep review keeps the inspector's command and tools."""
+    def halt(self, r):
+        with self.assertRaises(Halt) as c:
+            r.tier()
+        return c.exception
+
+    def test_should_review_on_the_planner_model_with_the_inspector_tools_when_the_label_asks_deeper_than_the_inspector(self):
+        r = Depth("deep")
+        r.tier()
+        self.assertEqual(r.review_runner["model"], OPUS)
+        self.assertEqual(r.review_runner["cmd"], ["claude", "-p", "--model", OPUS, "--tools", "Read,Glob,Grep"])  # never the planner's Bash
+        self.assertEqual(r.cfg["runners"]["inspector"]["model"], SONNET)  # the config is not changed in place
+        self.assertTrue(r.depth.startswith("Depth: deep, adversarial."))
+        self.assertEqual(r.depth_events(), [{"tier": "deep", "model": OPUS, "via": "planner model"}])
+
+    def test_should_review_on_the_inspector_when_its_model_reaches_the_label(self):
+        for label, model, depth in (("standard", SONNET, "Depth: standard."), ("deep", OPUS, "Depth: deep, adversarial.")):
+            r = Depth(label, inspector=model)
+            r.tier()
+            self.assertIs(r.review_runner, r.cfg["runners"]["inspector"], label)
+            self.assertTrue(r.depth.startswith(depth), label)
+            self.assertEqual(r.depth_events(), [{"tier": label, "model": model, "via": "inspector"}])
+
+    def test_should_halt_as_a_decision_when_neither_model_reaches_the_label(self):
+        h = self.halt(Depth("deep", planner=SONNET))
+        self.assertEqual((h.kind, h.cause), ("decision", "environment"))
+        self.assertIn("label asks for deep", h.reason)
+
+    def test_should_halt_as_a_decision_when_the_only_deep_model_is_the_builders(self):  # the author never reviews itself
+        h = self.halt(Depth("deep", builder=OPUS))
+        self.assertEqual(h.kind, "decision")
+        self.assertIn("runners.builder.model", h.reason)
+
+    def test_should_name_the_model_on_a_command_that_names_none_or_uses_the_equals_form(self):
+        r = Depth("deep")
+        r.cfg["runners"]["inspector"]["cmd"] = ["/bin/sh", "rv.sh", "clean"]
+        r.tier()
+        self.assertEqual(r.review_runner["cmd"], ["/bin/sh", "rv.sh", "clean", "--model", OPUS])
+        r = Depth("deep")
+        r.cfg["runners"]["inspector"]["cmd"] = ["claude", f"--model={SONNET}"]
+        r.tier()
+        self.assertEqual(r.review_runner["cmd"], ["claude", f"--model={OPUS}"])
+
+    def test_should_run_the_chosen_runner_and_fill_depth_and_scope_when_the_review_dispatches(self):
+        mock.patch.object(dispatch, "stop_requested", lambda: False).start()
+        self.addCleanup(mock.patch.stopall)
+        r = Depth("deep")
+        r.script = {"review-0": report()}
+        mock.patch.object(dispatch, "run_role", r.run).start()
+        r.tier()
+        r.dispatch("inspector", "inspector", "review-0", None, runner=r.review_runner, depth=r.depth, scope="SCOPE LINE")
+        self.assertIs(r.ran, r.review_runner)
+        prompt = (r.reports / "review-0.prompt.md").read_text()
+        self.assertIn("Depth: deep, adversarial.", prompt)
+        self.assertIn("SCOPE LINE", prompt)
+        self.assertNotIn("{depth}", prompt)
+        self.assertNotIn("{scope}", prompt)
+
+
+class Scope(Line):
+    def __init__(self):
+        super().__init__({})
+        self.inputs, self.head, self.diffs = self.runs.parent / "inputs", "h" * 40, []
+        self.inputs.mkdir()
+
+    def git(self, *args):
+        self.diffs.append(args)
+        return "diff --git a/edited.txt b/edited.txt\n+fixed\n"
+
+
+class ScopeTest(unittest.TestCase):
+    """REQ-V270-07 (Q2 b): a re-review reads the fix since the last review, with its blockers quoted; advisories once."""
+    def test_should_review_the_whole_patch_when_no_review_left_blockers_in_this_run(self):
+        r = Scope()
+        self.assertIn("first review", r.scope())
+        self.assertEqual((r.diffs, list(r.inputs.iterdir())), ([], []))
+        r.reviewed = "a" * 40  # a round reached by a red gate after a clean review cannot happen; no blockers, no scope
+        self.assertIn("first review", r.scope())
+
+    def test_should_name_the_fix_patch_and_quote_the_blockers_when_the_last_review_left_some(self):
+        r = Scope()
+        r.verdict(report(ROW, "| advisory | b.py:1 | e | t | c | f |"))
+        r.reviewed, r.round = "a" * 40, 1
+        text = r.scope()
+        fix = r.inputs / "review-1.fix.patch"
+        self.assertEqual(r.diffs, [("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{'a' * 40}..{'h' * 40}")])
+        self.assertIn("+fixed", fix.read_text())
+        for want in (str(fix), ROW, "| advisory | b.py:1 | e | t | c | f |", "(outside the fix)", "- closed: "):
+            self.assertIn(want, text)
+        fence = "`" * 3
+        self.assertLess(text.index(fence), text.index(ROW))
+
+    def test_should_fence_the_quotes_longer_than_any_backtick_run_inside_them(self):
+        r = Scope()
+        row = "| blocker | a.py:3 | ````x```` | on x | y | fix z |"
+        r.verdict(report(row))
+        r.reviewed = "a" * 40
+        self.assertIn("`````\n" + row, r.scope())
+
+    def test_should_keep_the_last_blockers_and_forget_them_when_a_review_is_clean(self):
+        r = Scope()
+        self.assertFalse(r.verdict(report(ROW)))
+        self.assertEqual(r.blocker_rows, [ROW])
+        self.assertTrue(r.verdict(report()))
+        self.assertEqual(r.blocker_rows, [])
+
+    def test_should_record_an_advisory_once_when_a_later_review_repeats_it(self):
+        r = Scope()
+        adv = "| advisory | b.py:1 | e | t | c | f |"
+        r.verdict(report(ROW, adv))
+        r.round = 1
+        r.verdict(report("| advisory | b.py:1 | e | other trigger | c | f |", "| advisory | c.py:2 | e | t | c | f |"))
+        text = (r.runs / "advisories.md").read_text()
+        self.assertEqual(text.count("| b.py:1 | e |"), 1)
+        self.assertIn("| c.py:2 |", text)
+        self.assertEqual([c.kwargs["advisories"] for c in r.journal.write.call_args_list if c.args == ("review",)], [1, 1])
+
+
+if __name__ == "__main__":
+    unittest.main()

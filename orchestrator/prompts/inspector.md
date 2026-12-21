@@ -26,6 +26,10 @@ your report. Rules for this run, which override anything above that says otherwi
   `.specs/features/<feature>/done-<n>.md` is the orchestrator's, committed in round 0; never a finding, also not a scope one.
 - Also write the line `- complexity: trivial` or `- complexity: non-trivial` in your report.
 
+{depth}
+
+{scope}
+
 Task:
 {task}
 

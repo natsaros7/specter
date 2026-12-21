@@ -46,11 +46,11 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   --integration story/operations-manager/integration --feature v260-operations-manager --requirements
   .specs/features/v260-operations-manager/requirements.md` run once by hand, compared with #647 in the PR (what it found,
   what #647 has that no review wrote under Advisories); then the full gates through `gates.py --head`
-- [ ] 3 **Factory review depth and scope.** The label picks the runner; a fix round reviews the fix diff and the open blockers · after: 1 — [REQ-V270-06] [REQ-V270-07]
+- [x] 3 **Factory review depth and scope.** The label picks the runner; a fix round reviews the fix diff and the open blockers · after: 1 — [REQ-V270-06] [REQ-V270-07]
   Touches: `orchestrator/review.py` (`tier`, `review`), `orchestrator/dispatch.py` (`dispatch`, `dispatch_once`, `usage`:
   a runner override), `orchestrator/prompts/inspector.md` (`{depth}`, `{scope}`), `orchestrator/assemble.py` (`pr`: the
   model that ran), `orchestrator/config.example.json` and `orchestrator/config.container.example.json`
-  (`runners.inspector` on Sonnet), `orchestrator/README.md`, `orchestrator/tests/review_test.py`.
+  (`runners.inspector` on Sonnet), `orchestrator/README.md`, new `orchestrator/tests/review_depth_test.py` (review_test.py is at its size budget).
   Shell, the controller: `orchestrator/tests/sections/review.sh`, the o5 case that expected the `decision` halt now
   expects the planner runner's dispatch and its `- reviewer:` line; one o5 case for a non-deep planner still halting.
   Goal: a factory review runs at the label's depth with no halt, and a fix round pays for a review of the fix
@@ -59,7 +59,7 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   Do: red first: the new `review_test.py` cases fail; then the runner choice and the scope. Every new guard line carries
   its `# guard: ORCH_SELFTEST_ONLY=o5` tag. Name in the PR each `parse_review` and tripwire check the change leaves
   untouched. Trust layer: built by hand on deep; deep adversarial review
-  Verify: `python3 -B orchestrator/tests/review_test.py` exits 0; `python3 tests/org_check.py --root . --config
+  Verify: `python3 -B orchestrator/tests/review_depth_test.py` exits 0; `python3 tests/org_check.py --root . --config
   orchestrator/config.example.json` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with the controller's lines
   in; then the full gates through `gates.py --head`
 - [ ] 4 **Story follow-up in the factory.** One issue per story at `close`; task runs file none; the seat on paper · after: 2, 3 — [REQ-V270-08] [REQ-V270-09]

@@ -24,7 +24,10 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   (runs alone)` without them); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
 - **`task <feature> <n> --sandbox <dir>`** (`task.py`) runs the pass list, the build round and the gates in worktrees under
   `~/.specter-run/work/<run-id>/`, then the tier label, a review by the Inspector in a separate detached worktree of the head,
-  readiness (`ready.py`) and the PR text. Gate failures and review blockers spend the same two fix rounds after the build
+  readiness (`ready.py`) and the PR text. The label picks the review's model: `runners.inspector`'s when it reaches the
+  label's tier, else the inspector's command on `runners.planner.model`, else a `decision` halt (journal `review_depth`). A
+  re-review after blockers reads `review-<round>.fix.patch`, the fix since the last review, with those blockers quoted; an
+  advisory already in `advisories.md` is not written again. Gate failures and review blockers spend the same two fix rounds after the build
   (`orchestrator/dispatch.py#ROUNDS`: Builder, Builder, Planner); gates run again before every re-review. Two red rounds in a
   row with the same failure (`escalation.fingerprint`) halt as `gates-repeat` instead of reaching the Planner, unless the red
   gate is a spec check. A report in the wrong shape gets one `reformat` dispatch, a retry; a second slip halts `review-shape`
