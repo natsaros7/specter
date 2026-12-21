@@ -15,7 +15,7 @@ You act at four points, and nowhere else unless a run stops.
 - **Merge the story PR.** A script merges task PRs into the story's integration branch at the bar; only you merge into `main`.
 - **STOP.** The file `~/.specter-run/STOP` or the label `specter:stop` halts the run before the next dispatch and the next platform write. A stop wins over everything else and the run exits 3 without escalating.
 
-You also start the organizer at each wait point (the pick, the spec merge, a cleared hold). It takes one step per call and keeps no daemon. When the risk tier asks for a person on a change (`required`, `spot` or `none` in `### Risk tier`), the rule is in [`review-loop.md`](../kit/docs/review-loop.md) step 5.
+An agent, or the driver `line.py`, restarts the organizer at each wait point (the pick, the spec merge, a cleared hold). It takes one step per call and keeps no daemon. When the risk tier asks for a person on a change (`required`, `spot` or `none` in `### Risk tier`), the rule is in [`review-loop.md`](../kit/docs/review-loop.md) step 5.
 
 ## One task run
 

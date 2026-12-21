@@ -101,7 +101,7 @@ how much human review its changes need: `required`, `spot` or `none`. Details ar
 The factory is a script, not an agent, and it is optional. From a picked card it writes the spec for your approval, builds each task in a container,
 checks it and opens a PR into the story's branch. A script merges that PR at the bar, and you merge the story PR into `main`; STOP halts it.
 
-Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; you start it at each wait point and merge the story PR. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
+Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; an agent, or the driver `line.py`, restarts it at each wait point, and you merge the story PR. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
 
 ## Where it is going
 
