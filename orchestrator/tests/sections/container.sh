@@ -71,12 +71,12 @@ for a in runs:
     seen[leaf] = name
 assert len(set(seen.values())) == 3 and len(seen) == 3, seen
 # the relay and its network: an offline run (no --plan) is fenced like a platform run. Order: network create, relay, connect bridge, the boxes
-net, relay_file, eg = f"specter-{rid}-net", f"{orch}/container/egress_relay.py", f"{work}/reports/egress"
+net, eg = f"specter-{rid}-net", f"{work}/reports/egress"  # #752: the relay runs the run's own copy, no checkout mounted
 assert len(relays) == 1, relays
 want = ["run", "-d", "--rm", "--init", "--name", relay, "--label", f"specter-run={rid}", "--network", net, "--user", user, "--read-only",
         "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "128m", "--cpus", "0.5", "--pids-limit", "128",
-        "--sysctl", "net.ipv4.ip_forward=0", "-v", f"{relay_file}:{relay_file}:ro", "-v", f"{eg}:{eg}", "specter-box:0.2",
-        "python3", "-I", relay_file, "--log", f"{eg}/egress.jsonl", "--allow", "api.anthropic.com"]
+        "--sysctl", "net.ipv4.ip_forward=0", "-v", f"{eg}:{eg}", "specter-box:0.2",
+        "python3", "-I", f"{eg}/egress_relay.py", "--log", f"{eg}/egress.jsonl", "--allow", "api.anthropic.com"]
 assert relays[0] == want, f"relay argv differs:\n got {relays[0]}\nwant {want}"
 seq = [[r[0]] + r[2:] for r in recs]
 def at(rec):
