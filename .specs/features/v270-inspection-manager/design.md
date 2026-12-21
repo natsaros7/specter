@@ -99,9 +99,15 @@ and `{scope}`.
 ### The factory review ([REQ-V270-06] [REQ-V270-07])
 
 **Depth** (Q1 c). `tier()` keeps its label read. It now picks the runner: `inspector` when its tier reaches the label,
-else `planner` when that one does, else the halt as today (`decision`, naming both). `review()` passes the choice to
-`dispatch(..., runner=...)`; `dispatch_once` uses `cfg["runners"][runner]` for the command and `usage()` reads the same
-key. The journal gets `review_depth` (`tier`, `runner`, `model`). `assemble.py` names the model that ran in `- reviewer:`,
+else the inspector's command on `runners.planner.model` when that model does and is not the builder's, else the halt as
+today (`decision`, naming both). `review()` passes the chosen runner to `dispatch(..., runner=...)`, which runs it in
+place of the role's (`orchestrator/review.py#with_model` swaps or appends `--model`). Amended 2026-12-21 (controller, at
+the build): the planner's own command would hand a reviewer its tools, `Bash` in the container config, so a deep review
+takes only its model; `usage()` reads the inspector's command, which is the one that ran. A command with no `--model`
+token halts as `decision`: an appended flag may never reach the agent, and the Review block would claim a model that
+did not run. The `- reviewer:` line reads the model `dispatch_once` ran, and the journal's `dispatch` event carries it.
+Accepted: in fix round 2 the planner is the author, so a deep review there shares its model in a fresh context, as an
+Opus inspector did before. The journal gets `review_depth` (`tier`, `runner`, `model`). `assemble.py` names the model that ran in `- reviewer:`,
 so `ready.py`'s family check reads the truth. The shipped example configs move `runners.inspector` to Sonnet, so a
 standard label stops paying deep rates; `core.py`'s check that the inspector differs from the builder still holds.
 
@@ -109,7 +115,11 @@ standard label stops paying deep rates; `core.py`'s check that the inspector dif
 returned. In a later round with both set: `review-<round>.fix.patch` (`reviewed..head`, the same flags) goes into
 `inputs/` (read-only for the reviewer, as the patch is today) and `{scope}` gets the quoted rows, the advisories already in
 `advisories.md` and the ask above. A round reached by a red gate before any review has no scope. `advisories.md` skips a
-row whose Location and Evidence cells are already in it.
+row whose Severity, Location and Evidence cells are already in it. A quoted blocker the re-review neither lists
+again (a blocker row with its Location or Evidence) nor closes (a `- closed: <Location>` line) becomes an unconfirmed
+advisory row of that review (amended 2026-12-21, controller): failing closed would cost a fix round and a stop for a
+forgotten line. The row is in that review's table, so it reaches the PR when that review is the last, and the next
+review, if any, is asked about it again.
 
 ### The story follow-up in the factory ([REQ-V270-08])
 

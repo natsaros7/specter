@@ -80,7 +80,8 @@ def step_panel(s, models):
     """The panel body: who ran the step, its cost and outcome, then gates, files and the raw journal lines."""
     role = s["role"]
     props = [("Agent", f'{AGENT.get(role, role)} ({role or "orchestrator"})'),
-             ("Model", models.get(role, "unknown") if role else "script"), ("Duration", dur(s["seconds"])),
+             ("Model", next((e["model"] for e in s["events"] if e.get("event") == "dispatch" and e.get("model")), models.get(role, "unknown"))
+              if role else "script"), ("Duration", dur(s["seconds"])),
              ("Tokens", f'{s["tokens"]:,}' if s["tokens"] else ""), ("Cost", money(s["cost"]))]
     rows = "".join(f"<div><dt>{k}</dt><dd>{esc(v)}</dd></div>" for k, v in props if v)
     rows += f'<div><dt>Outcome</dt><dd class="out {s["state"]}">{esc(s["note"] or S.STATES[KEY[s["state"]]][1])}</dd></div>'

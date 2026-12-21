@@ -309,6 +309,7 @@ class ScopeTest(unittest.TestCase):
                        % run.head[:7])
         a.outputs, a.runs, a.last_report, a.round, a.rows, a.complexity, a.tier_reviewer, a.tier_text = [out], d / "runs", \
             "### Behaviour\n- a change\n", 0, [], None, None, "### Risk tier"
+        a.review_model = None  # dispatch_once's record of the model a review ran; None: the Review block names runners.inspector
         a.cfg["runners"] = {r: {"model": "claude-opus-5-5"} for r in ("builder", "planner", "inspector")}
         a.plat, a.stop, a.words, a.feature, a.n, calls = None, None, "a change", "f", 1, []
         a.kit = lambda script, *args: calls.append((script, args)) or mock.Mock(returncode=0, stdout="### Readiness\n- verdict: ready", stderr="")

@@ -14,7 +14,7 @@ the operator's machine, outside any repo.
 - **Roster** (the approved operating model, #343, `kit/roles/README.md`): Planner deep, Builder light (deep for trust-layer tasks),
   Inspector standard (deep on the trust layer),
   Gates & tools script. Code uses the role ids `planner`/`builder`/`inspector`
-  (old keys warn); the shipped configs run the Builder on Haiku, and until the runner split the Inspector on Opus.
+  (old keys warn); the shipped configs run the Builder on Haiku and the Inspector on Sonnet (Opus when the label asks for deep).
 - **Planned, not built** (v150): task PRs merge into the story's integration branch at the bar (a script) and the maintainer
   reviews and merges one final story PR; a stuck task goes to the Build manager first (ladder: manager, board, maintainer).
 - One run = one task of one feature, in a local sandbox clone, on one machine. It ends in a branch pushed to a local bare repo,
