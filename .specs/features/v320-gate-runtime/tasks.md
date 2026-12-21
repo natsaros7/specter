@@ -20,7 +20,7 @@ default off). Projects running the factory: a diff that touches an `.sdkmanrc` i
 - **Gates.** `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/main`, rc captured, output under
   `$TMPDIR`.
 
-- [ ] 1 **Spike rootless DinD and the JDK prep on factory.** Live, by hand; numbers and flags into design.md — [REQ-V320-01]
+- [x] 1 **Spike rootless DinD and the JDK prep on factory.** Live, by hand; numbers and flags into design.md — [REQ-V320-01]
   Goal: the sidecar flags, image tags, tree-volume recipe and timings that task 2 uses are measured, not guessed
   Done so far: steps 0 to 3a, 5 and G1 (design.md The spike); left: G3, times, pulls, what the gate reaches, then
   `docs/evals/2026-12-20-gate-docker-spike.md` and the tick

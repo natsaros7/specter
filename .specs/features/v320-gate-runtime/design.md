@@ -123,7 +123,9 @@ value. The sidecar's limits equal the gate's, so a gate run takes up to twice `b
 ### Threat model ([REQ-V320-06])
 
 With `gate_docker` on, agent-written code in the gate reaches: outbound from `<name>-net` (the internet, and what the VM
-routes: spike: pending for the VM's gateway, `host.lima.internal` and the Mac's LAN); the sidecar's daemon, fully
+routes: the Mac's loopback listeners answer through `host.lima.internal`, and the VM's sshd on the bridge gateway; the Mac's
+LAN was not measured; `shortcut: the gate reaches the Mac's loopback listeners, upgrade with a VM firewall drop for specter
+networks before gate_docker runs on a Mac that serves anything sensitive on loopback`); the sidecar's daemon, fully
 (any inner container, inner `--privileged` included, inside rootlesskit's user namespace), its API only on `127.0.0.1` of
 the sidecar's namespace; the tree volume, the export, the base and the Maven cache (the last two read-only) and
 `specter-jdk` read-only. VM root needs one more hop: an escape from the sidecar, which runs as uid 1000 with no
@@ -135,11 +137,11 @@ for later tasks; what sdkman downloads is trusted like the box image's own JDK. 
 entry script, so `orchestrator/gatebox.py#entry_scripts` does not guard it: it must live in a guarded home (`scripts/` is
 one, `GUARD_EXTRA`), and an edit to it is a by-hand change.
 
-### The spike ([REQ-V320-01], done in part)
+### The spike ([REQ-V320-01], done)
 
 Run by hand on `factory` against url-shortener at `47cd089` (report: `docs/evals/2026-12-20-gate-docker-spike.md`, in the
 PR to main). The gate-shaped container ran url-shortener's rows as they are (failed: inline host `JAVA_HOME` and
-`DOCKER_HOST`) and G1 in Q14's form (green); the toolchain container installed `25.0.4-tem` once.
+`DOCKER_HOST`) and G1 and G3 in Q14's form (green, also two runs at once); the toolchain container installed `25.0.4-tem` once.
 
 | What | Measured |
 |---|---|
@@ -149,10 +151,10 @@ PR to main). The gate-shaped container ran url-shortener's rows as they are (fai
 | Sidecar ready, removed | 1 to 2 s; about 1 s |
 | Images | toolchain 164 MB (built in 14 s), gate 1.64 GB (9 s on top of the box) |
 | Prep (`25.0.4-tem`, 303 MB) | miss 20 s, hit 1 s; sdkman core 5.24.1, checksums on |
-| G1 in the gate | BUILD SUCCESS, 83 unit tests and 13 ITs (Testcontainers Postgres), 40 s with a cold Maven cache |
-| G3, peak memory per gate run | spike: pending |
-| Pulls | `ratelimit-limit` 100 per hour (anonymous, per IP); per run: spike: pending (G1 alone used 2) |
-| What the gate reaches beyond the internet | spike: pending |
+| G1 in the gate | BUILD SUCCESS, 83 unit tests and 13 ITs (Testcontainers Postgres), 40 s with a cold Maven cache, 21 s seeded |
+| G3, peak memory per gate run | green in 485, 493 and 1601 s; 459 to 1575 s of it is url-shortener's `dependency:go-offline` image layer, as slow outside any sidecar (477 s), and a fresh sidecar has no build cache, so every G3 run pays it: `shortcut: every gate run starts with an empty build cache, add a shared BuildKit cache when G3's minutes slow the task loop`. Peak: sidecar 467 to 554 MiB, gate 673 to 822 MiB |
+| Pulls | `ratelimit-limit` 100 per hour (anonymous, per IP); per run: 5, so 20 fresh gate runs an hour fit; the VM and the Mac leave from separate addresses |
+| What the gate reaches beyond the internet | the Mac's `127.0.0.1` listeners (HTTP 200 through `host.lima.internal`, 192.168.5.2) and the VM's sshd on the bridge gateway; not a relay on the default bridge; inner containers the same; the Mac's LAN not measured |
 
 ## Decisions
 

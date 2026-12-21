@@ -239,7 +239,10 @@ def sidecar(name, cfg, env):
     volume `<name>-tree` at /gates-tree): started and answering before the body, then removed with its storage, the volume and
     the network on every way out. RuntimeError when it cannot start or something is left over. Without the key, nothing.
     shortcut: open outbound for gates, upgrade to an allowlist when a private repo or a secret reaches the gate
-    shortcut: gate images pulled per run, add a registry mirror when pulls slow a gate run or near the limit"""
+    shortcut: gate images pulled per run, add a registry mirror when pulls slow a gate run or near the limit
+    shortcut: every gate run starts with an empty build cache, add a shared BuildKit cache when G3's minutes slow the task loop
+    shortcut: the gate reaches the Mac's loopback listeners (host.lima.internal), upgrade with a VM firewall drop for specter
+    networks before gate_docker runs on a Mac that serves anything sensitive on loopback"""
     if not cfg.get("gate_docker"):
         yield
         return

@@ -14,6 +14,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - `gate_docker` (default `false`): each gate run gets its own rootless Docker daemon in a sidecar (`docker:29.10.2-dind-rootless`,
   no `--privileged`), torn down with its storage, tree volume and network on every way out; the gate joins its network
   namespace with `DOCKER_HOST` set, and Gates rows may name `docker`. The story-end cleanup also removes an ended run's volumes.
+  It needs `runtime: container` and a `gate_image`, else the config exits 2. The gate then reaches the internet and the
+  Mac's loopback listeners (`docs/guardrails.md`), and every run starts with an empty build cache (spike:
+  `docs/evals/2026-12-20-gate-docker-spike.md`).
 - A second Dockerfile, `orchestrator/container/gate.Dockerfile`, builds `specter-toolchain:0.1` and `specter-gate:0.2` (the box
   plus the docker CLI, compose, buildx, `nc` and `jq`); the box's own Dockerfile is unchanged.
 
