@@ -479,7 +479,7 @@ spike728-m2
 
 ## Step 6: what the gate reaches
 
-A listener on the Mac's 127.0.0.1 only (`python3 -m http.server --bind 127.0.0.1 <random high port> --directory <empty temp dir>`), killed right after. The Mac's LAN-address listener: **not measured, by rule** (corporate laptop on a corporate network). No egress relay was up; a stand-in listener container (`alpine nc -lk -p 3128`) on the default bridge, where relays sit, takes its place.
+A listener on the Mac's 127.0.0.1 only (`python3 -m http.server --bind 127.0.0.1 <random high port> --directory <empty temp dir>`), killed right after. The Mac's LAN-address listener: **not measured, by rule** (no LAN probes from this machine). No egress relay was up; a stand-in listener container (`alpine nc -lk -p 3128`) on the default bridge, where relays sit, takes its place.
 ```
 no relay container running
 VM default gateway: 192.168.5.2; VM's own address on that link: 192.168.5.1
@@ -574,3 +574,21 @@ uid502-write-ok
 $ docker ps -a / network ls / volume ls --filter label=specter-run=spike-728
 (end of lists)
 ```
+
+## After the build: one gate run through the orchestrator's code (2026-12-21)
+
+`toolchain.prep`, `gatebox.export`, `gatebox.argv` and `gatebox.sidecar` from the build branch, called by a short script
+on a git copy of the Q14 tree with G4 out of its Gates table (the prep branch moves it to "Disabled gates"), config defaults
+(`box_memory` 4g, `gate_cpus` 2, `timeout_s` 2700), `specter-gate:0.2`:
+```
+journal toolchain {'jdk': '25.0.4-tem', 'hit': False, 'secs': 178.8}
+sidecar up 1.5 s
+<< S1 Spec lint: exit 0 in 0s
+<< G1 Build + unit + IT + ArchUnit + coverage: exit 0 in 29s
+<< G3 Stack smoke: exit 0 in 284s
+- verdict: ready (3 passed)
+gate rc 0 315.8 s
+left over: containers [] volumes [] networks []
+```
+The prep miss took 179 s here against the spike's 20 s: the same JDK into a new `specter-jdk` volume, so the download
+was slower this time, well inside `INSTALL_S` 900.

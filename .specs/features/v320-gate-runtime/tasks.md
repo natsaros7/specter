@@ -22,9 +22,8 @@ default off). Projects running the factory: a diff that touches an `.sdkmanrc` i
 
 - [x] 1 **Spike rootless DinD and the JDK prep on factory.** Live, by hand; numbers and flags into design.md — [REQ-V320-01]
   Goal: the sidecar flags, image tags, tree-volume recipe and timings that task 2 uses are measured, not guessed
-  Done so far: steps 0 to 3a, 5 and G1 (design.md The spike); left: G3, times, pulls, what the gate reaches, then
-  `docs/evals/2026-12-20-gate-docker-spike.md` and the tick
-- [ ] 2 **Build: JDK, images, Docker for gates, docs.** One build, one deep review, one gate run · after: 1 — [REQ-V320-02] [REQ-V320-03] [REQ-V320-04] [REQ-V320-05] [REQ-V320-06]
+  Done: `docs/evals/2026-12-20-gate-docker-spike.md`; design.md The spike
+- [x] 2 **Build: JDK, images, Docker for gates, docs.** One build, one deep review, one gate run · after: 1 — [REQ-V320-02] [REQ-V320-03] [REQ-V320-04] [REQ-V320-05] [REQ-V320-06]
   Goal: with `gate_docker: true` and a root `.sdkmanrc`, every gate run gets the repo's JDK and its own rootless daemon,
   and nothing of the sidecar survives the run; with the key off and no `.sdkmanrc`, the argv is today's
   Read: design.md JDK, Images, Docker for gates, Threat model, The spike, Q14 to Q17; `orchestrator/core.py#box_cmd`;
