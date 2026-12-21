@@ -31,9 +31,9 @@ organize's own: 0 waiting on a person or nothing picked, 1 held, 2 bad input, 3 
   and `specter:escalated`, and one line goes on the picked issue, so the organizer holds that task.
 - 2: a bad `--clone` or `--config`, or a PR that is not an open `orch/<feature>/task-<n>` PR into its integration branch.
 
-It never retries a hold. Start it again at each wait point: the pick, the spec merge, a cleared hold. A card that names only
-guarded paths gets one bot comment and is skipped before any spend (`orchestrator/operations.py#card_guarded`): that change is
-the maintainer's to make by hand.
+It never retries a hold. The agent starts it again at each wait point: the pick, the spec merge, a released hold. A card that
+names only guarded paths gets one bot comment and is skipped before any spend (`orchestrator/operations.py#card_guarded`):
+the factory does not build that change.
 
 ## Recording an eval run
 
