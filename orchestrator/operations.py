@@ -19,6 +19,7 @@ from types import SimpleNamespace
 import core
 import escalation
 import gatebox
+import toolchain
 from gaterun import env_fault, one_block
 from halt import Halt
 from kitload import kit
@@ -217,7 +218,7 @@ class Operations:
         table, under the refusal, export and output checks a task run's Gates.gates makes; Held on anything else, nothing posted."""
         rules = base / ".specs/steering/spec-rules.md"
         table = rules.read_text(errors="replace") if rules.is_file() else ""
-        cmds, why = gatebox.gates(table, True, None)  # runtime container: guarded is never read
+        cmds, why = gatebox.gates(table, True, None, self.cfg.get("gate_docker"))  # runtime container: guarded is never read
         if why or not cmds:  # guard: ORCH_SELFTEST_ONLY=o30
             raise Held(s.n, why or "gates: no Gate/Command table with a command on the default branch", "decision",
                        f"fix the Gates table on the default branch, {RELEASE}", cause=escalation.IMPOSSIBLE)
@@ -226,12 +227,17 @@ class Operations:
         dest.parent.mkdir(parents=True, exist_ok=True)
         # the kinds gaterun.Gates.gates gives the same fault in a task run (v280 D2): one map, one rung
         hold = lambda why, kind: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", kind, f"read the output named, {RELEASE}")
+        env = {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
+            jdk = toolchain.prep(base, f"{name}-toolchain", env, self.journal)  # the default branch's root .sdkmanrc
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
-                               m2=gatebox.runs_maven(base))  # v263: the gate box's CPUs, the Maven cache only for Maven rows
-            rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"})
+                               m2=gatebox.runs_maven(base), jdk=jdk, docker=bool(c.get("gate_docker")))  # v263: the Maven cache only for Maven rows
+            with gatebox.sidecar(name, c, env):
+                rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
+        except ValueError as e:
+            raise Held(s.n, f"gates at the story tip: {e}", "decision", f"fix it on the default branch, {RELEASE}", cause=escalation.IMPOSSIBLE)
         except (OSError, RuntimeError) as e:
             raise hold(f"gate container: {e}", "infra")
         finally:
@@ -272,7 +278,7 @@ class Operations:
 
     def cleanup(self, s, f):
         """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes only what is named after an ended run of this story: its
-        containers and networks, its work dir (and the sandbox worktrees in it); then the sandbox's orch/<f>/* branches but integration
+        containers, networks and volumes, its work dir (and the sandbox worktrees in it); then the sandbox's orch/<f>/* branches but integration
         and a live run's, and its stale worktree registrations, under the sandbox lock. The journals stay. A failure is a line."""
         ended, live, busy = self.story_runs(s, f)
         done, kept, failed = Counter(), [], []
@@ -286,8 +292,9 @@ class Operations:
                 self.journal.write("cleanup_failed", what=what, name=name)
 
         ours = tuple(f"specter-{run}-" for run in ended)  # the dash: run 1-12 never reaches run 1-123
-        for what, ls, rm in (("container", ("ps", "-a", "--format", "{{.Names}}"), ("rm", "-f")),
-                             ("network", ("network", "ls", "--format", "{{.Name}}"), ("network", "rm"))):
+        for what, ls, rm in (("container", ("ps", "-a", "--format", "{{.Names}}"), ("rm", "-fv")),  # -v: a gate sidecar's storage
+                             ("network", ("network", "ls", "--format", "{{.Name}}"), ("network", "rm")),
+                             ("volume", ("volume", "ls", "--format", "{{.Name}}"), ("volume", "rm"))):  # its tree volume
             if not ours:
                 break
             r = self.docker(*ls)
@@ -358,7 +365,7 @@ class Operations:
         status, stale = self.track("--status", *since), self.track("--stale", "45m")
         pr, repo = s.m.get("story_pr"), self.plat.repo
         lines = [f"Story end at {tip[:12]}: this story's ended runs are cleaned up, and where things stand.", "",
-                 f"- removed: {done['container']} containers, {done['network']} networks, {done['work dir']} work dirs, "
+                 f"- removed: {done['container']} containers, {done['network']} networks, {done['volume']} volumes, {done['work dir']} work dirs, "
                  f"{done['branch']} local branches", *[f"- kept: {k}" for k in kept], *[f"- failed: {x}" for x in failed], ""]
         if status is None or stale is None:  # guard: ORCH_SELFTEST_ONLY=o32
             hand = " ".join(["python3", ".specs/kit/scripts/track.py", "--status", *since, "--repo", repo])

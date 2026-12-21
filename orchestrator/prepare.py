@@ -10,6 +10,7 @@ from pathlib import Path
 
 import gatebox
 import escalation
+import toolchain
 from halt import Halt
 from platform_gh import PlatformError
 from record import FOLLOW_UP
@@ -82,6 +83,7 @@ class Prepare:
         self.setup()
         self.preflight()
         self.check_gates()
+        self.jdk = self.jdk_prep()
 
     def setup(self):
         self.journal.write("run_setup", **run_setup(self.cfg))
@@ -125,8 +127,20 @@ class Prepare:
     def check_gates(self):
         """Fail closed on Gates rows this runtime cannot run safely (gatebox.refusal), before any dispatch."""
         cmds, why = gatebox.gates(self.at_base(".specs/steering/spec-rules.md"), self.cfg["runtime"] == "container",
-                                  lambda paths: self.guarded(paths, entry=False))  # explicit guards only: the entry guard is the trust check's
+                                  lambda paths: self.guarded(paths, entry=False),  # explicit guards only: the entry guard is the trust check's
+                                  self.cfg.get("gate_docker"))
         if not cmds and not why:
             raise Halt(1, "gates: no Gate/Command table with a command at base", kind="decision", cause=escalation.IMPOSSIBLE)
         if why:
             raise Halt(1, why, kind="decision", cause=escalation.IMPOSSIBLE)
+
+    def jdk_prep(self):
+        """The base's .sdkmanrc java id, installed for the box and the gate (container runtime), or None: the image's JDK."""
+        if self.cfg["runtime"] != "container":
+            return None
+        try:
+            return toolchain.prep(self.base_wt, f"specter-{self.journal.path.stem}-toolchain", self.gates_env(), self.journal)
+        except ValueError as e:
+            raise Halt(1, str(e), kind="decision", cause=escalation.ENVIRONMENT)
+        except (OSError, RuntimeError) as e:
+            raise Halt(1, f"toolchain: {e}", kind="infra")
