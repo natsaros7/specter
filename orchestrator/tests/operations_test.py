@@ -293,7 +293,7 @@ GUARD = lambda files: [f for f in files if f.startswith("orchestrator/")]  # noq
 class ByHandTest(unittest.TestCase):
     def test_should_name_each_guarded_task_and_skip_the_story_and_decision_tasks(self):
         lines, buildable = operations.by_hand(TASKS, DESIGN, GUARD)
-        self.assertEqual(lines, ["Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it as guarded-task)"])
+        self.assertEqual(lines, ["Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
         self.assertEqual(buildable, 1)
 
     def test_should_name_a_task_that_touches_only_guarded_names_with_no_extension(self):
@@ -302,6 +302,11 @@ class ByHandTest(unittest.TestCase):
         design = "### Task 1\n- **Touches:** `CODEOWNERS`, `run`\n### Task 2\n- **Touches:** `.gitattributes`, `mvnw`\n"
         lines, buildable = operations.by_hand(tasks, design, guard)
         self.assertEqual((lines[0].split(": ")[0], len(lines), buildable), ("Task 1 touches CODEOWNERS", 2, 2))
+
+    def test_should_name_a_task_whose_own_text_names_a_guarded_path_with_no_touches(self):  # #754
+        tasks = "- [ ] 1 write `orchestrator/adr.md` and drop the settled rows — [R-1]\n- [ ] 2 b `docs/a.md` — [R-2]\n"
+        lines, buildable = operations.by_hand(tasks, "### Task 2\n- **Touches:** `docs/a.md`\n", GUARD)
+        self.assertEqual((lines, buildable), (["Task 1 touches orchestrator/adr.md: a by-hand task (the factory halts it on those paths)"], 2))
 
     def test_should_count_a_task_without_paths_as_buildable_and_not_guarded(self):
         tasks = "- [ ] 1 a — [R-1]\n- [ ] 2 b — [R-2]\n- [ ] 3 the story PR · after: 1, 2 — [R-3]\n"

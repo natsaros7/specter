@@ -7,8 +7,12 @@ import argparse
 import os
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from core import STATE, Journal, _show, _term_to_exit, load_config, preconditions, ready_tasks, touches
+from halt import Halt
+from operations import by_hand
+from workspace import Workspace
 
 
 def plan(repo, feature):
@@ -23,6 +27,16 @@ def plan(repo, feature):
     design = _show(repo, f"{base}/design.md")
     for n in ready:
         print(f"  task {n}: touches: {touches(design, n) or 'none declared (runs alone)'}")
+    # #754: a ready task that names a guarded path is a by-hand task; say so before any dispatch spends on it. The run's own
+    # guard (Workspace.guarded) on this checkout at HEAD, so plan and the trust check agree on what is guarded.
+    here = SimpleNamespace(base_wt=repo, sandbox=repo, base="HEAD", journal=SimpleNamespace(write=lambda *a, **k: None))
+    try:
+        lines, _ = by_hand(_show(repo, f"{base}/tasks.md"), design, lambda paths: Workspace.guarded(here, paths))
+    except Halt as e:
+        lines = [f"guard check skipped: {e.reason}"]
+    for line in lines:
+        if not line.startswith("Task ") or int(line.split()[1]) in ready:
+            print(f"  warning: {line}")
     return 0
 
 

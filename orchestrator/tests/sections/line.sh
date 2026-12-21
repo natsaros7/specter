@@ -32,6 +32,8 @@ for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder
     || fail "o4: $f lacks the refused-edit rule or the mode rule"
   ! grep -qF "never stop on a refusal" "$f" || fail "o4: $f still tells the writer to work around a refusal"
 done
+grep -qF '`.sdkmanrc`' "$W"/work/*/reports/builder-0.prompt.md && grep -qF '`mvnw`' "$W"/work/*/reports/builder-0.prompt.md \
+  || fail "o4: the builder prompt must list the base's guarded globs (#754)"
 # red twice the same way (#133): no planner round; it escalates after fix round 1 as gates
 export FX_SAME=1; fx "$S/same" 'echo SAME-OUTPUT >&2; exit 1'; unset FX_SAME; cfg4 edit.sh edit.sh passlist.sh
 task4 "$S/same"

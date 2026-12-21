@@ -37,7 +37,7 @@ sys.path.insert(0, sys.argv[1])
 import tiers
 d = json.load(sys.stdin)
 globs = tiers.guarded_globs(d["profile"], d["rel"]) + d["extra"]
-print(json.dumps(sorted(f for f in d["files"] if tiers.hit(f, globs))))
+print(json.dumps(globs if d["files"] is None else sorted(f for f in d["files"] if tiers.hit(f, globs))))
 """
 
 
@@ -236,7 +236,8 @@ class Workspace:
 
     def guarded(self, files, entry=True):
         """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard (and, with entry, each Gates row's entry
-        script), via an isolated child; Halt when it cannot run. check_gates passes entry=False: host mode trusts explicit guards only."""
+        script), via an isolated child; Halt when it cannot run. check_gates passes entry=False: host mode trusts explicit guards only.
+        files None: every guarded glob instead (the writer prompts list them, #754)."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)

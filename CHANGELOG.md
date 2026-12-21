@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the factory names a guarded task before it spends on it (#754)
+
+- `specter_run.py plan` prints a `warning:` line for a ready task whose Touches or own text names a path the trust check
+  guards, and the spec station's by-hand check reads the task text too. Before, a task that only said so in its text ran
+  a paid build and then stopped as a tripwire.
+- The builder and fix-round prompts list the base's guarded globs and say to stop with `## Decision needed` when a task
+  asks for one. The new-feature playbook says such a task is delivered outside the factory.
+
 ### Added, one-command factory onboarding (v340, #753)
 
 - `orchestrator/onboard.py <owner/repo> --config <file> [--dry-run]` checks that the App can read the repo, then creates any
