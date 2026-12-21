@@ -11,8 +11,12 @@ Placeholders: `<specter>` a specter checkout on `main` (`git pull --ff-only`; it
 
 1. Docker, or Colima on macOS. Build the agent box image once per Docker profile, from `<specter>`:
    `docker build -t specter-box:0.2 orchestrator/container` (the tag is `box_image` in the config). Without it the first dispatch
-   fails with `Unable to find image`. Gates that need a pinned JDK (`.sdkmanrc`) or Docker: see the gate runtime in
-   [factory-config.md](factory-config.md) and step 1 of the [container runtime](../orchestrator/README.md#container-runtime-trial).
+   fails with `Unable to find image`. A repo that pins its JDK in a root `.sdkmanrc`, or whose gates need Docker
+   (Testcontainers, compose): also build `specter-toolchain:0.1` and `specter-gate:0.2` from
+   `orchestrator/container/gate.Dockerfile` and set `"gate_image": "specter-gate:0.2"`; for Docker add `"gate_docker": true`
+   (both need `"runtime": "container"`). The run installs the pinned JDK once into the `specter-jdk` volume. The build
+   commands are in step 1 of the [container runtime](../orchestrator/README.md#container-runtime-trial), the keys and what
+   `gate_docker` opens up in [factory-config.md](factory-config.md).
 2. A GitHub App of your own: the factory's bot. `orchestrator/app-token.sh` asks for contents, pull requests and issues write,
    and its header says how to keep the App's private key in the macOS keychain, never in a file.
 3. A Claude login for the box: `export CLAUDE_CODE_OAUTH_TOKEN=...` in the shell that starts a run, never in a file
