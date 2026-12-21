@@ -262,6 +262,74 @@ out=$("$KH/install.sh" "$SA" --uninstall 2>&1)
 [ -f "$SD/.specs/kit.bak-0.4.1/scripts/mine.py" ] && [ -f "$SD/.specs/features/f-1/requirements.md" ] && [ -f "$SD/.specs/steering/extra.md" ] || fail "15c f: uninstall removed a backup or a project file"
 ! grep -q "specter" "$SD/AGENTS.md" || fail "15c f: uninstall left the block"; grep -q "^TOP of mine" "$SD/AGENTS.md" || fail "15c f: uninstall lost user text"
 
+fi; if sect 15r "the last release upgrades to HEAD: a user's edits kept, no manual step, gates green, no kit file lost (REQ-V330-03)"; then
+# the release tree: tests/gates.sh --docker streams it beside HEAD; a bare run reads the tag; a tagless checkout skips
+RT=${SPECTER_RELEASE_TREE:-}; R=$TMP/t15r; mkdir -p "$R"
+if [ -z "$RT" ] && [ -e "$KIT/.git" ] && rel=$(git -C "$KIT" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null); then
+  RT=$R/release; mkdir -p "$RT"; git -C "$KIT" archive "$rel" | tar -xf - -C "$RT"
+fi
+if [ -z "$RT" ]; then echo "SKIP 15r: no release tag in this checkout"; else
+RV=$(cat "$RT/VERSION"); F=$R/p; mkdir -p "$F/.claude"; gitq -C "$F" init
+py() { env -u PYTHONDONTWRITEBYTECODE python3 "$@"; }  # bytecode on: a stray __pycache__ must show in git status
+"$RT/install.sh" "$F" --agents=claude >/dev/null || fail "15r: the $RV installer failed"
+# a user's edits: three Gates rows (a file, the lint, the cites), a feature that links the release's pipeline.md, one key, one playbook
+py -I - "$F/.specs" <<'PY' || fail "15r: could not write the fixture's spec-rules.md"
+import re, sys
+from pathlib import Path
+s = Path(sys.argv[1]); t = (s / "kit/templates/steering/spec-rules.md").read_text()
+rows = "".join("   | G%d | %s | `%s` |\n" % r for r in ((1, "File", "test -f hello.txt"), (2, "Lint", "python3 .specs/kit/scripts/spec_lint.py"),
+                                                    (3, "Cites", "python3 .specs/kit/scripts/spec_lint.py --cites")))
+new = re.sub(r"(?:   \| G\d+ \|.*\n)+", rows, t, count=1); assert new != t; (s / "steering/spec-rules.md").write_text(new)
+PY
+mkdir -p "$F/.specs/features/f1"; echo hi > "$F/hello.txt"
+cat > "$F/.specs/features/f1/requirements.md" <<'MD'
+# F1 Hello — Requirements
+
+Status: Proposed
+
+How a change moves: [the pipeline](../../kit/docs/pipeline.md).
+
+## Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| [REQ-F1-01] | **Hello.** The project SHALL hold `hello.txt`. | `test -f hello.txt` |
+MD
+printf '# F1 Hello — Design\n\n[REQ-F1-01]: one file.\n\n## Trade-offs\n\nNone.\n' > "$F/.specs/features/f1/design.md"
+printf '# F1 Hello — Tasks\n\n- [ ] 1 **Hello.** Write the file — [REQ-F1-01]\n' > "$F/.specs/features/f1/tasks.md"
+py -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["unresolved_req"]="off"; json.dump(c,open(p,"w"),indent=2)' "$F/.specs/spec-kit.json"
+echo "# mine" >> "$F/.specs/kit/playbooks/setup.md"; cp "$F/.specs/kit/playbooks/setup.md" "$R/x-setup"
+gitq -C "$F" add -A; gitq -C "$F" commit -qm user || fail "15r: the $RV hook refused the user's commit"
+out=$(cd "$F" && py .specs/kit/scripts/gates.py --specs .specs 2>&1) || fail "15r: the fixture is red on $RV itself: $out"
+mine=".specs/steering/spec-rules.md .specs/features/f1/requirements.md .specs/features/f1/design.md .specs/features/f1/tasks.md .specs/spec-kit.json hello.txt"
+sums() { (cd "$F" && for f in $mine; do shasum "$f"; done); }; before=$(sums)
+(cd "$F/.specs/kit" && find . -type f ! -path '*__pycache__*' | sort) > "$R/had"
+rc=0; out=$("$KIT/install.sh" "$F" --agents=claude 2>&1) || rc=$?
+[ "$rc" = 0 ] && echo "$out" | grep -q "upgrade $RV -> " || fail "15r: upgrade $RV -> HEAD: rc=$rc, no upgrade line: $out"
+! echo "$out" | grep -q "action needed" || fail "15r: the upgrade from $RV asks for a manual step: $out"
+[ "$before" = "$(sums)" ] || fail "15r: the upgrade changed a file the user wrote: $(sums)"
+cmp -s "$R/x-setup" "$F/.specs/kit.bak-$RV/playbooks/setup.md" || fail "15r: the edited playbook is not in .specs/kit.bak-$RV/"
+gitq -C "$F" add -A; gitq -C "$F" commit -qm up || fail "15r: the hook refused the upgrade's commit"
+out=$(cd "$F" && py .specs/kit/scripts/gates.py --specs .specs 2>&1) || fail "15r: the upgraded fixture's gates are red: $out"
+[ -z "$(git -C "$F" status --porcelain)" ] || fail "15r: the gate run left the tree dirty: $(git -C "$F" status --porcelain)"
+# Q4: no file of the release's kit is gone, and each listed doc stub keeps the release file's ## headings; two planted reds
+q4() { py -I - "$1" "$R/had" "$RT/kit" <<'PY'
+import re, sys
+from pathlib import Path
+kit, rel = Path(sys.argv[1]), Path(sys.argv[3])
+out = ["gone from the kit: " + p[2:] for p in open(sys.argv[2]).read().split() if not (kit / p).is_file()]
+hs = lambda f: re.findall(r"^## (.+?)\s*$", f.read_text(), re.M) if f.is_file() else []
+for p in re.findall(r"^- stub: (\S+\.md) -> ", (kit / "docs/upgrading.md").read_text(), re.M):
+    out += ["stub %s lost the heading: %s" % (p, h) for h in hs(rel / p) if h not in hs(kit / p)]
+print("\n".join(out))
+PY
+}
+[ -z "$(q4 "$F/.specs/kit")" ] || fail "15r: $(q4 "$F/.specs/kit")"
+cp -R "$F/.specs/kit" "$R/k1"; rm "$R/k1/scripts/org_check.py"
+q4 "$R/k1" | grep -qx "gone from the kit: scripts/org_check.py" || fail "15r planted: a deleted kit file not named: $(q4 "$R/k1")"
+cp -R "$F/.specs/kit" "$R/k2"; sed -i.b '/^## The PR blocks$/d' "$R/k2/docs/pipeline.md"
+q4 "$R/k2" | grep -qx "stub docs/pipeline.md lost the heading: The PR blocks" || fail "15r planted: a dropped heading not named: $(q4 "$R/k2")"
+fi
 fi; if sect 15g "upgrade retires generator and reviewer: unedited ones go, an edited one stays in place with a warning"; then
 R="$TMP/t15g"; mkdir -p "$R/.claude"; gitq -C "$R" init
 "$KIT/install.sh" "$R" --agents=claude >/dev/null

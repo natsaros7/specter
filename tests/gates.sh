@@ -61,8 +61,12 @@ if [ "$docker" = 1 ]; then
   set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e PROP_SEED="$PROP_SEED" -e GATES_PAR=1 -e GUARDS="$GUARDS"
   if [ -z "$(git -C "$here" status --porcelain)" ]; then
     # A clean tree streams HEAD over stdin: no mount, so a copy under $TMPDIR works on a runtime that shares only some folders.
-    feed() { git -C "$here" archive --format=tar HEAD; }
-    set -- "$@" $img sh -c 'mkdir /tmp/s && tar -xf - -C /tmp/s && cd /tmp/s && sh tests/gates.sh "$@"' sh
+    # With G3 in the run, the last release follows under .release/ for section 15r (the container has no .git to read the tag);
+    # tar -i reads past the first archive's end, and the tree moves out of /tmp/s before any gate runs.
+    rel=; [ -n "$only" ] && [ "$only" != G3 ] || rel=$(git -C "$here" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null) || rel=
+    feed() { git -C "$here" archive --format=tar HEAD && { [ -z "$rel" ] || git -C "$here" archive --format=tar --prefix=.release/ "$rel"; }; }
+    set -- "$@" $img sh -c 'mkdir /tmp/s && tar -xif - -C /tmp/s && cd /tmp/s && { [ ! -d .release ] || { mv .release /tmp/release &&
+      export SPECTER_RELEASE_TREE=/tmp/release; }; } && sh tests/gates.sh "$@"' sh
   else
     # A dirty tree keeps the mount so a hand run sees its edits; Colima and similar runtimes share only some folders, so a
     # tree elsewhere mounts empty, which the first command catches. Only tracked and unignored files go in (no stray

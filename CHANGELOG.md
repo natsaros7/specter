@@ -20,6 +20,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   heading, and on a `- action:` line in a 0.15.0 or later block.
 - Kit, installed on upgrade: `.specs/.gitignore` also gets `__pycache__/` (dropped on uninstall), so a kit script run leaves
   the tree clean. The closing line asks you to walk action lines only when the report printed some.
+- G3 section 15r upgrades the real last release: it installs the last tag into a git fixture, edits it as a user would
+  (Gates rows, a feature that links `pipeline.md`, a key, a playbook), upgrades it with HEAD's `install.sh` and gates it:
+  no action line, the user's files byte for byte, the hook, a clean tree, and no file of the release's kit lost.
+  `tests/gates.sh --docker` streams the release tree beside HEAD; a checkout without the tag prints `SKIP 15r`.
 
 ### Fixed
 

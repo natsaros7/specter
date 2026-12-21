@@ -47,7 +47,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   closing line. CHANGELOG. Kit and installer: built by hand on deep; deep review
   Verify: `SELFTEST_ONLY="2 6 7 15b" sh tests/selftest.sh` exits 0 (2 and 6 hold the `.gitignore` rows); `python3 tests/org_check.py --root . --config orchestrator/config.example.json` exits 0;
   `sh tests/gates.sh --docker --only G3` and `--only G4` exit 0; then the full gates through `gates.py --head`
-- [ ] 3 **Upgrade test from the last release.** Section 15r, the release tree streamed into the container · after: 2 — [REQ-V330-03]
+- [x] 3 **Upgrade test from the last release.** Section 15r, the release tree streamed into the container · after: 2 — [REQ-V330-03]
   Goal: G3 installs the last tag into a fixture, edits it as a user would, upgrades it to HEAD and gates it, with no
   manual step and in under 10 s
   Read: design.md The real-release test, Q5; `tests/gates.sh` (the `--docker` clean and dirty paths);
