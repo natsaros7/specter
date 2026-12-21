@@ -67,6 +67,9 @@ class GateCpus(unittest.TestCase):
         for bad in (0, 65, "6", True):
             self.assertIn("gate_cpus", dies(gate_cpus=bad), bad)
 
+    def test_should_refuse_gate_docker_outside_runtime_container(self):
+        self.assertIn("runtime container", dies(gate_docker=True))  # host example: the sidecar runs only around the gate container
+
     def test_should_not_warn_about_gate_cpus(self):
         self.assertNotIn("unknown key", load(gate_cpus=6)[1])
 

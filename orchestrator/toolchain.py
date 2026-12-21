@@ -30,6 +30,8 @@ def jdk(base):
     exactly one id sdkman could name (so `$C/$1` never leaves its directory). Other keys are ignored.
     shortcut: root .sdkmanrc only, read a per-service pin when a repo has two JDKs"""
     f = Path(base) / ".sdkmanrc"
+    if f.is_symlink():
+        raise ValueError(".sdkmanrc at the base is a symlink: want a plain file")
     if not f.is_file():
         return None
     ids = [v.strip() for k, _, v in (l.partition("=") for l in f.read_text(errors="replace").splitlines()) if k.strip() == "java"]

@@ -113,8 +113,8 @@ def load_config(path):
     gate_cpus = raw.get("gate_cpus", box_cpus)  # the gate box's own quota: G6 shards only at 4+ CPUs (tests/gates.sh)
     for k, v in (("box_cpus", box_cpus), ("gate_cpus", gate_cpus)):
         type(v) in (int, float) and 0 < v <= 64 or die(k, "must be a number above 0 and up to 64")
-    gate_docker = raw.get("gate_docker", False)  # true needs runtime container and a gate_image with the docker CLI (gate.Dockerfile)
-    type(gate_docker) is bool or die("gate_docker", "must be true or false")
+    if type(gate_docker := raw.get("gate_docker", False)) is not bool or gate_docker and (runtime != "container" or not images["gate_image"]):
+        die("gate_docker", "must be true or false; true needs runtime container and a gate_image with the docker CLI (gate.Dockerfile)")
     md = raw.get("max_dispatches", 7)
     if type(md) is not int or not 1 <= md <= 7:
         die("max_dispatches", "must be an integer from 1 to 7")

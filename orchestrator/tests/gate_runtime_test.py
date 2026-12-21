@@ -119,6 +119,13 @@ class SdkmanrcTest(unittest.TestCase):
                 self.assertEqual(cm.exception.kind, "decision")
                 self.assertIn(".sdkmanrc", str(cm.exception))
 
+    def test_should_refuse_a_symlinked_file(self):
+        base = self.tmp()
+        (base / "pin").write_text("java=25.0.4-tem\n")
+        (base / ".sdkmanrc").symlink_to(base / "pin")  # it could point out of the base
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            toolchain.jdk(base)
+
     def test_should_keep_the_image_jdk_with_one_journal_line_when_there_is_no_file(self):
         jdk, seen, journal = self.prep(None)
         self.assertEqual((jdk, seen), (None, []))
