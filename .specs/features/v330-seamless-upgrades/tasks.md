@@ -61,7 +61,7 @@ outside its window. No new config key, no new gate row, no new dependency.
   the checkout in `~/Developer` stays read-only). Guarded (`tests/gates.sh`): built by hand on deep; deep review
   Verify: `SELFTEST_ONLY=15r sh tests/selftest.sh` exits 0 on the host; `sh tests/gates.sh --docker --only G3` exits 0
   and prints no `SKIP 15r`; then the full gates through `gates.py --head`
-- [ ] 4 **The kit contract at preflight.** kit/CONTRACT, the orchestrator's window, the surface list; story PR · after: 1 — [REQ-V330-04]
+- [x] 4 **The kit contract at preflight.** kit/CONTRACT, the orchestrator's window, the surface list; story PR · after: 1 — [REQ-V330-04]
   Goal: the factory runs on a kit of the current or the previous contract, stops at preflight on any other with the
   command that fixes it, and the list of what it calls in the kit can't drift
   Read: design.md The kit contract (the surface table), Q6; `orchestrator/gatebox.py#takes_scope`;

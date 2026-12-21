@@ -20,7 +20,7 @@ import subprocess
 from pathlib import Path
 
 from core import _box_kill, _git, _killpg
-from kitload import kit
+from kitload import contract, kit
 
 GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
 OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads from it
@@ -189,14 +189,9 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=
 
 
 def takes_scope(base):
-    """True when the base's gates.py (the one a round runs) knows --scope and its ready.py (the one assemble runs) knows --scoped.
-    An older gates.py exits 2 on --scope, and an older ready.py refuses every scoped block, so False means every row, as before
-    v265. False too when either can't be read. One probe for the rounds and assemble, so the two never disagree."""
-    kit = Path(base) / ".specs/kit/scripts"
-    try:
-        return all(flag in (kit / name).read_text(errors="replace") for name, flag in (("gates.py", "--scope"), ("ready.py", "--scoped")))
-    except OSError:
-        return False
+    """True when the base kit is contract 2 or later: its gates.py knows --scope and its ready.py --scoped (v265). Contract 1
+    (v0.14.0) runs every row. One read for the rounds and assemble, so the two never disagree."""
+    return contract(base) >= 2
 
 
 def run(cmd, name, out, cwd, timeout_s, env):

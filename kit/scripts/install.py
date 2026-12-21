@@ -11,7 +11,7 @@ from contextlib import suppress
 from pathlib import Path
 
 BEGIN, END = "<!-- specter:begin -->", "<!-- specter:end -->"
-KIT_PARTS = ("AGENT_RULES.md", "CHARTER.md", "playbooks", "templates", "roles", "scripts", "hooks", "docs")
+KIT_PARTS = ("AGENT_RULES.md", "CHARTER.md", "CONTRACT", "playbooks", "templates", "roles", "scripts", "hooks", "docs")
 HOOK_TAG = "specter"
 ROLE_TAG = ".specs/kit/roles/"
 RETIRED = {d + old + ".md": new for old, new in (("generator", "builder"), ("reviewer", "inspector"))

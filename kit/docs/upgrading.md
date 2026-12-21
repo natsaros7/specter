@@ -30,7 +30,8 @@ backticked globs (see the template's `spec-rules.md`); a table without it runs e
 of yours to it keeps working. `.specs/kit/scripts/org_check.py` is a stub that prints a line and exits 0: the org check
 is specter's own and moved to specter's `tests/org_check.py` (not installed), which amends v255's "The kit ships only
 what users can use" for that one path. `.specs/.gitignore` gains `__pycache__/`, so a kit script run leaves the tree
-clean.
+clean. `.specs/kit/CONTRACT` (2) names the surface the factory drives; it runs on contract 1 (0.14.0) and 2, and stops at
+preflight on any other with the command that upgrades the kit.
 
 - key: `cite_docs` = `[]`: docs outside `.specs/` (fnmatch globs on root-relative paths) whose citations `spec_lint --cites` checks; a line citation there FAILs.
 

@@ -1,6 +1,8 @@
 """The orchestrator reads the sibling kit's rules, not copies of them (REQ-V255-23). Each case changes the kit's object and sees the
 orchestrator follow. Pure: no task run. Run: python3 kit_test.py"""
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -72,6 +74,79 @@ class MarkersTest(unittest.TestCase):
         with mock.patch.object(pr_body, "OPEN", "<!-- o -->"), mock.patch.object(pr_body, "CLOSE", "<!-- c -->"):
             self.assertEqual(record.fill(), ("<!-- o -->", "<!-- c -->"))
             self.assertEqual(story_pr.fill(), ("<!-- o -->", "<!-- c -->"))
+
+
+class ContractTest(unittest.TestCase):
+    """REQ-V330-04: preflight drives only a kit contract in CONTRACTS, and KIT_SURFACE names every base-kit path we call."""
+    ROOT = Path(__file__).resolve().parents[2]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.d = Path(tempfile.mkdtemp())
+        cls.repo, kit = cls.d / "repo", cls.d / "repo/.specs/kit"
+        shutil.copytree(str(cls.ROOT / "kit/scripts"), str(kit / "scripts"), ignore=shutil.ignore_patterns("__pycache__"))
+        (cls.repo / ".specs/spec-kit.json").write_text("{}\n")
+        f = cls.repo / ".specs/features/f"
+        f.mkdir(parents=True)
+        (f / "requirements.md").write_text("# F-1 Feature\n\nStatus: In progress\n\n## Requirements\n\n- [REQ-F-01] it works\n")
+        (f / "design.md").write_text("# F-1 Feature — Design\n\n## Approach ([REQ-F-01])\n")
+        (f / "tasks.md").write_text("# F-1 — Tasks\n\n- [ ] 1 do it — [REQ-F-01]\n")
+        cls.git("init", "-q")
+
+    @classmethod
+    def tearDownClass(cls):
+        shutil.rmtree(cls.d, ignore_errors=True)
+
+    @classmethod
+    def git(cls, *a):
+        subprocess.run(["git", "-C", str(cls.repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+
+    def at(self, contract=None, version=None):
+        """preconditions() of feature f with the base kit's CONTRACT and VERSION as given (None: no file), and takes_scope there."""
+        kit = self.repo / ".specs/kit"
+        for name, text in (("CONTRACT", contract), ("VERSION", version)):
+            (kit / name).unlink() if (kit / name).exists() else None
+            if text is not None:
+                (kit / name).write_text(text + "\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "--allow-empty", "-m", "kit")
+        with mock.patch.object(core, "STATE", self.d / "state"):
+            return core.preconditions(self.repo, "f"), gatebox.takes_scope(self.repo)
+
+    def test_should_pass_preflight_when_the_base_kit_is_contract_2(self):
+        self.assertEqual(self.at(contract="2"), ([], True))
+
+    def test_should_pass_preflight_without_scope_when_a_0_14_0_kit_has_no_contract_file(self):
+        self.assertEqual(self.at(version="0.14.0"), ([], False))
+
+    def test_should_stop_with_the_install_command_when_the_base_kit_is_older_than_contract_1(self):
+        fails, _ = self.at(version="0.13.0")
+        self.assertEqual(fails, ["kit contract 0 at HEAD; this orchestrator drives 1 and 2: upgrade the kit: sh %s %s"
+                                 % (self.ROOT / "install.sh", self.repo)])
+
+    def test_should_stop_asking_for_a_newer_specter_when_the_base_kit_is_contract_3(self):
+        fails, _ = self.at(contract="3", version="0.16.0")
+        self.assertEqual(fails, ["kit contract 3 at HEAD is newer than this orchestrator: update specter's checkout"])
+
+    def test_should_stop_when_the_contract_file_is_not_a_number(self):
+        fails, _ = self.at(contract="x", version="0.15.0")
+        self.assertEqual(len(fails), 1)
+        self.assertIn("kit contract 0 at HEAD; this orchestrator drives 1 and 2: upgrade the kit", fails[0])
+
+    def test_should_drive_the_sibling_kits_contract_as_its_newest(self):
+        self.assertEqual(kitload.CONTRACTS[-1], int((self.ROOT / "kit/CONTRACT").read_text()))
+
+    def test_should_list_every_base_kit_path_the_orchestrator_or_the_line_driver_names(self):
+        named = set()
+        for f in sorted((self.ROOT / "orchestrator").glob("*.py")) + [self.ROOT / "tests/live/factory/line.py"]:
+            text = f.read_text()
+            named |= set(re.findall(r"\.specs/kit/([\w/{}.-]+\.(?:py|md)|CONTRACT|VERSION)\b", text))
+            named |= {"scripts/" + s for s in re.findall(r"self\.kit\(\"([\w.]+\.py)\"", text)}
+            for child in re.findall(r'(?s)\w+_CHILD = """(.*?)"""', text):
+                named |= {"scripts/%s.py" % m for m in re.findall(r"(?m)^import (\w+)$", child)
+                          if (self.ROOT / "kit/scripts" / (m + ".py")).is_file()}
+        self.assertIn("scripts/pr_body.py", named)  # the scan reaches a child import, so a lack below is real
+        self.assertEqual(sorted(named - set(kitload.KIT_SURFACE)), [])
 
 
 class DriverKitTest(unittest.TestCase):

@@ -229,7 +229,7 @@ class ScopeTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, d)
         return d
 
-    def stub(self, d, kit="import sys\nprint(sys.argv[1:])  # usage: [--scope REF]\n", ready="# usage: [--range A...B [--scoped]]\n"):
+    def stub(self, d, contract="2", version=None):
         run = gaterun.Gates()
         run.cfg = {"runtime": "container", "gate_image": None, "box_image": "img", "box_memory": "4g", "box_cpus": 2, "gate_cpus": 6,
                    "timeout_s": 60}
@@ -237,8 +237,11 @@ class ScopeTest(unittest.TestCase):
         run.base_wt, run.task_wt, run.journal = d / "base", d / "task", mock.Mock(path=d / "run-1.jsonl")
         script = run.base_wt / ".specs/kit/scripts/gates.py"  # the base's gates.py: the one both runs execute
         script.parent.mkdir(parents=True)
-        script.write_text(kit)
-        (script.parent / "ready.py").write_text(ready)  # the base's ready.py: the one assemble runs
+        script.write_text("import sys\nprint(sys.argv[1:])\n")
+        (script.parent / "ready.py").write_text("")  # the base's ready.py: the one assemble runs
+        for name, text in (("CONTRACT", contract), ("VERSION", version)):  # the base kit's contract decides the scope (v330)
+            if text is not None:
+                (script.parents[1] / name).write_text(text + "\n")
         run.task_wt.mkdir()
         return run
 
@@ -281,17 +284,14 @@ class ScopeTest(unittest.TestCase):
         self.assertEqual(box.call_args[0][0][-2:], ["--scope", run.base])
         self.assertEqual(box.call_args[0][0][0], "docker")
 
-    def test_should_run_every_row_when_the_base_gates_py_predates_scope(self):
+    def test_should_run_every_row_when_the_base_kit_is_contract_1(self):
         d = self.tmp()
-        box, host = self.argvs(self.stub(d, kit="import sys\nprint(sys.argv[1:])\n"), d)
+        box, host = self.argvs(self.stub(d, contract=None, version="0.14.0"), d)  # v0.14.0: no CONTRACT file, no --scope
         self.assertEqual(box[-2], "--file")
         self.assertNotIn("--scope", host)
 
-    def test_should_run_every_row_when_the_base_has_no_gates_py(self):
-        d = self.tmp()
-        run = self.stub(d)
-        (run.base_wt / ".specs/kit/scripts/gates.py").unlink()
-        self.assertFalse(gatebox.takes_scope(run.base_wt))
+    def test_should_run_every_row_when_the_base_kit_names_no_contract(self):
+        self.assertFalse(gatebox.takes_scope(self.stub(self.tmp(), contract=None).base_wt))
 
     def test_should_scope_both_runs_when_the_base_gates_py_knows_scope(self):
         d = self.tmp()
@@ -299,13 +299,6 @@ class ScopeTest(unittest.TestCase):
         box, host = self.argvs(run, d)
         self.assertEqual(box[-2:], ["--scope", run.base])
         self.assertTrue(host.rstrip().endswith("'--scope', '%s']" % run.base), host)
-
-    def test_should_run_every_row_when_the_base_ready_py_cannot_take_a_scoped_block(self):
-        d = self.tmp()
-        run = self.stub(d, ready="# usage: [--range A...B]\n")  # a scoped round would end in a PR ready.py always refuses
-        box, host = self.argvs(run, d)
-        self.assertEqual(box[-2], "--file")
-        self.assertNotIn("--scope", host)
 
     def pr(self, run, d):
         """assemble.pr on the stub run, its last round green and scoped: (the ready.py argv, the run after pr())."""
@@ -330,11 +323,9 @@ class ScopeTest(unittest.TestCase):
         self.assertIn("- verdict: ready (1 passed, 1 out of scope)", (a.runs / "pr.md").read_text())
 
     def test_should_ask_ready_py_for_the_strict_check_when_the_round_ran_every_row(self):
-        for name, kit, ready in (("old gates.py", "print(1)\n", "--scoped"), ("old ready.py", "--scope", "# --range only\n")):
-            with self.subTest(name):
-                d = self.tmp()
-                args, a = self.pr(self.stub(d, kit=kit, ready=ready), d)
-                self.assertNotIn("--scoped", args)
+        d = self.tmp()
+        args, a = self.pr(self.stub(d, contract=None, version="0.14.0"), d)
+        self.assertNotIn("--scoped", args)
 
 
 class RowsTest(unittest.TestCase):

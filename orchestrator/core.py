@@ -14,7 +14,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-from kitload import kit
+from kitload import contract_fail, kit
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
 MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
@@ -327,9 +327,9 @@ def _lint(repo):
         r = _git(repo, "worktree", "add", "--detach", str(base), "HEAD")
         if r.returncode:
             return [f"spec_lint: cannot create base worktree: {r.stderr.strip()}"]
-        script = base / ".specs/kit/scripts/spec_lint.py"
-        if not script.is_file():
-            return ["spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
+        script, why = base / ".specs/kit/scripts/spec_lint.py", contract_fail(base, repo)  # a kit we can't drive stops here
+        if why or not script.is_file():
+            return [why or "spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
         env = child_env()  # the repo's own spec_lint never sees the box token
         r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True, env=env)
         lines = [l.strip() for l in (r.stdout + r.stderr).splitlines() if l.strip()]

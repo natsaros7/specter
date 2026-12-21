@@ -309,6 +309,7 @@ rc=0; out=$("$KIT/install.sh" "$F" --agents=claude 2>&1) || rc=$?
 ! echo "$out" | grep -q "action needed" || fail "15r: the upgrade from $RV asks for a manual step: $out"
 [ "$before" = "$(sums)" ] || fail "15r: the upgrade changed a file the user wrote: $(sums)"
 cmp -s "$R/x-setup" "$F/.specs/kit.bak-$RV/playbooks/setup.md" || fail "15r: the edited playbook is not in .specs/kit.bak-$RV/"
+cmp -s "$KIT/kit/CONTRACT" "$F/.specs/kit/CONTRACT" || fail "15r: the upgraded kit lacks HEAD's CONTRACT (REQ-V330-04)"
 gitq -C "$F" add -A; gitq -C "$F" commit -qm up || fail "15r: the hook refused the upgrade's commit"
 out=$(cd "$F" && py .specs/kit/scripts/gates.py --specs .specs 2>&1) || fail "15r: the upgraded fixture's gates are red: $out"
 [ -z "$(git -C "$F" status --porcelain)" ] || fail "15r: the gate run left the tree dirty: $(git -C "$F" status --porcelain)"

@@ -24,6 +24,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   (Gates rows, a feature that links `pipeline.md`, a key, a playbook), upgrades it with HEAD's `install.sh` and gates it:
   no action line, the user's files byte for byte, the hook, a clean tree, and no file of the release's kit lost.
   `tests/gates.sh --docker` streams the release tree beside HEAD; a checkout without the tag prints `SKIP 15r`.
+- Kit, installed on upgrade: `.specs/kit/CONTRACT` holds the kit contract, `2`. The orchestrator drives contracts 1
+  (0.14.0, no file) and 2, and its preflight stops on any other: an older kit with `sh <specter>/install.sh <repo>`, a newer
+  one with "update specter's checkout". `takes_scope` reads the contract instead of probing the scripts' text, and
+  `KIT_SURFACE` in `orchestrator/kitload.py` lists every base-kit path the orchestrator and the line driver call (G6 fails
+  on a missing one).
 
 ### Fixed
 
