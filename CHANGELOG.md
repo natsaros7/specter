@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Docs
+
+- `docs/run-the-factory.md`: how to run the factory on your own repository, end to end: the prerequisites, onboarding
+  (the App, labels, rulesets, a current kit, the config), a story, a run, the merges, holds and stops, and filing a factory
+  bug. `tests/live/factory/README.md` now covers only the driver `line.py`; the factory no longer runs on specter.
+
 ### Added, the JDK from `.sdkmanrc` and Docker for gates (v320, #728)
 
 - Container runtime reads the `java=` id of the base's root `.sdkmanrc`, installs that JDK once into the `specter-jdk`

@@ -101,7 +101,7 @@ how much human review its changes need: `required`, `spot` or `none`. Details ar
 The factory is a script, not an agent, and it is optional. From a picked card it writes the spec for your approval, builds each task in a container,
 checks it and opens a PR into the story's branch. A script merges that PR at the bar, and you merge the story PR into `main`; STOP halts it.
 
-Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; you start it at each wait point and merge the story PR.
+Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector still runs on Opus for every task (#370). `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; you start it at each wait point and merge the story PR. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
 
 ## Where it is going
 
@@ -111,7 +111,7 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.14.0; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14.0; R1 and R2 passed; R3 at 14 of 20, run 3 delivered 7 of 7 tasks (2026-12-09) |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14.0; R1 and R2 passed; R3, the first run on a real repository (url-shortener), is in progress |
 
 The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3).
 
@@ -178,7 +178,7 @@ files and a pre-commit hook (a fresh install in a git repo; adopting adds it onl
 Read in this order: this README, then the [glossary](docs/glossary.md), then [how it works](docs/how-it-works.md).
 
 - [`docs/glossary.md`](docs/glossary.md): every term the docs use, in one line each, with its owner doc.
-- [`docs/how-it-works.md`](docs/how-it-works.md): the factory in short: a story, a task run, where you act, when a run stops, the company.
+- [`docs/how-it-works.md`](docs/how-it-works.md): the factory in short: a story, a task run, where you act, when a run stops, the company. [`docs/run-the-factory.md`](docs/run-the-factory.md): run it on your own repository, step by step.
 - [`docs/lifecycle.md`](docs/lifecycle.md): every step and check of a task, one table.
 - [`docs/reference.md`](docs/reference.md): the spec tree, every script, all `spec-kit.json` keys, the autonomy profile, upgrade and uninstall, short answers.
 - [`kit/roles/README.md`](kit/roles/README.md), [`kit/CHARTER.md`](kit/CHARTER.md), [`kit/docs/org-chart.html`](kit/docs/org-chart.html): the roster, the principles and the picture.

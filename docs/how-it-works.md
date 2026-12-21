@@ -68,5 +68,6 @@ Every wave ends in a short retro and every story in a full one, where the Board'
 - [`lifecycle.md`](lifecycle.md): every step and check, the source of both pictures.
 - [`task-flow.html`](overview/task-flow.html): the story and one task, drawn.
 - [`guardrails.md`](guardrails.md): every check, the code that does it and the test that proves it, and the known gaps.
+- [`run-the-factory.md`](run-the-factory.md): run the factory on your own repository, step by step.
 - [`factory-config.md`](factory-config.md): every config key.
 - [`evals/`](evals/): the dated eval reports, from the first dry runs to the R3 runs.
