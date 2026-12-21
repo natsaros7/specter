@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed
+
+- `spec_lint.py` FAILs a Gates table in `steering/spec-rules.md` that `gates.py` would refuse, such as an unescaped `|`
+  in a command, once setup is complete. Before, only the gate run found it (#747).
+
 ### Changed, the factory runs on specter itself (v310, #727)
 
 - Specter is installed in itself: a committed link `.specs/kit -> ../kit` gives the factory a kit at specter's base, so it
