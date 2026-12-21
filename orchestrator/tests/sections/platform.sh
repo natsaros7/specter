@@ -1,5 +1,6 @@
 if sect o13 "platform adapter: token, gh and git children, refusals, write guard, grep"; then
 ut=$(python3 -B "$O/tests/platform_test.py" 2>&1) || fail "o13: platform_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/onboard_test.py" 2>&1) || fail "o13: onboard_test.py failed: $ut"
 S="$TMP/o13"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o13
 cfg13() { cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; }
 rm -f "$HOME/tok.rc" "$HOME/gh.labels"

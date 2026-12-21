@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, one-command factory onboarding (v340, #753)
+
+- `orchestrator/onboard.py <owner/repo> --config <file> [--dry-run]` checks that the App can read the repo, then creates any
+  missing `specter:*` label and any of the four rulesets (`orchestrator/rulesets/`, specter's own) with the maintainer's `gh`
+  login. It is idempotent and never edits or deletes; one `ok`, `done` or `would create` line per object.
+
 ### Changed, seamless kit upgrades (v330, #738)
 
 - `VERSION` on `main` reads the next release with `-dev` (`0.15.0-dev`); a release drops `-dev`, is tagged, and the next
