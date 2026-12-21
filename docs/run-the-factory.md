@@ -46,7 +46,9 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    [Onboard a repo](../orchestrator/README.md#onboard-a-repo-onboardpy).
 3. The agent turns on merge commits (`gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true`): the merge bar
    merges with a merge commit only.
-4. The agent installs or upgrades the kit (`sh <specter>/install.sh <checkout>`) and opens a PR with it. The factory runs the
+4. The agent installs or upgrades the kit (`sh <specter>/install.sh <checkout>`), opens a PR with it and merges it with the
+   maintainer's login (`gh pr merge <n> --merge --admin`: the main rulesets let only an admin merge) before the first run,
+   because until it lands `main` has no `.specs/kit/scripts/` for the factory to run. The factory runs the
    repository's own `.specs/kit/scripts/` at the base: the gates (`orchestrator/gatebox.py#argv`), the guarded paths
    (`tiers.py`) and the merge bar (`tests/live/factory/line.py#merge_cmd`); its preflight stops on a kit contract it cannot
    drive. The setup must be complete ([GO.md](../GO.md)): a Gates table of non-interactive commands in
@@ -72,7 +74,9 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 The agent makes two plain clones of the repository at `origin/main` with clean trees: the sandbox `<src>`, where the factory
 works, and `<clone>`, from which the merge bar runs; `<clone>` may be neither `<src>` nor a worktree of it
-(`tests/live/factory/line.py#check_clone`). It labels the card `specter:pick` with the maintainer's login: only a pick by a
+(`tests/live/factory/line.py#check_clone`). Before each start of the driver, and before `plan`, it moves both to the tip:
+`git -C <x> fetch -q origin && git -C <x> checkout -q --detach origin/main` for `<src>` and `<clone>`; the driver refuses a
+`<clone>` whose `HEAD` is not `origin/main`, and `main` moves at every spec merge. It labels the card `specter:pick` with the maintainer's login: only a pick by a
 login in `platform.maintainers` counts (`orchestrator/organize.py#picked`). Then, from `<specter>`:
 
 ```sh
