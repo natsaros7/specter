@@ -303,11 +303,6 @@ class ByHandTest(unittest.TestCase):
         lines, buildable = operations.by_hand(tasks, design, guard)
         self.assertEqual((lines[0].split(": ")[0], len(lines), buildable), ("Task 1 touches CODEOWNERS", 2, 2))
 
-    def test_should_name_a_task_whose_own_text_names_a_guarded_path_with_no_touches(self):  # #754
-        tasks = "- [ ] 1 write `orchestrator/adr.md` and drop the settled rows — [R-1]\n- [ ] 2 b `docs/a.md` — [R-2]\n"
-        lines, buildable = operations.by_hand(tasks, "### Task 2\n- **Touches:** `docs/a.md`\n", GUARD)
-        self.assertEqual((lines, buildable), (["Task 1 touches orchestrator/adr.md: a by-hand task (the factory halts it on those paths)"], 2))
-
     def test_should_count_a_task_without_paths_as_buildable_and_not_guarded(self):
         tasks = "- [ ] 1 a — [R-1]\n- [ ] 2 b — [R-2]\n- [ ] 3 the story PR · after: 1, 2 — [R-3]\n"
         lines, buildable = operations.by_hand(tasks, "### Task 1\n- **Touches:** `orchestrator/x.py`\n### Task 2\n- **Touches:** (none)\n", GUARD)
@@ -399,5 +394,5 @@ class HeldTest(Base):
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
     from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
-    from operations_seat_test import LinkedKitCardTest, StorySeatTest  # noqa: F401  (story holds, their seat, a linked kit)
+    from operations_seat_test import ByHandTextTest, LinkedKitCardTest, StorySeatTest  # noqa: F401  (story holds, their seat, a linked kit)
     unittest.main(verbosity=2)

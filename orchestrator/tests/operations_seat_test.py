@@ -8,9 +8,10 @@ import unittest
 from unittest import mock
 
 sys.dont_write_bytecode = True
-from operations_test import BOX, O, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
+from operations_test import BOX, GUARD, O, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
 import core  # noqa: E402
 import escalation  # noqa: E402
+import operations  # noqa: E402
 import organize  # noqa: E402
 import spec_station  # noqa: E402
 
@@ -157,6 +158,14 @@ class LinkedKitCardTest(Base):
         git("commit", "-q", "-m", "x")
         self.plat = Plat(self.tmp, repo, git("rev-parse", "HEAD"))
         self.assertTrue(self.seat().card_guarded({"number": 7, "title": "a card", "body": "Change `kit/scripts/tiers.py`."}))
+
+
+class ByHandTextTest(unittest.TestCase):  # here for operations_test.py's line budget
+    def test_should_name_a_task_whose_own_text_names_a_guarded_path_with_no_touches(self):  # #754
+        tasks = "- [ ] 1 write `orchestrator/adr.md` and drop the settled rows — [R-1]\n- [ ] 2 b `docs/a.md` — [R-2]\n"
+        lines, buildable = operations.by_hand(tasks, "### Task 2\n- **Touches:** `docs/a.md`\n", GUARD)
+        self.assertEqual((lines, buildable), (["Task 1 touches orchestrator/adr.md: a by-hand task (the factory halts it on those paths)"], 2))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
