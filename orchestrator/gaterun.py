@@ -31,6 +31,7 @@ def one_block(text):
 
 class Gates:
     """Hands the line the gate rc and its output file."""
+    jdk = None  # the base's .sdkmanrc java id, once Prepare.jdk_prep installed it (container runtime)
 
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
@@ -66,8 +67,10 @@ class Gates:
             gatebox.export(self.sandbox, self.head, dest, base=self.base)  # origin/main = the task base (#657)
             name = f"specter-{self.journal.path.stem}-gates-{n}"
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
-                               m2=gatebox.runs_maven(self.base_wt), scope=self.base if gatebox.takes_scope(self.base_wt) else None)  # v265
-            rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+                               m2=gatebox.runs_maven(self.base_wt), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
+                               jdk=self.jdk, docker=bool(c.get("gate_docker")))
+            with gatebox.sidecar(name, c, env):
+                rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
             if used > gatebox.EXPORT_MAX:  # after the run: the export is read-only since v262, so only the fetch can make it this big
                 shutil.rmtree(dest, ignore_errors=True)

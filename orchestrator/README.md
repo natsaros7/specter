@@ -68,7 +68,13 @@ run in a second, network-less container. What is isolated: [guardrails, layer 1]
 
 1. Build the image (once, and after a version bump): `docker build -t specter-box:0.2 orchestrator/container`. It holds a
    glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`), on Ubuntu 24.04, with a
-   clean `HOME` and no docker CLI or socket. After moving from 0.1, rebuild and re-seed the box m2 volume (step 2).
+   clean `HOME` and no docker CLI or socket. After moving from 0.1, rebuild and re-seed the box m2 volume (step 2). For a repo
+   that pins its JDK in a root `.sdkmanrc`, or with `gate_docker`, also build the toolchain and gate images, after the box:
+   `docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.1 orchestrator/container`
+   and `docker build -f orchestrator/container/gate.Dockerfile --target gate -t specter-gate:0.2 orchestrator/container`, then set
+   `"gate_image": "specter-gate:0.2"`. The run installs the pinned JDK once into the `specter-jdk` volume; with `gate_docker`,
+   stack gates (compose) run against the gate run's own daemon, whose fixed ports live in its sidecar's network namespace, so
+   two runs never clash.
 2. Seed the box's Maven cache once from the gates' cache into the box's own volume (the box never mounts `specter-acme-m2`):
    `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/. /to/'` (add
    `--user 0` if the volume is root-owned); again when the dependencies change. shortcut: shared box cache, re-seed it per
@@ -83,7 +89,9 @@ run in a second, network-less container. What is isolated: [guardrails, layer 1]
 A box reaches the network only through a per-run CONNECT-only relay to the `egress_allow` names (`orchestrator/egress.py#start`).
 A timeout, SIGTERM or Ctrl-C kills the box by name and confirms it gone. Leftovers after a SIGKILLed orchestrator:
 `docker ps -a --filter label=specter-run` and `docker network ls --filter label=specter-run`; remove one run's by its id,
-never by pattern: `docker rm -f specter-<run>-egress; docker network rm specter-<run>-net`. Build the acme sandbox for this
+never by pattern: `docker rm -f specter-<run>-egress; docker network rm specter-<run>-net`; a gate sidecar's (`docker volume ls
+--filter label=specter-run` too): `docker rm -fv specter-<run>-gates-<n>-docker; docker volume rm specter-<run>-gates-<n>-tree;
+docker network rm specter-<run>-gates-<n>-net`. With no run up, `docker volume rm specter-jdk` clears the JDK cache. Build the acme sandbox for this
 runtime with `sh examples/acme-shop/eval/sandbox.sh <dir> --container`. A task round's gates run only the rows its diff can
 affect (`--scope`, v265); the story tip's gate runs every row.
 

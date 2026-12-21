@@ -142,7 +142,8 @@ class Dispatch:
             mounts += [(self.review_wt, "ro"), (self.inputs, "ro")]
         mounts.append((self.outbox / name, "rw"))
         return {"image": c["box_image"], "memory": c["box_memory"], "cpus": c["box_cpus"], "mounts": [(str(d), m) for d, m in mounts],
-                "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}", "network": self.egress.net, "proxy": self.egress.relay}
+                "name": f"specter-{self.journal.path.stem}-{role}-{self.dispatches}", "network": self.egress.net, "proxy": self.egress.relay,
+                "jdk": getattr(self, "jdk", None)}  # Prepare.jdk_prep's; the spec station resolves none
 
     def spec(self):
         base = f".specs/features/{self.feature}"

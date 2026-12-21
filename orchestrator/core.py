@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import toolchain
 from kitload import contract_fail, kit
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
@@ -65,7 +66,7 @@ def load_config(path):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight", "gate_cpus",
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight", "gate_cpus", "gate_docker",
                      "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))  # queue: board_queue.py; organize: organize.py
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
@@ -112,6 +113,8 @@ def load_config(path):
     gate_cpus = raw.get("gate_cpus", box_cpus)  # the gate box's own quota: G6 shards only at 4+ CPUs (tests/gates.sh)
     for k, v in (("box_cpus", box_cpus), ("gate_cpus", gate_cpus)):
         type(v) in (int, float) and 0 < v <= 64 or die(k, "must be a number above 0 and up to 64")
+    if type(gate_docker := raw.get("gate_docker", False)) is not bool or gate_docker and (runtime != "container" or not images["gate_image"]):
+        die("gate_docker", "must be true or false; true needs runtime container and a gate_image with the docker CLI (gate.Dockerfile)")
     md = raw.get("max_dispatches", 7)
     if type(md) is not int or not 1 <= md <= 7:
         die("max_dispatches", "must be an integer from 1 to 7")
@@ -130,8 +133,7 @@ def load_config(path):
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
             "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "queue": board_queue.queue_of(queue), "story_usd": story_usd,
             "runners": runners, "gate_image": images["gate_image"], "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus,
-            "gate_cpus": gate_cpus, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
-
+            "gate_cpus": gate_cpus, "gate_docker": gate_docker, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
 # step, so a new run and a running agent show at once, and the events that close a step
@@ -158,7 +160,6 @@ class Journal:
         except Exception:  # noqa: BLE001 - the board must never fail a run
             pass
 
-
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")  # read only by child_env (srclint)
 BOX_ONLY = ("Bash", "bypassPermissions", "--dangerously-skip-permissions")  # refused anywhere in a host runner's args
 BOX_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # passed to the box by name (-e NAME): the value is never on argv, in a file or in the journal
@@ -170,7 +171,7 @@ GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates ru
 
 def box_cmd(box, cmd, cwd, timeout_s):
     """The runner cmd wrapped in a throwaway container. box["mounts"] is [(host dir, "rw"|"ro")], each at the same path;
-    `timeout` inside bounds the box even when the orchestrator is gone."""
+    `timeout` inside bounds the box even when the orchestrator is gone. box["jdk"]: the .sdkmanrc JDK first (toolchain)."""
     proxy = f"http://{box['proxy']}:3128"  # network and proxy have no default: a missing one is a KeyError, never the open default bridge
     return ["docker", "run", "--rm", "-i", "--init", "--name", box["name"], "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", box["memory"], "--cpus", str(box["cpus"]), "--pids-limit", "1024", "--network", box["network"],
@@ -179,7 +180,8 @@ def box_cmd(box, cmd, cwd, timeout_s):
             "-e", f"HTTPS_PROXY={proxy}", "-e", f"HTTP_PROXY={proxy}", "-e", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
             "-e", "CLAUDE_CODE_PROMPT_CACHE_TTL=5m",  # a dispatch rereads its cache within minutes; a 1 h write costs 2x input
             *[a for d, mode in box["mounts"] for a in ("-v", f"{d}:{d}" + (":ro" if mode == "ro" else ""))],
-            "-w", str(cwd), "-v", f"{BOX_M2}:/home/agent/.m2", box["image"], "timeout", "-k", "10", str(timeout_s + 30), *cmd]
+            "-w", str(cwd), "-v", f"{BOX_M2}:/home/agent/.m2", *toolchain.mount(box.get("jdk")), box["image"], "timeout", "-k", "10",
+            str(timeout_s + 30), *(("sh", "-c", toolchain.PATH_FIRST + 'exec "$@"', "sh") if box.get("jdk") else ()), *cmd]
 
 
 def _box_kill(name, env, confirm=True, wait_s=5):
@@ -276,13 +278,11 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10, 
 def stop_requested(root=STATE):
     return (Path(root) / "STOP").exists()
 
-
 # every git call: no repo hooks and no fsmonitor command (both run code from the repository's own config)
 # no status recurses into a gitlink; no commit starts background maintenance, whose repack writes info/refs (git 2.54, from
 # 100 loose objects) and trips the gitdir check
 SAFE = ("-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "diff.ignoreSubmodules=all", "-c", "maintenance.auto=false",
         "-c", "gc.auto=0")
-
 
 NOCONF = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}  # global and system config can define filters too
 # the same two overrides as SAFE's -c pairs, for a git that reaches a repository through a child's environment

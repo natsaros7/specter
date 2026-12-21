@@ -7,6 +7,7 @@ output. In runtime host they run on the host, so only an allowlist of row shapes
     refusal(cmds, container, guarded)  why the rows may not run in this runtime, or None
     export(sandbox, head, dest)        dest gets exactly head's tracked tree
     argv(...) / run(...)               the gate container's docker command, and running it
+    sidecar(name, cfg, env)            gate_docker's per-run rootless Docker daemon around one gate run
 """
 import sys
 sys.dont_write_bytecode = True
@@ -17,8 +18,11 @@ import resource
 import shlex
 import signal
 import subprocess
+import time
+from contextlib import contextmanager
 from pathlib import Path
 
+import toolchain
 from core import _box_kill, _git, _killpg
 from kitload import contract, kit
 
@@ -28,6 +32,9 @@ OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads 
 # counted nor removed; upgrade to a size-capped volume
 EXPORT_MAX = 4_000_000_000
 OPS = {"&&", "||", ";", "|", "&"}
+DIND = "docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9"
+API = "tcp://127.0.0.1:2375"  # the sidecar's daemon, forwarded by rootlesskit inside its own network namespace only
+WAIT_S = 60  # the sidecar's daemon answered in 1 to 2 s in the spike
 # The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
 # /m2ro is absent only under the selftest's fake docker. safe.directory: the bind mount's files can show another owner in the
 # container (Colima), and git then refuses the export, so gates.py could not name the commit.
@@ -57,14 +64,14 @@ def runs_maven(base):
         return True
 
 
-def gates(text, container, guarded):
+def gates(text, container, guarded, docker=False):
     """(commands, why): the Gates table's commands and refusal's verdict on them; a row the kit refuses (a repeated label, a Command
     cell without exactly one code span) is the refusal, never an internal error."""
     try:
         cmds = rows(text)
     except ValueError as e:
         return [], f"gates: {e}"
-    return cmds, cmds and refusal(cmds, container, guarded) or None
+    return cmds, cmds and refusal(cmds, container, guarded, docker) or None
 
 
 def _segments(cmd):
@@ -102,9 +109,10 @@ def entry_scripts(cmds):
     return sorted(out)
 
 
-def refusal(cmds, container, guarded):
-    """Why these Gates rows may not run, or None. Container: the gate container has no docker, so a row with a word (not a
-    flag) naming docker is refused. Host: every segment must be `sh|bash|python3 <guarded path> ...` or `mkdir -p <dir>...`, nothing else.
+def refusal(cmds, container, guarded, docker=False):
+    """Why these Gates rows may not run, or None. Container: without gate_docker (docker) the gate container has no docker, so a
+    row with a word (not a flag) naming docker is refused; with it, only an unparseable row is. Host: every segment must be
+    `sh|bash|python3 <guarded path> ...` or `mkdir -p <dir>...`, nothing else.
     guarded(paths) returns the subset a worker may not edit.
     shortcut: host mode is detection-only for build tools: a guarded script that runs a build tool on the host still runs
     worker files (pom.xml plugins, Makefiles); upgrade by using runtime container, where the gates run in the gate container."""
@@ -115,7 +123,7 @@ def refusal(cmds, container, guarded):
             except ValueError:
                 return f"gates: cannot parse the command {cmd!r}"
             # a word naming docker refuses (`docker`, `sudo docker`, `sh -c "docker run"`); a flag (`--docker`) does not
-            if any(re.search(r"\bdocker\b", t) for w in segs for t in w if not t.startswith("-")):
+            if not docker and any(re.search(r"\bdocker\b", t) for w in segs for t in w if not t.startswith("-")):
                 return (f"gates: runtime container runs every Gates row inside the gate container, which has no docker; this row "
                         f"needs it: {cmd!r} (use rows that run directly, e.g. a sandbox from eval/sandbox.sh --container)")
         return None
@@ -175,15 +183,18 @@ def disk_use(root):
     return total
 
 
-def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=None):
+def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=None, jdk=None, docker=False):
     """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
     container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
-    and `timeout` inside so it ends even without the orchestrator. m2: mount the gates' Maven cache (PREP copies it in only when mounted)."""
+    and `timeout` inside so it ends even without the orchestrator. m2: mount the gates' Maven cache (PREP copies it in only when mounted).
+    jdk: the .sdkmanrc JDK first (toolchain). docker: sidecar(name)'s network namespace and daemon, and HOME on its tree volume, so
+    PREP's copy (and every compose bind mount) is at the same path in the gate and in the daemon."""
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
-            "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", "none",
-            "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
+            "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", f"container:{name}-docker" if docker else "none",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/gates-tree" if docker else "HOME=/tmp",
+            *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
             "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{GATE_M2}:/m2ro:ro") if m2 else ()), "-w", str(export_dir),
-            image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", PREP, "sh",
+            *toolchain.mount(jdk), image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", (toolchain.PATH_FIRST if jdk else "") + PREP, "sh",
             "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
             "--file", f"{base}/.specs/steering/spec-rules.md"] + (["--scope", scope] if scope else [])  # a task round: its rows only (v265)
 
@@ -215,3 +226,55 @@ def run(cmd, name, out, cwd, timeout_s, env):
                     if p.returncode is None:
                         _killpg(p.pid, signal.SIGKILL)
                         p.wait()
+
+
+@contextmanager
+def sidecar(name, cfg, env):
+    """With cfg["gate_docker"], gate container `name`'s own rootless Docker daemon (`<name>-docker`, on `<name>-net`, the tree
+    volume `<name>-tree` at /gates-tree): started and answering before the body, then removed with its storage, the volume and
+    the network on every way out. RuntimeError when it cannot start or something is left over. Without the key, nothing.
+    shortcut: open outbound for gates, upgrade to an allowlist when a private repo or a secret reaches the gate
+    shortcut: gate images pulled per run, add a registry mirror when pulls slow a gate run or near the limit
+    shortcut: every gate run starts with an empty build cache, add a shared BuildKit cache when G3's minutes slow the task loop
+    shortcut: the gate reaches the Mac's loopback listeners (host.lima.internal), upgrade with a VM firewall drop for specter
+    networks before gate_docker runs on a Mac that serves anything sensitive on loopback"""
+    if not cfg.get("gate_docker"):
+        yield
+        return
+    side, vol, net, label = f"{name}-docker", f"{name}-tree", f"{name}-net", f"specter-run={name}"
+
+    def dk(*args):
+        try:
+            return subprocess.run(["docker", *args], env=env, capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return subprocess.CompletedProcess(args, 1, "", str(e))
+    try:
+        # seccomp, AppArmor's own rootlesskit profile and systempaths let rootlesskit make its user namespace and mount /proc
+        # for inner containers; no --privileged. `dockerd` as the first argument stops the entrypoint adding a 0.0.0.0 forward.
+        # Its timeout outlasts the gate's own (timeout_s + 40), the wait and the teardown, so it never ends before the orchestrator.
+        for args in (("network", "create", "--label", label, net), ("volume", "create", "--label", label, vol),
+                     ("run", "-d", "--init", "--name", side, "--label", label, "--network", net, "--security-opt", "seccomp=unconfined",
+                      "--security-opt", "apparmor=rootlesskit", "--security-opt", "systempaths=unconfined", "--device", "/dev/net/tun",
+                      "-e", "DOCKER_TLS_CERTDIR=", "-e", "DOCKERD_ROOTLESS_ROOTLESSKIT_FLAGS=-p 127.0.0.1:2375:2375/tcp",
+                      "--memory", cfg["box_memory"], "--cpus", str(cfg["gate_cpus"]), "--pids-limit", "4096", "-v", f"{vol}:/gates-tree",
+                      "--entrypoint", "timeout", DIND, "-k", "10", str(cfg["timeout_s"] + 150), "dockerd-entrypoint.sh", "dockerd",
+                      "--host=unix:///run/user/1000/docker.sock", "--host=tcp://0.0.0.0:2375", "--tls=false")):
+            r = dk(*args)
+            if r.returncode:
+                raise RuntimeError(f"gate sidecar: docker {args[0]} {args[1]} failed: {r.stderr.strip()[-200:]}")
+        deadline = time.monotonic() + WAIT_S
+        while dk("exec", side, "docker", "-H", API, "info").returncode:
+            if time.monotonic() > deadline:
+                raise RuntimeError(f"gate sidecar {side}: no Docker answered in {WAIT_S}s")
+            time.sleep(1)
+        r = dk("exec", "-u", "0", side, "chmod", "1777", "/gates-tree")  # a fresh volume is root's; the gate runs as the host's uid
+        if r.returncode:
+            raise RuntimeError(f"gate sidecar {side}: cannot open the tree volume: {r.stderr.strip()[-200:]}")
+        yield
+    finally:  # the gate container too: a timed-out one is only confirmed stopped, and it holds the volume until removed
+        left = [obj for obj, args in ((name, ("rm", "-f", name)), (side, ("rm", "-fv", side)), (vol, ("volume", "rm", vol)),
+                                      (net, ("network", "rm", net)))
+                if (r := dk(*args)).returncode and not re.search(r"no such|not found|already in progress", r.stderr, re.I)]
+        if left:
+            raise RuntimeError(f"gate sidecar: left over {', '.join(left)}; remove by hand: docker rm -fv {side} {name}; "
+                               f"docker volume rm {vol}; docker network rm {net}")

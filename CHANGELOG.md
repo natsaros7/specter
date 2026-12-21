@@ -30,6 +30,21 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `KIT_SURFACE` in `orchestrator/kitload.py` lists every base-kit path the orchestrator and the line driver call (G6 fails
   on a missing one).
 
+### Added, the JDK from `.sdkmanrc` and Docker for gates (v320, #728)
+
+- Container runtime reads the `java=` id of the base's root `.sdkmanrc`, installs that JDK once into the `specter-jdk`
+  volume (a short `specter-toolchain:0.1` container, the only step with download egress) and mounts it read-only in the
+  box and the gate with `JAVA_HOME` and its `bin` first on `PATH`. No file keeps the image's JDK; a malformed one halts. The
+  workspace guard covers `.sdkmanrc`, so a JDK change is a by-hand change.
+- `gate_docker` (default `false`): each gate run gets its own rootless Docker daemon in a sidecar (`docker:29.10.2-dind-rootless`,
+  no `--privileged`), torn down with its storage, tree volume and network on every way out; the gate joins its network
+  namespace with `DOCKER_HOST` set, and Gates rows may name `docker`. The story-end cleanup also removes an ended run's volumes.
+  It needs `runtime: container` and a `gate_image`, else the config exits 2. The gate then reaches the internet and the
+  Mac's loopback listeners (`docs/guardrails.md`), and every run starts with an empty build cache (spike:
+  `docs/evals/2026-12-20-gate-docker-spike.md`).
+- A second Dockerfile, `orchestrator/container/gate.Dockerfile`, builds `specter-toolchain:0.1` and `specter-gate:0.2` (the box
+  plus the docker CLI, compose, buildx, `nc` and `jq`); the box's own Dockerfile is unchanged.
+
 ### Fixed
 
 - `spec_lint.py` FAILs a Gates table in `steering/spec-rules.md` that `gates.py` would refuse, such as an unescaped `|`
