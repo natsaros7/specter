@@ -15,7 +15,7 @@ You act at four points, and nowhere else unless a run stops.
 - **Merge the story PR.** A script merges task PRs into the story's integration branch at the bar; only you merge into `main`.
 - **STOP.** The file `~/.specter-run/STOP` or the label `specter:stop` halts the run before the next dispatch and the next platform write. A stop wins over everything else and the run exits 3 without escalating.
 
-You also start the organizer at each wait point (the pick, the spec merge, a cleared hold). It takes one step per call and keeps no daemon. When the risk tier asks for a person on a change (`required`, `spot` or `none` in `### Risk tier`), the rule is in [`review-loop.md`](../kit/docs/review-loop.md) step 5.
+An agent, or the driver `line.py`, restarts the organizer at each wait point (the pick, the spec merge, a cleared hold). It takes one step per call and keeps no daemon. When the risk tier asks for a person on a change (`required`, `spot` or `none` in `### Risk tier`), the rule is in [`review-loop.md`](../kit/docs/review-loop.md) step 5.
 
 ## One task run
 
@@ -68,5 +68,6 @@ Every wave ends in a short retro and every story in a full one, where the Board'
 - [`lifecycle.md`](lifecycle.md): every step and check, the source of both pictures.
 - [`task-flow.html`](overview/task-flow.html): the story and one task, drawn.
 - [`guardrails.md`](guardrails.md): every check, the code that does it and the test that proves it, and the known gaps.
+- [`run-the-factory.md`](run-the-factory.md): run the factory on your own repository, step by step.
 - [`factory-config.md`](factory-config.md): every config key.
 - [`evals/`](evals/): the dated eval reports, from the first dry runs to the R3 runs.

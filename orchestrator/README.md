@@ -114,7 +114,7 @@ Every write checks STOP and the plan issue's `specter:stop` label first (exit 3)
   deletes a branch or removes `specter:escalated` (G6 greps for it).
 - **Escalation.** The draft PR is labelled `specter:escalated` and commented, or a bot issue is opened; the plan comment on the
   `--plan` issue is the claim. `advisories.md` becomes one `specter:follow-up` issue per PR. The label holds the task until a
-  maintainer clears it, as [`tests/live/factory/README.md`](../tests/live/factory/README.md) says.
+  maintainer clears it, as [`docs/run-the-factory.md`](../docs/run-the-factory.md#after-a-run) says.
 
 ### Onboard a repo (`onboard.py`)
 

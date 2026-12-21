@@ -19,6 +19,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   missing `specter:*` label and any of the four rulesets (`orchestrator/rulesets/`, specter's own) with the maintainer's `gh`
   login. It is idempotent and never edits or deletes; one `ok`, `done` or `would create` line per object.
 
+### Fixed, the factory mounts no checkout (#752)
+
+- The egress relay runs a copy of its script in the run's own folder under `~/.specter-run`, so the factory runs from a
+  specter checkout anywhere. Before, a checkout the Docker VM did not share made the relay die at once, and the run halted
+  with an unrelated "marked for removal" error.
+
 ### Changed, seamless kit upgrades (v330, #738)
 
 - `VERSION` on `main` reads the next release with `-dev` (`0.15.0-dev`); a release drops `-dev`, is tagged, and the next
@@ -43,6 +49,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   one with "update specter's checkout". `takes_scope` reads the contract instead of probing the scripts' text, and
   `KIT_SURFACE` in `orchestrator/kitload.py` lists every base-kit path the orchestrator and the line driver call (G6 fails
   on a missing one).
+
+### Docs
+
+- `docs/run-the-factory.md`: how an agent runs the factory on a repository when told "onboard <repo>" or "run <story> on
+  <repo>", end to end: the prerequisites, onboarding (`onboard.py`, a current kit, the config), a story, a run, the merges,
+  holds and stops, and filing a factory bug; the maintainer sets the goal, approves the spec, decides escalations and merges
+  the story PR. `tests/live/factory/README.md` now covers only the driver `line.py`; the factory no longer runs on specter.
 
 ### Added, the JDK from `.sdkmanrc` and Docker for gates (v320, #728)
 

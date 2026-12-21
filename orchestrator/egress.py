@@ -11,6 +11,7 @@ sys.dont_write_bytecode = True
 import json
 import os
 import re
+import shutil
 import stat
 import subprocess
 import time
@@ -44,12 +45,14 @@ def start(cfg, run_id, reports):
     try:
         eg.eg_dir.mkdir(parents=True, exist_ok=True)
         eg.log.unlink(missing_ok=True)  # a stale ready line must not pass for this relay's
+        (eg.eg_dir / RELAY.name).unlink(missing_ok=True)  # never copy through a planted link
+        relay = shutil.copyfile(RELAY, eg.eg_dir / RELAY.name)  # the run's own copy: no checkout is mounted, wherever it lives (#752)
         eg.docker("network", "create", "--internal", "-o", "com.docker.network.bridge.inhibit_ipv4=true", "--label", f"specter-run={run_id}", eg.net)
         eg.docker("run", "-d", "--rm", "--init", "--name", eg.relay, "--label", f"specter-run={run_id}", "--network", eg.net,
                   "--user", f"{os.getuid()}:{os.getgid()}", "--read-only", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
                   "--memory", "128m", "--cpus", "0.5", "--pids-limit", "128", "--sysctl", "net.ipv4.ip_forward=0",
-                  "-v", f"{RELAY}:{RELAY}:ro", "-v", f"{eg.eg_dir}:{eg.eg_dir}", cfg["box_image"],
-                  "python3", "-I", str(RELAY), "--log", str(eg.log), "--allow", *cfg["egress_allow"])
+                  "-v", f"{eg.eg_dir}:{eg.eg_dir}", cfg["box_image"],
+                  "python3", "-I", str(relay), "--log", str(eg.log), "--allow", *cfg["egress_allow"])
         eg.docker("network", "connect", "bridge", eg.relay)
         deadline = time.monotonic() + wait
         while not any(r.get("reason") == "ready" for r in eg.rows(eg.read()[0])):
