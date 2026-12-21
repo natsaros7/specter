@@ -26,7 +26,7 @@ SPEC_KIT="$O/../kit"
 # repo <dir> <status> <tasks.md body> [touches]: a committed sandbox with the kit's linter and one feature "f"
 repo() {
   mkdir -p "$1/.specs/kit" "$1/.specs/features/f"
-  cp -R "$SPEC_KIT/scripts" "$1/.specs/kit/scripts"; rm -rf "$1/.specs/kit/scripts/__pycache__"
+  cp -R "$SPEC_KIT/scripts" "$1/.specs/kit/scripts"; rm -rf "$1/.specs/kit/scripts/__pycache__"; cp "$SPEC_KIT/CONTRACT" "$1/.specs/kit/"
   printf '{}\n' > "$1/.specs/spec-kit.json"
   printf '# F-1 Feature\n\nStatus: %s\n\n## Requirements\n\n- [REQ-F-01] it works\n' "$2" > "$1/.specs/features/f/requirements.md"
   printf '# F-1 Feature — Design\n\n## Approach ([REQ-F-01])\n\n%s\n' "${4:-}" > "$1/.specs/features/f/design.md"

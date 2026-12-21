@@ -61,7 +61,7 @@ cites), one edited kit playbook; committed, then upgraded with main's `install.s
   `--scope`, so a 0.14.0 kit runs every row. An older kit with a missing script halts a task mid-run (`... missing at base`).
 - **The line driver runs the project's merge bar from outside `orchestrator/`.** `tests/live/factory/line.py` runs
   `merge_bar.py` in the project's clone. The path it should use is `.specs/kit/scripts/merge_bar.py`, and that fix is a
-  separate PR (`line.merge_cmd`, tested in o32i). No surface check would see this call, because it sits outside
+  separate PR (`line.merge_cmd`, tested by `DriverKitTest` in `orchestrator/tests/kit_test.py`). No surface check would see this call, because it sits outside
   `orchestrator/`.
 - **Budgets.** `kit/scripts/install.py` is pinned at 732 lines (a pinned file may only shrink, G1). `orchestrator/core.py`
   is at 400, the `orchestrator/*.py` budget. Both are at their limit, so every line this story adds there must be paid

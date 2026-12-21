@@ -6,7 +6,7 @@ printf 'mine\n' >> "$P/.specs/.gitignore"; "$KIT/install.sh" "$P" --agents=claud
 [ ! -e "$P/.agents/skills/spec-first" ] || fail "codex skill left"
 [ ! -e "$P/.specs/kit" ] && [ ! -e "$P/AGENTS.md" ] && [ ! -e "$P/.claude/agents/inspector.md" ] && [ ! -e "$P/.git/hooks/pre-commit" ] || fail "uninstall left kit files"
 for f in .specs/kit/CHARTER.md .claude/agents/builder.md .claude/agents/planner.md; do [ ! -e "$P/$f" ] || fail "uninstall left $f"; done
-grep -qx mine "$P/.specs/.gitignore" && ! grep -q report.html "$P/.specs/.gitignore" || fail ".gitignore after uninstall"
+grep -qx mine "$P/.specs/.gitignore" && ! grep -qE "report.html|kit.bak|__pycache__" "$P/.specs/.gitignore" || fail ".gitignore after uninstall"
 grep -q "keep me" "$P/CLAUDE.md" && ! grep -q "specter" "$P/CLAUDE.md" || fail "CLAUDE.md not restored"
 # REQ-V110-02: an edited file specter wrote survives uninstall. Each case is a subshell, so a red run names every one.
 B6="$TMP/t6/base"; mkdir -p "$B6/.cursor"; gitq -C "$B6" init; "$KIT/install.sh" "$B6" --agents=claude,codex,cursor >/dev/null

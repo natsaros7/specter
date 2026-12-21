@@ -15,9 +15,10 @@ kh 0.4.1 scripts/tiers.py scripts/ready.py scripts/gates.py scripts/readme_check
 B15="$TMP/t15/base"; mkdir -p "$B15/.claude"; gitq -C "$B15" init
 "$KH/install.sh" "$B15" --agents=claude >/dev/null
 [ -f "$B15/.specs/kit/MANIFEST" ] || fail "15: install wrote no MANIFEST"
-rm -f "$B15/.specs/kit/MANIFEST"  # a 0.4.1 install has none
+rm -f "$B15/.specs/kit/MANIFEST"; echo 0.4.1 > "$B15/.specs/kit/VERSION"  # a 0.4.1 install has no MANIFEST and no +<commit>
 kh "$NEWV"
 up15() { "$KH/install.sh" "$1" --agents=claude 2>&1; }
+kv() { echo "$(cat "$KH/VERSION")+$(git -C "$KH" rev-parse --short=12 HEAD)"; }  # the label a git source installs
 baks() { find "$1/.specs" -maxdepth 1 -name 'kit.bak-*' | sort; }
 edit15() { echo "# mine" >> "$1/.specs/kit/playbooks/setup.md"; echo "x = 1" > "$1/.specs/kit/scripts/mine.py"; echo "# mine" >> "$1/.claude/agents/inspector.md"; }
 
@@ -38,14 +39,15 @@ A15="$TMP/t15/c"; cp -R "$B15" "$A15"; edit15 "$A15"
 NG="$TMP/t15/nogit"; mkdir -p "$NG"; cp -R "$KH/kit" "$KH/install.sh" "$KH/VERSION" "$KH/README.md" "$NG/"  # a tarball: no .git, so no tag
 out=$("$NG/install.sh" "$A15" --agents=claude 2>&1); BK="$A15/.specs/kit.bak-0.4.1"
 echo "$out" | grep -q "could not verify" || fail "15c: output does not say could not verify: $out"
+grep -qx "$(cat "$NG/VERSION")" "$A15/.specs/kit/VERSION" || fail "15c: a tarball source must write the label alone: $(cat "$A15/.specs/kit/VERSION")"
 for f in playbooks/setup.md scripts/mine.py playbooks/sync.md project/.claude/agents/inspector.md; do [ -f "$BK/$f" ] || fail "15c: unverified backup lacks $f"; done
 [ ! -e "$BK/AGENT_RULES.md" ] || fail "15c: backed up a file equal to the new kit"
 
-A15="$TMP/t15/d"; cp -R "$B15" "$A15"; up15 "$A15" >/dev/null
+A15="$TMP/t15/d"; cp -R "$B15" "$A15"; up15 "$A15" >/dev/null; IV=$(kv)
 echo "e1" >> "$A15/.specs/kit/playbooks/setup.md"; cp "$A15/.specs/kit/playbooks/setup.md" "$TMP/t15/x-e1"; up15 "$A15" >/dev/null
-cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$NEWV/playbooks/setup.md" || fail "15d: same-version re-run did not back up the edit"
+cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$IV/playbooks/setup.md" || fail "15d: same-version re-run did not back up the edit"
 echo "e2" >> "$A15/.specs/kit/playbooks/setup.md"; cp "$A15/.specs/kit/playbooks/setup.md" "$TMP/t15/x-e2"; up15 "$A15" >/dev/null
-cmp -s "$TMP/t15/x-e2" "$A15/.specs/kit.bak-$NEWV-2/playbooks/setup.md" && cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$NEWV/playbooks/setup.md" || fail "15d: second edit did not get its own -2 folder"
+cmp -s "$TMP/t15/x-e2" "$A15/.specs/kit.bak-$IV-2/playbooks/setup.md" && cmp -s "$TMP/t15/x-e1" "$A15/.specs/kit.bak-$IV/playbooks/setup.md" || fail "15d: second edit did not get its own -2 folder"
 
 out=$("$KH/install.sh" "$B15B" --uninstall 2>&1)
 [ -f "$B15B/.specs/kit.bak-0.4.1/playbooks/setup.md" ] || fail "15f: uninstall removed the backup"
@@ -62,7 +64,7 @@ as15() { if [ "$(id -u)" = 0 ]; then chmod 711 "$TMP"; chown -R 65534 "$RO"
   else "$@"; fi; }
 rc=0; out=$(as15 "$KH/install.sh" "$RO" --agents=claude 2>&1) || rc=$?
 (cd "$KH/kit/scripts" && find . -type f ! -name install.py ! -path '*__pycache__*' | sort) > "$TMP/t15/ro.want"
-(cd "$RO/.specs/kit/scripts" && find . -type f | sort) | cmp -s - "$TMP/t15/ro.want" && cmp -s "$KH/VERSION" "$RO/.specs/kit/VERSION" &&
+(cd "$RO/.specs/kit/scripts" && find . -type f | sort) | cmp -s - "$TMP/t15/ro.want" && grep -qx "$(kv)" "$RO/.specs/kit/VERSION" &&
   grep -q " .specs/kit/scripts/spec_lint.py$" "$RO/.specs/kit/MANIFEST" && [ "$rc" = 0 ] || fail "15j: a read-only folder left a broken kit: rc=$rc $out"
 [ "$(echo "$out" | grep -c 'kit\.bak-old-')" = 1 ] || fail "15j: not one warning naming the leftover: $out"
 as15 git -C "$RO" add -A; as15 git -c user.name=t -c user.email=t@t -C "$RO" commit -qm up >/dev/null 2>&1 || fail "15j: git commit through the hook failed"
@@ -74,7 +76,7 @@ mkdir -p "$RO/.specs/kit.bak-new/x"; as15 "$KH/install.sh" "$RO" --agents=claude
 for n in 4242 4242-0; do mkdir -p "$RO/.specs/kit.bak-old-$n/ro"; : > "$RO/.specs/kit.bak-old-$n/ro/f"; chmod 555 "$RO/.specs/kit.bak-old-$n/ro"; done
 rc=0; out=$(as15 python3 -c 'import os, runpy, sys; os.getpid = lambda: 4242; sys.argv = sys.argv[1:]; runpy.run_path(sys.argv[0], run_name="__main__")' \
   "$KH/kit/scripts/install.py" "$KH" "$RO" --agents=claude 2>&1) || rc=$?
-[ "$rc" = 0 ] && cmp -s "$KH/VERSION" "$RO/.specs/kit/VERSION" && echo "$out" | grep -qF "kit.bak-old-4242/" || fail "15j: a pid clash: rc=$rc $out"
+[ "$rc" = 0 ] && grep -qx "$(kv)" "$RO/.specs/kit/VERSION" && echo "$out" | grep -qF "kit.bak-old-4242/" || fail "15j: a pid clash: rc=$rc $out"
 chmod -R u+w "$RO/.specs"
 fi; if sect 15b "upgrading.md: a block per CHANGELOG release above 0.4.1, and each key default equals the script's"; then
 UG="$KIT/kit/docs/upgrading.md"
@@ -92,6 +94,43 @@ keys = re.findall(r"^\s*- key: `(\w+)` = `([^`]*)`", open(kit + "/kit/docs/upgra
 assert keys, "no key lines"
 for k, v in keys:
     assert k in defaults and json.loads(v) == defaults[k], k
+PY
+# REQ-V330-02: no action line from 0.15.0 on, and the stub list is whole and real; each check proved by a planted red on a copy
+python3 -I - "$KIT/kit" "$TMP/t15b" <<'PY' || fail "15b: the no-action rule or the stub list (above)"
+import re, shutil, sys
+from pathlib import Path
+def bad(kit):
+    ug, out = (kit / "docs/upgrading.md").read_text(), []
+    for m in re.finditer(r"^## (\d+)\.(\d+)\.(\d+)\n(.*?)(?=^## |\Z)", ug, re.M | re.S):
+        if tuple(map(int, m.groups()[:3])) >= (0, 15, 0) and re.search(r"^- action:", m[4], re.M):
+            out.append("action line in the %s.%s.%s block" % m.groups()[:3])
+    stubs = re.findall(r"^- stub: (\S+) -> ([^#\n]+?)(?:#(.+))?$", ug, re.M)
+    head2 = lambda f: "".join(f.read_text(errors="replace").splitlines(True)[:2])
+    for path, target, heading in stubs:
+        line = "- stub: %s -> %s" % (path, target)
+        if not (kit / path).is_file() or "specter-stub" not in head2(kit / path):
+            out.append("listed stub missing or unmarked: " + line)
+        if not (kit / target).is_file():
+            out.append("stub target missing: " + line)
+        elif heading and heading not in re.findall(r"^#{2,3} (.+?)\s*$", (kit / target).read_text(), re.M):
+            out.append("stub target has no heading '%s': %s" % (heading, line))
+    listed = {p for p, _, _ in stubs}
+    out += ["marked but not listed under Stubs: " + f.relative_to(kit).as_posix() for f in sorted(kit.rglob("*"))
+            if f.is_file() and "__pycache__" not in f.parts and "specter-stub" in head2(f) and f.relative_to(kit).as_posix() not in listed]
+    return out
+kit, tmp = Path(sys.argv[1]), Path(sys.argv[2])
+assert not bad(kit), bad(kit)
+def plant(name, fn, want):
+    c = tmp / name; shutil.copytree(str(kit), str(c), ignore=shutil.ignore_patterns("__pycache__")); fn(c)
+    got = bad(c); assert any(want in g for g in got), (name, got)
+    print("ok 15b planted red:", name, "->", got[0])
+ugsub = lambda a, b: lambda c: (c / "docs/upgrading.md").write_text((c / "docs/upgrading.md").read_text().replace(a, b, 1))
+plant("action", ugsub("## 0.15.0\n", "## 0.15.0\n\n- action: x\n"), "action line in the 0.15.0 block")
+plant("missing", lambda c: (c / "docs/pipeline.md").unlink(), "missing or unmarked: - stub: docs/pipeline.md")
+plant("unmarked", lambda c: (c / "docs/pipeline.md").write_text("# Pipeline\n"), "missing or unmarked: - stub: docs/pipeline.md")
+plant("unlisted", lambda c: (c / "docs/old.md").write_text("<!-- specter-stub -->\n"), "not listed under Stubs: docs/old.md")
+plant("target", ugsub("-> docs/review-loop.md#", "-> docs/nope.md#"), "stub target missing: - stub: docs/pipeline.md -> docs/nope.md")
+plant("heading", ugsub("#The stages of a change", "#No such heading"), "no heading 'No such heading'")
 PY
 
 # c to h: the upgrade report, on the 0.4.1 fixture of section 15 (a project that ran setup has spec-rules.md)
@@ -121,6 +160,23 @@ for old in 0.0.x 99.0.0; do
     echo "$out" | grep -q "not a release number" || fail "15h: no unparsed-version note: $out"
   else ! echo "$out" | grep -q "action needed" || fail "15h: a future VERSION printed actions: $out"; fi
 done
+# 15h (REQ-V330-01): dev labels. A git source adds +<12-char commit>, a tarball writes the label alone; old dev = just below
+# its release, new dev = its release, a + part ignored, and two commits of one label still print the upgrade and report
+DV="$TMP/t15/dev"; mkdir -p "$DV"; cp -R "$KH/kit" "$KH/install.sh" "$KH/README.md" "$DV/"; echo 0.15.0-dev > "$DV/VERSION"
+gitq -C "$DV" init; gitq -C "$DV" add -A; gitq -C "$DV" commit -qm dev
+R15="$TMP/t15/rdev"; cp -R "$B15" "$R15"; echo 0.14.0 > "$R15/.specs/kit/VERSION"
+python3 -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c.pop("cite_docs",None); json.dump(c,open(p,"w"))' "$R15/.specs/spec-kit.json"
+up15h() { "$1/install.sh" "$R15" --agents=claude 2>&1; }
+blk15h() { echo "$out" | grep -qE "^ +cite_docs = \[\] \(0\.15\.0\)" && ! echo "$out" | grep -qE "not a release number|^ +0\.14\.0: "; }
+out=$(up15h "$DV"); blk15h || fail "15h: 0.14.0 -> 0.15.0-dev must show the 0.15.0 block only: $out"
+grep -qx "0.15.0-dev+$(git -C "$DV" rev-parse --short=12 HEAD)" "$R15/.specs/kit/VERSION" || fail "15h: a git source must write <label>+<commit>"
+echo 0.15.0-dev+aaa > "$R15/.specs/kit/VERSION"; out=$(up15h "$DV")
+echo "$out" | grep -q "upgrade 0.15.0-dev+aaa -> 0.15.0-dev+" && echo "$out" | grep -q "kit files: " && ! echo "$out" | grep -q "not a release" ||
+  fail "15h: dev+aaa -> dev+<commit> must print the upgrade line and report: $out"
+[ "$(echo "$out" | tail -n 1)" = "Done. Check any .specs/kit.bak-*/ backup." ] || fail "15h: no action line, so no 'Walk the action lines': $out"
+TB="$TMP/t15/rel"; mkdir -p "$TB"; cp -R "$KH/kit" "$KH/install.sh" "$KH/README.md" "$TB/"; echo 0.15.0 > "$TB/VERSION"
+echo 0.15.0-dev+aaa > "$R15/.specs/kit/VERSION"; out=$(up15h "$TB"); blk15h || fail "15h: 0.15.0-dev+aaa -> 0.15.0 must show the 0.15.0 block only: $out"
+grep -qx 0.15.0 "$R15/.specs/kit/VERSION" || fail "15h: a tarball source must write the label alone: $(cat "$R15/.specs/kit/VERSION")"
 R15="$TMP/t15/rp"; cp -R "$B15" "$R15"; rm "$R15/.specs/steering/project-profile.md"
 out=$("$KH/install.sh" "$R15" --agents=claude 2>&1)
 [ ! -e "$R15/.specs/steering/project-profile.md" ] && echo "$out" | grep -q "project-profile.md is missing" || fail "15i: upgrade reseeded or did not report the missing profile: $out"
@@ -190,7 +246,7 @@ SK="$S15/k"; cp -R "$B15" "$SK"; mv "$SK/.specs/kit" "$SK/.specs/kit.bak-old-1"
 # a newer, partly deleted leftover beside it (a removal that failed earlier) is never the one put back
 mkdir -p "$SK/.specs/kit.bak-old-0/scripts"; : > "$SK/.specs/kit.bak-old-0/scripts/x"; touch -t 203001010000 "$SK/.specs/kit.bak-old-0"
 rc=0; out=$(up15 "$SK") || rc=$?; [ "$rc" = 0 ] || fail "15c k: rc=$rc: $out"
-grep -qx "$NEWV" "$SK/.specs/kit/VERSION" && [ -z "$(baks "$SK")" ] && echo "$out" | grep -q "upgrade 0.4.1 -> $NEWV" || fail "15c k: not restored: $out"
+grep -qx "$(kv)" "$SK/.specs/kit/VERSION" && [ -z "$(baks "$SK")" ] && echo "$out" | grep -q "upgrade 0.4.1 -> $NEWV" || fail "15c k: not restored: $out"
 # REQ-V255-08: a teammate's clone at another path writes the same bytes, and SKILL.md links the public repository
 K2="$S15/clone2"; cp -R "$KH" "$K2"; SQ="$S15/q"; cp -R "$SA" "$SQ"; Q=.claude/skills/spec-first/SKILL.md
 cp "$SQ/$Q" "$S15/q-skill"; cp "$SQ/.specs/kit/MANIFEST" "$S15/q-man"; "$K2/install.sh" "$SQ" --agents=claude >/dev/null
@@ -206,6 +262,75 @@ out=$("$KH/install.sh" "$SA" --uninstall 2>&1)
 [ -f "$SD/.specs/kit.bak-0.4.1/scripts/mine.py" ] && [ -f "$SD/.specs/features/f-1/requirements.md" ] && [ -f "$SD/.specs/steering/extra.md" ] || fail "15c f: uninstall removed a backup or a project file"
 ! grep -q "specter" "$SD/AGENTS.md" || fail "15c f: uninstall left the block"; grep -q "^TOP of mine" "$SD/AGENTS.md" || fail "15c f: uninstall lost user text"
 
+fi; if sect 15r "the last release upgrades to HEAD: a user's edits kept, no manual step, gates green, no kit file lost (REQ-V330-03)"; then
+# the release tree: tests/gates.sh --docker streams it beside HEAD; a bare run reads the tag; a tagless checkout skips
+RT=${SPECTER_RELEASE_TREE:-}; R=$TMP/t15r; mkdir -p "$R"
+if [ -z "$RT" ] && [ -e "$KIT/.git" ] && rel=$(git -C "$KIT" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null); then
+  RT=$R/release; mkdir -p "$RT"; git -C "$KIT" archive "$rel" | tar -xf - -C "$RT"
+fi
+if [ -z "$RT" ]; then echo "SKIP 15r: no release tag in this checkout"; else
+RV=$(cat "$RT/VERSION"); F=$R/p; mkdir -p "$F/.claude"; gitq -C "$F" init
+py() { env -u PYTHONDONTWRITEBYTECODE python3 "$@"; }  # bytecode on: a stray __pycache__ must show in git status
+"$RT/install.sh" "$F" --agents=claude >/dev/null || fail "15r: the $RV installer failed"
+# a user's edits: three Gates rows (a file, the lint, the cites), a feature that links the release's pipeline.md, one key, one playbook
+py -I - "$F/.specs" <<'PY' || fail "15r: could not write the fixture's spec-rules.md"
+import re, sys
+from pathlib import Path
+s = Path(sys.argv[1]); t = (s / "kit/templates/steering/spec-rules.md").read_text()
+rows = "".join("   | G%d | %s | `%s` |\n" % r for r in ((1, "File", "test -f hello.txt"), (2, "Lint", "python3 .specs/kit/scripts/spec_lint.py"),
+                                                    (3, "Cites", "python3 .specs/kit/scripts/spec_lint.py --cites")))
+new = re.sub(r"(?:   \| G\d+ \|.*\n)+", rows, t, count=1); assert new != t; (s / "steering/spec-rules.md").write_text(new)
+PY
+mkdir -p "$F/.specs/features/f1"; echo hi > "$F/hello.txt"
+cat > "$F/.specs/features/f1/requirements.md" <<'MD'
+# F1 Hello — Requirements
+
+Status: Proposed
+
+How a change moves: [the pipeline](../../kit/docs/pipeline.md).
+
+## Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| [REQ-F1-01] | **Hello.** The project SHALL hold `hello.txt`. | `test -f hello.txt` |
+MD
+printf '# F1 Hello — Design\n\n[REQ-F1-01]: one file.\n\n## Trade-offs\n\nNone.\n' > "$F/.specs/features/f1/design.md"
+printf '# F1 Hello — Tasks\n\n- [ ] 1 **Hello.** Write the file — [REQ-F1-01]\n' > "$F/.specs/features/f1/tasks.md"
+py -I -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["unresolved_req"]="off"; json.dump(c,open(p,"w"),indent=2)' "$F/.specs/spec-kit.json"
+echo "# mine" >> "$F/.specs/kit/playbooks/setup.md"; cp "$F/.specs/kit/playbooks/setup.md" "$R/x-setup"
+gitq -C "$F" add -A; gitq -C "$F" commit -qm user || fail "15r: the $RV hook refused the user's commit"
+out=$(cd "$F" && py .specs/kit/scripts/gates.py --specs .specs 2>&1) || fail "15r: the fixture is red on $RV itself: $out"
+mine=".specs/steering/spec-rules.md .specs/features/f1/requirements.md .specs/features/f1/design.md .specs/features/f1/tasks.md .specs/spec-kit.json hello.txt"
+sums() { (cd "$F" && for f in $mine; do shasum "$f"; done); }; before=$(sums)
+(cd "$F/.specs/kit" && find . -type f ! -path '*__pycache__*' | sort) > "$R/had"
+rc=0; out=$("$KIT/install.sh" "$F" --agents=claude 2>&1) || rc=$?
+[ "$rc" = 0 ] && echo "$out" | grep -q "upgrade $RV -> " || fail "15r: upgrade $RV -> HEAD: rc=$rc, no upgrade line: $out"
+! echo "$out" | grep -q "action needed" || fail "15r: the upgrade from $RV asks for a manual step: $out"
+[ "$before" = "$(sums)" ] || fail "15r: the upgrade changed a file the user wrote: $(sums)"
+cmp -s "$R/x-setup" "$F/.specs/kit.bak-$RV/playbooks/setup.md" || fail "15r: the edited playbook is not in .specs/kit.bak-$RV/"
+cmp -s "$KIT/kit/CONTRACT" "$F/.specs/kit/CONTRACT" || fail "15r: the upgraded kit lacks HEAD's CONTRACT (REQ-V330-04)"
+gitq -C "$F" add -A; gitq -C "$F" commit -qm up || fail "15r: the hook refused the upgrade's commit"
+out=$(cd "$F" && py .specs/kit/scripts/gates.py --specs .specs 2>&1) || fail "15r: the upgraded fixture's gates are red: $out"
+[ -z "$(git -C "$F" status --porcelain)" ] || fail "15r: the gate run left the tree dirty: $(git -C "$F" status --porcelain)"
+# Q4: no file of the release's kit is gone, and each listed doc stub keeps the release file's ## headings; two planted reds
+q4() { py -I - "$1" "$R/had" "$RT/kit" <<'PY'
+import re, sys
+from pathlib import Path
+kit, rel = Path(sys.argv[1]), Path(sys.argv[3])
+out = ["gone from the kit: " + p[2:] for p in open(sys.argv[2]).read().split() if not (kit / p).is_file()]
+hs = lambda f: re.findall(r"^## (.+?)\s*$", f.read_text(), re.M) if f.is_file() else []
+for p in re.findall(r"^- stub: (\S+\.md) -> ", (kit / "docs/upgrading.md").read_text(), re.M):
+    out += ["stub %s lost the heading: %s" % (p, h) for h in hs(rel / p) if h not in hs(kit / p)]
+print("\n".join(out))
+PY
+}
+[ -z "$(q4 "$F/.specs/kit")" ] || fail "15r: $(q4 "$F/.specs/kit")"
+cp -R "$F/.specs/kit" "$R/k1"; rm "$R/k1/scripts/org_check.py"
+q4 "$R/k1" | grep -qx "gone from the kit: scripts/org_check.py" || fail "15r planted: a deleted kit file not named: $(q4 "$R/k1")"
+cp -R "$F/.specs/kit" "$R/k2"; sed -i.b '/^## The PR blocks$/d' "$R/k2/docs/pipeline.md"
+q4 "$R/k2" | grep -qx "stub docs/pipeline.md lost the heading: The PR blocks" || fail "15r planted: a dropped heading not named: $(q4 "$R/k2")"
+fi
 fi; if sect 15g "upgrade retires generator and reviewer: unedited ones go, an edited one stays in place with a warning"; then
 R="$TMP/t15g"; mkdir -p "$R/.claude"; gitq -C "$R" init
 "$KIT/install.sh" "$R" --agents=claude >/dev/null

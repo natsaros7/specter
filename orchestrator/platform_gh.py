@@ -27,6 +27,19 @@ class Stop(Exception):
     pass
 
 
+def mint(cmd, cwd):
+    """token_cmd's one line, run from cwd (an empty directory, not the checkout, so the command's path is absolute), or
+    PlatformError. Neither the output nor the exception text is ever quoted: either may hold the token."""
+    try:
+        r = subprocess.run(cmd, env=core.child_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, cwd=cwd)
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # never str(e): it may quote the output
+        raise PlatformError(f"token_cmd failed to run ({type(e).__name__})")
+    lines = r.stdout.splitlines()
+    if r.returncode or len(lines) != 1 or not lines[0].strip():  # the exit code and the line count only: the output may be the token
+        raise PlatformError(f"token_cmd failed: exit {r.returncode}, {len(lines)} output line(s) (want exit 0 and one line)")
+    return lines[0].strip()
+
+
 def parse(p, runners):
     """Validate the config's `platform` section (None: no platform) and refuse a runner that is handed a token variable."""
     if p is None:
@@ -93,15 +106,7 @@ class Platform:
 
     def token(self):
         if self._tok is None or time.monotonic() - self._at > REMINT_S:  # guard: ORCH_SELFTEST_ONLY=o13
-            try:
-                r = subprocess.run(self.cmd, env=core.child_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30,
-                                   cwd=self.dir / "cwd")  # not the checkout, so the command's path is absolute
-            except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # never str(e): it may quote the output
-                raise PlatformError(f"token_cmd failed to run ({type(e).__name__})")
-            lines = r.stdout.splitlines()
-            if r.returncode or len(lines) != 1 or not lines[0].strip():  # the exit code and the line count only: the output may be the token
-                raise PlatformError(f"token_cmd failed: exit {r.returncode}, {len(lines)} output line(s) (want exit 0 and one line)")
-            self._tok, self._at = lines[0].strip(), time.monotonic()
+            self._tok, self._at = mint(self.cmd, self.dir / "cwd"), time.monotonic()
         return self._tok
 
     def _env(self, git=False):

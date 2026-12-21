@@ -26,10 +26,10 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "orchestrator"), str(ROOT / "kit" / "scripts")]  # kit first: tests/ has its own readme_check.py
-sys.path.append(str(ROOT / "tests"))
 import core  # noqa: E402
-import org_check  # noqa: E402
 import readme_check  # noqa: E402
+sys.path.insert(0, str(ROOT / "tests"))  # tests first for this one: kit/scripts/org_check.py is the installed stub
+import org_check  # noqa: E402
 
 DOC = "docs/factory-config.md"
 HEAD = "| Key | Default | Range | What |"
