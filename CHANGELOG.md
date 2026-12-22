@@ -10,9 +10,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - In the url-shortener rehearsal a spec asked each task PR's Evidence for a jqwik run with a shifted oracle bound. The
   factory's Builder box has no Maven there, so no task PR could carry it, and the maintainer edited the spec before
   approving it. The spec rules (`orchestrator/prompts/spec.md`, which the revise prompt carries too) now say what the
-  factory can produce: the Builder's box has no Docker and no package repository and builds only from its cache, the
-  Gates table runs in a container and is the only output that reaches the PR, and the reviewer reads the diff with no
-  shell. Each acceptance names a Gates row or what a reviewer reads in the diff, never Evidence from a run outside the
+  factory can produce: the Builder's box has no Docker and no package repository (the default egress) and builds only
+  from its cache, the Gates table runs in a container and its rows are the only commands run on the change whose result
+  the PR shows, and the reviewer reads the diff with no shell. Each acceptance names a Gates row or what a reviewer reads in the diff, never Evidence from a run outside the
   Gates; work only a person can do goes under Out of scope.
 
 ### Changed, a run interrupted before its push restarts by itself (#785)
