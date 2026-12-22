@@ -176,6 +176,12 @@ class ScopeTest(unittest.TestCase):
             r.verdict(answer, quoted=[ROW])
             self.assertTrue(any("unconfirmed" in line and "a.py:3 |" in line for line in r.rows), answer)
 
+    def test_should_take_a_closed_line_with_or_without_backticks_around_the_location(self):  # #763
+        for row, line in ((ROW, "- closed: `a.py:3`: fixed\n"), (ROW.replace("a.py:3", "`a.py:3`"), "- closed: a.py:3: fixed\n")):
+            r = Scope()
+            self.assertTrue(r.verdict(report(extra=line), quoted=[row]))
+            self.assertEqual((r.rows, r.warnings()), ([], []), (row, line))
+
     def test_should_read_closed_lines_from_the_report_before_its_reformat(self):
         r = Scope()
         r.script = {"review-0-reformat": report()}
