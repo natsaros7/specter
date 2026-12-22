@@ -118,7 +118,8 @@ makes bot calls only, no agent runs.
   only when its marker names that journal's run and the latest `unlabeled` event's actor is in `platform.maintainers`
   and not the bot, else it escalates; a bot PR with no journal escalates; an
   interrupted run escalates when its recorded PID is
-  dead or now names another process (the journal keeps the process start time, compared with `ps -o lstart=`); a state
+  dead or now names another process (the journal keeps the process start time, compared with `ps -o lstart=`; amended by
+  #785: with a recorded start time and no task branch, PR or journaled push it resets and runs fresh, row 12a); a state
   nothing explains escalates with no write; a ticked prerequisite counts only when its `orch/` PR is merged (#157) —
   [REQ-V090-05] [REQ-V090-04]
   - Touches: `orchestrator/task.py` (`run_task`), `orchestrator/platform_gh.py`, `orchestrator/specter_run.py`
@@ -267,8 +268,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     `batch` while an unlabelled bot PR of another feature is open, or a labelled one that is ready, exits 0 with no
     dispatch, and a labelled draft does not block either; a live orphan child of feature X (its parent
     SIGKILLed) makes `batch Y` and `task --plan` exit 0 with no dispatch; a sandbox HEAD behind the platform tip exits 2;
-    SIGTERM to the parent leaves no recorded PID alive, and the rerun escalates the started members as interrupted (row
-    12) and runs the never-started one; SIGKILL of the parent with a slow fake runner, then a rerun: no second child is
+    SIGTERM to the parent leaves no recorded PID alive, and the rerun resets the started members (row 12a: one `reset`
+    line each, #785) and runs them fresh, and runs the never-started one; SIGKILL of the parent with a slow fake runner, then a rerun: no second child is
     spawned and the live child's clone survives; Ctrl-C (SIGINT to the group) ends with every child reaped and a
     `batch_end`; a task with an open PR or an open escalation is not in the batch, and one whose escalated PR was closed,
     its branch deleted and its label removed by a maintainer is; two tasks naming one file never run together

@@ -230,6 +230,19 @@ class RowsTest(Case):
         self.assertEqual((d["row"], d["kind"], d["cause"]), (12, "unexpected", "environment"))
         self.assertIn("round 2", d["msg"])
 
+    def test_should_halt_unexpected_when_ps_cannot_answer(self):  # row 12: a ps error or timeout proves nothing (review note, #785)
+        self.journal(("task_start", {"pid": 4242, "lstart": "Mon Jan  1 00:00:00 2026"}))
+        with mock.patch.object(resume, "proc_start", return_value=None):
+            self.assertEqual(self.decide()["row"], 12)
+
+    def test_should_tell_a_failed_ps_from_a_gone_process(self):
+        with mock.patch.object(resume.subprocess, "run", side_effect=resume.subprocess.TimeoutExpired("ps", 10)):
+            self.assertIsNone(resume.proc_start(1))
+        with mock.patch.object(resume.subprocess, "run", side_effect=OSError("no ps")):
+            self.assertIsNone(resume.proc_start(1))
+        with mock.patch.object(resume.subprocess, "run", return_value=SimpleNamespace(stdout="\n", returncode=1)):
+            self.assertEqual(resume.proc_start(1), "")
+
     def test_should_keep_the_hold_when_the_dead_run_pushed(self):  # rows 3 and 10 come first: a push is never reset
         self.journal(("task_start", {"pid": 4242, "lstart": "x"}), ("pushed", {"head": HEAD}))
         with mock.patch.object(resume, "proc_start", return_value=""):

@@ -486,8 +486,8 @@ for the task exits 0, and any other branch or PR escalates. The rows apply in th
 | 9 | a PR closed without merge, its branch still there | a human closed it | escalate `decision`; the human deletes the branch and removes the label to allow a new run (row 8) |
 | 10 | a branch or PR at a head no journal or marker explains, or a journaled push whose branch is gone | someone else wrote | escalate `unexpected`, no write |
 | 11 | no branch, no PR, and a journal with `task_start`, no end event and no `pushed` event, its PID alive with the recorded start time | running elsewhere | exit 0, report it |
-| 12 | the same, with no recorded start time (a hand-made or pre-v090 journal) | an interrupted run whose end cannot be proved | escalate `unexpected` (interrupted at round r), cause `environment`; the message names the clear step |
-| 12a | the same, with a recorded start time, and its PID dead or now another process | an interrupted run that pushed nothing | a fresh task: journal `reset` (row `12a`, cause `environment`, the dead run's id), name it on the plan row, then run it (#785, REQ-V090-05 as amended 2026-12-22) |
+| 12 | the same, with no recorded start time (`ps` timed out when the run started, or a hand-made or pre-v090 journal), or `ps` gives no answer now | an interrupted run whose end cannot be proved | escalate `unexpected` (interrupted at round r), cause `environment`; the message names the clear step |
+| 12a | the same, with a recorded start time, and `ps` answers that its PID is dead or now another process | an interrupted run that pushed no task branch | a fresh task: journal `reset` (row `12a`, cause `environment`, the dead run's id), name it on the plan row, then run it (#785, REQ-V090-05 as amended 2026-12-22) |
 | 13 | a journal since the last `reset` that ends in `escalated`, and no escalation item whose marker `run=` is that journal's run id | the escalation never reached the platform (a failed post, or before task 8) | post the item from the kept `escalation.md`, then exit 1 |
 | 14 | the same journal, its own escalation item (marker `run=` equal to the journal's run id) without the `specter:escalated` label, and the latest `unlabeled` event for that label on the item by a login in `platform.maintainers` that is not the bot | a maintainer cleared it (decision 7) | a fresh task: journal `reset`, then run it |
 | 14a | the same journal and item without the label, but the latest `unlabeled` event is the bot's, a login not in `platform.maintainers`, or missing | the label went without a maintainer | escalate `unexpected`, no write |
@@ -498,7 +498,11 @@ state row 10 does not catch: a maintainer's close and branch deletion explain it
 both. Rows 8, 8a, 14 and 14a read the item's events from `GET /repos/{owner}/{repo}/issues/{n}/events` (it lists
 PRs too) with `gh api --paginate`, every page, and take the newest matching event. Rows 11, 12 and 12a apply only when the
 journal has no `pushed` event; with one, rows 3 to 10 decide. A `12a` reset is nobody's act: it moves the cut like any
-reset, but v180's release bound (a seat releases a task once) still reads the last other reset's row (`orchestrator/resume.py#history`). A journal records the orchestrator's PID with its process
+reset, but v180's release bound (a seat releases a task once) still reads the last other reset's row (`orchestrator/resume.py#history`).
+On one machine the task lock, taken before resume, keeps 12a from running beside a live earlier run; the PID check is the
+second line. A `git push` child that outlives a killed run can land after a 12a reset: the fresh run then halts at its own
+push (the remote holds the branch) and the run after it is row 10, so the cost is one run's dispatches. The integration
+branch's first push does not count: it is created only when absent. A journal records the orchestrator's PID with its process
 start time; a later run compares that with `ps -o lstart= -p <pid>`, so a reused PID reads as dead. Rows 3, 8 and 9
 match only PRs and journal entries made after the last `reset`, or PRs whose marker head matches a journaled push, so
 after a reset a good push followed by a failed PR create still lands in row 3 and creates the PR. Rows 13 and 14 keep

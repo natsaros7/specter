@@ -18,12 +18,13 @@ AUTO = ("12a",)  # resets no human made (#785): they move the cut, and the last 
 
 
 def proc_start(pid):
-    """`ps -o lstart=` of a process, or "" when it is gone: with the recorded start time it tells a reused PID from the run."""
+    """`ps -o lstart=` of a process, "" when ps ran and found none, None when ps could not answer (an error, a timeout, no PID):
+    with the recorded start time it tells a reused PID from the run, and None proves nothing (resume row 12, not 12a)."""
     try:
         r = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=10, env=core.child_env())
         return r.stdout.strip()
     except (OSError, ValueError, TypeError, subprocess.TimeoutExpired):
-        return ""
+        return None
 
 
 def history(journal, feature, n, repo):
@@ -184,14 +185,17 @@ class Resume:
         """No branch, no PR, no journaled push."""
         if self.state == "open":
             ts = next(e for e in self.mine if e["event"] == "task_start")
-            if ts.get("lstart") and proc_start(ts.get("pid")) == ts["lstart"]:
+            now = proc_start(ts.get("pid")) if ts.get("lstart") else None
+            if now is not None and now == ts["lstart"]:
                 return self.row(11, "exit", f"an earlier run is still running (pid {ts['pid']})")
             rnd = max((e["round"] for e in self.mine if isinstance(e.get("round"), int)), default=0)
-            if ts.get("lstart"):  # the recorded start time proves the process gone; decide() already found no branch, PR or push (#785)
+            # the recorded start time and a ps that answered prove the process gone; decide() already found no branch, PR or push (#785).
+            # shortcut: no bound on repeated 12a restarts of one task, add one when a task is killed twice in a row
+            if now is not None:
                 return self.row("12a", "reset", f"an earlier run ({self.run}) was interrupted at round {rnd} before any push: starting fresh",
                                 cause=escalation.ENVIRONMENT, run=self.run)
-            return self.unexpected(12, f"an earlier run was interrupted at round {rnd} and recorded no start time, so its process cannot be "
-                                       f"proved gone: check that it is not running and nothing was pushed, then delete its journal file, "
+            return self.unexpected(12, f"an earlier run was interrupted at round {rnd}, and with no recorded start time or no answer from ps "
+                                       f"its process cannot be proved gone: check that it is not running and nothing was pushed, then delete its journal file, "
                                        f"{self.run}.jsonl in the state directory's journal folder, and rerun", escalation.ENVIRONMENT)
         if self.state == "escalated":
             item = self.plat.find_issue(None, "escalation", f"{self.task} run={self.run}")
