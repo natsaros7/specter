@@ -52,8 +52,9 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
-import importlib.util
+import contextlib
 import fcntl
+import importlib.util
 import json
 import os
 import re
@@ -366,7 +367,8 @@ def main(argv):
         heads.mkdir(parents=True, exist_ok=True)
         reap(top, heads)
         copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-", dir=str(heads))).resolve()
-        fcntl.flock(os.open(str(copy), os.O_RDONLY), fcntl.LOCK_EX)  # what reap() reads; the OS frees it on any exit, SIGKILL too
+        with contextlib.suppress(OSError):  # no flock on a folder (NFS): run unlocked, and reap() keeps what it cannot lock
+            fcntl.flock(os.open(str(copy), os.O_RDONLY), fcntl.LOCK_EX)  # what reap() reads; the OS frees it on any exit, SIGKILL too
         add = git(top, "worktree", "add", "--detach", str(copy), sha)
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())
@@ -390,7 +392,7 @@ def reap(top, heads):
     kept, since its run may sit between creating and locking it. Any lock error keeps the copy."""
     for d in heads.glob("gates-*"):
         try:
-            if not d.is_dir() or time.time() - d.stat().st_mtime < STALE:
+            if d.is_symlink() or not d.is_dir() or time.time() - d.stat().st_mtime < STALE:  # a link is never followed
                 continue
             fd = os.open(str(d), os.O_RDONLY)
         except OSError:

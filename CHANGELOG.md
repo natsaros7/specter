@@ -11,7 +11,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   the full checkout and every module's build output stayed under `<git common dir>/specter/heads/`, still registered as
   a worktree, so `merge_bar.py` could keep a merged branch detached at that head. Each `--head` run now holds a lock on
   its copy, which the OS frees on any exit, and first removes every copy no live run holds that is a minute old or
-  more. The lock needs no `ps` call and cannot be fooled by a reused PID.
+  more. The lock needs no `ps` call and cannot be fooled by a reused PID. Where a folder cannot be locked (NFS), the
+  run goes on unlocked and nothing is removed there; a `gates-*` symlink is never followed. A copy made by an older
+  kit holds no lock, so a run of this kit beside a running older one, on one clone, can remove it: that run goes red.
 
 ### Fixed, a re-review's `closed` line counts with or without backticks around its Location (#763)
 

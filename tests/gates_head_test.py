@@ -296,9 +296,11 @@ def live_kept():
     p, left = started(src, tmpdir, out)
     aged(left)
     (out / "fast").touch()
-    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
-    kept = heads_of(src) == left and len(left) == 1
-    (out / "go").touch()
+    try:
+        rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
+        kept = heads_of(src) == left and len(left) == 1
+    finally:  # the first run's row waits on this file: never leave it looping
+        (out / "go").touch()
     try:
         p.wait(timeout=30)
     except subprocess.TimeoutExpired:
@@ -307,6 +309,35 @@ def live_kept():
     if rc or not kept or p.returncode:
         return "rc %s, first run rc %s, live copy kept %s (%s, now %s): %s" % (rc, p.returncode, kept, left, heads_of(src), se[-300:])
     return cleaned(src, tmpdir)
+
+
+def no_flock():
+    """A filesystem that refuses flock on a folder (NFS gives EBADF): --head still runs green, and an old copy it cannot
+    lock is kept, not removed (#774)."""
+    src, tmpdir, out = repo([("G1 ok", "true")])
+    old = src / ".git" / "specter" / "heads" / "gates-0000000-old"
+    old.mkdir(parents=True)
+    aged([old])
+    boot = ("import fcntl, runpy, sys\ndef refuse(*a):\n    raise OSError(9, 'Bad file descriptor')\nfcntl.flock = refuse\n"
+            "sys.argv = sys.argv[1:]\nrunpy.run_path(sys.argv[0], run_name='__main__')\n")
+    r = subprocess.run([sys.executable, "-c", boot, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
+                       capture_output=True, text=True, env=env(tmpdir), timeout=60, stdin=subprocess.DEVNULL)
+    if r.returncode or "- verdict: ready (1 passed)" not in r.stdout or not old.is_dir():
+        return "rc %s, old copy kept %s: %s %s" % (r.returncode, old.is_dir(), r.stdout[-200:], r.stderr[-300:])
+
+
+def link_kept():
+    """A gates-* symlink in the heads folder is never followed, even to a real worktree of the clone (#774)."""
+    src, tmpdir, out = repo([("G1 ok", "true")])
+    wt, heads = out / "wt", src / ".git" / "specter" / "heads"
+    git(src, "worktree", "add", "-q", "--detach", str(wt))
+    (wt / "mine").write_text("x\n")
+    heads.mkdir(parents=True)
+    (heads / "gates-link").symlink_to(wt)
+    aged([wt])
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
+    if rc or not (wt / "mine").exists() or not (heads / "gates-link").is_symlink():
+        return "rc %s, worktree file kept %s, link kept %s: %s" % (rc, (wt / "mine").exists(), (heads / "gates-link").is_symlink(), se[-300:])
 
 def stopped_in_checkout():
     """TERM while `git worktree add` checks out (a smudge filter that sleeps): no registration is left behind."""
@@ -434,6 +465,8 @@ case("plain: SIGKILL of gates.py's process group (gaterun's timeout) kills the r
 case("--head: SIGTERM during the copy's checkout leaves no worktree registration", stopped_in_checkout)
 case("--head: the next --head run removes a SIGKILLed run's copy once it is a minute old (#774)", reaped)
 case("--head: a live --head run's copy is kept by another --head run however old (#774)", live_kept)
+case("--head: no flock on folders (NFS): the run stays green and an old copy is kept (#774)", no_flock)
+case("--head: a gates-* symlink to a real worktree is not followed (#774)", link_kept)
 case("plain: SIGTERM mid-run reaches the row and stops gates.py", stopped([T], [("G1 slow", slow("a")), NEVER], ["a"], head=False))
 case("--head without --base exits 2, nothing run", refused("--head", "HEAD"))
 case("--base without --head exits 2, nothing run", refused("--base", "HEAD"))
