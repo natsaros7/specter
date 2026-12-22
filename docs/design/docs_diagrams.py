@@ -376,13 +376,14 @@ def md_rows(lines):
     return rows[1:]
 
 
-def timeline():
-    md = (ROOT / "docs/roadmap.md").read_text()
+def timeline(md=None):
+    md = md or (ROOT / "docs/roadmap.md").read_text()
     shipped = md_rows(md_section(md, "Shipped"))
     done = [r for r in shipped if re.fullmatch(r"\d{4}-\d\d-\d\d", r[1])]
-    now = next(r for r in shipped if r not in done)
+    now = next((r for r in shipped if r not in done), None) or done.pop()  # no pending row: the newest release is now
+    shown = done[-10:]  # the strip holds ten; the count above it still says all
     ships = [re.match(r"- \*\*(.+?)\.?\*\*", l).group(1) for l in md_section(md, "Where it stands") if l.startswith("- **")]
-    nxt = [re.match(r"- (.+?):.*?(?:\((#\d+)\))?\.?$", l).groups() for l in md_section(md, "Next") if l.startswith("- ")]
+    nxt = [re.match(r"- (.+?)(?::.*?)?(?: \((#\d+)\))?\.?$", l).groups() for l in md_section(md, "Next") if l.startswith("- ")]
     nxt = [f"{t} ({ref})" if ref else t for t, ref in nxt]
     one_head = next(l for l in md.splitlines() if l.startswith("## 1.0"))[3:]
     one = [re.match(r"- (.+?)(?: \((#[^)]+)\))?\.?$", l).groups() for l in md_section(md, "1.0") if l.startswith("- ")]
@@ -390,28 +391,32 @@ def timeline():
               for n, p, t in md_rows(md_section(md, "The vision"))]
     W, H, y = 1260, 672, 160
     b = head("Specter roadmap", "Read from docs/roadmap.md: every release, where it stands, what comes next, the 1.0 exit test and the vision.")
-    xs = [56 + 56 * i for i in range(len(done))] + [664, 864, 1120]
+    xs = [56 + 56 * i for i in range(len(shown))] + [664, 864, 1120]
     for i in range(len(xs) - 1):
-        dash = "" if i < len(done) else ' stroke-dasharray="4 8"'
+        dash = "" if i < len(shown) else ' stroke-dasharray="4 8"'
         b += S.pen(S.ink_line(xs[i] + 16, y, xs[i + 1] - 18 - 12 * (i == len(xs) - 2), y, 80 + i), T["pen" if not dash else "faint"], dash)
-    b += tx(40, 112, esc(f"Shipped: {len(done)} releases, {done[0][1]} to {done[-1][1]}"), "hand", 16, "ink")
-    for i, (ver, date, _) in enumerate(done):
+    b += tx(40, 112, esc(f"Shipped: {len(done)} releases, {done[0][1]} to {done[-1][1]}" + ", the last ten drawn" * (len(done) > 10)), "hand", 16, "ink")
+    for i, (ver, date, _) in enumerate(shown):
         b += S.star("done", xs[i], y, 20 + i) + tx(xs[i], y + 34, esc(ver), "mono", 12, "ink", "middle")
         b += tx(xs[i], y + 52, date[5:], "mono", 11, "faint", "middle")
     stops = ((now[0], now[1].replace("`", ""), "now", "now"), ("Next", "no date yet", "todo", "muted"),
              (one_head.split(":")[0], one_head.split(": ")[1], "dest", "ink"))
     for x, (name, sub, st, col) in zip(xs[-3:], stops):
         b += S.star(st, x, y, 33) + tx(x, y + 38, esc(name), "mono", 13, col, "middle") + tx(x, y + 56, esc(sub), "mono", 11, "faint", "middle")
-    cards = ((32, 520, f"{now[0]}: what it ships", ships), (568, 300, "Next", nxt),
-             (884, 344, one_head + ", the exit test", sum(([""] * bool(i) + wrap(f"{t} ({ref})", 44) for i, (t, ref) in enumerate(one)), [])))
+    cards = ((32, 520, f"{now[0]}: what it ships", ships), (568, 300, "Next", sum((wrap(t, 38) for t in nxt), [])),
+             (884, 344, one_head + ", the exit test", sum(([""] * bool(i) + wrap(f"{t} ({ref})" if ref else t, 44) for i, (t, ref) in enumerate(one)), [])))
     for x, w, title, lines in cards:
+        if len(lines) > 7:
+            raise ValueError(f"docs/roadmap.md: the {title!r} card needs {len(lines)} lines and 7 fit; shorten its bullets")
         b += f'<rect x="{x}" y="252" width="{w}" height="184" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
         b += tx(x + 20, 284, esc(title), "hand", 18, "ink") + "".join(
             tx(x + 20, 312 + 18 * j, esc(l), "sans", 13, "muted") for j, l in enumerate(lines))
     b += tx(32, 476, "The vision: eight points, and where each stands", "hand", 18, "ink")
     for i, (n, name, word) in enumerate(vision):
         x = 32 + 150 * i
-        st = next(v for k, v in VISION_STATE.items() if word.startswith(k))
+        st = next((v for k, v in VISION_STATE.items() if word.startswith(k)), None)
+        if not st:
+            raise ValueError(f"docs/roadmap.md vision row {n}: start Today with one of {', '.join(VISION_STATE)}")
         b += f'<rect x="{x}" y="492" width="142" height="148" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
         b += tx(x + 14, 526, n, "serif", 24, "ink") + MARKS[st](x + 122, 518)
         b += "".join(tx(x + 14, 556 + 18 * j, esc(l), "hand", 14, "ink") for j, l in enumerate(wrap(name, 17)))

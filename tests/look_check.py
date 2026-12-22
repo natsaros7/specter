@@ -312,6 +312,29 @@ def should_pass_every_generator_check():
 
 
 @case
+def should_draw_the_roadmap_after_the_next_release_and_from_loose_bullets():
+    sys.path.insert(0, str(ROOT / "docs/design"))
+    import docs_diagrams as D
+    md = (ROOT / "docs/roadmap.md").read_text()
+    edits = [("| on `main`, release pending |", "| 2026-12-23 |"),  # the release edit: no row is pending any more
+             ("| 0.6.0 |", "| 0.5.0 | 2026-11-19 | a |\n| 0.5.5 | 2026-11-20 | b |\n| 0.6.0 |"),  # more releases than fit
+             ("- Board v2: the factory board", "- Board v2, the factory board"),  # a Next bullet with no colon
+             ("alone (#543, parked for now).\n", "alone.\n")]  # a 1.0 bullet with no ref
+    for a, b in edits:
+        assert md.count(a) == 1, a
+        md = md.replace(a, b)
+    out = D.timeline(md)
+    assert "(None)" not in out and "Board v2, the factory board" in out, out[-400:]
+    assert "Shipped: 12 releases, 2026-11-19 to 2026-12-14" in out and "2026-12-23" in out, out[:600]
+    assert out.count('r="7" fill="%s"' % S.TOKENS["dark"]["done"]) == 10, "the strip draws the last ten releases"
+    try:
+        D.timeline(md.replace("alone.\n", "alone.\n- One bullet too many for the card.\n"))
+        raise AssertionError("an overflowing card drew")
+    except ValueError as e:
+        assert "7 fit" in str(e), e
+
+
+@case
 def should_fail_on_a_planted_off_token_fill_in_a_copy_of_a_surface():
     page = surfaces()["spec.html"].read_text()
     assert S.audit(page, "x") == []
