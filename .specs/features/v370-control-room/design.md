@@ -19,6 +19,19 @@ merged bot PR, a hold cleared by a non-maintainer) into a fresh run and lift the
 run's duration and its escalation's date end at its end line, so a settle a day later stretches neither. A page button
 was left out: it would need the Stop form's token, Host and Origin checks, and the driving agent already runs commands.
 
+The project board ([REQ-V370-09]): it is the maintainer's planning board, read by `board --refresh-queue`; the organizer
+picks only `specter:pick` issues (`orchestrator/organize.py`), so the rail entry is named for what it is and the explainer
+says the factory takes no work from it. `board_view.header` adds that term only when `board_queue.parts` gave a rail entry.
+
+Before a task started ([REQ-V370-10]): resume writes `reconciled` before `task_start`, and a halt row, or a failed egress
+start, goes to `escalate`, which writes the brief to `work/<run-id>/escalation.md`, the only place that names the task.
+The board reads the task from the brief's first line rather than from a new journal field: resume counts a journal as the
+task's history when any line names its feature, task and repo, so a named `escalated` line would join resume's reading.
+A row-2 hold adds no wait while an older escalation of its task waits: an organizer pass retries a held task, and each
+retry's row 2 says what that escalation says. Other halt rows (9, 10, the unexpected ones) ask something new and wait. A
+journal gone unparsable is kept as unreadable, since something wrote it; an empty one never had a line. `board_model.py`
+was at 396 of its 400 lines, so the gate-output readers moved to `orchestrator/board_gates.py`, re-exported unchanged.
+
 ## Decisions (the builder's, for review)
 
 - **Live is a process check, not a clock.** `os.kill(pid, 0)` and `ps -o etime=` give alive and start time with no new

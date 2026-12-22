@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 import board_story
+from board_gates import gate_id, parse_gate_rows, read_gate_rows  # noqa: F401 - board_view and the tests import them from here
 from board_proc import alive, ts
 from core import ALIASES
 from stream import USAGE, num
@@ -17,20 +18,10 @@ LABEL = {"passlist": "Pass list", "build": "Build", "fix": "Planner fix", "verif
          "review": "Review", "pr": "PR", "preflight": "Preflight", "escalated": "Escalated", "stopped": "Stopped"}
 # mirrors task.ROUNDS without importing it (o6 fails when they drift): fix rounds by index, and which one the Planner takes
 FIX_ROLE, ROUNDS = {2: "planner"}, 3
-GATE_ROW = re.compile(r"^- (.+): (pass\b.*|FAIL \(exit -?\d+\)|not run|skipped \(out of scope\))$")
-GATE_OUT = re.compile(r"^gate-\d+\.out$")
-GATE_TAIL = 64_000  # the ### Gates block is at the end; a huge output is read from its tail only
 # shortcut: the board reads the newest 50 journals only, to keep each render fast, so the escalations still waiting and today's
 # totals see only those runs; upgrade to paging, or a cached summary, when a day runs more than 50 tasks
 MAX_RUNS = 50
 MAX_FILES = 4 * MAX_RUNS  # the organizer writes a small journal per pass (a skip, a stage): read past them to fill MAX_RUNS task runs
-
-
-# --- untrusted values ---------------------------------------------------------------------------------------------------
-
-def gate_id(name):
-    """'G3' of 'G3 Full build: ...', for the chip; the full name stays beside it."""
-    return (name.split() or ["?"])[0][:8]
 
 
 # --- files ----------------------------------------------------------------------------------------------------------------
@@ -63,33 +54,6 @@ def load_models(state):
         return models_of(json.loads((Path(state) / "config.json").read_text()).get("runners"))
     except (OSError, ValueError, AttributeError, RecursionError):
         return {}
-
-
-def read_gate_rows(path):
-    """[(name, 'ok'|'bad'|'todo')] from the last ### Gates block of a gates.py output, or None when it can't be read."""
-    p = Path(path) if isinstance(path, str) else None
-    if p is None or not GATE_OUT.match(p.name):  # the journal names the file: read only a gate output, never any other path
-        return None
-    try:
-        with open(p, "rb") as f:
-            f.seek(max(0, p.stat().st_size - GATE_TAIL))
-            text = f.read().decode(errors="replace")
-    except OSError:
-        return None
-    return parse_gate_rows(text)
-
-
-def parse_gate_rows(text):
-    block = text.rsplit("### Gates\n", 1)
-    if len(block) < 2:
-        return None
-    rows = []
-    for line in block[1].splitlines():
-        m = GATE_ROW.match(line)
-        if m:
-            st = m.group(2)
-            rows.append((m.group(1), "ok" if st.startswith("pass") else "bad" if st.startswith("FAIL") else "todo"))
-    return rows or None
 
 
 def load_prs(state):
@@ -339,14 +303,14 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
     outcome = ({"pushed": "PR pushed", "escalated": "escalated", "stopped": "stopped"}[last["event"]] if last
                else "interrupted" if gone else "stale" if stale else "running")
     costs = [(ts(e.get("ts")), c) for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None]
-    halt = "reconcile halt" if not first and any(e.get("event") == "reconciled" for e in ev) else "?"  # resume.py held it before task_start
-    return {"id": run_id, "feature": first.get("feature", halt), "n": first.get("n", "?"), "outcome": outcome, "live": live,
+    return {"id": run_id, "feature": first.get("feature", "?"), "n": first.get("n", "?"), "outcome": outcome, "live": live,
             "start": times[0] if times else None, "wall": (now if live else t_end) - (times[0] if times else now),
             "rounds": max([e["round"] for e in ev if isinstance(e.get("round"), int)]
                           + [s["round"] for s in steps if s["state"] != "todo" and isinstance(s["round"], int)] or [0]),
             "dispatches": sum(e.get("event") == "dispatch" for e in ev), "cost": sum(c for _, c in costs), "costs": costs,
             "steps": steps, "work": work, "models": models_of(setup.get("runners")), "config": setup.get("config"),
-            "repo": str(first["repo"]) if first.get("repo") else None,
+            "repo": str(first["repo"]) if first.get("repo") else None, "prestart": not first,  # no task_start: resume held it, or it failed first
+            "hold": not first and any(e.get("event") == "reconciled" and e.get("row") == 2 for e in ev),  # an earlier escalation's label
             "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None, "ended": ts(last.get("ts")) if last else None,
             "released": bool(last) and any(e.get("event") in ("reset", "settled") for e in ev[ev.index(last):]),  # a release or a settle
             "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
@@ -356,8 +320,23 @@ def unreadable_run(run_id, err):
     """A stub for a journal this board cannot model, so one poisoned journal never hides the others."""
     return {"id": run_id, "feature": "unreadable journal", "n": "?", "outcome": "unreadable", "live": False, "start": None,
             "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "models": {}, "config": None, "repo": None,
-            "category": None, "action": None, "ended": None,
+            "category": None, "action": None, "ended": None, "prestart": False, "hold": False,
             "released": False, "reason": f"{type(err).__name__}: {err}"[:200]}
+
+
+def brief_task(r, state):
+    """REQ-V370-10: a journal from before its task started names the task only in the escalation.md escalate wrote for it."""
+    md = Path(state) / "work" / r["id"] / "escalation.md"
+    if not r["prestart"] or not md.is_file():
+        return r
+    with open(md, "rb") as f:
+        m = re.match(r"# Escalation: (\S+) task (\d+)\n", f.read(500).decode(errors="replace"))
+    return {**r, "work": str(md.parent), **({"feature": m[1], "n": int(m[2])} if m else {})}
+
+
+def shown(runs):
+    """REQ-V370-10: what the rail and the story lanes list; a journal from before its task started is no run, unless still starting."""
+    return [r for r in runs if r["live"] or not r["prestart"]]
 
 
 def summarize(runs, now, prs, escalated, stories=()):
@@ -367,11 +346,12 @@ def summarize(runs, now, prs, escalated, stories=()):
     today = lambda t: t is not None and datetime.fromtimestamp(t).date() == day
     same = lambda o, r: ((o["feature"], o["n"]) == (r["feature"], r["n"])
                          and (None in (o.get("repo"), r.get("repo")) or o.get("repo") == r.get("repo")))  # one ~/.specter-run, many repos
-    rerun = lambda r: any(o["id"] > r["id"] and same(o, r) for o in runs)
-    waits = [r for r in runs if r["outcome"] == "escalated" and not r["released"] and not rerun(r) and escalated(r)]  # guard: ORCH_SELFTEST_ONLY=o8
-    todays = [r for r in runs if today(r["start"])]
-    return {"now": now, "runs": runs, "live": [r for r in runs if r["live"]], "escalations": waits, "prs": prs, "stories": list(stories),
-            "cost_today": sum(c for r in runs for t, c in r["costs"] if today(t)), "runs_today": todays}
+    rerun = lambda r: any(o["id"] > r["id"] and same(o, r) and not o["prestart"] for o in runs)  # a held retry is no run of the task
+    esc = [r for r in runs if r["outcome"] == "escalated" and not r["released"] and not rerun(r) and escalated(r)]  # guard: ORCH_SELFTEST_ONLY=o8
+    waits = [r for r in esc if not r["hold"] or not any(o["id"] < r["id"] and same(o, r) for o in esc)]  # a row-2 hold repeats an older wait
+    rail = shown(runs)
+    return {"now": now, "runs": rail, "live": [r for r in rail if r["live"]], "escalations": waits, "prs": prs, "stories": list(stories),
+            "cost_today": sum(c for r in runs for t, c in r["costs"] if today(t)), "runs_today": [r for r in rail if today(r["start"])]}
 
 
 def collect(state, now):
@@ -381,15 +361,17 @@ def collect(state, now):
             break
         try:
             ev = load_events(p)
+            if not ev and p.read_text(errors="replace").strip():
+                raise ValueError("no line of it parses")  # a journal gone bad stays visible; an empty file has nothing to show
             if any(e.get("event") in board_story.ORG for e in ev) and not any(e.get("event") == "task_start" for e in ev):
                 org.append((p.stem, ev))  # REQ-V370-02: the organizer's, a story lane
-            else:
-                runs.append(build_run(p.stem, ev, now))
+            elif ev:
+                runs.append(brief_task(build_run(p.stem, ev, now), state))
         except Exception as err:  # noqa: BLE001 - journal text is untrusted; the other runs must still render
             runs.append(unreadable_run(p.stem, err))
     escalated = lambda r: bool(r["work"]) and (Path(r["work"]) / "escalation.md").is_file()
     try:
-        stories = board_story.build_stories(org, runs)
+        stories = board_story.build_stories(org, shown(runs))
     except Exception:  # noqa: BLE001 - same: a poisoned organizer journal drops the lanes, never the board
         stories = []
     recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]

@@ -176,10 +176,14 @@ EXPLAIN = ('<details class="explain" id="explain" open><summary>How to read this
            'Builder touched only files it may. <b>Gates</b>: the project\'s own checks run. <b>Review</b>: a fresh reviewer reads '
            'the change. <b>PR</b>: the pull request opens. A red check sends the work back to Build for another round. '
            'Click a step to see its details.</dd>'
-           '<dt>Marks</dt><dd class="marks">{marks}</dd>'
+           '{queue}<dt>Marks</dt><dd class="marks">{marks}</dd>'
            '<dt>When you act</dt><dd>Only on <a href="#waiting">Waiting on you</a>: a run that stopped and asks you, or a pull '
            'request to review. <b>Stop the line</b> halts every run at its next step; <b>Clear STOP</b> lets them go on.</dd>'
            '</dl></details>')
+
+QUEUE = ('<dt>Project board</dt><dd>The top of the left column: the GitHub Project that <code>queue</code> in config.json names, your '
+         'plan. Its number counts the items not Done; click it for them by status, as of the last <code>board --refresh-queue</code>. '
+         'The factory takes no work from it: the organizer picks only issues labelled <code>specter:pick</code>.</dd>')  # REQ-V370-09
 
 
 def header(b):
@@ -190,7 +194,7 @@ def header(b):
     now = "Right now: " + "; ".join(now_line(r, r["id"] in quiet) for r in live) + "." if live else "Nothing is running right now."
     ask = f'<a href="#waiting">Waiting on you: {waits}</a>' if waits else "Nothing is waiting on you."
     return (f'<header><div class="eb">{esc(eyebrow)}</div><h1>The factory floor</h1><p class="lead">{esc(now)} {ask}</p>'
-            + EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)) + "</header>")
+            + EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)).replace("{queue}", QUEUE if b.get("queue_rail") else "") + "</header>")
 
 
 def pr_item(p):
@@ -213,8 +217,10 @@ def trail(r):
 
 def esc_item(r):
     when = clock(r.get("ended"), "%d %b %H:%M")  # the escalated line's own time: a seat may write lines after it (REQ-V370-08)
-    return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{esc(r["feature"])} · task {esc(r["n"])}</div>'
-            f'<h3>{esc(r["reason"])}</h3></div>{chip("bad", ("escalated " + when).strip())}</div>{todo(r)}{trail(r)}'
+    held = " · before the task started" if r.get("prestart") else ""  # REQ-V370-10: resume held it, or it failed first
+    return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{esc(r["feature"])} · task {esc(r["n"])}{held}</div>'
+            f'<h3>{esc(r["reason"])}</h3></div>{chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())}'
+            f'</div>{todo(r)}{trail(r)}'
             f'<code>{esc(r["work"])}/escalation.md</code></article>')
 
 

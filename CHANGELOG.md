@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the control room: the project board says what it is, and held starts are no failed runs (#811, #812)
+
+- The rail's "Queue · Project board 106" now reads "Project board · open items 106", and when a queue is configured the
+  How-to-read fold says what it counts and that the factory picks only `specter:pick` issues, never from that board.
+- A journal from before its task started (resume held it, or the egress proxy failed first) showed in the rail as a failed
+  "reconcile halt · task ?" or "? · task ?". It now waits on the maintainer under the task its escalation brief names,
+  marked before the task started (a row-2 hold behind its task's
+  older escalation adds none), and leaves the rail; one with no brief, or an empty file, leaves the
+  board. A journal whose lines never parse still shows, as unreadable.
+
 ## [0.15.0] - 2026-12-22
 
 The lean factory on a real repository. On url-shortener (Java 25, Spring Boot) the factory carried a whole card from the

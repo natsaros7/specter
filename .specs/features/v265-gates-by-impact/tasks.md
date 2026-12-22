@@ -91,7 +91,7 @@ change, no config key.
   and exports with `base=<base>`.
   Goal: each fix round of a factory task runs only the rows its diff can affect; the story tip still runs every row
   Read: design.md The factory; `orchestrator/gatebox.py#export`; `orchestrator/gatebox.py#argv`;
-  `orchestrator/gaterun.py#gate_container`; `orchestrator/gaterun.py#gates_host`; `orchestrator/board_model.py#parse_gate_rows`;
+  `orchestrator/gaterun.py#gate_container`; `orchestrator/gaterun.py#gates_host`; `orchestrator/board_gates.py#parse_gate_rows`;
   v260's `tip_gates` (its `gatebox.argv` call stays without a scope)
   Do: red first: the new `gates_test.py` cases fail (unknown `scope` and `base` arguments; `skipped` not matched by
   `GATE_ROW`, so the row is dropped from the board); then
