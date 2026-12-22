@@ -9,12 +9,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - url-shortener's Redis task 1 escalated on 21 Dec, the maintainer landed it by hand, and the control room still listed it
   under Waiting on you a day later: the board settled an escalation only on a rerun of the task or a seat's release.
-  `settle <run-id> --note <why>` appends one `reset` line, row `hand`, to that run's journal; the board now reads any `reset`
-  after a run's end line as settled, and resume reads it as a maintainer's reset. It refuses an id that is not a run id, a
-  missing journal or a run that did not end escalated, and writes nothing twice. The run guide's Holds part tells the agent
-  when to run it.
-- The escalation's date on the board is its `escalated` line's own time, no longer the run's last line, which a seat
-  writing after the escalation made minutes late (review note on #803).
+  `settle <run-id> --note <why>` appends one `settled` line to that run's journal, and the board reads a `reset` or
+  `settled` after a run's end line as settled. Resume never reads `settled`, so a settle cannot skip its platform checks
+  (a first draft wrote a `reset`, which would have). It refuses an id that is not a run id, a missing journal or a run that
+  did not end escalated, and writes nothing twice. The run guide's Holds part tells the agent when to run it.
+- The escalation's date on the board, and a finished run's duration, end at the run's end line, no longer at its last line,
+  which a seat writing after the escalation made minutes late (review note on #803) and a settle would have made a day late.
 
 ### Fixed, the factory's Docker preflight points at the detached VM start (#805)
 

@@ -137,7 +137,7 @@ def load_config(path):
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
 # step, so a new run and a running agent show at once, and the events that close a step
-RENDER_ON = ("task_start", "dispatch", "dispatched", "dispatch_failed", "gate", "review", "pr", "pushed", "escalated", "stopped")
+RENDER_ON = ("task_start", "dispatch", "dispatched", "dispatch_failed", "gate", "review", "pr", "pushed", "escalated", "stopped", "settled")
 
 
 class Journal:

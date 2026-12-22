@@ -46,20 +46,24 @@ RUN_ID = re.compile(r"\d{8}T\d{6}-\d+")  # a journal's file name, so an id is ne
 
 
 def settle(run_id, note, state=STATE):
-    """[REQ-V370-08] (#808): a task the maintainer finished by hand leaves Waiting on you. One `reset` line, row `hand`, in the
-    escalated run's own journal: the board reads a reset after a run's end line as settled, resume as a maintainer's reset. Local
-    only: a `specter:escalated` label still holds the task until a maintainer removes it (docs/run-the-factory.md, Holds)."""
+    """[REQ-V370-08] (#808): a task the maintainer finished by hand leaves Waiting on you. One `settled` line in the escalated run's
+    own journal, read by the board only: never a `reset`, which resume would read as a cut and skip its platform checks. A
+    `specter:escalated` label still holds the task until a maintainer removes it (docs/run-the-factory.md, Holds)."""
     import board_model
-    ev = board_model.load_events(Path(state) / "journal" / f"{run_id}.jsonl") if RUN_ID.fullmatch(run_id) else []
+    path = Path(state) / "journal" / f"{run_id}.jsonl"
+    ev = board_model.load_events(path) if RUN_ID.fullmatch(run_id) else []
     end = next((i for i in range(len(ev) - 1, -1, -1) if ev[i].get("event") in board_model.END), None)
     if end is None or ev[end]["event"] != "escalated":
         print(f"settle: {run_id} names no run that ended escalated: nothing written", file=sys.stderr)
         return 2
-    if any(e.get("event") == "reset" for e in ev[end:]):
+    if any(e.get("event") in ("reset", "settled") for e in ev[end:]):
         print(f"settle: {run_id} is already settled: nothing written")
         return 0
     first = next((e for e in ev if e.get("event") == "task_start"), {})
-    Journal(run_id, state).write("reset", feature=first.get("feature"), n=first.get("n"), repo=first.get("repo"), row="hand", note=note)
+    if path.read_bytes()[-1:] != b"\n":  # a torn last line: start ours on a line of its own
+        with open(path, "a") as f:
+            f.write("\n")
+    Journal(run_id, state).write("settled", feature=first.get("feature"), n=first.get("n"), repo=first.get("repo"), note=note)
     print(f"settled {run_id} ({first.get('feature')}, task {first.get('n')}): it leaves Waiting on you; a specter:escalated label "
           "still holds the task until a maintainer removes it")
     return 0

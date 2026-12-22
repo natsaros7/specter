@@ -64,8 +64,8 @@ gate outputs and each run's models, laid out like a GitHub Actions run page: the
 pipeline (Pass list, Build, Verify, Gates, Review, then PR or Escalated; a red round loops into a fix row); a side panel per
 node (agent, model, tokens, cost, gates by name, raw journal lines); **Waiting on you** (escalations with their next action,
 and open PRs from `~/.specter-run/prs.json`, the output of `gh pr list --json number,title,url,author`, which you refresh).
-An escalation leaves it when a later run of its task exists, or a `reset` line follows its `escalated` line: a seat's release
-writes one, and so does `settle <run-id> --note <why>` for a task the maintainer finished by hand (#808).
+An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
+(`settled`, for a task the maintainer finished by hand; resume never reads it) follows its `escalated` line (#808).
 With a `queue` in the config the left rail shows the GitHub Project from `~/.specter-run/queue.json`, which
 `board --refresh-queue` fetches read-only. The page never runs `gh`, escapes every value, keeps only http(s) links, blocks any
 script but its own and refreshes every 5 s while a run is live. `board --demo` writes `board-demo.html` from synthetic runs.

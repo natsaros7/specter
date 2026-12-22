@@ -91,7 +91,7 @@ class Settled(crt.Tmp):
         self.assertEqual(self.settle(self.RID)[0], 0)
         self.assertEqual(board_model.collect(self.state, self.now)["escalations"], [])
         last = json.loads(p.read_text().splitlines()[-1])
-        self.assertEqual([last[k] for k in ("event", "row", "note", "feature", "n")], ["reset", "hand", "landed by hand in #9", "f", 3])
+        self.assertEqual([last[k] for k in ("event", "note", "feature", "n")], ["settled", "landed by hand in #9", "f", 3])
         rc, out = self.settle(self.RID)
         self.assertEqual((rc, len(p.read_text().splitlines())), (0, 3), out)  # already settled: nothing more written
         self.assertIn("already settled", out)
@@ -103,18 +103,28 @@ class Settled(crt.Tmp):
             self.assertEqual(self.settle(rid)[0], 2, rid)
         self.assertEqual(p.read_text(), before)
 
-    def test_should_read_a_hand_reset_as_a_maintainers_in_resume(self):
+    def test_should_leave_resume_as_it_was_after_a_settle(self):  # the platform checks and the release bound stay resume's
         self.esc()
+        before = resume.history(Journal("20261222T130000-1", self.state), "f", 3, None)  # a later run of the task
         self.settle(self.RID)
-        events, _, seen, row = resume.history(Journal("20261222T130000-1", self.state), "f", 3, None)  # a later run of the task
-        self.assertEqual((events, seen, row), ([], True, "hand"))  # starts fresh, and no release bound holds it
+        events, since, seen, row = resume.history(Journal("20261222T130000-1", self.state), "f", 3, None)
+        self.assertEqual(([e for _, e in events if e["event"] != "settled"], since, seen, row), ([e for _, e in before[0]], *before[1:]))
 
-    def test_should_date_an_escalation_by_its_own_line_when_lines_follow_it(self):
+    def test_should_write_a_readable_line_after_a_torn_last_line(self):
+        p = self.esc()
+        p.write_text(p.read_text() + '{"event": "disp')  # a run killed mid-write
+        self.assertEqual(self.settle(self.RID)[0], 0)
+        self.assertEqual(board_model.collect(self.state, self.now)["escalations"], [])
+
+    def test_should_date_and_time_an_escalation_by_its_own_line_when_lines_follow_it(self):
         p = self.esc()  # escalated at now - 3595
         with open(p, "a") as f:  # a seat ran after the escalation
             f.write(json.dumps({"event": "manager_skipped", "ts": iso(self.now - 60)}) + "\n")
-        page = board_view.render(board_model.collect(self.state, self.now))
-        self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(self.now - 3595)), page)
+        self.settle(self.RID)  # a day later, say: the run still lasted to its end line
+        b = board_model.collect(self.state, self.now)
+        self.assertEqual(b["runs"][0]["wall"], 5)
+        b["escalations"] = b["runs"]  # draw the chip, settled or not
+        self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(self.now - 3595)), board_view.render(b))
 
 if __name__ == "__main__":
     unittest.main()

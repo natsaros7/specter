@@ -11,12 +11,13 @@ panel keeps one summary line and the STOP form outside a `Details` fold. The wor
 open state in sessionStorage and reapplies it after a swap.
 
 Settled by hand ([REQ-V370-08]): a seat's release already ends a run's journal with a `reset` line after `escalated`
-(`orchestrator/route.py#Route.release`), which the board reads. `settle` writes the same kind of line for the maintainer,
-row `hand`, into the escalated run's own journal, so the board needs no second record type and one rule, a `reset` after
-the run's end line, covers both. Resume's history reads it as a maintainer's reset: a later run starts fresh, and since the
-row is not `release` the release bound lifts. The platform hold, a `specter:escalated` label, still holds the task until a
-maintainer removes it; `settle` touches only local state. A page button was left out: it would need the Stop form's
-token, Host and Origin checks, and the driving agent already runs commands.
+(`orchestrator/route.py#Route.release`), which the board reads. `settle` writes a `settled` line instead, into the escalated
+run's own journal, and the board reads either after the run's end line as settled. A `reset` was the first choice and was
+dropped in review: resume cuts its history at the last `reset`, so a hand-written one would turn rows 7, 8a and 14a (a
+merged bot PR, a hold cleared by a non-maintainer) into a fresh run and lift the release bound on an unverified line.
+`settled` reaches no reader but the board, so resume and the `specter:escalated` hold stay exactly as they were. A finished
+run's duration and its escalation's date end at its end line, so a settle a day later stretches neither. A page button
+was left out: it would need the Stop form's token, Host and Origin checks, and the driving agent already runs commands.
 
 ## Decisions (the builder's, for review)
 
