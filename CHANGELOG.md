@@ -5,6 +5,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `specter_run.py settle`: a task finished by hand leaves Waiting on you (#808)
+
+- url-shortener's Redis task 1 escalated on 21 Dec, the maintainer landed it by hand, and the control room still listed it
+  under Waiting on you a day later: the board settled an escalation only on a rerun of the task or a seat's release.
+  `settle <run-id> --note <why>` appends one `reset` line, row `hand`, to that run's journal; the board now reads any `reset`
+  after a run's end line as settled, and resume reads it as a maintainer's reset. It refuses an id that is not a run id, a
+  missing journal or a run that did not end escalated, and writes nothing twice. The run guide's Holds part tells the agent
+  when to run it.
+- The escalation's date on the board is its `escalated` line's own time, no longer the run's last line, which a seat
+  writing after the escalation made minutes late (review note on #803).
+
 ### Fixed, the factory's Docker preflight points at the detached VM start (#805)
 
 - When no Docker answers, `organize` refused with `fix: colima start factory`, and an agent that ran it plainly from its

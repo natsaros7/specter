@@ -10,6 +10,14 @@ panel keeps one summary line and the STOP form outside a `Details` fold. The wor
 `kit/scripts/specter_style.py#STATES`, so every page says `failed` and `delivered`. The script records each `details[id]`
 open state in sessionStorage and reapplies it after a swap.
 
+Settled by hand ([REQ-V370-08]): a seat's release already ends a run's journal with a `reset` line after `escalated`
+(`orchestrator/route.py#Route.release`), which the board reads. `settle` writes the same kind of line for the maintainer,
+row `hand`, into the escalated run's own journal, so the board needs no second record type and one rule, a `reset` after
+the run's end line, covers both. Resume's history reads it as a maintainer's reset: a later run starts fresh, and since the
+row is not `release` the release bound lifts. The platform hold, a `specter:escalated` label, still holds the task until a
+maintainer removes it; `settle` touches only local state. A page button was left out: it would need the Stop form's
+token, Host and Origin checks, and the driving agent already runs commands.
+
 ## Decisions (the builder's, for review)
 
 - **Live is a process check, not a clock.** `os.kill(pid, 0)` and `ps -o etime=` give alive and start time with no new

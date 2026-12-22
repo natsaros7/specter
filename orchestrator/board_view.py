@@ -212,7 +212,7 @@ def trail(r):
 
 
 def esc_item(r):
-    when = clock(None if r["start"] is None else r["start"] + r["wall"], "%d %b %H:%M")  # a finished run's wall ends at its last event
+    when = clock(r.get("ended"), "%d %b %H:%M")  # the escalated line's own time: a seat may write lines after it (REQ-V370-08)
     return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{esc(r["feature"])} · task {esc(r["n"])}</div>'
             f'<h3>{esc(r["reason"])}</h3></div>{chip("bad", ("escalated " + when).strip())}</div>{todo(r)}{trail(r)}'
             f'<code>{esc(r["work"])}/escalation.md</code></article>')
