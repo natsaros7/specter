@@ -1,6 +1,7 @@
 # v320 Gate runtime: the JDK from `.sdkmanrc`, and Docker for gates in a rootless sidecar — Requirements
 
-Status: Proposed 2026-12-20, lean cut 2026-12-21 (Q1 to Q5 decided by the maintainer, #728; Q6 to Q14 by the planner on
+Status: Done 2026-12-23 (PR #749 to main; evidence `docs/evals/2026-12-22-url-shortener-gates.md`). Proposed
+2026-12-20, lean cut 2026-12-21 (Q1 to Q5 decided by the maintainer, #728; Q6 to Q14 by the planner on
 the maintainer's delegation; Q15 to Q17 reverse Q6, Q10 and Q11 on the maintainer's 12-21 word; see design.md Decisions)
 Tracker: #728 (container runtime: per-project JDK and Docker for gates). Part of v1 (#686). G4's observability stack is
 #735, after this story.

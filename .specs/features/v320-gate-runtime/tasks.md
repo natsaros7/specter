@@ -39,7 +39,7 @@ default off). Projects running the factory: a diff that touches an `.sdkmanrc` i
   entry. In the PR: the reserved items (design.md Trust)
   Verify: `sh tests/gates.sh --docker` exits 0, then `gates.py --head`; `docker build -f orchestrator/container/gate.Dockerfile`
   of both targets on `factory`, and `git diff --stat origin/main -- orchestrator/container/Dockerfile` empty
-- [ ] 3 **url-shortener gates green; PR to main.** Live factory run and eval report · after: 2 — [REQ-V320-07]
+- [x] 3 **url-shortener gates green; PR to main.** Live factory run and eval report · after: 2 — [REQ-V320-07]
   Goal: #728's Done when, with evidence a reviewer can check
   Read: design.md Depends on, The spike; requirements.md [REQ-V320-07]; `tests/live/factory/README.md` (its run steps
   only, applied to url-shortener: the factory never runs on specter)
