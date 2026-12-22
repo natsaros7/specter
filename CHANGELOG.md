@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a killed `gates.py --head` run no longer leaves its copy in `.git` for good (#774)
+
+- `gates.py --head` removes its copy on every exit but SIGKILL. After a `kill -9`, a power-off or a killed long run,
+  the full checkout and every module's build output stayed under `<git common dir>/specter/heads/`, still registered as
+  a worktree, so `merge_bar.py` could keep a merged branch detached at that head. Each `--head` run now holds a lock on
+  its copy, which the OS frees on any exit, and first removes every copy no live run holds that is a minute old or
+  more. The lock needs no `ps` call and cannot be fooled by a reused PID.
+
 ### Fixed, a re-review's `closed` line counts with or without backticks around its Location (#763)
 
 - A re-review that closed a blocker as ``- closed: `a.py:3`: …`` while the last review's row held `a.py:3` (or the
