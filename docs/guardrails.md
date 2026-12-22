@@ -189,7 +189,7 @@ worker-influenced code that `verify` only checks afterwards.
 | A ticked prerequisite counts only once its `orch/` PR is merged | a task running on a base that lacks its prerequisite | `orchestrator/resume.py#unmerged` | G6 o17 j | tested | |
 | A refused push's local branch is reused, but never forced over a branch the remote holds | overwriting a remote branch | `orchestrator/publish.py#push_platform` | guard o17 q | tested | |
 | STOP wins and exits 3: the file is checked before every dispatch and platform write, the `specter:stop` label at the start and before every platform write (mid-task it acts only at the push); a broad `except` re-raises it | a stop swallowed into an escalation | `orchestrator/core.py#stop_requested`, `orchestrator/platform_gh.py#check`; `orchestrator/srclint.py` rule 1 | G6 o4 (STOP), G6 o16 d, e, G6 lint | tested | removing the stop label is not actor-checked (`orchestrator/platform_gh.py#stopped`) |
-| One invocation per task at a time | two runs racing on one task | `orchestrator/resume.py#quiet_rows` (row 11: a live recorded PID exits 0), partly | G6 o17 d (the alive case) | policy only | no lock: two runs that start together both pass row 11; one maintainer starts runs by hand (design.md, Slice 2 smaller choices) |
+| One invocation per task at a time | two runs racing on one task | `orchestrator/task.py#run_task` takes an exclusive lock per sandbox and, with a platform, per task before resume (`orchestrator/workspace.py#lock`); `orchestrator/resume.py#quiet_rows` row 11 exits 0 on a live recorded PID | G6 o17 u (held locks, a lock freed by kill -9), G6 o17 d (the alive case) | tested | the locks live under one machine's state folder: runs of one task on two machines are not stopped |
 
 ## 10. Code-quality checks
 
@@ -229,7 +229,7 @@ These are open on purpose. Each has a `shortcut:` comment or an issue; most name
 | One model family: the factory is Claude only, so `ready.py` warns on every factory PR and Human `none` stays off for them | design.md decision 13, `kit/scripts/ready.py#family`, #252 | a second vendor or an eval that justifies a rule change |
 | A task escalated in two runs gets two escalation items: the key holds the run id (#256, folded into #504) | `orchestrator/escalate.py#publish` | when R2 runs show it again (#256's verdict: noise for a human, not a safety issue) |
 | Removing `specter:stop` is not actor-checked | `orchestrator/platform_gh.py#stopped` | when a scheduled run exists (O6) |
-| No lock between two invocations on one task | design.md, Slice 2 smaller choices | when a scheduled run exists (O6) |
+| No bound on how often one task restarts on row 12a: each run killed before its push starts the task fresh | `orchestrator/resume.py#quiet_rows` | when a task is killed twice in a row |
 | The bot can approve a PR another login opened; only O9 keeps that harmless on the sandbox | `docs/evals/2026-12-01-factory-limits.md` | outside the sandbox: "require approval of the most recent reviewable push" and/or code owners without the bot |
 | `refs/replace/` pushes are accepted by the platform; only the orchestrator's single refspec stops them | design.md O10 | none named |
 | The secret scan matches exact values and a few token shapes; an encoded or split secret passes | `orchestrator/scan.py#SECRET`, `orchestrator/scan.py#leak` | a real secret scanner before R3 |

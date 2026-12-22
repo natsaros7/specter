@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a `ps` that fails no longer reads as a dead run, and the docs say the task lock exists (#792)
+
+- `orchestrator/resume.py#proc_start` read any `ps` run with empty output as "process gone", including a `ps` that
+  errored or was killed, which could send a live run's task down row 12a (start fresh). It now says gone only on what a
+  dead PID gives on macOS and Linux alike, exit 1 with nothing printed; anything else is "could not tell" (row 12, held).
+- `docs/guardrails.md` and the v090 design said there is no lock between two runs of one task. There is one since v255:
+  `run_task` locks the sandbox and the task before resume. The row is now `tested` (G6 o17 u), and the known-gaps row
+  that named the missing lock gives way to the shortcut #790 added: no bound on how often one task restarts on row 12a.
+
 ### Fixed, the story PR's section 1 passes the kit's own check, and a done story names its cleanup (#782)
 
 - The spec station's Planner wrote section 1 of the story PR in five parts of its own ("What it does", "For whom" …),

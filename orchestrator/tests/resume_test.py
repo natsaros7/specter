@@ -240,8 +240,9 @@ class RowsTest(Case):
             self.assertIsNone(resume.proc_start(1))
         with mock.patch.object(resume.subprocess, "run", side_effect=OSError("no ps")):
             self.assertIsNone(resume.proc_start(1))
-        with mock.patch.object(resume.subprocess, "run", return_value=SimpleNamespace(stdout="\n", returncode=1)):
-            self.assertEqual(resume.proc_start(1), "")
+        for out, err, rc, want in (("\n", "", 1, ""), ("", "ps: bad pid\n", 1, None), ("", "", 2, None), ("", "", -9, None), ("Mon\n", "", 0, "Mon")):
+            with mock.patch.object(resume.subprocess, "run", return_value=SimpleNamespace(stdout=out, stderr=err, returncode=rc)):
+                self.assertEqual(resume.proc_start(1), want, (out, err, rc))  # "" only as a dead PID answers: exit 1, nothing printed
 
     def test_should_keep_the_hold_when_the_dead_run_pushed(self):  # rows 3 and 10 come first: a push is never reset
         self.journal(("task_start", {"pid": 4242, "lstart": "x"}), ("pushed", {"head": HEAD}))
