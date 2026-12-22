@@ -9,7 +9,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - An app restart killed the process tree of the session that had started Colima `factory`, and the VM went down in the
   middle of a task's review. `docs/run-the-factory.md` now has the agent start the VM in a new session whose parent exits
-  at once (macOS has no `setsid`), then wait for `colima status`.
+  at once (macOS has no `setsid`), with its output in a log, then wait at most 5 minutes for `colima status`.
 - A re-gate on the Mac failed twice with `Connection refused` on Testcontainers' localhost ports while another gate run
   loaded the VM, and passed on a quiet VM. The guide's "When something goes wrong" says to rerun once on a quiet VM.
 - The cleanup after a story PR merges fetches with `--prune` before its ancestor check; `kit/playbooks/final-pr.md` names

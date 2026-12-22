@@ -15,11 +15,13 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 ## Before the first run (once per machine)
 
-1. Docker, or Colima on macOS; the agent starts the VM when it is down, detached from its own session, so that an agent
-   session or app restart cannot take the VM down mid-run (#782): `python3 -c "import subprocess; subprocess.Popen(['colima',
-   'start', '<profile>'], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)"`
-   (macOS has no `setsid`: `colima` gets its own session and launchd as parent), then waits for `colima status <profile>`
-   to exit 0. A plain `colima start` from the session can go down with it. The Docker VM shares
+1. Docker, or Colima on macOS; the agent starts the VM when it is down, outside its own process tree, so that a restart
+   ending the agent's session does not end the VM mid-run (#782): `python3 -c "import subprocess; subprocess.Popen(['colima',
+   'start', '<profile>'], start_new_session=True, stdin=subprocess.DEVNULL, stdout=open('$HOME/.specter-run/colima-start.log',
+   'w'), stderr=subprocess.STDOUT)"` (macOS has no `setsid`: `colima` gets its own session and launchd as parent). Then it
+   checks `colima status <profile>` every 10 s, for at most 5 minutes, until it exits 0; past that, the start failed: the
+   agent reads `~/.specter-run/colima-start.log` and reports it as an environment failure. A plain `colima start` from the
+   session can go down with it. The Docker VM shares
    `~/.specter-run` (the factory's state folder) read-write: the containers write only under `~/.specter-run/work/<run-id>/`.
    With Colima, the `mounts` list in `~/.colima/<profile>/colima.yaml` shows it. The checkouts (`<specter>`, the sandbox, the
    second clone) can live anywhere.
