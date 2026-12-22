@@ -97,8 +97,10 @@ PY
 # line before RE judges what is left.
 RE='pr["'"'"', ]+(merge|review|close)|--approve|--auto|/merge([^_]|$)|pulls/[^ "]*/reviews|--delete|git/refs|state=closed|--remove-label|(-X|--method)["'"'"', =]+(PUT|DELETE)|(^|[[:space:]"'"'"'])[:]refs/heads/'
 ALLOW='_list\(f?"pulls/[^"/]+/reviews(/[^"/]+/comments)?\?per_page=100"\)|labels\|pulls/\\d\+/reviews\(/\\d\+/comments\)\?"$'
-# Per file on raw lines, so RE's ^ still means a line's start; prints path:line:text and fails when nothing is left.
-hits() { grep -rlE "$RE" "$@" | while IFS= read -r f; do sed -E "s#$ALLOW##g" "$f" | grep -nE "$RE" | sed "s|^|$f:|"; done | grep .; }
+# Per file on raw lines, so RE's ^ still means a line's start; the path stays out of every program, and a name that does not
+# read back (a newline in it) counts as a hit. Prints line:text then the path; fails when nothing is left.
+hits() { grep -rlE "$RE" "$@" | while IFS= read -r f; do [ -f "$f" ] || { printf 'unreadable: %s\n' "$f"; continue; }
+  sed -E "s#$ALLOW##g" "$f" | grep -nE "$RE" && printf '^ in %s\n' "$f"; done | grep .; }
 mkdir -p "$S/scratch"
 for c in 'p.gh("api", "repos/o/r/pulls/5/merge")' '"pulls/5/merge' '"repos/o/r/merges"' '"scripts/merge_bar.py"' \
   'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close","5")' 'p.gh("api","-X","PUT","x")' 'p.gh("api","--method","DELETE","x")' '["gh","pr","merge"]' 'p.gh("api","-X","PATCH","x")'\
@@ -108,6 +110,7 @@ for c in 'p.gh("api", "repos/o/r/pulls/5/merge")' '"pulls/5/merge' '"repos/o/r/m
   printf '%s\n' "$c" > "$S/scratch/x.py"; hit=0; hits "$S/scratch/x.py" >/dev/null || hit=1
   case $c in *PATCH*|*merge_bar*|p._list*) [ $hit = 1 ] || fail "o13: the grep must allow: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
 done
+printf '%s\n' 'p.gh("pr", "merge", "5")' > "$S/scratch/a|b.py"; hits "$S/scratch/a|b.py" >/dev/null || fail "o13: the grep misses a file whose name holds |"
 if hits "$O" --include='*.py' --include='*.sh' --exclude-dir=tests; then fail "o13: a forbidden platform call is in orchestrator/"; fi
 grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
 rm -f "$HOME/tok.out" "$HOME/gh.log"
