@@ -909,7 +909,7 @@ integration branch and the story PR ahead.">
 # ---------------------------------------------------------------------------------------------------------------
 SURFACES = [("board", "Factory board", "Run list, the live run's path as stars, Waiting on you, an escalation card."),
             ("spec", "Spec page", "What v230's spec_view.py renders: picture, option cards, task graph, requirements."),
-            ("status", "Status report", "Burndown drawn with the pen, story cards as star rows, the next list."),
+            ("status", "Status report", "Burndown drawn with the pen, story cards as star rows, the next list. Sample, 2026-12-11."),
             ("org", "Org chart", "The org chart, framed with its rules."),
             ("diagram", "GitHub-safe diagram", "Stand-alone SVG on a 960 viewBox: the escalation ladder."),
             ("explainer", "Explainer reel", "Six steps: a card becomes a story PR, stage and spotlight."),

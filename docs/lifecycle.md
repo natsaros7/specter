@@ -1,7 +1,7 @@
 # The factory's lifecycle: every step and check
 
 Every step and every check of a story and of one task run in the factory, the one source of `docs/img/story-journey.svg`, `docs/img/task-run.svg` and `docs/overview/task-flow.html`.
-Traced from the code at `08e2354` (the v290 story base, after v280); each Where cites `path#symbol`, which `spec_lint --cites` checks.
+Traced from the code at `08e2354` (the v290 story base, after v280); the review depth (T20, K34) was read again at `c3d15a7`; the spec send-back and the `plan` kit-contract check (`orchestrator/kitload.py#contract_fail`) are not in the tables yet, and the rest is not re-traced; each Where cites `path#symbol`, which `spec_lint --cites` checks.
 Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check` (G4) fails on a kind the rung map lacks, an undefined check, or a script step with no symbol.
 
 ## Phases
@@ -70,7 +70,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | T17a | T | build | One reformat when the writer report has no Behaviour bullets | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/assemble.py#behaviour` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K77 | `unexpected` (still no Behaviour bullets after one reformat); `infra` (dispatch failed); `tripwire` (it edited the worktree) |
 | T18 | T | gates | Gates in the gate container | script |  | `orchestrator/gaterun.py#gates`, `orchestrator/gaterun.py#gate_container` | K32, K33, K19 | to T19 (rc 1, red); `gate-limit` (timeout, output cap, export size); `docker` (env fault); `unexpected` (rc not 0 or 1); `tripwire` (green without one Gates block); `infra` (the gate container failed) |
 | T19 | T | gates | Red gates: next fix round or halt | script |  | `orchestrator/task.py#to_green` | - | to T13 (a fix round left); `gates-repeat` (red the same way as the round before, a round still left); `gates` (red after the last round) |
-| T20 | T | review | Tier label and reviewer depth | script |  | `orchestrator/review.py#tier` | K34, K19 | `infra` (tiers.py rc); `decision` (reviewer model too shallow) |
+| T20 | T | review | Tier label and reviewer depth | script |  | `orchestrator/review.py#tier` | K34, K19 | `infra` (tiers.py rc); `decision` (no runner reaches the label's tier) |
 | T21 | T | review | Review prep | script |  | `orchestrator/review.py#review` | K19, K35 | `infra` (worktree); `decision` (scanner missing, bad allow-list) |
 | T22 | T | review | Inspector reviews | agent | inspector | `orchestrator/review.py#review` | K16, K17, K10, K18, K19, K21, K22, K23, K20 | `budget-review` (cap reached); `infra` (dispatch failed); `tripwire` (containment) |
 | T23 | T | review | Parse the verdict | script |  | `orchestrator/review.py#verdict`, `orchestrator/review.py#parse_review`, `orchestrator/review.py#review` | K37, K38, K39 | to T23a (a shape fault); `tripwire` (the reviewer edited code) |
@@ -161,7 +161,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K31 | tick only | tasks.md is the base's with only task n ticked, mode unchanged | script | `orchestrator/build.py#tick_ok` |
 | K32 | project gates | the base's Gates table, run by the base's gates.py in a gate container on a fresh export of head; a task round runs the rows its diff claims (`--scope`, v265) when the base's kit knows it | script | `orchestrator/gaterun.py#gates`, `kit/scripts/gates.py#main` |
 | K33 | gate output sanity | no timeout, no docker env fault, output under the cap, export under the cap, rc 0 or 1, green ends in exactly one Gates block | script | `orchestrator/gaterun.py#gates`, `orchestrator/operations.py#tip_run` |
-| K34 | reviewer depth | tiers.py --range label's reviewer tier <= inspector model tier (tiers.py run twice) | script | `orchestrator/review.py#tier` |
+| K34 | reviewer depth | tiers.py --range label's reviewer tier reached by `runners.inspector`'s model, else by the inspector's command on `runners.planner.model` (journal `review_depth`); neither: halt (tiers.py run twice) | script | `orchestrator/review.py#tier` |
 | K35 | reviewer input screen | scan_text masks flagged lines of the builder report and withholds it past a limit; a missing scanner halts (warns, does not block) | script | `orchestrator/review.py#screened` |
 | K36 | LLM review verdict | inspector's verdict table: complete blockers send the task back a fix round | agent | `orchestrator/review.py#verdict`, `orchestrator/review.py#review` |
 | K37 | reviewer edited nothing | review worktree status clean after the review | script | `orchestrator/review.py#review` |

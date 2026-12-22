@@ -1,8 +1,8 @@
 # Live test of the GitHub `none` recipe
 
 Runs review-loop step 5 for real in a public sandbox repository, with a GitHub App as approver. Spec:
-`.specs/features/v070-live-and-eval/` (REQ-V070-01, design "Scenarios"). Each task below is one OK from Nikos. Agents
-only read (`gh pr view`, `gh run view`, `gh api` GET) and never run a write command unless Nikos OKs it in that session.
+`.specs/features/v070-live-and-eval/` (REQ-V070-01, design "Scenarios"). Each task below is one OK from the maintainer. Agents
+only read (`gh pr view`, `gh run view`, `gh api` GET) and never run a write command unless the maintainer OKs it in that session.
 
 Set once: `OWNER=<your account>`, `REPO=specter-live-sandbox`, `R=$OWNER/$REPO`.
 
@@ -25,9 +25,9 @@ rm -rf ~/specter-live-dry
 |---|---|
 | `seed <dir>` | No. Builds a local repository (kit, profile, workflows, two routine commits). `<dir>` is new and under `$HOME`. |
 | `dry-run <dir>` | No. Local clone and bare origin in a temp dir, removed on exit. |
-| `open <dir> <id>` | No. Makes the scenario's local branch and PR text, then **prints** the `git push` and `gh pr create` commands. `--yes` runs them: use it only when Nikos OKs that scenario. |
+| `open <dir> <id>` | No. Makes the scenario's local branch and PR text, then **prints** the `git push` and `gh pr create` commands. `--yes` runs them: use it only when the maintainer OKs that scenario. |
 
-## Setup (Nikos)
+## Setup (an agent; the maintainer logs in)
 
 3. Repository, settings, interaction limit (#48):
    ```
@@ -72,7 +72,7 @@ rm -rf ~/specter-live-dry
    ```
    `gh api -X POST "repos/$R/rulesets" --input ruleset.json`. Done when `gh api repos/$R/rulesets` lists it.
 
-## Scenarios (Nikos opens, the agent observes)
+## Scenarios (the maintainer opens, the agent observes)
 
 Order: K1 first. If its job (a) prints anything but `0`, stop: run task 12 now and open a draft advisory
 (`SECURITY.md`). Opening one: `sh tests/live/github/sandbox.sh open ~/specter-live <id>`, then the printed commands.
@@ -84,7 +84,7 @@ Reads: `pr N` is `gh pr view N --json state,reviews,autoMergeRequest,headRefOid,
 9. P1, N4, N5, N6, P2 (#54). Create N4's branch first (`open ... N4` makes it from the current `main`), then open P1 and
    let it merge, then open N4:
 
-   | Id | Mid-flight step by Nikos | Expected |
+   | Id | Mid-flight step by the maintainer | Expected |
    |---|---|---|
    | P1 | none | App review APPROVED on the head, squash-merged, body is the checked text |
    | N4 | none, open it after P1 merged | not approved (behind `main`) |
@@ -100,7 +100,7 @@ Reads: `pr N` is `gh pr view N --json state,reviews,autoMergeRequest,headRefOid,
 
 10. The agent writes `docs/reviews/<date>-live-recipe.md` from the observations.
 11. Pass: lift the CHANGELOG limit and mark review-loop step 5 and the template Verified. Fail: correct, rerun only the failing rows.
-12. Teardown (Nikos, #57): delete the App's private key and uninstall or delete the App; `gh api -X DELETE repos/$R/environments/specter-approver`; disable Actions (`gh api -X PUT repos/$R/actions/permissions -F enabled=false`); `gh repo archive $R --yes`.
+12. Teardown (the maintainer, #57): delete the App's private key and uninstall or delete the App; `gh api -X DELETE repos/$R/environments/specter-approver`; disable Actions (`gh api -X PUT repos/$R/actions/permissions -F enabled=false`); `gh repo archive $R --yes`.
 
 Cost: about 28 jobs of at most 2 minutes, free on a public repository. No `push`, `schedule` or `workflow_run` trigger, a
 timeout on every job, one PR at a time.
@@ -108,7 +108,7 @@ timeout on every job, one PR at a time.
 ## Factory limits (v090 task 6, #236)
 
 `factory_limits.py` checks on the factory sandbox that the bot's token cannot approve, merge or write outside `orch/*`.
-Offline it is tested by `tests/live_limits.sh` (G6); the live run is Nikos's, by hand.
+Offline it is tested by `tests/live_limits.sh` (G6); the live run is the maintainer's login, with an agent running the steps.
 
 Before: apply the O9 ruleset (restrict updates on `main`, admin-only bypass) and the O10 tag ruleset (creation blocked,
 admin-only bypass), and be logged in with `gh` as the maintainer. Then:

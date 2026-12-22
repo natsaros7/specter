@@ -1,7 +1,7 @@
 # Acme Shop example
 
 A small, fictional online shop with real code and a complete specter spec tree. It has two jobs. It shows what a
-specter-managed project looks like, and it is the test project for the agent workflow that v060 builds in slices.
+specter-managed project looks like, and it is the project the factory's eval runs use.
 
 The code is Java 21, Spring Boot 4.1 and Spring Modulith 2.1, built with the Maven wrapper.
 

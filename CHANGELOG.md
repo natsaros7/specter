@@ -129,6 +129,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Docs
 
+- Audit of the docs, pictures and deck against the code (#788): the seat paragraph, the review-depth rows (#650), the
+  Build and Inspection manager routing and the gate network note match the code; the operating-model page, the go-flow,
+  daily-loop and task-run pictures, the factory page, the deck, two screenshots and the live READMEs are corrected;
+  the orphan `docs/assets/report.png` is deleted. `docs/lifecycle.md` is re-read for review depth only.
 - The roadmap has two pictures, both generated: a timeline read from `docs/roadmap.md` (releases, now, next, 1.0, the
   vision's eight points) and a burndown of open issues per milestone, drawn from a committed snapshot that
   `docs_diagrams.py snapshot` refreshes.
@@ -161,10 +165,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - `spec_lint.py` FAILs a Gates table in `steering/spec-rules.md` that `gates.py` would refuse, such as an unescaped `|`
   in a command, once setup is complete. Before, only the gate run found it (#747).
 
-### Changed, the factory runs on specter itself (v310, #727)
+### Changed, specter's own kit is a link (v310, #727)
 
-- Specter is installed in itself: a committed link `.specs/kit -> ../kit` gives the factory a kit at specter's base, so it
-  runs on a plain clone of specter. The scratch copy, its build script and its porting steps are gone.
+- Specter is installed in itself: a committed link `.specs/kit -> ../kit` gives its gates and tools a kit at specter's base,
+  and the factory then ran on a plain clone of specter. On 2026-12-20 the maintainer decided the factory stops running on
+  specter (see the roadmap); the link stays. The scratch copy, its build script and its porting steps are gone.
 - The gate box runs specter's own rows: in container runtime it refuses a row in which a word that is not a flag names
   docker, so `--docker` passes, and `tests/gates.sh --docker` runs bare inside a container. The assemble station passes
   `--specs .specs` to `ready.py`, and the workspace guard also covers the link's target (`kit/*`).
@@ -172,8 +177,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   cannot edit the harness that judges it; the tests that script runs stay editable, and host mode's row check still wants
   the script guarded on purpose (#742).
 - One run recipe and driver, `tests/live/factory/README.md` and `line.py`: a plain clone, the App and ruleset checks, the
-  labels, container runtime, the driver's second clone; task PRs merge into `orch/<feature>/integration` on specter and the
-  story PR to `main` is the maintainer's.
+  labels, container runtime, the driver's second clone; task PRs merged into `orch/<feature>/integration` on specter and the
+  story PR to `main` was the maintainer's (retired 2026-12-20: the factory runs only on other repositories).
 - History reworded, not deleted: the specs `v130-r3-run1` and `v241-box-image-step` (renamed), the evals and the retros say
   "a scratch copy of specter"; numbers, outcomes and dates are unchanged. `tests/docs_check.py` (G4) fails on the old name.
 - Kit, installed on upgrade: `tiers.py` `GUARDED` also holds `.specs/kit` itself, so a change that repoints the

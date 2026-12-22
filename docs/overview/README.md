@@ -39,7 +39,7 @@ The roadmap page opens with two more generated pictures: [the roadmap timeline](
 
 ## Screenshots
 
-Every screenshot comes from a command run on the acme-shop example in a sandbox built with the recipe in [`examples/acme-shop/README.md`](../../examples/acme-shop/README.md). The raw text sits next to each PNG. `tiers-staged`, `tiers-range`, `ready` and `evidence` were re-captured at 0.10.0 (new reason lines, `- relabelled:`, the `none` size and complexity rules); `tiers --check` and `gates` are from 0.8.0, and their output has not changed since; the spec report was regenerated on 2026-12-11 (0.13.0). Absolute paths are replaced by `~`.
+Every screenshot comes from a command run on the acme-shop example in a sandbox built with the recipe in [`examples/acme-shop/README.md`](../../examples/acme-shop/README.md). The raw text sits next to each PNG. `tiers-staged`, `tiers-range`, `ready` and `evidence` were re-captured at 0.10.0 (new reason lines, `- relabelled:`, the `none` size and complexity rules); `tiers --check` is from 0.8.0 and its output has not changed since; `gates` (the `- started at:` line) and `evidence` (the `- relabelled:` wording) were redrawn on 2026-12-22 from the scripts' current print statements; the spec report was regenerated on 2026-12-11 (0.13.0). Absolute paths are replaced by `~`.
 
 | Screenshot | Command | Raw text |
 |---|---|---|
@@ -54,7 +54,7 @@ Every screenshot comes from a command run on the acme-shop example in a sandbox 
 Sandbox changes you should know about, since the screenshots depend on them:
 
 - `merged_ref` is set to `main`, so staged and range labels have a base.
-- The Gates table is cut to the two script rows (G4, G5) because the Maven gates need JDK 21.
+- The Gates table is cut to the demo project's own two script rows, G4 Spec lint and G5 Citations (not specter's gates of those numbers), because the Maven gates need JDK 21.
 - Evidence thresholds are small (min merged 3, human-caught max 50%) so nine demo commits can show `eligible` and `breach`.
 - The history has `Human-Findings: 0` trailers on the domain commits (the routine tier is `none`, so it carries none) and one `git revert`. The PR text (with `rounds:` and `complexity: trivial`), including the reviewer model ids, is written by hand as demo input; only the scripts' output is real.
 - The terminal PNGs are the captured text rendered into a dark HTML page (redrawn in palette C on 2026-12-11, text unchanged). The spec report is the real page, generated from the acme-shop example.

@@ -6,7 +6,7 @@
 #   ... --fresh                           treat an existing .specs/ as new (default: keep it, "adopt mode")
 #   ... --hook                            adopt mode installs no git hook by default; this adds it
 #   ./install.sh --user                   add the spec-first skill at user level for every agent detected
-#   ... --agents=codex,claude             override agent detection (claude, codex, cursor, gemini, copilot)
+#   ... --agents=codex,claude             override agent detection (claude, codex, cursor, gemini, copilot, antigravity)
 #   ./install.sh <target> --detect        show which agents would be wired, and why; changes nothing
 #   ... --from-go                         used by GO.md: shorter closing message
 #   ./install.sh <target> --uninstall     remove the kit and marker blocks; your specs stay

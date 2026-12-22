@@ -30,7 +30,7 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
    meeting runs on deep; retro analysis runs on standard, and the Organizer synthesises it.
 
 Managers are deep but are called only at a decision point, never on every step. A feature team is at most 3 builders
-and 1 inspector under the station managers. "Seat today: empty" means the code for that seat has not landed. The three station managers have code for routed halts: in a
+and 1 inspector under the station managers. The three station managers have code for routed halts: in a
 specter-run with the platform on and the container runtime, their seat answers one manager-rung halt (see the escalate playbook). The
 Operations manager also runs in `organize.py` at story start (the floor preflight, the card and spec guards) and story end (cleanup
 and the digest). Everywhere

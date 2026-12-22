@@ -15,7 +15,7 @@ flowchart LR
   R -- "clean, at the bar" --> C[Script merges into<br/>the integration branch]
   R -- "clean, none" --> A[ready.py --auto-merge job approves:<br/>platform auto-merge]
   G -- "red after round 2" --> H[Build manager, with both outputs]
-  R -- "blockers after round 2" --> H
+  R -- "blockers after round 2" --> I[Inspection manager, with both outputs]
 ```
 
 ## Steps

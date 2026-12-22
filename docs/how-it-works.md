@@ -26,7 +26,7 @@ A task run ends at a pushed branch with a PR, or at a halt. Every check and wher
 - **Setup.** Checks the task is ready, reconciles it with the journal and the platform so a rerun picks up where it stopped, and prepares the worktrees. No agent.
 - **Pass list.** The Inspector writes what done means for this task from the spec. It is committed before any code and the Builder may not edit it.
 - **Build.** The Builder writes the failing test, then the code, in a box container. A fix round runs here again with the failure as input.
-- **Gates.** The project's gates run from a trusted copy of the base in a second container with no network. No agent.
+- **Gates.** The project's gates run from a trusted copy of the base in a second container with no network (with `gate_docker` on, the gate reaches the network: see [guardrails](guardrails.md#1-agent-box-and-gate-container)). No agent.
 - **Review.** The Inspector reads the diff against the spec and the pass list in a fresh context and lists blockers and advisories.
 - **Assemble.** Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents.
 - **Publish.** Pushes `orch/<feature>/task-<n>` and opens the PR on the platform.
@@ -52,7 +52,7 @@ The orchestrator is the line; the company is who runs it and who decides what. T
 
 ![The factory's company: ten roles with their tiers and reporting lines, filled and empty seats](img/org-chart.svg)
 
-Building is cheap, inspection costs more, and planning and decisions get the best model. The Builder runs on light, the Inspector on standard (deep on the trust layer), and the Planner, the Organizer, the Board and the three station managers on deep, called only at a decision point. Gates & tools are scripts and decide pass or fail. Today the Maintainer, the Builder, the Inspector and the scripts have seats in code, and the Planner runs the deep fix round; the Board sits only for retros. The three station managers have code only for routed halts, of a task in a specter-run or of a story stage in the organizer (one dispatch, then release, Board or maintainer); a factory defect reaches no seat and is filed as an issue. A session acts in every other seat by its card and logs each step-in, until the next stories under #343 give those seats code.
+Building is cheap, inspection costs more, and planning and decisions get the best model. The Builder runs on light, the Inspector on standard (deep on the trust layer), and the Planner, the Organizer, the Board and the three station managers on deep, called only at a decision point. Gates & tools are scripts and decide pass or fail. Today the Maintainer, the Builder, the Inspector and the scripts hold their seats in full. The Planner does the spec station and the deep fix round (the goal brainstorm is by hand). The Organizer carries one picked card to a story PR (`organize.py`). The Operations manager runs story start and story end in code. The Build, Inspection and Operations managers answer routed halts of a task in a specter-run or of a story stage in the organizer (one dispatch, then release, Board or maintainer). The Board sits only for retros; a factory defect reaches no seat and is filed as an issue. A session acts in every other seat by its card and logs each step-in, until the next stories under #343 give those seats code.
 
 ![The escalation ladder: station, manager, Board, Maintainer, with the tripwire as a hard stop; beside it, the two merge levels](img/ladder.svg)
 

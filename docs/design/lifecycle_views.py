@@ -101,8 +101,10 @@ def seat_rungs():
 
 # ---------------------------------------------------------------------------------------------------- facts as words
 
-def who(d, role):
-    return f"{role.title()} ({d['models'][role]})"
+def who(d, role, review=False):
+    """review: the review station runs on the planner's model for a deep label (orchestrator/review.py#pick_runner)."""
+    deep = f"; {d['models']['planner']} on a deep label" if review and role == "inspector" else ""
+    return f"{role.title()} ({d['models'][role]}{deep})"
 
 
 def rounds_text(d):
@@ -245,7 +247,7 @@ def station_rows(d):
     rows = []
     for key, steps in groups.items():
         rs = roles(steps)
-        whom = "script" if not rs else "AI · " + (rounds_text(d) if set(rs) >= set(d["rounds"]) else ", ".join(who(d, r) for r in rs))
+        whom = "script" if not rs else "AI · " + (rounds_text(d) if set(rs) >= set(d["rounds"]) else ", ".join(who(d, r, key == "review") for r in rs))
         own = [d["checks"][c] for c in dict.fromkeys(c for s in steps for c in s["checks"]) if c not in wrap]
         if rs:
             own.insert(0, {"Id": "WRAP", "Check": f"+ {len(wrap)} AI-run checks", "Actor": "script", "Verifies": "", "Where": ""})
@@ -348,7 +350,8 @@ def step_tables(d):
     for p in d["phases"]:
         trs = ""
         for s in (s for s in d["steps"] if s["Phase"] == p["Phase"]):
-            whom = e(s["Actor"]) + "".join(f" · {e(who(d, r.strip()))}" for r in s["Role"].split(",") if r.strip())
+            rev = s["Station"] == "review"
+            whom = e(s["Actor"]) + "".join(f" · {e(who(d, r.strip(), rev))}" for r in s["Role"].split(",") if r.strip())
             trs += (f'<tr id="{e(s["Id"])}"><td><code>{e(s["Id"])}</code></td><td><b>{e(s["Step"])}</b><div class="where">'
                     f'{e(s["Where"].replace("`", ""))}</div></td><td>{whom}</td><td>{chips(d, s["checks"])}</td>'
                     f'<td class="fail">{e(s["On failure"].replace("`", ""))}</td></tr>')
