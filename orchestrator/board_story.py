@@ -46,10 +46,22 @@ def build_story(issue, js, runs):
 
 
 def build_stories(org, runs):
-    """org: [(run id, events)] of organizer journals, newest first. One lane per issue, the newest first."""
-    lanes = {}
+    """org: [(run id, events)] of organizer journals, newest first. One lane per repo and issue (#45 of one repo is not #45 of
+    another). A journal that names no repo (organize_skip) joins the newest lane with its issue: the organizer works one repo
+    at a time. shortcut: task runs join by feature name (task_start names no repo); give task_start the repo if two repos share one."""
+    lanes, loose = {}, []
     for rid, ev in org:
         issue = next((e.get("issue") for e in ev if e.get("event") in ORG and type(e.get("issue")) is int), None)
+        repo = next((str(e["repo"]) for e in ev if e.get("event") in ORG and e.get("repo")), None)
         if issue is not None:
-            lanes.setdefault(issue, []).append((rid, ev))
-    return [build_story(i, js, runs) for i, js in lanes.items() if any(e.get("event") == "organize_stage" for _, ev in js for e in ev)]
+            (lanes.setdefault((repo, issue), []) if repo else loose).append((rid, ev, issue))
+    for rid, ev, issue in loose:
+        key = max((k for k in lanes if k[1] == issue), key=lambda k: lanes[k][0][0], default=None)  # run ids start with their time
+        if key is not None:
+            lanes[key].append((rid, ev, issue))
+    out = []
+    for (_, issue), js in lanes.items():
+        js = sorted(((rid, ev) for rid, ev, _ in js), reverse=True)
+        if any(e.get("event") == "organize_stage" for _, ev in js for e in ev):
+            out.append(build_story(issue, js, runs))
+    return sorted(out, key=lambda s: s["last"] or 0, reverse=True)

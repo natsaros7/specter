@@ -111,11 +111,14 @@ class Story(Tmp):
                                       ("usage", t - 60, {"role": "inspector", "total_cost_usd": 0.2}), ("dispatch", t - 50, {"role": "builder"})])
         journal(self.state, f"{stamp(t - 5)}-{gone}", [("organize_skip", t - 5, {"issue": 45, "why": "held"})])
         journal(self.state, f"{stamp(t - 2 * 86400)}-{gone}", [("organize_stage", t - 2 * 86400, {**stage("spec-review"), "issue": 9})])
+        # #45 of another repo, an hour ago: its own lane, never this story's spend
+        journal(self.state, f"{stamp(t - 3600)}-{gone}", [("organize_stage", t - 3600, {**stage("spec"), "repo": "o/other", "feature": "x"}),
+                                                          ("usage", t - 3500, {"role": "planner", "total_cost_usd": 0.86})])
 
     def test_should_make_one_story_lane_when_organizer_journals_share_an_issue(self):
         b = board_model.collect(self.state, self.now)
         self.assertEqual({r["id"] for r in b["runs"]}, {self.t1, self.t2})
-        self.assertEqual(len(b["stories"]), 1)
+        self.assertEqual([(s["repo"], s["issue"]) for s in b["stories"]], [("o/r", 45), ("o/other", 45)])
         s = b["stories"][0]
         self.assertEqual((s["issue"], s["feature"], s["stage"], s["live"], s["held"]), (45, "vo", "tasks", True, None))
         self.assertEqual([t["n"] for t in s["tasks"]], [2, 1])
