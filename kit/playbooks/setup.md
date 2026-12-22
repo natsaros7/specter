@@ -28,9 +28,11 @@ Never ask a question that already has an answer there.
 
 Setup still runs, with less to find (#541). Where a phase below needs code, do this instead:
 
-- **Phase 0:** with no commit, `git rev-parse` fails: write `grounded: no commit yet on <branch>, <date>`.
-- **Phases 1 and 2:** one Facts row, `Empty repository: no code, no commit` (evidence: `git ls-files` lists only what the
-  installer wrote). No domains yet: the first feature that adds a deployable adds its domain.
+- **Phase 0:** with no commit, `git rev-parse` fails: write `grounded: no commit yet on <branch>, <date>`. Once GO.md's
+  Step 6 commit exists, put its short sha there (`refresh.md` grounds against it).
+- **Phases 1 and 2:** one Facts row, `Empty repository: no code` (evidence: `git ls-files` lists no source file, none at
+  all before the first commit, and `git status --short` shows only the installer's files). No domains yet: the first
+  feature that adds a deployable adds its domain.
 - **Phase 3:** in place of the questions about what exists, ask what the system will do and for whom (it becomes the
   Overview of `system/architecture.md`). Q4: there is no build yet, so the Gates table starts with the spec lint row
   alone, and the first feature's gate task adds the build and test rows.

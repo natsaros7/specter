@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Script gate for the spec layer. Structural only: no AI and no network. Python 3.8+, stdlib only.
 
-Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature-dir-name ...]
+Usage: python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] [feature ...]   a name, or its folder's path
        python3 .specs/kit/scripts/spec_lint.py [--specs DIR] [--json] --cites    check citations only
        python3 .specs/kit/scripts/spec_lint.py --members-root DIR   where a platform's member repos are checked out; --members (platform root, no --cites or names) lints it, then each member
        python3 .specs/kit/scripts/spec_lint.py --hash-term <word>               digest to add to denylist_sha256
@@ -644,7 +644,7 @@ def lint_all(specs, names=(), members_root=None):
     trace_path = specs / "system" / "traceability.md"
     traceability = trace_path.read_text() if trace_path.exists() else None
     targets = [features_dir / feature_name(specs, n) for n in names] or (
-        sorted(p for p in features_dir.iterdir() if p.is_dir()) if features_dir.is_dir() and not names else [])
+        sorted(p for p in features_dir.iterdir() if p.is_dir()) if features_dir.is_dir() else [])
     defined_re = re.compile(r"\[(" + config["req_id_pattern"] + r")\]")
     domain_reqs = frozenset(i for p in sorted(specs.glob("domains/*/requirements.md")) for i in defined_re.findall(p.read_text()))
     member_ids, unchecked, member_fails = {}, [], []
