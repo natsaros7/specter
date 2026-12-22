@@ -375,4 +375,5 @@ def collect(state, now):
     except Exception:  # noqa: BLE001 - same: a poisoned organizer journal drops the lanes, never the board
         stories = []
     recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]
-    return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent)}
+    return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent),
+            "lanes": stories}

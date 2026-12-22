@@ -163,16 +163,17 @@ class Story(Tmp):
         self.assertEqual([(s["repo"], s["issue"]) for s in board_story.build_stories([norepo], [])], [("", 33)],
                          "a journal from before stages named the repo still makes its lane")
 
-    def test_should_render_the_lane_with_its_stages_tasks_and_spend(self):
-        page = board_view.render(board_model.collect(self.state, self.now))
-        self.assertIn('class="panel lane"', page)
-        self.assertIn("Spec approval", page)
-        self.assertIn("$1.55 of $2.50", page)
-        self.assertIn(f'href="#run-{self.t1}"', page)
+    def test_should_list_the_story_with_its_stage_spend_and_task_runs_to_follow(self):
+        snap = {"docker": None, "error": "x", "containers": [], "at": None}
+        page, _ = board_live.page(self.state, self.now, snap, "tok")
+        story = page[page.index('<div class="story">'):]
+        self.assertIn("$1.55 of $2.50", story)
+        self.assertIn(f'href="?run={self.t1}"', story)  # REQ-V380-07: a story's task run is followed by its id
+        self.assertIn('<li class="st done" data-k="pick"', page)  # the followed run is the lane's: its story stations come from it
 
 
 class Waiting(Tmp):
-    """REQ-V370-03: a rerun settles an escalation; the cast shows what the run ran."""
+    """REQ-V370-03: a rerun settles an escalation; a step names the model its run ran."""
 
     def esc(self, rid, t):
         work = self.state / "work" / rid
@@ -196,9 +197,11 @@ class Waiting(Tmp):
         journal(self.state, "20261222T110000-1", [("task_start", self.now - 1800, {"feature": "f", "n": 3, "repo": "o/b"}), ("pushed", self.now - 1700, {})])
         self.assertEqual(len(board_model.collect(self.state, self.now)["escalations"]), 1)
 
-    def test_should_show_the_runs_models_in_the_cast(self):
+    def test_should_name_a_steps_model_from_its_run_not_the_config(self):
         journal(self.state, "20261222T110000-1", [("task_start", self.now - 60, {"feature": "f", "n": 1}),
                                                    ("run_setup", self.now - 60, {"runners": {"builder": {"model": "claude-x-builder"}}}),
+                                                   ("dispatch", self.now - 50, {"role": "builder"}),
+                                                   ("dispatched", self.now - 20, {"role": "builder", "rc": 0, "seconds": 30, "report_exists": True}),
                                                    ("pushed", self.now - 10, {})])
         journal(self.state, "20261222T120000-1", [("organize_stage", self.now - 5, {"issue": 9, "stage": "spec", "feature": "f"})])
         (self.state / "config.json").write_text(json.dumps({"runners": {"builder": {"model": "claude-stale-config"}}}))
@@ -247,18 +250,11 @@ class Health(Tmp):
         self.assertIsNone(h["docker"])
         self.assertEqual(h["containers"], [])
 
-    def test_should_list_the_last_five_tool_calls_clipped_and_never_a_result(self):
-        self.live_run(30)
-        calls = board_live.tool_calls(self.state / "work" / self.me / "reports" / "build-0.md.stdout")
-        self.assertEqual([c[0] for c in calls], ["Edit", "Bash", "Grep", "Grep", "Grep"])
-        self.assertEqual(calls[1], ["Bash", ("mvn -q test " + "x" * 300)[:119] + "…"])
-        self.assertNotIn("SECRET-RESULT", json.dumps(calls))
-
     def test_should_render_the_health_panel_and_mark_a_quiet_run(self):
         self.live_run(1200)
         snap = board_live.health(self.fake_docker())
         page, _ = board_live.page(self.state, self.now, snap, "tok")
-        for want in ("Line health", "27.4.1", "specter-box-1", "quiet", "src/A.java", 'name="token" value="tok"', 'data-v="'):
+        for want in ("Line health", "27.4.1", "specter-box-1", "quiet", 'name="token" value="tok"', 'data-v="'):
             self.assertIn(want, page)
         self.assertNotIn("SECRET-RESULT", page)
         self.assertNotIn('http-equiv="refresh"', page)
@@ -295,7 +291,7 @@ class Serve(Tmp):
     def test_should_serve_the_board_and_a_version_that_moves_with_the_journal(self):
         code, page, headers = self.call("GET", "/")
         self.assertEqual(code, 200)
-        self.assertIn("The factory floor", page)
+        self.assertIn("<h1>Control room</h1>", page)
         self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
         v1 = self.call("GET", "/v")[1]
         self.assertEqual(self.call("GET", "/v")[1], v1)

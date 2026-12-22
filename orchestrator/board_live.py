@@ -15,27 +15,19 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 import board
 import board_model
 import board_proc
 import board_view
 import core
+from board_journey import clip
 
 PORT = 8765
 HEALTH_S = 10  # docker is asked this often, in one thread, so a slow daemon never holds a page
 QUIET_S = 600  # a live run with no journal line and no agent output this long reads quiet (REQ-V370-05)
-TOOLS = 5
-CLIP = 120
-TAIL = 512_000  # stream-json lines carry whole tool results: the latest calls are read from the file's tail only
-TARGET = ("file_path", "path", "pattern", "command", "url", "description", "prompt")  # what a call is about, first found wins
 FORM_MAX = 4096
-
-
-def clip(v, n=CLIP):
-    v = " ".join(str(v).split())
-    return v if len(v) <= n else v[:n - 1] + "…"
 
 
 # --- health (REQ-V370-05) ------------------------------------------------------------------------------------------------------
@@ -66,32 +58,6 @@ def health(env=None):
             "endpoint": clip(where, 120)}
 
 
-def tool_calls(path, n=TOOLS):
-    """The last n tool calls of an agent's stream-json stdout: [name, target]. Only tool_use blocks are read, never a result."""
-    try:
-        with open(path, "rb") as f:
-            size = f.seek(0, 2)
-            f.seek(max(size - TAIL, 0))
-            lines = f.read().decode("utf-8", "replace").splitlines()[1 if size > TAIL else 0:]  # a cut first line is dropped
-    except OSError:
-        return []
-    work = str(Path(path).parent.parent) + "/"  # <work>/reports/<name>.stdout: a target reads base/..., task/... or outbox/...
-    rel = lambda t: t.replace(work, "")
-    calls = []
-    for line in lines:
-        try:
-            e = json.loads(line)
-        except (ValueError, RecursionError):
-            continue
-        msg = e.get("message") if isinstance(e, dict) and e.get("type") == "assistant" else None
-        content = msg.get("content") if isinstance(msg, dict) else None
-        for b in content if isinstance(content, list) else ():
-            if isinstance(b, dict) and b.get("type") == "tool_use":
-                inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                calls.append([clip(b.get("name"), 40), clip(rel(next((inp[k] for k in TARGET if isinstance(inp.get(k), str)), "")))])
-    return calls[-n:]
-
-
 def mtime(p):
     try:
         return p.stat().st_mtime
@@ -100,20 +66,17 @@ def mtime(p):
 
 
 def watch(state, r, now):
-    """A live run's process, its last activity (journal or agent output) and its agent's latest calls."""
+    """A live run's process and its last activity (journal or agent output); its calls are board_journey's."""
     m = board_proc.RUN_ID.fullmatch(r["id"])
     outs = sorted((t, p) for p in (Path(r["work"]).glob("reports/*.stdout") if r["work"] else ()) if (t := mtime(p)) is not None)
     mt = [t for t in (mtime(Path(state) / "journal" / f"{r['id']}.jsonl"), outs[-1][0] if outs else None) if t is not None]
     last = max(mt) if mt else r["start"]
-    agent = next((s["role"] for s in r["steps"] if s["state"] == "live" and s["role"]), None)
-    return {"id": r["id"], "feature": r["feature"], "n": r["n"], "pid": m[2] if m else None, "last": last,
-            "quiet": last is not None and now - last > QUIET_S, "agent": agent, "out": outs[-1][1].name if outs else None,
-            "tools": tool_calls(outs[-1][1]) if outs else []}
+    return {"id": r["id"], "pid": m[2] if m else None, "last": last, "quiet": last is not None and now - last > QUIET_S}
 
 
-def model(state, now):
+def model(state, now, run=None):
     """board.model plus what only the served page shows; organizer lanes need no watch: their task runs carry it."""
-    b = board.model(state, now)
+    b = board.model(state, now, run=run)
     return b, [watch(state, r, now) for r in b["live"]]
 
 
@@ -135,9 +98,9 @@ def version(state, snap, token):
     return h.hexdigest()[:16]
 
 
-def page(state, now, snap, token):
+def page(state, now, snap, token, run=None):
     v = version(state, snap, token)  # first: a line written during the render moves /v past this page, so it swaps again
-    b, watches = model(state, now)
+    b, watches = model(state, now, run)
     serve = {"token": token, "v": v, "health": snap, "watch": watches, "stop": (Path(state) / "STOP").exists()}
     return board_view.render({**b, "serve": serve}), v
 
@@ -174,9 +137,15 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self._foreign():
             return self._send(403, b"forbidden\n")
-        path, srv = self.path.split("?")[0], self.server
+        url, srv = urlsplit(self.path), self.server
+        path = url.path
         if path == "/":
-            html = page(srv.state, time.time(), srv.snap(), srv.token)[0]
+            run = parse_qs(url.query).get("run", [None])[0]  # REQ-V380-07: which run the page follows
+            if run is not None and not board_proc.RUN_ID.fullmatch(run):
+                return self._send(400, b"bad run id\n")
+            if run is not None and not any(p.stem == run for p in (srv.state / "journal").glob("*.jsonl")):
+                return self._send(404, b"no such run\n")
+            html = page(srv.state, time.time(), srv.snap(), srv.token, run)[0]
             return self._send(200, html.encode(), "text/html; charset=utf-8", [("Content-Security-Policy", board_view.csp(True) + "; frame-ancestors 'none'")])
         if path == "/v":
             return self._send(200, version(srv.state, srv.snap(), srv.token).encode())

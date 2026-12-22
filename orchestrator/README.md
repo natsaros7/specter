@@ -60,11 +60,14 @@ container runtime removes both. Selftest (G6): `sh orchestrator/selftest.sh`; `O
 ## Factory board
 
 `specter_run.py board [--open]` writes `~/.specter-run/board.html` from the newest 50 journals, the escalation briefs, the
-gate outputs and each run's models, laid out like a GitHub Actions run page: the runs (running first); the selected run's
-pipeline (Pass list, Build, Verify, Gates, Review, then PR or Escalated; a red round loops into a fix row); a side panel per
-node (agent, model, tokens, cost, gates by name, raw journal lines); **Waiting on you** (escalations with their next action,
-and open PRs from `~/.specter-run/prs.json`, the output of `gh pr list --json number,title,url,author`, which you refresh).
-An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
+gate outputs and each run's models. It follows one task through the factory ([REQ-V380-05]): the live run, else the
+newest. The floor draws its twelve stations in three zones (the story: Pick, Spec, Approval; the run: Preflight, Pass list,
+Build, Verify, Gates, Review, PR; into the story: Merge at the bar, Close), each with who ran it, how long and its cost; a
+ghost sits on the open station and a red check's loop back to Build counts the fix rounds. Under it the trace puts each
+run station on the run's time axis with a tick per tool call; drag the playhead, play or step to replay the run, and the
+station under it opens with its tool calls, gate rows and report lines ([REQ-V380-06]). Then **Waiting on you**
+(escalations with their next action, and open PRs from `~/.specter-run/prs.json`, the output of `gh pr list --json
+number,title,url,author`, which you refresh). An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
 (`settled`, for a task the maintainer finished by hand; resume never reads it) follows its `escalated` line (#808).
 With a `queue` in the config the left rail shows the GitHub Project from `~/.specter-run/queue.json`, which
 `board --refresh-queue` fetches read-only. The page never runs `gh`, escapes every value, keeps only http(s) links, blocks any
@@ -79,12 +82,13 @@ settles its earlier escalation.
 
 `specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/` from its own session (pid in
 `~/.specter-run/serve.pid`, log in `serve.log`; a second `--detach` prints the URL, `--stop` ends it). Each request renders
-the journals afresh; the page polls `/v` every 2 s and swaps itself in place, keeping scroll, the selected run and an open
-panel. The top line says which run is at which step and who works it; **How to read this page** explains the rest
-([REQ-V370-07]). The selected run comes first, with its live agent's last five tool calls, then **Line health** in one line
-(Details opens it), Waiting on you and the story lanes; the rail folds runs before today. Line health: docker's server version and running containers (the docker its environment names, so start it
-with the runs' `DOCKER_HOST`) and STOP; with the run, its process and last activity (marked quiet after 10 minutes) and its
-agent's tool calls from the dispatch's stream (names and targets relative to the run's work dir, never results). **Stop the line** writes
+the journals afresh; the page polls `/v` every 2 s and swaps itself in place, keeping scroll, the playhead and the open
+station; while the run is live the playhead follows it until you move it. The rail lists today's runs (older ones
+folded) and the stories; a click follows that run at `/?run=<id>`, an id that must match a run id and an existing journal
+([REQ-V380-07]). The top line names the followed task (repo, story, task and its title), Docker and its containers, STOP
+and what waits on you; **Line health** folds the details (the docker its environment names, so start it with the runs'
+`DOCKER_HOST`). A running agent shows its input and cache tokens and its tool calls so far (targets relative to the run's
+work dir, never results); its dollar cost lands when it ends. **Stop the line** writes
 `~/.specter-run/STOP`; **Clear STOP** removes it. Both need the page's per-start token, a loopback `Host` and a same-origin
 `Origin`; GET changes nothing. It binds 127.0.0.1 only.
 

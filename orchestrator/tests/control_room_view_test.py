@@ -23,37 +23,28 @@ from core import Journal  # noqa: E402
 class Readable(crt.Tmp):
     """REQ-V370-07: a first look says what runs now, explains the page, and keeps history folded."""
 
-    def test_should_lead_with_the_live_run_in_plain_words_then_health_waiting_and_stories(self):
+    def test_should_lead_with_the_followed_run_in_plain_words_then_waiting_and_health(self):
         crt.Health.live_run(self, 30)
         journal(self.state, "20261222T090000-1", [("organize_stage", self.now - 99, {"issue": 9, "repo": "o/r", "stage": "spec", "feature": "s"})])
         page, _ = board_live.page(self.state, self.now, board_live.health(crt.Health.fake_docker(self)), "tok")
-        self.assertIn("Right now: f, task 1 is at Build: the Builder is working", page)
-        order = [page.index(k) for k in ('class="panel run', 'class="panel health"', 'id="waiting"', 'class="panel lane"')]
-        self.assertEqual(order, sorted(order))
-        self.assertLess(page.index("Builder now, latest calls"), page.index('class="panel health"'))  # the activity sits with its run
+        self.assertIn("Build: the Builder is working", page)
+        order = [page.index(k) for k in ('<header class="top">', 'class="story"', 'class="followed"', 'id="waiting"', 'id="health"')]
+        self.assertEqual(order, sorted(order))  # the rail (stories) beside the followed run, then what waits and the health fold
 
     def test_should_explain_the_page_and_fold_runs_before_today(self):
         old = self.now - 3 * 86400
         journal(self.state, f"{stamp(old)}-1", [("task_start", old, {"feature": "old-f", "n": 1}), ("pushed", old + 9, {})])
         journal(self.state, f"{stamp(self.now - 60)}-1", [("task_start", self.now - 60, {"feature": "today-f", "n": 2}), ("pushed", self.now - 9, {})])
         page = board_view.render(board_model.collect(self.state, self.now))
-        self.assertIn('<details class="explain" id="explain" open><summary>How to read this page', page)
-        self.assertLess(page.index("today-f"), page.index('<details id="older-runs"><summary>Older runs (1)'))
-        self.assertLess(page.index('id="older-runs"'), page.index("old-f"))
-        self.assertIn("Nothing is running right now.", page)
+        self.assertIn('<details class="panel fold explain" id="explain"><summary>How to read this page', page)
+        rail = page[page.index('id="rail"'):]
+        self.assertLess(rail.index("today-f"), rail.index('<details id="older-runs"><summary>Older runs (1)'))
+        self.assertLess(rail.index('id="older-runs"'), rail.index("old-f"))
+        self.assertIn("idle · as of", page)
 
     def test_should_say_delivered_and_failed_in_plain_words(self):
         self.assertIn("delivered", board_view.chip("dest"))
         self.assertIn("failed", board_view.chip("bad"))
-
-    def test_should_show_a_tool_target_relative_to_the_runs_checkout(self):
-        crt.Health.live_run(self, 30)
-        work = self.state / "work" / self.me
-        out = work / "reports" / "build-0.md.stdout"
-        call = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "9", "name": "Read",
-                                                              "input": {"file_path": f"{work}/base/src/B.java"}}]}}
-        out.write_text(out.read_text() + json.dumps(call) + "\n")
-        self.assertEqual(board_live.tool_calls(out)[-1], ["Read", "base/src/B.java"])
 
     def test_should_date_an_escalation_by_when_it_escalated(self):
         t, work = self.now - 9000, self.state / "work" / "20261222T100000-1"
@@ -63,13 +54,17 @@ class Readable(crt.Tmp):
         page = board_view.render(board_model.collect(self.state, self.now))
         self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(t + 7200)), page)
 
-    def test_should_name_a_quiet_live_run_in_the_top_line(self):
+    def test_should_mark_a_quiet_followed_run_and_list_every_live_run(self):
         crt.Health.live_run(self, 1200)
         other = f"{stamp(self.now - 1)}-{self.me.split('-')[1]}"
         journal(self.state, other, [("task_start", self.now - 30, {"feature": "g", "n": 2}), ("dispatch", self.now - 30, {"role": "inspector"})])
-        page, _ = board_live.page(self.state, self.now, board_live.health(crt.Health.fake_docker(self)), "tok")
-        self.assertIn("f, task 1 is at Build: the Builder is working (quiet: no activity for 10 minutes)", page)
-        self.assertIn("g, task 2 is at Pass list: the Inspector is working.", page)
+        snap = board_live.health(crt.Health.fake_docker(self))
+        page, _ = board_live.page(self.state, self.now, snap, "tok", self.me)
+        self.assertIn("Build: the Builder is working", page)
+        self.assertIn("quiet: no journal line or agent output for 10 minutes", page)
+        rail = page[page.index('id="rail"'):page.index("</nav>")]
+        self.assertIn("now · Pass list", rail)  # the other live run, one click away
+        self.assertNotIn("quiet:", board_live.page(self.state, self.now, snap, "tok", other)[0])
 
 
 
