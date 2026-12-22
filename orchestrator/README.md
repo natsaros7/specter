@@ -85,8 +85,9 @@ run in a second, network-less container. What is isolated: [guardrails, layer 1]
    `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/. /to/'` (add
    `--user 0` if the volume is root-owned); again when the dependencies change. shortcut: shared box cache, re-seed it per
    run when that matters.
-3. Set the token in your shell only, from Keychain, never in a file: `export CLAUDE_CODE_OAUTH_TOKEN=$(security
-   find-generic-password -s specter-factory-claude -w)`. It reaches the box by name only; `load_config` exits 2 when it is unset.
+3. The agent sets the token for the run's command only, from the Keychain, never printed or in a file:
+   `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w) python3 ...`. It reaches the box by
+   name only; `load_config` exits 2 when it is unset.
 4. Use `config.container.example.json`: `container_allowed`, box and gate sizes, `egress_allow`, and runners with
    `--permission-mode acceptEdits` (writers add `Bash`), not `bypassPermissions`: the box reads the account's managed settings,
    which turn bypass into `default`, so the config would claim a mode that never runs (#307). Where those settings ask before
