@@ -104,7 +104,7 @@ class Record:
         key, plat = f"task={self.feature}", self.plat
         found = plat.find_comment(plat.issue, "plan", key)
         rows = {int(m[1]): m[0] for m in re.finditer(r"^- task (\d+): .*$", found["body"], re.M)} if found else {}
-        rows[self.n] = f"- task {self.n}: {state} (run {self.journal.path.stem})"
+        rows[self.n] = f"- task {self.n}: {state}{self.reset_note} (run {self.journal.path.stem})"  # every state of a run that reset row 12a says so
         plat.post_comment(plat.issue, "plan", key, self.body(f"### Plan: {self.feature}\n\n" + "\n".join(rows[k] for k in sorted(rows))), found)
 
     def soft_row(self, state):

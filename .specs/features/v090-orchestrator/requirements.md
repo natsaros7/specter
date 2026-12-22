@@ -107,11 +107,12 @@ the trust layer already requires.
 - It SHALL be a reconciler: each invocation reads the state (git, the platform, its journal), advances what it can, and
   exits. A run stopped at any point SHALL resume from that state in a new session, except a run stopped before its push,
   which SHALL escalate as interrupted and dispatch nothing until a human acts (maintainer amendment 2026-12-01, design.md
-  "Slice 2" O12). A state it cannot explain (an `orch/`
+  "Slice 2" O12). Amended 2026-12-22 (#785): when that run recorded its process start time, the process is provably gone and
+  it pushed no task branch, the next run SHALL journal a reset naming it and start the task fresh, with no human step. A state it cannot explain (an `orch/`
   branch with no journal entry, a journal entry with no branch) SHALL be an escalation, never a redo.
 - Acceptance: killing a run between any two steps and starting it again finishes the same tasks with no duplicate PR,
-  claim or dispatch, or, for a run killed before its push, escalates it as interrupted with no dispatch (maintainer amendment
-  2026-12-01, O12); two tasks that declare the same function never run in one batch.
+  claim or dispatch, or, for a run killed before its push, starts the task fresh after one `reset` line (#785; it escalates
+  as interrupted with no dispatch only when the dead run recorded no start time); two tasks that declare the same function never run in one batch.
 
 ### [REQ-V090-06] Humans stay where the trust layer puts them
 

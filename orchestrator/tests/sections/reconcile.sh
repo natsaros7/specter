@@ -79,13 +79,17 @@ rm -f "$HOME/gh.killafter"; rerun17 "$S/c"
   || fail "o17c: the rerun wanted one label and one escalation comment, exit 1 (rc=$rc): $out"
 rerun17 "$S/c"; [ "$rc" = 1 ] && nodisp17 && nowrite17 || fail "o17c: a third run wanted exit 1 and no write (rc=$rc): $out"
 fi
-if c17 d; then  # row 12: a dead PID, a reused one, a live one (resume_test.py: rows 9 and 10)
-hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$(sh -c 'echo $$'),\"lstart\":\"Mon Jan  1 00:00:00 2026\"}]"; rerun17 "$HM";
-  gone17 interrupted d-dead
+if c17 d; then  # rows 12a and 12: a dead PID, a reused one, no start time, a live one (resume_test.py: RowsTest, AutoResetTest)
+# 12a (#785): nothing pushed and the process provably gone: one reset line naming the dead run, the plan row says so, a fresh run
+d12a() { reset17 "d-$1"; printf '%s\n' "$jr" | grep '"event": "reset"' | grep -q '"row": "12a"' \
+  && jq15 comments '[c["body"] for c in d if "obj=plan" in c["body"]][0]' | grep -qF 'reset the interrupted run 20260101T000000-1' \
+  || fail "o17d-$1: wanted a 12a reset line and the plan row naming the dead run: $jr $(cat "$HOME/gh.comments" 2>/dev/null | tail -c 600)"; }
+hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$(sh -c 'echo $$'),\"lstart\":\"Mon Jan  1 00:00:00 2026\"}]"; rerun17 "$HM"; d12a dead
+hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"lstart\":\"Mon Jan  1 00:00:00 2000\"}]"; rerun17 "$HM"; d12a reused
+hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$(sh -c 'echo $$')}]"; rerun17 "$HM";
+  gone17 interrupted d-nostart
 printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF 'delete' \
-  || fail "o17d-dead: the message must name the clear step (delete that run's journal file): $jr"
-hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"lstart\":\"Mon Jan  1 00:00:00 2000\"}]"; rerun17 "$HM";
-  gone17 interrupted d-reused
+  || fail "o17d-nostart: the message must name the clear step (delete that run's journal file): $jr"
 hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"lstart\":\"$(ps -o lstart= -p $$ | sed 's/^ *//;s/ *$//')\"}]"; rerun17 "$HM"
 [ "$rc" = 0 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -q 'running' \
   || fail "o17d-alive: a live PID with its start time wanted exit 0, running, no write (rc=$rc): $out"

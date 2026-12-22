@@ -208,8 +208,10 @@ Before any dispatch `task --plan` reconciles the task with the platform and the 
 the rows are in the v090 design, [Slice 2](../.specs/features/v090-orchestrator/design.md#slice-2)): STOP (exit 3), an item
 labelled `specter:escalated` (exit 1), the PR and branch rows, the journal rows, and a last row that escalates `unexpected`
 with no write. A close, a branch delete or a label removal clears a task (a `reset` line, then a fresh run) only when the
-newest such event is by a login in `platform.maintainers` that is not the bot. A run whose process is gone with no push
-escalates `unexpected`: check that nothing was pushed, then delete that run's `journal/<run>.jsonl` and rerun. A ticked
+newest such event is by a login in `platform.maintainers` that is not the bot. A run whose process is provably gone (its
+recorded start time no longer matches `ps`) and that pushed no task branch starts fresh after one `reset` line (row 12a,
+#785), and its plan row names the dead run. With no recorded start time, or no answer from `ps`, it escalates `unexpected`:
+check that nothing was pushed, then delete that run's `journal/<run>.jsonl` and rerun. A ticked
 prerequisite refuses the run (exit 2) only while one of its `orch/` PRs is open and none is merged. A DECISION task has no
 PR: the maintainer ticks it by a commit or PR into `orch/<feature>/integration`, which has no ruleset yet
 ([Q3 of the v200 design](../.specs/features/v200-integration-publishing/design.md#open-questions)), and its dependants wait.

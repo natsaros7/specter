@@ -215,12 +215,39 @@ class RowsTest(Case):
         with mock.patch.object(resume, "proc_start", return_value="Mon Jan  1 00:00:00 2026"):
             self.assertEqual(self.decide()["row"], 11)
 
-    def test_should_halt_unexpected_when_an_earlier_run_died_before_the_push(self):  # row 12
+    def test_should_reset_when_an_earlier_run_died_before_the_push(self):  # row 12a (#785)
         self.journal(("task_start", {"pid": 4242, "lstart": "Mon Jan  1 00:00:00 2026"}), ("dispatch", {"round": 2}))
+        for now in ("", "Tue Jan  2 00:00:00 2026"):  # the process gone, or its PID now another process's
+            with mock.patch.object(resume, "proc_start", return_value=now):
+                d = self.decide()
+            self.assertEqual((d["row"], d["act"], d["cause"], d["run"]), ("12a", "reset", "environment", "run-1"), now)
+            self.assertIn("round 2", d["msg"])
+
+    def test_should_halt_unexpected_when_the_dead_run_recorded_no_start_time(self):  # row 12: gone cannot be proved
+        self.journal(("task_start", {"pid": 4242}), ("dispatch", {"round": 2}))
         with mock.patch.object(resume, "proc_start", return_value=""):
             d = self.decide()
-        self.assertEqual((d["row"], d["kind"]), (12, "unexpected"))
+        self.assertEqual((d["row"], d["kind"], d["cause"]), (12, "unexpected", "environment"))
         self.assertIn("round 2", d["msg"])
+
+    def test_should_halt_unexpected_when_ps_cannot_answer(self):  # row 12: a ps error or timeout proves nothing (review note, #785)
+        self.journal(("task_start", {"pid": 4242, "lstart": "Mon Jan  1 00:00:00 2026"}))
+        with mock.patch.object(resume, "proc_start", return_value=None):
+            self.assertEqual(self.decide()["row"], 12)
+
+    def test_should_tell_a_failed_ps_from_a_gone_process(self):
+        with mock.patch.object(resume.subprocess, "run", side_effect=resume.subprocess.TimeoutExpired("ps", 10)):
+            self.assertIsNone(resume.proc_start(1))
+        with mock.patch.object(resume.subprocess, "run", side_effect=OSError("no ps")):
+            self.assertIsNone(resume.proc_start(1))
+        with mock.patch.object(resume.subprocess, "run", return_value=SimpleNamespace(stdout="\n", returncode=1)):
+            self.assertEqual(resume.proc_start(1), "")
+
+    def test_should_keep_the_hold_when_the_dead_run_pushed(self):  # rows 3 and 10 come first: a push is never reset
+        self.journal(("task_start", {"pid": 4242, "lstart": "x"}), ("pushed", {"head": HEAD}))
+        with mock.patch.object(resume, "proc_start", return_value=""):
+            self.assertEqual(self.decide(sha=HEAD)["row"], 3)
+            self.assertEqual(self.decide()["row"], 10)
 
     def test_should_reset_when_a_maintainer_cleared_the_escalation_label(self):  # row 14
         self.journal(("task_start", {}), ("escalated", {}))
@@ -253,7 +280,7 @@ class CauseTest(Case):
             self.assertEqual((h.kind, h.cause), ("decision", "correct stop"), kw)
 
     def test_should_give_an_interrupted_run_environment_and_an_outsiders_clear_correct_stop(self):  # rows 12, 8a, 14a
-        self.journal(("task_start", {"pid": 4242, "lstart": "x"}))
+        self.journal(("task_start", {"pid": 4242}))
         with mock.patch.object(resume, "proc_start", return_value=""):
             self.assertEqual(self.decide()["cause"], "environment")
         self.assertEqual(self.decide(prs=[pr(state="CLOSED")], events={7: [actor("mallory")]})["cause"], "correct stop")
@@ -268,6 +295,28 @@ class CauseTest(Case):
     def test_should_carry_the_escalated_lines_cause_on_the_repost_row(self):  # row 13
         self.journal(("task_start", {}), ("escalated", {"category": "gate", "cause": "factory defect"}))
         self.assertEqual(self.decide()["cause"], "factory defect")
+
+
+class AutoResetTest(Case):
+    """#785: resume() acts on row 12a: one reset line naming the dead run, a note for the run's plan row, and no maintainer reset."""
+    def test_should_journal_the_reset_and_start_fresh_without_lifting_the_release_bound(self):
+        self.journal(("task_start", {"pid": 4242, "lstart": "x"}), ("dispatch", {"round": 1}))
+        lines = []
+        run = SimpleNamespace(plat=FakePlat(self.root), feature="f", n=1, branch="orch/f/task-1", reset_row=None, reset_note="",
+                              journal=SimpleNamespace(write=lambda ev, **k: lines.append((ev, k))))
+        with mock.patch.object(resume, "proc_start", return_value=""):
+            self.assertIsNone(resume.resume(run))
+        reset = [k for ev, k in lines if ev == "reset"]
+        self.assertEqual(reset, [{"feature": "f", "n": 1, "repo": "o/r", "row": "12a", "cause": "environment", "run": "run-1"}])
+        self.assertIsNone(run.reset_row)  # route.py#released_once: only a maintainer's reset lifts the bound
+        self.assertIn("run-1", run.reset_note)
+
+    def test_should_keep_the_release_row_past_an_automatic_reset(self):  # REQ-V180-07 holds across an interrupted run
+        self.journal(("task_start", {}), ("reset", {"row": "release", "ts": "T1"}), name="a")
+        self.journal(("task_start", {"pid": 1, "lstart": "x"}), name="b")
+        self.journal(("reset", {"row": "12a", "ts": "T2"}), name="c")
+        evs, since, _, row = resume.history(Journal(self.root), "f", 1, "o/r")
+        self.assertEqual((evs, since, row), ([], "T2", "release"))
 
 
 class HumanTest(Case):
