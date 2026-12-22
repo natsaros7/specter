@@ -4,6 +4,12 @@ The model stays in `orchestrator/board_model.py` ([REQ-V370-01] [REQ-V370-02] [R
 control are one new module, `orchestrator/board_live.py` ([REQ-V370-04] [REQ-V370-05] [REQ-V370-06]); `board_view.py`
 renders the story lane, the health panel and the stop form, and its script swaps the page in place.
 
+Readable at a glance ([REQ-V370-07]): `board_view.header` writes the top line from the live step's label and role and
+carries the `explain` fold; `run_section` takes the run's watch entry, so the agent's calls sit with their run; the health
+panel keeps one summary line and the STOP form outside a `Details` fold. The words come from the one table in
+`kit/scripts/specter_style.py#STATES`, so every page says `failed` and `delivered`. The script records each `details[id]`
+open state in sessionStorage and reapplies it after a swap.
+
 ## Decisions (the builder's, for review)
 
 - **Live is a process check, not a clock.** `os.kill(pid, 0)` and `ps -o etime=` give alive and start time with no new

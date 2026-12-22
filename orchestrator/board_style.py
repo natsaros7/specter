@@ -114,6 +114,12 @@ html:not(.js) main:has(.run:target,.run :target) .run.default:not(:target):not(:
 .hl>li>div{min-width:0;overflow-wrap:anywhere}.hl ul,.hl ol{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
 .btn{font:600 14px var(--sans);border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:var(--sky-3);color:var(--ink);cursor:pointer}
 .btn.danger{border-color:var(--bad);color:var(--bad)}
+.explain{margin:4px 0 0;max-width:110ch;color:var(--muted);font-size:14.5px}
+.explain summary,.rail summary,.health summary{cursor:pointer;color:var(--ink);font-weight:600}
+.explain dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}.explain dt{color:var(--ink);font-weight:600}.explain dd{margin:0}
+.explain .marks{display:flex;flex-wrap:wrap;gap:4px 14px}.hint{color:var(--faint);font-size:12.5px;margin:0 0 8px}
+.hsum{display:flex;gap:8px;align-items:center;margin:4px 0}
+.rail details{margin-top:12px}.rail details ul{margin-top:8px}.health details{margin-top:10px}.act{margin-top:14px}
 body.off header .eb::after{content:" · control room unreachable";color:var(--bad)}
 @media (max-width:900px){.bgrid{grid-template-columns:minmax(0,1fr)}.rail ul{max-height:200px;overflow-y:auto}}
 @media (max-width:760px){.wrap{padding:16px 18px 56px}h1{font-size:32px}.panel{padding:16px}.drawer{width:100%;border-left:0}

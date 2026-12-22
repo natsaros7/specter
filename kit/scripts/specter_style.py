@@ -133,8 +133,8 @@ def star(state, x, y, seed=0, css=False):
 
 # --- the one state table: key -> (star state, word, colour token). The seven star states first, then the aliases ---
 STATES = {
-    "done": ("done", "done", "done"), "bad": ("bad", "fell", "bad"), "now": ("now", "now", "now"),
-    "todo": ("todo", "to do", "faint"), "dest": ("dest", "reached its star", "ink"),
+    "done": ("done", "done", "done"), "bad": ("bad", "failed", "bad"), "now": ("now", "now", "now"),
+    "todo": ("todo", "to do", "faint"), "dest": ("dest", "delivered", "ink"),
     "review": ("review", "waiting for a human", "review"), "stopped": ("stopped", "stopped", "faint"),
     # aliases: a word readers already know, on one of the seven marks (design.md "One vocabulary")
     "ready": ("todo", "ready", "ink"), "waiting": ("todo", "waiting", "faint"),
@@ -259,11 +259,11 @@ def _legend():
     t, x = TOKENS["dark"], 40
     out = [f'<path d="M24,384 H936" stroke="{t["line"]}" stroke-width="1"/>']
     marks = {"done": lambda x: f'<circle cx="{x}" cy="408" r="5" fill="{t["done"]}"/>',
-             "fell": lambda x: star("bad", x, 408),
+             "failed": lambda x: star("bad", x, 408),
              "now": lambda x: f'<circle cx="{x}" cy="408" r="6" fill="{t["now"]}"/>',
              "to do": lambda x: star("todo", x, 408),
-             "reached its star": lambda x: f'<path d="{ink_sparkle(x, 408, 10, 5)}" fill="none" stroke="{t["ink"]}" '
-                                           f'stroke-width="1.4"/>'}
+             "delivered": lambda x: f'<path d="{ink_sparkle(x, 408, 10, 5)}" fill="none" stroke="{t["ink"]}" '
+                                    f'stroke-width="1.4"/>'}
     for label, mark in marks.items():
         out.append(mark(x) + f'<text x="{x + 18}" y="413" class="sans muted" font-size="13">{label}</text>')
         x += 18 + 8 * len(label) + 44

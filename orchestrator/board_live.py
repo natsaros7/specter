@@ -75,6 +75,8 @@ def tool_calls(path, n=TOOLS):
             lines = f.read().decode("utf-8", "replace").splitlines()[1 if size > TAIL else 0:]  # a cut first line is dropped
     except OSError:
         return []
+    work = str(Path(path).parent.parent)  # <work>/reports/<name>.stdout: a target reads relative to the run's checkout
+    rel = lambda t: t.replace(work + "/base/", "").replace(work + "/", "")
     calls = []
     for line in lines:
         try:
@@ -86,7 +88,7 @@ def tool_calls(path, n=TOOLS):
         for b in content if isinstance(content, list) else ():
             if isinstance(b, dict) and b.get("type") == "tool_use":
                 inp = b.get("input") if isinstance(b.get("input"), dict) else {}
-                calls.append([clip(b.get("name"), 40), clip(next((inp[k] for k in TARGET if isinstance(inp.get(k), str)), ""))])
+                calls.append([clip(b.get("name"), 40), clip(rel(next((inp[k] for k in TARGET if isinstance(inp.get(k), str)), "")))])
     return calls[-n:]
 
 

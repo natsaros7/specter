@@ -254,7 +254,7 @@ def board():
     body = f"""
 <div class="eb">specter · factory board · live · as of 22:24 UTC</div>
 <h1>The factory floor</h1>
-<p class="lead">One live run. One star fell tonight, and one branch waits for your merge. You are called in only when a
+<p class="lead">One live run. One run failed tonight, and one branch waits for your merge. You are called in only when a
 run escalates or a branch needs a human.</p>
 <div class="bgrid">
   <aside class="panel rail"><h3>Tonight's runs</h3><ul>{rail}</ul>
@@ -279,7 +279,7 @@ run escalates or a branch needs a human.</p>
         <span class="mono faint">a rerun starts a new run</span></div>
       </article>
       <article class="esc"><div class="rh"><div><div class="mono faint">v230 visual spec review · task 6 · #528</div>
-        <h3 style="font-size:17px;margin:6px 0">reached its star, needs your merge</h3></div>{chip("review")}</div>
+        <h3 style="font-size:17px;margin:6px 0">delivered, needs your merge</h3></div>{chip("review")}</div>
         <p class="muted" style="margin:0">Flow docs: spec-rules §4 says a new feature's design.md keeps a decisions block.
         Merge it, or say OK and the Organizer merges at the bar.</p>
       </article>
@@ -656,9 +656,9 @@ def diagram_svg():
     # legend strip
     leg = [f'<path d="M24,384 H936" stroke="{t["line"]}" stroke-width="1"/>']
     x = 40
-    for lab, mark in (("fell", S.star("bad", 0, 0)), ("done", f'<circle r="5" fill="{t["done"]}"/>'),
+    for lab, mark in (("failed", S.star("bad", 0, 0)), ("done", f'<circle r="5" fill="{t["done"]}"/>'),
                       ("waiting for a human", S.pen(S.ink_ring(0, 0, 7, 2), t["review"])),
-                      ("reached its star", f'<path d="{S.ink_sparkle(0, 0, 10, 5)}" fill="none" stroke="{t["ink"]}" stroke-width="1.4"/>'),
+                      ("delivered", f'<path d="{S.ink_sparkle(0, 0, 10, 5)}" fill="none" stroke="{t["ink"]}" stroke-width="1.4"/>'),
                       ("path ahead", f'<path d="M-10,0H10" stroke="{t["faint"]}" stroke-width="1.8" stroke-dasharray="4 8"/>')):
         leg.append(f'<g transform="translate({x} 408)">{mark}</g><text x="{x + 18}" y="413" class="sans muted" font-size="13">{lab}</text>')
         x += 18 + 8 * len(lab) + 44
