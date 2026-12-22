@@ -315,18 +315,24 @@ def should_pass_every_generator_check():
 def should_draw_the_roadmap_after_the_next_release_and_from_loose_bullets():
     sys.path.insert(0, str(ROOT / "docs/design"))
     import docs_diagrams as D
-    md = (ROOT / "docs/roadmap.md").read_text()
-    edits = [("| on `main`, release pending |", "| 2026-12-23 |"),  # the release edit: no row is pending any more
-             ("| 0.6.0 |", "| 0.5.0 | 2026-11-19 | a |\n| 0.5.5 | 2026-11-20 | b |\n| 0.6.0 |"),  # more releases than fit
-             ("- Board v2: the factory board", "- Board v2, the factory board"),  # a Next bullet with no colon
-             ("alone (#543, parked for now).\n", "alone.\n")]  # a 1.0 bullet with no ref
-    for a, b in edits:
+    md = (ROOT / "docs/roadmap.md").read_text().splitlines(True)
+    at = md.index("## Shipped\n")
+    a = next(i for i in range(at, len(md)) if md[i].startswith("|"))
+    z = next(i for i in range(a, len(md)) if not md[i].startswith("|"))  # the live table, swapped for twelve dated releases
+    table = ["| Release | Date | What it added |\n", "|---|---|---|\n"] + [f"| 0.{i}.0 | 2026-11-{i:02d} | r{i} |\n" for i in range(1, 13)]
+    md = "".join(md[:a] + table + md[z:])
+    for a, b in [("- Board v2: the control room", "- Board v2, the control room"),  # a Next bullet with no colon
+                 ("alone (#543, parked for now).\n", "alone.\n")]:  # a 1.0 bullet with no ref
         assert md.count(a) == 1, a
         md = md.replace(a, b)
-    out = D.timeline(md)
-    assert "(None)" not in out and "Board v2, the factory board" in out, out[-400:]
-    assert "Shipped: 12 releases, 2026-11-19 to 2026-12-14" in out and "2026-12-23" in out, out[:600]
-    assert out.count('r="7" fill="%s"' % S.TOKENS["dark"]["done"]) == 10, "the strip draws the last ten releases"
+    done = 'r="7" fill="%s"' % S.TOKENS["dark"]["done"]
+    pending = md.replace("| r12 |\n", "| r12 |\n| 0.13.0 | on `main`, release pending | p |\n")
+    for page, now, drawn in ((md, "2026-11-12", 10), (pending, "on main, release pending", 10)):
+        out = D.timeline(page)
+        assert "(None)" not in out and "Board v2, the control room" in out, out[-400:]
+        # every dated release counts, the newest too, whether or not a release is pending
+        assert "Shipped: 12 releases, 2026-11-01 to 2026-11-12, the last ten drawn" in out and now in out, out[:600]
+        assert out.count(done) == drawn, "the strip draws the last ten releases"
     try:
         D.timeline(md.replace("alone.\n", "alone.\n- One bullet too many for the card.\n"))
         raise AssertionError("an overflowing card drew")

@@ -20,7 +20,9 @@ the operator's machine, outside any repo.
 - One run = one task of one feature, in a local sandbox clone, on one machine. It ends in a branch pushed to a local bare repo,
   never a GitHub PR (`orchestrator/task.py#TaskRun.push`).
 - The orchestrator records append-only JSONL plus files under `~/.specter-run/`. There is no database, server, API, auth or
-  multi-user model.
+  multi-user model. Since 0.15.0 one local server exists: `specter_run.py serve` serves the board on `127.0.0.1` for one
+  operator, with a per-start token on its one write, the STOP file (`orchestrator/board_live.py`; orchestrator README,
+  "Control room").
 - Two local HTML pages existed at this snapshot: the **factory board** (renderer in the repo) and the **quest map** (outside the
   repo). Section 7. The quest map has since been retired for a local status page, also outside the repo (2026-12-14).
 - Issue #210 describes a future team service: label and /command triggers, per-task sandboxes, a state store, `.specter/`

@@ -101,7 +101,7 @@ how much human review its changes need: `required`, `spot` or `none`. Details ar
 The factory is a script, not an agent, and it is optional. From a picked card it writes the spec for your approval, builds each task in a container,
 checks it and opens a PR into the story's branch. A script merges that PR at the bar, and you merge the story PR into `main`; STOP halts it.
 
-Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector runs on Sonnet, and on Opus when a task's risk label asks for a deep review. `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; an agent, or the driver `line.py`, restarts it at each wait point, and you merge the story PR. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
+Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector runs on Sonnet, and on Opus when a task's risk label asks for a deep review. `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; an agent, or the driver `line.py`, restarts it at each wait point, and you merge the story PR. `orchestrator/specter_run.py serve` shows the factory live at a local address. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
 
 ## Where it is going
 
@@ -111,7 +111,7 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
 | 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.15.0; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14.0, the lean factory on a real repository in 0.15.0: on url-shortener it carried a first whole card from spec to a merged story PR on 2026-12-22, three tasks with no fix round; a code story the maintainer grades is the 1.0 test |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14, the lean factory on a real repository in 0.15.0: on url-shortener it carried a first whole card from spec to a merged story PR on 2026-12-22, three tasks with no fix round; a code story the maintainer grades is the 1.0 test |
 
 The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3). The [roadmap](docs/roadmap.md) has what shipped, what comes next and the vision.
 

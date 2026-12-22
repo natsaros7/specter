@@ -306,11 +306,11 @@ def learning_loop():
 
 
 MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger.md
-    ("Releases", "0.6.0 to 0.14.0", "done"), ("Review scaling", "on main", "done"),
-    ("Orchestrator", "slice 1", "done"), ("R1, R2 passed", "11-30, 12-02", "done"),
-    ("R3 runs 1 to 3", "12-03 to 12-09", "done"), ("Operating model", "v150, 12-04", "done"),
-    ("Manager seats", "v180, 0.13.0", "done"), ("0.14.0", "card to story PR", "done"),
-    ("0.15.0", "lean factory, real repo", "now"), ("1.0", "any repo", "todo")]
+    ("Releases", "0.6.0 to 0.15.0", "done"), ("Review scaling", "on main", "done"),
+    ("Orchestrator", "slice 1", "done"), ("R1 to R3", "11-30 to 12-09", "done"),
+    ("Operating model", "v150, 12-04", "done"), ("Manager seats", "v180, 0.13.0", "done"),
+    ("0.14.0", "card to story PR", "done"), ("0.15.0", "lean factory, real repo", "done"),
+    ("Next", "seats, builders, board v2", "now"), ("1.0", "any repo", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
           ("4", "Agent pipeline", ["built 0.9 to 0.15;", "human check by tier,", "the none setting is off"], "now"),
@@ -341,7 +341,7 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.15.0, now: the lean factory on a real repo (url-shortener: a whole card to a merged story PR). Next: the remaining seats, "
+    for y, t in ((494, "0.15.0 (2026-12-22): the lean factory on a real repo, and the control room. Now: the remaining seats, "
                        "parallel builders (#332), board v2 (#216)."),
                  (514, "1.0: any repo, a whole code story on the maintainer's own repo, graded; a second user follows the README.")):
         b += tx(110, y, t, "sans", 13, "muted")
@@ -350,8 +350,9 @@ def roadmap():
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
                "the manager seats (v180), released in 0.13.0 on 2026-12-09, and 0.14.0 on 2026-12-14 (card to story PR): v200, v210, "
-               "v230, v240 and v250. Now, in 0.15.0: the lean factory on a real repository; on url-shortener it carried a whole card "
-               "from spec to a merged story PR, three tasks with no fix round, on 2026-12-22. 1.0 is any repo.", W, H, b)
+               "v230, v240 and v250, and 0.15.0 on 2026-12-22: the lean factory on a real repository, where on url-shortener it carried "
+               "a whole card from spec to a merged story PR with no fix round, and the control room, the factory live at a local "
+               "address. Now: the remaining seats, parallel builders and board v2. 1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/img/roadmap-timeline.svg, burndown.svg
@@ -380,8 +381,9 @@ def timeline(md=None):
     md = md or (ROOT / "docs/roadmap.md").read_text()
     shipped = md_rows(md_section(md, "Shipped"))
     done = [r for r in shipped if re.fullmatch(r"\d{4}-\d\d-\d\d", r[1])]
-    now = next((r for r in shipped if r not in done), None) or done.pop()  # no pending row: the newest release is now
-    shown = done[-10:]  # the strip holds ten; the count above it still says all
+    now = next((r for r in shipped if r not in done), None) or done[-1]  # no pending row: the newest release is now
+    strip = [r for r in done if r is not now]
+    shown = strip[-10:]  # the strip holds ten; the count above it still says all
     ships = [re.match(r"- \*\*(.+?)\.?\*\*", l).group(1) for l in md_section(md, "Where it stands") if l.startswith("- **")]
     nxt = [re.match(r"- (.+?)(?::.*?)?(?: \((#\d+)\))?\.?$", l).groups() for l in md_section(md, "Next") if l.startswith("- ")]
     nxt = [f"{t} ({ref})" if ref else t for t, ref in nxt]
@@ -395,7 +397,7 @@ def timeline(md=None):
     for i in range(len(xs) - 1):
         dash = "" if i < len(shown) else ' stroke-dasharray="4 8"'
         b += S.pen(S.ink_line(xs[i] + 16, y, xs[i + 1] - 18 - 12 * (i == len(xs) - 2), y, 80 + i), T["pen" if not dash else "faint"], dash)
-    b += tx(40, 112, esc(f"Shipped: {len(done)} releases, {done[0][1]} to {done[-1][1]}" + ", the last ten drawn" * (len(done) > 10)), "hand", 16, "ink")
+    b += tx(40, 112, esc(f"Shipped: {len(done)} releases, {done[0][1]} to {done[-1][1]}" + ", the last ten drawn" * (len(strip) > 10)), "hand", 16, "ink")
     for i, (ver, date, _) in enumerate(shown):
         b += S.star("done", xs[i], y, 20 + i) + tx(xs[i], y + 34, esc(ver), "mono", 12, "ink", "middle")
         b += tx(xs[i], y + 52, date[5:], "mono", 11, "faint", "middle")
