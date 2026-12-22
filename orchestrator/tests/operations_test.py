@@ -346,7 +346,7 @@ class UnbuildableTest(unittest.TestCase):
         (f / ".specs/features/g").mkdir(parents=True)
         (f / ".specs/features/g/tasks.md").write_text(TASKS.replace("DECISION", "b"))
         (f / ".specs/features/g/design.md").write_text(DESIGN.split("### Task 2")[0])
-        fixes, run = [], SimpleNamespace(task_wt=f, reports=f, journal=core.Journal("g", root=f / "state"), at_base=str, accept=lambda: "g",
+        fixes, run = [], SimpleNamespace(task_wt=f, reports=f, journal=core.Journal("g", root=f / "state"), at_base=str, accept=lambda: "g", base="a" * 40,
                                          dispatch=lambda *a, **k: fixes.append(k["fix"]), kit=lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
         with self.assertRaises(spec_station.Halt) as h:
             spec_station.SpecRun.write(run, {"title": "t"})
