@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the spec station can pin citations without git (#779)
+
+- The planner's box mounts only the spec worktree, whose `.git` file points into the platform's clone, so every git
+  command there fails ("not a git repository"). The spec prompt now carries the commit the spec starts from
+  (`orchestrator/spec_station.py#write`), and the planner pins citations to it without git. It also says git may not work
+  where the planner runs. No new mount: the clone's git dir, and its config, stay out of the box.
+
 ### Fixed, a green gate run in the container reads as green (#773)
 
 - The gate container merges `gates.py`'s own stderr into stdout before it starts (`orchestrator/gatebox.py#PREP`); its

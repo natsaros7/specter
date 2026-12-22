@@ -118,7 +118,7 @@ class SpecRun(Workspace, Dispatch):
     def write(self, issue):
         """(feature, section 1 lines) after the write dispatch, or after one fix dispatch when spec_lint FAILs on the first draft."""
         text = f"{issue.get('title') or ''}\n\n{issue.get('body') or ''}".replace("\r\n", "\n")
-        fields = {"issue": escalation._fence(pr_text(text)[0]), "fix": "",  # masked like any post: anyone with issue rights wrote it
+        fields = {"issue": escalation._fence(pr_text(text)[0]), "fix": "", "base": self.base[:12],  # base: no git in the box (#779)
                   "goal": self.at_base(".specs/kit/playbooks/goal.md"), "newfeature": self.at_base(".specs/kit/playbooks/new-feature.md")}
         for i in (1, 2):
             report = self.dispatch("planner", "spec", f"spec-{i}", self.task_wt, **fields)

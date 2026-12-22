@@ -165,6 +165,8 @@ clean31; pick31; org31 good
 [ "$rc" = 0 ] && said31 "$WAIT31" && [ "$(disp planner)" = 1 ] || fail "o31a: good wanted spec-review (rc=$rc): $out"
 pm31 'Add a thing' && pm31 '^# Playbook: goal' && pm31 '^# Playbook: new feature' \
   || fail "o31a: the prompt wanted the card's title and both playbooks: $pmt"
+pm31 "The commit your spec starts from is \`$(printf '%.12s' "$MAIN")\`" && pm31 'git may not work where you run' \
+  || fail "o31a: the prompt wanted the base sha to pin citations to, since git fails in the box (#779): $pmt"
 rv31() { git --git-dir="$RB" rev-parse "$1"; }
 [ "$(rv31 orch/new-thing/integration)" = "$MAIN" ] && [ "$(rv31 orch/new-thing/spec~1)" = "$MAIN" ] \
   && [ "$(git --git-dir="$RB" diff --name-only "$MAIN" orch/new-thing/spec | tr '\n' ' ')" = "$NT/design.md $NT/requirements.md $NT/tasks.md " ] \
