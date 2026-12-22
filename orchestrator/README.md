@@ -70,7 +70,7 @@ script but its own and refreshes every 5 s while a run is live. `board --demo` w
 
 Freedom inside the box, strict at the exit: with `"runtime": "container"` each agent dispatch runs in a throwaway
 `docker run --rm` box and may use Bash and run the tests itself; everything that decides trust stays on the host, and the gates
-run in a second, network-less container. What is isolated: [guardrails, layer 1](../docs/guardrails.md#1-agent-box-and-gate-container).
+run in a second, network-less container (with `gate_docker` on, the gate reaches the network). What is isolated: [guardrails, layer 1](../docs/guardrails.md#1-agent-box-and-gate-container).
 
 1. Build the image (once, and after a version bump): `docker build -t specter-box:0.2 orchestrator/container`. It holds a
    glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`), on Ubuntu 24.04, with a

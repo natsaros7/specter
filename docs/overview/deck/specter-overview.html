@@ -124,12 +124,12 @@ th { font-weight: 600; }
 <p><b>install.sh</b> copies one folder into the project, <b>.specs/kit/</b>; teammates get it with the repo.</p>
 <table>
 <tr><th style="width:28%">Part</th><th>What it holds</th></tr>
-<tr><td>AGENT_RULES.md, playbooks/</td><td>setup, new-feature, next-task, sync, refresh</td></tr>
-<tr><td>roles/</td><td>Planner (deep), Builder (light), Inspector (standard, fresh context), Gates &amp; tools (scripts)</td></tr>
+<tr><td>AGENT_RULES.md, playbooks/</td><td>13 playbooks: setup, new-feature, next-task, sync, refresh, goal, organize, parallel, retro, escalate, final-pr, gate-inspection, rule-to-gate</td></tr>
+<tr><td>roles/</td><td>ten role cards: Maintainer, Planner, Organizer, Board, three station managers, Builder (light), Inspector (standard, fresh context), Gates &amp; tools (scripts)</td></tr>
 <tr><td>templates/</td><td>requirements, design, tasks, steering files, the autonomy profile</td></tr>
 <tr><td>scripts/</td><td>spec_lint, spec_report, spec_sync_check, gates, tiers, ready</td></tr>
 <tr><td>docs/</td><td>spec-driven method, review loop, model routing, chores</td></tr>
-<tr><td>adapters/</td><td>Claude Code skill and agents, Cursor rule, AGENTS.md block</td></tr>
+<tr><td>adapters/</td><td>Claude Code skill and agents, Cursor rule, marker blocks for Codex, Gemini, Copilot and Antigravity</td></tr>
 </table>
 <aside>Everything is plain files and stdlib Python. No service, no network.</aside>
 </section>
@@ -153,7 +153,7 @@ th { font-weight: 600; }
 </section>
 
 <section id="trust">
-<h2>The trust layer at 0.8.0</h2>
+<h2>The trust layer at 0.10.0</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
 <img src="../trust-layer.svg" alt="Trust layer: the Tiers and Guardrails tables at the base commit feed the tiers.py label; gates.py, the review contract and verification lines feed the ready.py verdict; the human check follows; after merge tiers.py --evidence feeds back eligible, hold or breach" style="width:1300px; height:676px; object-fit:contain;">
 </div>
@@ -177,7 +177,7 @@ th { font-weight: 600; }
 <img class="shot" src="../screenshots/03-tiers-range.png" alt="tiers.py on a range: tier domain, reviewer standard, human spot" style="width:960px; height:314px; object-fit:contain;">
 </div>
 </div>
-<aside>Top: a staged build-file change is critical. Bottom: a range touching service code is domain. Both outputs are real runs at 0.8.0, which still printed “labels only”.</aside>
+<aside>Top: a staged build-file change is critical. Bottom: a range touching service code is domain. Both outputs are real runs, recaptured at 0.10.0.</aside>
 </section>
 
 <section id="gates">
@@ -302,7 +302,7 @@ th { font-weight: 600; }
 <div class="two">
 <div class="stack">
 <p class="big">off</p>
-<p>the no-human setting: built in 0.9.0, hardened in 0.11.0, kept off until it is verified on a live host</p>
+<p>the no-human setting: built in 0.9.0, hardened in 0.10.0, kept off until it is verified on a live host</p>
 </div>
 <div class="stack">
 <p class="big">0</p>

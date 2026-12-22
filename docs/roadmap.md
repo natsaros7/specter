@@ -44,6 +44,8 @@ The factory never runs on specter itself. Specter is built by hand, and the fact
 
 ## Shipped
 
+Dates are those of each release's note in the CHANGELOG; a release's git tag can be up to three days later.
+
 | Release | Date | What it added |
 |---|---|---|
 | 0.6.0 | 2026-11-21 | Staged autonomy, slice 1: autonomy set per repository |
@@ -83,6 +85,8 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 
 Work on the way there: a fresh repository that installs and onboards end to end (#541), and an escalation that reaches
 the maintainer as a brief to decide from in a minute, with at most three options (#504, parked for now).
+
+On GitHub, #541 and #542 sit in the milestone "v1 — lean factory in real use"; the milestone "1.0 — any repo" holds only closed items.
 
 ## The vision
 

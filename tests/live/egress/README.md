@@ -2,9 +2,9 @@
 
 Proves on the factory host that a box reaches only `api.anthropic.com`, through the relay, and nothing else: no other host,
 no direct IP, no VM or run-network gateway, no external DNS, no IPv6. Spec: `.specs/features/v120-box-egress/`
-([REQ-V120-07], design "Tests", live). It is run by hand, not by a gate, and R3 does not start until every check passes.
+([REQ-V120-07], design "Tests", live). An agent runs it, not a gate.
 
-## Run it (Nikos)
+## Run it (an agent, on the maintainer's OK)
 
 ```
 docker image inspect specter-box:0.2 >/dev/null     # built per orchestrator/README.md "Container runtime", step 1

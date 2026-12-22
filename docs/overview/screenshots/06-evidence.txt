@@ -5,7 +5,7 @@ $ python3 .specs/kit/scripts/tiers.py --evidence
 - domain: breach (reverted 25.0% > 2%) — merged 4, reverted 1 (25.0%), escaped 0 (0.0%), human-caught 0 of 3 (0.0%), 90 days
   demote: .specs/steering/autonomy.md:20 Human spot → required (a human edit; tiers.py changes nothing)
 - critical: hold (no Evidence row)
-- relabelled: 0 commit(s) under a tier row renamed or changed in the window
+- relabelled: 0 commit(s) whose tier, a stricter row or a guarded path changed in the window
 - unprofiled: 1 commit(s) left out
 - profile: .specs/steering/autonomy.md at 0092f78, unchanged; promotion and demotion are a human edit of .specs/steering/autonomy.md
 [exit 0]
