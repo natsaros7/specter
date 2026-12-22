@@ -23,7 +23,8 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    "specter-gate:0.2"`, and for Docker `"gate_docker": true` (both need `"runtime": "container"`). The run installs the pinned
    JDK once into the `specter-jdk` volume. The build commands are in step 1 of the
    [container runtime](../orchestrator/README.md#container-runtime-trial), the keys and what `gate_docker` opens up in
-   [factory-config.md](factory-config.md).
+   [factory-config.md](factory-config.md). The box itself has no Docker and no package repositories: its builder compiles and
+   tests only from what its build cache already holds, and otherwise writes the code and leaves the build to the gates (#759).
 3. The factory's GitHub App, the bot. `orchestrator/app-token.sh` asks for contents, pull requests and issues write, and its
    header says how the App's private key is kept in the macOS keychain, never in a file.
 4. A Claude login for the box: `CLAUDE_CODE_OAUTH_TOKEN` in the environment of the shell that starts a run, never in a file

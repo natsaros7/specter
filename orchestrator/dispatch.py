@@ -37,9 +37,12 @@ def retry_wait():
 
 SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you "
               "their output next round. Always write the report, also when blocked, saying what blocked you.")
-SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with its own offline Maven cache. Run the tests and checks your task "
-             "names yourself and go red then green (for acme-shop: `./mvnw -o -q test`). Don't run the project's Gates (its Gates "
-             "table, `gates.py`, or the scripts its rows call such as `tests/gates.sh`), even where the card or the task says to: "
+SHELL_BOX = ("You MAY use Bash: you are in a throwaway container with no Docker (tests that need it, such as Testcontainers or "
+             "compose, run only in the Gates) and no network beyond the model's API and the hosts the run allows. A build works "
+             "only from what its cache already holds (acme-shop: `./mvnw -o -q test`). Run the tests and checks your task names "
+             "yourself and go red then green where the build runs; where it can't (a missing dependency, tool or JDK), stop after "
+             "one try: write the code, say in the report what you could not run, and let the Gates judge. Don't run the project's "
+             "Gates (its Gates table, `gates.py`, or the scripts its rows call such as `tests/gates.sh`), even where the card or the task says to: "
              "the orchestrator commits for you and runs them from a trusted copy after you exit, and a red run comes back to you "
              "with its output next round; those decide, not your runs. git does not work inside this directory (its git dir is "
              "outside the box). Never put a command in the background: give a long one Bash's timeout, so your run ends when you "

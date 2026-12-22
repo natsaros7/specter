@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the box brief no longer promises a Maven cache it may not have (#759)
+
+- The container builder's brief says the box has no Docker and reaches no package repository: a build runs only from what
+  its cache holds, and where it can't the builder stops after one try, writes the code and says what it could not run.
+  Before, it promised an offline Maven cache that only acme-shop has, and on a Java 25 repo the builder spent turns
+  probing for Maven and then guessed classpath facts in its report.
+
 ### Fixed, the factory names a guarded task before it spends on it (#754)
 
 - `specter_run.py plan` prints a `warning:` line for a ready task whose Touches or own text names a path the trust check
