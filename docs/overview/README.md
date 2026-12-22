@@ -1,6 +1,6 @@
 # Visual overview
 
-Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pages, the deck and the screenshots use the one specter look (palette C, light and dark) from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output, only coloured. Releases 0.6.0 to 0.14.0 are shipped, and 0.15.0, the lean factory on a real repository, is on `main` for release: on url-shortener the factory carried its first whole card from spec to story PR on 2026-12-22: three tasks, no fix round, 2.05 USD. Stage 4 is built but off: the `none` human setting stays off until it is verified live. What shipped, what comes next and the vision: [the roadmap](../roadmap.md).
+Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pages, the deck and the screenshots use the one specter look (palette C, light and dark) from [`docs/design/style.md`](../design/style.md); the terminal screenshots are real output, only coloured. Releases 0.6.0 to 0.14.0 are shipped, and 0.15.0, the lean factory on a real repository, is on `main` for release: on url-shortener the factory carried its first whole card from spec to a merged story PR on 2026-12-22: three tasks, no fix round, 2.05 USD. Stage 4 is built but off: the `none` human setting stays off until it is verified live. What shipped, what comes next and the vision: [the roadmap](../roadmap.md).
 
 ## Diagrams
 
