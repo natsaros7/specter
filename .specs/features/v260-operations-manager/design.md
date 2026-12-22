@@ -100,6 +100,7 @@ pushed; `Organizer.spec_step` sets the marker's `stopped`, posts one comment (ke
 | What | Found by | Removed with |
 |---|---|---|
 | Containers and networks | `docker ps -a` and `docker network ls`, names `specter-<run id>-*`, run id one of `journals(s, f)`, pid not running | `docker rm -f`, `docker network rm` |
+| A dead run's leftovers without a journal (#820) | the same lists and `docker volume ls`, a run id with no `journal/<run id>.jsonl` (resume row 12 has it deleted) and a pid not running | `docker rm -fv`, `docker network rm`, `docker volume rm` |
 | Kept work dirs | `~/.specter-run/work/<run id>` for the same run ids | `git worktree remove --force` for each registered one, then `shutil.rmtree` |
 | Local branches | `git branch --list 'orch/<f>/*'` in the sandbox, minus `integration` | `git branch -D` |
 | Worktree registrations | the sandbox | `git worktree prune` |

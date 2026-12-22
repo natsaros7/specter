@@ -124,7 +124,8 @@ A timeout, SIGTERM or Ctrl-C kills the box by name and confirms it gone. Leftove
 `docker ps -a --filter label=specter-run` and `docker network ls --filter label=specter-run`; remove one run's by its id,
 never by pattern: `docker rm -f specter-<run>-egress; docker network rm specter-<run>-net`; a gate sidecar's (`docker volume ls
 --filter label=specter-run` too): `docker rm -fv specter-<run>-gates-<n>-docker; docker volume rm specter-<run>-gates-<n>-tree;
-docker network rm specter-<run>-gates-<n>-net`. With no run up, `docker volume rm specter-jdk` clears the JDK cache. Build the acme sandbox for this
+docker network rm specter-<run>-gates-<n>-net`. A story's end removes them for its ended runs, and for a dead run whose
+journal is gone (#820). With no run up, `docker volume rm specter-jdk` clears the JDK cache. Build the acme sandbox for this
 runtime with `sh examples/acme-shop/eval/sandbox.sh <dir> --container`. A task round's gates run only the rows its diff can
 affect (`--scope`, v265); the story tip's gate runs every row.
 
