@@ -61,9 +61,8 @@ def build_stories(org, runs):
         for other in {e.get("issue") for e in ev if type(e.get("issue")) is int} - {issue}:  # an earlier pick's skip (done: Merged)
             loose.append((rid, [e for e in ev if e.get("issue") == other], other))
     for rid, ev, issue in loose:
-        key = max((k for k in lanes if k[1] == issue), key=lambda k: lanes[k][0][0], default=None)  # run ids start with their time
-        if key is not None:
-            lanes[key].append((rid, ev, issue))
+        key = max((k for k in lanes if k[1] == issue and k[0]), key=lambda k: lanes[k][0][0], default=(None, issue))  # ids start with their time
+        lanes.setdefault(key, []).append((rid, ev, issue))  # (None, issue): an organizer from before stages named the repo
     out = []
     for (_, issue), js in lanes.items():
         js = sorted(((rid, ev) for rid, ev, _ in js), reverse=True)

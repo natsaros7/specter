@@ -147,6 +147,9 @@ class Story(Tmp):
                       {"event": "organize_stage", "issue": 5, "repo": "o/r", "stage": "tasks", "feature": "v5", "ts": iso(t)}])
         lanes = {s["issue"]: (s["feature"], s["stage"]) for s in board_story.build_stories([both, older], [])}
         self.assertEqual(lanes, {5: ("v5", "tasks"), 3: ("v3", "done")})
+        norepo = ("20261211T090000-7", [{"event": "organize_stage", "issue": 33, "stage": "decision", "feature": "v33", "ts": iso(t)}])
+        self.assertEqual([(s["repo"], s["issue"]) for s in board_story.build_stories([norepo], [])], [("", 33)],
+                         "a journal from before stages named the repo still makes its lane")
 
     def test_should_render_the_lane_with_its_stages_tasks_and_spend(self):
         page = board_view.render(board_model.collect(self.state, self.now))
