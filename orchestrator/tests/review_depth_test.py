@@ -181,6 +181,9 @@ class ScopeTest(unittest.TestCase):
             r = Scope()
             self.assertTrue(r.verdict(report(extra=line), quoted=[row]))
             self.assertEqual((r.rows, r.warnings()), ([], []), (row, line))
+        r = Scope()  # a Location of backticks only is kept as written: an empty one would match any `- closed: :` line
+        r.verdict(report(extra="- closed: : fixed\n"), quoted=[ROW.replace("a.py:3", "``")])
+        self.assertTrue(any("unconfirmed" in line for line in r.rows), r.rows)
 
     def test_should_read_closed_lines_from_the_report_before_its_reformat(self):
         r = Scope()

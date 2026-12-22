@@ -281,7 +281,7 @@ class Review:
         unconfirmed, ask = [], []
         for q in quoted:
             c = cells(q)
-            loc = c[1].replace("`", "")
+            loc = c[1].replace("`", "") or c[1]  # backticks only: kept, since "" would match any closed line
             if not {c[1], c[2]} & listed and not any(m == loc or m.startswith((loc + ":", loc + " ")) for m in closed):
                 ask.append(q)
                 self.journal.write("warning", message=f"review blocker at {c[1][:80]} is unconfirmed: the re-review neither listed nor closed it")
