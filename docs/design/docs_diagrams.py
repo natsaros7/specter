@@ -341,7 +341,7 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.15.0, now: the lean factory on a real repo (url-shortener task 7 delivered). Next: the remaining seats, "
+    for y, t in ((494, "0.15.0, now: the lean factory on a real repo (url-shortener: a whole card to its story PR). Next: the remaining seats, "
                        "parallel builders (#332), board v2 (#216)."),
                  (514, "1.0: any repo, a whole code story on the maintainer's own repo, graded; a second user follows the README.")):
         b += tx(110, y, t, "sans", 13, "muted")
@@ -350,8 +350,8 @@ def roadmap():
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
                "the manager seats (v180), released in 0.13.0 on 2026-12-09, and 0.14.0 on 2026-12-14 (card to story PR): v200, v210, "
-               "v230, v240 and v250. Now, in 0.15.0: the lean factory on a real repository; on url-shortener it delivered task 7 "
-               "with no fix round on 2026-12-22. 1.0 is any repo.", W, H, b)
+               "v230, v240 and v250. Now, in 0.15.0: the lean factory on a real repository; on url-shortener it carried a whole card "
+               "from spec to story PR, three tasks with no fix round, on 2026-12-22. 1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/img/roadmap-timeline.svg, burndown.svg
