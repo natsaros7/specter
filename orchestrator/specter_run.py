@@ -5,6 +5,7 @@ import sys
 sys.dont_write_bytecode = True
 import argparse
 import os
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -41,7 +42,34 @@ def plan(repo, feature):
     return 0
 
 
-def main(argv=None):
+RUN_ID = re.compile(r"\d{8}T\d{6}-\d+")  # a journal's file name, so an id is never a path
+
+
+def settle(run_id, note, state=STATE):
+    """[REQ-V370-08] (#808): a task the maintainer finished by hand leaves Waiting on you. One `settled` line in the escalated run's
+    own journal, read by the board only: never a `reset`, which resume would read as a cut and skip its platform checks. A
+    `specter:escalated` label still holds the task until a maintainer removes it (docs/run-the-factory.md, Holds)."""
+    import board_model
+    path = Path(state) / "journal" / f"{run_id}.jsonl"
+    ev = board_model.load_events(path) if RUN_ID.fullmatch(run_id) else []
+    end = next((i for i in range(len(ev) - 1, -1, -1) if ev[i].get("event") in board_model.END), None)
+    if end is None or ev[end]["event"] != "escalated":
+        print(f"settle: {run_id} names no run that ended escalated: nothing written", file=sys.stderr)
+        return 2
+    if any(e.get("event") in ("reset", "settled") for e in ev[end:]):
+        print(f"settle: {run_id} is already settled: nothing written")
+        return 0
+    first = next((e for e in ev if e.get("event") == "task_start"), {})
+    if path.read_bytes()[-1:] != b"\n":  # a torn last line: start ours on a line of its own
+        with open(path, "a") as f:
+            f.write("\n")
+    Journal(run_id, state).write("settled", feature=first.get("feature"), n=first.get("n"), repo=first.get("repo"), note=note)
+    print(f"settled {run_id} ({first.get('feature')}, task {first.get('n')}): it leaves Waiting on you; a specter:escalated label "
+          "still holds the task until a maintainer removes it")
+    return 0
+
+
+def main(argv=None, state=STATE):
     p = argparse.ArgumentParser(prog="specter_run.py", description=__doc__)
     p.add_argument("--config", type=Path, default=STATE / "config.json")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -59,7 +87,12 @@ def main(argv=None):
     v.add_argument("--port", type=int, default=8765)
     v.add_argument("--detach", action="store_true", help="start it in its own session (pid file and log in ~/.specter-run); once only")
     v.add_argument("--stop", action="store_true", help="stop the one --detach started")
+    s = sub.add_parser("settle", help="a task the maintainer finished by hand: its escalated run leaves Waiting on you")
+    s.add_argument("run_id")
+    s.add_argument("--note", required=True, help="why, e.g. 'landed by hand in #12'")
     args = p.parse_args(argv)
+    if args.cmd == "settle":
+        return settle(args.run_id, args.note, state)
     if args.cmd == "serve":
         import board_live
         return board_live.stop(STATE) if args.stop else board_live.detach(STATE, args.port) if args.detach else board_live.serve(STATE, args.port)

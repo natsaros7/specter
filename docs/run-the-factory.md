@@ -129,6 +129,11 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   not release it. The agent brings the maintainer the hold's comment: the reason, the rung and the one next action. On the
   maintainer's decision it removes the label (`gh issue edit <n> -R <owner>/<repo> --remove-label specter:escalated`, or
   `gh pr edit`) with a comment saying why, and starts the driver again.
+- **A task finished by hand.** When the maintainer lands an escalated task by hand, the agent settles its escalated run, so it
+  leaves Waiting on you on the board: `python3 orchestrator/specter_run.py settle <run-id> --note "landed by hand in #<PR>"`
+  from `<specter>`. The run id is the `- run:` line of the escalation's `## Paths`, or the journal's file name. It writes one
+  local `settled` line that only the board reads: resume and the `specter:escalated` hold are untouched, and the label is
+  released as under Holds (#808).
 - **Stop.** `~/.specter-run/STOP`, or the `specter:stop` label on the plan issue (the card, for the organizer), halts before
   the next dispatch and the next write. Removing it lets the next run go on.
 - **The board.** `python3 orchestrator/specter_run.py board --open` draws the runs, their costs and what waits on a person.

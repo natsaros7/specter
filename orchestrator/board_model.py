@@ -325,7 +325,7 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
     times = [t for t in (ts(e.get("ts")) for e in ev) if t is not None]
     last = next((e for e in reversed(ev) if e.get("event") in END), None)
     work = first["work"] if isinstance(first.get("work"), str) else None
-    t_end = times[-1] if times else now
+    t_end = (ts(last.get("ts")) if last else None) or (times[-1] if times else now)  # a finished run ends at its end line
     up = proc(run_id, first["lstart"] if isinstance(first.get("lstart"), str) else None) if last is None else None
     gone = up is False  # REQ-V370-01: no end event and its process is gone
     stale = up is None and last is None and bool(times) and now - t_end > STALE_S
@@ -347,8 +347,8 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
             "dispatches": sum(e.get("event") == "dispatch" for e in ev), "cost": sum(c for _, c in costs), "costs": costs,
             "steps": steps, "work": work, "models": models_of(setup.get("runners")), "config": setup.get("config"),
             "repo": str(first["repo"]) if first.get("repo") else None,
-            "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None,
-            "released": any(e.get("event") == "reset" and e.get("row") == "release" for e in ev),  # route.release's last line
+            "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None, "ended": ts(last.get("ts")) if last else None,
+            "released": bool(last) and any(e.get("event") in ("reset", "settled") for e in ev[ev.index(last):]),  # a release or a settle
             "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
 
 
@@ -356,7 +356,7 @@ def unreadable_run(run_id, err):
     """A stub for a journal this board cannot model, so one poisoned journal never hides the others."""
     return {"id": run_id, "feature": "unreadable journal", "n": "?", "outcome": "unreadable", "live": False, "start": None,
             "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "models": {}, "config": None, "repo": None,
-            "category": None, "action": None,
+            "category": None, "action": None, "ended": None,
             "released": False, "reason": f"{type(err).__name__}: {err}"[:200]}
 
 
