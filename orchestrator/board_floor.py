@@ -79,6 +79,12 @@ def took(s, t_end):
     return None if s["s"] is None else (s["e"] if s["e"] is not None else t_end) - s["s"]
 
 
+def two(who):
+    """`Inspector · opus` with the model in its own span: a line of its own under a narrow floor station."""
+    a, _, b = who.partition(" · ")
+    return esc(a) + (f'<span class="md"><i> · </i>{esc(b)}</span>' if b else "")
+
+
 def station(tl, k, t_end):
     """(state, who, meta) of a station at the run's end, or now."""
     if k not in RUN:
@@ -126,7 +132,7 @@ def floor(tl):
             cur = ' aria-current="step"' if st == "now" else ""
             items.append(f'<li class="st {st}" data-k="{k}" data-z="{z}" data-f="{st}"{cur}><button type="button" class="sb" '
                          f'aria-label="{esc(label)}">{GHOST}{icon(st, "star")}<b class="hand sn">{esc(label)}</b>'
-                         f'<span class="who">{esc(who)}</span><span class="mt mono">{esc(meta)}</span></button></li>')
+                         f'<span class="who">{two(who)}</span><span class="mt mono">{esc(meta)}</span></button></li>')
         loop = (f'<p class="loop{" hot" if fixes else ""}" id="loop"><span>a red check goes back to Build · '
                 f'{n_of(fixes, "fix round")}</span></p>' if z == "run" else "")
         lab = name if driven or z == "run" else f'{name}<span class="mono">not organizer-driven</span>'

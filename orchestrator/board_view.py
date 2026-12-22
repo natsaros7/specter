@@ -4,14 +4,12 @@ self-contained page out. Every journal, report and gate value is untrusted: it r
 only as http(s), and a CSP allows no script but ours; the timeline rides along as JSON, which no CSP runs."""
 import base64
 import hashlib
-import os
 
 import board_journey
 from board_floor import clock, context, dur, esc, icon, money, n_of, tick, view  # noqa: F401 - board_queue imports clock, esc, icon from here
 from board_model import MAX_RUNS, gate_id
 from board_story import STAGES
 from board_style import CSS, ICONS, S
-from scan import tilde
 
 STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable",
           "interrupted": "bad"}
@@ -114,9 +112,10 @@ def esc_item(r, served):
     held = " · before the task started" if r.get("prestart") else ""  # REQ-V370-10: resume held it, or it failed first
     name = f'{esc(r["feature"])} · task {esc(r["n"])}{held}'
     name = f'<a href="?run={esc(r["id"])}">{name}</a>' if served and not r.get("prestart") else name
+    state = chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())
     return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{name}</div>'
-            f'<h3>{esc(r["reason"])}</h3></div>{chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())}'
-            f'</div>{todo(r)}{trail(r)}<code>{esc(tilde(str(r["work"]), os.path.expanduser("~")))}/escalation.md</code></article>')
+            f'<h3>{esc(board_journey.fold(str(r["reason"])))}</h3></div>{state}'
+            f'</div>{todo(r)}{trail(r)}<code>{esc(board_journey.fold(str(r["work"])))}/escalation.md</code></article>')
 
 
 def waiting(b, served):
@@ -238,9 +237,12 @@ if(ol&&ol.getAttribute('data-key')!==key){ol.setAttribute('data-key',key);ol.rep
 var li=d.createElement('li'),b=d.createElement('b'),cd=d.createElement('code'),sp=d.createElement('span');
 b.textContent=c[2];cd.textContent=tail(c[3]);cd.title=c[3];
 sp.className='mono';sp.textContent=clk(c[0]);li.append(b,cd,sp);if(s==='now'&&j===cs.length-1&&(c[1]==null||c[0]+c[1]>x))li.className='live';return li;}));
-ol.scrollTop=ol.scrollHeight;var nc=pd&&pd.querySelector('[data-nc] dd');if(nc)nc.textContent=cs.length;}
+fit(ol);var nc=pd&&pd.querySelector('[data-nc] dd');if(nc)nc.textContent=cs.length;}
 var H=d.getElementById('calls-h');if(H)H.textContent=cs.length?
 (s==='now'?'calls so far':'its tool calls'):s==='todo'?'not started yet':o.w?'a script: no agent calls':'no tool calls yet';}
+function fit(ol){ol.style.maxHeight='';var M=parseFloat(getComputedStyle(ol).maxHeight)||300,h=0,li=ol.lastElementChild;
+while(li&&h+li.getBoundingClientRect().height<=M){h+=li.getBoundingClientRect().height;li=li.previousElementSibling;}if(li&&h)ol.style.maxHeight=h+'px';
+ol.scrollTop=ol.scrollHeight;}// whole rows, the newest at the bottom
 function go(x,user){var e=E();t=Math.max(0,Math.min(x,e));if(user){st.follow=t>=e-1;st.sel=null;}st.at=t;draw();save();}
 function bounds(){var b=[0,E()];T.steps.forEach(function(o){if(o.s!=null)b.push(o.s);if(o.e!=null)b.push(o.e);});return b;}
 function pick(k){var b=null,f=null;T.steps.forEach(function(o,i){if(o.k===k){if(f==null)f=i;if(o.s!=null&&o.s<=t)b=i;}});return b!=null?b:f;}

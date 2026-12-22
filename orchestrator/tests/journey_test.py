@@ -176,6 +176,12 @@ class Spans(Tmp):  # REQ-V380-02
     def test_a_missing_file_is_empty(self):
         self.assertEqual(board_journey.spans(self.state / "none.stdout", None), [])
 
+    def test_a_target_outside_the_work_dir_reads_its_home_as_a_tilde(self):  # a git worktree, the box's maven cache
+        stream(self.p, [call("20:34:44", "t1", "Read", "/Users/someone/sandbox.x1/.git/worktrees/review/HEAD"),
+                        call("20:34:45", "t2", "Bash", "ls /home/agent/.m2 /root/.m2; cd /Users/someone/ 2>/dev/null")])
+        self.assertEqual([x["target"] for x in board_journey.spans(self.p, str(self.work))],
+                         ["~/sandbox.x1/.git/worktrees/review/HEAD", "ls ~/.m2 /root/.m2; cd ~/ 2>/dev/null"])
+
 
 class Tokens(Tmp):  # REQ-V380-03
     def test_a_message_counts_once_and_messages_add_up_with_no_output_or_cost(self):

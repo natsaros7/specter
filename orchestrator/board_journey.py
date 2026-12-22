@@ -9,7 +9,6 @@ from pathlib import Path
 
 from board_gates import gate_id, read_gate_rows
 from board_proc import ts
-from scan import tilde
 
 STORY = (("spec", "Spec"), ("approval", "Spec approval"), ("bar", "Merge at the bar"), ("close", "Story close"))
 PAST = {"spec": ("spec-review", "tasks", "close", "review", "done"), "approval": ("tasks", "close", "review", "done")}
@@ -72,6 +71,15 @@ def _blocks(e, kind):
     return [b for b in content if isinstance(b, dict) and b.get("type") == kind] if isinstance(content, list) else []
 
 
+HOMES = re.compile(r"(?<![\w./-])(?:/Users|/home)/[^/\s\"'`]+/")  # any home, the operator's or the box's
+
+
+def fold(text):
+    """text with every home folder read as ~/: the page, and any screenshot of it, names no one's machine."""
+    home = os.path.expanduser("~").rstrip("/")
+    return HOMES.sub("~/", text.replace(home + "/", "~/") if len(home) > 1 else text)
+
+
 def spans(path, work, at=None):
     """REQ-V380-02: [{start, end, name, target}] of each tool call, in order; end is None while the call runs (or past `at`).
     work: the run's work dir (task_start's), cut from targets: a copied stream's own folder says nothing of it."""
@@ -82,7 +90,8 @@ def spans(path, work, at=None):
             for b in _blocks(e, "tool_use"):
                 inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                 target = next((inp[k] for k in TARGET if isinstance(inp.get(k), str)), "")
-                out.append({"start": t, "end": None, "name": clip(b.get("name"), 40), "target": clip(target.replace(cut, "") if cut else target)})
+                target = fold(target.replace(cut, "") if cut else target)
+                out.append({"start": t, "end": None, "name": clip(b.get("name"), 40), "target": clip(target)})
                 by_id[b.get("id")] = out[-1]
         elif e.get("type") == "user":
             for b in _blocks(e, "tool_result"):
@@ -148,7 +157,7 @@ def _end(s):
     return max((t for e in s["events"] if e.get("event") in CLOSE and (t := ts(e.get("ts"))) is not None), default=s["start"])
 
 
-def _excerpt(path, run, home):
+def _excerpt(path, run):
     """The first lines of an agent's report, the work dir and home cut out; agent text, so the page escapes it."""
     try:
         with open(path, "rb") as f:
@@ -157,10 +166,10 @@ def _excerpt(path, run, home):
         return []
     work = (run.get("work") or "").rstrip("/") + "/"
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()][:REPORT_LINES]
-    return [clip(tilde(ln.replace(work, "") if len(work) > 1 else ln, home), 160) for ln in lines]
+    return [clip(fold(ln.replace(work, "") if len(work) > 1 else ln), 160) for ln in lines]
 
 
-def _step(s, start, run, dirs, home):
+def _step(s, start, run, dirs):
     """One step as the page draws it, and its end (epoch, None while it runs)."""
     k, rel = s["kind"], lambda t: None if t is None or run["start"] is None else round(t - run["start"], 1)
     end = None if s["state"] in ("live", "todo") else (s["start"] + s["seconds"] if k in AGENTS and s["seconds"] is not None
@@ -182,7 +191,7 @@ def _step(s, start, run, dirs, home):
             "calls": [[rel(c["start"]), None if c["end"] is None else round(c["end"] - c["start"], 1), c["name"], c["target"]] for c in calls],
             "gates": [[gate_id(n), n[len(gate_id(n)):].strip(), st] for n, st in gates] if gates else None, "head": head,
             "jdk": (jdk["jdk"][:40] + (" cached" if jdk.get("hit") else "")) if jdk else None,
-            "report": _excerpt(report, run, home) if report else []}, end
+            "report": _excerpt(report, run) if report else []}, end
 
 
 def _title(run, dirs):
@@ -215,12 +224,12 @@ def _story(run, lanes):
 def follow(run, state, lanes=(), events=None):
     """The followed run for the page: its steps on its own clock (seconds after its start), the story around it, its task's
     title. events: its journal, for the PR number; without them the steps' own events are read."""
-    dirs, home = _dirs(run, state), os.path.expanduser("~")
+    dirs = _dirs(run, state)
     run = {**run, "pr": pr_of(events if events is not None else [e for s in run["steps"] for e in s["events"]])}
     steps, prev = [], run["start"]
     for s in run["steps"]:
         if s["kind"] in STATION:
-            entry, end = _step(s, prev, run, dirs, home)
+            entry, end = _step(s, prev, run, dirs)
             steps.append(entry)
             prev = end if end is not None else prev
     t0 = run["start"]

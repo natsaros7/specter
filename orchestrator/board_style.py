@@ -83,6 +83,7 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
 @media (prefers-reduced-motion:reduce){.st.now .gh{animation:none}}
 .sn{font-size:18px;line-height:1.15;font-weight:400}.st.todo .sn{color:var(--faint)}
 .who{font-size:11px;color:var(--muted);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st .who{min-height:2.9em}.st .md{display:block}.st .md i{display:none}
 .mt{font-size:11px;color:var(--faint);min-height:3em;white-space:pre-line;line-height:1.45}
 .zl .mono{display:block;font-size:11px}
 .loop{position:absolute;top:96px;left:calc(4px + (100% - 8px) * 2.5 / 7);width:calc((100% - 8px) * 2 / 7);height:22px;margin:0;
@@ -167,6 +168,7 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
   .sts{grid-auto-flow:row;padding:0 6px}
   .sb{display:grid;grid-template-columns:30px 84px minmax(0,1fr) auto;align-items:center;gap:0 10px;padding:6px 6px;text-align:left}
   .star{width:28px;height:28px;margin:0}.sn{font-size:17px}.who{font-size:12px}.mt{min-height:0;text-align:right;white-space:normal}
+  .st .who{min-height:0}.st .md{display:inline}.st .md i{display:inline}
   .st+.st::before{top:-9px;left:20px;right:auto;height:16px;border-top:0;border-left:2px solid var(--pen)}
   .st.todo::before{border-top:0;border-left:2px dashed var(--dim)}
   .gh{top:-6px;left:24px;width:15px;height:20px}

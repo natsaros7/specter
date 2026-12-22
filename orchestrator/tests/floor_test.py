@@ -52,7 +52,7 @@ class Floor(Tmp):  # REQ-V380-05
         self.assertEqual(re.findall(r'<li class="st [a-z]+" data-k="([a-z]+)"', floor), ORDER)
         self.assertEqual(re.findall(r'class="zl hand">([^<]+?) *<', floor), ["the story", "this task's run", "into the story"])
         self.assertEqual(re.findall(r'<li class="st now" data-k="([a-z]+)"[^>]*aria-current="step"', floor), ["review"])
-        self.assertIn("Inspector · opus", floor)
+        self.assertIn('<span class="who">Inspector<span class="md"><i> · </i>opus</span></span>', floor)  # the model on its own line
         self.assertIn("1m 09s\n$0.40", floor)  # the pass list: its time, then its exact cost
         self.assertIn("not organizer-driven", floor)  # no story lane holds this run: the story stations say so, never guess
 

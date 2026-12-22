@@ -30,6 +30,10 @@ import resume  # noqa: E402 - the exact process start a live run records, as rec
 steps = 0
 NOW = time.time()
 GHOSTS = "[...document.querySelectorAll('.gh')].filter(g => getComputedStyle(g).display !== 'none').map(g => g.closest('li').dataset.k)"
+WHOLE = """() => { const ol = document.getElementById('calls'), box = ol.getBoundingClientRect();
+  const rs = [...ol.children].map(li => li.getBoundingClientRect()).filter(r => r.bottom > box.top + 1 && r.top < box.bottom - 1);
+  return ol.scrollHeight > ol.clientHeight && rs.length > 1 && rs.every(r => r.top >= box.top - 1 && r.bottom <= box.bottom + 1)
+    && Math.abs(ol.scrollTop + ol.clientHeight - ol.scrollHeight) <= 1; }"""
 STATE = "JSON.parse(sessionStorage.getItem(Object.keys(sessionStorage)[0]) || '{}')"
 
 
@@ -101,7 +105,7 @@ def fixture(home, pid):
     work = state / "work" / live
     path = journal(state, live, run_events(t0, 9, work, until=510, pid=pid, lstart=resume.proc_start(pid)))
     stream(work / "reports" / "passlist.md.stdout", t0, [(25 + 12 * i, "Read", f"{work}/src/main/Pass{i}.java") for i in range(5)])
-    stream(work / "reports" / "builder-0.md.stdout", t0, [(100 + 20 * i, "Edit", f"{work}/src/main/Build{i}.java") for i in range(8)])
+    stream(work / "reports" / "builder-0.md.stdout", t0, [(100 + 5 * i, "Edit", f"{work}/src/main/Build{i}.java") for i in range(32)])
     stream(work / "reports" / "review-0.md.stdout", t0, [(410, "Read", f"{work}/src/main/A.java"), (440, "Grep", "LinkCache"),
                                                          (480, "Read", f"{work}/src/test/ATest.java")], open_last=True)
     old = rid(NOW - 7200, 1)
@@ -175,6 +179,7 @@ def main():
         with sync_playwright() as p:
             b = p.chromium.launch()
             prove(b, base, home, live, old, path, out)
+            look(b, base, home, old, out)
             b.close()
     finally:
         server.terminate()
@@ -199,9 +204,10 @@ def prove(b, base, home, live, old, path, out):
     drag_to(pg, mid)
     o, at = opened(pg), int(pg.locator("#ph").input_value())
     check(abs(at - mid) < T["D"] / 60, f"the drag lands mid-Build: {at} vs {mid:.0f}")
-    want = sum(1 for c in bs["calls"] if c[0] <= at)
+    want = sum(1 for c in bs["calls"] if c[0] <= pg.evaluate(STATE)["at"])  # the exact moment, not the slider's whole second
     check(o["k"] == "build" and "Build" in o["h"] and o["calls"] == want and 0 < want < len(bs["calls"]), f"Build opens with its calls so far: {o}")
     check(pg.evaluate(GHOSTS) == ["build"], f"the ghost moves to Build: {pg.evaluate(GHOSTS)}")
+    check(pg.evaluate(WHOLE), "the calls list shows whole rows, the newest at the bottom")
     check(pg.evaluate(STATE)["follow"] is False and pg.locator('[data-a="live"]').is_visible(), "a drag leaves live and offers Back to live")
     pg.screenshot(path=str(out / "replay-mid-build-1280-dark.png"), full_page=True)
     pg.click('[data-a="next"]')
@@ -248,19 +254,23 @@ def prove(b, base, home, live, old, path, out):
     ok("4 choosing another run in the rail follows it")
     pg.close()
 
+
+def look(b, base, home, old, out):
     for theme in ("light", "dark"):
         for w, h in ((1280, 900), (390, 844)):
             page = b.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
             page.goto(base, wait_until="load")
             page.evaluate("document.fonts.ready")
             check(overflow(page) == 0, f"{w} {theme}: the page is {overflow(page)} px wider than the viewport")
+            cut = page.evaluate("[...document.querySelectorAll('#floor .who')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
+            check(not cut, f"{w} {theme}: who · model cut on the floor: {cut}")
             page.screenshot(path=str(out / f"live-{w}-{theme}.png"), full_page=True)
             hits = private(page, home)
             check(not hits, f"{w} {theme}: local paths in the page: {hits}")
             page.goto(base + f"?run={old}", wait_until="load")
             check(overflow(page) == 0 and not private(page, home), f"{w} {theme}: the finished run fits and names no local path")
             page.close()
-    ok("5 no overflow at 1280 and 390, light and dark")
+    ok("5 no overflow at 1280 and 390, light and dark, and every who · model on the floor whole")
     ok("6 no local path in the page text or attributes")
 
 
