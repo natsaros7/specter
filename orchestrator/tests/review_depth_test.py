@@ -66,6 +66,15 @@ class DepthTest(unittest.TestCase):
             self.assertTrue(r.depth.startswith(depth), label)
             self.assertEqual(r.depth_events(), [{"tier": label, "model": model, "via": "inspector"}])
 
+    def test_should_point_to_the_card_section_when_the_card_has_it_and_inline_the_list_when_it_is_older(self):
+        card = (Path(review.__file__).parent.parent / "kit/roles/inspector.md").read_text()
+        self.assertIn(review.ON_DEEP + "\n", card)  # the heading DEEP names is in the shipped card
+        for text, depth in ((card, review.DEEP), ("# Role: Inspector\n", review.DEEP_INLINE)):
+            r = Depth("deep")
+            r.card = lambda role, text=text: text
+            r.tier()
+            self.assertEqual(r.depth, depth)
+
     def test_should_halt_as_a_decision_when_neither_model_reaches_the_label(self):
         h = self.halt(Depth("deep", planner=SONNET))
         self.assertEqual((h.kind, h.cause), ("decision", "environment"))

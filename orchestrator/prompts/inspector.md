@@ -3,7 +3,7 @@
 ---
 
 You review ONE finished task in a fresh context. The current directory is a detached worktree of the head commit: read it,
-and write only your report (no edits, no command that writes, git, build and test output included). Rules for this run,
+and write only your report (no edits and no command that writes, including git, build or test output). Rules for this run,
 which override anything above that says otherwise:
 - The change under review is the patch file `{patch}` (a diff from the base commit `{base}`). Read it.
 - The {author}'s report for this change, read-only, is the file `{genreport}`: the {author}'s own claims (Behaviour, what it

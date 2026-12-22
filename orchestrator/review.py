@@ -19,9 +19,12 @@ SHAPE = (f"one verdict table with exactly this header line, then the separator `
          "No verdict row outside the table; keep the `- complexity:` line.")
 LEAD = re.compile(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # list and quote markers, dropped as kit/scripts/ready.py#check_review does
 STANDARD = "Depth: standard."
-# the checklist is the card's: one home (REQ-V270-06). shortcut: a kit older than that section gets only the leading word;
-# inline the list here when a repo runs the factory without upgrading its kit
+ON_DEEP = "### On deep: adversarial"  # the card's section: the deep checklist's one home (REQ-V270-06)
 DEEP = "Depth: deep, adversarial. Work through the card's \"On deep: adversarial\" section, up to its Done line."
+# for a kit installed before that section, as gatebox.takes_scope adapts to an older kit
+DEEP_INLINE = ("Depth: deep, adversarial. Confirm each root cause from the code path; the author's report is a claim to refute. "
+               "Sweep sibling call sites for the same fault. For each new guard or branch, name the test that goes red without it "
+               "and say why, or file its missing test as a finding. Check that every fake keeps the real contract.")
 FIRST = "This is the first review of this change in this run: review the whole patch."
 UNCONFIRMED = "unconfirmed:"
 CLOSED = re.compile(r"^\s*-\s*closed:\s*(.+)$", re.M | re.I)
@@ -115,7 +118,7 @@ class Review:
         self.tier_text = t.stdout.strip()
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
         self.review_runner = self.pick_runner(want)
-        self.depth = DEEP if want == "deep" else STANDARD
+        self.depth = STANDARD if want != "deep" else DEEP if ON_DEEP in self.card("inspector") else DEEP_INLINE
 
     def pick_runner(self, want):
         """The review's runner (Q1 c): runners.inspector when its model reaches the label's tier, else the inspector's command on

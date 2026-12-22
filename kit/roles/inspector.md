@@ -18,11 +18,12 @@ no profile: deep if the diff touches security, else standard.
 The author's report is a claim to refute; the code path is the evidence.
 - Confirm each root cause from the code path.
 - Sweep sibling call sites for the same fault.
-- For each new guard or branch, name the test that goes red without it and say why (with a shell: delete the line and
-  run the test).
+- For each new guard or branch, name the test that goes red without it and say why (with a shell, in a throwaway
+  worktree of the head: delete the line and run the test).
 - Check that every fake and stub keeps the real contract.
 
-Done when every claim in the author's report is confirmed or refuted and every new guard has its red test named.
+Done when every claim in the author's report is confirmed or refuted, and every new guard has its red test named or
+its missing test filed as a finding.
 
 ## Reports to
 
@@ -68,8 +69,9 @@ The verdict on each finding: `blocker` or `advisory`, by the rule below. See the
   new branch, no new dependency and no changed contract.
 - A review file you write by hand is what `pr_body.py check` reads at the merge bar: one `VERDICT: CLEAN` or
   `VERDICT: BLOCKED` line, the gates line, and every blocker named BLOCKER or with severity `blocker`. Its full rules
-  (how a blocker is closed, what reads as one by accident) are the docstring of `.specs/kit/scripts/pr_body.py`; the
-  file is done when `pr_body.py check` passes on it. A factory run writes the table only: the orchestrator adds the rest.
+  (how a blocker is closed, what reads as one by accident) are the docstring of `.specs/kit/scripts/pr_body.py`, and
+  its shape is the Review block in [review-loop.md](../docs/review-loop.md). A factory run writes the table and the lines
+  its prompt asks for; the orchestrator adds the VERDICT, gates and provenance lines.
 
 ## Rules that bind
 
