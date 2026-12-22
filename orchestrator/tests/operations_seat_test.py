@@ -167,5 +167,15 @@ class ByHandTextTest(unittest.TestCase):  # here for operations_test.py's line b
         self.assertEqual((lines, buildable), (["Task 1 touches orchestrator/adr.md: a by-hand task (the factory halts it on those paths)"], 2))
 
 
+class SpecLimitsTest(unittest.TestCase):  # here for operations_test.py's line budget
+    """#786: the spec rules, which the write and the revise prompts both carry (spec_station.RULES), say what the factory can
+    produce, so no acceptance asks for evidence that no Builder box, Gates row or review can give."""
+    def test_should_name_the_box_the_gates_and_the_review_and_ask_each_acceptance_for_a_gate_or_the_diff(self):
+        rules = spec_station.RULES.search((O / "prompts" / "spec.md").read_text())[0]
+        for want in ("no Docker", "no package repository", "its cache", "Gates table", "no shell", "Acceptance", "Gates row", "diff",
+                     "outside the Gates", "Out of scope"):
+            self.assertIn(want, rules, want)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
