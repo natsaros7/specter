@@ -26,9 +26,9 @@ forces either one. `css()` prints that block. A diagram for GitHub always uses t
 | `done` | `#99d4b0` | `#0c715c` | step ok, pushed, merged |
 | `review` | `#bab4fb` | `#4b54a5` | waiting for a human |
 | `now` | `#fbb460` | `#935a0f` | live step, "Waiting on you", primary action, focus ring |
-| `bad` | `#e08792` | `#900e23` | gates red, escalated ("fell") |
+| `bad` | `#e08792` | `#900e23` | gates red, escalated ("failed") |
 | `ghost` / `glow` | `#fff3e8` / `#f6d2b2` | `#7d6d8a` / `#a2917d` | the ghost on the live step, its halo |
-| `fill-done` / `fill-now` / `fill-review` / `fill-bad` / `fill-neutral` | `#2c3a2f` / `#47321f` / `#352f4c` / `#4a2830` / `#3a2c33` | `#dbe8d3` / `#f9e5cf` / `#dfdff2` / `#f4d2cd` / `#ebe1cf` | pastel card fills behind text: decided, picked or live, recommended, fell, neutral |
+| `fill-done` / `fill-now` / `fill-review` / `fill-bad` / `fill-neutral` | `#2c3a2f` / `#47321f` / `#352f4c` / `#4a2830` / `#3a2c33` | `#dbe8d3` / `#f9e5cf` / `#dfdff2` / `#f4d2cd` / `#ebe1cf` | pastel card fills behind text: decided, picked or live, recommended, failed, neutral |
 
 Use `dim` for decoration only: it is too faint for text.
 
@@ -69,10 +69,10 @@ state word: it passes a key. A key outside the table raises `ValueError`.
 | Key | State | Word | Drawn as | Colour |
 |---|---|---|---|---|
 | `done` | done (step `ok`) | done | filled disc with an inked ring | `done` |
-| `bad` | fell (step `bad`, run `escalated`) | fell | disc with a ✕; for a run: "fell at Gates, round 1" | `bad` |
+| `bad` | failed (step `bad`, run `escalated`) | failed | disc with a ✕; for a run: "failed · at Gates, round 1" | `bad` |
 | `now` | now (step `live`) | now | disc, inked ring and soft glow, the ghost above it (glow and ghost only on the one focal star) | `now`, `ghost` |
 | `todo` | to do (step `todo`) | to do | dashed ring; projected rounds are drawn faint | `faint` |
-| `dest` | reached its star (run `PR pushed`) | reached its star | four-point sparkle, inked | `ink` |
+| `dest` | delivered (run `PR pushed`) | delivered | four-point sparkle, inked | `ink` |
 | `review` | waiting for a human | waiting for a human | ring with a dot | `review` |
 | `stopped` | stopped | stopped | solid ring with a slash, so it never reads as to do | `faint` |
 
@@ -85,7 +85,7 @@ Aliases keep a word readers already know, each on one of the seven marks:
 | `stale`, `unreadable` | stopped | stale, unreadable | `faint` | board run: quiet for a while, or a journal it cannot read |
 | `proposed` | waiting for a human | proposed | `review` | spec report status |
 | `in-progress` | now (no glow) | in progress | `now` | spec report status |
-| `blocked` | fell | blocked | `bad` | spec report status |
+| `blocked` | failed | blocked | `bad` | spec report status |
 | `dropped` | stopped | dropped | `faint` | spec report status |
 | `live`, `built`, `paper` | done, to do, to do | live, built, paper | `done`, `ink`, `faint` | maturity on the org page |
 

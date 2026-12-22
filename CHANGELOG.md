@@ -31,6 +31,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   four hours); the organizer's journals are one story lane per issue instead of ghost live tasks; a rerun settles an
   earlier escalation; the cast names the models the newest run used. On the url-shortener card it showed 7 live runs and 3
   waiting escalations while nothing ran; it now shows the story's six stages done, merged, and one real escalation.
+- The page reads at a glance (#801): a top line says in plain words what runs now ("v2-redis-cache, task 9 is at Gates"),
+  **How to read this page** explains stories, tasks, runs, the steps and the marks, the live run and its agent's latest
+  calls come first, and runs before today fold away. The shared state words are plain on every page: `fell` is now
+  `failed` and `reached its star` is now `delivered` (`kit/scripts/specter_style.py`).
 
 ### Fixed, a `ps` that fails no longer reads as a dead run, and the docs say the task lock exists (#792)
 

@@ -77,9 +77,11 @@ settles its earlier escalation.
 `specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/` from its own session (pid in
 `~/.specter-run/serve.pid`, log in `serve.log`; a second `--detach` prints the URL, `--stop` ends it). Each request renders
 the journals afresh; the page polls `/v` every 2 s and swaps itself in place, keeping scroll, the selected run and an open
-panel. On top, **Line health**: docker's server version and running containers (the docker its environment names, so start it
-with the runs' `DOCKER_HOST`), each live run's process, its last activity (marked quiet after 10 minutes), its agent's last
-five tool calls from the dispatch's stream (names and targets, never results), and STOP. **Stop the line** writes
+panel. The top line says which run is at which step and who works it; **How to read this page** explains the rest
+([REQ-V370-07]). The selected run comes first, with its live agent's last five tool calls, then **Line health** in one line
+(Details opens it), Waiting on you and the story lanes; the rail folds runs before today. Line health: docker's server version and running containers (the docker its environment names, so start it
+with the runs' `DOCKER_HOST`) and STOP; with the run, its process and last activity (marked quiet after 10 minutes) and its
+agent's tool calls from the dispatch's stream (names and targets relative to the run's work dir, never results). **Stop the line** writes
 `~/.specter-run/STOP`; **Clear STOP** removes it. Both need the page's per-start token, a loopback `Host` and a same-origin
 `Origin`; GET changes nothing. It binds 127.0.0.1 only.
 

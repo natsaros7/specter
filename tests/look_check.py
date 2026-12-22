@@ -48,7 +48,7 @@ def should_draw_every_key_with_its_word():
     for key, (_, word, _) in S.STATES.items():
         c = S.chip(key)
         assert c.startswith('<span class="chip c-%s"><svg' % key) and c.endswith("</svg>%s</span>" % word), key
-    assert len(S.STATES) >= 7 and S.STATES["dest"][1] == "reached its star"
+    assert len(S.STATES) >= 7 and S.STATES["dest"][1] == "delivered" and S.STATES["bad"][1] == "failed"
 
 
 @case

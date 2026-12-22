@@ -3,3 +3,4 @@
 Deploy impact: none for installed projects (`orchestrator/` is not installed); the maintainer starts `serve --detach` once.
 
 - [ ] 1 Test first, then the model fixes, `board_live.py`, the view, `serve`, the README section; live check on url-shortener — [REQ-V370-01] [REQ-V370-02] [REQ-V370-03] [REQ-V370-04] [REQ-V370-05] [REQ-V370-06]
+- [ ] 2 Readable at a glance (#801): the plain-words top line, the explainer, the run first, health folded to one line, older runs folded, relative tool targets, `failed`/`delivered` in the shared table — [REQ-V370-07]

@@ -129,7 +129,7 @@ def todo(r):
             if r.get("category") and r.get("action") else "")
 
 
-def run_section(r, models, default):
+def run_section(r, models, default, w=None):
     refs = {i: dom_id("d", r["id"], i) for i, s in enumerate(r["steps"]) if s["events"] or s["paths"]}
     details = "".join(
         f'<details class="sd" id="{refs[i]}" data-title="{esc(step_title(s))}"><summary>{icon(KEY[s["state"]])}'
@@ -145,7 +145,7 @@ def run_section(r, models, default):
             f'<div class="rh"><div><div class="eb">{"live run" if r["live"] else "run"} · task {esc(r["n"])}</div><h2>{esc(r["feature"])}</h2>'
             f'<div class="mono muted">{esc(r["id"])} · {"Elapsed" if r["live"] else "Duration"} '
             f'<span class="el"{tick(r["live"], r["start"])}>{esc(dur(r["wall"]))}</span> · Cost {esc(run_cost(r))}</div></div>'
-            f'{run_chip(r)}</div>{figure}{note}'
+            f'{run_chip(r)}</div>{figure}{activity(w) if w else ""}{note}'
             f'<div class="steps-nojs"><h3>Steps</h3>{details}</div></section>')
 
 
@@ -157,14 +157,40 @@ def rail_item(r, selected):
 
 # --- page chrome ----------------------------------------------------------------------------------------------------------
 
+def now_line(r, quiet=False):
+    """`v2, task 9 is at Build: the Builder is working`: a live run's step and who works it, in plain words."""
+    s = next((s for s in r["steps"] if s["state"] == "live"), None)
+    at = " is starting" if s is None else f' is at {s["label"]}' + (f', round {s["round"]}' if s["round"] else "") + (
+        f': the {AGENT.get(s["role"], s["role"])} is working' if s["role"] else ": the project's checks run" if s["kind"] == "gates" else "")
+    return f'{r["feature"]}, task {r["n"]}{at}' + (" (quiet: no activity for 10 minutes)" if quiet else "")
+
+
+EXPLAIN = ('<details class="explain" id="explain" open><summary>How to read this page</summary><dl>'
+           '<dt>Story</dt><dd>One feature, from its spec to the merged story pull request. Its card shows the stages left to right: '
+           'spec, your approval of the spec, the tasks, close, the final review, merged.</dd>'
+           "<dt>Task</dt><dd>One line of a story's task list. The factory turns each task into one pull request.</dd>"
+           '<dt>Run</dt><dd>One attempt at one task. The left column lists them, today first; click one to show it on the right. '
+           'The live run shows first, with what its agent is doing right now.</dd>'
+           "<dt>A run's steps</dt><dd><b>Preflight</b> checks the repo and the task. <b>Pass list</b>: the Inspector writes what "
+           'the change must pass, before any code. <b>Build</b>: the Builder writes the code and its tests. <b>Verify</b>: the '
+           'Builder touched only files it may. <b>Gates</b>: the project\'s own checks run. <b>Review</b>: a fresh reviewer reads '
+           'the change. <b>PR</b>: the pull request opens. A red check sends the work back to Build for another round. '
+           'Click a step to see its details.</dd>'
+           '<dt>Marks</dt><dd class="marks">{marks}</dd>'
+           '<dt>When you act</dt><dd>Only on <a href="#waiting">Waiting on you</a>: a run that stopped and asks you, or a pull '
+           'request to review. <b>Stop the line</b> halts every run at its next step; <b>Clear STOP</b> lets them go on.</dd>'
+           '</dl></details>')
+
+
 def header(b):
-    live, esc_n, pr_n = len(b["live"]), len(b["escalations"]), len(b["prs"])
+    live, waits = b["live"], len(b["escalations"]) + len(b["prs"])
     where = "control room" if b.get("serve") else "factory board"
     eyebrow = f'specter · {where} · {"live" if live else "idle"} · as of {clock(b["now"], "%H:%M:%S")}' + (" · demo data" if b.get("demo") else "")
-    lead = (f'{n_of(live, "run")} live. ' if live else "Nothing is running. ") + (f'{n_of(esc_n, "run")} escalated. ' if esc_n else "") \
-        + (f'{n_of(pr_n, "pull request")} open. ' if pr_n else "") + "You are called in only when a run escalates or a branch needs a human."
-    return (f'<header><div class="eb">{esc(eyebrow)}</div><h1>The factory floor</h1><p class="lead">{esc(lead)} '
-            f'<a href="#waiting">Waiting on you: {esc_n + pr_n}</a></p></header>')
+    quiet = {w["id"] for w in (b["serve"]["watch"] if b.get("serve") else ()) if w["quiet"]}
+    now = "Right now: " + "; ".join(now_line(r, r["id"] in quiet) for r in live) + "." if live else "Nothing is running right now."
+    ask = f'<a href="#waiting">Waiting on you: {waits}</a>' if waits else "Nothing is waiting on you."
+    return (f'<header><div class="eb">{esc(eyebrow)}</div><h1>The factory floor</h1><p class="lead">{esc(now)} {ask}</p>'
+            + EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)) + "</header>")
 
 
 def pr_item(p):
@@ -186,8 +212,9 @@ def trail(r):
 
 
 def esc_item(r):
+    when = clock(None if r["start"] is None else r["start"] + r["wall"], "%d %b %H:%M")  # a finished run's wall ends at its last event
     return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{esc(r["feature"])} · task {esc(r["n"])}</div>'
-            f'<h3>{esc(r["reason"])}</h3></div>{chip("bad", "escalated")}</div>{todo(r)}{trail(r)}'
+            f'<h3>{esc(r["reason"])}</h3></div>{chip("bad", ("escalated " + when).strip())}</div>{todo(r)}{trail(r)}'
             f'<code>{esc(r["work"])}/escalation.md</code></article>')
 
 
@@ -231,8 +258,19 @@ def hrow(key, text, more=""):
     return f'<li>{icon(key)}<div>{text}{more}</div></li>'
 
 
+def activity(w):
+    """A live run's process, its last activity and its agent's latest calls, shown with the run (REQ-V370-05, -07)."""
+    ago = f'<span{tick(True, w["last"])}>{esc(dur(time.time() - w["last"]))}</span> ago' if w["last"] else "unknown"
+    tools = "".join(f'<li><code>{esc(t[0])}</code> {esc(t[1])}</li>' for t in w["tools"])
+    who = f'{AGENT.get(w["agent"], "The agent")} now' if w["agent"] else "Latest agent"
+    return '<ul class="hl act">' + hrow("bad" if w["quiet"] else "now",
+                                     f'process {esc(w["pid"] or "?")} alive · last activity {ago}'
+                                     + (' · <span class="c-bad">quiet</span>' if w["quiet"] else ""),
+                                     f'<div class="faint">{esc(who)}, latest calls ({esc(w["out"])}):</div><ol>{tools}</ol>' if tools else "") + "</ul>"
+
+
 def health_panel(sv):
-    """Docker, its containers, STOP and each live run's process, last activity and latest agent calls; the STOP form."""
+    """One line for the line's state and the STOP form; Docker, its containers and STOP in a fold (REQ-V370-05, -07)."""
     h, rows = sv["health"], []
     at = f' <span class="faint">at {esc(h["endpoint"])}</span>' if h.get("endpoint") else ""  # the one the server's environment names
     rows.append(hrow("done", f'Docker {esc(h["docker"])} answers{at}') if h.get("docker")
@@ -244,28 +282,24 @@ def health_panel(sv):
         rows.append(hrow("bad", f'docker ps failed: {esc(h["error"])}'))
     rows.append(hrow("bad", "STOP is on: every run halts at its next agent call or platform write.") if sv["stop"]
                 else hrow("done", "STOP is off: runs go on."))
-    for w in sv["watch"]:
-        ago = f'<span{tick(True, w["last"])}>{esc(dur(time.time() - w["last"]))}</span> ago' if w["last"] else "unknown"
-        tools = "".join(f'<li><code>{esc(t[0])}</code> {esc(t[1])}</li>' for t in w["tools"])
-        who = f'{AGENT.get(w["agent"], "The agent")} now' if w["agent"] else "Latest agent"
-        rows.append(hrow("bad" if w["quiet"] else "now",
-                         f'<b>{esc(w["feature"])} · task {esc(w["n"])}</b>: process {esc(w["pid"] or "?")} alive · last activity {ago}'
-                         + (' · <span class="c-bad">quiet</span>' if w["quiet"] else ""),
-                         f'<div class="faint">{esc(who)}, latest calls ({esc(w["out"])}):</div><ol>{tools}</ol>' if tools else ""))
-    if not sv["watch"]:
-        rows.append(hrow("todo", "No run is live."))
     act, label = ("go", "Clear STOP") if sv["stop"] else ("stop", "Stop the line")
     form = (f'<form method="post" action="/{act}"><input type="hidden" name="token" value="{esc(sv["token"])}">'
             f'<button type="submit" class="btn{"" if sv["stop"] else " danger"}">{label}</button></form>')
     at = f'health as of {clock(h["at"], "%H:%M:%S")}' if h.get("at") else "health not checked yet"
+    ok = h.get("docker") and not h.get("error") and not sv["stop"]
+    line = (f'{icon("done" if ok else "bad")} Docker {"answers" if h.get("docker") else "unreachable"} · '
+            f'{n_of(len(cs), "container")} · STOP {"on" if sv["stop"] else "off"}' + (f' · {esc(h["error"])}' if h.get("error") else ""))
     return (f'<section class="panel health" id="health"><div class="rh"><div><div class="eb">control room</div><h2>Line health</h2>'
-            f'<div class="mono faint">{esc(at)}</div></div>{form}</div><ul class="hl">{"".join(rows)}</ul></section>')
+            f'<div class="hsum">{line}</div><div class="mono faint">{esc(at)}</div></div>{form}</div>'
+            f'<details id="health-more"><summary>Details</summary><ul class="hl">{"".join(rows)}</ul></details></section>')
 
 
 HEAD_JS = "document.documentElement.className='js';"
 SCRIPT = """(function(){var d=document,K='board:'+location.pathname,st={};
 try{st=JSON.parse(sessionStorage.getItem(K)||'{}')||{};}catch(e){}
 function save(){try{st.y=scrollY;sessionStorage.setItem(K,JSON.stringify(st));}catch(e){}}
+function det(){var o=st.det||{};for(var k in o){var x=d.getElementById(k);if(x&&x.tagName==='DETAILS')x.open=o[k];}}
+d.addEventListener('toggle',function(e){var x=e.target;if(x.id&&x.tagName==='DETAILS'){st.det=st.det||{};st.det[x.id]=x.open;save();}},true);
 var P=d.getElementById('panel'),B=P.querySelector('.drawer-body'),T=d.getElementById('panel-title');
 function mark(id){d.querySelectorAll('a.node').forEach(function(a){a.classList.toggle('on',a.getAttribute('href')==='#'+id);});}
 function show(id,focus){var src=id&&d.getElementById(id),pc=src&&src.querySelector('.pc');if(!pc)return;
@@ -277,7 +311,7 @@ if(!r||!r.classList.contains('run'))r=d.querySelector('.run.default');
 d.querySelectorAll('.run').forEach(function(x){x.classList.toggle('sel',x===r);});
 d.querySelectorAll('.rail a').forEach(function(a){if(r&&a.getAttribute('href')==='#'+r.id)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});}
 if(!location.hash&&st.sel&&d.getElementById(st.sel))history.replaceState(null,'','#'+st.sel);
-select();if(st.panel)show(st.panel,false);if(st.y)scrollTo(0,st.y);
+select();det();if(st.panel)show(st.panel,false);if(st.y)scrollTo(0,st.y);
 addEventListener('hashchange',function(){var t=d.getElementById(location.hash.slice(1));if(t&&t.classList.contains('run'))st.sel=t.id;hide();select();});
 d.addEventListener('click',function(e){var a=e.target.closest('a.node');
 if(a){e.preventDefault();show(a.getAttribute('href').slice(1),true);}else if(e.target.closest('.close'))hide();});
@@ -288,7 +322,7 @@ function tick(){var n=Date.now()/1000;d.querySelectorAll('[data-start]').forEach
 tick();setInterval(tick,1000);
 var V=d.body.getAttribute('data-v');
 function swap(h){var n=new DOMParser().parseFromString(h,'text/html'),w=n.querySelector('.wrap'),o=d.querySelector('.wrap');if(!w||!o)return;
-V=n.body.getAttribute('data-v');d.title=n.title;var y=scrollY,by=B.scrollTop;o.replaceWith(d.adoptNode(w));select();
+V=n.body.getAttribute('data-v');d.title=n.title;var y=scrollY,by=B.scrollTop;o.replaceWith(d.adoptNode(w));select();det();
 if(st.panel&&P.classList.contains('open')){show(st.panel,false);B.scrollTop=by;}scrollTo(0,y);tick();}
 function poll(){fetch('/v',{cache:'no-store'}).then(function(r){if(!r.ok)throw r;return r.text();}).then(function(v){d.body.classList.remove('off');
 if(v!==V)return fetch('/',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});})
@@ -307,21 +341,27 @@ def render(b):
     runs = ([r for r in b["runs"] if r["live"]] + [r for r in b["runs"] if not r["live"]])[:MAX_RUNS]
     hidden = len(b["runs"]) - len(runs)
     today = f'{n_of(len(b["runs_today"]), "run")} · {money(b["cost_today"])} today'
+    ids = {r["id"] for r in b["runs_today"]}
+    recent, older = [r for r in runs if r["live"] or r["id"] in ids], [r for r in runs if not (r["live"] or r["id"] in ids)]
+    items = lambda rs: "".join(rail_item(r, r is runs[0]) for r in rs)
     rail = (f'<nav class="panel rail" aria-label="Runs">{b.get("queue_rail", "")}<div class="rail-head"><h3>Runs</h3>'
-            f'<span class="mono faint">{esc(today)}</span></div><ul>{"".join(rail_item(r, i == 0) for i, r in enumerate(runs))}</ul>'
+            f'<span class="mono faint">{esc(today)}</span></div><p class="hint">One attempt at one task. Click one to show it.</p>'
+            + (f'<ul>{items(recent)}</ul>' if recent else '<p class="more">No run today.</p>' if runs else "")
+            + (f'<details id="older-runs"><summary>Older runs ({len(older)})</summary><ul>{items(older)}</ul></details>' if older else "")
             + (f'<p class="more">{hidden} older runs not shown</p>' if hidden > 0 else "")
             + ("" if runs else '<p class="more">No runs yet.</p>') + "</nav>")
     empty = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
              '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
     queue = b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
-    canvas = ("".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or ("" if queue else empty)) + queue
+    sv = b.get("serve")
+    watch = {w["id"]: w for w in (sv["watch"] if sv else ())}
+    canvas = ("".join(run_section(r, b["models"], i == 0, watch.get(r["id"])) for i, r in enumerate(runs)) or ("" if queue else empty)) + queue
     models = next((r["models"] for r in runs if r.get("models")), None) or b["models"]  # REQ-V370-03: what the newest run ran
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
             "Models come from the newest run's setup; config.json only when no run recorded one.")
-    sv = b.get("serve")
-    older = b.get("stories_older") or 0
-    top = ((health_panel(sv) if sv else "") + "".join(map(story_lane, b.get("stories") or ()))
-           + (f'<p class="more">{older} older {"story" if older == 1 else "stories"} not shown: no event for a day, not live, not held.</p>' if older else ""))
+    old = b.get("stories_older") or 0
+    stories = ("".join(map(story_lane, b.get("stories") or ()))
+               + (f'<p class="more">{old} older {"story" if old == 1 else "stories"} not shown: no event for a day, not live, not held.</p>' if old else ""))
     data_v = f' data-v="{esc(sv["v"])}"' if sv else ""  # SCRIPT polls only a page that carries its version
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'><meta name=color-scheme content='dark light'>"
@@ -330,7 +370,8 @@ def render(b):
             + f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}</style>"
             f'<script>{HEAD_JS}</script></head><body{data_v}>{ICONS}'
             f'<div class="wrap">{header(b)}<div class="bgrid">{rail}'
-            f'<main class="stack">{top}{canvas}{waiting(b)}{cast(runs[0] if runs else None, models)}<p class="more">{note}</p></main></div></div>'
+            f'<main class="stack">{canvas}{health_panel(sv) if sv else ""}{waiting(b)}{stories}{cast(runs[0] if runs else None, models)}'
+            f'<p class="more">{note}</p></main></div></div>'
             '<aside id="panel" class="drawer" aria-hidden="true" aria-labelledby="panel-title"><div class="drawer-head">'
             f'<h2 id="panel-title"></h2><button type="button" class="close" aria-label="Close">{icon("x")}</button></div>'
             f'<div class="drawer-body"></div></aside><script>{SCRIPT}</script></body></html>')
