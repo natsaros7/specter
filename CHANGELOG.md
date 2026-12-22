@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a re-review's `closed` line counts with or without backticks around its Location (#763)
+
+- A re-review that closed a blocker as ``- closed: `a.py:3`: …`` while the last review's row held `a.py:3` (or the
+  reverse) read as not answered, so the blocker went to the PR table and the follow-up as an unconfirmed advisory and was
+  asked about again. `orchestrator/review.py#verdict` now drops backticks on both sides before it compares. The last of
+  #763's three nits; #767 fixed the other two.
+
 ### Added, the control room: the factory live at a local address (#784)
 
 - `specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/`, updating in place every 2 s with a **Line
