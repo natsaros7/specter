@@ -135,7 +135,8 @@ class ProjectBoard(crt.Tmp):
     def page(self, queue):
         b = board_model.collect(self.state, self.now)
         if queue:
-            items = [{"number": 1, "title": "t", "url": "https://github.com/o/r/issues/1", "status": s, "prs": [], "milestone": None} for s in ("Backlog", "In progress", "Done")]
+            it = {"number": 1, "title": "t", "url": "https://github.com/o/r/issues/1", "prs": [], "milestone": None}
+            items = [{**it, "status": s} for s in ("Backlog", "In progress", "Done")]
             b.update(board_queue.parts({"owner": "o", "project": 6, "fetched": self.now, "total": None, "items": items}, False))
         return board_view.render(b)
 
@@ -175,6 +176,7 @@ class PreStart(crt.Tmp):
         self.assertEqual([(r["feature"], r["n"], r["reason"]) for r in b["escalations"]], [("f", 3, "row 9 says no")])
         item = page[page.index('<article class="esc">'):].split("</article>")[0]
         self.assertIn("f · task 3 · before the task started", item)
+        self.assertIn("waiting for a human", item)
         self.assertNotIn("failed", item)  # the legend says the word; the item must not
         for wrong in ("reconcile halt", "? · task ?"):
             self.assertNotIn(wrong, page)
@@ -205,6 +207,11 @@ class PreStart(crt.Tmp):
         journal(self.state, "20261222T110000-1", [("task_start", self.now - 60, {"feature": "f", "n": 3}), ("pushed", self.now - 9, {})])
         b, _ = self.board()
         self.assertEqual((b["escalations"], [r["id"] for r in b["runs"]]), ([], ["20261222T110000-1", "20261222T090000-1"]))
+
+    def test_should_still_ask_a_new_question_behind_an_older_escalation(self):  # row 9: a branch to delete, not the first one's hold
+        crt.Waiting.esc(self, "20261222T090000-1", self.now - 7200)
+        self.held(self.RID, self.now - 600, row=9)
+        self.assertEqual([r["id"] for r in self.board()[0]["escalations"]], [self.RID, "20261222T090000-1"])
 
 if __name__ == "__main__":
     unittest.main()

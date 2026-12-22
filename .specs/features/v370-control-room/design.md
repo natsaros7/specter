@@ -27,7 +27,8 @@ Before a task started ([REQ-V370-10]): resume writes `reconciled` before `task_s
 start, goes to `escalate`, which writes the brief to `work/<run-id>/escalation.md`, the only place that names the task.
 The board reads the task from the brief's first line rather than from a new journal field: resume counts a journal as the
 task's history when any line names its feature, task and repo, so a named `escalated` line would join resume's reading.
-One wait per task: an organizer pass retries a held task, and each retry's row 2 says what the first escalation says. A
+A row-2 hold adds no wait while an older escalation of its task waits: an organizer pass retries a held task, and each
+retry's row 2 says what that escalation says. Other halt rows (9, 10, the unexpected ones) ask something new and wait. A
 journal gone unparsable is kept as unreadable, since something wrote it; an empty one never had a line. `board_model.py`
 was at 396 of its 400 lines, so the gate-output readers moved to `orchestrator/board_gates.py`, re-exported unchanged.
 

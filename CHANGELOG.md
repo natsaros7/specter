@@ -11,7 +11,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   How-to-read fold says what it counts and that the factory picks only `specter:pick` issues, never from that board.
 - A journal from before its task started (resume held it, or the egress proxy failed first) showed in the rail as a failed
   "reconcile halt · task ?" or "? · task ?". It now waits on the maintainer under the task its escalation brief names,
-  once per task and marked before the task started, and leaves the rail; one with no brief, or an empty file, leaves the
+  marked before the task started (a row-2 hold behind its task's
+  older escalation adds none), and leaves the rail; one with no brief, or an empty file, leaves the
   board. A journal whose lines never parse still shows, as unreadable.
 
 ## [0.15.0] - 2026-12-22

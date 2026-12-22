@@ -310,6 +310,7 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
             "dispatches": sum(e.get("event") == "dispatch" for e in ev), "cost": sum(c for _, c in costs), "costs": costs,
             "steps": steps, "work": work, "models": models_of(setup.get("runners")), "config": setup.get("config"),
             "repo": str(first["repo"]) if first.get("repo") else None, "prestart": not first,  # no task_start: resume held it, or it failed first
+            "hold": not first and any(e.get("event") == "reconciled" and e.get("row") == 2 for e in ev),  # an earlier escalation's label
             "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None, "ended": ts(last.get("ts")) if last else None,
             "released": bool(last) and any(e.get("event") in ("reset", "settled") for e in ev[ev.index(last):]),  # a release or a settle
             "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
@@ -319,7 +320,7 @@ def unreadable_run(run_id, err):
     """A stub for a journal this board cannot model, so one poisoned journal never hides the others."""
     return {"id": run_id, "feature": "unreadable journal", "n": "?", "outcome": "unreadable", "live": False, "start": None,
             "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "models": {}, "config": None, "repo": None,
-            "category": None, "action": None, "ended": None, "prestart": False,
+            "category": None, "action": None, "ended": None, "prestart": False, "hold": False,
             "released": False, "reason": f"{type(err).__name__}: {err}"[:200]}
 
 
@@ -328,7 +329,8 @@ def brief_task(r, state):
     md = Path(state) / "work" / r["id"] / "escalation.md"
     if not r["prestart"] or not md.is_file():
         return r
-    m = re.match(r"# Escalation: (\S+) task (\d+)\n", md.read_text(errors="replace")[:500])
+    with open(md, "rb") as f:
+        m = re.match(r"# Escalation: (\S+) task (\d+)\n", f.read(500).decode(errors="replace"))
     return {**r, "work": str(md.parent), **({"feature": m[1], "n": int(m[2])} if m else {})}
 
 
@@ -346,7 +348,7 @@ def summarize(runs, now, prs, escalated, stories=()):
                          and (None in (o.get("repo"), r.get("repo")) or o.get("repo") == r.get("repo")))  # one ~/.specter-run, many repos
     rerun = lambda r: any(o["id"] > r["id"] and same(o, r) and not o["prestart"] for o in runs)  # a held retry is no run of the task
     esc = [r for r in runs if r["outcome"] == "escalated" and not r["released"] and not rerun(r) and escalated(r)]  # guard: ORCH_SELFTEST_ONLY=o8
-    waits = [r for r in esc if not r["prestart"] or not any(o["id"] < r["id"] and same(o, r) for o in esc)]  # one wait per task (REQ-V370-10)
+    waits = [r for r in esc if not r["hold"] or not any(o["id"] < r["id"] and same(o, r) for o in esc)]  # a row-2 hold repeats an older wait
     rail = shown(runs)
     return {"now": now, "runs": rail, "live": [r for r in rail if r["live"]], "escalations": waits, "prs": prs, "stories": list(stories),
             "cost_today": sum(c for r in runs for t, c in r["costs"] if today(t)), "runs_today": [r for r in rail if today(r["start"])]}
