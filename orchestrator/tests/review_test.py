@@ -145,6 +145,7 @@ class Line(review.Review, build.Build, dispatch.Dispatch):
             raise Halt(1, "trust path touched: x", kind="tripwire")
 
     card = task_line = spec = hygiene_note = lambda self, *a: ""
+    guarded = lambda self, files, entry=True: ["orchestrator/*"]  # the writer prompts list them (#754)
     hygiene_cfg = usage = box = lambda self, *a: None
     snapshot = verify = lambda self, *a: {"task": sorted(p.name for p in self.task_wt.iterdir())}
 

@@ -91,6 +91,8 @@ class Dispatch:
                   "task": self.task_line(), "spec": self.spec(), "hygiene": self.hygiene_note(),
                   "line_chars": str((self.hygiene_cfg() or {}).get("line_chars", 160))}
         text = self.templates[template]
+        if "{guarded}" in text:  # #754: the writer sees what the trust check halts on, so a guarded ask ends as a decision
+            values["guarded"] = ", ".join(f"`{g}`" for g in self.guarded(None))
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1

@@ -293,7 +293,7 @@ GUARD = lambda files: [f for f in files if f.startswith("orchestrator/")]  # noq
 class ByHandTest(unittest.TestCase):
     def test_should_name_each_guarded_task_and_skip_the_story_and_decision_tasks(self):
         lines, buildable = operations.by_hand(TASKS, DESIGN, GUARD)
-        self.assertEqual(lines, ["Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it as guarded-task)"])
+        self.assertEqual(lines, ["Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
         self.assertEqual(buildable, 1)
 
     def test_should_name_a_task_that_touches_only_guarded_names_with_no_extension(self):
@@ -394,5 +394,5 @@ class HeldTest(Base):
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
     from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
-    from operations_seat_test import LinkedKitCardTest, StorySeatTest  # noqa: F401  (story holds, their seat, a linked kit)
+    from operations_seat_test import ByHandTextTest, LinkedKitCardTest, StorySeatTest  # noqa: F401  (story holds, their seat, a linked kit)
     unittest.main(verbosity=2)

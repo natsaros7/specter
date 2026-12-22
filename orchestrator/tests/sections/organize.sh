@@ -249,7 +249,7 @@ clean31; pick31; org31 guarded
   && body31 organize 100-guarded | grep -q 'Task 1 touches orchestrator/x.py' && body31 organize 100-guarded | grep -q 'Task 2 touches orchestrator/y.py' \
   || fail "o31k: an all-guarded spec wanted nothing pushed, the story stopped and one comment (rc=$rc): $out"
 clean31; pick31; org31 half
-pb=$(jq15 prs 'd[0]["body"]'); BH='- Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it as guarded-task)'
+pb=$(jq15 prs 'd[0]["body"]'); BH='- Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)'
 [ "$rc" = 0 ] && said31 "$WAIT31" && printf '%s\n' "$pb" | grep -qxF -- "$BH" && ! printf '%s\n' "$pb" | grep -q 'Task 2 touches' \
   || fail "o31k: one guarded task wanted one by-hand line in the spec PR body (rc=$rc): $out"
 # j: a hold reason that holds the home path is posted with it read as ~ (the posted text never names the operator's machine)

@@ -136,6 +136,9 @@ after=$(cd "$R/ok" && git status --porcelain; find . -path ./.git -prune -o -typ
 repo "$R/nt" "In progress" "$GOOD"
 plan_in "$R/nt"
 [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "touches: none declared (runs alone)" || fail "o2: no touches (rc=$rc): $out"
+repo "$R/gd" "In progress" '- [ ] 1 write it and drop the settled rows of `.specs/features/f/requirements.md` — [REQ-F-01]'; plan_in "$R/gd"
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qF "Task 1 touches .specs/features/f/requirements.md: a by-hand task" \
+  || fail "o2: plan must name a ready task whose text names a guarded path (#754) (rc=$rc): $out"
 repo "$R/prop" "Proposed" "$GOOD"; plan_in "$R/prop"
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "Status" || fail "o2: Proposed wanted exit 1 naming Status (rc=$rc): $out"
 repo "$R/dec" "In progress" "$GOOD
