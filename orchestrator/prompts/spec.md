@@ -19,6 +19,14 @@ Rules for the spec. They override the playbooks below where they differ, because
   `tasks.md`, which the orchestrator ticks. A spec that breaks this counts as a spec_lint FAIL.
 - No task whose only work is to run or record the gates: each task PR carries the orchestrator's Gates block, and the
   story tip runs every row. A task that records evidence names a file the Builder edits and evidence it can produce.
+- Write only acceptance the factory can produce. The Builder works in a container with no Docker and no package repository:
+  a build or a test runs only from what its cache already holds, which may be nothing, so on many projects it cannot compile
+  or run a test at all. After it exits the orchestrator runs the project's Gates table in a container, and those rows are
+  the only commands whose output reaches the PR. The reviewer reads the diff, the pass list and the Gates output, and has
+  no shell. So each REQ's Acceptance names a Gates row by its number, or what a reviewer can read in the diff (a test, a
+  file, a doc line). Never ask for a PR's Evidence from a run outside the Gates: a Builder's own run, a local or manual run,
+  a screenshot, a measurement, or a test run with a changed bound or input. Work only a person can do goes under the
+  spec's Out of scope as the maintainer's, not into an acceptance.
 - The steps of the playbooks that need a person, the platform or git (the brainstorm, approvals, issues, PRs) are not
   yours here: the maintainer approves the spec by merging the spec PR.
 - Run `python3 .specs/kit/scripts/spec_lint.py --specs .specs <feature>` before the report: the spec is done when it prints

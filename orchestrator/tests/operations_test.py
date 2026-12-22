@@ -324,6 +324,15 @@ class ByHandTest(unittest.TestCase):
         self.assertEqual(len(spec_station.SpecRun.guard_check(run, "g")), 1)  # one of two: the line goes in the PR body, no raise
 
 
+class SpecLimitsTest(unittest.TestCase):
+    """#786: the spec rules, which the write and the revise prompts both carry (spec_station.RULES), say what the factory can
+    produce, so no acceptance asks for evidence that no Builder box, Gates row or review can give."""
+    def test_should_name_the_box_the_gates_and_the_review_and_ask_each_acceptance_for_a_gate_or_the_diff(self):
+        rules = spec_station.RULES.search((O / "prompts" / "spec.md").read_text())[0]
+        for want in ("no Docker", "no package repository", "its cache", "Gates table", "no shell", "Acceptance", "Gates row", "diff"):
+            self.assertIn(want, rules, want)
+
+
 class UnbuildableTest(unittest.TestCase):
     """[REQ-V280-07] A buildable task the factory cannot run: no design Touches (#654), or Touches naming only tasks.md (#661)."""
     def test_should_name_a_task_whose_touches_are_only_in_tasks_md_or_name_only_tasks_md_or_that_has_no_heading(self):
