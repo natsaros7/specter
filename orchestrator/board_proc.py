@@ -17,7 +17,8 @@ def ts(s):
     return d.replace(tzinfo=timezone.utc).timestamp() if 2000 <= d.year <= 2100 else None
 
 
-_STARTED = {}  # pid -> resume.proc_start(pid): one ps per live pid, not per render; dropped once the pid is seen gone
+_STARTED = {}  # pid -> (resume.proc_start(pid), when asked): one ps per live pid per STARTED_S, not per render
+STARTED_S = 30  # a pid reused between two renders is asked again within this
 LSTART = "%a %b %d %H:%M:%S %Y"  # ps -o lstart=, local time
 
 
@@ -44,9 +45,9 @@ def alive(run_id, lstart=None):
     if not pid_alive(pid):
         _STARTED.pop(pid, None)
         return False
-    if pid not in _STARTED:
-        _STARTED[pid] = resume.proc_start(pid)
-    now = _STARTED[pid]
+    if pid not in _STARTED or time.monotonic() - _STARTED[pid][1] > STARTED_S:
+        _STARTED[pid] = (resume.proc_start(pid), time.monotonic())
+    now = _STARTED[pid][0]
     if not now:
         return now is None  # "": ps ran and found none
     if lstart:

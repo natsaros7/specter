@@ -218,7 +218,7 @@ def story_lane(s):
              else chip("stopped") if cur < 0 else chip("now", "live") if s["live"] else chip("review", "waiting"))
     tasks = "".join(f'<a class="tk" href="#{dom_id("run", r["id"])}">task {esc(r["n"])} {run_chip(r)}</a>' for r in s["tasks"])
     cap = s["cap"]
-    return (f'<section class="panel lane" id="{dom_id("story", s["issue"])}"><div class="rh"><div>'
+    return (f'<section class="panel lane" id="{dom_id("story", s["repo"], s["issue"])}"><div class="rh"><div>'
             f'<div class="eb">story #{esc(s["issue"])}{" · " + esc(s["repo"]) if s["repo"] else ""}</div><h2>{esc(s["feature"])}</h2>'
             f'<div class="mono muted">{esc(s["step"])}</div></div>{state}</div><ol class="stages">{stars}</ol>'
             f'<div class="tks">{tasks or "<span class=muted>No task run yet.</span>"}</div>'
@@ -240,6 +240,8 @@ def health_panel(sv):
     cs = h.get("containers") or []
     boxes = "".join(f'<li><code>{esc(c[0])}</code> <span class="faint">{esc(c[1])} · {esc(c[2])}</span></li>' for c in cs)
     rows.append(hrow("now" if cs else "todo", f'{n_of(len(cs), "container")} running', f"<ul>{boxes}</ul>" if cs else ""))
+    if h.get("docker") and h.get("error"):  # docker answered, docker ps did not: the count above may be short
+        rows.append(hrow("bad", f'docker ps failed: {esc(h["error"])}'))
     rows.append(hrow("bad", "STOP is on: every run halts at its next agent call or platform write.") if sv["stop"]
                 else hrow("done", "STOP is off: runs go on."))
     for w in sv["watch"]:

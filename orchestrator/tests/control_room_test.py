@@ -139,6 +139,15 @@ class Story(Tmp):
             f.write(json.dumps({"event": "organize_held", "ts": iso(self.now), "issue": 45, "reason": "over budget"}) + "\n")
         self.assertEqual(board_model.collect(self.state, self.now)["stories"][0]["held"], "over budget")
 
+    def test_should_key_a_pass_by_the_story_it_worked_when_it_skipped_an_earlier_pick(self):
+        import board_story
+        t, rid = self.now, "20261222T100000-7"
+        older = ("20261222T090000-7", [{"event": "organize_stage", "issue": 3, "repo": "o/r", "stage": "review", "feature": "v3", "ts": iso(t - 99)}])
+        both = (rid, [{"event": "organize_skip", "issue": 3, "why": "done", "ts": iso(t)},
+                      {"event": "organize_stage", "issue": 5, "repo": "o/r", "stage": "tasks", "feature": "v5", "ts": iso(t)}])
+        lanes = {s["issue"]: (s["feature"], s["stage"]) for s in board_story.build_stories([both, older], [])}
+        self.assertEqual(lanes, {5: ("v5", "tasks"), 3: ("v3", "done")})
+
     def test_should_render_the_lane_with_its_stages_tasks_and_spend(self):
         page = board_view.render(board_model.collect(self.state, self.now))
         self.assertIn('class="panel lane"', page)
@@ -164,6 +173,13 @@ class Waiting(Tmp):
         self.esc("20261222T100000-1", self.now - 3600)
         journal(self.state, "20261222T110000-1", [("task_start", self.now - 1800, {"feature": "f", "n": 3}), ("pushed", self.now - 1700, {})])
         self.assertEqual(board_model.collect(self.state, self.now)["escalations"], [])
+
+    def test_should_keep_an_escalation_waiting_when_another_repo_ran_a_task_of_the_same_name(self):
+        self.esc("20261222T100000-1", self.now - 3600)
+        ev = self.state / "journal" / "20261222T100000-1.jsonl"
+        ev.write_text(ev.read_text().replace('"n": 3,', '"n": 3, "repo": "o/a",', 1))
+        journal(self.state, "20261222T110000-1", [("task_start", self.now - 1800, {"feature": "f", "n": 3, "repo": "o/b"}), ("pushed", self.now - 1700, {})])
+        self.assertEqual(len(board_model.collect(self.state, self.now)["escalations"]), 1)
 
     def test_should_show_the_runs_models_in_the_cast(self):
         journal(self.state, "20261222T110000-1", [("task_start", self.now - 60, {"feature": "f", "n": 1}),
@@ -271,8 +287,24 @@ class Serve(Tmp):
         journal(self.state, "20261222T110000-1", [("task_start", self.now - 5, {"feature": "g", "n": 2})])
         self.assertNotEqual(self.call("GET", "/v")[1], v1)
 
-    def test_should_refuse_a_foreign_host_on_any_request(self):
+    def test_should_refuse_a_foreign_host_or_site_on_any_request(self):
         self.assertEqual(self.call("GET", "/", host="evil.example")[0], 403)
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", "/", headers={"Host": f"127.0.0.1:{self.port}", "Sec-Fetch-Site": "cross-site"})
+        self.assertEqual(c.getresponse().status, 403, "another site's page costs no render")
+        c.close()
+
+    def test_should_move_the_version_when_the_server_restarts_or_a_runs_process_dies(self):
+        snap = {"docker": "27.4.1", "containers": [], "at": self.now}
+        self.assertNotEqual(board_live.version(self.state, snap, "a"), board_live.version(self.state, snap, "b"),
+                            "a tab open across a restart must swap in the new token")
+        p = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(p.kill)
+        journal(self.state, f"{stamp(time.time())}-{p.pid}", [("task_start", self.now, {"feature": "g", "n": 1})])
+        v1 = board_live.version(self.state, snap, "a")
+        p.kill()
+        p.wait()
+        self.assertNotEqual(board_live.version(self.state, snap, "a"), v1, "a killed run leaves no journal line: the page must still learn")
 
     def test_should_refuse_stop_without_the_token_host_and_origin(self):
         tok = self.token()

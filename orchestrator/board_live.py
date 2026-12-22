@@ -60,6 +60,7 @@ def health(env=None):
         ps, err = _docker(["ps", "--format", "{{.Names}}\t{{.Image}}\t{{.RunningFor}}"], env)
         rows = [[clip(c, 80) for c in line.split("\t")[:3]] for line in (ps or "").splitlines() if line.count("\t") >= 2]
     where = env.get("DOCKER_HOST") or (f"context {env['DOCKER_CONTEXT']}" if env.get("DOCKER_CONTEXT") else "the current docker context")
+    where = where.replace(os.path.expanduser("~"), "~") if os.path.expanduser("~") != "~" else where  # a screenshot names no home
     return {"docker": clip(out.strip(), 40) if out is not None and out.strip() else None, "error": err, "containers": rows, "at": time.time(),
             "endpoint": clip(where, 120)}
 
@@ -113,10 +114,13 @@ def model(state, now):
     return b, [watch(state, r, now) for r in b["live"]]
 
 
-def version(state, snap):
-    """Changes when a journal, a live agent's output, STOP or the health snapshot changes: an idle poll costs stat calls only."""
-    state, h = Path(state), hashlib.sha256()
+def version(state, snap, token):
+    """Changes when a journal, a live agent's output, a run's process, STOP, the health snapshot, the minute (quiet, stale) or the
+    server (its token: a tab left open across a restart swaps in the new form) changes. An idle poll costs stat and kill(pid, 0)."""
+    state, h = Path(state), hashlib.sha256(f"{token}\0{int(time.time() // 60)}\n".encode())
     names = sorted((state / "journal").glob("*.jsonl"), reverse=True)[:board_model.MAX_FILES]
+    for m in (board_proc.RUN_ID.fullmatch(j.stem) for j in names[:board_model.MAX_RUNS]):
+        h.update(f"{m and board_proc.pid_alive(int(m[2]))}".encode())
     for p in names + [p for j in names[:board_model.MAX_RUNS] for p in (state / "work" / j.stem / "reports").glob("*.stdout")]:
         try:
             st = p.stat()
@@ -129,8 +133,8 @@ def version(state, snap):
 
 
 def page(state, now, snap, token):
+    v = version(state, snap, token)  # first: a line written during the render moves /v past this page, so it swaps again
     b, watches = model(state, now)
-    v = version(state, snap)
     serve = {"token": token, "v": v, "health": snap, "watch": watches, "stop": (Path(state) / "STOP").exists()}
     return board_view.render({**b, "serve": serve}), v
 
@@ -140,6 +144,12 @@ def page(state, now, snap, token):
 class Handler(BaseHTTPRequestHandler):
     server_version = "specter-control-room"
     sys_version = ""
+    timeout = 10  # a half-sent request frees its thread
+
+    def _foreign(self):
+        """A rebound DNS name (Host) or another site's page (Sec-Fetch-Site): it reads nothing and costs no render."""
+        return (self.headers.get("Host") not in self._origins()
+                or self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"))
 
     def log_message(self, fmt, *args):  # the log keeps STOP presses and errors only
         pass
@@ -157,14 +167,14 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.headers.get("Host") not in self._origins():  # a rebound DNS name reads nothing
+        if self._foreign():
             return self._send(403, b"forbidden\n")
         path, srv = self.path.split("?")[0], self.server
         if path == "/":
             html = page(srv.state, time.time(), srv.snap(), srv.token)[0]
             return self._send(200, html.encode(), "text/html; charset=utf-8", [("Content-Security-Policy", board_view.csp(True) + "; frame-ancestors 'none'")])
         if path == "/v":
-            return self._send(200, version(srv.state, srv.snap()).encode())
+            return self._send(200, version(srv.state, srv.snap(), srv.token).encode())
         return self._send(404, b"not found\n")
 
     def do_POST(self):
@@ -179,7 +189,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(413, b"too large\n")
         token = parse_qs(self.rfile.read(n).decode("ascii", "replace")).get("token", [""])[0]
         origin = self.headers.get("Origin")
-        if (self.headers.get("Host") not in self._origins() or (origin is not None and origin not in [f"http://{o}" for o in self._origins()])
+        if (self._foreign() or (origin is not None and origin not in [f"http://{o}" for o in self._origins()])
                 or not hmac.compare_digest(token.encode(), self.server.token.encode())):
             return self._send(403, b"forbidden\n")
         stop = Path(self.server.state) / "STOP"
@@ -207,7 +217,10 @@ def serve(state, port):
 
     def loop():
         while True:
-            snap["value"] = health()
+            try:
+                snap["value"] = health()
+            except Exception as e:  # noqa: BLE001 - a frozen snapshot would read as a healthy line; say what broke instead
+                snap["value"] = {"docker": None, "error": clip(f"health check failed: {e}", 200), "containers": [], "at": time.time()}
             time.sleep(HEALTH_S)
 
     srv = make_server(state, port, lambda: snap["value"])

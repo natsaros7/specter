@@ -27,7 +27,7 @@ def cap_of(config):
 
 def build_story(issue, js, runs):
     """js: [(run id, events)] of one issue's organizer journals, newest first; runs: the task runs, newest first."""
-    ev = [e for _, j in reversed(js) for e in j]  # oldest first
+    ev = [e for _, j in reversed(js) for e in j if e.get("issue") in (None, issue)]  # oldest first; another pick's skip is not ours
     stages = [e for e in ev if e.get("event") == "organize_stage"]
     feature = next((e["feature"] for e in reversed(stages) if isinstance(e.get("feature"), str)), None)
     tail = next((e for e in reversed(ev) if e.get("event") in ("organize_stage", "organize_held")
@@ -52,10 +52,14 @@ def build_stories(org, runs):
     at a time. Task runs join by feature and, when their task_start names one, repo."""
     lanes, loose = {}, []
     for rid, ev in org:
-        issue = next((e.get("issue") for e in ev if e.get("event") in ORG and type(e.get("issue")) is int), None)
-        repo = next((str(e["repo"]) for e in ev if e.get("event") in ORG and e.get("repo")), None)
+        # the story the pass worked on: its stage, hold or release; a pass writes skips for earlier picks first (organize.py#choose)
+        own = [e for e in ev if e.get("event") in ("organize_stage", "organize_held", "story_released")] or ev
+        issue = next((e.get("issue") for e in own if e.get("event") in ORG and type(e.get("issue")) is int), None)
+        repo = next((str(e["repo"]) for e in own if e.get("event") in ORG and e.get("repo")), None)
         if issue is not None:
             (lanes.setdefault((repo, issue), []) if repo else loose).append((rid, ev, issue))
+        for other in {e.get("issue") for e in ev if type(e.get("issue")) is int} - {issue}:  # an earlier pick's skip (done: Merged)
+            loose.append((rid, [e for e in ev if e.get("issue") == other], other))
     for rid, ev, issue in loose:
         key = max((k for k in lanes if k[1] == issue), key=lambda k: lanes[k][0][0], default=None)  # run ids start with their time
         if key is not None:

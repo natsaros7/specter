@@ -365,7 +365,9 @@ def summarize(runs, now, prs, escalated, stories=()):
     once a later run of the same task exists (REQ-V370-03): run ids start with their time."""
     day = datetime.fromtimestamp(now).date()
     today = lambda t: t is not None and datetime.fromtimestamp(t).date() == day
-    rerun = lambda r: any(o["id"] > r["id"] and (o["feature"], o["n"]) == (r["feature"], r["n"]) for o in runs)
+    same = lambda o, r: ((o["feature"], o["n"]) == (r["feature"], r["n"])
+                         and (None in (o.get("repo"), r.get("repo")) or o.get("repo") == r.get("repo")))  # one ~/.specter-run, many repos
+    rerun = lambda r: any(o["id"] > r["id"] and same(o, r) for o in runs)
     waits = [r for r in runs if r["outcome"] == "escalated" and not r["released"] and not rerun(r) and escalated(r)]  # guard: ORCH_SELFTEST_ONLY=o8
     todays = [r for r in runs if today(r["start"])]
     return {"now": now, "runs": runs, "live": [r for r in runs if r["live"]], "escalations": waits, "prs": prs, "stories": list(stories),
