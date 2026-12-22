@@ -7,7 +7,7 @@
 # `gh api -X METHOD PATH` (task 6): the bot (GH_TOKEN set) is refused all but its own PR and the installation list, unless the
 # exact "bot METHOD PATH" line is in $HOME/gh.allow (a probe that must then print FAIL); the maintainer (no token) is let through.
 # the bot's issue, comment and label calls (task 8) are the file-backed store below
-case "$1 ${GH_TOKEN:+bot} $4" in "api bot repos/o/r/issues"*|"api bot repos/o/r/labels"*) api_store=1;; esac
+case "$1 ${GH_TOKEN:+bot} $4" in "api bot repos/o/r/issues"*|"api bot repos/o/r/labels"*|"api bot repos/o/r/pulls/"*"/reviews"*) api_store=1;; esac
 if [ "$1" = api ] && [ -z "${api_store:-}" ]; then
   who=maint; [ -z "${GH_TOKEN:-}" ] || who=bot
   case "$who $3 $4" in
@@ -34,6 +34,7 @@ case "$1 $2" in "pr list"|"pr create"|"pr edit"|"issue create"|"issue edit"|"api
 # $HOME/gh.prs: the PRs created so far (JSON); $HOME/gh.remote: the bare remote the head shas come from; $HOME/gh.failcreate: pr create fails
 # $HOME/gh.issues, gh.comments: issues (numbers from 100) and issue or PR comments; $HOME/gh.nolabels: the repo's only labels, one per line
 # $HOME/gh.events: {"<number>": [page, page, ...]}, the item's events one list per page (served as pages under --slurp)
+# $HOME/gh.reviews: {"<pr number>": [REST review]}, $HOME/gh.reviewcomments: {"<review id>": [{"path", "line", "body"}]}: GET pulls/<n>/reviews[/<id>/comments] (v350)
 # $HOME/gh.failpost: a comment POST whose body holds obj=escalation fails (the release comment, v180 o23); the plan comment still works
 import json, os, re, subprocess, sys
 a, home = sys.argv[1:], os.environ["HOME"]
@@ -51,11 +52,18 @@ if a[0] == "api":
     m = re.fullmatch(r"repos/o/r/issues/(\d+)/comments", path)
     ev = re.fullmatch(r"repos/o/r/issues/(\d+)/events", path)
     want = re.search(r"labels=([^&]+)", a[3])
+    rc = re.fullmatch(r"repos/o/r/pulls/(\d+)/reviews/(\d+)/comments", path)
+    rv = re.fullmatch(r"repos/o/r/pulls/(\d+)/reviews", path)
+    byid = lambda n: json.load(open(home + "/gh." + n)) if os.path.exists(home + "/gh." + n) else {}
     if path == "repos/o/r/labels":
         names = open(home + "/gh.nolabels").read().split() if os.path.exists(home + "/gh.nolabels") else ["specter:escalated", "specter:follow-up", "specter:stop"]
         page([{"name": n} for n in names])
     elif path == "repos/o/r/issues":
         page([i for i in issues if not want or want[1] in [l["name"] for l in i["labels"]]])
+    elif rc and method == "GET":
+        page(byid("reviewcomments").get(rc[2], []))
+    elif rv and method == "GET":
+        page(byid("reviews").get(rv[1], []))
     elif ev and method == "GET":
         pages = json.load(open(home + "/gh.events")).get(ev[1], [[]]) if os.path.exists(home + "/gh.events") else [[]]
         print(json.dumps(pages if "--slurp" in a else [x for p in pages for x in p]))

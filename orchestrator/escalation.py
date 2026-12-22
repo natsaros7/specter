@@ -40,6 +40,8 @@ KINDS = {
                            "never delivers its own trust layer. Deliver it by hand on a branch and PR of your own, or move those "
                            "paths into a task a human delivers", None, MAINTAINER, IMPOSSIBLE),
     "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None, BOARD, None),
+    "spec-sent-back": (DECISION, "edit the spec branch yourself, merge the spec PR as it is, or close it (the factory revises a spec at most twice)", None,
+                       MAINTAINER, SPEC),
     "unexpected": (UNEXPECTED, "read the reports and the journal named below; if the cause is not clear, keep the work dir and ask for a diagnosis",
                    None, OPERATIONS, FACTORY),
 }

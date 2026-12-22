@@ -93,14 +93,29 @@ p.close()
 PY
 # source grep: no approve, merge, close, branch delete or escalation-label removal anywhere in the orchestrator's code, in string
 # or list form; PATCH and the kit's merge_bar.py name (kitload.KIT_SURFACE) stay allowed. RE is proved on a scratch copy first.
+# ALLOW: the two review reads (v350) as whole calls, and Platform.api's route list that opens them for GET alone, each cut from its
+# line before RE judges what is left.
 RE='pr["'"'"', ]+(merge|review|close)|--approve|--auto|/merge([^_]|$)|pulls/[^ "]*/reviews|--delete|git/refs|state=closed|--remove-label|(-X|--method)["'"'"', =]+(PUT|DELETE)|(^|[[:space:]"'"'"'])[:]refs/heads/'
+ALLOW='_list\(f?"pulls/[^"/]+/reviews(/[^"/]+/comments)?\?per_page=100"\)|labels\|pulls/\\d\+/reviews\(/\\d\+/comments\)\?"$'
+# Per file on raw lines, so RE's ^ still means a line's start; the path stays out of every program, and a name that does not
+# read back (a newline in it) counts as a hit. Prints line:text then the path; fails when nothing is left.
+hits() { grep -rlE "$RE" "$@" | while IFS= read -r f; do [ -f "$f" ] || { printf 'unreadable: %s\n' "$f"; continue; }
+  sed -E "s#$ALLOW##g" "$f" | grep -nE "$RE" && printf '^ in %s\n' "$f"; done | grep .; }
 mkdir -p "$S/scratch"
 for c in 'p.gh("api", "repos/o/r/pulls/5/merge")' '"pulls/5/merge' '"repos/o/r/merges"' '"scripts/merge_bar.py"' \
-  'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close","5")' 'p.gh("api","-X","PUT","x")' 'p.gh("api","--method","DELETE","x")' '["gh","pr","merge"]' 'p.gh("api","-X","PATCH","x")'; do
-  printf '%s\n' "$c" > "$S/scratch/x.py"; hit=0; grep -qE "$RE" "$S/scratch/x.py" || hit=1
-  case $c in *PATCH*|*merge_bar*) [ $hit = 1 ] || fail "o13: the grep must allow: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
+  'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close","5")' 'p.gh("api","-X","PUT","x")' 'p.gh("api","--method","DELETE","x")' '["gh","pr","merge"]' 'p.gh("api","-X","PATCH","x")'\
+  '"pulls/5/reviews"' 'p._list("pulls/5/reviews?per_page=100")' 'p._list("pulls/5/reviews/7/comments?per_page=100")' \
+  'p.gh("api","repos/o/r/pulls/5/reviews/7/events","-f","event=APPROVE")' 'p.gh("api",f"repos/{r}/pulls/{n}/reviews?x=1","-f","event=APPROVE")' \
+  'p.gh("pr","merge","5"); p._list("pulls/5/reviews?per_page=100")' ':refs/heads/main'; do
+  printf '%s\n' "$c" > "$S/scratch/x.py"; hit=0; hits "$S/scratch/x.py" >/dev/null || hit=1
+  case $c in *PATCH*|*merge_bar*|p._list*) [ $hit = 1 ] || fail "o13: the grep must allow: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
 done
-if grep -rnE "$RE" "$O" --include='*.py' --include='*.sh' --exclude-dir=tests; then fail "o13: a forbidden platform call is in orchestrator/"; fi
+printf '%s\n' 'p.gh("pr", "merge", "5")' > "$S/scratch/a|b.py"; hits "$S/scratch/a|b.py" >/dev/null || fail "o13: the grep misses a file whose name holds |"
+# grep -rl prints a name with a newline as two names: such a path fails o13 outright (proved on the scratch copy first)
+nl=$(printf '\nx'); nl=${nl%x}; nlpaths() { find "$1" -name "*$nl*" -print; }
+: > "$S/scratch/n${nl}l.py"; [ -n "$(nlpaths "$S/scratch")" ] || fail "o13: the newline-name check misses a scratch file"
+[ -z "$(nlpaths "$O")" ] || fail "o13: a path in orchestrator/ holds a newline"
+if hits "$O" --include='*.py' --include='*.sh' --exclude-dir=tests; then fail "o13: a forbidden platform call is in orchestrator/"; fi
 grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
 rm -f "$HOME/tok.out" "$HOME/gh.log"
 fi

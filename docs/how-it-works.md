@@ -10,7 +10,7 @@ The orchestrator is a script, not an agent: it starts agents as separate headles
 
 You act at four points, and nowhere else unless a run stops.
 
-- **Approve the spec.** Nothing is built from a spec you have not approved. You approve it by merging the spec PR.
+- **Approve the spec.** Nothing is built from a spec you have not approved. You approve it by merging the spec PR. To send it back, submit a "Request changes" review on that PR: the factory revises the same spec on the same PR (at most two revisions, then the story waits for you). To stop the story, close the PR.
 - **Release a stop or decide an escalation.** A halt that reaches the Maintainer waits for you, and a tripwire only you release.
 - **Merge the story PR.** A script merges task PRs into the story's integration branch at the bar; only you merge into `main`.
 - **STOP.** The file `~/.specter-run/STOP` or the label `specter:stop` halts the run before the next dispatch and the next platform write. A stop wins over everything else and the run exits 3 without escalating.

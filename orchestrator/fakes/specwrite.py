@@ -14,7 +14,13 @@ argv[1] is a mode, or two joined by a comma: the second one answers the lint fix
   olddir    the three files in .specs/features/old/, a folder main has with another file in it
   nestpath  good, and a nested repository in the folder whose name addresses an agent and @-mentions a login
   guarded   good, but two buildable tasks whose design Touches are orchestrator/x.py and orchestrator/y.py (the spec guard)
-  half      guarded, with task 2 touching docs/y.md"""
+  half      guarded, with task 2 touching docs/y.md
+v350, run in the spec branch's worktree (the three files are there); each writes a report with ## What changed and a new section 1:
+  revise    requirements.md edited
+  revnew    revise, and a new file in the folder
+  revout    revise, and an edit of feature f's requirements.md, which main has
+  revnone   a report and no change
+  revlint   requirements.md edited so that it defines no REQ (spec_lint FAILs)"""
 import sys
 from pathlib import Path
 
@@ -23,6 +29,19 @@ prompt = sys.stdin.read()
 modes = sys.argv[1].split(",")
 mode = modes[-1] if FIX_HEAD in prompt else modes[0]
 report = [line[8:] for line in prompt.splitlines() if line.startswith("REPORT: ")][-1]
+if mode.startswith("rev"):
+    folder = Path(".specs/features/new-thing")
+    if mode != "revnone":
+        reqs = "None yet." if mode == "revlint" else "- [REQ-NT-01] it works, tightened"
+        (folder / "requirements.md").write_text(f"# NT-1 New thing — Requirements\n\nStatus: In progress\n\n## Requirements\n\n{reqs}\n")
+    if mode == "revnew":
+        (folder / "notes.md").write_text("notes\n")
+    if mode == "revout":
+        with open(".specs/features/f/requirements.md", "a") as f:
+            f.write("x\n")
+    Path(report).write_text("Edited requirements.md.\n\n## What changed\n\nTightened REQ-NT-01.\n\n## Final PR section 1\n\n"
+                            "For whom: the maintainer.\nWhat it does: a revised thing.\n")
+    sys.exit(0)
 name = {"existing": "f", "taken": "taken-thing", "olddir": "old"}.get(mode, "new-thing")
 folder = Path(".specs/features") / name
 folder.mkdir(parents=True, exist_ok=True)

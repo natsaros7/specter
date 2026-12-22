@@ -27,6 +27,7 @@ from platform_gh import Platform, PlatformError, Stop
 from record import FOLLOW_UP
 from resume import ESCALATED, Resume, latest
 from route import NOTE_FAILED, SEATS
+from spec_review import SpecReview
 from story_pr import FILLED, StoryPR
 from task_loop import BOARD, RELEASE, Held, TaskLoop, names, story_task
 from workspace import lock, repo_key
@@ -34,7 +35,7 @@ from workspace import lock, repo_key
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
 SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
-FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|cleaned): (\S+)$", re.M)
+FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|cleaned|revisions): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
 
 
@@ -42,9 +43,10 @@ class Story:
     """A valid pick: the issue, its pick time, its events, the story marker comment (None before the first write) and the marker's fields."""
     def __init__(self, at, issue, ev, found, fields):
         self.at, self.issue, self.n, self.ev, self.found, self.m = at, issue, issue["number"], ev, found, fields
+        self.review = None  # the spec PR review that sends the spec back (spec_review.sent_back)
 
 
-class Organizer(TaskLoop, StoryPR, Operations):
+class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
     def __init__(self, plat, journal, dry, cfg, sandbox=None):
@@ -77,7 +79,7 @@ class Organizer(TaskLoop, StoryPR, Operations):
         marker's content in the journal when the ruleset narrows"""
         c = self.plat.find_comment(n, "story", f"key={n}")
         m = dict(FIELD.findall(c["body"])) if c else {}
-        bad = m.get("feature") and not core.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr") if k in m)
+        bad = m.get("feature") and not core.FEATURE.fullmatch(m["feature"]) or any(not m[k].isdigit() for k in ("spec_pr", "story_pr", "revisions") if k in m)
         bad = bad or "cleaned" in m and not re.fullmatch(r"[0-9a-f]{40}([0-9a-f]{24})?", m["cleaned"])  # the tip story_end cleaned at
         if bad or ("spec_pr" in m or "story_pr" in m) and "feature" not in m:
             raise Held(n, "the story marker is not as the bot wrote it", "tripwire", f"restore the marker comment or close the issue, {RELEASE}")
@@ -156,29 +158,6 @@ class Organizer(TaskLoop, StoryPR, Operations):
         if not f:
             return "spec", "the spec station writes the spec"
         return self.tip_stage(s, f)
-
-    def approval(self, s, f):
-        """[REQ-V210-06] None when the spec PR is approved: merged by a maintainer, or merged by anyone else and a maintainer removed
-        specter:escalated after that merge (read from the issue's events, never the marker; choose() skips a story still held).
-        Else (stage, step): open waits; closed unmerged stops the story."""
-        pr = self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,state,mergedBy,mergedAt,closedAt")
-        if pr is None:
-            raise Held(s.n, f"spec PR #{s.m['spec_pr']} the marker names is gone", "tripwire", f"ask for a diagnosis, {RELEASE}")
-        if pr["state"] == "OPEN":
-            return "spec-review", "waiting: spec approval"
-        if pr["state"] != "MERGED":  # guard: ORCH_SELFTEST_ONLY=o31
-            s.m["stopped"] = pr.get("closedAt") or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")  # pick times are compared to it
-            return "stopped", "pick the issue again to restart at the spec step"
-        lab, unl, merged = latest(s.ev, "labeled", ESCALATED), latest(s.ev, "unlabeled", ESCALATED), pr.get("mergedAt") or ""
-        at, actor = (lambda e: (e or {}).get("created_at") or ""), (lambda e: (e or {}).get("actor") or {})
-        bots = self.plat.is_our_bot(actor(lab))  # the hold's own label
-        if self.human({"actor": pr.get("mergedBy")}):  # guard: ORCH_SELFTEST_ONLY=o31
-            return None
-        if merged and bots and self.human(unl) and merged < at(lab) < at(unl):  # guard: ORCH_SELFTEST_ONLY=o31
-            return None
-        who = (pr.get("mergedBy") or {}).get("login") or "an unknown actor"
-        raise Held(s.n, f"spec PR #{s.m['spec_pr']} was merged by {who}, not by a maintainer", "tripwire",
-                   "read the merged spec; a maintainer's removal of specter:escalated from this issue approves it and starts the tasks")
 
     def tip(self, s, f):
         """(fetched ref, sha, tasks.md) at the integration tip, the default tip while that branch is missing (v200's start check)."""
@@ -348,9 +327,9 @@ class Organizer(TaskLoop, StoryPR, Operations):
                 self.close(s, s.m["feature"])
             elif st == "review":
                 self.story_end(s, s.m["feature"])  # a no-op once the marker's cleaned is the tip (REQ-V260-08)
-            elif st == "spec":
+            elif st in ("spec", "spec-revise"):
                 self.budget(s, "")
-                st, step = self.spec_step(s)
+                st, step = self.spec_step(s) if st == "spec" else self.revise_step(s)
                 self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
