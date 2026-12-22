@@ -27,14 +27,20 @@ Rules for the spec. They override the playbooks below where they differ, because
   file, a doc line). Never ask for a PR's Evidence from a run outside the Gates: a Builder's own run, a local or manual run,
   a screenshot, a measurement, or a test run with a changed bound or input. Work only a person can do goes under the
   spec's Out of scope as the maintainer's, not into an acceptance.
+- The report's `## Final PR section 1` becomes the story PR's section 1 (`final-pr.md`), and the kit's body check reads
+  exactly these five parts there, in plain words a user of the result would read, and no other headings:
+  `**In one line:**` the change a user will see, in one sentence; `- **For you:**` what the maintainer can now do or must
+  decide; a table whose header is `| Area | Before | After |`, with at least one row; `**See it in action:**` the Gates row
+  or the test in the diff that shows it, never a claim the task PRs will not carry; `**Not in this PR:**` what a reader
+  might expect that is left out, or None.
 - The steps of the playbooks that need a person, the platform or git (the brainstorm, approvals, issues, PRs) are not
   yours here: the maintainer approves the spec by merging the spec PR.
 - Run `python3 .specs/kit/scripts/spec_lint.py --specs .specs <feature>` before the report: the spec is done when it prints
   0 FAIL.
 
-Then write your report to the file named on the REPORT line. It holds a `## Final PR section 1` section: the five parts that
-`goal.md` step 1 asks for (section 1 of `final-pr.md`, "What it does and for whom"), in plain words a user of the result
-would read. It is the definition of done that the maintainer reads before approving the spec. Write the report also when
+Then write your report to the file named on the REPORT line. It holds a `## Final PR section 1` section with the five parts
+the rules above name (section 1 of `final-pr.md`, "What it does and for whom"). It is the definition of done that the
+maintainer reads before approving the spec. Write the report also when
 you are blocked, saying what blocked you.
 
 {role}

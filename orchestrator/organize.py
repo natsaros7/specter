@@ -106,6 +106,10 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
                 m = {}  # a pick newer than the stop restarts the story at the spec step, its frozen feature cleared
             if m.get("story_pr") and (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED":
                 self.journal.write("organize_skip", issue=n, why="done")
+                f = m["feature"]  # the cleanup the bot may not do (o13: it never closes or deletes) goes to the agent with the maintainer's login
+                left = f"orch/{f}/integration" + (f" and orch/{f}/spec" if m.get("spec_pr") else "")
+                print(f"story #{n}: done (story PR #{m['story_pr']} merged); next: with the maintainer's login, close the card and delete {left}; "
+                      "the bot never closes or deletes (docs/run-the-factory.md, After a run)")
                 continue
             if not m.get("feature") and not SPEC_LINE.search(i.get("body") or "") and self.card_guarded(i):  # guard: ORCH_SELFTEST_ONLY=o30
                 continue  # a card naming only guarded paths: no spec dispatch (REQ-V260-03)

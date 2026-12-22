@@ -1,6 +1,8 @@
 """organize (v280 task 2): a story hold at a manager rung asks its seat (StorySeat, [REQ-V280-03]); a factory defect asks none and is
 filed ([REQ-V280-04]). The seat runs fakes/manager.py in place of a box. Run: python3 -B operations_seat_test.py, or through
 operations_test.py, which runs these cases too (o30's head)."""
+import importlib.util
+import io
 import json
 import subprocess
 import sys
@@ -176,6 +178,44 @@ class SpecLimitsTest(unittest.TestCase):  # here for operations_test.py's line b
                      "outside the Gates", "Out of scope"):
             self.assertIn(want, rules, want)
 
+
+
+class SectionOneTest(unittest.TestCase):  # here for operations_test.py's line budget
+    """#782: the spec rules give the report's Final PR section 1 the five parts kit/scripts/pr_body.py check reads (its PARTS and the
+    before and after table), so the story PR's section 1 passes the kit's own check; the revise prompt carries the same block."""
+    def test_should_name_every_part_the_body_check_reads(self):
+        spec = importlib.util.spec_from_file_location("pr_body", O.parent / "kit/scripts/pr_body.py")
+        pr_body = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(pr_body)
+        rules = spec_station.RULES.search((O / "prompts" / "spec.md").read_text())[0]
+        for label, *_ in pr_body.PARTS:
+            self.assertIn(f"**{label}:**", rules, label)
+        self.assertIn("| Area | Before | After |", rules)
+
+
+class DoneStoryTest(Base):  # here for operations_test.py's line budget
+    """#782 item 3: a story whose story PR merged is skipped, and the organizer names the cleanup the bot may not do (o13: it never
+    closes or deletes): close the card and delete the merged story branches, the spec branch only when a spec PR made one."""
+    def choose(self, m):
+        o = self.seat()
+        o.picked = lambda: [("2026-01-01T00:00:00Z", {"number": 100, "body": ""}, [])]
+        o.held = lambda i, ev: False
+        o.marker = lambda n: (True, dict(m))
+        o.pr = lambda head, num, fields="state": {"state": "MERGED"} if head == "orch/f/integration" and num == "9" else None
+        with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
+            self.assertIsNone(o.choose())
+        return out.getvalue()
+
+    def test_should_name_the_card_and_both_branches_after_a_spec_station_story(self):
+        said = self.choose({"feature": "f", "spec_pr": "8", "story_pr": "9"})
+        self.assertIn("story #100: done (story PR #9 merged)", said)
+        self.assertIn("close the card and delete orch/f/integration and orch/f/spec", said)
+        self.assertIn('"why": "done"', self.events())
+
+    def test_should_name_only_the_integration_branch_for_a_spec_line_story(self):
+        said = self.choose({"feature": "f", "story_pr": "9"})
+        self.assertIn("delete orch/f/integration;", said)
+        self.assertNotIn("orch/f/spec", said)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
