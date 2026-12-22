@@ -11,6 +11,7 @@ from datetime import datetime
 
 import escalation
 import core
+from kitload import kit
 from record import fill
 from resume import ESCALATED
 from scan import pr_text
@@ -22,6 +23,13 @@ DEFAULT = "main"  # shortcut: the story PR targets main, as v200's start check d
 LATER, SESSION = "- (filled once every task but the story-PR task is merged)", "- (the session writes this at the final review)"
 TITLES = {"3": "What changed, wave by wave", "4": "Decisions taken along the way", "6": "Risks and known limits", "8": "Cost and wall time"}
 END = {"pushed": "0", "escalated": "1", "stopped": "3"}  # a run's closing journal event, read as its exit code
+
+
+def five(story):
+    """#806: a `Spec:` story has no spec PR to take section 1 from, so it is pr_body.py's skeleton of the five parts check reads, the
+    User story under For you; every other slot stays the skeleton's placeholder, which check names until the session fills it."""
+    parts = kit("pr_body").skeleton().split("\n\n### Evidence")[0]
+    return re.sub(r"(\*\*For you:\*\* )<[^>\n]*>", lambda m: m[1] + " ".join(x.strip() for x in story if x.strip()), parts, count=1).splitlines()
 
 
 def hours(a, b):
@@ -77,6 +85,7 @@ class StoryPR:
         else:
             r = core._git(self.plat.owned(), "show", f"{tip}:.specs/features/{f}/requirements.md")
             sec = escalation.section("" if r.returncode else r.stdout, "User story")
+            sec = sec and five(sec)
         one = "\n".join(sec) if sec else "Withheld: kit/scripts/scan_text.py flags it or did not load." if sec is None else SESSION
         text = "\n\n".join([f"Draft story PR for #{s.n}, opened by the organizer: the maintainer merges it after the final review.",
                             f"## 1. What it does and for whom\n{one}", f"## 2. Goal and end state\n{SESSION}", f"## 3. {TITLES['3']}\n{LATER}",

@@ -7,11 +7,14 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 
 sys.dont_write_bytecode = True
 from operations_test import BOX, O, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
+import kitload  # noqa: E402
 import operations  # noqa: E402
 import organize  # noqa: E402
 import workspace  # noqa: E402
@@ -201,6 +204,28 @@ class StoryEndTest(Base):
         o.close(self.story(), "f")
         self.assertEqual(order, ["gates", "fill", "end"])
 
+
+
+
+class SpecLineDraftTest(unittest.TestCase):
+    """#806: a story whose card names its spec with a `Spec:` line has no spec PR; its story PR's section 1 is still the five
+    parts pr_body.py check reads, the User story under For you, every other slot a placeholder check names until the session fills it."""
+    def test_should_draft_the_five_parts_with_the_user_story_under_for_you(self):
+        repo = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, repo, True)
+        git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True,
+                                        text=True, check=True).stdout.strip()
+        git("init", "-q")
+        (repo / ".specs/features/f").mkdir(parents=True)
+        (repo / ".specs/features/f/requirements.md").write_text("# f\n\n## User story\n\nAs a tester, I want the thing.\n\n## Scope\n\nx\n")
+        git("add", "-A")
+        git("commit", "-q", "-m", "x")
+        me = SimpleNamespace(plat=SimpleNamespace(owned=lambda: repo), screen=lambda s, text: text)
+        body = organize.Organizer.draft(me, SimpleNamespace(m={}, n=100), "f", git("rev-parse", "HEAD"))
+        self.assertIn("- **For you:** As a tester, I want the thing.", body.split("## 2.")[0])
+        why = kitload.kit("pr_body").check(body)
+        self.assertEqual([w for w in why if w.startswith("part")], [], why)  # every part is there, so check names only what is left
+        self.assertTrue(any(w.startswith("placeholder") for w in why), why)
 
 
 if __name__ == "__main__":
