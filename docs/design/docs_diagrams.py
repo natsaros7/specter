@@ -3,15 +3,18 @@
 
     python3 docs/design/docs_diagrams.py        # rewrites every file in FILES below
     python3 docs/design/docs_diagrams.py check  # exit 1, printing `stale: <path>` for each file that differs or is missing
+    python3 docs/design/docs_diagrams.py snapshot  # first refreshes docs/design/data/burndown.json from GitHub (gh, network)
 
 Fact labels are read, never typed: the roster (kit/roles/README.md, through tests/org_check.py#parse_readme) for the org chart,
 the ladder and kit/docs/org-chart.html's roster block; the rung map (orchestrator/escalation.py) for the ladder; the human values
 of kit/scripts/tiers.py for the trust layer; a run of spec_lint --cites on examples/cite-demo for the lint demo; docs/lifecycle.md
-and the code for the lifecycle views (lifecycle_views.py). Templates in docs/design/src/ ({{token}} names) fill the trust-layer,
-workflow, logo and operating-model files; three pages (factory.css, the deck, kit/docs/org-chart.html) get only the block between
-their markers rewritten.
+and the code for the lifecycle views (lifecycle_views.py); docs/roadmap.md's tables and lists for the roadmap timeline; the
+committed snapshot docs/design/data/burndown.json for the burndown, so the check stays offline. Templates in docs/design/src/
+({{token}} names) fill the trust-layer, workflow, logo and operating-model files; three pages (factory.css, the deck,
+kit/docs/org-chart.html) get only the block between their markers rewritten.
 """
 import html
+import json
 import random
 import re
 import subprocess
@@ -351,6 +354,139 @@ def roadmap():
                "with no fix round on 2026-12-22. 1.0 is any repo.", W, H, b)
 
 
+# ---------------------------------------------------------------- docs/img/roadmap-timeline.svg, burndown.svg
+
+BURN = (6, 7, 11)  # the milestones the burndown draws: 0.14.0, 0.15.0, v1; add the next one when its issues start to close
+BURN_JSON = ROOT / "docs/design/data/burndown.json"
+MARKS = {"done": lambda x, y: f'<circle cx="{x}" cy="{y}" r="5" fill="{T["done"]}"/>',
+         "now": lambda x, y: f'<circle cx="{x}" cy="{y}" r="6" fill="{T["now"]}"/>',
+         "review": lambda x, y: f'<circle cx="{x}" cy="{y}" r="5" fill="none" stroke="{T["review"]}" stroke-width="1.5"/>',
+         "todo": lambda x, y: S.star("todo", x, y)}
+VISION_STATE = {"Yes": "done", "In part": "now", "By hand": "review", "Not built": "todo"}  # first words of the Today cell
+
+
+def md_section(md, head):
+    m = re.search(r"^## " + re.escape(head) + r"[^\n]*\n(.*?)(?=^## |\Z)", md, re.M | re.S)
+    return m.group(1).splitlines()
+
+
+def md_rows(lines):
+    """A markdown table's body rows as cell lists: the header and the |---| rule dropped."""
+    rows = [[c.strip() for c in l.strip().strip("|").split("|")] for l in lines if l.startswith("|") and set(l) - set("|-: ")]
+    return rows[1:]
+
+
+def timeline():
+    md = (ROOT / "docs/roadmap.md").read_text()
+    shipped = md_rows(md_section(md, "Shipped"))
+    done = [r for r in shipped if re.fullmatch(r"\d{4}-\d\d-\d\d", r[1])]
+    now = next(r for r in shipped if r not in done)
+    ships = [re.match(r"- \*\*(.+?)\.?\*\*", l).group(1) for l in md_section(md, "Where it stands") if l.startswith("- **")]
+    nxt = [re.match(r"- (.+?):.*?(?:\((#\d+)\))?\.?$", l).groups() for l in md_section(md, "Next") if l.startswith("- ")]
+    nxt = [f"{t} ({ref})" if ref else t for t, ref in nxt]
+    one_head = next(l for l in md.splitlines() if l.startswith("## 1.0"))[3:]
+    one = [re.match(r"- (.+?)(?: \((#[^)]+)\))?\.?$", l).groups() for l in md_section(md, "1.0") if l.startswith("- ")]
+    vision = [(n, re.match(r"\*\*(.+?)\*\*", p).group(1).rstrip(".:"), re.split(r"[.:]", t)[0])
+              for n, p, t in md_rows(md_section(md, "The vision"))]
+    W, H, y = 1260, 672, 160
+    b = head("Specter roadmap", "Read from docs/roadmap.md: every release, where it stands, what comes next, the 1.0 exit test and the vision.")
+    xs = [56 + 56 * i for i in range(len(done))] + [664, 864, 1120]
+    for i in range(len(xs) - 1):
+        dash = "" if i < len(done) else ' stroke-dasharray="4 8"'
+        b += S.pen(S.ink_line(xs[i] + 16, y, xs[i + 1] - 18 - 12 * (i == len(xs) - 2), y, 80 + i), T["pen" if not dash else "faint"], dash)
+    b += tx(40, 112, esc(f"Shipped: {len(done)} releases, {done[0][1]} to {done[-1][1]}"), "hand", 16, "ink")
+    for i, (ver, date, _) in enumerate(done):
+        b += S.star("done", xs[i], y, 20 + i) + tx(xs[i], y + 34, esc(ver), "mono", 12, "ink", "middle")
+        b += tx(xs[i], y + 52, date[5:], "mono", 11, "faint", "middle")
+    stops = ((now[0], now[1].replace("`", ""), "now", "now"), ("Next", "no date yet", "todo", "muted"),
+             (one_head.split(":")[0], one_head.split(": ")[1], "dest", "ink"))
+    for x, (name, sub, st, col) in zip(xs[-3:], stops):
+        b += S.star(st, x, y, 33) + tx(x, y + 38, esc(name), "mono", 13, col, "middle") + tx(x, y + 56, esc(sub), "mono", 11, "faint", "middle")
+    cards = ((32, 520, f"{now[0]}: what it ships", ships), (568, 300, "Next", nxt),
+             (884, 344, one_head + ", the exit test", sum(([""] * bool(i) + wrap(f"{t} ({ref})", 44) for i, (t, ref) in enumerate(one)), [])))
+    for x, w, title, lines in cards:
+        b += f'<rect x="{x}" y="252" width="{w}" height="184" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+        b += tx(x + 20, 284, esc(title), "hand", 18, "ink") + "".join(
+            tx(x + 20, 312 + 18 * j, esc(l), "sans", 13, "muted") for j, l in enumerate(lines))
+    b += tx(32, 476, "The vision: eight points, and where each stands", "hand", 18, "ink")
+    for i, (n, name, word) in enumerate(vision):
+        x = 32 + 150 * i
+        st = next(v for k, v in VISION_STATE.items() if word.startswith(k))
+        b += f'<rect x="{x}" y="492" width="142" height="148" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
+        b += tx(x + 14, 526, n, "serif", 24, "ink") + MARKS[st](x + 122, 518)
+        b += "".join(tx(x + 14, 556 + 18 * j, esc(l), "hand", 14, "ink") for j, l in enumerate(wrap(name, 17)))
+        b += tx(x + 14, 624, esc(word), "mono", 12, st if st != "todo" else "faint")
+    desc = (f"{len(done)} releases shipped from {done[0][0]} on {done[0][1]} to {done[-1][0]} on {done[-1][1]}. {now[0]} is "
+            f"{now[1].replace('`', '')}: " + ", ".join(ships) + ". Next: " + ", ".join(nxt) + f". {one_head}. The vision's eight "
+            "points: " + "; ".join(f"{n} {name}, {word}" for n, name, word in vision) + ".")
+    return svg("tl", "Specter roadmap: shipped, now, next, 1.0 and the vision", desc, W, H, b)
+
+
+def snapshot():
+    """Writes BURN_JSON from GitHub (gh, network); the burndown and the gates then read only the committed file."""
+    from datetime import datetime, timezone
+    def gh(path, jq):
+        return subprocess.run(["gh", "api", "--paginate", path, "--jq", jq], cwd=ROOT, check=True, capture_output=True,
+                              text=True).stdout.splitlines()
+    ms = []
+    for n in BURN:
+        title = gh(f"repos/{{owner}}/{{repo}}/milestones/{n}", ".title")[0].split(" — ")[0]
+        rows = gh(f"repos/{{owner}}/{{repo}}/issues?milestone={n}&state=all&per_page=100",
+                  ".[] | select(.pull_request | not) | [.number, .created_at, .closed_at] | @json")
+        ms.append({"number": n, "title": title, "issues": sorted(json.loads(r) for r in rows)})
+    taken = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    body = ",\n".join('  {"number": %d, "title": %s, "issues": [\n%s]}' % (
+        m["number"], json.dumps(m["title"]), ",\n".join("   " + json.dumps(i) for i in m["issues"])) for m in ms)
+    BURN_JSON.parent.mkdir(exist_ok=True)
+    BURN_JSON.write_text('{"taken": "%s", "milestones": [\n%s]}\n' % (taken, body))
+
+
+def last_close(m):
+    return max((c for _, _, c in m["issues"] if c), default="")
+
+
+def burndown():
+    from datetime import datetime, timedelta
+    d = json.loads(BURN_JSON.read_text())
+    when = lambda s: datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
+    taken = when(d["taken"])
+    t0 = min(when(i[1]) for m in d["milestones"] for i in m["issues"]).replace(hour=0, minute=0, second=0)
+    series = []
+    for m in d["milestones"]:
+        days = [t0 + timedelta(days=k) for k in range((taken - t0).days + 1)] + [taken]  # open at each midnight, then now
+        pts = [(t, sum(when(c) <= t and not (z and when(z) <= t) for _, c, z in m["issues"])) for t in days]
+        series.append((m, pts, max(v for _, v in pts), pts[-1][1]))
+    top = 5 * (max(p for *_, p, _ in series) // 5 + 1)
+    W, H, X0, X1, Y0, Y1 = 1260, 500, 72, 1084, 432, 132
+    x = lambda t: X0 + (X1 - X0) * (t - t0).total_seconds() / (taken - t0).total_seconds()
+    y = lambda v: Y0 - (Y0 - Y1) * v / top
+    b = head(f"Open issues per milestone, {t0:%Y-%m-%d} to {taken:%Y-%m-%d}",
+             "The issues in each milestone today, each open from the day it was filed to the day it closed, counted at "
+             "midnight UTC. Data: docs/design/data/burndown.json.")
+    for v in range(0, top + 1, 5):
+        b += f'<path d="M{X0},{y(v):.1f}H{X1}" stroke="{T["line"]}" stroke-width="1"/>' + tx(X0 - 12, f"{y(v) + 4:.1f}", v, "mono", 12, "faint", "end")
+    days = (taken - t0).days
+    for k in range(days + 1):
+        t = t0 + timedelta(days=k)
+        b += f'<path d="M{x(t):.1f},{Y0}v6" stroke="{T["line"]}"/>'
+        if k % 2 == days % 2:
+            b += tx(f"{x(t):.1f}", Y0 + 24, f"{t:%m-%d}", "mono", 12, "faint", "middle")
+    green = max((i for i, (*_, left) in enumerate(series) if not left), default=-1)  # the latest milestone that closed out
+    for i, (m, pts, peak, left) in enumerate(series):
+        col = "ink" if left else "done" if i == green else "faint"
+        b += S.pen("M" + " L".join(f"{x(t):.1f} {y(v):.1f}" for t, v in pts), T[col])
+        at = next(t for t, v in pts if v == peak)
+        stat = f"{len(m['issues'])} issues, " + (f"{left} open" if left else f"all closed {last_close(m)[5:10]}")
+        b += tx(f"{x(at) + 8:.1f}", f"{y(peak) - 26:.1f}", esc(m["title"]), "hand", 16, col)
+        b += tx(f"{x(at) + 8:.1f}", f"{y(peak) - 10:.1f}", esc(stat), "mono", 11, "faint")
+    left = series[-1][3]
+    b += f'<circle cx="{X1}" cy="{y(left):.1f}" r="6" fill="{T["now"]}"/>' + tx(X1 + 14, f"{y(left) + 5:.1f}", f"{left} open now", "hand", 16, "now")
+    desc = " ".join(f"{m['title']}: {len(m['issues'])} issues, at most {peak} open at once, " + (
+        f"all closed by {last_close(m)[:10]}." if not left else f"{left} open on {taken:%Y-%m-%d}.")
+        for m, _, peak, left in series)
+    return svg("bd", f"Open issues per milestone, to {taken:%Y-%m-%d}", desc, W, H, b)
+
+
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
 
 def go_flow():
@@ -517,7 +653,7 @@ def templated(name):
 
 FILES = {"docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
          "docs/img/learning-loop.svg": learning_loop,
-         "docs/overview/roadmap.svg": roadmap,
+         "docs/overview/roadmap.svg": roadmap, "docs/img/roadmap-timeline.svg": timeline, "docs/img/burndown.svg": burndown,
          "docs/overview/trust-layer.svg": templated("trust-layer.svg"), "docs/overview/workflow.svg": templated("workflow.svg"),
          "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social,
@@ -529,6 +665,8 @@ FILES = {"docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
          "docs/overview/task-flow.html": LV.page}
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["snapshot"]:
+        snapshot()
     stale = 0
     for rel, fn in FILES.items():
         out, p = fn(), ROOT / rel

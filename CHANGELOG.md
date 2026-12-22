@@ -87,6 +87,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Docs
 
+- The roadmap has two pictures, both generated: a timeline read from `docs/roadmap.md` (releases, now, next, 1.0, the
+  vision's eight points) and a burndown of open issues per milestone, drawn from a committed snapshot that
+  `docs_diagrams.py snapshot` refreshes.
 - Setup is agent steps too (#756): `docs/run-the-factory.md` says the agent starts the Docker VM, installs the App on a
   repository in the maintainer's browser with Claude in Chrome, and reads the Claude token from the Keychain into the run's
   command only. It names the three one-time steps that need the maintainer's own login: the Claude token, the App key and

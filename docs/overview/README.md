@@ -22,6 +22,9 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pa
 
 `roadmap.svg`: what has landed against the Kiro five-stage ladder, as of 2026-12-22 (0.15.0). Drawn by `docs/design/docs_diagrams.py`; redrawn at each release or milestone. The words behind it: [`docs/roadmap.md`](../roadmap.md).
 
+The roadmap page opens with two more generated pictures: [the roadmap timeline](../img/roadmap-timeline.svg) and
+[the burndown](../img/burndown.svg) of open issues per milestone.
+
 ![The factory's company: ten roles and who reports to whom](../img/org-chart.svg)
 
 `../img/org-chart.svg`: the ten roles, their tiers and which seats are filled.
