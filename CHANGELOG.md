@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the control room: the factory live at a local address (#784)
+
+- `specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/`, updating in place every 2 s with a **Line
+  health** panel (docker, containers, each live run's process and last activity, its agent's latest tool calls) and a
+  **Stop the line** button for the STOP file, behind a per-start token and loopback Host and Origin checks.
+- The board tells the truth: a run is live only while its process runs (a dead one reads `interrupted`, not running for
+  four hours); the organizer's journals are one story lane per issue instead of ghost live tasks; a rerun settles an
+  earlier escalation; the cast names the models the newest run used. On the url-shortener card it showed 7 live runs and 3
+  waiting escalations while nothing ran; it now shows the story's six stages done, merged, and one real escalation.
+
 ### Fixed, a `ps` that fails no longer reads as a dead run, and the docs say the task lock exists (#792)
 
 - `orchestrator/resume.py#proc_start` read any `ps` run with empty output as "process gone", including a `ps` that

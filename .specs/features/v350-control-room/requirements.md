@@ -1,0 +1,33 @@
+# v350 Control room: the factory, live, at a local address — Requirements
+
+Status: In progress 2026-12-22 (no decision here is the maintainer's by rule)
+Tracker: #784. Size M: the board model's truth fixes, a served page, a health panel, STOP from the page.
+
+## Why
+
+The first whole card on a real repo ran while the maintainer watched a board that lied: organizer runs showed as seven
+live tasks, three settled escalations still waited on him, the cast named the wrong models, and the page was a file that
+reloaded itself. There was no place to see whether the VM, the containers and the driver were alive, what the agent was
+doing, or to stop the line.
+
+## User story
+
+As the maintainer, I want one always-on local page that shows the story and the task moving station by station, the
+health of the line, and a stop switch, so that I can watch a run and step in without a terminal.
+
+## Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| [REQ-V350-01] | A run whose id ends in `-<pid>` SHALL read live only while that process runs and started no later than a minute after the id's time. A run with no end event whose process is gone SHALL read `interrupted`, its open step bad with the note `process gone`. An id with no pid keeps the four-hour stale rule. | `orchestrator/tests/control_room_test.py`: own pid live; dead pid interrupted; a reused pid (started after the stamp) not live; `r1` stale after 4 h |
+| [REQ-V350-02] | A journal with an `organize_stage` event SHALL be a story run, never a task run; journals of only `organize_skip` or `pick_ignored` SHALL be dropped. Story runs SHALL group by issue into a story lane: stages spec, spec approval, tasks, close, final review; the current stage from the newest `organize_stage`; held when the newest organizer event is `organize_held`; live while an organizer process is alive; the feature's task runs as chips; spend as the feature's task runs plus the issue's organizer runs, against `organize.story_usd` of the config the newest `run_setup` names (15 when unreadable). | test: three organizer journals and two task runs make one lane with stage tasks, 2 chips, spend and cap; a skip-only journal is gone |
+| [REQ-V350-03] | An escalation SHALL leave Waiting on you once a later run of the same feature and task exists. The cast SHALL show the models of the newest run's `run_setup`, else config.json. | test: escalated then rerun → not waiting; the cast reads the run's models |
+| [REQ-V350-04] | `specter_run.py serve [--port P]` SHALL serve on 127.0.0.1 only: `/` the board rendered per request, `/v` a version that changes when a journal, a live agent's output, STOP or the health changes. The page SHALL poll `/v` every 2 s and swap in the new page with no reload, keeping scroll, the selected run and an open panel. `--detach` SHALL start it in its own session with a pid file and a log, print the URL and do nothing more when one already serves; `--stop` SHALL stop it. | test: `/` 200 with the board, `/v` changes after a journal line; `serve --detach` twice → one server, `--stop` → gone |
+| [REQ-V350-05] | The served page SHALL show a health panel: docker reachable with its server version, the running containers (name, image, up for), each live run's process, its last activity (the newest of its journal and its reports' `*.stdout`) marked `quiet` past 10 minutes, the STOP state, and the live agent's last five tool calls (tool name and its path, pattern or command, clipped to 120 characters; never a tool result). | test: a fake docker and a stream-json file render the panel; a 20-minute-old activity reads quiet; a tool result's text never appears |
+| [REQ-V350-06] | POST `/stop` SHALL write the STOP file and POST `/go` remove it, each only with the token of this server start (compared in constant time), a `Host` of 127.0.0.1 or localhost at the served port, and an `Origin`, when sent, of the same; anything else SHALL get 403 and change nothing. GET SHALL change nothing. | test: no token, a wrong Host, a foreign Origin → 403 and no STOP; the right form → 303 and STOP present, then gone after `/go` |
+
+## Out of scope
+
+- Starting a task or a story from the page: the token stays in the keychain and the driver stays a command.
+- Starting at login (a LaunchAgent): `--detach` survives the app that started it; login start is a later step if needed.
+- Remote viewing: loopback only.

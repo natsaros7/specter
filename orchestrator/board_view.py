@@ -8,12 +8,13 @@ import re
 import time
 from html import escape
 
-from board_model import MAX_RUNS, gate_id
+from board_model import MAX_RUNS, STAGES, gate_id
 from board_sky import sky
 from board_style import CSS, ICONS, S
 
 AGENT = {"planner": "Planner", "builder": "Builder", "inspector": "Inspector", None: "Gates & tools"}
-STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable"}
+STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable",
+          "interrupted": "bad"}
 KEY = {"ok": "done", "bad": "bad", "live": "now", "todo": "todo"}  # board_model step or gate state -> state table key
 RAW_LINE = 2000  # a raw journal line is cut here: the journal file holds the rest
 
@@ -157,7 +158,8 @@ def rail_item(r, selected):
 
 def header(b):
     live, esc_n, pr_n = len(b["live"]), len(b["escalations"]), len(b["prs"])
-    eyebrow = f'specter · factory board · {"live" if live else "idle"} · as of {clock(b["now"], "%H:%M:%S")}' + (" · demo data" if b.get("demo") else "")
+    where = "control room" if b.get("serve") else "factory board"
+    eyebrow = f'specter · {where} · {"live" if live else "idle"} · as of {clock(b["now"], "%H:%M:%S")}' + (" · demo data" if b.get("demo") else "")
     lead = (f'{n_of(live, "run")} live. ' if live else "Nothing is running. ") + (f'{n_of(esc_n, "run")} escalated. ' if esc_n else "") \
         + (f'{n_of(pr_n, "pull request")} open. ' if pr_n else "") + "You are called in only when a run escalates or a branch needs a human."
     return (f'<header><div class="eb">{esc(eyebrow)}</div><h1>The factory floor</h1><p class="lead">{esc(lead)} '
@@ -202,6 +204,61 @@ def cast(run, models):
         f'{chip("now") if role in busy else chip("todo", "idle")}</div>' for role in ("planner", "builder", "inspector", None)) + "</div></section>"
 
 
+# --- the story lane (REQ-V350-02) and the control room's health panel (REQ-V350-05, -06) ------------------------------------
+
+def story_lane(s):
+    """One story: its stages as stars (done, the current one, to do), its task runs, and its spend against the cap."""
+    keys = [k for k, _ in STAGES]
+    cur = len(keys) if s["stage"] == "done" else keys.index(s["stage"]) if s["stage"] in keys else -1
+    here = "bad" if s["held"] else "now" if s["live"] else "review"
+    stars = "".join(f'<li class="c-{st}">{icon(st)}<span>{esc(label)}</span></li>' for i, (k, label) in enumerate(STAGES)
+                    for st in ["done" if i < cur else here if i == cur else "todo"])
+    state = (chip("bad", f'held: {s["held"][:160]}') if s["held"] else chip("dest", "merged") if s["stage"] == "done"
+             else chip("stopped") if cur < 0 else chip("now", "live") if s["live"] else chip("review", "waiting"))
+    tasks = "".join(f'<a class="tk" href="#{dom_id("run", r["id"])}">task {esc(r["n"])} {run_chip(r)}</a>' for r in s["tasks"])
+    cap = s["cap"]
+    return (f'<section class="panel lane" id="{dom_id("story", s["issue"])}"><div class="rh"><div>'
+            f'<div class="eb">story #{esc(s["issue"])}{" · " + esc(s["repo"]) if s["repo"] else ""}</div><h2>{esc(s["feature"])}</h2>'
+            f'<div class="mono muted">{esc(s["step"])}</div></div>{state}</div><ol class="stages">{stars}</ol>'
+            f'<div class="tks">{tasks or "<span class=muted>No task run yet.</span>"}</div>'
+            f'<div class="spend"><meter min="0" max="{cap}" value="{min(s["spent"], cap):.2f}"></meter>'
+            f'<span class="mono">{esc(money(s["spent"]))} of {esc(money(cap))} story cap</span>'
+            + (' <span class="mono c-bad">over the cap</span>' if s["spent"] > cap else "") + '</div></section>')
+
+
+def hrow(key, text, more=""):
+    return f'<li>{icon(key)}<div>{text}{more}</div></li>'
+
+
+def health_panel(sv):
+    """Docker, its containers, STOP and each live run's process, last activity and latest agent calls; the STOP form."""
+    h, rows = sv["health"], []
+    at = f' <span class="faint">at {esc(h["endpoint"])}</span>' if h.get("endpoint") else ""  # the one the server's environment names
+    rows.append(hrow("done", f'Docker {esc(h["docker"])} answers{at}') if h.get("docker")
+                else hrow("bad", f'Docker unreachable{at}: {esc(h.get("error") or "no answer")}'))
+    cs = h.get("containers") or []
+    rows.append(hrow("now" if cs else "todo", f'{n_of(len(cs), "container")} running',
+                     '<ul>' + "".join(f'<li><code>{esc(c[0])}</code> <span class="faint">{esc(c[1])} · {esc(c[2])}</span></li>' for c in cs) + '</ul>' if cs else ""))
+    rows.append(hrow("bad", "STOP is on: every run halts at its next agent call or platform write.") if sv["stop"]
+                else hrow("done", "STOP is off: runs go on."))
+    for w in sv["watch"]:
+        ago = f'<span{tick(True, w["last"])}>{esc(dur(time.time() - w["last"]))}</span> ago' if w["last"] else "unknown"
+        tools = "".join(f'<li><code>{esc(t[0])}</code> {esc(t[1])}</li>' for t in w["tools"])
+        who = f'{AGENT.get(w["agent"], "The agent")} now' if w["agent"] else "Latest agent"
+        rows.append(hrow("bad" if w["quiet"] else "now",
+                         f'<b>{esc(w["feature"])} · task {esc(w["n"])}</b>: process {esc(w["pid"] or "?")} alive · last activity {ago}'
+                         + (' · <span class="c-bad">quiet</span>' if w["quiet"] else ""),
+                         f'<div class="faint">{esc(who)}, latest calls ({esc(w["out"])}):</div><ol>{tools}</ol>' if tools else ""))
+    if not sv["watch"]:
+        rows.append(hrow("todo", "No run is live."))
+    act, label = ("go", "Clear STOP") if sv["stop"] else ("stop", "Stop the line")
+    form = (f'<form method="post" action="/{act}"><input type="hidden" name="token" value="{esc(sv["token"])}">'
+            f'<button type="submit" class="btn{"" if sv["stop"] else " danger"}">{label}</button></form>')
+    at = f'health as of {clock(h["at"], "%H:%M:%S")}' if h.get("at") else "health not checked yet"
+    return (f'<section class="panel health" id="health"><div class="rh"><div><div class="eb">control room</div><h2>Line health</h2>'
+            f'<div class="mono faint">{esc(at)}</div></div>{form}</div><ul class="hl">{"".join(rows)}</ul></section>')
+
+
 HEAD_JS = "document.documentElement.className='js';"
 SCRIPT = """(function(){var d=document,K='board:'+location.pathname,st={};
 try{st=JSON.parse(sessionStorage.getItem(K)||'{}')||{};}catch(e){}
@@ -225,8 +282,22 @@ d.addEventListener('keydown',function(e){if(e.key==='Escape')hide();});
 addEventListener('pagehide',save);
 function fmt(s){return s<10?s.toFixed(1)+'s':s<60?(s|0)+'s':s<3600?((s/60)|0)+'m '+('0'+((s|0)%60)).slice(-2)+'s':((s/3600)|0)+'h '+('0'+(((s%3600)/60)|0)).slice(-2)+'m';}
 function tick(){var n=Date.now()/1000;d.querySelectorAll('[data-start]').forEach(function(e){e.textContent=fmt(Math.max(n-e.getAttribute('data-start'),0));});}
-tick();setInterval(tick,1000);})();"""
+tick();setInterval(tick,1000);
+var V=d.body.getAttribute('data-v');
+function swap(h){var n=new DOMParser().parseFromString(h,'text/html'),w=n.querySelector('.wrap'),o=d.querySelector('.wrap');if(!w||!o)return;
+V=n.body.getAttribute('data-v');d.title=n.title;var y=scrollY,by=B.scrollTop;o.replaceWith(d.adoptNode(w));select();
+if(st.panel&&P.classList.contains('open')){show(st.panel,false);B.scrollTop=by;}scrollTo(0,y);tick();}
+function poll(){fetch('/v',{cache:'no-store'}).then(function(r){if(!r.ok)throw r;return r.text();}).then(function(v){d.body.classList.remove('off');
+if(v!==V)return fetch('/',{cache:'no-store'}).then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});})
+.catch(function(){d.body.classList.add('off');});}
+if(V)setInterval(poll,2000);})();"""
 CSP_HASHES = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in (HEAD_JS, SCRIPT))
+
+def csp(served=False):
+    """The page's policy; the served page also fetches its own /v and / and posts its STOP form to itself."""
+    return (f"default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src {CSP_HASHES}"
+            + ("; connect-src 'self'; form-action 'self'; base-uri 'none'" if served else ""))
+
 
 def render(b):
     live = bool(b["live"])
@@ -241,17 +312,22 @@ def render(b):
              '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
     queue = b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
     canvas = ("".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or ("" if queue else empty)) + queue
-    models = (runs[0].get("models") if runs else None) or b["models"]
+    models = next((r["models"] for r in runs if r.get("models")), None) or b["models"]  # REQ-V350-03: what the newest run ran
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
-            "Models come from the current config.json, not the one a past run used.")
-    csp = f"default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src {CSP_HASHES}"
+            "Models come from the newest run's setup; config.json only when no run recorded one.")
+    sv = b.get("serve")
+    older = b.get("stories_older") or 0
+    top = ((health_panel(sv) if sv else "") + "".join(map(story_lane, b.get("stories") or ()))
+           + (f'<p class="more">{older} older {"story" if older == 1 else "stories"} not shown: no event for a day, not live, not held.</p>' if older else ""))
+    data_v = f' data-v="{esc(sv["v"])}"' if sv else ""  # SCRIPT polls only a page that carries its version
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'><meta name=color-scheme content='dark light'>"
-            f'<meta http-equiv="Content-Security-Policy" content="{csp}">'
-            f'<meta http-equiv="refresh" content="{5 if live else 15}">'
-            f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}</style>"
-            f'<script>{HEAD_JS}</script></head><body>{ICONS}<div class="wrap">{header(b)}<div class="bgrid">{rail}'
-            f'<main class="stack">{canvas}{waiting(b)}{cast(runs[0] if runs else None, models)}<p class="more">{note}</p></main></div></div>'
+            f'<meta http-equiv="Content-Security-Policy" content="{csp(bool(sv))}">'
+            + ("" if sv else f'<meta http-equiv="refresh" content="{5 if live else 15}">')  # the served page swaps itself in place
+            + f"<title>{'Factory board · live' if live else 'Factory board'}</title><style>{CSS}</style>"
+            f'<script>{HEAD_JS}</script></head><body{data_v}>{ICONS}'
+            f'<div class="wrap">{header(b)}<div class="bgrid">{rail}'
+            f'<main class="stack">{top}{canvas}{waiting(b)}{cast(runs[0] if runs else None, models)}<p class="more">{note}</p></main></div></div>'
             '<aside id="panel" class="drawer" aria-hidden="true" aria-labelledby="panel-title"><div class="drawer-head">'
             f'<h2 id="panel-title"></h2><button type="button" class="close" aria-label="Close">{icon("x")}</button></div>'
             f'<div class="drawer-body"></div></aside><script>{SCRIPT}</script></body></html>')

@@ -106,6 +106,15 @@ html:not(.js) main:has(.run:target,.run :target) .run.default:not(:target):not(:
 .qpr{display:flex;align-items:center;gap:2px;min-width:16px;font-size:12px;color:var(--muted)}
 .flag{display:inline-block;margin-left:8px;font:600 11px/16px var(--mono);color:var(--bad);border:1px solid currentColor;border-radius:999px;padding:0 6px}
 .qdone{display:flex;align-items:center;gap:8px;padding:12px 0 0;color:var(--muted);font-size:13px}.qnote{margin:12px 0 0;font-size:12.5px;color:var(--now)}
+.stages{display:flex;flex-wrap:wrap;gap:6px 18px;list-style:none;margin:14px 0 10px;padding:0}
+.stages li{display:inline-flex;align-items:center;gap:6px;font:600 13px var(--sans)}
+.tks{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0}.tk{display:inline-flex;gap:8px;align-items:center;text-decoration:none;font:600 13px var(--sans)}
+.spend{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}.spend meter{width:180px;height:10px}
+.hl{list-style:none;margin:12px 0 0;padding:0}.hl>li{display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--line)}
+.hl>li>div{min-width:0;overflow-wrap:anywhere}.hl ul,.hl ol{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
+.btn{font:600 14px var(--sans);border:1px solid var(--line);border-radius:8px;padding:8px 14px;background:var(--sky-3);color:var(--ink);cursor:pointer}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+body.off header .eb::after{content:" · control room unreachable";color:var(--bad)}
 @media (max-width:900px){.bgrid{grid-template-columns:minmax(0,1fr)}.rail ul{max-height:200px;overflow-y:auto}}
 @media (max-width:760px){.wrap{padding:16px 18px 56px}h1{font-size:32px}.panel{padding:16px}.drawer{width:100%;border-left:0}
   .qi{grid-template-columns:40px minmax(0,1fr)}.qmeta{grid-column:2;justify-content:flex-start;margin-top:4px}}"""
