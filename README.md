@@ -110,10 +110,10 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 | Stage | Who coordinates | Status |
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
-| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.14.0; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14.0; R1 and R2 passed; R3, the first run on a real repository (url-shortener), is in progress |
+| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.15.0; Human `none` stays off until it is verified live |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14.0, the lean factory on a real repository in 0.15.0: on url-shortener it delivered its first task, with no fix round, on 2026-12-22; a whole story is the 1.0 test |
 
-The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3).
+The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3). The [roadmap](docs/roadmap.md) has what shipped, what comes next and the vision.
 
 ## Decisions
 
@@ -161,7 +161,7 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
 - **The factory is not in the kit.** The kit has no orchestrator, queue or scheduler. Only two things run without you:
   the pre-commit spec-sync hook, which a fresh install in a git repo adds (adopting an existing project skips it unless you
   pass `--hook`), and the auto-merge workflow, if you copy its template; `merge_bar.py` runs when the driver calls it. The orchestrator lives in
-  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and R3 on real repositories is not finished ([explainer](docs/overview/factory.html)).
+  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and on a real repository it has delivered one task so far ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.
@@ -184,7 +184,7 @@ Read in this order: this README, then the [glossary](docs/glossary.md), then [ho
 - [`kit/roles/README.md`](kit/roles/README.md), [`kit/CHARTER.md`](kit/CHARTER.md), [`kit/docs/org-chart.html`](kit/docs/org-chart.html): the roster, the principles and the picture.
 - [`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), [`kit/docs/chores.md`](kit/docs/chores.md), [`kit/playbooks/parallel.md`](kit/playbooks/parallel.md): the method, scheduled spec health, several agents at once.
 - [`docs/guardrails.md`](docs/guardrails.md): every check and guardrail.
-- [`docs/overview/`](docs/overview/README.md), [`docs/research/`](docs/research/README.md), [`CHANGELOG.md`](CHANGELOG.md): diagrams and the deck, dated research, changes.
+- [`docs/roadmap.md`](docs/roadmap.md), [`docs/overview/`](docs/overview/README.md), [`docs/research/`](docs/research/README.md), [`CHANGELOG.md`](CHANGELOG.md): the roadmap and vision, diagrams and the deck, dated research, changes.
 
 ## Contributing
 

@@ -307,17 +307,17 @@ MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger
     ("Orchestrator", "slice 1", "done"), ("R1, R2 passed", "11-30, 12-02", "done"),
     ("R3 runs 1 to 3", "12-03 to 12-09", "done"), ("Operating model", "v150, 12-04", "done"),
     ("Manager seats", "v180, 0.13.0", "done"), ("0.14.0", "card to story PR", "done"),
-    ("0.15.0", "the org runs itself", "now"), ("1.0", "any repo", "todo")]
+    ("0.15.0", "lean factory, real repo", "now"), ("1.0", "any repo", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
-          ("4", "Agent pipeline", ["built 0.9 to 0.14;", "human check by tier,", "the none setting is off"], "now"),
-          ("5", "Coordinating agent", ["begun: the orchestrator,", "one task, in a box; seats", "answer halts on platform runs"], "review")]
+          ("4", "Agent pipeline", ["built 0.9 to 0.15;", "human check by tier,", "the none setting is off"], "now"),
+          ("5", "Coordinating agent", ["begun: task by task on a", "real repo (url-shortener);", "manager seats in part"], "review")]
 
 
 def roadmap():
     W, H = 1260, 560
     version = (ROOT / "VERSION").read_text().strip()
-    b = head("Specter on the ladder, 2026-12-14", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
+    b = head("Specter on the ladder, 2026-12-22", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; lilac marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
         x, y = 32 + 244 * i, 120
@@ -338,17 +338,17 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.15.0, now: the org runs itself (#597), every seat of the org chart in code, "
-                       "the operations manager (v260) first; then parallel builders (#332)."),
-                 (514, "1.0: any repo, a code story on the maintainer's own repo. Stage 5 live is a later, separate step.")):
+    for y, t in ((494, "0.15.0, now: the lean factory on a real repo (url-shortener task 7 delivered). Next: the remaining seats, "
+                       "parallel builders (#332), board v2 (#216)."),
+                 (514, "1.0: any repo, a whole code story on the maintainer's own repo, graded; a second user follows the README.")):
         b += tx(110, y, t, "sans", 13, "muted")
-    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-14",
-               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.14.0 with the no-human setting off, "
+    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-22",
+               "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.15.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
                "the manager seats (v180), released in 0.13.0 on 2026-12-09, and 0.14.0 on 2026-12-14 (card to story PR): v200, v210, "
-               "v230, v240 and v250. Now, in 0.15.0: the org runs itself (#597), the operations manager (v260) first. "
-               "1.0 is any repo.", W, H, b)
+               "v230, v240 and v250. Now, in 0.15.0: the lean factory on a real repository; on url-shortener it delivered task 7 "
+               "with no fix round on 2026-12-22. 1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg

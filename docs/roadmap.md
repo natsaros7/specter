@@ -1,0 +1,100 @@
+# Roadmap and vision
+
+Specter is a spec-first workflow for coding agents, and a factory that runs those agents on a repository: the maintainer
+sets the goal and approves the spec, the factory builds it task by task, and the maintainer merges one story PR. This page
+says what has shipped, what comes next and where it is all going. It is the one roadmap: the
+[milestones](https://github.com/natsaros7/specter/milestones) hold the issues, and this page holds the story.
+
+## Where it stands: 0.15.0, the lean factory on a real repository
+
+0.15.0 is the first release in which the factory works on a real codebase that is not specter. On
+[url-shortener](https://github.com/natsaros7/url-shortener) (Java 25, Spring Boot), story `v2-redis-cache` adds a Redis
+cache to the redirect path. On 2026-12-22 the factory delivered its task 7, the cache port and the Redis adapter, with
+no fix round, for 1.41 USD. Its review was clean, its integration test ran 9 of 9 against a real Redis container, and
+its PR merged at the bar into the story's branch. The story has spent 2.00 of its 10 USD cap. The first runs of tasks
+1 and 7 stopped, correctly, on files only the maintainer may change (an ADR, the requirements and an ArchUnit test). The
+maintainer landed those by hand, and the factory then delivered task 7. The runs turned up four factory bugs, and each
+was fixed in specter within a day.
+
+What 0.15.0 ships:
+
+- **One-command onboarding.** `orchestrator/onboard.py` checks the factory's GitHub App, then creates the labels and the
+  four rulesets. Every setup step is written for an agent ([run the factory](run-the-factory.md)). Only three one-time
+  steps need the maintainer's own login.
+- **Card to story PR.** A picked card becomes a spec, then task PRs merged at the bar into an integration branch, then
+  one story PR the maintainer merges.
+- **Honest escalation.** Every stop names its cause and goes to the seat that owns it. `plan` warns, before any spend,
+  about a task that would touch a guarded path.
+- **Gates by impact.** A gate run runs what the change can break, and a green run keeps each gate's output, so you can
+  see which tests ran.
+- **A container runtime for gates.** The project's own JDK comes from `.sdkmanrc`, and Docker is available for
+  Testcontainers and compose. Agents work in a throwaway box. Containers get copies, never a mount of a checkout.
+- **Seamless upgrades.** `install.sh` upgrades an installed kit in place, with stubs at old paths and a contract the
+  factory checks.
+- **Review depth by risk.** A standard change gets a Sonnet review, a deep one an Opus review, and a re-review reads only
+  the fix.
+
+The factory never runs on specter itself. Specter is built by hand, and the factory's bugs come back as issues.
+
+## Shipped
+
+| Release | Date | What it added |
+|---|---|---|
+| 0.6.0 | 2026-11-21 | Staged autonomy, slice 1: autonomy set per repository |
+| 0.6.5 | 2026-11-22 | The acme-shop example gets real code to work on |
+| 0.7.0 | 2026-11-22 | A risk tier and one readiness verdict for every change; reviews follow a contract |
+| 0.8.0 | 2026-11-23 | Guardrails and evidence: merged history says which tier has earned more autonomy |
+| 0.9.0 | 2026-11-24 | The review loop branches by the human-check value: required, spot or none |
+| 0.10.0 | 2026-11-25 | Trust-layer hardening: "no human check" applies only to small changes |
+| 0.11.0 | 2026-11-25 | A live test kit for hosted repositories, and more hardening |
+| 0.12.0 | 2026-11-25 | Safe incremental upgrades and the platform layer's first slice |
+| 0.13.0 | 2026-12-09 | The orchestrator's first slice, the container runtime and the board; the operating model in the kit |
+| 0.14.0 | 2026-12-14 | Card to story PR: task PRs into an integration branch, the organizer, one look for every page |
+| 0.15.0 | on `main`, release pending | The lean factory on a real repository (above) |
+
+The [changelog](../CHANGELOG.md) has every change.
+
+## Next: more seats, parallel builders, board v2
+
+The factory is drawn as a small company ([org chart](../kit/docs/org-chart.html)). Today the Builder, the Inspector and
+Gates & tools hold their seats in full. The Planner mostly does: the spec station and the fix round are code, while the
+goal brainstorm is by hand. The Organizer, the Operations manager and the Inspection manager hold theirs in part. The
+Build manager answers routed halts only, the Board sits for retros only, and gate inspection is not built.
+
+Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
+
+- The remaining seats: a Build manager that assigns and unblocks, a Board on demand, gate inspection, and an Organizer
+  that needs no step-ins.
+- Parallel builders: up to three agents on one story, each in its own box (#332).
+- Board v2: the factory board brought to its v2 design (#216).
+
+## 1.0: any repository
+
+1.0 is the factory on any repository. Its exit tests:
+
+- A fresh repository installs and onboards end to end (#541).
+- A whole code story, not one task, is delivered on one of the maintainer's repositories, and he grades it (#542).
+- A second user follows the README alone (#543).
+- An escalation reaches the maintainer as a brief he decides from in a minute, with at most three options (#504).
+
+## The vision
+
+The maintainer set the operating model on 2026-12-04 (#343, picture in
+[factory-operating-model.html](design/factory-operating-model.html)). Eight points, and where each stands in 0.15.0:
+
+| # | The point | Today |
+|---|---|---|
+| 1 | **Goal first.** The maintainer and the Planner talk the goal through until the feature is clear. | By hand. The spec station turns the agreed goal into a spec in code. |
+| 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | Done: one story issue, its plan and its task PRs on GitHub. |
+| 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR. Waves and phases are by hand. |
+| 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats; most managers answer only those. |
+| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | The ladder and its rungs are code. The Board sits for retros only. The three-option brief is a 1.0 exit test. |
+| 6 | **A retro after every wave.** | By hand, in [the retro ledger](retro/ledger.md). A retro gate is a parked follow-up (#508). |
+| 7 | **A recurring issue becomes a rule:** a scripted gate, so it can't happen again. | Yes, by hand: each bug from the url-shortener runs became a fix and a test within a day. |
+| 8 | **Self-improvement without rule bloat:** gate inspection keeps, loosens, merges or retires gates. | Not built: the gate inspection seat is empty. |
+
+## How this page stays true
+
+Each release updates this page, the [overview deck](overview/deck/specter-overview.html) and the
+[roadmap picture](overview/roadmap.svg). Issues live in the milestones; the day-to-day order lives in the pinned plan
+issue (#76).
