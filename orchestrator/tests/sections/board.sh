@@ -1,5 +1,6 @@
 if sect o8 "board: run graph, fix loop, panel, hash selection, escaping, refresh 5s live and 15s idle, demo, queue"; then
 python3 -B "$O/tests/board_sky_test.py" >/dev/null || fail "o8: board_sky_test.py failed"
+ut=$(python3 -B "$O/tests/control_room_test.py" 2>&1) || fail "o8: control_room_test.py failed (v370 control room): $ut"
 H6="$TMP/o8home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
 ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
 { ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'
@@ -99,7 +100,7 @@ fx "$TMP/o8/red" 'exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$TMP/o8/red"
 [ "$rc" = 1 ] && grep -qF 'class="esc"' "$W/board.html" && grep -qF 'gates still red' "$W/board.html" \
   && grep -qF '<div class="do"><span class="hand">Do this</span><p><b>gates red after the cap.</b> Read the failing output below; fix the spec or the code in the sandbox.</p></div>' "$W/board.html" || fail "o8: a real escalation must show under Waiting on you (rc=$rc): $(cat "$W/board.html")"
 # a live lane: pass list, round 0 red on G2, Builder in round 1 running; models from config.json; hostile gate row and reason
-HL="$TMP/o8l"; JL="$HL/.specter-run"; WL="$JL/work/20261129T140000-3"; mkdir -p "$JL/journal" "$WL/reports"
+HL="$TMP/o8l"; JL="$HL/.specter-run"; WL="$JL/work/20261129T140000-1"; mkdir -p "$JL/journal" "$WL/reports"
 cp "$C" "$JL/config.json"
 printf '>> G1 Shell syntax: sh -n x\n### Gates\n- G1 Shell syntax: pass (ok)\n- G2 Lint<img src=x onerror=alert(1)>: FAIL (exit 1)\n- G3 Selftest: not run\n- commit: abc\n- verdict: not ready (1 failed, 1 not run)\n' > "$WL/reports/gate-0.out"
 now=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -110,7 +111,7 @@ el() { printf '{"event":"%s","ts":"%s",%s}\n' "$1" "$now" "$2"; }
   el dispatch '"role":"builder"'; el dispatched '"role":"builder","rc":0,"seconds":40,"report_exists":true'
   el usage '"role":"builder","total_cost_usd":0.5,"input_tokens":1000,"output_tokens":200'; el commit '"round":0'
   el trust_check '"files":1,"guarded":[]'; el gate "\"rc\":1,\"round\":0,\"output\":\"$WL/reports/gate-0.out\""
-  el dispatch '"role":"builder"'; } > "$JL/journal/20261129T140000-3.jsonl"
+  el dispatch '"role":"builder"'; } > "$JL/journal/20261129T140000-1.jsonl"
 # a real escalation (escalation.md exists): hostile reason, work path and first gate word must all come out escaped on its card
 HW="$JL/work/h<img src=x onerror=alert(5)>"; mkdir -p "$HW/reports"; echo held > "$HW/escalation.md"
 printf '### Gates\n- G1 Shell: pass (ok)\n- <img src=x: FAIL (exit 1)\n' > "$HW/reports/gate-0.out"
@@ -129,7 +130,7 @@ printf '%s\n' "$pl" | python3 -c 'import re, sys
 live = sorted(c for c, b in re.findall(r"<svg class=.(wide|tall).[^>]*>(.*?)</svg>", sys.stdin.read(), re.S) if b.count("aria-current") == 1)
 assert live == ["tall", "wide"], live' || fail "o8: exactly one live star per variant (one wide, one vertical constellation)"
 printf '%s\n' "$pl" | grep -qF 'class="fellback"' || fail "o8: a red gate draws the fell-back path to the next round's Build"
-printf '%s\n' "$pl" | grep -qF 'class="panel run default" id="run-20261129T140000-3"' && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T140000-3" aria-current="page"' \
+printf '%s\n' "$pl" | grep -qF 'class="panel run default" id="run-20261129T140000-1"' && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T140000-1" aria-current="page"' \
   && printf '%s\n' "$pl" | grep -qF 'href="#run-20261129T090000-1"' || fail "o8: the live run is selected by default; every run is selectable by hash"
 printf '%s\n' "$pl" | grep -qF 'id="panel"' && printf '%s\n' "$pl" | grep -qF 'class="pc"' || fail "o8: step details for the side panel"
 printf '%s\n' "$pl" | grep -qF 'class="g" title="G1 Shell syntax"><svg class="ic" aria-hidden="true"><use href="#i-done"/></svg><span class="mono">G1</span>' && printf '%s\n' "$pl" | grep -qF '<use href="#i-bad"/></svg><span class="mono">G2</span>' && printf '%s\n' "$pl" | grep -qF 'class="g" title="G3 Selftest"><svg class="ic" aria-hidden="true"><use href="#i-todo"/></svg><span class="mono">G3</span>' || fail "o8: gate chips from gate-0.out"

@@ -9,9 +9,14 @@ import board_queue
 import board_view
 
 
-def render(state_dir, now=None, config=None):
+def model(state_dir, now=None, config=None):
+    """The board's data: the journals' runs and story lanes, and the queue's parts when config.json has a queue."""
     b = board_model.collect(state_dir, now or time.time())
-    return board_view.render({**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"]))})
+    return {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"]))}
+
+
+def render(state_dir, now=None, config=None):
+    return board_view.render(model(state_dir, now, config))
 
 
 def write_file(path, text):
@@ -69,7 +74,7 @@ def _demo_runs(now):
     plans = [("20261129T141200-4242", now - 380, live), ("20261129T120500-4100", now - 7200, pushed),
              ("20261129T093000-3990", now - 18000, escalated)]
     gates = lambda p: DEMO_GATES.get(p) if isinstance(p, str) else None
-    return [board_model.build_run(rid, _demo_events(t0, plan), now, gate_reader=gates) for rid, t0, plan in plans]
+    return [board_model.build_run(rid, _demo_events(t0, plan), now, gate_reader=gates, proc=lambda *_: None) for rid, t0, plan in plans]
 
 
 def _demo_queue(now):

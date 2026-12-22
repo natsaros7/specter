@@ -55,7 +55,14 @@ def main(argv=None):
     b.add_argument("--open", action="store_true")
     b.add_argument("--demo", action="store_true", help="write board-demo.html from a synthetic run instead")
     b.add_argument("--refresh-queue", action="store_true", help="first fetch the project board into queue.json (runs gh)")
+    v = sub.add_parser("serve", help="the control room: the board, live, health and STOP at http://127.0.0.1:<port>/")
+    v.add_argument("--port", type=int, default=8765)
+    v.add_argument("--detach", action="store_true", help="start it in its own session (pid file and log in ~/.specter-run); once only")
+    v.add_argument("--stop", action="store_true", help="stop the one --detach started")
     args = p.parse_args(argv)
+    if args.cmd == "serve":
+        import board_live
+        return board_live.stop(STATE) if args.stop else board_live.detach(STATE, args.port) if args.detach else board_live.serve(STATE, args.port)
     _term_to_exit()
     if args.cmd == "board":
         import board, board_queue

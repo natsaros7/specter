@@ -13,6 +13,7 @@ the threat model and every guardrail: [`docs/guardrails.md`](../docs/guardrails.
 python3 orchestrator/specter_run.py [--config FILE] plan <feature>
 python3 orchestrator/specter_run.py [--config FILE] task <feature> <n> --sandbox <dir> [--plan <issue>]
 python3 orchestrator/specter_run.py board [--open] [--demo] [--refresh-queue]
+python3 orchestrator/specter_run.py serve [--port 8765] [--detach | --stop]
 ```
 
 Config is `~/.specter-run/config.json` unless `--config` names another file; start from `config.example.json` (host) or
@@ -65,6 +66,22 @@ and open PRs from `~/.specter-run/prs.json`, the output of `gh pr list --json nu
 With a `queue` in the config the left rail shows the GitHub Project from `~/.specter-run/queue.json`, which
 `board --refresh-queue` fetches read-only. The page never runs `gh`, escapes every value, keeps only http(s) links, blocks any
 script but its own and refreshes every 5 s while a run is live. `board --demo` writes `board-demo.html` from synthetic runs.
+
+A run reads live only while its process runs (the pid at the end of its run id, started by the id's time); a run with no end
+event whose process is gone reads `interrupted`. The organizer's journals are not task runs: each story is one lane (Spec, Spec
+approval, Tasks, Close, Final review, Merged) with its task runs and its spend against `organize.story_usd`. A rerun of a task
+settles its earlier escalation.
+
+### Control room (`serve`)
+
+`specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/` from its own session (pid in
+`~/.specter-run/serve.pid`, log in `serve.log`; a second `--detach` prints the URL, `--stop` ends it). Each request renders
+the journals afresh; the page polls `/v` every 2 s and swaps itself in place, keeping scroll, the selected run and an open
+panel. On top, **Line health**: docker's server version and running containers (the docker its environment names, so start it
+with the runs' `DOCKER_HOST`), each live run's process, its last activity (marked quiet after 10 minutes), its agent's last
+five tool calls from the dispatch's stream (names and targets, never results), and STOP. **Stop the line** writes
+`~/.specter-run/STOP`; **Clear STOP** removes it. Both need the page's per-start token, a loopback `Host` and a same-origin
+`Origin`; GET changes nothing. It binds 127.0.0.1 only.
 
 ## Container runtime (trial)
 
