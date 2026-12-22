@@ -6,3 +6,5 @@ Deploy impact: none for installed projects (`orchestrator/` is not installed); t
 - [ ] 2 Readable at a glance (#801): the plain-words top line, the explainer, the run first, health folded to one line, older runs folded, relative tool targets, `failed`/`delivered` in the shared table — [REQ-V370-07]
 - [ ] 3 Settle a task finished by hand (#808): test first, `specter_run.py settle` (a `settled` line), the board's settled-after-end rule, the
   escalation's own time and duration, the run guide's Holds bullet — [REQ-V370-08]
+- [ ] 4 Board rough spots (#811, #812): test first, the `Project board` rail entry and its explainer term, journals from
+  before a task started out of the rail and, with a brief, into Waiting on you; the gate-output readers to `board_gates.py` — [REQ-V370-09] [REQ-V370-10]

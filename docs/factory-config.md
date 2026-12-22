@@ -28,7 +28,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `gate_docker` | `false` | `true` or `false` | Each gate run gets its own rootless Docker daemon in a sidecar (`orchestrator/gatebox.py#sidecar`), for Testcontainers and compose gates; Gates rows may then name `docker`. Needs `runtime: container` and a `gate_image` with the docker CLI (`specter-gate:0.2`). |
 | `preflight` | - | a non-empty list of strings | A command (for example `["docker", "info"]`) run once with the gates' environment before the first dispatch; a non-zero exit halts `preflight`. |
 | `egress_allow` | `["api.anthropic.com"]` | 1 to 10 lowercase DNS names | The only names a box may reach, on port 443, through the egress relay (`orchestrator/egress.py#allow`). |
-| `queue` | - | `{"owner": "<login>", "project": <number>}` | The GitHub Project the board's Queue pane shows (`orchestrator/board_queue.py#queue_of`). |
+| `queue` | - | `{"owner": "<login>", "project": <number>}` | The GitHub Project the board's Project board pane shows (`orchestrator/board_queue.py#queue_of`). |
 | `platform` | - | an object | Platform mode for `task --plan`; none keeps every run offline (`orchestrator/platform_gh.py#parse`). |
 | `platform.repo` | required | `owner/name` | The repository the bot pushes to and posts on. |
 | `platform.token_cmd` | required | a non-empty list of strings | A command (no shell, 30 s, run from an empty directory) that prints one installation token. |

@@ -1,4 +1,5 @@
-"""Factory board queue: what the factory will pick up next, from the GitHub Project board.
+"""Factory board queue: the open items of the GitHub Project named in config.json's queue, the maintainer's plan; the factory
+picks work only from specter:pick issues (organize.py), never from this board.
 Only refresh() touches the network (one read-only `gh project item-list`, run by `board --refresh-queue`); the board reads
 queue.json, which holds the items without their bodies. Project text is untrusted: titles are escaped, links are kept
 only for https://github.com/, and a title kit/scripts/scan_text.py flags is marked.
@@ -173,8 +174,8 @@ def _item(it):
 def rail_entry(q, selected):
     cur = ' aria-current="page"' if selected else ""
     n = sum(it["status"] != "Done" for it in q["items"] or [])
-    return (f'<a href="#queue"{cur} class="ri qlink"><div class="rn">{icon("list")} Queue</div>'
-            f'<div class="rm"><span class="mono faint">Project board</span><span class="count">{n}</span></div></a>')
+    return (f'<a href="#queue"{cur} class="ri qlink"><div class="rn">{icon("list")} Project board</div>'
+            f'<div class="rm"><span class="mono faint">open items</span><span class="count">{n}</span></div></a>')
 
 
 def pane(q, default):
@@ -197,7 +198,7 @@ def pane(q, default):
                          f'<ul class="qlist">{"".join(_item(it) for it in items)}</ul></div>')
         body = "".join(boxes) or '<div class="empty">The project board has no items.</div>'
     return (f'<section class="panel run view-queue{" default" if default else ""}" id="queue"><div class="eb">queue</div>'
-            f'<h2>Queue</h2><p class="mono muted">{sub}</p>{body}</section>')
+            f'<h2>Project board</h2><p class="mono muted">{sub}</p>{body}</section>')
 
 
 def parts(q, has_runs):
