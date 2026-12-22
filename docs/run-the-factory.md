@@ -5,7 +5,9 @@ told "onboard <repo>" or "run <story> on <repo>". The maintainer does four thing
 escalations, and merge the story PR. The worked example is `natsaros7/url-shortener`. What the factory does inside a run is in
 [how it works](how-it-works.md); every config key is in [factory-config.md](factory-config.md).
 
-The one step that is still manual: installing the factory's GitHub App on a new repository. #756 turns it into an agent step.
+Three one-time steps need the maintainer's own login, and the agent asks for each when it gets there: create the Claude
+token (`claude setup-token`) and put it in the Keychain, put the App's private key in the Keychain (`orchestrator/app-token.sh`'s
+header says how), and answer GitHub's password or 2FA prompt when the agent installs the App on a repository.
 
 The agent works with the maintainer's `gh` login (an admin of the repository) and these placeholders: `<specter>` a specter
 checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `main`), `<owner>/<repo>` the repository,
@@ -13,9 +15,10 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 ## Before the first run (once per machine)
 
-1. Docker, or Colima on macOS. The Docker VM shares `~/.specter-run` (the factory's state folder) read-write: the containers
-   write only under `~/.specter-run/work/<run-id>/`. With Colima, the `mounts` list in `~/.colima/<profile>/colima.yaml`
-   shows it. The checkouts (`<specter>`, the sandbox, the second clone) can live anywhere.
+1. Docker, or Colima on macOS; the agent starts the VM when it is down (`colima start <profile>`). The Docker VM shares
+   `~/.specter-run` (the factory's state folder) read-write: the containers write only under `~/.specter-run/work/<run-id>/`.
+   With Colima, the `mounts` list in `~/.colima/<profile>/colima.yaml` shows it. The checkouts (`<specter>`, the sandbox, the
+   second clone) can live anywhere.
 2. The agent box image, once per Docker profile, from `<specter>`: `docker build -t specter-box:0.2 orchestrator/container`
    (the tag is `box_image` in the config). Without it the first dispatch fails with `Unable to find image`. A repository
    that pins its JDK in a root `.sdkmanrc`, or whose gates need Docker (Testcontainers, compose), also needs
@@ -23,12 +26,19 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    "specter-gate:0.2"`, and for Docker `"gate_docker": true` (both need `"runtime": "container"`). The run installs the pinned
    JDK once into the `specter-jdk` volume. The build commands are in step 1 of the
    [container runtime](../orchestrator/README.md#container-runtime-trial), the keys and what `gate_docker` opens up in
-   [factory-config.md](factory-config.md). The box itself has no Docker and no package repositories: its builder compiles and
-   tests only from what its build cache already holds, and otherwise writes the code and leaves the build to the gates (#759).
-3. The factory's GitHub App, the bot. `orchestrator/app-token.sh` asks for contents, pull requests and issues write, and its
-   header says how the App's private key is kept in the macOS keychain, never in a file.
-4. A Claude login for the box: `CLAUDE_CODE_OAUTH_TOKEN` in the environment of the shell that starts a run, never in a file
-   (`orchestrator/core.py#load_config` exits 2 without it).
+   [factory-config.md](factory-config.md). The box itself has no Docker and reaches only the `egress_allow` hosts: its builder
+   compiles and tests only from what its build cache already holds, and otherwise writes the code and leaves the build to the
+   gates (#759).
+3. The factory's GitHub App, the bot, installed on the repository. The maintainer's `gh` login can't add a repository to the
+   App (the API wants a GitHub App user token), so the agent does it in the maintainer's browser with Claude in Chrome: it opens
+   `https://github.com/apps/<app slug>/installations/new` (the Configure page when the App is already on the account), picks
+   "Only select repositories", adds `<repo>` and saves; the maintainer answers a password or 2FA prompt if GitHub shows one.
+   `onboard.py` (below) then checks that the App can read the repository. `orchestrator/app-token.sh` mints the bot's tokens
+   (contents, pull requests and issues write) from the App's private key in the macOS keychain, never from a file.
+4. A Claude login for the box: the agent reads the token from the Keychain in the same command that starts a run, never
+   printing it or writing it to a file: `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s <item> -w) python3 ...`
+   (`orchestrator/core.py#load_config` exits 2 without it). The first read can raise macOS's Keychain dialog; the maintainer
+   allows it once.
 
 ## Onboard a repository ("onboard <repo>")
 
@@ -42,9 +52,9 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    - `container_allowed`: the date and who approved running agents in containers.
    - `organize.story_usd`: the cost cap of one story's task runs.
 2. From `<specter>`: `python3 orchestrator/onboard.py <owner>/<repo> --config <run>/config.json` (`--dry-run` first to see
-   what it would create). It checks that the App can read the repository and prints the install link when it cannot, then
-   creates any missing `specter:*` label and any of the four rulesets. It is idempotent. Details:
-   [Onboard a repo](../orchestrator/README.md#onboard-a-repo-onboardpy).
+   what it would create). It checks that the App can read the repository and prints the install link when it cannot (the agent
+   then installs the App, step 3 above, and runs it again), then creates any missing `specter:*` label and any of the four
+   rulesets. It is idempotent. Details: [Onboard a repo](../orchestrator/README.md#onboard-a-repo-onboardpy).
 3. The agent turns on merge commits (`gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true`): the merge bar
    merges with a merge commit only.
 4. The agent installs or upgrades the kit (`sh <specter>/install.sh <checkout>`), opens a PR with it and merges it with the

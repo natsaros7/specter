@@ -71,6 +71,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Docs
 
+- Setup is agent steps too (#756): `docs/run-the-factory.md` says the agent starts the Docker VM, installs the App on a
+  repository in the maintainer's browser with Claude in Chrome, and reads the Claude token from the Keychain into the run's
+  command only. It names the three one-time steps that need the maintainer's own login: the Claude token, the App key and
+  GitHub's password or 2FA prompt.
 - `docs/run-the-factory.md`: how an agent runs the factory on a repository when told "onboard <repo>" or "run <story> on
   <repo>", end to end: the prerequisites, onboarding (`onboard.py`, a current kit, the config), a story, a run, the merges,
   holds and stops, and filing a factory bug; the maintainer sets the goal, approves the spec, decides escalations and merges
