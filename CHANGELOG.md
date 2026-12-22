@@ -5,6 +5,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the run guide keeps the VM up through a session restart and names a flaky re-gate (#782)
+
+- An app restart killed the process tree of the session that had started Colima `factory`, and the VM went down in the
+  middle of a task's review. `docs/run-the-factory.md` now has the agent start the VM in a new session whose parent exits
+  at once (macOS has no `setsid`), with its output in a log, then wait at most 5 minutes for `colima status`.
+- A re-gate on the Mac failed twice with `Connection refused` on Testcontainers' localhost ports while another gate run
+  loaded the VM, and passed on a quiet VM. The guide's "When something goes wrong" says to rerun once on a quiet VM.
+- The cleanup after a story PR merges fetches with `--prune` before its ancestor check; `kit/playbooks/final-pr.md` names
+  the spec branch beside the integration branch; and the spec revise prompt points at the five section-1 parts its rules
+  name, no longer at `goal.md`. With #795, #782 is done.
+
 ### Fixed, a killed `gates.py --head` run no longer leaves its copy in `.git` for good (#774)
 
 - `gates.py --head` removes its copy on every exit but SIGKILL. After a `kill -9`, a power-off or a killed long run,

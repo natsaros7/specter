@@ -15,7 +15,13 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 ## Before the first run (once per machine)
 
-1. Docker, or Colima on macOS; the agent starts the VM when it is down (`colima start <profile>`). The Docker VM shares
+1. Docker, or Colima on macOS; the agent starts the VM when it is down, outside its own process tree, so that a restart
+   ending the agent's session does not end the VM mid-run (#782): `python3 -c "import subprocess; subprocess.Popen(['colima',
+   'start', '<profile>'], start_new_session=True, stdin=subprocess.DEVNULL, stdout=open('$HOME/.specter-run/colima-start.log',
+   'w'), stderr=subprocess.STDOUT)"` (macOS has no `setsid`: `colima` gets its own session and launchd as parent). Then it
+   checks `colima status <profile>` every 10 s, for at most 5 minutes, until it exits 0; past that, the start failed: the
+   agent reads `~/.specter-run/colima-start.log` and reports it as an environment failure. A plain `colima start` from the
+   session can go down with it. The Docker VM shares
    `~/.specter-run` (the factory's state folder) read-write: the containers write only under `~/.specter-run/work/<run-id>/`.
    With Colima, the `mounts` list in `~/.colima/<profile>/colima.yaml` shows it. The checkouts (`<specter>`, the sandbox, the
    second clone) can live anywhere.
@@ -116,7 +122,7 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   the card with a comment linking the story PR (`gh issue close <card> -R <owner>/<repo> --comment "Done in #<story PR>."`)
   and deletes the merged story branches from `<clone>` (`git -C <clone> push origin --delete orch/<feature>/integration`, and
   `orch/<feature>/spec` when a spec PR made one), each only when `git -C <clone> merge-base --is-ancestor origin/<branch>
-  origin/main` holds after a fetch: a branch with commits past its merge stays, for the maintainer. A branch the platform
+  origin/main` holds after `git -C <clone> fetch -q --prune origin`: a branch with commits past its merge stays, for the maintainer. A branch the platform
   already deleted needs nothing. Then it moves both checkouts to the tip.
 - **Holds.** An issue or PR labelled `specter:escalated` holds its task or story, open or closed, until a login in
   `platform.maintainers` that is not the bot removes the label (`orchestrator/resume.py#resume`). Closing it or commenting does
@@ -138,5 +144,9 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   not ready.
 - **The journal.** One JSON line per event in `~/.specter-run/journal/`; a run's files (PR text, dispatches) in
   `~/.specter-run/runs/<run-id>/`. Leftover containers: [container runtime](../orchestrator/README.md#container-runtime-trial).
+- **A gate fails with `Connection refused` on a localhost port** (Testcontainers' Postgres or Ryuk, in a re-gate on the Mac):
+  Colima's port forward to the Mac lags while another gate container loads the VM. The factory's own gates run in a sidecar
+  daemon and do not use that forward. The agent reruns the gate once when no other gate run uses the VM; a second failure on
+  a quiet VM is a real red (#782).
 - **A factory bug.** The agent files it on specter (`gh issue create -R natsaros7/specter`) with the command, its exit code,
   the journal lines around the failure and specter's commit (`git -C <specter> rev-parse HEAD`), without tokens or private code.
