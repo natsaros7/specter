@@ -243,6 +243,102 @@ def group_killed():
         return "the row's child %d outlived a SIGKILL of gates.py's process group" % pid
 
 
+
+def heads_of(src):
+    d = src / ".git" / "specter" / "heads"
+    return sorted(d.iterdir()) if d.is_dir() else []
+
+
+def started(src, tmpdir, out):
+    """gates.py --head in its own session, back once its row touched OUT/started-a: (the process, the heads dir's entries)."""
+    p = subprocess.Popen([sys.executable, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env(tmpdir), stdin=subprocess.DEVNULL,
+                         start_new_session=True)
+    end = time.time() + 15
+    while not (out / "started-a").exists() and time.time() < end and p.poll() is None:
+        time.sleep(0.05)
+    return p, heads_of(src)
+
+
+def aged(paths):
+    old = time.time() - 3600
+    for x in paths:
+        os.utime(str(x), (old, old))
+
+
+FAST = "if [ -e OUT/fast ]; then echo fast; else %s; fi"  # a second run of the same head finishes at once
+
+
+def reaped():
+    """SIGKILL skips gates.py's cleanup, so the copy stays in .git and registered. The next --head run keeps it while it is
+    under a minute old (its owner may not hold its lock yet) and removes it, registration too, once it is older (#774)."""
+    src, tmpdir, out = repo([("G1 slow", FAST % slow("a"))])
+    p, left = started(src, tmpdir, out)
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    (out / "fast").touch()
+    if len(left) != 1:
+        return "want one copy while the row ran: %s" % left
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
+    if rc or heads_of(src) != left:
+        return "a copy under a minute old was not kept: rc %s, heads %s, %s" % (rc, heads_of(src), se[-300:])
+    aged(left)
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
+    if rc or "gates: removed the copy of a --head run that is gone: " + left[0].name not in se:
+        return "rc %s, no removal line: %s" % (rc, se[-300:])
+    return cleaned(src, tmpdir)
+
+
+def live_kept():
+    """A running --head run's copy is kept by a second --head run however old it looks; the first then ends green and
+    removes it itself (#774)."""
+    src, tmpdir, out = repo([("G1 wait", FAST % "touch OUT/started-a; while [ ! -e OUT/go ]; do sleep 0.1; done")])
+    p, left = started(src, tmpdir, out)
+    aged(left)
+    (out / "fast").touch()
+    try:
+        rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
+        kept = heads_of(src) == left and len(left) == 1
+    finally:  # the first run's row waits on this file: never leave it looping
+        (out / "go").touch()
+    try:
+        p.wait(timeout=30)
+    except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        return "the first run did not end once released"
+    if rc or not kept or p.returncode:
+        return "rc %s, first run rc %s, live copy kept %s (%s, now %s): %s" % (rc, p.returncode, kept, left, heads_of(src), se[-300:])
+    return cleaned(src, tmpdir)
+
+
+def no_flock():
+    """A filesystem that refuses flock on a folder (NFS gives EBADF): --head still runs green, and an old copy it cannot
+    lock is kept, not removed (#774)."""
+    src, tmpdir, out = repo([("G1 ok", "true")])
+    old = src / ".git" / "specter" / "heads" / "gates-0000000-old"
+    old.mkdir(parents=True)
+    aged([old])
+    boot = ("import fcntl, runpy, sys\ndef refuse(*a):\n    raise OSError(9, 'Bad file descriptor')\nfcntl.flock = refuse\n"
+            "sys.argv = sys.argv[1:]\nrunpy.run_path(sys.argv[0], run_name='__main__')\n")
+    r = subprocess.run([sys.executable, "-c", boot, str(GATES), "--specs", str(src / ".specs"), "--head", "HEAD", "--base", "HEAD"],
+                       capture_output=True, text=True, env=env(tmpdir), timeout=60, stdin=subprocess.DEVNULL)
+    if r.returncode or "- verdict: ready (1 passed)" not in r.stdout or not old.is_dir():
+        return "rc %s, old copy kept %s: %s %s" % (r.returncode, old.is_dir(), r.stdout[-200:], r.stderr[-300:])
+
+
+def link_kept():
+    """A gates-* symlink in the heads folder is never followed, even to a real worktree of the clone (#774)."""
+    src, tmpdir, out = repo([("G1 ok", "true")])
+    wt, heads = out / "wt", src / ".git" / "specter" / "heads"
+    git(src, "worktree", "add", "-q", "--detach", str(wt))
+    (wt / "mine").write_text("x\n")
+    heads.mkdir(parents=True)
+    (heads / "gates-link").symlink_to(wt)
+    aged([wt])
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
+    if rc or not (wt / "mine").exists() or not (heads / "gates-link").is_symlink():
+        return "rc %s, worktree file kept %s, link kept %s: %s" % (rc, (wt / "mine").exists(), (heads / "gates-link").is_symlink(), se[-300:])
+
 def stopped_in_checkout():
     """TERM while `git worktree add` checks out (a smudge filter that sleeps): no registration is left behind."""
     src, tmpdir, out = repo([("G1 mark", "touch OUT/ran")])
@@ -367,6 +463,10 @@ case("--head: SIGHUP (terminal closed) mid-run reaches the row as TERM, stops it
      stopped([signal.SIGHUP], [("G1 slow", slow("a")), NEVER], ["a"]))
 case("plain: SIGKILL of gates.py's process group (gaterun's timeout) kills the row's child too", group_killed)
 case("--head: SIGTERM during the copy's checkout leaves no worktree registration", stopped_in_checkout)
+case("--head: the next --head run removes a SIGKILLed run's copy once it is a minute old (#774)", reaped)
+case("--head: a live --head run's copy is kept by another --head run however old (#774)", live_kept)
+case("--head: no flock on folders (NFS): the run stays green and an old copy is kept (#774)", no_flock)
+case("--head: a gates-* symlink to a real worktree is not followed (#774)", link_kept)
 case("plain: SIGTERM mid-run reaches the row and stops gates.py", stopped([T], [("G1 slow", slow("a")), NEVER], ["a"], head=False))
 case("--head without --base exits 2, nothing run", refused("--head", "HEAD"))
 case("--base without --head exits 2, nothing run", refused("--base", "HEAD"))

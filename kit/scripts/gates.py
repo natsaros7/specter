@@ -9,7 +9,8 @@ Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head S
         --write-tree REF SHA` runs first: a conflict prints `gates: <sha> conflicts with <REF>: rebase first. Nothing
         run` and exits 2. Otherwise a detached worktree of SHA is added under `<git common dir>/specter/heads/` (`gates-<sha7>-*`), the table at
         DIR and PATH's place in that copy (the head's own table) runs there with the copy as root, and the copy is
-        removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C (not SIGKILL).
+        removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C. SIGKILL skips that,
+        so each --head run first removes the copies whose run is gone (no lock held, a minute old or more).
 TERM, Ctrl-C or HUP (either mode) sends TERM to every running row's process tree; gates.py exits 128+N once the
         rows end, and a second one kills them. Rows stay in gates.py's process group, so a group kill reaches them too.
 
@@ -51,6 +52,8 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
+import contextlib
+import fcntl
 import importlib.util
 import json
 import os
@@ -64,6 +67,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
+STALE = 60  # seconds: a younger copy may belong to a run that has not locked it yet
 PASS_MAX = 200_000  # a passing row's output kept under GATES_PASS_OUTPUT: a build's test counts, never the 10 MB gate cap
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__: the kit folder is a trust path, so a .pyc there trips the trust check
 
@@ -361,7 +365,10 @@ def main(argv):
             return refuse("git rev-parse --git-common-dir failed: " + common.stderr.strip())
         heads = Path(common.stdout.strip()) / "specter" / "heads"  # beside the clone: a Docker VM shares $HOME, not $TMPDIR (#765)
         heads.mkdir(parents=True, exist_ok=True)
+        reap(top, heads)
         copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-", dir=str(heads))).resolve()
+        with contextlib.suppress(OSError):  # no flock on a folder (NFS): run unlocked, and reap() keeps what it cannot lock
+            fcntl.flock(os.open(str(copy), os.O_RDONLY), fcntl.LOCK_EX)  # what reap() reads; the OS frees it on any exit, SIGKILL too
         add = git(top, "worktree", "add", "--detach", str(copy), sha)
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())
@@ -377,6 +384,28 @@ def main(argv):
             git(top, "worktree", "remove", "--force", "--force", str(copy))  # twice: a stopped `add` leaves it locked
             shutil.rmtree(str(copy), ignore_errors=True)
         git(top, "worktree", "prune")
+
+
+def reap(top, heads):
+    """Remove the copies of --head runs that are gone (#774): a SIGKILL skips the cleanup, so a full checkout and its build
+    output stay in .git and registered. A live run holds a flock on its copy; an unlocked copy under STALE seconds old is
+    kept, since its run may sit between creating and locking it. Any lock error keeps the copy."""
+    for d in heads.glob("gates-*"):
+        try:
+            if d.is_symlink() or not d.is_dir() or time.time() - d.stat().st_mtime < STALE:  # a link is never followed
+                continue
+            fd = os.open(str(d), os.O_RDONLY)
+        except OSError:
+            continue
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            os.close(fd)
+            continue
+        git(top, "worktree", "remove", "--force", "--force", str(d))
+        shutil.rmtree(str(d), ignore_errors=True)
+        os.close(fd)
+        print("gates: removed the copy of a --head run that is gone: " + d.name, file=sys.stderr)
 
 
 def mark_green(top, sha, base_sha, rules, specs_dirs):

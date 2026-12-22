@@ -39,12 +39,13 @@ python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base bra
 1. Resolve both with `git rev-parse --verify --end-of-options <x>^{commit}`; either missing: exit 2, nothing run.
 2. `git merge-tree --write-tree <base> <sha>`: exit 1 (conflict) prints `rebase first` and exits 2. The caller fetches
    the base first; `gates.py` makes no network call.
-3. `tempfile.mkdtemp(prefix="gates-<sha7>-")`, then `git worktree add --detach <dir> <sha>`.
+3. `tempfile.mkdtemp(prefix="gates-<sha7>-")` under `<git common dir>/specter/heads/` (since #765; first `$TMPDIR`), an
+   exclusive `flock` on that folder held to exit (#774), then `git worktree add --detach <dir> <sha>`.
 4. Run the table from `<dir>/.specs/steering/spec-rules.md` with `root = <dir>`, exactly as a plain run does (the same
    rows, the same parallel lanes, the same block).
 5. `finally`: `git worktree remove --force <dir>`, then `git worktree prune`. A SIGTERM handler raises `SystemExit`, so
-   the `finally` runs on TERM and Ctrl-C too; a SIGKILL leaves the folder, and the next `git worktree prune` drops its
-   registration once `$TMPDIR` is cleared.
+   the `finally` runs on TERM and Ctrl-C too; a SIGKILL leaves the folder, and since #774 the next `--head` run removes
+   every copy no lock holds that is a minute old or more, registration too.
 
 `- started at:` is `commit(root)` taken before the first row, printed above `- commit:`. It is not a `- <label>: pass`
 row, so `ready.check_gates` ignores it, and `pr_body.py fill` copies the block whole. A plain run keeps working as
