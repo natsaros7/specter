@@ -910,6 +910,23 @@ def should_give_the_kit_style_module_a_css_variable_star_and_a_chip_glyph():
     assert "&lt;" in S.chip("done", "<b>")
 
 
+
+@case
+def should_take_a_feature_by_its_folder_path_in_lint_and_view():  # #541: an agent passes the folder new-feature.md names
+    specs = mk("feat", "# T\n\nStatus: Proposed\n\n" + REQ_TABLE, "# D\n\n## Approach ([REQ-T-01])\n\n## Trade-offs\n\nOne way.\n",
+               "- [ ] 1 **Do it.** x [REQ-T-01]\n")
+    lint = lambda *a: subprocess.run([sys.executable, str(ROOT / "kit/scripts/spec_lint.py"), "--specs", str(specs), *a], capture_output=True,
+                                     text=True, cwd=str(specs.parent), env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+    for arg in ("feat", ".specs/features/feat", ".specs/features/feat/", "features/feat", str(specs / "features/feat")):
+        r = lint(arg)
+        assert r.returncode == 0 and "OK   feat" in r.stdout, (arg, r.stdout)
+        v = subprocess.run([sys.executable, str(SCRIPT), "--specs", str(specs), arg, "--out", str(TMP / "p.html")], capture_output=True,
+                           text=True, cwd=str(specs.parent), env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+        assert v.returncode == 0, (arg, v.stderr)
+    r = lint(".specs/domains/feat")  # a path outside features/ is no feature
+    assert r.returncode == 1 and "no such feature directory" in r.stdout, r.stdout
+
+
 if skipped:
     print("SKIP node missing: %d logic cases" % skipped)
 

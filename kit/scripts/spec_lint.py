@@ -633,18 +633,18 @@ def drift_rows(specs, max_age):
     return rows
 
 
+def feature_name(specs, arg):  # a feature by name, or by its folder's path from the cwd or .specs/ (`.specs/features/x/`; #541)
+    return next((c.name for c in ((specs / arg).resolve(), Path(arg).resolve()) if c.parent == (specs / "features").resolve()), arg)
+
+
 def lint_all(specs, names=(), members_root=None):
     # shortcut: 96 lines, mixed jobs, over hygiene's 80; v110 task 19 (#191, deferred) splits it
     config = load_config(specs)
     features_dir = specs / "features"
     trace_path = specs / "system" / "traceability.md"
     traceability = trace_path.read_text() if trace_path.exists() else None
-    if names:
-        targets = [features_dir / n for n in names]
-    elif features_dir.is_dir():
-        targets = sorted(p for p in features_dir.iterdir() if p.is_dir())
-    else:
-        targets = []
+    targets = [features_dir / feature_name(specs, n) for n in names] or (
+        sorted(p for p in features_dir.iterdir() if p.is_dir()) if features_dir.is_dir() and not names else [])
     defined_re = re.compile(r"\[(" + config["req_id_pattern"] + r")\]")
     domain_reqs = frozenset(i for p in sorted(specs.glob("domains/*/requirements.md")) for i in defined_re.findall(p.read_text()))
     member_ids, unchecked, member_fails = {}, [], []

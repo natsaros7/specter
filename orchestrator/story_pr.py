@@ -78,7 +78,7 @@ class StoryPR:
         self.save(s)
 
     def draft(self, s, f, tip):
-        """final-pr.md's template: section 1 from the spec PR's markers (a `Spec:` story: the spec's User story, masked), the scripted
+        """final-pr.md's template: section 1 from the spec PR's markers (a `Spec:` story: five(), its User story under For you, masked), the scripted
         sections waiting for close(), the rest for the final review; screened, then the fill markers added."""
         if s.m.get("spec_pr"):
             parts = ((self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,body") or {}).get("body") or "").split(SECTION)

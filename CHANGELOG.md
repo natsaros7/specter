@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a brand-new repository installs and sets up as GO.md says (#541)
+
+- An agent walked GO.md on a new empty repository and on a plain folder. Install, upgrade and uninstall worked and kept
+  the user's text. Three gaps: `spec_lint.py` and `spec_view.py` refused a feature named by its folder's path
+  (`.specs/features/x`, the form new-feature.md's gate showed) with "no such feature"; setup had no word for a repository
+  with no code or no commit (Phase 0's `git rev-parse` fails there); and GO.md suggested `git init` only for a folder of
+  several repos, though setup and its commit need git. Both scripts now take a name or a folder path, setup has a
+  "repository with no code yet" section, and GO.md suggests `git init` for any folder that is not a repo.
+
 ### Fixed, a story named by a `Spec:` line gets a story PR the body check reads (#806)
 
 - A card that names an existing spec with a `Spec:` line has no spec PR, so its draft story PR took the spec's User story
