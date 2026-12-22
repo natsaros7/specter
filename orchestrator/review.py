@@ -2,7 +2,9 @@
 import sys
 sys.dont_write_bytecode = True
 import json
+import os
 import re
+import tempfile
 
 from dispatch import FAMILY_TIER, ROUNDS, TIER_RANK
 import escalation
@@ -104,7 +106,12 @@ class Review:
     reviewed, blocker_rows = None, []  # the head the last review read and its complete blockers: the next review's scope
 
     def tier(self):
-        rng = f"{self.base}...{self.head}"
+        """[REQ-V360-01] The risk tier of what the worker changed: the factory's own pass list and tasks.md tick, which build()
+        checked this round, are left out, so a profile without a `.specs/` row does not rate every task critical (#781)."""
+        own, view = [p for p in (self.passlist, self.tasks_md) if p in self.changed(self.base)], self.head
+        if own:  # guard: ORCH_SELFTEST_ONLY=o5
+            view = self.tier_view(own)
+        rng = f"{self.base}...{view}"
         j, t = (self.kit("tiers.py", "--specs", ".specs", "--range", rng, *a) for a in (("--json",), ()))
         if j is None:
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
@@ -116,9 +123,26 @@ class Review:
         if j.returncode or t.returncode:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
+        if view != self.head:  # the view is never pushed: the block names the head and what the rating left out
+            self.tier_text = self.tier_text.replace(view, self.head) + "\n- left out: " + ", ".join(own) + " (the factory's own, checked by the build)"
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
         self.review_runner = self.pick_runner(want)
         self.depth = STANDARD if want != "deep" else DEEP if ON_DEEP in self.card("inspector") else DEEP_INLINE
+
+    def tier_view(self, own):
+        """A commit on the base with the head's tree less the paths in own, each put back as it is at the base: built in a
+        private index, so no ref, worktree or index of the run changes."""
+        with tempfile.TemporaryDirectory() as d:
+            env = {"GIT_INDEX_FILE": os.path.join(d, "index")}
+            steps = [("read-tree", self.head)]
+            for p in own:
+                at = self.git("ls-tree", self.base, "--", p).split("\t")[0].split()  # mode, type, id; empty when the base lacks it
+                steps.append(("update-index", "--cacheinfo", f"{at[0]},{at[2]},{p}") if at else ("update-index", "--force-remove", "--", p))
+            for step in [*steps, ("write-tree",)]:
+                r = _git(self.task_wt, *step, adm=self.adm["task"], env=env)
+                if r.returncode:
+                    raise Halt(1, f"git {step[0]} failed for the tier view: {r.stderr.strip()}", kind="infra")
+            return self.git(*self.ident, "commit-tree", r.stdout.strip(), "-p", self.base, "-m", "tier view (#781)").strip()
 
     def pick_runner(self, want):
         """The review's runner (Q1 c): runners.inspector when its model reaches the label's tier, else the inspector's command on
