@@ -15,12 +15,12 @@ says what has shipped, what comes next and where it is all going. It is the one 
 [url-shortener](https://github.com/natsaros7/url-shortener) (Java 25, Spring Boot). On 2026-12-22 it carried a whole
 card there for the first time, from the pick to the story PR: card #45, property tests for two validators. The spec PR
 was edited and merged by the maintainer; three task PRs merged at the bar, each with no fix round; the story PR was
-filled and waits for the maintainer's merge. It cost 2.05 USD and about 16 minutes of agent time. The rest of the 88
+filled and waits for the maintainer's merge. It cost 2.05 USD and about 20 minutes of factory time. The rest of the 88
 minutes was the maintainer's spec review and one interrupted run, which held without pushing anything and delivered on
 the rerun. A mutation check on the delivered tests caught both shifted bounds. Earlier that day, on story
 `v2-redis-cache`, the factory delivered task 7, the Redis adapter, with no fix round for 1.41 USD, after its first runs
 stopped, correctly, on files only the maintainer may change. The runs turned up four factory bugs, and specter fixed all
-four by 2026-12-22, two of them on the day they were found; the bugs found since are open in the v1 milestone.
+four by 2026-12-22, two of them on the day they were found; the bugs found since are tracked in the v1 milestone.
 
 What 0.15.0 ships:
 
