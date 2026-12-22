@@ -16,7 +16,7 @@ unticked task whose line holds the word DECISION, as above. Lines the injection 
 
 Write your report to the file named on the REPORT line. It holds a `## What changed` section, in plain words: what you changed in
 which file and why, and what you did not change from the review and why. If the revision changes what the spec delivers or for
-whom, it holds a new `## Final PR section 1` too (the five parts of `goal.md` step 1, section 1 of `final-pr.md`); the maintainer
+whom, it holds a new `## Final PR section 1` too (the five parts the rules above name); the maintainer
 reads it before approving. Write the report also when you are blocked, saying what blocked you.
 
 {role}

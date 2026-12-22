@@ -29,7 +29,8 @@ the kit's auto-merge job never runs for a head ending in `/integration`.
    <owner/name>` on the story PR: it checks the head is the reviewed commit (or that plus clean merges of the base) and
    that the Gates passed there. When the story holds a planned trust-layer change, the final review is deep and adversarial.
 6. **Open the PR**, then stop. The maintainer reads it, may ask for changes, and merges it. Never merge it yourself.
-7. **After the merge,** the maintainer deletes the integration branch; close the epic and hold the story retro ([`retro.md`](retro.md)).
+7. **After the merge,** the maintainer deletes the integration branch, and `orch/<feature>/spec` when a spec PR made one; close the
+   epic and hold the story retro ([`retro.md`](retro.md)).
 
 ## Template
 
