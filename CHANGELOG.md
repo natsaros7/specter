@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a green gate run in the container reads as green (#773)
+
+- The gate container merges its rows' stderr into stdout before `gates.py` starts (`orchestrator/gatebox.py#PREP`). Docker
+  keeps no order between a container's two streams, so with #770 a green run's kept output (stderr) could land after or
+  inside its `### Gates` block, and the run halted as `tripwire`. On Colima with 128 KB of kept output, 5 of 12 runs broke
+  before and 0 of 12 after. Only a repository whose kit has #770 was exposed.
+
 ### Fixed, a green factory gate run keeps what it ran (#770)
 
 - `gates.py` prints each passing row's output, indented and cut to its last 200,000 characters, before the `### Gates` block

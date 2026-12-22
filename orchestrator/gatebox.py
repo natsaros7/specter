@@ -43,7 +43,9 @@ WAIT_S = 60  # the sidecar's daemon answered in 1 to 2 s in the spike
 # back, hard and soft, before the gates start, unconditionally so a fake gate cannot lift it; the && chain fails closed.
 # The rows run on a copy of the export in the container's own home (v262): the bind mount crosses the VM boundary, and the same
 # selftest sections ran 1.4x slower on it (#656). The copy is made in the lifted window too; the export itself is mounted read-only.
-PREP = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+# exec 2>&1 first: docker keeps no order between a container's stdout and stderr, so a green run's kept output (stderr, #770)
+# landed after or inside its Gates block and one_block halted it as tripwire (#773). One pipe keeps the order gates.py wrote.
+PREP = ('exec 2>&1 && mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 
