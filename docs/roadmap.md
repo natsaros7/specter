@@ -5,6 +5,10 @@ sets the goal and approves the spec, the factory builds it task by task, and the
 says what has shipped, what comes next and where it is all going. It is the one roadmap: the
 [milestones](https://github.com/natsaros7/specter/milestones) hold the issues, and this page holds the story.
 
+![Specter roadmap: the shipped releases, 0.15.0 now, then next and 1.0, and where each of the eight vision points stands](img/roadmap-timeline.svg)
+
+![Burndown: open issues per milestone over time, for 0.14.0, 0.15.0 and v1](img/burndown.svg)
+
 ## Where it stands: 0.15.0, the lean factory on a real repository
 
 0.15.0 is the first release in which the factory works on a real codebase that is not specter. On
@@ -72,11 +76,11 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 
 1.0 is the factory on any repository. Its exit test has two parts:
 
-- A whole code story, not one task, is delivered on one of the maintainer's repositories, and he grades it (#542).
+- A whole code story, not one task, is delivered on one of the maintainer's repositories and graded by the maintainer (#542).
 - A second user follows the README alone (#543, parked for now).
 
 Work on the way there: a fresh repository that installs and onboards end to end (#541), and an escalation that reaches
-the maintainer as a brief he decides from in a minute, with at most three options (#504, parked for now).
+the maintainer as a brief to decide from in a minute, with at most three options (#504, parked for now).
 
 ## The vision
 
@@ -89,13 +93,15 @@ The maintainer set the operating model on 2026-12-04 (#343, picture in
 | 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | In part: one story issue, its plan and its task PRs sit on GitHub; follow-ups still land as loose issues. |
 | 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR. Waves and phases are by hand. |
 | 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats; most managers answer only those. |
-| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | The ladder and its rungs are code. The Board sits for retros only. The three-option brief is parked (#504). |
-| 6 | **A retro after every wave.** | By hand, in [the retro ledger](retro/ledger.md). A retro gate is a parked follow-up (#508). |
+| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | In part: the ladder and its rungs are code; the Board sits for retros only; the three-option brief is parked (#504). |
+| 6 | **A retro after every wave.** | By hand: [the retro ledger](retro/ledger.md). A retro gate is a parked follow-up (#508). |
 | 7 | **A recurring issue becomes a rule:** a scripted gate, so it can't happen again. | Yes, by hand: each bug the url-shortener runs found became a fix and a test, all four by 2026-12-22. |
 | 8 | **Self-improvement without rule bloat:** gate inspection keeps, loosens, merges or retires gates. | Not built: the gate inspection seat is empty. |
 
 ## How this page stays true
 
 Each release updates this page, the [overview deck](overview/deck/specter-overview.html) and the
-[roadmap picture](overview/roadmap.svg). Issues live in the milestones; the day-to-day order lives in the pinned plan
+[roadmap picture](overview/roadmap.svg). The two pictures at the top are generated: the roadmap timeline from this
+page's own tables and lists, the burndown from a snapshot of the milestones. `python3 docs/design/docs_diagrams.py snapshot`
+refreshes both, and a gate fails when this page changes and its picture does not. Issues live in the milestones; the day-to-day order lives in the pinned plan
 issue (#76).
