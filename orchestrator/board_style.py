@@ -93,6 +93,7 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
 .oc .do .hand{color:var(--now);font-size:16px}
 .trace{--lw:150px;--rw:270px;background:var(--sky-2);border:1px solid var(--line);border-radius:var(--radius);padding:12px 18px 12px;min-width:0}
 .ctl{display:grid;grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);align-items:center}
+.atw{display:flex;gap:8px;align-items:center;min-width:0;flex-wrap:wrap}.atw .btn{padding:2px 10px}
 .btns{display:flex;align-items:center;gap:2px}
 .btns button{all:unset;display:grid;place-items:center;width:30px;height:30px;border-radius:8px;cursor:pointer;color:var(--ink)}
 .btns button:hover{background:var(--sky-3)}.btns button:focus-visible{outline:2px solid var(--focus)}

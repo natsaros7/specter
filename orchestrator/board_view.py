@@ -4,12 +4,14 @@ self-contained page out. Every journal, report and gate value is untrusted: it r
 only as http(s), and a CSP allows no script but ours; the timeline rides along as JSON, which no CSP runs."""
 import base64
 import hashlib
+import os
 
 import board_journey
 from board_floor import clock, context, dur, esc, icon, money, n_of, tick, view  # noqa: F401 - board_queue imports clock, esc, icon from here
 from board_model import MAX_RUNS, gate_id
 from board_story import STAGES
 from board_style import CSS, ICONS, S
+from scan import tilde
 
 STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable",
           "interrupted": "bad"}
@@ -75,11 +77,12 @@ def rail(b, runs, tl, served):
     cur = tl["id"] if tl else None
     items = lambda rs: "".join(rail_item(r, served, r["id"] == cur) for r in rs)
     hidden = len(b["runs"]) - len(runs)
+    opened = " open" if any(r["id"] == cur for r in older) else ""  # the followed run stays in sight
     old = b.get("stories_older") or 0
     return (f'<nav class="rail" id="rail" aria-label="Runs and stories"><h3>Runs</h3>'
             f'<span class="mono">{esc(n_of(len(b["runs_today"]), "run"))} · {esc(money(b["cost_today"]))} today</span>'
             + (f'<ul>{items(recent)}</ul>' if recent else '<p class="more">No run today.</p>' if runs else '<p class="more">No runs yet.</p>')
-            + (f'<details id="older-runs"><summary>Older runs ({len(older)})</summary><ul>{items(older)}</ul></details>' if older else "")
+            + (f'<details id="older-runs"{opened}><summary>Older runs ({len(older)})</summary><ul>{items(older)}</ul></details>' if older else "")
             + (f'<p class="more">{hidden} older runs not shown</p>' if hidden > 0 else "")
             + (f'<h3>Stories</h3>{"".join(story_item(s, served) for s in b.get("stories") or ())}' if b.get("stories") else "")
             + (f'<p class="more">{old} older {"story" if old == 1 else "stories"} not shown</p>' if old else "")
@@ -113,7 +116,7 @@ def esc_item(r, served):
     name = f'<a href="?run={esc(r["id"])}">{name}</a>' if served and not r.get("prestart") else name
     return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{name}</div>'
             f'<h3>{esc(r["reason"])}</h3></div>{chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())}'
-            f'</div>{todo(r)}{trail(r)}<code>{esc(r["work"])}/escalation.md</code></article>')
+            f'</div>{todo(r)}{trail(r)}<code>{esc(tilde(str(r["work"]), os.path.expanduser("~")))}/escalation.md</code></article>')
 
 
 def waiting(b, served):
@@ -222,6 +225,7 @@ d.querySelectorAll('#trace .tk').forEach(function(i){i.hidden=+i.getAttribute('d
 var R=d.querySelector('#trace .rows');if(R)R.style.setProperty('--x',x/T.D);
 var ph=d.getElementById('ph');if(ph){ph.max=Math.floor(T.D);ph.value=Math.round(x);}
 d.querySelectorAll('.oc').forEach(function(p){p.hidden=x<e-1;});var A=d.getElementById('at');if(A)A.textContent=clk(x)+(x>=e-1?(T.live?' · live':' · '+T.o):'');
+var L=d.querySelector('[data-a="live"]');if(L)L.hidden=!T.live||st.follow!==false;
 var D=d.getElementById('det');if(!D||sel==null)return;var o=T.steps[sel],s=at(o,x),row=d.querySelector('#trace .row[data-k="'+o.k+'"]');
 if(row&&row.nextElementSibling!==D)row.after(D);
 D.querySelectorAll('.pd').forEach(function(p){p.hidden=+p.getAttribute('data-i')!==sel;});
@@ -249,7 +253,8 @@ function init(){var j=d.getElementById('tl');T=j?JSON.parse(j.textContent):null;
 if(st.run!==T.id){st.run=T.id;st.follow=true;st.sel=null;st.at=null;}t=st.follow!==false||st.at==null?E():Math.min(st.at,E());draw();}
 d.addEventListener('input',function(e){if(e.target.id==='ph'&&T){stop();go(+e.target.value,true);}});
 d.addEventListener('click',function(e){if(!T)return;var a=e.target.closest('[data-a]');if(a){var w=a.getAttribute('data-a');
-if(w==='play'){if(P)stop();else play();return;}stop();var b=bounds(),x=t;
+if(w==='play'){if(P)stop();else play();return;}
+if(w==='live'){stop();go(E(),true);return;}stop();var b=bounds(),x=t;
 go(w==='prev'?Math.max.apply(null,b.filter(function(v){return v<x-0.5;}).concat([0])):
 Math.min.apply(null,b.filter(function(v){return v>x+0.5;}).concat([E()])),true);return;}
 var s=e.target.closest('#floor .sb,#trace .rl,#trace .bar');if(!s)return;

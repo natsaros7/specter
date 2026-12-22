@@ -101,6 +101,7 @@ class Trace(Tmp):  # REQ-V380-06
         self.assertIn('type="range"', trace)
         for a in ("prev", "play", "next"):
             self.assertIn(f'data-a="{a}"', trace)
+        self.assertIn('<button type="button" class="btn" data-a="live" hidden>Back to live</button>', trace)  # shown once you leave live
 
     def test_should_open_the_live_station_with_its_calls_relative_to_the_work_dir(self):
         det = self.html[self.html.index('id="det"'):]
@@ -139,6 +140,7 @@ class Follow(Tmp):  # REQ-V380-07
         code, page = self.get("/?run=20261222T190000-1")
         self.assertEqual((code, timeline(page)["id"]), (200, "20261222T190000-1"))
         self.assertIn('href="?run=20261222T202732-1"', page)  # the rail follows another run by its id
+        self.assertIn('<details id="older-runs" open>', page)  # a followed run from before today shows in its fold
         self.assertEqual(timeline(self.get("/")[1])["id"], "20261222T202732-1")
 
     def test_should_refuse_a_run_id_that_is_not_a_journal(self):

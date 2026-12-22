@@ -83,7 +83,7 @@ settles its earlier escalation.
 `specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/` from its own session (pid in
 `~/.specter-run/serve.pid`, log in `serve.log`; a second `--detach` prints the URL, `--stop` ends it). Each request renders
 the journals afresh; the page polls `/v` every 2 s and swaps itself in place, keeping scroll, the playhead and the open
-station; while the run is live the playhead follows it until you move it. The rail lists today's runs (older ones
+station; while the run is live the playhead follows it until you move it, and **Back to live** returns to it. The rail lists today's runs (older ones
 folded) and the stories; a click follows that run at `/?run=<id>`, an id that must match a run id and an existing journal
 ([REQ-V380-07]). The top line names the followed task (repo, story, task and its title), Docker and its containers, STOP
 and what waits on you; **Line health** folds the details (the docker its environment names, so start it with the runs'

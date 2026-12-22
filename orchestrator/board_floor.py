@@ -239,7 +239,8 @@ def trace(tl):
            '<button type="button" data-a="play" aria-label="Play the run">' + icon("play") + '</button>'
            '<button type="button" data-a="next" aria-label="Forward one station">' + icon("next") + '</button></div>'
            f'<input type="range" id="ph" min="0" max="{int(d)}" step="1" value="{int(t_end)}" aria-label="Moment of the run">'
-           f'<output id="at" class="mono">{esc(end)}</output></div>')
+           f'<span class="atw"><output id="at" class="mono">{esc(end)}</output>'
+           '<button type="button" class="btn" data-a="live" hidden>Back to live</button></span></div>')
     return (f'<section class="trace" id="trace" aria-label="The run on its clock">{ctl}<div class="axis">{axis(tl, d)}</div>'
             f'<div class="rows" style="--x:{t_end / d:.4f}">{"".join(rows)}<div class="phl" aria-hidden="true"></div></div>'
             f'<p class="hint">Drag the line or step a station at a time; click a station to open it.</p></section>')

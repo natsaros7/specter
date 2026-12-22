@@ -5,9 +5,11 @@ Shares control_room_test's temp state, journals and fake docker. Run: python3 co
 import contextlib
 import io
 import json
+import os
 import sys
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -53,6 +55,16 @@ class Readable(crt.Tmp):
         journal(self.state, work.name, [("task_start", t, {"feature": "f", "n": 3, "work": str(work)}), ("escalated", t + 7200, {"reason": "red"})])
         page = board_view.render(board_model.collect(self.state, self.now))
         self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(t + 7200)), page)
+
+    def test_should_read_home_as_a_tilde_in_the_waiting_cards_work_path(self):  # screenshots of the page get published
+        t, work = self.now - 900, self.state / ".specter-run" / "work" / "20261222T100000-1"
+        work.mkdir(parents=True)
+        (work / "escalation.md").write_text("x")
+        journal(self.state, work.name, [("task_start", t, {"feature": "f", "n": 3, "work": str(work)}), ("escalated", t + 60, {"reason": "red"})])
+        with mock.patch.dict(os.environ, {"HOME": str(self.state)}):
+            page = board_view.render(board_model.collect(self.state, self.now))
+        self.assertIn("<code>~/.specter-run/work/20261222T100000-1/escalation.md</code>", page)
+        self.assertNotIn(str(self.state) + "/", page)
 
     def test_should_mark_a_quiet_followed_run_and_list_every_live_run(self):
         crt.Health.live_run(self, 1200)

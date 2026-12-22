@@ -12,11 +12,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   A story station says "not organizer-driven" when no story lane started the task, never a guess.
 - Under it the trace: each station on the run's real time axis, a tick per tool call, a playhead to drag, play or step.
   The station under it opens with its tool calls, gate rows and report lines, also for a run whose work dir is gone.
-  While a run is live the playhead follows it until you move it, and the 2 s refresh keeps your place.
+  While a run is live the playhead follows it until you move it, the 2 s refresh keeps your place, and Back to live
+  follows it again.
 - The rail's runs and story tasks link to `?run=<id>`; the server takes only a run id with an existing journal.
 - A running agent shows its input and cache tokens and its tool calls so far; its dollar cost lands when it ends.
 - Only the followed run is rendered: the served page went from about 2.1 MB to about 150 KB on a day of runs.
 - The constellation and the step drawer are gone from the page.
+- The Waiting card names its work dir with your home as `~`, so a screenshot of the page names no local folder.
 
 ### Fixed, a re-review that lists a blocker again with other backticks is no longer asked about it twice (#800)
 
