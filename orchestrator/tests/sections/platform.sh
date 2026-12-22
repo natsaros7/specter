@@ -111,6 +111,10 @@ for c in 'p.gh("api", "repos/o/r/pulls/5/merge")' '"pulls/5/merge' '"repos/o/r/m
   case $c in *PATCH*|*merge_bar*|p._list*) [ $hit = 1 ] || fail "o13: the grep must allow: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
 done
 printf '%s\n' 'p.gh("pr", "merge", "5")' > "$S/scratch/a|b.py"; hits "$S/scratch/a|b.py" >/dev/null || fail "o13: the grep misses a file whose name holds |"
+# grep -rl prints a name with a newline as two names: such a path fails o13 outright (proved on the scratch copy first)
+nl=$(printf '\nx'); nl=${nl%x}; nlpaths() { find "$1" -name "*$nl*" -print; }
+: > "$S/scratch/n${nl}l.py"; [ -n "$(nlpaths "$S/scratch")" ] || fail "o13: the newline-name check misses a scratch file"
+[ -z "$(nlpaths "$O")" ] || fail "o13: a path in orchestrator/ holds a newline"
 if hits "$O" --include='*.py' --include='*.sh' --exclude-dir=tests; then fail "o13: a forbidden platform call is in orchestrator/"; fi
 grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
 rm -f "$HOME/tok.out" "$HOME/gh.log"
