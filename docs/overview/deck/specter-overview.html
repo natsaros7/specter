@@ -245,16 +245,16 @@ th { font-weight: 600; }
 <div class="card" style="padding:20px 28px"><h3>Two merge levels</h3><p style="font-size:26px">A task PR merges at the bar, by a script. The story PR into main is the Maintainer's.</p></div>
 </div>
 </div>
-<p class="note">Today: Builder, Inspector and Gates &amp; tools are filled, the Planner mostly. The Organizer, operations manager and inspection manager are partly in code. The build manager answers routed halts only, the Board answers retros only, and gate inspection is not built.</p>
+<p class="note">Today: Builder, Inspector and Gates &amp; tools are filled, the Planner mostly. The Organizer and operations manager are partly in code. The build and inspection managers answer routed halts only, the Board answers retros only, and gate inspection is not built.</p>
 <aside>Roles and seats: kit/roles/README.md. organize.py carries one picked card to a story PR; waves and phases are still by hand. The factory runs on other repos, never on specter itself.</aside>
 </section>
 
 <section id="ladder" class="alt">
 <h2>Where it stands on the ladder</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
-<img src="../roadmap.svg" alt="Kiro five-stage ladder with what has landed: what has landed and what is next" style="width:1400px; height:664px; object-fit:contain;">
+<img src="../roadmap.svg" alt="Kiro five-stage ladder: what has landed and what is next" style="width:1400px; height:664px; object-fit:contain;">
 </div>
-<aside>The ladder is Kiro’s. Specter shipped stage 3, built the policy half of stage 4 (the no-human setting is off until verified live), and has begun stage 5 with the orchestrator: one task at a time in a box, one picked card from spec to a draft story PR, and in 0.15.0 a first story on a real repo (url-shortener). R2 passed on 2026-12-02.</aside>
+<aside>The ladder is Kiro’s. Specter shipped stage 3, built the policy half of stage 4 (the no-human setting is off until verified live), and has begun stage 5 with the orchestrator: one task at a time in a box, one picked card from spec to a draft story PR, and in 0.15.0 a first task on a real repo (url-shortener). R2 passed on 2026-12-02.</aside>
 </section>
 
 <section id="next">
@@ -263,7 +263,7 @@ th { font-weight: 600; }
 <table>
 <tr><th style="width:26%">Piece</th><th style="width:56%">What it does</th><th>Status</th></tr>
 <tr><td>Onboarding</td><td><b>onboard.py</b> sets a repo up in one command: labels, the four rulesets, the App access check; setup is written as agent steps</td><td>in 0.15.0</td></tr>
-<tr><td>Card to story PR</td><td>task PRs merge at the bar into a story branch; the Maintainer merges one story PR; every stop names its cause and its owner (v280)</td><td>in 0.15.0</td></tr>
+<tr><td>Honest stops</td><td>every stop names its cause and the seat that owns it (v280); plan warns before it spends on a task that touches guarded paths (#754)</td><td>in 0.15.0</td></tr>
 <tr><td>Gates by impact</td><td>a gate run runs what the change can break (v265); fewer wasted fix rounds (v264); the project’s JDK and Docker gates in a container (v320)</td><td>in 0.15.0</td></tr>
 <tr><td>Cheaper, safer</td><td>review depth by risk: Sonnet by default, Opus on deep labels (v270); seamless kit upgrades (v330); less spend per task (v263)</td><td>in 0.15.0</td></tr>
 <tr><td>Real repo proof</td><td>url-shortener task 7 delivered: 0 fix rounds, 1.41 USD, RedisLinkCacheIT 9 of 9 on a real Redis container; story at 2.00 of 10 USD</td><td>2026-12-22</td></tr>

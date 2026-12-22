@@ -13,16 +13,16 @@ cache to the redirect path. On 2026-12-22 the factory delivered its task 7, the 
 no fix round, for 1.41 USD. Its review was clean, its integration test ran 9 of 9 against a real Redis container, and
 its PR merged at the bar into the story's branch. The story has spent 2.00 of its 10 USD cap. The first runs of tasks
 1 and 7 stopped, correctly, on files only the maintainer may change (an ADR, the requirements and an ArchUnit test). The
-maintainer landed those by hand, and the factory then delivered task 7. The runs turned up four factory bugs, and each
-was fixed in specter within a day.
+maintainer landed those by hand, and the factory then delivered task 7. The runs turned up four factory bugs, and
+specter fixed all four by 2026-12-22, two of them on the day they were found.
 
 What 0.15.0 ships:
 
 - **One-command onboarding.** `orchestrator/onboard.py` checks the factory's GitHub App, then creates the labels and the
   four rulesets. Every setup step is written for an agent ([run the factory](run-the-factory.md)). Only three one-time
   steps need the maintainer's own login.
-- **Card to story PR.** A picked card becomes a spec, then task PRs merged at the bar into an integration branch, then
-  one story PR the maintainer merges.
+- **Card to story PR, now on a real repository.** The path 0.14.0 built (a picked card, a spec, task PRs merged at the
+  bar into an integration branch, one story PR the maintainer merges) now runs on a repository other than specter.
 - **Honest escalation.** Every stop names its cause and goes to the seat that owns it. `plan` warns, before any spend,
   about a task that would touch a guarded path.
 - **Gates by impact.** A gate run runs what the change can break, and a green run keeps each gate's output, so you can
@@ -58,8 +58,8 @@ The [changelog](../CHANGELOG.md) has every change.
 
 The factory is drawn as a small company ([org chart](../kit/docs/org-chart.html)). Today the Builder, the Inspector and
 Gates & tools hold their seats in full. The Planner mostly does: the spec station and the fix round are code, while the
-goal brainstorm is by hand. The Organizer, the Operations manager and the Inspection manager hold theirs in part. The
-Build manager answers routed halts only, the Board sits for retros only, and gate inspection is not built.
+goal brainstorm is by hand. The Organizer and the Operations manager hold theirs in part. The Build and Inspection
+managers answer routed halts only, the Board sits for retros only, and gate inspection is not built.
 
 Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 
@@ -70,12 +70,13 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 
 ## 1.0: any repository
 
-1.0 is the factory on any repository. Its exit tests:
+1.0 is the factory on any repository. Its exit test has two parts:
 
-- A fresh repository installs and onboards end to end (#541).
 - A whole code story, not one task, is delivered on one of the maintainer's repositories, and he grades it (#542).
-- A second user follows the README alone (#543).
-- An escalation reaches the maintainer as a brief he decides from in a minute, with at most three options (#504).
+- A second user follows the README alone (#543, parked for now).
+
+Work on the way there: a fresh repository that installs and onboards end to end (#541), and an escalation that reaches
+the maintainer as a brief he decides from in a minute, with at most three options (#504, parked for now).
 
 ## The vision
 
@@ -85,12 +86,12 @@ The maintainer set the operating model on 2026-12-04 (#343, picture in
 | # | The point | Today |
 |---|---|---|
 | 1 | **Goal first.** The maintainer and the Planner talk the goal through until the feature is clear. | By hand. The spec station turns the agreed goal into a spec in code. |
-| 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | Done: one story issue, its plan and its task PRs on GitHub. |
+| 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | In part: one story issue, its plan and its task PRs sit on GitHub; follow-ups still land as loose issues. |
 | 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR. Waves and phases are by hand. |
 | 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats; most managers answer only those. |
-| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | The ladder and its rungs are code. The Board sits for retros only. The three-option brief is a 1.0 exit test. |
+| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | The ladder and its rungs are code. The Board sits for retros only. The three-option brief is parked (#504). |
 | 6 | **A retro after every wave.** | By hand, in [the retro ledger](retro/ledger.md). A retro gate is a parked follow-up (#508). |
-| 7 | **A recurring issue becomes a rule:** a scripted gate, so it can't happen again. | Yes, by hand: each bug from the url-shortener runs became a fix and a test within a day. |
+| 7 | **A recurring issue becomes a rule:** a scripted gate, so it can't happen again. | Yes, by hand: each bug the url-shortener runs found became a fix and a test, all four by 2026-12-22. |
 | 8 | **Self-improvement without rule bloat:** gate inspection keeps, loosens, merges or retires gates. | Not built: the gate inspection seat is empty. |
 
 ## How this page stays true
