@@ -5,6 +5,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-22
+
+The lean factory on a real repository. On url-shortener (Java 25, Spring Boot) the factory carried a whole card from the
+pick to a merged story PR on 2026-12-22: three task PRs merged at the bar with no fix round, 2.05 USD and about 20
+minutes of factory time. On the way: one-command onboarding (v340), every stop naming its cause and its seat (v280),
+gates by impact (v265) with the project's own JDK and Docker (v320), review depth by risk (v270, v360), seamless kit
+upgrades (v330), a spec PR the maintainer can send back (v350), and the control room, the factory live at a local
+address (v370). The factory never runs on specter itself: the four bugs its first url-shortener runs found came back as
+issues and are fixed; the ones found since are tracked in the v1 milestone. Human `none` stays off until it is verified
+live. The orchestrator is not installed into projects; an upgrade brings the new kit (`kit/docs/upgrading.md`, 0.15.0).
+
 ### Added, `specter_run.py settle`: a task finished by hand leaves Waiting on you (#808)
 
 - url-shortener's Redis task 1 escalated on 21 Dec, the maintainer landed it by hand, and the control room still listed it

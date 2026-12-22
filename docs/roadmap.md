@@ -31,14 +31,16 @@ What 0.15.0 ships:
   bar into an integration branch, one story PR the maintainer merges) now runs on a repository other than specter.
 - **Honest escalation.** Every stop names its cause and goes to the seat that owns it. `plan` warns, before any spend,
   about a task that would touch a guarded path.
-- **Gates by impact.** A gate run runs what the change can break, and a green run keeps each gate's output, so you can
-  see which tests ran.
-- **A container runtime for gates.** The project's own JDK comes from `.sdkmanrc`, and Docker is available for
+- **Gates by impact, in a container.** A gate run runs what the change can break, and a green run keeps each gate's
+  output, so you can see which tests ran. The project's own JDK comes from `.sdkmanrc`, and Docker is available for
   Testcontainers and compose. Agents work in a throwaway box. Containers get copies, never a mount of a checkout.
 - **Seamless upgrades.** `install.sh` upgrades an installed kit in place, with stubs at old paths and a contract the
   factory checks.
 - **Review depth by risk.** A standard change gets a Sonnet review, a deep one an Opus review, and a re-review reads only
   the fix.
+- **The control room.** `orchestrator/specter_run.py serve --detach` shows the factory live at `http://127.0.0.1:8765/`:
+  each story's stage, tasks and spend against its cap, a run whose process is gone as interrupted, the line's health,
+  and a button that stops the line.
 
 The factory never runs on specter itself. Specter is built by hand, and the factory's bugs come back as issues.
 
@@ -58,7 +60,7 @@ Dates are those of each release's note in the CHANGELOG; a release's git tag can
 | 0.12.0 | 2026-11-25 | Safe incremental upgrades and the platform layer's first slice |
 | 0.13.0 | 2026-12-09 | The orchestrator's first slice, the container runtime and the board; the operating model in the kit |
 | 0.14.0 | 2026-12-14 | Card to story PR: task PRs into an integration branch, the organizer, one look for every page |
-| 0.15.0 | on `main`, release pending | The lean factory on a real repository (above) |
+| 0.15.0 | 2026-12-22 | The lean factory on a real repository (above) |
 
 The [changelog](../CHANGELOG.md) has every change.
 
@@ -74,7 +76,7 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 - The remaining seats: a Build manager that assigns and unblocks, a Board on demand, gate inspection, and an Organizer
   that needs no step-ins.
 - Parallel builders: up to three agents on one story, each in its own box (#332).
-- Board v2: the factory board brought to its v2 design (#216).
+- Board v2: the control room brought to the board's v2 design (#216).
 
 ## 1.0: any repository
 

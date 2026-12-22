@@ -33,6 +33,11 @@ what users can use" for that one path. `.specs/.gitignore` gains `__pycache__/`,
 clean. `.specs/kit/CONTRACT` (2) names the surface the factory drives; it runs on contract 1 (0.14.0) and 2, and stops at
 preflight on any other with the command that upgrades the kit.
 
+`track.py --stale DURATION` lists in-progress issues and ready PRs quiet for longer than DURATION, and
+`track.py --status [--since ISO]` prints what merged, what is in flight and what waits on the maintainer; both read the
+tracker and write nothing. The pre-commit hook now passes a checkout without the kit (an older branch, a worktree cut
+before the install). An install from a git checkout writes `<version>+<commit>` to `.specs/kit/VERSION`.
+
 - key: `cite_docs` = `[]`: docs outside `.specs/` (fnmatch globs on root-relative paths) whose citations `spec_lint --cites` checks; a line citation there FAILs.
 
 ## 0.14.0
