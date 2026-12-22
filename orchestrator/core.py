@@ -297,11 +297,11 @@ def child_env(*extra, git=False):
     return {**env, **NOCONF, **GIT_OVERRIDES} if git else env
 
 
-def _git(repo, *args, adm=None, errors="replace"):
+def _git(repo, *args, adm=None, errors="replace", env=None):
     """git in repo; with adm (a worktree's admin dir) the git dir is explicit, so a rewritten `.git` file is never followed.
     errors: how undecodable output bytes are decoded (a Latin-1 file in a diff is data; None: strict, for a read that fails closed)."""
     where = [f"--git-dir={adm}", f"--work-tree={repo}"] if adm else []
-    env = child_env(git=True)  # allow-listed: a hook's GIT_DIR must not redirect it
+    env = {**child_env(git=True), **(env or {})}  # allow-listed, a hook's GIT_DIR must not redirect it; env: e.g. a private index
     return subprocess.run(["git", *SAFE, *where, "-C", str(repo), *args], capture_output=True, text=True, errors=errors, env=env,
                           timeout=600)  # a planted FIFO (.gitignore) blocks git; the timeout escalates instead of hanging
 

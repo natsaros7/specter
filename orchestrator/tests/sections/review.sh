@@ -30,6 +30,18 @@ git -C "$S/routine" add -A
 git -C "$S/routine" -c user.name=t -c user.email=t@t commit -q -m tiers
 cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/routine"
 printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- reviewer: claude-opus-5-5 (deep; tier asks standard)" || fail "o5: Review line wants the model's tier (deep) and what the label asks (standard) (#142, #315): $pr"
+# REQ-V360-01: no `.specs/` row in the profile; the factory's own pass list leaves the tier to the file the worker changed (#781)
+fx "$S/own" 'test -f edited.txt'
+printf '# Autonomy\n\n## Tiers\n\n| Tier | Paths | Reviewer | Human |\n|---|---|---|---|\n%s\n%s\n' \
+  '| routine | `edited.txt` | standard | none |' '| critical | `secret/*` | deep | required |' > "$S/own/.specs/steering/autonomy.md"
+git -C "$S/own" add -A
+git -C "$S/own" -c user.name=t -c user.email=t@t commit -q -m tiers
+cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/own"
+printf '%s\n' "$pr" | grep -q -- "- tier: routine (reviewer: standard" && printf '%s\n' "$pr" | grep -qx -- "- set by: edited.txt (\`edited.txt\`)" \
+  || fail "o5: the pass list must not set the tier, the worker's edited.txt must (#781): $pr"
+printf '%s\n' "$pr" | grep -qx -- "- left out: .specs/features/f/done-1.md (the factory's own, checked by the build)" \
+  && printf '%s\n' "$pr" | grep -qF -- "...$(printf '%s\n' "$pr" | sed -n 's/^- reviewed at: //p'))" \
+  || fail "o5: the tier block must name the pushed head and what it left out, never the local view (#781): $pr"
 # REQ-V270-06: a reviewer model below the label's tier reviews on the planner's model with the inspector's command; a halt
 # (decision, before any reviewer call) only when the planner's model is below the label too. At or above the label: as configured
 sonnet_rv() { python3 - "$C.4" "${1:-claude-opus-5-5}" <<'PY'

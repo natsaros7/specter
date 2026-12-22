@@ -23,7 +23,13 @@ def runner(model, *extra):
 
 
 class Depth(Line):
-    """A Line whose base kit labels the range with `label` (tiers.py --json and the text form)."""
+    """A Line whose base kit labels the range with `label` (tiers.py --json and the text form); the factory's own files are
+    unchanged, so the range is the head's (#781's view: G6 o5)."""
+    passlist, tasks_md = "done-1.md", "tasks.md"
+
+    def changed(self, since):
+        return []
+
     def __init__(self, label, inspector=SONNET, planner=OPUS, builder=HAIKU):
         super().__init__({})
         self.base, self.head, self.label = "b" * 40, "h" * 40, label

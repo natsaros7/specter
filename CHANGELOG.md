@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a factory task's tier comes from what the worker changed (v360, #781)
+
+- On url-shortener every task rated critical: the factory's own pass list (`.specs/features/<f>/done-<n>.md`) matched no
+  row of the project's autonomy profile, so `tiers.py` gave it the last row, by design, and every review went deep on the
+  planner's model. `Review.tier` now rates a local view commit: the head's tree with the pass list and the tasks.md tick
+  put back as at the base, both already checked by the build in that round (`orchestrator/review.py#tier_view`). The base
+  stays the task's base, so the `none` rule holds. No kit change: the merge bar and the story PR still rate the whole PR.
+
 ### Added, send a spec back (#778)
 
 - A spec PR had two answers: merge it, or close it and start over. A "Request changes" review by a maintainer now sends the
