@@ -222,7 +222,7 @@ class SpecLineDraftTest(unittest.TestCase):
         git("commit", "-q", "-m", "x")
         me = SimpleNamespace(plat=SimpleNamespace(owned=lambda: repo), screen=lambda s, text: text)
         body = organize.Organizer.draft(me, SimpleNamespace(m={}, n=100), "f", git("rev-parse", "HEAD"))
-        self.assertIn("- **For you:** As a tester, I want the thing.", body.split("## 2.")[0])
+        self.assertIn("- **For you:**\n\nAs a tester, I want the thing.\n", body.split("## 2.")[0])  # its own line: o33c reads it whole
         why = kitload.kit("pr_body").check(body)
         self.assertEqual([w for w in why if w.startswith("part")], [], why)  # every part is there, so check names only what is left
         self.assertTrue(any(w.startswith("placeholder") for w in why), why)

@@ -9,7 +9,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - A card that names an existing spec with a `Spec:` line has no spec PR, so its draft story PR took the spec's User story
   as section 1, and `pr_body.py check` listed all five summary parts as missing until the final review rewrote it by hand.
-  Section 1 is now `pr_body.py skeleton`'s five parts with the User story under For you; the check names only the slots
+  Section 1 is now `pr_body.py skeleton`'s five parts with the User story on the lines under For you; the check names only the slots
   the final review still fills.
 
 ### Fixed, the control room: the project board says what it is, and held starts are no failed runs (#811, #812)

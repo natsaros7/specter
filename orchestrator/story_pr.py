@@ -27,9 +27,10 @@ END = {"pushed": "0", "escalated": "1", "stopped": "3"}  # a run's closing journ
 
 def five(story):
     """#806: a `Spec:` story has no spec PR to take section 1 from, so it is pr_body.py's skeleton of the five parts check reads, the
-    User story under For you; every other slot stays the skeleton's placeholder, which check names until the session fills it."""
+    User story's lines under For you (check reads a label's text up to the next label); every other slot stays the skeleton's
+    placeholder, which check names until the session fills it."""
     parts = kit("pr_body").skeleton().split("\n\n### Evidence")[0]
-    return re.sub(r"(\*\*For you:\*\* )<[^>\n]*>", lambda m: m[1] + " ".join(x.strip() for x in story if x.strip()), parts, count=1).splitlines()
+    return re.sub(r"(?m)^(- \*\*For you:\*\*) <[^>\n]*>$", lambda m: m[1] + "\n\n" + "\n".join(story), parts, count=1).splitlines()
 
 
 def hours(a, b):
