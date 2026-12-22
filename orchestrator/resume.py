@@ -14,6 +14,7 @@ from core import STATE
 
 ESCALATED = "specter:escalated"
 END = ("escalated", "stopped", "pushed", "pr_opened", "pr_adopted")  # how a run's journal can end, most telling first
+AUTO = ("12a",)  # resets no human made (#785): they move the cut, and the last other reset's row stays the one history reports
 
 
 def proc_start(pid):
@@ -27,7 +28,8 @@ def proc_start(pid):
 
 def history(journal, feature, n, repo):
     """(events, since, seen, row): [(run id, event)] of this task's earlier runs since the last `reset`; since: that reset's ts ("" when
-    none); seen: some earlier journal names the task; row: that reset's row (None when none; "release" for a seat's release, v180).
+    none); seen: some earlier journal names the task; row: the row of the last reset that is not in AUTO (None when none; "release"
+    for a seat's release, v180), so an interrupted run's reset never lifts the release bound.
     A journal counts when a line names this feature, task and platform repo (task_start, reset, pr_opened, pr_adopted); the current
     run's own file is not read, and a torn line is skipped."""
     out, seen = [], False
@@ -49,7 +51,8 @@ def history(journal, feature, n, repo):
         if any(e.get("feature") == feature and e.get("n") == n and e.get("repo") == repo for e in evs):
             seen, out = True, out + [(p.stem, e) for e in evs]
     cut = max((i for i, (_, e) in enumerate(out) if e["event"] == "reset"), default=-1)
-    return out[cut + 1:], out[cut][1].get("ts") or "" if cut >= 0 else "", seen, out[cut][1].get("row") if cut >= 0 else None
+    row = next((e.get("row") for _, e in reversed(out[:cut + 1]) if e["event"] == "reset" and e.get("row") not in AUTO), None)
+    return out[cut + 1:], out[cut][1].get("ts") or "" if cut >= 0 else "", seen, row
 
 
 def last_run(evs):
@@ -179,13 +182,17 @@ class Resume:
 
     def quiet_rows(self):
         """No branch, no PR, no journaled push."""
-        if self.state == "open":  # shortcut: no resume before the push, upgrade when R2 shows more than one interrupted run per 10 tasks
+        if self.state == "open":
             ts = next(e for e in self.mine if e["event"] == "task_start")
             if ts.get("lstart") and proc_start(ts.get("pid")) == ts["lstart"]:
                 return self.row(11, "exit", f"an earlier run is still running (pid {ts['pid']})")
             rnd = max((e["round"] for e in self.mine if isinstance(e.get("round"), int)), default=0)
-            return self.unexpected(12, f"an earlier run was interrupted at round {rnd} (its process is gone): check that nothing was pushed, then "
-                                       f"delete its journal file, {self.run}.jsonl in the state directory's journal folder, and rerun", escalation.ENVIRONMENT)
+            if ts.get("lstart"):  # the recorded start time proves the process gone; decide() already found no branch, PR or push (#785)
+                return self.row("12a", "reset", f"an earlier run ({self.run}) was interrupted at round {rnd} before any push: starting fresh",
+                                cause=escalation.ENVIRONMENT, run=self.run)
+            return self.unexpected(12, f"an earlier run was interrupted at round {rnd} and recorded no start time, so its process cannot be "
+                                       f"proved gone: check that it is not running and nothing was pushed, then delete its journal file, "
+                                       f"{self.run}.jsonl in the state directory's journal folder, and rerun", escalation.ENVIRONMENT)
         if self.state == "escalated":
             item = self.plat.find_issue(None, "escalation", f"{self.task} run={self.run}")
             if not item:
@@ -229,7 +236,10 @@ def resume(run):
         print(f"{run.branch}: {d['msg']}")
         return 0
     if d["act"] in ("reset", "fresh"):
-        if d["act"] == "reset":
+        if d["act"] == "reset" and d["row"] in AUTO:  # nobody acted: one line naming the dead run, and the plan row says so (#785)
+            run.journal.write("reset", feature=run.feature, n=run.n, repo=run.plat.repo, row=d["row"], cause=d["cause"], run=d["run"])
+            run.reset_note = f" (reset the interrupted run {d['run']}: nothing was pushed)"
+        elif d["act"] == "reset":
             run.journal.write("reset", feature=run.feature, n=run.n, repo=run.plat.repo, row=d["row"])
             # history skips this run's own file, so a maintainer reset here (rows 8, 14) reaches the release bound this way
             run.reset_row = d["row"]  # guard: ORCH_SELFTEST_ONLY=o23

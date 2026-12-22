@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, a run interrupted before its push restarts by itself (#785)
+
+- A task run killed before it pushed anything (an app restart, a closed terminal) used to hold its task (resume row 12)
+  until a person checked that nothing was pushed and deleted the run's journal. The next run now makes that check itself
+  (`orchestrator/resume.py#quiet_rows`): the recorded start time proves the process gone, and there is no branch, no PR
+  and no journaled push. It writes one `reset` line naming the dead run (row 12a, cause `environment`), says so on the
+  task's plan row, and starts fresh. A dead run that pushed anything keeps its hold (rows 3 and 10), and so does one
+  with no recorded start time (row 12). An automatic reset never lifts a seat's release bound
+  (`orchestrator/resume.py#history`). The shortcut's trigger was met in the url-shortener rehearsal: 1 interrupted run in 4 tasks.
+
 ### Fixed, a factory task's tier comes from what the worker changed (v360, #781)
 
 - On url-shortener every task rated critical: the factory's own pass list (`.specs/features/<f>/done-<n>.md`) matched no

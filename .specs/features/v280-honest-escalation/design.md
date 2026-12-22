@@ -76,7 +76,7 @@ The decision sites name their cause:
 `orchestrator/resume.py#resume` raises `Halt(1, d["msg"], kind=d["kind"], cause=d.get("cause"))`, so a rerun of a held
 task keeps its reason instead of turning a missing cause into `internal error: ValueError`. Row causes: row 2 (an
 escalated item holds the task) and row 9 (closed PR, branch left) `correct stop`; `Resume.unexpected` takes a cause too:
-row 12 (an interrupted run) `environment`, rows 8a and 14a `correct stop`, every other `unexpected` row keeps the kind's
+row 12 (an interrupted run with no recorded start time; with one it is row 12a, a reset, #785) `environment`, rows 8a and 14a `correct stop`, every other `unexpected` row keeps the kind's
 `factory defect`. `post_row` (row 13) carries `cause` beside `category`, so `Escalate.repost` files a reposted factory
 defect as one. The AST walk of REQ-V280-02 covers `row(..., kind="decision")` and `unexpected(...)` calls as well as
 `Halt(` and `Held(`.

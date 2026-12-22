@@ -486,7 +486,8 @@ for the task exits 0, and any other branch or PR escalates. The rows apply in th
 | 9 | a PR closed without merge, its branch still there | a human closed it | escalate `decision`; the human deletes the branch and removes the label to allow a new run (row 8) |
 | 10 | a branch or PR at a head no journal or marker explains, or a journaled push whose branch is gone | someone else wrote | escalate `unexpected`, no write |
 | 11 | no branch, no PR, and a journal with `task_start`, no end event and no `pushed` event, its PID alive with the recorded start time | running elsewhere | exit 0, report it |
-| 12 | the same, its PID dead or now another process | an interrupted run | escalate `unexpected` (interrupted at round r); a run stopped before its push is never resumed (REQ-V090-05 as amended) |
+| 12 | the same, with no recorded start time (a hand-made or pre-v090 journal) | an interrupted run whose end cannot be proved | escalate `unexpected` (interrupted at round r), cause `environment`; the message names the clear step |
+| 12a | the same, with a recorded start time, and its PID dead or now another process | an interrupted run that pushed nothing | a fresh task: journal `reset` (row `12a`, cause `environment`, the dead run's id), name it on the plan row, then run it (#785, REQ-V090-05 as amended 2026-12-22) |
 | 13 | a journal since the last `reset` that ends in `escalated`, and no escalation item whose marker `run=` is that journal's run id | the escalation never reached the platform (a failed post, or before task 8) | post the item from the kept `escalation.md`, then exit 1 |
 | 14 | the same journal, its own escalation item (marker `run=` equal to the journal's run id) without the `specter:escalated` label, and the latest `unlabeled` event for that label on the item by a login in `platform.maintainers` that is not the bot | a maintainer cleared it (decision 7) | a fresh task: journal `reset`, then run it |
 | 14a | the same journal and item without the label, but the latest `unlabeled` event is the bot's, a login not in `platform.maintainers`, or missing | the label went without a maintainer | escalate `unexpected`, no write |
@@ -495,8 +496,9 @@ for the task exits 0, and any other branch or PR escalates. The rows apply in th
 An open PR whose head does not match its marker, or whose author is not the bot, falls to row 10. Row 8 is the one
 state row 10 does not catch: a maintainer's close and branch deletion explain it, and rows 8 and 8a check who did
 both. Rows 8, 8a, 14 and 14a read the item's events from `GET /repos/{owner}/{repo}/issues/{n}/events` (it lists
-PRs too) with `gh api --paginate`, every page, and take the newest matching event. Rows 11 and 12 apply only when the
-journal has no `pushed` event; with one, rows 3 to 10 decide. A journal records the orchestrator's PID with its process
+PRs too) with `gh api --paginate`, every page, and take the newest matching event. Rows 11, 12 and 12a apply only when the
+journal has no `pushed` event; with one, rows 3 to 10 decide. A `12a` reset is nobody's act: it moves the cut like any
+reset, but the release bound (REQ-V180-07) still reads the last other reset's row (`orchestrator/resume.py#history`). A journal records the orchestrator's PID with its process
 start time; a later run compares that with `ps -o lstart= -p <pid>`, so a reused PID reads as dead. Rows 3, 8 and 9
 match only PRs and journal entries made after the last `reset`, or PRs whose marker head matches a journaled push, so
 after a reset a good push followed by a failed PR create still lands in row 3 and creates the PR. Rows 13 and 14 keep
@@ -545,8 +547,8 @@ maintainer opened and whether Actions are disabled on the sandbox.
 | F. Do nothing: stay offline, the maintainer opens each PR from `pr.md` with his own login | No new code, no credential in use | Every PR is authored by the maintainer, who then cannot approve it; the audit trail cannot tell agent from human (O4); R2 can never be earned; human minutes per PR do not drop | None new | Stage 5 stops at R1 |
 
 Smaller choices, each the cheapest that meets the REQs, accepted with O12: a run stopped before its push escalates
-instead of resuming (REQ-V090-05 amended; `shortcut: no resume before the push, upgrade when R2 shows more than one
-interrupted run per 10 tasks`); the plan issue holds claims and states, with no per-task issues; advisories become one follow-up
+instead of resuming (REQ-V090-05 amended; that shortcut, kept until R2 showed more than one interrupted run per 10 tasks,
+was upgraded on 2026-12-22 by #785 after 1 interrupted run in 4 tasks: a run that pushed nothing starts fresh, row 12a); the plan issue holds claims and states, with no per-task issues; advisories become one follow-up
 issue per PR, not one per row; no `specter:in-review` label, since an open PR already says it; no lock between two
 invocations on the same task (`shortcut: one maintainer starts runs by hand, add a lock file when a scheduled run
 exists (O6)`). O12 supersedes the earlier design rows that said otherwise; each is marked where it stands: Inputs
@@ -859,7 +861,7 @@ merge, so the ready set at the tip is right by construction and `ready_tasks` do
 |---|---|
 | the repository lock held | another invocation runs: exit 0 |
 | a child of any batch of the repository alive (PID and start time) | report, exit 0; restart nothing and remove no clone |
-| `batch_start` with no `batch_end`, the parent and every child dead | per member, by its own journal: an end event (`pushed`, `pr_opened`, `escalated`, `stopped`) needs nothing; `task_start` and no end restarts the child on its clone, and the Slice 2 table escalates it as interrupted (row 12); no `task_start` gets a new clone at the current tip, after step 2, and runs. A restarted child's exit 0 never removes a clone. Then collect as in step 8 |
+| `batch_start` with no `batch_end`, the parent and every child dead | per member, by its own journal: an end event (`pushed`, `pr_opened`, `escalated`, `stopped`) needs nothing; `task_start` and no end restarts the child on its clone, and the Slice 2 table resets it and runs it fresh (row 12a; row 12 when its start time is missing); no `task_start` gets a new clone at the current tip, after step 2, and runs. A restarted child's exit 0 never removes a clone. Then collect as in step 8 |
 | a child that exited 2 (bad input, such as the tip moving under it) | printed; the member is retried at the next invocation, with no dispatch spent |
 | a clone or work dir under `work/batch-<id>/` that no record names | left alone, listed in the plan comment for the maintainer, never deleted by pattern |
 

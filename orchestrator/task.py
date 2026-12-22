@@ -7,7 +7,7 @@ attributes it sets; the reads across stations are these (a rename or a new one i
                       outbox, inputs, gatesdir, review_wt and adm; round, outputs, templates, passlist, egress. Read by nearly every station.
   prepare.py          base and head (head is moved by build, workspace and resume.recover), inv: read by assemble, build, publish, review,
                       workspace, route
-  resume.py           claimed (escalate, route), runs (assemble, escalate, publish, record, review), reset_row (route)
+  resume.py           claimed (escalate, route), runs (assemble, escalate, publish, record, review), reset_row (route), reset_note (record)
   passlist.py         done (build, review), round0 (build)
   build.py            last_report (assemble, escalate, review)
   dispatch.py         dispatches, reported (escalate), review_model (assemble)
@@ -56,6 +56,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
         self.reset_row = None  # the row of the reset resume wrote in this run (a maintainer's), which lifts the release bound (route.py)
+        self.reset_note = ""  # resume's note on this run's plan row: the interrupted run it reset (row 12a, #785)
         self.started = False  # task_start is journaled: from here on the reconciler sees this run
         self.branch, self.stop = f"orch/{feature}/task-{n}", None  # stop: the Halt a draft PR ends in, raised once it is posted
         self.integration = integration(feature)  # every PR's base (v200)
