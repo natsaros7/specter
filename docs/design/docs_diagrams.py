@@ -423,8 +423,8 @@ def timeline(md=None):
         b += tx(x + 14, 526, n, "serif", 24, "ink") + MARKS[st](x + 122, 518)
         b += "".join(tx(x + 14, 556 + 18 * j, esc(l), "hand", 14, "ink") for j, l in enumerate(wrap(name, 17)))
         b += tx(x + 14, 624, esc(word), "mono", 12, st if st != "todo" else "faint")
-    desc = (f"{len(done)} releases shipped from {done[0][0]} on {done[0][1]} to {done[-1][0]} on {done[-1][1]}. {now[0]} is "
-            f"{now[1].replace('`', '')}: " + ", ".join(ships) + ". Next: " + ", ".join(nxt) + f". {one_head}. The vision's eight "
+    desc = (f"{len(done)} releases shipped from {done[0][0]} on {done[0][1]} to {done[-1][0]} on {done[-1][1]}. {now[0]} "
+            f"({now[1].replace('`', '')}): " + ", ".join(ships) + ". Next: " + ", ".join(nxt) + f". {one_head}. The vision's eight "
             "points: " + "; ".join(f"{n} {name}, {word}" for n, name, word in vision) + ".")
     return svg("tl", "Specter roadmap: shipped, now, next, 1.0 and the vision", desc, W, H, b)
 

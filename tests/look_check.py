@@ -333,6 +333,7 @@ def should_draw_the_roadmap_after_the_next_release_and_from_loose_bullets():
         # every dated release counts, the newest too, whether or not a release is pending
         assert "Shipped: 12 releases, 2026-11-01 to 2026-11-12, the last ten drawn" in out and now in out, out[:600]
         assert out.count(done) == drawn, "the strip draws the last ten releases"
+        assert out.count(">0.12.0</text>") == 1, "the newest release is drawn once, in the strip or as now"
     try:
         D.timeline(md.replace("alone.\n", "alone.\n- One bullet too many for the card.\n"))
         raise AssertionError("an overflowing card drew")
