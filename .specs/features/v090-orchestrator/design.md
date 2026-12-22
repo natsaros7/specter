@@ -498,7 +498,7 @@ state row 10 does not catch: a maintainer's close and branch deletion explain it
 both. Rows 8, 8a, 14 and 14a read the item's events from `GET /repos/{owner}/{repo}/issues/{n}/events` (it lists
 PRs too) with `gh api --paginate`, every page, and take the newest matching event. Rows 11, 12 and 12a apply only when the
 journal has no `pushed` event; with one, rows 3 to 10 decide. A `12a` reset is nobody's act: it moves the cut like any
-reset, but the release bound (REQ-V180-07) still reads the last other reset's row (`orchestrator/resume.py#history`). A journal records the orchestrator's PID with its process
+reset, but v180's release bound (a seat releases a task once) still reads the last other reset's row (`orchestrator/resume.py#history`). A journal records the orchestrator's PID with its process
 start time; a later run compares that with `ps -o lstart= -p <pid>`, so a reused PID reads as dead. Rows 3, 8 and 9
 match only PRs and journal entries made after the last `reset`, or PRs whose marker head matches a journaled push, so
 after a reset a good push followed by a failed PR create still lands in row 3 and creates the PR. Rows 13 and 14 keep
