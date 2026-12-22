@@ -147,6 +147,18 @@ class Story(Tmp):
                       {"event": "organize_stage", "issue": 5, "repo": "o/r", "stage": "tasks", "feature": "v5", "ts": iso(t)}])
         lanes = {s["issue"]: (s["feature"], s["stage"]) for s in board_story.build_stories([both, older], [])}
         self.assertEqual(lanes, {5: ("v5", "tasks"), 3: ("v3", "done")})
+        # a repo-A pass that skips #3 as done: repo A's #3 is merged, never repo B's newer #3
+        a3 = ("20261222T080000-7", [{"event": "organize_stage", "issue": 3, "repo": "o/a", "stage": "review", "feature": "a3", "ts": iso(t)}])
+        b3 = ("20261222T100000-8", [{"event": "organize_stage", "issue": 3, "repo": "o/b", "stage": "review", "feature": "b3", "ts": iso(t)}])
+        pa = ("20261222T110000-7", [{"event": "organize_skip", "issue": 3, "why": "done", "ts": iso(t)},
+                                    {"event": "organize_stage", "issue": 7, "repo": "o/a", "stage": "tasks", "feature": "a7", "ts": iso(t)}])
+        got = {(s["repo"], s["issue"]): s["stage"] for s in board_story.build_stories([pa, b3, a3], [])}
+        self.assertEqual(got, {("o/a", 7): "tasks", ("o/b", 3): "review", ("o/a", 3): "done"})
+        # a live pass that skips #3 does not make #3 live
+        stage5 = {"event": "organize_stage", "issue": 5, "repo": "o/a", "stage": "tasks", "feature": "a5", "ts": iso(t)}
+        live = (f"{stamp(time.time())}-{os.getpid()}", [{"event": "organize_skip", "issue": 3, "why": "held", "ts": iso(t)}, stage5])
+        got = {s["issue"]: s["live"] for s in board_story.build_stories([live, a3], [])}
+        self.assertEqual(got, {5: True, 3: False})
         norepo = ("20261211T090000-7", [{"event": "organize_stage", "issue": 33, "stage": "decision", "feature": "v33", "ts": iso(t)}])
         self.assertEqual([(s["repo"], s["issue"]) for s in board_story.build_stories([norepo], [])], [("", 33)],
                          "a journal from before stages named the repo still makes its lane")
@@ -296,6 +308,11 @@ class Serve(Tmp):
         c.request("GET", "/", headers={"Host": f"127.0.0.1:{self.port}", "Sec-Fetch-Site": "cross-site"})
         self.assertEqual(c.getresponse().status, 403, "another site's page costs no render")
         c.close()
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("GET", "/", headers={"Host": f"127.0.0.1:{self.port}", "Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate",
+                                       "Sec-Fetch-Dest": "document"})
+        self.assertEqual(c.getresponse().status, 200, "a link clicked in an issue or chat opens the page")
+        c.close()
 
     def test_should_move_the_version_when_the_server_restarts_or_a_runs_process_dies(self):
         snap = {"docker": "27.4.1", "containers": [], "at": self.now}
@@ -312,6 +329,11 @@ class Serve(Tmp):
     def test_should_refuse_stop_without_the_token_host_and_origin(self):
         tok = self.token()
         stop = self.state / "STOP"
+        nav = {"Sec-Fetch-Site": "cross-site", "Sec-Fetch-Mode": "navigate", "Sec-Fetch-Dest": "document"}
+        c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
+        c.request("POST", "/stop", body=f"token={tok}", headers={"Host": f"127.0.0.1:{self.port}", **nav})
+        self.assertEqual(c.getresponse().status, 403, "a cross-site form post is no navigation the page allows")
+        c.close()
         for body, host, origin in ((None, None, None), ("token=wrong", None, None), (f"token={tok}", "evil.example", None),
                                    (f"token={tok}", None, "http://evil.example"), (f"token={tok}", None, "null")):
             self.assertEqual(self.call("POST", "/stop", body or "", host, origin)[0], 403, (body, host, origin))

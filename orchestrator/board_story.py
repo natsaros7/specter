@@ -14,6 +14,7 @@ STORY_DAY_S = 24 * 3600  # a lane neither live nor held shows for a day after it
 STAGES = (("spec", "Spec"), ("spec-review", "Spec approval"), ("tasks", "Tasks"), ("close", "Close"), ("review", "Final review"),
           ("done", "Merged"))
 STAGE_OF = {"bar-merge": "tasks", "decision": "tasks"}
+OWN = ("organize_stage", "organize_held")  # the events of a pass that worked this story, not one that skipped it
 
 
 def cap_of(config):
@@ -42,7 +43,8 @@ def build_story(issue, js, runs):
     return {"issue": issue, "repo": repo, "feature": feature or "?",
             "stage": STAGE_OF.get(stage, stage), "step": str(stages[-1].get("step", "")) if stages else "",
             "held": str(tail.get("reason") or "held") if tail.get("event") == "organize_held" else None,
-            "live": any(alive(rid) for rid, _ in js), "tasks": tasks, "spent": sum(org_costs) + sum(r["cost"] for r in tasks),
+            "live": any(alive(rid) for rid, j in js if any(e.get("event") in OWN for e in j)),  # a pass that only skipped it is not
+            "tasks": tasks, "spent": sum(org_costs) + sum(r["cost"] for r in tasks),
             "cap": cap_of(config) if config else 15, "start": times[0] if times else None, "last": times[-1] if times else None}
 
 
@@ -59,7 +61,8 @@ def build_stories(org, runs):
         if issue is not None:
             (lanes.setdefault((repo, issue), []) if repo else loose).append((rid, ev, issue))
         for other in {e.get("issue") for e in ev if type(e.get("issue")) is int} - {issue}:  # an earlier pick's skip (done: Merged)
-            loose.append((rid, [e for e in ev if e.get("issue") == other], other))
+            skip = (rid, [e for e in ev if e.get("issue") == other], other)
+            (lanes.setdefault((repo, other), []) if repo else loose).append(skip)  # the pass's repo is the pick's repo
     for rid, ev, issue in loose:
         key = max((k for k in lanes if k[1] == issue and k[0]), key=lambda k: lanes[k][0][0], default=(None, issue))  # ids start with their time
         lanes.setdefault(key, []).append((rid, ev, issue))  # (None, issue): an organizer from before stages named the repo

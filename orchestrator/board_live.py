@@ -60,7 +60,8 @@ def health(env=None):
         ps, err = _docker(["ps", "--format", "{{.Names}}\t{{.Image}}\t{{.RunningFor}}"], env)
         rows = [[clip(c, 80) for c in line.split("\t")[:3]] for line in (ps or "").splitlines() if line.count("\t") >= 2]
     where = env.get("DOCKER_HOST") or (f"context {env['DOCKER_CONTEXT']}" if env.get("DOCKER_CONTEXT") else "the current docker context")
-    where = where.replace(os.path.expanduser("~"), "~") if os.path.expanduser("~") != "~" else where  # a screenshot names no home
+    home = os.path.expanduser("~")
+    where = where.replace(home, "~") if len(home) > 1 else where  # a screenshot names no home
     return {"docker": clip(out.strip(), 40) if out is not None and out.strip() else None, "error": err, "containers": rows, "at": time.time(),
             "endpoint": clip(where, 120)}
 
@@ -146,10 +147,12 @@ class Handler(BaseHTTPRequestHandler):
     sys_version = ""
     timeout = 10  # a half-sent request frees its thread
 
-    def _foreign(self):
-        """A rebound DNS name (Host) or another site's page (Sec-Fetch-Site): it reads nothing and costs no render."""
-        return (self.headers.get("Host") not in self._origins()
-                or self.headers.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none"))
+    def _foreign(self, post=False):
+        """A rebound DNS name (Host), or another site's background request (Sec-Fetch-Site): it reads nothing and costs no render.
+        A link the maintainer clicks elsewhere is a top-level navigation and loads the page; a POST must come from the page itself."""
+        h = self.headers
+        nav = not post and h.get("Sec-Fetch-Mode") == "navigate" and h.get("Sec-Fetch-Dest") == "document"
+        return h.get("Host") not in self._origins() or not nav and h.get("Sec-Fetch-Site", "same-origin") not in ("same-origin", "none")
 
     def log_message(self, fmt, *args):  # the log keeps STOP presses and errors only
         pass
@@ -189,7 +192,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(413, b"too large\n")
         token = parse_qs(self.rfile.read(n).decode("ascii", "replace")).get("token", [""])[0]
         origin = self.headers.get("Origin")
-        if (self._foreign() or (origin is not None and origin not in [f"http://{o}" for o in self._origins()])
+        if (self._foreign(post=True) or (origin is not None and origin not in [f"http://{o}" for o in self._origins()])
                 or not hmac.compare_digest(token.encode(), self.server.token.encode())):
             return self._send(403, b"forbidden\n")
         stop = Path(self.server.state) / "STOP"
