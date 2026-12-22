@@ -326,7 +326,8 @@ story in the live run (target: `line.py` only).
   `orch/<f>/integration` and base the default branch; if none and the integration branch is ahead of the default
   branch (`git rev-list --count` on the fetched refs is above 0: after the spec merge, or after the first task merge for
   a `Spec:` story), `gh pr create --draft` with the `final-pr.md` template, section 1 copied from the spec PR body's
-  markers (already masked; a `Spec:` story with no spec PR gets the spec's User story, masked), the two fill marker
+  markers (already masked; a `Spec:` story with no spec PR gets `pr_body.py skeleton`'s five
+  parts with the spec's User story, masked, under For you, #806), the two fill marker
   lines kept, and marker `obj=story-pr key=<f> issue=<n>`; otherwise do nothing. The marker gains the story PR.
 - **`close`:** every task ticked at the integration tip except the story-PR task → `Platform` edits the story PR body (`gh pr edit
   --body-file`, through `pr_text`): section 3 lists the merged task PRs in task order, section 4 links the release and

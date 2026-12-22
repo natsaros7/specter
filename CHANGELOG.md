@@ -5,14 +5,21 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a story named by a `Spec:` line gets a story PR the body check reads (#806)
+
+- A card that names an existing spec with a `Spec:` line has no spec PR, so its draft story PR took the spec's User story
+  as section 1, and `pr_body.py check` listed all five summary parts as missing until the final review rewrote it by hand.
+  Section 1 is now `pr_body.py skeleton`'s five parts with the User story on the lines under For you; the check names only the slots
+  the final review still fills.
+
 ### Fixed, the control room: the project board says what it is, and held starts are no failed runs (#811, #812)
 
 - The rail's "Queue · Project board 106" now reads "Project board · open items 106", and when a queue is configured the
   How-to-read fold says what it counts and that the factory picks only `specter:pick` issues, never from that board.
 - A journal from before its task started (resume held it, or the egress proxy failed first) showed in the rail as a failed
   "reconcile halt · task ?" or "? · task ?". It now waits on the maintainer under the task its escalation brief names,
-  marked before the task started (a row-2 hold behind its task's
-  older escalation adds none), and leaves the rail; one with no brief, or an empty file, leaves the
+  marked before the task started, and leaves the rail. A retry that only repeats an earlier escalation of the same task
+  (a `specter:escalated` label still holds it) adds no second wait. One with no brief, or an empty file, leaves the
   board. A journal whose lines never parse still shows, as unreadable.
 
 ## [0.15.0] - 2026-12-22
