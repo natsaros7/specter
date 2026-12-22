@@ -76,11 +76,12 @@ def gates(src, tmpdir, *args, **extra):
 
 
 def cleaned(src, tmpdir):
-    """Why the copy is still around, or None: only the source in `git worktree list`, nothing left in its TMPDIR."""
+    """Why the copy is still around, or None: only the source in `git worktree list`, nothing left in its TMPDIR or heads dir."""
     trees = [l for l in git(src, "worktree", "list", "--porcelain").splitlines() if l.startswith("worktree ")]
-    left = list(Path(tmpdir).iterdir())
+    heads = src / ".git" / "specter" / "heads"
+    left = list(Path(tmpdir).iterdir()) + (list(heads.iterdir()) if heads.is_dir() else [])
     if len(trees) != 1 or left:
-        return "worktrees %s, left in TMPDIR %s" % (trees, left)
+        return "worktrees %s, left in TMPDIR or heads %s" % (trees, left)
 
 
 def line(out, prefix):
@@ -115,6 +116,17 @@ def conflict():
     want = "gates: %s conflicts with main: rebase first. Nothing run" % sha
     if rc != 2 or want not in se or so or (out / "ran").exists():
         return "rc %s, marker %s: %s %s" % (rc, (out / "ran").exists(), so, se)
+    return cleaned(src, tmpdir)
+
+
+def beside_clone():
+    """The copy sits under the git common dir, beside the clone, never under TMPDIR: a Docker VM such as Colima shares $HOME,
+    so a row's bind mount from a copy in macOS's /var/folders saw nothing (#765)."""
+    src, tmpdir, out = repo([("G1 where", "pwd")])
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main")
+    where = line(so, "- G1 where: pass (").rstrip(")")
+    if rc or not where.startswith(str(src / ".git" / "specter" / "heads" / "gates-")):
+        return "rc %s, copy at %s: %s" % (rc, where, se[-300:])
     return cleaned(src, tmpdir)
 
 
@@ -318,6 +330,7 @@ def check_gates_same():
 case("--head: a row writing into the source leaves the copy at the head; commit and started at name the sha", source_edit)
 case("--head: a head that conflicts with the base exits 2 with rebase first, no row run", conflict)
 case("--head: a red run exits 1 and removes the copy", red)
+case("--head: the copy sits under the git common dir, not TMPDIR (#765)", beside_clone)
 NEVER = ("G9 never", "touch OUT/ran")
 T, I = signal.SIGTERM, signal.SIGINT
 case("--head: SIGTERM mid-run reaches the row (its trap runs, its child dies), stops it and removes the copy",

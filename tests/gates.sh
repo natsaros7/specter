@@ -60,7 +60,7 @@ if [ "$docker" = 1 ]; then
   set -- --rm -i --name "$name" --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}"
   set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e PROP_SEED="$PROP_SEED" -e GATES_PAR=1 -e GUARDS="$GUARDS"
   if [ -z "$(git -C "$here" status --porcelain)" ]; then
-    # A clean tree streams HEAD over stdin: no mount, so a copy under $TMPDIR works on a runtime that shares only some folders.
+    # A clean tree streams HEAD over stdin: no mount, so a copy anywhere works on a runtime that shares only some folders.
     # With G3 in the run, the last release follows under .release/ for section 15r (the container has no .git to read the tag);
     # tar -i reads past the first archive's end, and the tree moves out of /tmp/s before any gate runs.
     rel=; [ -n "$only" ] && [ "$only" != G3 ] || rel=$(git -C "$here" describe --tags --abbrev=0 --match 'v[0-9]*' HEAD^ 2>/dev/null) || rel=
