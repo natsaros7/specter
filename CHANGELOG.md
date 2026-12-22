@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the factory names a guarded task before it spends on it (#754)
+
+- `specter_run.py plan` prints a `warning:` line for a ready task whose Touches or own text names a path the trust check
+  guards, and the spec station's by-hand check reads the task text too. Before, a task that only said so in its text ran
+  a paid build and then stopped as a tripwire.
+- The builder and fix-round prompts list the base's guarded globs and say to stop with `## Decision needed` when a task
+  asks for one. The new-feature playbook says such a task is delivered outside the factory.
+
 ### Changed, factory reviews at the label's depth, re-reviews of the fix (v270 task 3, #650, #370)
 
 - The risk label picks the review's model: `runners.inspector` when it reaches the label's tier, else the inspector's

@@ -21,6 +21,9 @@ above that says otherwise:
 Hygiene at the base (the project's `hygiene.py`, in `.specs/kit/scripts/` when installed and `kit/scripts/` in specter
 itself, where you run it with `--specs .specs`; it checks every count exactly, both ways; in a box you may run it):
 {hygiene}
+- The trust check halts the run on a change to any path these globs match: {guarded} (but for the `.specs/spec-kit.json`
+  edit Hygiene allows below). If the task asks you to change one, change none of them: write a `## Decision needed`
+  section naming the path, and stop.
 - A line you add or change stays at or under {line_chars} characters: wrap it. A count that went up is yours to bring
   back down.
 - When hygiene asks for a tighter entry, make exactly that edit in `.specs/spec-kit.json`: lower a count or pin to the

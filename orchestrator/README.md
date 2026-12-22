@@ -21,7 +21,8 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
 
 - **`plan <feature>`**, in the spec's repo, checks the preconditions at `HEAD` (`Status: In progress`, no unticked DECISION,
   the spec lints) and prints `preconditions: ok`, `ready: <task numbers>` and each ready task's design Touches (`none declared
-  (runs alone)` without them); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
+  (runs alone)` without them), then a `warning:` line for each ready task whose Touches or own text names a path the trust
+  check guards (a by-hand task, #754); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
 - **`task <feature> <n> --sandbox <dir>`** (`task.py`) runs the pass list, the build round and the gates in worktrees under
   `~/.specter-run/work/<run-id>/`, then the tier label, a review by the Inspector in a separate detached worktree of the head,
   readiness (`ready.py`) and the PR text. The label picks the review's model: `runners.inspector`'s when it reaches the
