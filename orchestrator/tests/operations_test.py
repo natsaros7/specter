@@ -395,5 +395,5 @@ class HeldTest(Base):
 if __name__ == "__main__":
     from operations_end_test import StoryEndTest  # noqa: F401  (story end, split for the line budget)
     from operations_tip_test import TipGatesTest  # noqa: F401  (the tip gate run, split for the line budget)
-    from operations_seat_test import ByHandTextTest, LinkedKitCardTest, StorySeatTest  # noqa: F401  (story holds, their seat, a linked kit)
+    globals().update({k: v for k, v in vars(__import__("operations_seat_test")).items() if k.endswith("Test")})  # every seat-file case runs here
     unittest.main(verbosity=2)

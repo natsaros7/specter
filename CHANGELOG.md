@@ -5,6 +5,20 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the story PR's section 1 passes the kit's own check, and a done story names its cleanup (#782)
+
+- The spec station's Planner wrote section 1 of the story PR in five parts of its own ("What it does", "For whom" …),
+  and `pr_body.py check` reads five others, so on url-shortener#60 the session rewrote it at the final review. The spec
+  rules (`orchestrator/prompts/spec.md`, which the revise prompt carries too) now give the exact labels the check reads:
+  **In one line:**, **For you:**, a `| Area | Before | After |` table, **See it in action:** (a Gates row or a test in
+  the diff) and **Not in this PR:**. A test reads the labels from `kit/scripts/pr_body.py`, so the two cannot drift. G6
+  reaches `operations_seat_test.py` through `operations_test.py`, which imported three named classes, so #786's case never
+  ran; it now loads every `*Test` class of that file.
+- After a story PR merged, `organize` said "no story to carry" while the card stayed open and the integration and spec
+  branches stayed on the remote. It now prints `story #<card>: done` with that cleanup, and `docs/run-the-factory.md` has
+  the agent do it with the maintainer's login. The bot still never closes or deletes (the o13 source grep): letting it
+  would widen the trust layer, which stays the maintainer's call.
+
 ### Fixed, the spec station asks only for acceptance the factory can produce (#786)
 
 - In the url-shortener rehearsal a spec asked each task PR's Evidence for a jqwik run with a shifted oracle bound. The
