@@ -196,18 +196,23 @@ class SectionOneTest(unittest.TestCase):  # here for operations_test.py's line b
 class DoneStoryTest(Base):  # here for operations_test.py's line budget
     """#782 item 3: a story whose story PR merged is skipped, and the organizer names the cleanup the bot may not do (o13: it never
     closes or deletes): close the card and delete the merged story branches, the spec branch only when a spec PR made one."""
-    def choose(self, m):
+    def choose(self, m, state="MERGED"):
         o = self.seat()
         o.picked = lambda: [("2026-01-01T00:00:00Z", {"number": 100, "body": ""}, [])]
         o.held = lambda i, ev: False
         o.marker = lambda n: (True, dict(m))
-        o.pr = lambda head, num, fields="state": {"state": "MERGED"} if head == "orch/f/integration" and num == "9" else None
+        o.pr = lambda head, num, fields="state": {"state": state} if head == "orch/f/integration" and num == "9" else None
         with mock.patch("sys.stdout", new_callable=io.StringIO) as out:
-            self.assertIsNone(o.choose())
+            self.story = o.choose()
         return out.getvalue()
+
+    def test_should_carry_the_story_and_say_nothing_while_its_story_pr_is_open(self):
+        self.assertEqual(self.choose({"feature": "f", "spec_pr": "8", "story_pr": "9"}, "OPEN"), "")
+        self.assertEqual(self.story.n, 100)
 
     def test_should_name_the_card_and_both_branches_after_a_spec_station_story(self):
         said = self.choose({"feature": "f", "spec_pr": "8", "story_pr": "9"})
+        self.assertIsNone(self.story)
         self.assertIn("story #100: done (story PR #9 merged)", said)
         self.assertIn("close the card and delete orch/f/integration and orch/f/spec", said)
         self.assertIn('"why": "done"', self.events())

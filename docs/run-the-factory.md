@@ -115,7 +115,9 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   the bot may not do (it never closes an issue or deletes a branch). The agent does it with the maintainer's login: it closes
   the card with a comment linking the story PR (`gh issue close <card> -R <owner>/<repo> --comment "Done in #<story PR>."`)
   and deletes the merged story branches from `<clone>` (`git -C <clone> push origin --delete orch/<feature>/integration`, and
-  `orch/<feature>/spec` when a spec PR made one), then moves both checkouts to the tip.
+  `orch/<feature>/spec` when a spec PR made one), each only when `git -C <clone> merge-base --is-ancestor origin/<branch>
+  origin/main` holds after a fetch: a branch with commits past its merge stays, for the maintainer. A branch the platform
+  already deleted needs nothing. Then it moves both checkouts to the tip.
 - **Holds.** An issue or PR labelled `specter:escalated` holds its task or story, open or closed, until a login in
   `platform.maintainers` that is not the bot removes the label (`orchestrator/resume.py#resume`). Closing it or commenting does
   not release it. The agent brings the maintainer the hold's comment: the reason, the rung and the one next action. On the
