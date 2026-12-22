@@ -7,7 +7,7 @@ Usage: python3 .specs/kit/scripts/gates.py [--specs DIR] [--file PATH] [--head S
 --head SHA --base REF gates an exact commit, never the working tree. The caller fetches REF first (no network call
         here). Both must resolve to commits, and --head needs --base: else exit 2, nothing run. `git merge-tree
         --write-tree REF SHA` runs first: a conflict prints `gates: <sha> conflicts with <REF>: rebase first. Nothing
-        run` and exits 2. Otherwise a detached worktree of SHA is added under $TMPDIR (`gates-<sha7>-*`), the table at
+        run` and exits 2. Otherwise a detached worktree of SHA is added under `<git common dir>/specter/heads/` (`gates-<sha7>-*`), the table at
         DIR and PATH's place in that copy (the head's own table) runs there with the copy as root, and the copy is
         removed and `git worktree prune` run on every exit: green, red, an exception, SIGTERM or Ctrl-C (not SIGKILL).
 TERM, Ctrl-C or HUP (either mode) sends TERM to every running row's process tree; gates.py exits 128+N once the
@@ -352,7 +352,12 @@ def main(argv):
         return refuse("--head needs the project (the folder holding --specs) and --file inside " + str(top))
     copy = None
     try:
-        copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-")).resolve()
+        common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        if common.returncode:
+            return refuse("git rev-parse --git-common-dir failed: " + common.stderr.strip())
+        heads = Path(common.stdout.strip()) / "specter" / "heads"  # beside the clone: a Docker VM shares $HOME, not $TMPDIR (#765)
+        heads.mkdir(parents=True, exist_ok=True)
+        copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-", dir=str(heads))).resolve()
         add = git(top, "worktree", "add", "--detach", str(copy), sha)
         if add.returncode:
             return refuse("git worktree add failed: " + add.stderr.strip())

@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, `gates.py --head` gates a copy a Docker VM can see (#765)
+
+- The `--head` worktree now sits under `<git common dir>/specter/heads/`, beside the clone, instead of under `$TMPDIR`.
+  On macOS, `$TMPDIR` is `/private/var/folders/...`, which Colima and similar VMs don't share, so a gate row that
+  bind-mounted a repository file (url-shortener's stack smoke mounts `edge/nginx.conf`) failed there and passed in place.
+
 ### Fixed, the box brief no longer promises a Maven cache it may not have (#759)
 
 - The container builder's brief says the box has no Docker and reaches no package repository: a build runs only from what
