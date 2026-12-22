@@ -118,7 +118,7 @@ html:not(.js) main:has(.run:target,.run :target) .run.default:not(:target):not(:
 .explain summary,.rail summary,.health summary{cursor:pointer;color:var(--ink);font-weight:600}
 .explain dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:10px 0 0}.explain dt{color:var(--ink);font-weight:600}.explain dd{margin:0}
 .explain .marks{display:flex;flex-wrap:wrap;gap:4px 14px}.hint{color:var(--faint);font-size:12.5px;margin:0 0 8px}
-.hsum{display:flex;gap:8px;align-items:center;margin:4px 0}
+.hsum{display:flex;gap:8px;align-items:center;margin:4px 0}.lead a{white-space:nowrap}
 .rail details{margin-top:12px}.rail details ul{margin-top:8px}.health details{margin-top:10px}.act{margin-top:14px}
 body.off header .eb::after{content:" · control room unreachable";color:var(--bad)}
 @media (max-width:900px){.bgrid{grid-template-columns:minmax(0,1fr)}.rail ul{max-height:200px;overflow-y:auto}}

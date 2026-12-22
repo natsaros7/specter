@@ -75,8 +75,8 @@ def tool_calls(path, n=TOOLS):
             lines = f.read().decode("utf-8", "replace").splitlines()[1 if size > TAIL else 0:]  # a cut first line is dropped
     except OSError:
         return []
-    work = str(Path(path).parent.parent)  # <work>/reports/<name>.stdout: a target reads relative to the run's checkout
-    rel = lambda t: t.replace(work + "/base/", "").replace(work + "/", "")
+    work = str(Path(path).parent.parent) + "/"  # <work>/reports/<name>.stdout: a target reads base/..., task/... or outbox/...
+    rel = lambda t: t.replace(work, "")
     calls = []
     for line in lines:
         try:

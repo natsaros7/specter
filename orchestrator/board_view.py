@@ -157,12 +157,12 @@ def rail_item(r, selected):
 
 # --- page chrome ----------------------------------------------------------------------------------------------------------
 
-def now_line(r):
+def now_line(r, quiet=False):
     """`v2, task 9 is at Build: the Builder is working`: a live run's step and who works it, in plain words."""
     s = next((s for s in r["steps"] if s["state"] == "live"), None)
-    at = "" if s is None else f' is at {s["label"]}' + (f' (round {s["round"]})' if s["round"] else "") + (
-        f': the {AGENT[s["role"]]} is working' if s["role"] else ": the project's checks run" if s["kind"] == "gates" else "")
-    return f'{r["feature"]}, task {r["n"]}{at}'
+    at = " is starting" if s is None else f' is at {s["label"]}' + (f', round {s["round"]}' if s["round"] else "") + (
+        f': the {AGENT.get(s["role"], s["role"])} is working' if s["role"] else ": the project's checks run" if s["kind"] == "gates" else "")
+    return f'{r["feature"]}, task {r["n"]}{at}' + (" (quiet: no activity for 10 minutes)" if quiet else "")
 
 
 EXPLAIN = ('<details class="explain" id="explain" open><summary>How to read this page</summary><dl>'
@@ -186,7 +186,8 @@ def header(b):
     live, waits = b["live"], len(b["escalations"]) + len(b["prs"])
     where = "control room" if b.get("serve") else "factory board"
     eyebrow = f'specter · {where} · {"live" if live else "idle"} · as of {clock(b["now"], "%H:%M:%S")}' + (" · demo data" if b.get("demo") else "")
-    now = "Right now: " + "; ".join(map(now_line, live)) + "." if live else "Nothing is running right now."
+    quiet = {w["id"] for w in (b["serve"]["watch"] if b.get("serve") else ()) if w["quiet"]}
+    now = "Right now: " + "; ".join(now_line(r, r["id"] in quiet) for r in live) + "." if live else "Nothing is running right now."
     ask = f'<a href="#waiting">Waiting on you: {waits}</a>' if waits else "Nothing is waiting on you."
     return (f'<header><div class="eb">{esc(eyebrow)}</div><h1>The factory floor</h1><p class="lead">{esc(now)} {ask}</p>'
             + EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)) + "</header>")
@@ -211,8 +212,9 @@ def trail(r):
 
 
 def esc_item(r):
+    when = clock(None if r["start"] is None else r["start"] + r["wall"], "%d %b %H:%M")  # a finished run's wall ends at its last event
     return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{esc(r["feature"])} · task {esc(r["n"])}</div>'
-            f'<h3>{esc(r["reason"])}</h3></div>{chip("bad", ("escalated " + clock(r["start"], "%d %b %H:%M")).strip())}</div>{todo(r)}{trail(r)}'
+            f'<h3>{esc(r["reason"])}</h3></div>{chip("bad", ("escalated " + when).strip())}</div>{todo(r)}{trail(r)}'
             f'<code>{esc(r["work"])}/escalation.md</code></article>')
 
 
@@ -286,7 +288,7 @@ def health_panel(sv):
     at = f'health as of {clock(h["at"], "%H:%M:%S")}' if h.get("at") else "health not checked yet"
     ok = h.get("docker") and not h.get("error") and not sv["stop"]
     line = (f'{icon("done" if ok else "bad")} Docker {"answers" if h.get("docker") else "unreachable"} · '
-            f'{n_of(len(cs), "container")} · STOP {"on" if sv["stop"] else "off"}')
+            f'{n_of(len(cs), "container")} · STOP {"on" if sv["stop"] else "off"}' + (f' · {esc(h["error"])}' if h.get("error") else ""))
     return (f'<section class="panel health" id="health"><div class="rh"><div><div class="eb">control room</div><h2>Line health</h2>'
             f'<div class="hsum">{line}</div><div class="mono faint">{esc(at)}</div></div>{form}</div>'
             f'<details id="health-more"><summary>Details</summary><ul class="hl">{"".join(rows)}</ul></details></section>')

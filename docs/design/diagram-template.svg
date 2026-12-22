@@ -69,8 +69,8 @@
 <text x="750" y="336" text-anchor="start" class="hand" font-size="20" fill="#d4c3ba">Planner fix</text><text x="750" y="354" text-anchor="start" class="mono muted" font-size="12">only if review blocks</text>
 <path d="M24,384 H936" stroke="#4a3840" stroke-width="1"/>
 <circle cx="40" cy="408" r="5" fill="#99d4b0"/><text x="58" y="413" class="sans muted" font-size="13">done</text>
-<circle cx="134" cy="408" r="9" fill="#e08792"/><path d="M130,404l8,8M138,404l-8,8" stroke="#1d1519" stroke-width="2.2" stroke-linecap="round"/><text x="152" y="413" class="sans muted" font-size="13">fell</text>
-<circle cx="228" cy="408" r="6" fill="#fbb460"/><text x="246" y="413" class="sans muted" font-size="13">now</text>
-<circle cx="314" cy="408" r="9" fill="none" stroke="#b09d94" stroke-width="1.5" stroke-dasharray="3 3"/><text x="332" y="413" class="sans muted" font-size="13">to do</text>
-<path d="M416.4 398.3 L418.9 406.2 L425.5 408.7 L419.1 409.8 L415.6 418.0 L412.8 410.0 L406.9 408.4 L414.2 405.1 L415.4 397.1Z" fill="none" stroke="#f4eae3" stroke-width="1.4"/><text x="434" y="413" class="sans muted" font-size="13">reached its star</text>
+<circle cx="134" cy="408" r="9" fill="#e08792"/><path d="M130,404l8,8M138,404l-8,8" stroke="#1d1519" stroke-width="2.2" stroke-linecap="round"/><text x="152" y="413" class="sans muted" font-size="13">failed</text>
+<circle cx="244" cy="408" r="6" fill="#fbb460"/><text x="262" y="413" class="sans muted" font-size="13">now</text>
+<circle cx="330" cy="408" r="9" fill="none" stroke="#b09d94" stroke-width="1.5" stroke-dasharray="3 3"/><text x="348" y="413" class="sans muted" font-size="13">to do</text>
+<path d="M432.4 398.3 L434.9 406.2 L441.5 408.7 L435.1 409.8 L431.6 418.0 L428.8 410.0 L422.9 408.4 L430.2 405.1 L431.4 397.1Z" fill="none" stroke="#f4eae3" stroke-width="1.4"/><text x="450" y="413" class="sans muted" font-size="13">delivered</text>
 </svg>
