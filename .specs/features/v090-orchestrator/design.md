@@ -554,8 +554,8 @@ Smaller choices, each the cheapest that meets the REQs, accepted with O12: a run
 instead of resuming (REQ-V090-05 amended; that shortcut, kept until R2 showed more than one interrupted run per 10 tasks,
 was upgraded on 2026-12-22 by #785 after 1 interrupted run in 4 tasks: a run that pushed nothing starts fresh, row 12a); the plan issue holds claims and states, with no per-task issues; advisories become one follow-up
 issue per PR, not one per row; no `specter:in-review` label, since an open PR already says it; no lock between two
-invocations on the same task (`shortcut: one maintainer starts runs by hand, add a lock file when a scheduled run
-exists (O6)`). O12 supersedes the earlier design rows that said otherwise; each is marked where it stands: Inputs
+invocations on the same task (that shortcut was closed by v255's one run per sandbox, one run per task: `run_task`
+locks the sandbox and the task before resume). O12 supersedes the earlier design rows that said otherwise; each is marked where it stands: Inputs
 (per-task issues), Task states (claimed, in review), Outputs (`Closes #<task issue>`, the escalation on the task issue,
 one follow-up per advisory) and Resume (the dead-PID row).
 
