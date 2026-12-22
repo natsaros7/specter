@@ -22,7 +22,7 @@ trust path.
 | `orchestrator/route.py#release`, `orchestrator/organize.py#released` | `released` and `story_released`: a seat let a halt through | task 2 |
 | `orchestrator/organize.py#hold` | `organize_held` with `rung` and `cause` | task 2 |
 | `orchestrator/resume.py#escalation_row`, `orchestrator/resume.py#resume` | A held start: `reconciled` row 2, then `escalated`, no `task_start`; the other reconcile halts (rows 5, 9, 10, infra) are escalations | task 2 |
-| `orchestrator/board_model.py#ts` | The timestamp parser the tool's copy matches | task 2 |
+| `orchestrator/board_proc.py#ts` | The timestamp parser the tool's copy matches | task 2 |
 | `kit/scripts/hygiene.py#check` | 160-character lines; the `long_lines` key goes with the old path | task 1 |
 
 ## Approach
