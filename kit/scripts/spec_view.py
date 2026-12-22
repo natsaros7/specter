@@ -412,6 +412,7 @@ def main(argv):
             return usage()
         else:
             feature = a
+    feature = feature and spec_lint.feature_name(specs, feature)  # after the loop: --specs may follow the feature (#541)
     root = specs / "features"
     if not root.is_dir() or every == bool(feature) or (every and (out or not out_dir)) or (feature and out_dir) or (stub and (every or out)):
         return usage()

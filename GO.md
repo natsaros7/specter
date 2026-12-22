@@ -64,7 +64,9 @@ answer as `--agents=a,b`. When the source is **project files**, don't ask about 
 If the user picks 2, stop politely. You're done.
 
 **Where to install:** a single repo or monorepo → its root. Several repos for one system → the folder that holds them.
-If that folder isn't a git repo, recommend `git init` there with the child repos listed in `.gitignore`, and ask before doing it.
+If the folder isn't a git repo (a new, empty folder too), recommend `git init` there, with any child repos listed in
+`.gitignore`, and ask before doing it: setup and the commit in Step 6 need git. A repository with no code yet installs as
+usual; setup's "A repository with no code yet" covers the rest.
 
 ## Adopt branch (an existing spec system, no kit)
 
