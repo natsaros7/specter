@@ -130,6 +130,26 @@ def beside_clone():
     return cleaned(src, tmpdir)
 
 
+def pass_output():
+    """GATES_PASS_OUTPUT set: a green run prints each passing row's output (its last PASS_MAX bytes) before the block; unset, or
+    on a red run, it prints none (#770)."""
+    big = "head -c 250000 /dev/zero | tr '\\0' x; echo; echo last-line"
+    src, tmpdir, out = repo([("G1 say", "echo tests-ran-$((4+5)); echo '### Gates'"), ("G2 big", big)])
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main", GATES_PASS_OUTPUT="1")
+    if rc or "tests-ran-9" not in se or "last-line" not in se or "x" * 200001 in se or "last 200000 characters" not in se:
+        return "on: rc %s, %d bytes: %s" % (rc, len(se), se[:300])
+    if so.splitlines()[0] != "### Gates" or "\n### Gates" in "\n" + se or "  ### Gates" not in se:
+        return "the block must stay on stdout, alone, a row's look-alike indented: %s %s" % (so[:200], se[-300:])
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main")
+    if rc or "tests-ran-9" in se:
+        return "off: rc %s: %s" % (rc, se[:300])
+    src, tmpdir, out = repo([("G1 say", "echo tests-ran-$((4+5))"), ("G2 bad", "exit 3")])
+    rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main", GATES_PASS_OUTPUT="1")
+    if rc != 1 or "tests-ran-9" in se:
+        return "red: rc %s: %s" % (rc, se[:300])
+    return cleaned(src, tmpdir)
+
+
 def red():
     src, tmpdir, out = repo([("G1 bad", "echo broke; exit 3"), ("G2 never", "touch OUT/ran")])
     rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "HEAD")
@@ -330,6 +350,7 @@ def check_gates_same():
 case("--head: a row writing into the source leaves the copy at the head; commit and started at name the sha", source_edit)
 case("--head: a head that conflicts with the base exits 2 with rebase first, no row run", conflict)
 case("--head: a red run exits 1 and removes the copy", red)
+case("GATES_PASS_OUTPUT: a green run prints each passing row's output, capped; unset or red, none (#770)", pass_output)
 case("--head: the copy sits under the git common dir, not TMPDIR (#765)", beside_clone)
 NEVER = ("G9 never", "touch OUT/ran")
 T, I = signal.SIGTERM, signal.SIGINT

@@ -192,6 +192,7 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
             "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", f"container:{name}-docker" if docker else "none",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/gates-tree" if docker else "HOME=/tmp",
+            "-e", "GATES_PASS_OUTPUT=1",  # #770: a green run's output records what it ran (older kits ignore it)
             *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
             "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{GATE_M2}:/m2ro:ro") if m2 else ()), "-w", str(export_dir),
             *toolchain.mount(jdk), image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", (toolchain.PATH_FIRST if jdk else "") + PREP, "sh",

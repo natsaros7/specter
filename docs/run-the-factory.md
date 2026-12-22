@@ -118,6 +118,9 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
 - **Stop.** `~/.specter-run/STOP`, or the `specter:stop` label on the plan issue (the card, for the organizer), halts before
   the next dispatch and the next write. Removing it lets the next run go on.
 - **The board.** `python3 orchestrator/specter_run.py board --open` draws the runs, their costs and what waits on a person.
+- **What a green run ran.** Each run keeps its agents' files and gate output in `~/.specter-run/runs/<run-id>/dispatch/`. In
+  `gate-<n>.out`, each passing row's output (the build's test counts, skipped tests included) sits indented under
+  `== <gate>: output ==`, above the `### Gates` block (#770).
 
 ## When something goes wrong
 

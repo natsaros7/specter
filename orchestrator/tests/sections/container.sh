@@ -99,7 +99,7 @@ prep = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ 
 # v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it
 # v263 (#664): gate_cpus (3 here, the boxes keep 2), and no Maven cache mount: the fixture's only Gates row runs no Maven
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "3", "--pids-limit", "1024",
-            "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
+            "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp", "-e", "GATES_PASS_OUTPUT=1",
             "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",
             "--specs", ".specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
