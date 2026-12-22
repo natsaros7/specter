@@ -115,7 +115,8 @@ class Operations:
         missing image is named, never built (design.md Q1 b). Colima is never started here (v250 Q3 a)."""
         r = self.docker("info")
         if r is None or r.returncode:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise Refuse("no Docker answers", "colima start factory (or set DOCKER_HOST to the profile's socket)")
+            raise Refuse("no Docker answers", "colima start factory, detached as docs/run-the-factory.md (Before the first run, step 1) "
+                         "shows, outside the agent's process tree (or set DOCKER_HOST to the profile's socket)")
         box, gate = self.cfg["box_image"], self.cfg.get("gate_image")
         if not self.has_image(box):  # guard: ORCH_SELFTEST_ONLY=o30
             if box != DEFAULT_BOX:  # guard: ORCH_SELFTEST_ONLY=o30

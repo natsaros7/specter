@@ -49,7 +49,8 @@ and the story PR's body is the session's at the final review (`kit/playbooks/fin
 token was minted when `Platform` was built) and before `choose()`, unless `--dry-run`:
 
 1. `docker info` with the environment `line.py` passes (`DOCKER_HOST`, `DOCKER_CONTEXT`, `DOCKER_CONFIG`), timeout 15 s.
-   No answer: `preflight: no Docker answers; fix: colima start factory (or set DOCKER_HOST to the profile's socket)`.
+   No answer: `preflight: no Docker answers; fix: colima start factory, detached as docs/run-the-factory.md (Before the
+   first run, step 1) shows, outside the agent's process tree (or set DOCKER_HOST to the profile's socket)` (#805).
 2. `docker image inspect <box_image>`. Missing and equal to the default in `orchestrator/specter_run.py` (Q1 b): build
    it once with `docker build -t <box_image> <orchestrator>/container`, journal `preflight_built` with the wall time, and
    inspect again. A custom name, or a failed build: `preflight: image <name> missing; fix: docker build -t <name> ...`.

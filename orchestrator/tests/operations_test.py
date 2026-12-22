@@ -115,7 +115,7 @@ class PreflightTest(Base):
         (self.d / "nodocker").write_text("")
         with self.assertRaises(operations.Refuse) as r:
             self.seat().preflight()
-        self.assertIn("colima start factory", r.exception.fix)
+        self.assertRegex(r.exception.fix, r"^colima start factory, detached as docs/run-the-factory\.md")  # #805: a session restart
         self.assertEqual(self.calls(), ["info"])
 
     def test_should_build_the_default_image_once_when_it_is_missing(self):

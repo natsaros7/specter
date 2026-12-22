@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the factory's Docker preflight points at the detached VM start (#805)
+
+- When no Docker answers, `organize` refused with `fix: colima start factory`, and an agent that ran it plainly from its
+  session could lose the VM in the next session restart (#782). The fix now names the same command followed by the run
+  guide's detached start. `tests/gates.sh` keeps its own message: it runs specter's dev gates, never a factory run, and
+  v250's requirement pins its wording.
+
 ### Fixed, the run guide keeps the VM up through a session restart and names a flaky re-gate (#782)
 
 - An app restart killed the process tree of the session that had started Colima `factory`, and the VM went down in the
