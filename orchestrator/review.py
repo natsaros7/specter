@@ -19,11 +19,12 @@ SHAPE = (f"one verdict table with exactly this header line, then the separator `
          "No verdict row outside the table; keep the `- complexity:` line.")
 LEAD = re.compile(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # list and quote markers, dropped as kit/scripts/ready.py#check_review does
 STANDARD = "Depth: standard."
-# inline, not only the card's section: a kit installed before that section lands has none (REQ-V270-06)
-DEEP = ("Depth: deep, adversarial. Follow the card's \"On deep: adversarial\" section when it has one, and in any case: confirm each "
-        "root cause from the code path, not from the author's report; sweep sibling call sites for the same fault; for each new guard "
-        "or branch, name the test that fails without it and say why; try to refute each claim in the author's report; check that every "
-        "fake keeps the real contract.")
+ON_DEEP = "### On deep: adversarial"  # the card's section: the deep checklist's one home (REQ-V270-06)
+DEEP = "Depth: deep, adversarial. Work through the card's \"On deep: adversarial\" section, up to its Done line."
+# for a kit installed before that section, as gatebox.takes_scope adapts to an older kit
+DEEP_INLINE = ("Depth: deep, adversarial. Confirm each root cause from the code path; the author's report is a claim to refute. "
+               "Sweep sibling call sites for the same fault. For each new guard or branch, name the test that goes red without it "
+               "and say why, or file its missing test as a finding. Check that every fake keeps the real contract.")
 FIRST = "This is the first review of this change in this run: review the whole patch."
 UNCONFIRMED = "unconfirmed:"
 CLOSED = re.compile(r"^\s*-\s*closed:\s*(.+)$", re.M | re.I)
@@ -44,7 +45,6 @@ def with_model(runner, model):
 def fenced(rows):
     """Quoted rows in a fence: each starts with `| ` (rebuilt or read so), so none can close it."""
     return ["```", *(rows or ["(none)"]), "```"]
-
 
 
 def cells(line):
@@ -118,7 +118,7 @@ class Review:
         self.tier_text = t.stdout.strip()
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
         self.review_runner = self.pick_runner(want)
-        self.depth = DEEP if want == "deep" else STANDARD
+        self.depth = STANDARD if want != "deep" else DEEP if ON_DEEP in self.card("inspector") else DEEP_INLINE
 
     def pick_runner(self, want):
         """The review's runner (Q1 c): runners.inspector when its model reaches the label's tier, else the inspector's command on
@@ -152,14 +152,14 @@ class Review:
         fix = self.inputs / f"review-{self.round}.fix.patch"
         fix.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.reviewed}..{self.head}"))
         return "\n".join([
-            f"This is a re-review. The last review in this run read `{self.reviewed}` and left the blockers quoted below; the fix "
-            f"since then is the patch file `{fix}`.",
+            f"This is a re-review. The blockers quoted below are open from the reviews before it; the fix since the last one, which "
+            f"read `{self.reviewed}`, is the patch file `{fix}`.",
             "1. Each quoted blocker still open goes in your table again as a blocker row. For each one closed, write one line below "
             "the table, `- closed: <Location>: <what changed, path:line>`, with no `|` in it.",
             "2. Review the fix patch for new defects. The whole patch is context: the rest of it was reviewed at that commit.",
             "3. A real defect outside the fix is still a blocker; its Fix cell starts `(outside the fix)`.",
-            "4. The advisories quoted below are already recorded: do not repeat them.",
-            "Blockers of the last review (quoted, not rows of yours):", *fenced(self.blocker_rows),
+            "4. The advisories quoted below are already recorded: write only new ones.",
+            "Open blockers (quoted, not rows of yours):", *fenced(self.blocker_rows),
             "Advisories already recorded:", *fenced([r for r in self.recorded() if not cells(r)[5].startswith(UNCONFIRMED)])])
 
     def recorded(self):
