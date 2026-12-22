@@ -172,16 +172,18 @@ p = platform_gh.Platform(cfg, 7, core.Journal("o16"))
 log = lambda: open(os.path.expanduser("~/gh.log")).read() if os.path.exists(os.path.expanduser("~/gh.log")) else ""'
 ad16() { (cd "$O" && PATH="$FB:$PATH" python3 -c "$PRE16
 $1" "$F"); }
-if c16 a; then clean16  # api allows GET/POST/PATCH on issue-comment, issue-list and label-list routes only
+if c16 a; then clean16  # api allows GET/POST/PATCH on issue-comment, issue-list and label-list routes, and GET alone on a PR's reviews and their comments
 ad16 'for m, path, f in (("DELETE", "labels/specter:escalated", ()), ("PUT", "labels", ()), ("PATCH", "issues/5", ("-F", "body=@x")), ("GET", "issues/%2e%2e/x", ()),
-                        ("POST", "issues/5/lock", ()), ("PATCH", "issues/5/comments", ())):
+                        ("POST", "issues/5/lock", ()), ("PATCH", "issues/5/comments", ()), ("POST", "pulls/5/reviews", ()),
+                        ("PATCH", "pulls/5/reviews/7/comments", ()), ("GET", "pulls/5/reviews/7", ())):
     try:
         p.api(m, path, *f)
     except platform_gh.PlatformError:
         continue
     raise AssertionError((m, path))
 assert "DELETE" not in log() and "PUT" not in log() and "PATCH repos/o/r/issues/5" not in log(), log()
-for path in ("issues/7/comments?per_page=100", "labels?per_page=100", "issues?state=all&labels=x"):
+for path in ("issues/7/comments?per_page=100", "labels?per_page=100", "issues?state=all&labels=x", "pulls/5/reviews?per_page=100",
+             "pulls/5/reviews/7/comments?per_page=100"):
     assert p.api("GET", path, write=False).returncode == 0, path
 p.close()' || fail "o16a: api must refuse DELETE, PUT, PATCH of an issue, an encoded .. and unlisted routes"
 fi

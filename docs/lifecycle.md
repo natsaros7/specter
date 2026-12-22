@@ -43,7 +43,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | S07 | S |  | Leak tripwire | script |  | `orchestrator/publish.py#tripwire` | K45 | held `tripwire` |
 | S08 | S |  | Spec guard | script |  | `orchestrator/spec_station.py#guard_check` | K62 | exit 0 (every buildable task is guarded: story stopped, comment, nothing pushed) |
 | S09 | S |  | Push branches, open spec PR into integration | script |  | `orchestrator/spec_station.py#open_pr` | K48, K42 | held `infra` |
-| S10 | S |  | Maintainer approves by merging the spec PR | human |  | GitHub, `orchestrator/organize.py#approval` | K75, K57 | exit 0 (closed unmerged: story stopped) |
+| S10 | S |  | Maintainer approves by merging the spec PR | human |  | GitHub, `orchestrator/spec_review.py#approval` | K75, K57 | exit 0 (closed unmerged: story stopped) |
 | L01 | L |  | STOP/label | script |  | `orchestrator/task_loop.py#run_tasks` | K48 | exit 3 (stop) |
 | L02 | L |  | Story budget | script |  | `orchestrator/task_loop.py#budget` | K58 | held `decision` (over budget) |
 | L03 | L |  | Pick the lowest ready task at the integration tip | script |  | `orchestrator/task_loop.py#run_tasks` | K05 | exit 0 (nothing ready); exit 1 (only holds: holds comment) |
@@ -184,7 +184,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K54 | marker integrity | story marker fields well-formed; no bot PR without a marker | script | `orchestrator/organize.py#marker`, `orchestrator/organize.py#stage` |
 | K55 | card guard | a card naming only guarded paths is skipped | script | `orchestrator/operations.py#card_guarded` |
 | K56 | Spec: line | author is a maintainer; preconditions hold at the default tip | script | `orchestrator/organize.py#feature` |
-| K57 | spec approval | spec PR merged by a maintainer, or a maintainer removed specter:escalated after another's merge; closed unmerged stops | script | `orchestrator/organize.py#approval` |
+| K57 | spec approval | spec PR merged by a maintainer, or a maintainer removed specter:escalated after another's merge; closed unmerged stops | script | `orchestrator/spec_review.py#approval` |
 | K58 | story budget | reported cost of this story's local journals stays under organize.story_usd | script | `orchestrator/task_loop.py#budget` |
 | K59 | child outcome | rc 0 leaves a non-draft, unlabelled task PR; rc 1 released -> rerun once | script | `orchestrator/task_loop.py#run_tasks` |
 | K60 | spec containment | exactly the 3 files of one new kebab feature folder, regular, absent at base, no orch/<f>/ branch | script | `orchestrator/spec_station.py#accept` |
@@ -202,7 +202,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K72 | story tip gates | default branch's Gates on a fresh export of the tip, green, block ready at tip (ready.check_gates); result reused per tip | script | `orchestrator/operations.py#tip_gates`, `orchestrator/operations.py#tip_run` |
 | K73 | story PR exists | a story PR is in the marker at close | script | `orchestrator/story_pr.py#close` |
 | K74 | final review | the maintainer's review of the story PR | human | GitHub |
-| K75 | spec approval (human act) | maintainer reads and merges the spec PR | human | GitHub, `orchestrator/organize.py#approval` |
+| K75 | spec approval (human act) | maintainer reads and merges the spec PR | human | GitHub, `orchestrator/spec_review.py#approval` |
 | K76 | tier evidence | tiers.py --evidence: per tier eligible, hold or breach from Human-Findings, Fixes and revert trailers (warns, does not block) | script | `kit/scripts/tiers.py#evidence` |
 | K77 | Behaviour bullets | the writer report has `- ` bullets under ### Behaviour; one reformat dispatch (a retry) when not, before any gate runs | script | `orchestrator/assemble.py#behaviour`, `orchestrator/build.py#build` |
 | K78 | reformat keeps blockers | the reformatted review holds as many complete blockers as the report it replaces | script | `orchestrator/review.py#complete_blockers`, `orchestrator/review.py#verdict` |

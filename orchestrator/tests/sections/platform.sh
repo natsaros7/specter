@@ -93,12 +93,13 @@ p.close()
 PY
 # source grep: no approve, merge, close, branch delete or escalation-label removal anywhere in the orchestrator's code, in string
 # or list form; PATCH and the kit's merge_bar.py name (kitload.KIT_SURFACE) stay allowed. RE is proved on a scratch copy first.
-RE='pr["'"'"', ]+(merge|review|close)|--approve|--auto|/merge([^_]|$)|pulls/[^ "]*/reviews|--delete|git/refs|state=closed|--remove-label|(-X|--method)["'"'"', =]+(PUT|DELETE)|(^|[[:space:]"'"'"'])[:]refs/heads/'
+RE='pr["'"'"', ]+(merge|review|close)|--approve|--auto|/merge([^_]|$)|pulls/[^ "]*/reviews([^?/(]|$)|--delete|git/refs|state=closed|--remove-label|(-X|--method)["'"'"', =]+(PUT|DELETE)|(^|[[:space:]"'"'"'])[:]refs/heads/'
 mkdir -p "$S/scratch"
 for c in 'p.gh("api", "repos/o/r/pulls/5/merge")' '"pulls/5/merge' '"repos/o/r/merges"' '"scripts/merge_bar.py"' \
-  'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close","5")' 'p.gh("api","-X","PUT","x")' 'p.gh("api","--method","DELETE","x")' '["gh","pr","merge"]' 'p.gh("api","-X","PATCH","x")'; do
+  'p.gh("pr", "merge", "5")' 'p.gh("pr","review","5")' 'p.gh("pr","close","5")' 'p.gh("api","-X","PUT","x")' 'p.gh("api","--method","DELETE","x")' '["gh","pr","merge"]' 'p.gh("api","-X","PATCH","x")'\
+  '"pulls/5/reviews"' 'p._list("pulls/5/reviews?per_page=100")' 'p._list("pulls/5/reviews/7/comments?per_page=100")'; do
   printf '%s\n' "$c" > "$S/scratch/x.py"; hit=0; grep -qE "$RE" "$S/scratch/x.py" || hit=1
-  case $c in *PATCH*|*merge_bar*) [ $hit = 1 ] || fail "o13: the grep must allow: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
+  case $c in *PATCH*|*merge_bar*|*_list*) [ $hit = 1 ] || fail "o13: the grep must allow: $c";; *) [ $hit = 0 ] || fail "o13: the grep misses: $c";; esac
 done
 if grep -rnE "$RE" "$O" --include='*.py' --include='*.sh' --exclude-dir=tests; then fail "o13: a forbidden platform call is in orchestrator/"; fi
 grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"

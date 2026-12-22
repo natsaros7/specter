@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, send a spec back (#778)
+
+- A spec PR had two answers: merge it, or close it and start over. A "Request changes" review by a maintainer now sends the
+  spec back: the factory revises the same spec on the same PR, adds one commit and one comment naming the changed files and
+  what changed, and replaces the PR's section 1 when the planner rewrote it. A review made before the last revision waits
+  for you to review again. The story allows two revisions; a third request holds the story at you, and you then edit the
+  branch, merge as it is, or close the PR. A plain comment never sends a spec back (`orchestrator/spec_review.py`).
+
 ### Fixed, the spec station can pin citations without git (#779)
 
 - The planner's box mounts only the spec worktree, whose `.git` file points into the platform's clone, so every git

@@ -134,11 +134,13 @@ class Platform:
 
     def api(self, method, path, *fields, write=True):
         """gh api METHOD repos/<repo>/<path>: the repo is pinned here and only the routes this code uses are open: GET, POST and PATCH
-        on issue lists, issue comments and the label list, and GET alone on an item's events. No DELETE or PUT, no PATCH of an issue itself
-        (its body is never edited), and an encoded `..` matches no route. Task 5's source grep cannot see a method held in a variable, so this is the guard."""
+        on issue lists, issue comments and the label list, and GET alone on an item's events, a PR's reviews and a review's line comments. No DELETE or PUT,
+        no PATCH of an issue itself (its body is never edited), and an encoded `..` matches no route. Task 5's source grep cannot see a
+        method held in a variable, so this is the guard."""
         route = path.split("?")[0]
-        if method not in ("GET", "POST", "PATCH") or not re.fullmatch(r"issues(/\d+/(comments|events)|/comments/\d+)?|labels", route) \
-                or method == "PATCH" and not route.startswith("issues/comments/") or method != "GET" and route.endswith("/events"):
+        ok = r"issues(/\d+/(comments|events)|/comments/\d+)?|labels|pulls/\d+/reviews(/\d+/comments)?"
+        if method not in ("GET", "POST", "PATCH") or not re.fullmatch(ok, route) or method == "PATCH" and not route.startswith("issues/comments/") \
+                or method != "GET" and (route.endswith("/events") or route.startswith("pulls/")):
             raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")  # guard: ORCH_SELFTEST_ONLY=o16 O16_CASE=a
         full = f"repos/{self.repo}/{path}"
         return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())

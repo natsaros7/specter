@@ -72,7 +72,8 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 2. The spec: with a line `Spec: <feature>` in the card's body, the factory runs that spec from `main`; it needs
    `Status: In progress` in requirements.md (`orchestrator/core.py#status_fail`). Without the line, the factory's spec station
    writes the spec as a PR. Either way the maintainer approves the spec: by merging the spec PR, or by the PR that brought
-   the spec to `main`.
+   the spec to `main`. A spec PR has three answers: merge it to approve, submit a "Request changes" review to send it back
+   (the factory revises the spec on the same PR, at most twice; a third request holds the story for you), or close it to stop.
 3. No task issues: the factory reads `tasks.md` at its base. A task is ready when its `after:` tasks are ticked; a task
    without `after:` waits for every lower-numbered open task (`orchestrator/core.py#ready_tasks`). A last task whose line
    names the story PR and whose `after:` lists every other task is not run (`orchestrator/task_loop.py#story_task`).

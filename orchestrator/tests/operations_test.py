@@ -348,6 +348,7 @@ class UnbuildableTest(unittest.TestCase):
         (f / ".specs/features/g/design.md").write_text(DESIGN.split("### Task 2")[0])
         fixes, run = [], SimpleNamespace(task_wt=f, reports=f, journal=core.Journal("g", root=f / "state"), at_base=str, accept=lambda: "g", base="a" * 40,
                                          dispatch=lambda *a, **k: fixes.append(k["fix"]), kit=lambda *a: subprocess.CompletedProcess(a, 0, "", ""))
+        run.draft = lambda *a: spec_station.SpecRun.draft(run, *a)  # write() delegates its lint-and-fix loop to draft()
         with self.assertRaises(spec_station.Halt) as h:
             spec_station.SpecRun.write(run, {"title": "t"})
         self.assertEqual((h.exception.kind, h.exception.cause, len(fixes)), ("decision", "spec", 2))

@@ -8,12 +8,13 @@ The revise run is `SpecRun.revise()` in `orchestrator/spec_station.py` ([REQ-V35
 
 ## Decisions (the builder's, for review)
 
-- **"Made on the head commit" is the review's `commit.oid` equal to the PR's `headRefOid`**, both from one
-  `gh pr list --json reviews,headRefOid` read. No clock compare: after the factory pushes a revision, the old review is
+- **"Made on the head commit" is the review's `commit_id` equal to the PR's `headRefOid`.** The reviews come from REST
+  `GET pulls/<n>/reviews` (numeric ids, `user` with its `type`, `commit_id`, `html_url`), not from `gh pr list --json
+  reviews`, whose GraphQL ids the line-comment route cannot take. No clock compare: after the factory pushes a revision, the old review is
   on an older commit and the story waits by itself. A maintainer sends it back again with a new review.
 - **The newest deciding review wins.** Only APPROVED and CHANGES_REQUESTED decide; COMMENTED and DISMISSED never do, so a
   comment after a request does not cancel it, and an approval after a request does.
-- **Line comments** come from `GET pulls/<n>/reviews/<id>/comments`, the one route `Platform.api` gains, GET only. The
+- **Line comments** come from `GET pulls/<n>/reviews/<id>/comments`. `Platform.api` gains these two routes, GET only. The
   review body and comments are a maintainer's words, yet they pass `pr_text` and `escalation._fence` like any post: the
   rule is one screen for all posted text.
 - **Containment for a revision**: `git status --porcelain` from the spec head lists only ` M` or `M ` entries, each one
@@ -41,7 +42,7 @@ and `kit/playbooks/organize.md` say the same where they describe the spec PR.
 ## Tests
 
 G6 o31 (`orchestrator/tests/sections/organize.sh`) gains the send-back cases on the fake platform: `fakes/gh` serves
-`reviews` and `headRefOid` in `pr list` from `gh.prs` and the new comments route from `gh.reviewcomments`;
+`headRefOid` in `pr list` from `gh.prs`, and the two new GET routes from `gh.reviews` and `gh.reviewcomments`;
 `fakes/specwrite.py` gains a `revise` mode (an edit of `requirements.md` and a report with `## What changed` and a new
 `## Final PR section 1`) and modes for the containment cases. `orchestrator/tests/operations_test.py` keeps its
 approval cases green after the move.
