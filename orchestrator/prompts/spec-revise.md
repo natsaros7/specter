@@ -5,6 +5,7 @@ Your authority, and its limit: edit only the three files of `.specs/features/{fe
 `tasks.md`), where they are in your working directory. Add, delete and rename nothing, and touch no other path. The
 orchestrator checks this after you exit, and any other change stops the story and sends it to the maintainer. Leave git to
 the orchestrator: it commits for you and pushes to the same spec PR, and git may not work where you run.
+The commit your spec starts from is `{base}`: pin a citation to it in the plain-text form `path` (lines 9-19 at `{base}`).
 
 {rules}
 The feature already exists: wherever a rule above speaks of a new feature folder or name, keep this one's name and edit its files.

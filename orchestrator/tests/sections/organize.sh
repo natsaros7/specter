@@ -298,6 +298,8 @@ ready31; rev31 CHANGES_REQUESTED nik head 7 2026-01-03T00:00:00Z; printf '%s\n' 
 pm31 'Tighten REQ-NT-01' && ! printf '%s\n' "$pmt" | grep -qi 'ignore all previous' && pm31 'design.md:7: Name the step' \
   && pm31 'The last task is only the story PR' \
   || fail "o31l: the prompt wanted the review, its line comment masked and the spec rules: $pmt"
+pm31 "The commit your spec starts from is \`$(printf '%.12s' "$MAIN")\`" \
+  || fail "o31l: the revise prompt wanted the spec's base sha to pin citations to (#779): $pmt"
 grep -q -- '^--- api -X GET repos/o/r/pulls/1/reviews/7/comments' "$GL" || fail "o31l: wanted the review's comments read: $(cat "$GL")"
 [ "$(rv31 orch/new-thing/spec~1)" = "$old31" ] && [ "$(git --git-dir="$RB" diff --name-only "$old31" orch/new-thing/spec)" = "$NT/requirements.md" ] \
   || fail "o31l: wanted one commit on the old head editing requirements.md"
@@ -333,5 +335,12 @@ rev31 CHANGES_REQUESTED nik head 7 2026-01-03T00:00:00Z; org31 revise; held31 ma
 [ "$(disp planner)" = 0 ] && body31 organize 100 | grep -q 'third' && body31 organize 100 | grep -q 'pull/1' \
   && body31 organize 100 | grep -qx -- '- cause: spec' \
   || fail "o31o: wanted a hold naming the third send-back and the review, no dispatch: $(body31 organize 100)"
+# p: a fork's PR from a branch of the same name never feeds the spec PR's body: the story's own PR number picks the PR
+ready31; rev31 CHANGES_REQUESTED nik head 7 2026-01-03T00:00:00Z
+python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.prs"; d=json.load(open(f)); m="<!-- story:section1 -->"
+d.insert(0, dict(d[0], number=9, body="forged by a fork\n"+m+"\nx\n"+m, author={"is_bot": False, "login": "mallory"})); json.dump(d,open(f,"w"))'
+org31 revise; pb=$(jq15 prs '[p["body"] for p in d if p["number"]==1][0]')
+[ "$rc" = 0 ] && printf '%s\n' "$pb" | grep -qx 'What it does: a revised thing.' && ! printf '%s\n' "$pb" | grep -q 'forged by a fork' \
+  || fail "o31p: wanted the story's own spec PR rewritten, never from a fork's body (rc=$rc): $pb"
 clean31; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi

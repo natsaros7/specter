@@ -14,9 +14,10 @@ The revise run is `SpecRun.revise()` in `orchestrator/spec_station.py` ([REQ-V35
   on an older commit and the story waits by itself. A maintainer sends it back again with a new review.
 - **The newest deciding review wins.** Only APPROVED and CHANGES_REQUESTED decide; COMMENTED and DISMISSED never do, so a
   comment after a request does not cancel it, and an approval after a request does.
-- **Line comments** come from `GET pulls/<n>/reviews/<id>/comments`. `Platform.api` gains these two routes, GET only. The
-  review body and comments are a maintainer's words, yet they pass `pr_text` and `escalation._fence` like any post: the
-  rule is one screen for all posted text.
+- **Line comments** come from `GET pulls/<n>/reviews/<id>/comments`. `Platform.api` gains these two routes, GET only.
+  The source grep still bans every `pulls/…/reviews` string but these two whole read calls and the route list, since
+  `Platform.gh` passes `api` through. The review body and comments are a maintainer's words, yet they pass `pr_text` and
+  `escalation._fence` like any post: the rule is one screen for all posted text.
 - **Containment for a revision**: `git status --porcelain` from the spec head lists only ` M` or `M ` entries, each one
   of the three files, each a regular file; no nested repository. A new, deleted or renamed path halts as a tripwire.
 - **Every task guarded after a revision** holds at the maintainer rung (kind `spec-sent-back`) with the lines, and
@@ -24,7 +25,11 @@ The revise run is `SpecRun.revise()` in `orchestrator/spec_station.py` ([REQ-V35
 - **The bound** is the marker's `revisions` field (digits, checked in `marker()` like `spec_pr`). The third send-back holds
   before any dispatch: the maintainer then edits the branch, merges as it is, or closes the PR.
 - **The new kind** `spec-sent-back` in `escalation.KINDS`: category decision, rung maintainer, cause spec.
-- **The section 1 rewrite** uses `gh pr edit --body-file`, as `orchestrator/story_pr.py` does for the story PR.
+- **The section 1 rewrite** uses `gh pr edit --body-file`, as `orchestrator/story_pr.py` does for the story PR. It reads the
+  body of the PR the story recorded, by number: a fork's PR can share the branch name. A body without exactly one pair of
+  section 1 markers stays as it is.
+- **The revise prompt pins citations** to the spec's base, the merge base of the default branch and the spec head, since git
+  fails in the planner's box (#779).
 
 ## Docs
 

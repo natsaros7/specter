@@ -193,8 +193,9 @@ class SpecRun(Workspace, Dispatch):
             if not head:
                 raise Halt(1, f"the remote has no {spec} branch to revise", kind="infra")
             self.setup(head)
-            _, report = self.draft("spec-revise", {"feature": f, "rules": RULES.search(self.templates["spec"])[0], "review": review, "fix": ""},
-                                   lambda: self.accept_revision(f))
+            base = _git(self.sandbox, "merge-base", self.base, head).stdout.strip() or head  # where the spec began on the default branch (#779)
+            fields = {"feature": f, "rules": RULES.search(self.templates["spec"])[0], "review": review, "fix": "", "base": base[:12]}
+            _, report = self.draft("spec-revise", fields, lambda: self.accept_revision(f))
             self.commit(f"docs(specs): {f}, revised after a review of #{self.n}", self.ident)
             self.tripwire()
             self.guard_check(f)  # AllGuarded before the push
@@ -222,11 +223,11 @@ class SpecRun(Workspace, Dispatch):
         sec = escalation.section(report, "Final PR section 1")
         try:
             self.plat.post_comment(num, "spec-revise", key, self.body(text), self.plat.find_comment(num, "spec-revise", key))
-            body = (self.plat.prs("number,body", "--head", f"orch/{f}/spec") or [{}])[0].get("body") if sec else None
-            if body:
-                new = re.sub(rf"({SECTION}\n).*?(\n{SECTION})", lambda m: m[1] + self.body("\n".join(sec)) + m[2], body, count=1, flags=re.S)
+            prs = self.plat.prs("number,body", "--head", f"orch/{f}/spec") if sec else []  # a fork's PR may share the branch name
+            parts = next((p.get("body") or "" for p in prs if str(p["number"]) == str(num)), "").replace("\r\n", "\n").split(SECTION)
+            if len(parts) == 3:  # exactly one section 1 pair; an edited body without it is left as the maintainer wrote it
                 file = self.plat.dir / "spec-body.md"
-                file.write_text(new)
+                file.write_text(parts[0] + SECTION + "\n" + self.body("\n".join(sec)) + "\n" + SECTION + parts[2])
                 r = self.plat.gh("pr", "edit", str(num), "--body-file", str(file))
                 if r.returncode:
                     raise Halt(1, f"gh pr edit failed after the push (exit {r.returncode}): {r.stderr.strip()[-200:]}", kind="infra")
