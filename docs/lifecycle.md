@@ -1,7 +1,7 @@
 # The factory's lifecycle: every step and check
 
 Every step and every check of a story and of one task run in the factory, the one source of `docs/img/story-journey.svg`, `docs/img/task-run.svg` and `docs/overview/task-flow.html`.
-Traced from the code at `08e2354` (the v290 story base, after v280); the review depth (T20, K34) was read again at `c3d15a7`; the spec send-back and the `plan` kit-contract check (`orchestrator/kitload.py#contract_fail`) are not in the tables yet, and the rest is not re-traced; each Where cites `path#symbol`, which `spec_lint --cites` checks.
+Traced from the code at `9926154` (v0.15.0, VERSION 0.16.0-dev); each Where cites `path#symbol`, which `spec_lint --cites` checks.
 Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check` (G4) fails on a kind the rung map lacks, an undefined check, or a script step with no symbol.
 
 ## Phases
@@ -9,10 +9,10 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | Phase | Name | Steps |
 |---|---|---|
 | O | Organizer intake (one organize.py invocation) | O01-O13 |
-| S | Spec station (stage spec, once per story) | S01-S10 |
+| S | Spec station (stage spec, once per story; stage spec-revise, at most twice) | S01-S20 |
 | L | Task loop (stage tasks, inside organize.py) | L01-L06 |
 | T | Task run (task.run_task) | T01-T35 |
-| E | Escalation (any halt in T, any story hold) | E01-E11 |
+| E | Escalation (any halt in T, any story hold) | E01-E12 |
 | B | Merge at the bar (per task PR) | B01-B13 |
 | C | Story close (stage close; review retries C07) | C01-C07 |
 | H | Human end | H01-H04 |
@@ -36,14 +36,24 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | O13 | O |  | DECISION task: a human ticks it in the integration branch | human |  | GitHub, `orchestrator/organize.py#run` | - | - |
 | S01 | S |  | Story budget | script |  | `orchestrator/organize.py#run` | K58 | held `decision` (over budget) |
 | S02 | S |  | Egress, worktrees at default tip, invariants | script |  | `orchestrator/spec_station.py#run`, `orchestrator/spec_station.py#setup` | K10, K13 | held `infra` |
-| S03 | S |  | Planner writes the spec (spec-1) | agent | planner | `orchestrator/spec_station.py#write` | K16, K17, K10, K18, K19, K21, K22, K23 | held at the dispatch halt's kind: `budget-build`, `infra`, `tripwire`, `decision` |
-| S04 | S |  | Accept: containment | script |  | `orchestrator/spec_station.py#accept` | K27, K19, K60 | held `tripwire` |
-| S05 | S |  | spec_lint on the draft | script |  | `orchestrator/spec_station.py#write` | K61 | to S03 (first FAIL: one fix dispatch with the lint output); held `decision` (second FAIL) |
+| S03 | S |  | Planner writes the spec (spec-1) | agent | planner | `orchestrator/spec_station.py#write`, `orchestrator/spec_station.py#draft` | K16, K17, K10, K18, K19, K21, K22, K23 | held at the dispatch halt's kind: `budget-build`, `infra`, `tripwire`, `decision` |
+| S04 | S |  | Accept: containment | script |  | `orchestrator/spec_station.py#accept`, `orchestrator/spec_station.py#changes` | K27, K19, K60 | held `tripwire` |
+| S05 | S |  | spec_lint on the draft | script |  | `orchestrator/spec_station.py#draft` | K61 | to S03 (first FAIL: one fix dispatch with the lint output); held `decision` (second FAIL) |
 | S06 | S |  | Commit the spec | script |  | `orchestrator/workspace.py#commit` | K27, K19 | held `tripwire` |
 | S07 | S |  | Leak tripwire | script |  | `orchestrator/publish.py#tripwire` | K45 | held `tripwire` |
 | S08 | S |  | Spec guard | script |  | `orchestrator/spec_station.py#guard_check` | K62 | exit 0 (every buildable task is guarded: story stopped, comment, nothing pushed) |
 | S09 | S |  | Push branches, open spec PR into integration | script |  | `orchestrator/spec_station.py#open_pr` | K48, K42 | held `infra` |
-| S10 | S |  | Maintainer approves by merging the spec PR | human |  | GitHub, `orchestrator/spec_review.py#approval` | K75, K57 | exit 0 (closed unmerged: story stopped) |
+| S10 | S |  | Maintainer answers the spec PR: merge approves, a Request changes review sends it back, closing stops | human |  | GitHub, `orchestrator/spec_review.py#approval`, `orchestrator/spec_review.py#sent_back` | K75, K57, K81 | to S11 (Request changes on the PR's head: stage spec-revise); held `spec-sent-back` (a third send-back, before any dispatch); exit 0 (closed unmerged: story stopped) |
+| S11 | S |  | Revise: egress, fetch the spec branch, worktrees at its head, invariants | script |  | `orchestrator/spec_review.py#revise_step`, `orchestrator/spec_station.py#revise`, `orchestrator/spec_station.py#setup` | K10, K13 | held `infra` (no spec branch on the remote, worktree) |
+| S12 | S |  | Planner revises the spec from the review's words (spec-revise-1) | agent | planner | `orchestrator/spec_station.py#revise`, `orchestrator/spec_station.py#draft` | K16, K17, K10, K18, K19, K21, K22, K23, K42 | held at the dispatch halt's kind: `budget-build`, `infra`, `tripwire`, `decision` |
+| S13 | S |  | Accept: an edit of the spec's three files only | script |  | `orchestrator/spec_station.py#accept_revision`, `orchestrator/spec_station.py#changes` | K27, K19, K82 | held `tripwire` |
+| S14 | S |  | spec_lint on the revision | script |  | `orchestrator/spec_station.py#draft` | K61 | to S12 (first FAIL: one fix dispatch with the lint output); held `decision` (second FAIL) |
+| S15 | S |  | Commit the revision on the spec branch's head | script |  | `orchestrator/workspace.py#commit` | K27, K19 | held `tripwire` |
+| S16 | S |  | Leak tripwire | script |  | `orchestrator/publish.py#tripwire` | K45 | held `tripwire` |
+| S17 | S |  | Spec guard on the revision | script |  | `orchestrator/spec_station.py#guard_check` | K62 | held `spec-sent-back` (every buildable task is guarded: nothing pushed) |
+| S18 | S |  | Push the spec branch, no force | script |  | `orchestrator/spec_station.py#revise` | K48 | held `infra` (git branch or push failed, or the branch moved meanwhile) |
+| S19 | S |  | Count the revision in the story marker | script |  | `orchestrator/spec_review.py#revise_step`, `orchestrator/organize.py#save` | K48 | exit 1 (platform error) |
+| S20 | S |  | One comment on the spec PR, section 1 replaced; back to S10 | script |  | `orchestrator/spec_station.py#announce` | K42, K48 | held `infra` (a platform write or gh pr edit failed: the commit is already pushed) |
 | L01 | L |  | STOP/label | script |  | `orchestrator/task_loop.py#run_tasks` | K48 | exit 3 (stop) |
 | L02 | L |  | Story budget | script |  | `orchestrator/task_loop.py#budget` | K58 | held `decision` (over budget) |
 | L03 | L |  | Pick the lowest ready task at the integration tip | script |  | `orchestrator/task_loop.py#run_tasks` | K05 | exit 0 (nothing ready); exit 1 (only holds: holds comment) |
@@ -54,26 +64,27 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | T02 | T | setup | Precheck | script |  | `orchestrator/prepare.py#precheck` | K03, K04, K05, K06, K07, K08 | exit 2 (bad input, nothing created) |
 | T03 | T | setup | Locks | script |  | `orchestrator/task.py#run_task` | K09 | exit 2 (another run) |
 | T04 | T | setup | Egress relay (container) | script |  | `orchestrator/task.py#run_task` | K10 | `infra` |
-| T05 | T | setup | Resume reconcile (platform) | script |  | `orchestrator/resume.py#resume` | K11, K48 | `decision` (rows 2, 9); `unexpected` (rows 5, 8a, 10, 12, 14a, last); exit 0 (rows 3, 4, 6, 7, 11); exit 1 (row 13: repost the escalation) |
-| T06 | T | setup | Claim: plan row + task_start | script |  | `orchestrator/resume.py#claim` | K48 | `infra` (nothing posted) |
+| T05 | T | setup | Resume reconcile (platform) | script |  | `orchestrator/resume.py#resume` | K11, K48 | `decision` (rows 2, 9); `unexpected` (rows 5, 8a, 10, 12, 14a, last); exit 0 (rows 3, 4, 6, 7, 11); exit 1 (row 13: repost the escalation); to T06 (row 12a: an interrupted run, proved gone, is reset and named on the plan row) |
+| T06 | T | setup | Claim: plan row + task_start | script |  | `orchestrator/resume.py#claim`, `orchestrator/record.py#plan_row` | K48 | `infra` (nothing posted) |
 | T07 | T | setup | Setup worktrees and invariants | script |  | `orchestrator/prepare.py#setup` | K12, K13 | `decision` (remote unsafe); `infra` (worktree) |
 | T08 | T | setup | Preflight command | script |  | `orchestrator/prepare.py#preflight` | K14 | `preflight` |
 | T09 | T | setup | Gates table runnable | script |  | `orchestrator/prepare.py#check_gates` | K15 | `decision` |
+| T09a | T | setup | JDK from the base's .sdkmanrc (container runtime) | script |  | `orchestrator/prepare.py#jdk_prep`, `orchestrator/toolchain.py#prep` | K83 | `decision` (a bad .sdkmanrc); `infra` (the install failed or timed out) |
 | T10 | T | pass list | Inspector writes the pass list | agent | inspector | `orchestrator/passlist.py#write_list` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K24, K25 | `decision` (a decision asked, not a numbered list); `budget-review` (cap reached); `infra` (dispatch failed); `tripwire` (containment) |
 | T11 | T | pass list | Pass list citation check | script |  | `orchestrator/passlist.py#bad_cites` | K26, K19 | to T10 (first FAIL: one retry, outside the cap); `review-shape` (second FAIL); `decision` (spec_lint.py missing at the base); `infra` (spec_lint --cites failed to run) |
 | T12 | T | pass list | Commit round 0: pass list | script |  | `orchestrator/passlist.py#pass_list` | K27, K19 | `tripwire` |
-| T13 | T | build | Build dispatch (round r) | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/dispatch.py#dispatch` | K16, K17, K10, K18, K19, K21, K22, K23 | to T13 (network error: one retry after a wait, outside the cap); `budget-build` (cap reached); `infra` (timeout, rc, no report); `tripwire` (containment, report file); exit 3 (STOP file) |
+| T13 | T | build | Build dispatch (round r) | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/dispatch.py#dispatch` | K16, K17, K10, K18, K19, K21, K22, K23 | to T13 (network error: one retry after a wait, outside the cap); `budget-build` (cap reached); `infra` (timeout, rc, no report); `tripwire` (containment, report file); `decision` (the guarded list for the prompt cannot be read); `infra` (the guarded check fails to run); exit 3 (STOP file) |
 | T14 | T | build | Tick task n in tasks.md (platform) | script |  | `orchestrator/build.py#write_tick` | - | - |
 | T15 | T | build | Commit round r | script |  | `orchestrator/workspace.py#commit` | K27, K19 | `tripwire` |
-| T16 | T | build | Trust check | script |  | `orchestrator/build.py#trust_check` | K19, K28, K29, K30, K31 | `guarded-task` (every hit declared in Touches); `tripwire` (else) |
+| T16 | T | build | Trust check | script |  | `orchestrator/build.py#trust_check` | K19, K28, K29, K30, K31 | `guarded-task` (every hit declared in Touches); `tripwire` (else); `decision` (tiers.py missing at base, or .specs/kit links outside the base); `infra` (the check fails to run) |
 | T17 | T | build | Writer asks for a decision | script |  | `orchestrator/build.py#build` | K24 | `decision` |
 | T17a | T | build | One reformat when the writer report has no Behaviour bullets | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/assemble.py#behaviour` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K77 | `unexpected` (still no Behaviour bullets after one reformat); `infra` (dispatch failed); `tripwire` (it edited the worktree) |
-| T18 | T | gates | Gates in the gate container | script |  | `orchestrator/gaterun.py#gates`, `orchestrator/gaterun.py#gate_container` | K32, K33, K19 | to T19 (rc 1, red); `gate-limit` (timeout, output cap, export size); `docker` (env fault); `unexpected` (rc not 0 or 1); `tripwire` (green without one Gates block); `infra` (the gate container failed) |
+| T18 | T | gates | Gates in the gate container | script |  | `orchestrator/gaterun.py#gates`, `orchestrator/gaterun.py#gate_container` | K32, K33, K19 | to T19 (rc 1, red); `gate-limit` (timeout, output cap, export size); `docker` (env fault); `unexpected` (rc not 0 or 1); `tripwire` (green without one Gates block); `infra` (the gate container or its Docker sidecar failed) |
 | T19 | T | gates | Red gates: next fix round or halt | script |  | `orchestrator/task.py#to_green` | - | to T13 (a fix round left); `gates-repeat` (red the same way as the round before, a round still left); `gates` (red after the last round) |
-| T20 | T | review | Tier label and reviewer depth | script |  | `orchestrator/review.py#tier` | K34, K19 | `infra` (tiers.py rc); `decision` (no runner reaches the label's tier) |
+| T20 | T | review | Tier label of the worker's change and reviewer depth | script |  | `orchestrator/review.py#tier`, `orchestrator/review.py#tier_view`, `orchestrator/review.py#pick_runner` | K34, K19 | `infra` (tiers.py rc, the tier view's git failed); `decision` (tiers.py missing at base, no runner reaches the label's tier) |
 | T21 | T | review | Review prep | script |  | `orchestrator/review.py#review` | K19, K35 | `infra` (worktree); `decision` (scanner missing, bad allow-list) |
-| T22 | T | review | Inspector reviews | agent | inspector | `orchestrator/review.py#review` | K16, K17, K10, K18, K19, K21, K22, K23, K20 | `budget-review` (cap reached); `infra` (dispatch failed); `tripwire` (containment) |
-| T23 | T | review | Parse the verdict | script |  | `orchestrator/review.py#verdict`, `orchestrator/review.py#parse_review`, `orchestrator/review.py#review` | K37, K38, K39 | to T23a (a shape fault); `tripwire` (the reviewer edited code) |
+| T22 | T | review | Inspector reviews: the whole patch first, after blockers the fix since the last review | agent | inspector | `orchestrator/review.py#review`, `orchestrator/review.py#scope` | K16, K17, K10, K18, K19, K21, K22, K23, K20 | `budget-review` (cap reached); `infra` (dispatch failed); `tripwire` (containment) |
+| T23 | T | review | Parse the verdict | script |  | `orchestrator/review.py#verdict`, `orchestrator/review.py#parse_review`, `orchestrator/review.py#review` | K37, K38, K39, K80 | to T23a (a shape fault); `tripwire` (the reviewer edited code) |
 | T23a | T | review | One reformat of a review in the wrong shape | agent | inspector | `orchestrator/review.py#verdict` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K38, K78 | `review-shape` (a second shape fault, or fewer complete blockers kept); `infra` (dispatch failed); `tripwire` (it edited the worktree) |
 | T24 | T | review | Blockers: next fix round or leave the loop | script |  | `orchestrator/task.py#to_green` | K36 | to T13 (blockers, a fix round left); `review` (blockers after the last round) |
 | T25 | T | assemble | Assemble pr.md | script |  | `orchestrator/assemble.py#pr` | K40, K41, K42, K19 | `infra` (sort_diff rc); `tripwire` (no Gates block); `decision` (scanner missing) |
@@ -99,9 +110,10 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | E09 | E |  | Story hold: the label, one comment with cause and rung; a factory defect is filed as its own issue | script |  | `orchestrator/organize.py#hold` | K79, K48, K42 | to E10 (a manager rung, no factory defect, container runtime); held at its rung (else) |
 | E10 | E |  | Story seat answers a manager-rung hold, once per stage | agent | planner | `orchestrator/organize.py#ask`, `orchestrator/spec_station.py#StorySeat` | K16, K10, K18, K19, K20, K21, K22, K23, K49, K79 | held at its rung (seat failed or did not release); held at the board (this stage was released once) |
 | E11 | E |  | Story release: one comment; the next run reruns the stage, once | script |  | `orchestrator/organize.py#released` | K48, K42 | held (the release comment failed) |
+| E12 | E |  | Settle a task the maintainer finished by hand: one `settled` line in the escalated run's journal, read by the board only | script |  | `orchestrator/specter_run.py#settle` | - | exit 2 (the run did not end escalated: nothing written); exit 0 (already settled) |
 | B01 | B |  | organize exits 4 'bar-merge: #<pr> feature=<f>' | script |  | `orchestrator/task_loop.py#run_tasks`, `orchestrator/organize.py#run` | - | - |
 | B02 | B |  | Driver checks clone and PR shape | script |  | `tests/live/factory/line.py#drive` | K70 | exit 2 |
-| B03 | B |  | merge_bar: PR state | script |  | `kit/scripts/merge_bar.py#merge` | K63 | to B13 (refused, exit 1) |
+| B03 | B |  | merge_bar (the clone's installed .specs/kit copy): PR state | script |  | `kit/scripts/merge_bar.py#merge` | K63 | to B13 (refused, exit 1) |
 | B04 | B |  | Fetch PR head and base | script |  | `kit/scripts/merge_bar.py#merge` | - | to B13 (exit 2) |
 | B05 | B |  | provenance.py | script |  | `kit/scripts/provenance.py#check` | K64 | to B13 (refused, exit 1) |
 | B06 | B |  | Provenance head == REST head | script |  | `kit/scripts/merge_bar.py#merge` | K65 | to B13 (refused, exit 1) |
@@ -114,35 +126,35 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | B13 | B |  | Driver handles merge_bar's exit | script |  | `tests/live/factory/line.py#drive`, `tests/live/factory/line.py#refuse` | K69 | to O01 (rc 0, or the audit clean within its retries: run organize again); exit 1 (refused: task held) |
 | C01 | C |  | Every task but the story-PR task ticked | script |  | `orchestrator/organize.py#tip_stage` | - | - |
 | C02 | C |  | Story PR exists | script |  | `orchestrator/story_pr.py#close` | K73 | held `unexpected` |
-| C03 | C |  | Gates at the story tip | script |  | `orchestrator/operations.py#tip_gates`, `orchestrator/operations.py#tip_run` | K71, K72, K33 | held `gates` (red or a conflict, no seat asked); held `infra` (container or merge-tree error); held `docker` (env fault); held `gate-limit` (timeout, output cap); held `unexpected` (odd rc); held `tripwire` (not one Gates block, block not ready at the tip); held `decision` (bad Gates table) |
+| C03 | C |  | Gates at the story tip | script |  | `orchestrator/operations.py#tip_gates`, `orchestrator/operations.py#tip_run` | K71, K72, K33, K83 | held `gates` (red or a conflict, no seat asked); held `infra` (container, Docker sidecar, JDK install or merge-tree error); held `docker` (env fault); held `gate-limit` (timeout, output cap); held `unexpected` (odd rc); held `tripwire` (not one Gates block, block not ready at the tip); held `decision` (bad Gates table or .sdkmanrc) |
 | C04 | C |  | Fill story PR sections 3, 4, 6, 8 | script |  | `orchestrator/story_pr.py#close` | K42 | - |
 | C05 | C |  | Retro input comment | script |  | `orchestrator/story_pr.py#retro_input` | K42, K48 | exit 1 (platform error) |
 | C06 | C |  | FILLED marker, gh pr edit | script |  | `orchestrator/story_pr.py#close` | K48 | held `infra` (gh pr edit failed) |
 | C07 | C |  | Story end: cleanup and digest | script |  | `orchestrator/operations.py#story_end`, `orchestrator/operations.py#cleanup` | K48, K42 | - |
 | H01 | H |  | Final review; pr_body.py fill; mark ready | human |  | GitHub, `orchestrator/operations.py#story_end` | K74 | - |
 | H02 | H |  | Maintainer merges the story PR into main | human |  | GitHub | K74 | - |
-| H03 | H |  | Next organize skips the story as done | script |  | `orchestrator/organize.py#choose` | - | - |
+| H03 | H |  | Next organize skips the story as done and names the cleanup the bot never does (close the card, delete its orch branches) | script |  | `orchestrator/organize.py#choose` | - | - |
 | H04 | H |  | Evidence after merge (by hand) | human |  | `kit/scripts/tiers.py#evidence` | K76 | - |
 
 ## Checks
 
 | Id | Check | Verifies | Actor | Where |
 |---|---|---|---|---|
-| K01 | config schema | runner model ids, inspector model != builder model, runtime, container_allowed, box token, host refuses Bash, max_dispatches 1..7, story_usd | script | `orchestrator/core.py#load_config` |
+| K01 | config schema | runner model ids, inspector model != builder model, runtime, container_allowed, box token, host refuses Bash, max_dispatches 1..7, story_usd, gate_docker only with runtime container and a gate_image | script | `orchestrator/core.py#load_config` |
 | K02 | platform start | container runtime, platform section, token_cmd one line exit 0, stop label not set | script | `orchestrator/platform_gh.py#start` |
 | K03 | sandbox clean git repo | sandbox is a git repo with a clean tree | script | `orchestrator/prepare.py#precheck` |
-| K04 | feature preconditions | kebab feature, requirements/tasks at HEAD, Status In progress, no sub-numbered ids, no unticked DECISION, full spec_lint | script | `orchestrator/core.py#preconditions` |
+| K04 | feature preconditions | kebab feature, requirements/tasks at HEAD, Status In progress, no sub-numbered ids, no unticked DECISION, the kit's contract at HEAD is one this orchestrator drives, full spec_lint | script | `orchestrator/core.py#preconditions`, `orchestrator/kitload.py#contract_fail` |
 | K05 | task ready | after: tasks ticked, else every lower task ticked | script | `orchestrator/core.py#ready_tasks` |
 | K06 | sandbox at integration tip | sandbox HEAD == orch/<f>/integration tip (main for the first task) | script | `orchestrator/prepare.py#precheck` |
 | K07 | labels exist (task) | specter:escalated, follow-up, stop exist | script | `orchestrator/prepare.py#precheck` |
 | K08 | prerequisites merged | no ticked prerequisite with an open, unmerged orch PR | script | `orchestrator/resume.py#unmerged` |
 | K09 | single run lock | flock per sandbox, per task, per organizer | script | `orchestrator/workspace.py#lock` |
 | K10 | egress relay up | proxy started and alive before each dispatch | script | `orchestrator/egress.py#start`, `orchestrator/egress.py#check` |
-| K11 | resume table | rows 1-15: escalated item, PR state, branch vs journaled pushes, maintainer actor on close/delete/unlabel, live earlier run | script | `orchestrator/resume.py#decide` |
+| K11 | resume table | rows 1-15: escalated item, PR state, branch vs journaled pushes, maintainer actor on close/delete/unlabel, live earlier run; an earlier run interrupted before any push whose process ps proves gone is reset and run fresh (12a), else it halts `unexpected` (12) | script | `orchestrator/resume.py#decide` |
 | K12 | push remote safety | no push into the sandbox's own remote, no insteadOf rewrite, bare remote marked ours | script | `orchestrator/workspace.py#check_remote` |
 | K13 | worktree at base | base and task worktree HEAD == base | script | `orchestrator/prepare.py#setup` |
 | K14 | preflight command | configured preflight exits 0 within 120 s | script | `orchestrator/prepare.py#preflight` |
-| K15 | gates table runnable | a Gate/Command table at base; container: no docker row; host: only sh/bash/python3 <guarded script> and mkdir -p | script | `orchestrator/gatebox.py#refusal` |
+| K15 | gates table runnable | a Gate/Command table at base; container: no row naming docker unless gate_docker; host: only sh/bash/python3 <guarded script> and mkdir -p | script | `orchestrator/gatebox.py#refusal` |
 | K16 | STOP file | ~/.specter-run/STOP absent before a dispatch | script | `orchestrator/dispatch.py#dispatch_once` |
 | K17 | max_dispatches cap | dispatches that are neither a seat nor a retry stay under max_dispatches; reached, the step's role decides the kind (`budget-review` for the inspector, else `budget-build`) | script | `orchestrator/dispatch.py#dispatch_once` |
 | K18 | outbox fresh | the dispatch's outbox dir is created new | script | `orchestrator/dispatch.py#dispatch_once` |
@@ -156,12 +168,12 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K26 | pass list citations | spec_lint --cites FAILs in done-<n>.md that no build can cure | script | `orchestrator/passlist.py#bad_cites` |
 | K27 | no nested repo | no .git entry below the worktree root before git add | script | `orchestrator/workspace.py#nested_repos` |
 | K28 | no symlink or gitlink | diff base..head adds or changes no 120000/160000 mode | script | `orchestrator/build.py#trust_check` |
-| K29 | guarded paths | no file matching tiers.GUARDED + GUARD_EXTRA changed; pass list unchanged since round 0 | script | `orchestrator/build.py#trust_check`, `orchestrator/workspace.py#guarded` |
+| K29 | guarded paths | no file matching tiers.GUARDED + GUARD_EXTRA (.sdkmanrc included), each base Gates row's entry script or a linked kit's target changed; pass list unchanged since round 0 | script | `orchestrator/build.py#trust_check`, `orchestrator/workspace.py#guarded` |
 | K30 | ratchet | .specs/spec-kit.json changed only by tightening hygiene pins/long_lines/functions | script | `orchestrator/ratchet.py#check` |
 | K31 | tick only | tasks.md is the base's with only task n ticked, mode unchanged | script | `orchestrator/build.py#tick_ok` |
-| K32 | project gates | the base's Gates table, run by the base's gates.py in a gate container on a fresh export of head; a task round runs the rows its diff claims (`--scope`, v265) when the base's kit knows it | script | `orchestrator/gaterun.py#gates`, `kit/scripts/gates.py#main` |
+| K32 | project gates | the base's Gates table, run by the base's gates.py in a gate container on a fresh export of head; a task round runs the rows its diff claims (`--scope`, v265) when the base's kit knows it; the base's .sdkmanrc JDK first, and with gate_docker a per-run rootless Docker sidecar | script | `orchestrator/gaterun.py#gates`, `kit/scripts/gates.py#main` |
 | K33 | gate output sanity | no timeout, no docker env fault, output under the cap, export under the cap, rc 0 or 1, green ends in exactly one Gates block | script | `orchestrator/gaterun.py#gates`, `orchestrator/operations.py#tip_run` |
-| K34 | reviewer depth | tiers.py --range label's reviewer tier reached by `runners.inspector`'s model, else by the inspector's command on `runners.planner.model` (journal `review_depth`); neither: halt (tiers.py run twice) | script | `orchestrator/review.py#tier` |
+| K34 | reviewer depth | tiers.py --range on the worker's change (the pass list and the tasks.md tick put back as at base in a tier view commit, never pushed): the label's reviewer tier reached by `runners.inspector`'s model, else by the inspector's command on `runners.planner.model` (journal `review_depth`); neither: halt (tiers.py run twice) | script | `orchestrator/review.py#tier`, `orchestrator/review.py#tier_view`, `orchestrator/review.py#pick_runner` |
 | K35 | reviewer input screen | scan_text masks flagged lines of the builder report and withholds it past a limit; a missing scanner halts (warns, does not block) | script | `orchestrator/review.py#screened` |
 | K36 | LLM review verdict | inspector's verdict table: complete blockers send the task back a fix round | agent | `orchestrator/review.py#verdict`, `orchestrator/review.py#review` |
 | K37 | reviewer edited nothing | review worktree status clean after the review | script | `orchestrator/review.py#review` |
@@ -188,8 +200,8 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K58 | story budget | reported cost of this story's local journals stays under organize.story_usd | script | `orchestrator/task_loop.py#budget` |
 | K59 | child outcome | rc 0 leaves a non-draft, unlabelled task PR; rc 1 released -> rerun once | script | `orchestrator/task_loop.py#run_tasks` |
 | K60 | spec containment | exactly the 3 files of one new kebab feature folder, regular, absent at base, no orch/<f>/ branch | script | `orchestrator/spec_station.py#accept` |
-| K61 | spec lint | the base's spec_lint on the draft, and every buildable task has a Touches bullet naming more than tasks.md; one fix dispatch | script | `orchestrator/spec_station.py#write` |
-| K62 | spec guard | not every buildable task touches a guarded path | script | `orchestrator/spec_station.py#guard_check` |
+| K61 | spec lint | the base's spec_lint on the draft, and every buildable task has a Touches bullet naming more than tasks.md; one fix dispatch | script | `orchestrator/spec_station.py#draft` |
+| K62 | spec guard | not every buildable task touches a guarded path (its Touches and its own tasks.md line) | script | `orchestrator/spec_station.py#guard_check`, `orchestrator/operations.py#by_hand` |
 | K63 | bar PR state | open, not draft, base is not the default branch | script | `kit/scripts/merge_bar.py#merge` |
 | K64 | provenance | Gates block holds at head against base's table; reviewed at == head or only clean base merges after it | script | `kit/scripts/provenance.py#check` |
 | K65 | provenance head | provenance's printed head == REST head | script | `kit/scripts/merge_bar.py#merge` |
@@ -207,3 +219,7 @@ Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check`
 | K77 | Behaviour bullets | the writer report has `- ` bullets under ### Behaviour; one reformat dispatch (a retry) when not, before any gate runs | script | `orchestrator/assemble.py#behaviour`, `orchestrator/build.py#build` |
 | K78 | reformat keeps blockers | the reformatted review holds as many complete blockers as the report it replaces | script | `orchestrator/review.py#complete_blockers`, `orchestrator/review.py#verdict` |
 | K79 | story seat | a manager-rung story hold that is no factory defect, on the container runtime, asks its seat once per stage; only a posted release unlabels the story | script | `orchestrator/organize.py#hold`, `orchestrator/spec_station.py#StorySeat` |
+| K80 | re-review accounting | after a review left blockers, the next one reads the fix since it; each quoted blocker is listed again or closed with a `- closed:` line, else it becomes an unconfirmed advisory and is asked again (warns, does not block) | script | `orchestrator/review.py#scope`, `orchestrator/review.py#verdict` |
+| K81 | spec send-back | the newest APPROVED or CHANGES_REQUESTED review by a listed maintainer asks for changes on the spec PR's head; at most two revisions per story | script | `orchestrator/spec_review.py#sent_back` |
+| K82 | revision containment | the change from the spec branch's head is a non-empty edit (` M` or `M `) of the feature's three spec files only | script | `orchestrator/spec_station.py#accept_revision` |
+| K83 | JDK toolchain | the root .sdkmanrc names a valid java id; it installs into the specter-jdk volume within its bound | script | `orchestrator/toolchain.py#jdk`, `orchestrator/toolchain.py#prep` |
