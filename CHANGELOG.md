@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a green factory gate run keeps what it ran (#770)
+
+- `gates.py` prints each passing row's output, indented and cut to its last 200,000 characters, before the `### Gates` block
+  when `GATES_PASS_OUTPUT` is set and the run is green. The factory's gate container sets it, so a run's kept
+  `gate-<n>.out` shows the build's test counts. Before, a green run kept one line per gate (for Maven, `Finished at: ...`),
+  and checking that url-shortener's Redis IT had really run meant re-running Maven by hand. A red run, a host run and the
+  pre-push hook print what they did before.
+
 ### Fixed, `gates.py --head` gates a copy a Docker VM can see (#765)
 
 - The `--head` worktree now sits under `<git common dir>/specter/heads/`, beside the clone, instead of under `$TMPDIR`.

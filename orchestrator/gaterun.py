@@ -23,8 +23,9 @@ def env_fault(text):
 
 
 def one_block(text):
-    """True when the output ends in exactly one Gates block, its verdict line last: a green gates.py prints no gate output, so a
-    second block or text after the verdict came from elsewhere. Gates.gates and the story's tip gate run (operations.py) both ask."""
+    """True when the output ends in exactly one Gates block, its verdict line last: a green gates.py prints gate output only
+    indented (GATES_PASS_OUTPUT, #770), so a second block or text after the verdict came from elsewhere. Gates.gates and the
+    story's tip gate run (operations.py) both ask."""
     lines = text.rstrip().splitlines()
     return sum(l == "### Gates" for l in lines) == 1 and lines[-1].startswith("- verdict: ")
 
