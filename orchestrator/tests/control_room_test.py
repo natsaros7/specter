@@ -1,5 +1,5 @@
-"""v350 control room: the board model tells the truth (REQ-V350-01..03), and `serve` shows it live with health and STOP
-(REQ-V350-04..06). Journals in a temp state dir, a fake docker on PATH, the server on an ephemeral port in a thread.
+"""v370 control room: the board model tells the truth (REQ-V370-01..03), and `serve` shows it live with health and STOP
+(REQ-V370-04..06). Journals in a temp state dir, a fake docker on PATH, the server on an ephemeral port in a thread.
 Run: python3 control_room_test.py"""
 import http.client
 import json
@@ -57,7 +57,7 @@ class Tmp(unittest.TestCase):
 
 
 class Live(Tmp):
-    """REQ-V350-01: live is the run's process, not a clock."""
+    """REQ-V370-01: live is the run's process, not a clock."""
 
     def test_should_read_live_when_the_runs_process_runs(self):
         self.assertIs(board_proc.alive(self.me), True)
@@ -86,7 +86,7 @@ class Live(Tmp):
 
 
 class Story(Tmp):
-    """REQ-V350-02: organizer journals are a story lane, never ghost tasks."""
+    """REQ-V370-02: organizer journals are a story lane, never ghost tasks."""
 
     def setUp(self):
         super().setUp()
@@ -137,7 +137,7 @@ class Story(Tmp):
 
 
 class Waiting(Tmp):
-    """REQ-V350-03: a rerun settles an escalation; the cast shows what the run ran."""
+    """REQ-V370-03: a rerun settles an escalation; the cast shows what the run ran."""
 
     def esc(self, rid, t):
         work = self.state / "work" / rid
@@ -175,7 +175,7 @@ STREAM += [{"type": "assistant", "message": {"content": [{"type": "tool_use", "i
 
 
 class Health(Tmp):
-    """REQ-V350-05: docker, containers, the live run's process and activity, the agent's latest calls."""
+    """REQ-V370-05: docker, containers, the live run's process and activity, the agent's latest calls."""
 
     def fake_docker(self, rc=0):
         bin_ = self.state / "bin"
@@ -223,7 +223,7 @@ class Health(Tmp):
 
 
 class Serve(Tmp):
-    """REQ-V350-04 and -06: the served page, its version, and STOP behind the token, Host and Origin checks."""
+    """REQ-V370-04 and -06: the served page, its version, and STOP behind the token, Host and Origin checks."""
 
     def setUp(self):
         super().setUp()
@@ -282,7 +282,7 @@ class Serve(Tmp):
 
 
 class Detach(Tmp):
-    """REQ-V350-04: --detach starts one server in its own session; a second call finds it; --stop ends it."""
+    """REQ-V370-04: --detach starts one server in its own session; a second call finds it; --stop ends it."""
 
     def run_cli(self, *args):
         env = {**os.environ, "HOME": str(self.state)}

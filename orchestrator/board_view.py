@@ -205,7 +205,7 @@ def cast(run, models):
         f'{chip("now") if role in busy else chip("todo", "idle")}</div>' for role in ("planner", "builder", "inspector", None)) + "</div></section>"
 
 
-# --- the story lane (REQ-V350-02) and the control room's health panel (REQ-V350-05, -06) ------------------------------------
+# --- the story lane (REQ-V370-02) and the control room's health panel (REQ-V370-05, -06) ------------------------------------
 
 def story_lane(s):
     """One story: its stages as stars (done, the current one, to do), its task runs, and its spend against the cap."""
@@ -313,7 +313,7 @@ def render(b):
              '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
     queue = b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
     canvas = ("".join(run_section(r, b["models"], i == 0) for i, r in enumerate(runs)) or ("" if queue else empty)) + queue
-    models = next((r["models"] for r in runs if r.get("models")), None) or b["models"]  # REQ-V350-03: what the newest run ran
+    models = next((r["models"] for r in runs if r.get("models")), None) or b["models"]  # REQ-V370-03: what the newest run ran
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
             "Models come from the newest run's setup; config.json only when no run recorded one.")
     sv = b.get("serve")

@@ -1,4 +1,4 @@
-"""The board's story lanes (v350, REQ-V350-02): the organizer's journals grouped by issue, with the stage, the hold, the
+"""The board's story lanes (v370, REQ-V370-02): the organizer's journals grouped by issue, with the stage, the hold, the
 feature's task runs and the spend against the story cap. Stdlib only; journal text is untrusted, as in board_model."""
 import json
 from pathlib import Path

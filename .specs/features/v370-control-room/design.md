@@ -1,7 +1,7 @@
-# v350 Control room — Design
+# v370 Control room — Design
 
-The model stays in `orchestrator/board_model.py` ([REQ-V350-01] [REQ-V350-02] [REQ-V350-03]); the served page, health and
-control are one new module, `orchestrator/board_live.py` ([REQ-V350-04] [REQ-V350-05] [REQ-V350-06]); `board_view.py`
+The model stays in `orchestrator/board_model.py` ([REQ-V370-01] [REQ-V370-02] [REQ-V370-03]); the served page, health and
+control are one new module, `orchestrator/board_live.py` ([REQ-V370-04] [REQ-V370-05] [REQ-V370-06]); `board_view.py`
 renders the story lane, the health panel and the stop form, and its script swaps the page in place.
 
 ## Decisions (the builder's, for review)

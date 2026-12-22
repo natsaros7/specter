@@ -1,4 +1,4 @@
-"""specter_run.py serve: the control room (v350). The board rendered per request at http://127.0.0.1:<port>/, a version at /v
+"""specter_run.py serve: the control room (v370). The board rendered per request at http://127.0.0.1:<port>/, a version at /v
 that the page polls to swap itself in place, a health snapshot (docker, containers, each live run's process and its agent's
 latest calls), and STOP from the page. Stdlib only, loopback only; GET changes nothing; POST needs this start's token.
 Journal, stream and docker text is untrusted: board_view escapes all of it."""
@@ -24,7 +24,7 @@ import board_view
 
 PORT = 8765
 HEALTH_S = 10  # docker is asked this often, in one thread, so a slow daemon never holds a page
-QUIET_S = 600  # a live run with no journal line and no agent output this long reads quiet (REQ-V350-05)
+QUIET_S = 600  # a live run with no journal line and no agent output this long reads quiet (REQ-V370-05)
 TOOLS = 5
 CLIP = 120
 TAIL = 512_000  # stream-json lines carry whole tool results: the latest calls are read from the file's tail only
@@ -37,7 +37,7 @@ def clip(v, n=CLIP):
     return v if len(v) <= n else v[:n - 1] + "…"
 
 
-# --- health (REQ-V350-05) ------------------------------------------------------------------------------------------------------
+# --- health (REQ-V370-05) ------------------------------------------------------------------------------------------------------
 
 def _docker(args, env):
     try:
@@ -134,7 +134,7 @@ def page(state, now, snap, token):
     return board_view.render({**b, "serve": serve}), v
 
 
-# --- the server (REQ-V350-04, REQ-V350-06) -----------------------------------------------------------------------------------
+# --- the server (REQ-V370-04, REQ-V370-06) -----------------------------------------------------------------------------------
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "specter-control-room"

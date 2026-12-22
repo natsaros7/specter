@@ -1,4 +1,4 @@
-"""Run ids, journal times and processes, for the board (v350): is a run's process still there (REQ-V350-01). Stdlib only."""
+"""Run ids, journal times and processes, for the board (v370): is a run's process still there (REQ-V370-01). Stdlib only."""
 import os
 import re
 import subprocess

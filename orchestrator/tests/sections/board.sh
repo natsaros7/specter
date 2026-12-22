@@ -1,6 +1,6 @@
 if sect o8 "board: run graph, fix loop, panel, hash selection, escaping, refresh 5s live and 15s idle, demo, queue"; then
 python3 -B "$O/tests/board_sky_test.py" >/dev/null || fail "o8: board_sky_test.py failed"
-ut=$(python3 -B "$O/tests/control_room_test.py" 2>&1) || fail "o8: control_room_test.py failed (v350 control room): $ut"
+ut=$(python3 -B "$O/tests/control_room_test.py" 2>&1) || fail "o8: control_room_test.py failed (v370 control room): $ut"
 H6="$TMP/o8home"; J6="$H6/.specter-run/journal"; mkdir -p "$J6"
 ev() { printf '{"event":"%s","ts":"2026-11-29T10:00:%s Z",%s}\n' "$1" "$2" "$3" | sed 's/ Z/Z/'; }
 { ev task_start 00 '"feature":"<script>alert(1)</script>","n":1,"work":"/nope"'

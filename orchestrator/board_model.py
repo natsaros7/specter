@@ -327,7 +327,7 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
     work = first["work"] if isinstance(first.get("work"), str) else None
     t_end = times[-1] if times else now
     up = proc(run_id) if last is None else None
-    gone = up is False  # REQ-V350-01: no end event and its process is gone
+    gone = up is False  # REQ-V370-01: no end event and its process is gone
     stale = up is None and last is None and bool(times) and now - t_end > STALE_S
     live = last is None and not stale and not gone
     steps = build_steps(ev, work, gate_reader)
@@ -361,7 +361,7 @@ def unreadable_run(run_id, err):
 
 def summarize(runs, now, prs, escalated, stories=()):
     """The board: runs newest first, what waits on the operator, and today's totals (local day). An escalation is settled
-    once a later run of the same task exists (REQ-V350-03): run ids start with their time."""
+    once a later run of the same task exists (REQ-V370-03): run ids start with their time."""
     day = datetime.fromtimestamp(now).date()
     today = lambda t: t is not None and datetime.fromtimestamp(t).date() == day
     rerun = lambda r: any(o["id"] > r["id"] and (o["feature"], o["n"]) == (r["feature"], r["n"]) for o in runs)
@@ -379,7 +379,7 @@ def collect(state, now):
         try:
             ev = load_events(p)
             if any(e.get("event") in board_story.ORG for e in ev) and not any(e.get("event") == "task_start" for e in ev):
-                org.append((p.stem, ev))  # REQ-V350-02: the organizer's, a story lane
+                org.append((p.stem, ev))  # REQ-V370-02: the organizer's, a story lane
             else:
                 runs.append(build_run(p.stem, ev, now))
         except Exception as err:  # noqa: BLE001 - journal text is untrusted; the other runs must still render
