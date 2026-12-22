@@ -64,7 +64,7 @@ class SpecReview:
         f, r, num = s.m["feature"], s.review, s.m["spec_pr"]
         n, rid = int(s.m.get("revisions", 0)) + 1, r["id"]
         comments = self.plat._list(f"pulls/{num}/reviews/{rid}/comments?per_page=100")
-        lines = [f"{c['path']}:{c.get('line') or c.get('original_line')}: {c['body']}" for c in comments]  # an outdated comment has no line
+        lines = [f"{c['path']}:{c.get('line') or c.get('original_line') or 'file'}: {c['body']}" for c in comments]  # outdated: no line; file-level: none
         try:
             run = SpecRun(self.cfg, self.plat, self.journal, s.n)
             files, report = run.revise(f, escalation._fence(pr_text("\n".join([r.get("body") or "", *lines]))[0]))
