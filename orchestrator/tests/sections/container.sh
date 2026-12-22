@@ -93,7 +93,8 @@ g = gates[0]
 name = g[g.index("--name") + 1]
 assert name == f"specter-{re.search(r'/work/([^/]+)$', work).group(1)}-gates-0", name
 base, exp = f"{work}/base", f"{work}/gates/0"
-prep = ('mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+prep = ('exec 2>&1 && '  # #773: one stream, so docker can't put the kept output after the Gates block
+        'mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 # v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it

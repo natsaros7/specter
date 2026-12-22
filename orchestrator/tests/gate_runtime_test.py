@@ -3,6 +3,7 @@ in place of subprocess.run). Pure: no task run. Run: python3 gate_runtime_test.p
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 from pathlib import Path
@@ -75,6 +76,13 @@ class GateDockerTest(unittest.TestCase):
                     self.assertTrue(any(g[i:i + 2] == pair for i in range(len(g))), pair)
                 self.assertNotIn("none", g)
                 self.assertEqual(seen[6:], [["rm", "-f", n], ["rm", "-fv", side], ["volume", "rm", vol], ["network", "rm", net]])
+
+    def test_should_send_the_rows_stderr_to_stdout_when_prep_runs_them(self):
+        # docker keeps no order between a container's two streams: a green run's kept output (stderr) landed after its Gates block (#773)
+        with tempfile.TemporaryDirectory() as home, tempfile.TemporaryDirectory() as tree:
+            r = subprocess.run(["sh", "-c", gatebox.PREP, "sh", "sh", "-c", "echo kept >&2; echo '### Gates'"], cwd=tree,
+                               env={**os.environ, "HOME": home}, capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "kept\n### Gates\n", ""))
 
     def test_should_let_a_docker_row_through_only_when_the_key_is_on(self):
         self.assertIsNone(gatebox.refusal(["docker compose up -d"], True, None, docker=True))
