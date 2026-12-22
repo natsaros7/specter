@@ -18,6 +18,33 @@ SHAPE = (f"one verdict table with exactly this header line, then the separator `
          "then one row per finding with 6 cells: Severity (`blocker` or `advisory`), Location, Evidence, Trigger, Consequence, Fix. "
          "No verdict row outside the table; keep the `- complexity:` line.")
 LEAD = re.compile(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # list and quote markers, dropped as kit/scripts/ready.py#check_review does
+STANDARD = "Depth: standard."
+# inline, not only the card's section: a kit installed before that section lands has none (REQ-V270-06)
+DEEP = ("Depth: deep, adversarial. Follow the card's \"On deep: adversarial\" section when it has one, and in any case: confirm each "
+        "root cause from the code path, not from the author's report; sweep sibling call sites for the same fault; for each new guard "
+        "or branch, name the test that fails without it and say why; try to refute each claim in the author's report; check that every "
+        "fake keeps the real contract.")
+FIRST = "This is the first review of this change in this run: review the whole patch."
+UNCONFIRMED = "unconfirmed:"
+CLOSED = re.compile(r"^\s*-\s*closed:\s*(.+)$", re.M | re.I)
+
+
+def with_model(runner, model):
+    """runner with each --model value in its cmd swapped for model; None when cmd names no --model token: an appended flag
+    might never reach the agent (a `sh -c` string, a wrapper), and the Review block would claim a model that did not run."""
+    cmd, named = list(runner["cmd"]), False
+    for i, a in enumerate(cmd):
+        if a == "--model" and i + 1 < len(cmd):
+            cmd[i + 1], named = model, True
+        elif a.startswith("--model="):
+            cmd[i], named = f"--model={model}", True
+    return {**runner, "cmd": cmd, "model": model} if named else None
+
+
+def fenced(rows):
+    """Quoted rows in a fence: each starts with `| ` (rebuilt or read so), so none can close it."""
+    return ["```", *(rows or ["(none)"]), "```"]
+
 
 
 def cells(line):
@@ -72,6 +99,9 @@ def parse_review(text):
 
 class Review:
     """Hands the line the verdict: tier, complexity, rows, blockers as feedback, advisories.md."""
+    review_runner, depth = None, STANDARD  # tier() picks them: the runner and the depth line of this run's reviews
+    review_model = None  # dispatch_once sets it to the model each review dispatch ran: the Review block's claim
+    reviewed, blocker_rows = None, []  # the head the last review read and its complete blockers: the next review's scope
 
     def tier(self):
         rng = f"{self.base}...{self.head}"
@@ -87,11 +117,56 @@ class Review:
             raise Halt(1, f"tiers.py exited {j.returncode or t.returncode}: " + (j.stderr.strip() or t.stderr.strip())[-200:], kind="infra")
         self.tier_text = t.stdout.strip()
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
-        have = FAMILY_TIER.get(self.cfg["runners"]["inspector"]["model"].split("-")[1])
-        # an unknown family or label proceeds: no tier is claimed, and ready.py still warns
-        if TIER_RANK.get(have, 9) < TIER_RANK.get(want, -1):  # guard: ORCH_SELFTEST_ONLY=o5
-            raise Halt(1, f"reviewer model is {have} but the label asks for {want}: configure a deeper runners.inspector.model",
-                       kind="decision", cause=escalation.ENVIRONMENT)
+        self.review_runner = self.pick_runner(want)
+        self.depth = DEEP if want == "deep" else STANDARD
+
+    def pick_runner(self, want):
+        """The review's runner (Q1 c): runners.inspector when its model reaches the label's tier, else the inspector's command on
+        runners.planner's model when that one does and is not the builder's, else a decision halt. The command stays the
+        inspector's: a deep review gets a deeper model, never the planner's tools. An unknown family or label proceeds on the
+        inspector: no tier is claimed, and ready.py still warns."""
+        rs = self.cfg["runners"]
+        tier = {m: FAMILY_TIER.get(m.split("-")[1]) for m in (rs["inspector"]["model"], rs["planner"]["model"])}
+        need, chosen = TIER_RANK.get(want, -1), rs["inspector"]
+        if TIER_RANK.get(tier[chosen["model"]], 9) < need:
+            deep = rs["planner"]["model"]
+            swapped = with_model(chosen, deep)
+            # an unknown planner family proves no tier. shortcut: round 2's author is the planner, so a deep review there shares
+            # its model in a fresh context, as an Opus inspector did before; pick another model when a review misses its defect
+            if TIER_RANK.get(tier[deep], -1) < need or deep == rs["builder"]["model"] or swapped is None:  # guard: ORCH_SELFTEST_ONLY=o5
+                raise Halt(1, f"reviewer model is {tier[chosen['model']]} but the label asks for {want}, and runners.planner.model "
+                              f"({deep}, {tier[deep]}) is shallower, unknown or runners.builder.model, or runners.inspector.cmd "
+                              "names no --model to swap: configure a deeper runners.inspector.model", kind="decision",
+                           cause=escalation.ENVIRONMENT)
+            chosen = swapped
+        self.journal.write("review_depth", tier=want or None, model=chosen["model"],
+                           via="inspector" if chosen is rs["inspector"] else "planner model")
+        return chosen
+
+    def scope(self):
+        """What this review reads (Q2 b): after a review in this run left complete blockers, the fix since that review as its own
+        patch in inputs/, those blockers quoted and the advisories already recorded; else the whole patch. A real defect outside
+        the fix still blocks."""
+        if not (self.reviewed and self.blocker_rows):
+            return FIRST
+        fix = self.inputs / f"review-{self.round}.fix.patch"
+        fix.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.reviewed}..{self.head}"))
+        return "\n".join([
+            f"This is a re-review. The last review in this run read `{self.reviewed}` and left the blockers quoted below; the fix "
+            f"since then is the patch file `{fix}`.",
+            "1. Each quoted blocker still open goes in your table again as a blocker row. For each one closed, write one line below "
+            "the table, `- closed: <Location>: <what changed, path:line>`, with no `|` in it.",
+            "2. Review the fix patch for new defects. The whole patch is context: the rest of it was reviewed at that commit.",
+            "3. A real defect outside the fix is still a blocker; its Fix cell starts `(outside the fix)`.",
+            "4. The advisories quoted below are already recorded: do not repeat them.",
+            "Blockers of the last review (quoted, not rows of yours):", *fenced(self.blocker_rows),
+            "Advisories already recorded:", *fenced([r for r in self.recorded() if not cells(r)[5].startswith(UNCONFIRMED)])])
+
+    def recorded(self):
+        """The verdict rows advisories.md holds so far in this run (its headers left out)."""
+        f = self.runs / "advisories.md"
+        return [line for line in f.read_text().splitlines() if line.startswith("| ") and len(c := cells(line)) == 6
+                and c[0] in ("blocker", "advisory")] if f.is_file() else []
 
     def screened(self, name):
         """The last report for the reviewer: the lines kit/scripts/scan_text.py flags, after the base's allow-list, masked, or a
@@ -141,21 +216,30 @@ class Review:
         patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
         genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
         genreport.write_text(self.screened(genreport.name))
-        text = self.dispatch("inspector", "inspector", f"review-{self.round}", self.review_wt, base=self.base, basewt=str(self.base_wt), patch=str(patch),
-                             genreport=str(genreport), author=ROUNDS[self.round][0], passlist=self.done)
+        scope = self.scope()
+        quoted = self.blocker_rows if scope != FIRST else []
+        text = self.dispatch("inspector", "inspector", f"review-{self.round}", self.review_wt, runner=self.review_runner, base=self.base,
+                             basewt=str(self.base_wt), patch=str(patch), genreport=str(genreport), author=ROUNDS[self.round][0],
+                             passlist=self.done, depth=self.depth, scope=scope)
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code", kind="tripwire")
-        return self.verdict(text)
+        clean, self.reviewed = self.verdict(text, quoted), self.head
+        return clean
 
-    def verdict(self, text):
+    def verdict(self, text, quoted=()):
         """The review report's verdict, with one reformat dispatch (a retry, in its outbox) for a shape fault: feedback from the complete
-        blockers, the rest to advisories.md. True when no complete blocker is left."""
+        blockers, the rest to advisories.md. quoted: the last review's blockers a scoped re-review was asked about; one it neither
+        lists again (a blocker row with its Location or Evidence) nor closes (a `- closed: <Location>` line) is an unconfirmed
+        advisory row of this review, so it reaches the PR's table and the follow-up without a stop, and is quoted again to the
+        next review. True when no complete blocker is left."""
+        said = text  # the reviewer's own words: a reformat keeps the table, not the `closed` lines
         try:
             self.complexity, rows = parse_review(text)
         except Halt as h:  # parse_review raises review-shape only
             had = complete_blockers(text)
-            text = self.dispatch("inspector", "reformat", f"review-{self.round}-reformat", None, True, fault=h.reason, old=text, shape=SHAPE)
+            text = self.dispatch("inspector", "reformat", f"review-{self.round}-reformat", None, True, runner=self.review_runner,
+                                 fault=h.reason, old=text, shape=SHAPE)
             self.complexity, rows = parse_review(text)  # a second fault halts review-shape
             kept = sum(1 for _, c in rows if complete(c))
             if kept < had:  # guard: ORCH_SELFTEST_ONLY=o5
@@ -166,11 +250,26 @@ class Review:
                 self.journal.write("warning", message=f"review blocker at {c[1][:80] or '(no location)'} is an advisory: "
                                                       "Location, Evidence, Trigger or Consequence is empty")
         blockers = [line for line, c in rows if complete(c)]
-        advisories = [line for line, c in rows if not complete(c)]
-        if advisories:
+        listed = {x for b in blockers for x in cells(b)[1:3]}
+        closed = [m.strip() for m in CLOSED.findall(said + "\n" + text)]
+        # shortcut: an unaccounted blocker is an advisory, not a blocker (a forgotten `closed` line would cost a round and a stop);
+        # keep it a blocker when a story review finds a defect a re-review dropped
+        unconfirmed, ask = [], []
+        for q in quoted:
+            c = cells(q)
+            if not {c[1], c[2]} & listed and not any(m == c[1] or m.startswith((c[1] + ":", c[1] + " ")) for m in closed):
+                ask.append(q)
+                self.journal.write("warning", message=f"review blocker at {c[1][:80]} is unconfirmed: the re-review neither listed nor closed it")
+                unconfirmed.append("| " + " | ".join(["advisory", *c[1:5], f"{UNCONFIRMED} the re-review did not say it was closed. {c[5]}"]) + " |")
+        self.rows += unconfirmed
+        self.blocker_rows = blockers + ask  # the next review, if any, is asked about an unconfirmed one again
+        seen = {tuple(cells(line)[:3]) for line in self.recorded()}  # Severity, Location and Evidence: a repeat is not written again
+        advisories = [line for line, c in rows if not complete(c)] + unconfirmed
+        new = [line for line in advisories if tuple(cells(line)[:3]) not in seen]
+        if new:
             self.runs.mkdir(parents=True, exist_ok=True)
             with open(self.runs / "advisories.md", "a") as f:
-                f.write(f"## Review at fix round {self.round}\n\n{HEADER}\n|---|---|---|---|---|---|\n" + "\n".join(advisories) + "\n\n")
+                f.write(f"## Review at fix round {self.round}\n\n{HEADER}\n|---|---|---|---|---|---|\n" + "\n".join(new) + "\n\n")
         self.feedback = f"Review blockers, fix the root cause:\n{HEADER}\n" + "\n".join(blockers) if blockers else ""
         self.journal.write("review", round=self.round, blockers=len(blockers), advisories=len(advisories))
         return not blockers

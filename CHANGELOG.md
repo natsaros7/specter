@@ -13,6 +13,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - The builder and fix-round prompts list the base's guarded globs and say to stop with `## Decision needed` when a task
   asks for one. The new-feature playbook says such a task is delivered outside the factory.
 
+### Changed, factory reviews at the label's depth, re-reviews of the fix (v270 task 3, #650, #370)
+
+- The risk label picks the review's model: `runners.inspector` when it reaches the label's tier, else the inspector's
+  command on `runners.planner.model`, deep and adversarial. Before, a deep label with a standard inspector halted as
+  `decision`. The example configs move `runners.inspector` to Sonnet, so a standard-labelled task stops paying deep
+  rates; a config that keeps Opus there reviews every task on Opus, as before.
+- A re-review after blockers reads the fix since the last review (`review-<round>.fix.patch`) with those blockers quoted
+  and the recorded advisories listed; a real defect outside the fix still blocks. A quoted blocker the re-review
+  neither lists again nor closes is kept as an unconfirmed advisory. An advisory already in `advisories.md` is not
+  written again.
+- The PR's `- reviewer:` line, the journal's `dispatch` event and the board name the model a review actually ran.
+
 ### Added, one-command factory onboarding (v340, #753)
 
 - `orchestrator/onboard.py <owner/repo> --config <file> [--dry-run]` checks that the App can read the repo, then creates any

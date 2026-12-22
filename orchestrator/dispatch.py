@@ -67,7 +67,9 @@ class Dispatch:
         time.sleep(retry_wait())
         return self.dispatch_once(role, template, f"{name}-retry", cwd, True, **fields)
 
-    def dispatch_once(self, role, template, name, cwd, retry=False, **fields):
+    def dispatch_once(self, role, template, name, cwd, retry=False, runner=None, **fields):
+        """runner: the one to run in place of the role's configured one (the review's pick, review.Review#pick_runner)."""
+        runner = runner or self.cfg["runners"][SEAT_RUNNER if role in SEATS.values() else role]
         if stop_requested():
             raise Halt(3, "STOP file present")
         seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
@@ -96,7 +98,9 @@ class Dispatch:
         self.dispatches += 1
         self.retries += retry  # guard: ORCH_SELFTEST_ONLY=o3
         try:
-            res = run_role(role, self.cfg["runners"][SEAT_RUNNER if seat else role], prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
+            if template == "inspector":
+                self.review_model = runner["model"]  # what ran, read by assemble.pr's `- reviewer:` line
+            res = run_role(role, runner, prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except (Halt, Stop):
             raise
         except Exception as e:  # dispatch_failed is already journaled by run_role

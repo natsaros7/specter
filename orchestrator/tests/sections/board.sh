@@ -32,13 +32,15 @@ mkdir -p "$TMP/o8old/.specter-run/journal"
   ev run_setup 00 '"runners":{"planner":{"model":"claude-opus-5-5"},"generator":{"model":"claude-sonnet-5-5"},"reviewer":{"model":"claude-opus-5-5"}}'
   ev dispatch 01 '"role":"reviewer"'; ev dispatched 05 '"role":"reviewer","rc":0,"report_exists":true'; ev commit 06 '"round":0'
   ev dispatch 07 '"role":"generator"'; ev dispatched 30 '"role":"generator","rc":0,"report_exists":true'
-  ev gate 40 '"rc":0,"round":0'; } > "$TMP/o8old/.specter-run/journal/20261129T150000-1.jsonl"
+  ev gate 40 '"rc":0,"round":0'
+  ev dispatch 41 '"role":"inspector","model":"claude-haiku-5-5"'; } > "$TMP/o8old/.specter-run/journal/20261129T150000-1.jsonl"
 HOME="$TMP/o8old" python3 "$O/specter_run.py" board >/dev/null || fail "o8: a journal with the retired role names crashed the board"
 po=$(cat "$TMP/o8old/.specter-run/board.html")
 printf '%s\n' "$po" | grep -qF 'data-kind="passlist"' && printf '%s\n' "$po" | grep -qF 'data-kind="build"' &&
   printf '%s\n' "$po" | grep -qF 'Builder (builder)' \
   && printf '%s\n' "$po" | grep -qF 'Gates &amp; tools' && printf '%s\n' "$po" | grep -qF 'claude-sonnet-5-5' \
   || fail "o8: an old journal must render passlist and build steps under the new names with their models: $po"
+printf '%s\n' "$po" | grep -qF 'claude-haiku-5-5' || fail "o8: a step's panel names the model its dispatch event ran (v270: a deep review)"
 printf '%s\n' "$pb" | grep -q 'as of [0-9:]*' || fail "o8: the Now panel must say 'as of HH:MM:SS'"
 # garbage: a non-string work, and a board.html that cannot be replaced: the run's write must not raise
 printf '{"event":"task_start","feature":"g","n":1,"work":123}\n{"event":"escalated","reason":"r","ts":"2026-11-29T10:00:00Z"}\n' > "$JB/journal/20261129T130000-1.jsonl"

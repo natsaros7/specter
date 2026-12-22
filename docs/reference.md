@@ -48,7 +48,7 @@ Board, Build manager, Inspection manager, Operations manager, Builder, Inspector
 |---|---|---|---|
 | **Planner** | deep: your strongest model, high effort | Setup and refresh, feature specs, architecture, root-cause diagnosis, the goal brainstorm | Build what it designed |
 | **Builder** | light: a small model; deep for a trust-layer task | Implements **one** task, writes tests, runs the gate, reports the exit code | Commit; decide what the spec left open |
-| **Inspector** | standard; deep on the trust layer (the shipped configs run it on deep until #370) | Reads the frozen diff in a **fresh context** and reports findings with `file:line` | Edit code |
+| **Inspector** | standard; deep on the trust layer | Reads the frozen diff in a **fresh context** and reports findings with `file:line` | Edit code |
 
 How to use them:
 

@@ -15,7 +15,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `runners` | required | `planner`, `builder` and `inspector` | One runner per role. The retired names `runners.generator` and `runners.reviewer` are read as `builder` and `inspector` for one release. |
 | `runners.planner` | required | an object | The last fix round and every manager seat; must be a deep model for a seat to run. |
 | `runners.builder` | required | an object | The build round and the first fix round. |
-| `runners.inspector` | required | an object | The pass list and the review; its model must differ from the builder's. |
+| `runners.inspector` | required | an object | The pass list and the review; its model must differ from the builder's. A review whose risk label asks for a deeper tier than this model runs this `cmd` on `runners.planner.model` (which must reach that tier and differ from the builder's, else the run halts as `decision`). |
 | `runners.<role>.cmd` | required | a non-empty list of strings | The agent command; the prompt goes on stdin. On the host it may not hold `Bash`, `bypassPermissions` or `--dangerously-skip-permissions`. |
 | `runners.<role>.model` | required | a full model id like `claude-opus-5-5` | Must equal the `--model` in `cmd` when `cmd` names one; the PR's reviewer line and the family check read it. |
 | `runners.<role>.report` | `"file"` | any | Accepted and ignored: a report is always a file. |

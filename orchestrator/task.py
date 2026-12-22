@@ -10,7 +10,7 @@ attributes it sets; the reads across stations are these (a rename or a new one i
   resume.py           claimed (escalate, route), runs (assemble, escalate, publish, record, review), reset_row (route)
   passlist.py         done (build, review), round0 (build)
   build.py            last_report (assemble, escalate, review)
-  dispatch.py         dispatches, reported (escalate)
+  dispatch.py         dispatches, reported (escalate), review_model (assemble)
   review.py           complexity, rows, tier_reviewer, tier_text (assemble), feedback (build)
   publish.py          follow, pr_url, pr_number (escalate)
 Mixins call each other's methods through self the same way (build.trust_check calls workspace.guarded); explicit handoffs are not done."""
