@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 import os
-import re
 import secrets
 import signal
 import socket
@@ -20,6 +19,7 @@ from urllib.parse import parse_qs
 
 import board
 import board_model
+import board_proc
 import board_view
 
 PORT = 8765
@@ -47,9 +47,12 @@ def _docker(args, env):
     return (r.stdout, None) if r.returncode == 0 else (None, clip(r.stderr or f"exit {r.returncode}", 200))
 
 
+DOCKER_ENV = ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # what the docker CLI reads to find its daemon
+
+
 def health(env=None):
     """The docker the server's environment names: its server version and running containers; None and the error when it fails."""
-    env = env if env is not None else os.environ.copy()
+    env = env if env is not None else {k: os.environ[k] for k in DOCKER_ENV if k in os.environ}
     out, err = _docker(["version", "--format", "{{.Server.Version}}"], env)
     rows = []
     if out is not None:
@@ -93,7 +96,7 @@ def mtime(p):
 
 def watch(state, r, now):
     """A live run's process, its last activity (journal or agent output) and its agent's latest calls."""
-    m = board_model.RUN_ID.fullmatch(r["id"])
+    m = board_proc.RUN_ID.fullmatch(r["id"])
     outs = sorted((t, p) for p in (Path(r["work"]).glob("reports/*.stdout") if r["work"] else ()) if (t := mtime(p)) is not None)
     mt = [t for t in (mtime(Path(state) / "journal" / f"{r['id']}.jsonl"), outs[-1][0] if outs else None) if t is not None]
     last = max(mt) if mt else r["start"]
@@ -221,13 +224,22 @@ def serve(state, port):
     return 0
 
 
+def ours(pid):
+    """Whether pid runs `specter_run.py serve` (None when ps cannot say): a killed server's pid file may name a reused pid."""
+    try:
+        cmd = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=5, env=board_proc.PS_ENV).stdout
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return "specter_run.py" in cmd and " serve" in cmd
+
+
 def running(state, check_port=True):
-    """(pid, port) of the server the pid file names, when that pid runs and (check_port) its port answers; else None."""
+    """(pid, port) of the server the pid file names, when that pid runs `serve` and (check_port) its port answers; else None."""
     try:
         pid, port = (int(x) for x in (Path(state) / "serve.pid").read_text().split()[:2])
     except (OSError, ValueError):
         return None
-    if not board_model.pid_alive(pid):
+    if not board_proc.pid_alive(pid) or ours(pid) is False:
         return None
     if check_port:
         try:
@@ -246,8 +258,8 @@ def detach(state, port):
         return 0
     state.mkdir(parents=True, exist_ok=True)
     with open(state / "serve.log", "ab") as log:
-        p = subprocess.Popen([sys.executable, str(Path(__file__).with_name("specter_run.py")), "serve", "--port", str(port)],
-                             stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True, close_fds=True)
+        cmd = [sys.executable, str(Path(__file__).with_name("specter_run.py")), "serve", "--port", str(port)]
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)  # noqa: env - the user's own server
     for _ in range(100):
         up = running(state)
         if up and up[0] == p.pid:
@@ -262,13 +274,17 @@ def detach(state, port):
 
 
 def stop(state):
+    """SIGTERM to the server the pid file names, only when ps shows it is ours: never a stranger holding a reused pid."""
     up = running(state, check_port=False)
     if not up:
         print("control room: not running")
         return 0
+    if ours(up[0]) is not True:
+        print(f"control room: pid {up[0]} cannot be shown to be the server (no ps); stop it by hand", file=sys.stderr)
+        return 1
     os.kill(up[0], signal.SIGTERM)
     for _ in range(50):
-        if not board_model.pid_alive(up[0]):
+        if not board_proc.pid_alive(up[0]):
             break
         time.sleep(0.1)
     print(f"control room: stopped (pid {up[0]})")

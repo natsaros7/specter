@@ -22,6 +22,7 @@ O = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(O))
 import board_live  # noqa: E402
 import board_model  # noqa: E402
+import board_proc  # noqa: E402
 import board_view  # noqa: E402
 
 
@@ -59,7 +60,7 @@ class Live(Tmp):
     """REQ-V350-01: live is the run's process, not a clock."""
 
     def test_should_read_live_when_the_runs_process_runs(self):
-        self.assertIs(board_model.alive(self.me), True)
+        self.assertIs(board_proc.alive(self.me), True)
         r = board_model.build_run(self.me, [{"event": "task_start", "ts": iso(self.now - 30), "feature": "f", "n": 1}], self.now)
         self.assertTrue(r["live"])
         self.assertEqual(r["outcome"], "running")
@@ -75,10 +76,10 @@ class Live(Tmp):
 
     @unittest.skipIf(shutil.which("ps") is None, "no ps: the start-time check degrades to the pid check")
     def test_should_not_read_live_when_the_pid_was_reused(self):
-        self.assertIs(board_model.alive(f"{stamp(self.now - 7200)}-{os.getpid()}"), False)
+        self.assertIs(board_proc.alive(f"{stamp(self.now - 7200)}-{os.getpid()}"), False)
 
     def test_should_keep_the_stale_rule_when_the_id_names_no_pid(self):
-        self.assertIsNone(board_model.alive("r1"))
+        self.assertIsNone(board_proc.alive("r1"))
         old = board_model.build_run("r1", [{"event": "task_start", "ts": iso(self.now - 5 * 3600), "feature": "f", "n": 1}], self.now)
         new = board_model.build_run("r1", [{"event": "task_start", "ts": iso(self.now - 60), "feature": "f", "n": 1}], self.now)
         self.assertEqual((old["outcome"], new["outcome"]), ("stale", "running"))
@@ -309,6 +310,14 @@ class Detach(Tmp):
                 break
             time.sleep(0.1)
         self.assertFalse(pidfile.exists())
+
+    @unittest.skipIf(shutil.which("ps") is None, "no ps: --stop refuses to signal at all")
+    def test_should_not_signal_a_stranger_when_the_pid_file_names_a_reused_pid(self):
+        state = self.state / ".specter-run"
+        state.mkdir()
+        (state / "serve.pid").write_text(f"{os.getpid()} 1\n")  # this test process: alive, but not `serve`
+        out = self.run_cli("--stop")
+        self.assertEqual((out.returncode, out.stdout.strip()), (0, "control room: not running"))
 
 
 if __name__ == "__main__":

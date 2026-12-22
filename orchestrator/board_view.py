@@ -8,7 +8,8 @@ import re
 import time
 from html import escape
 
-from board_model import MAX_RUNS, STAGES, gate_id
+from board_model import MAX_RUNS, gate_id
+from board_story import STAGES
 from board_sky import sky
 from board_style import CSS, ICONS, S
 
@@ -237,8 +238,8 @@ def health_panel(sv):
     rows.append(hrow("done", f'Docker {esc(h["docker"])} answers{at}') if h.get("docker")
                 else hrow("bad", f'Docker unreachable{at}: {esc(h.get("error") or "no answer")}'))
     cs = h.get("containers") or []
-    rows.append(hrow("now" if cs else "todo", f'{n_of(len(cs), "container")} running',
-                     '<ul>' + "".join(f'<li><code>{esc(c[0])}</code> <span class="faint">{esc(c[1])} · {esc(c[2])}</span></li>' for c in cs) + '</ul>' if cs else ""))
+    boxes = "".join(f'<li><code>{esc(c[0])}</code> <span class="faint">{esc(c[1])} · {esc(c[2])}</span></li>' for c in cs)
+    rows.append(hrow("now" if cs else "todo", f'{n_of(len(cs), "container")} running', f"<ul>{boxes}</ul>" if cs else ""))
     rows.append(hrow("bad", "STOP is on: every run halts at its next agent call or platform write.") if sv["stop"]
                 else hrow("done", "STOP is off: runs go on."))
     for w in sv["watch"]:

@@ -1,28 +1,17 @@
 """Factory board data model: journals in, plain dicts out. Stdlib only, read-only, never raises on odd input.
 A run is a list of steps (kind, state, agent, timing, cost, gate rows, raw events); board_view.py turns it into HTML."""
 import json
-import os
 import re
-import subprocess
-import time
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
+import board_story
+from board_proc import alive, ts
 from core import ALIASES
 from stream import USAGE, num
 
 END = ("pushed", "escalated", "stopped")
 STALE_S = 4 * 3600  # a run id with no pid (a test or demo id) reads stale after the longest runner timeout
-START_SLACK_S = 60  # the interpreter starts before the run id is stamped; a pid reused later started after this
-RUN_ID = re.compile(r"(\d{8}T\d{6})-(\d+)")
-# a journal with one of these and no task_start is the organizer's (organize.py), never a task run
-ORG = ("organize_stage", "organize_skip", "pick_ignored", "organize_held", "preflight_refused", "manager_failed", "release_failed",
-       "story_released")
-STORY_DAY_S = 24 * 3600  # a lane neither live nor held shows for a day after its last event; older ones are counted only
-# the story lane's stages, in order (organize.py#stage); bar-merge and decision are the task loop's own waits
-STAGES = (("spec", "Spec"), ("spec-review", "Spec approval"), ("tasks", "Tasks"), ("close", "Close"), ("review", "Final review"),
-          ("done", "Merged"))
-STAGE_OF = {"bar-merge": "tasks", "decision": "tasks"}
 ROLE_OF = {"passlist": "inspector", "build": "builder", "fix": "planner", "review": "inspector"}
 LABEL = {"passlist": "Pass list", "build": "Build", "fix": "Planner fix", "verify": "Verify", "gates": "Gates",
          "review": "Review", "pr": "PR", "preflight": "Preflight", "escalated": "Escalated", "stopped": "Stopped"}
@@ -39,65 +28,9 @@ MAX_FILES = 4 * MAX_RUNS  # the organizer writes a small journal per pass (a ski
 
 # --- untrusted values ---------------------------------------------------------------------------------------------------
 
-def ts(s):
-    """Epoch seconds of a journal timestamp; None when odd or outside 2000-2100 (fromtimestamp fails near years 1 and 9999)."""
-    try:
-        d = datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
-    except (TypeError, ValueError):
-        return None
-    return d.replace(tzinfo=timezone.utc).timestamp() if 2000 <= d.year <= 2100 else None
-
-
 def gate_id(name):
     """'G3' of 'G3 Full build: ...', for the chip; the full name stays beside it."""
     return (name.split() or ["?"])[0][:8]
-
-
-# --- is the run's process still there (REQ-V350-01) -------------------------------------------------------------------------
-
-_STARTED = {}  # pid -> its start (epoch s): one ps per live pid, not per render; dropped once the pid is seen gone
-
-
-def pid_alive(pid):
-    try:
-        os.kill(pid, 0)
-    except PermissionError:
-        return True  # someone else's process holds the pid
-    except (OSError, OverflowError, ValueError):
-        return False
-    return True
-
-
-def started(pid):
-    """Epoch seconds the process started, from `ps -o etime=` (`[[dd-]hh:]mm:ss`); None when ps cannot say."""
-    try:
-        out = subprocess.run(["ps", "-o", "etime=", "-p", str(pid)], capture_output=True, text=True, timeout=5).stdout.strip()
-    except (OSError, subprocess.SubprocessError):
-        return None
-    m = re.fullmatch(r"(?:(?:(\d+)-)?(\d+):)?(\d+):(\d+)", out)
-    if not m:
-        return None
-    d, h, mi, s = (int(x or 0) for x in m.groups())
-    return time.time() - (((d * 24 + h) * 60 + mi) * 60 + s)
-
-
-def alive(run_id):
-    """True while the run's process runs, False once it is gone, None when the id names no pid (`r1`, a demo or test id `-1`).
-    A pid reused by a later process started after the id's stamp, so it reads gone. Without ps, the pid check alone decides."""
-    m = RUN_ID.fullmatch(str(run_id))
-    if not m or int(m[2]) <= 1:
-        return None
-    pid = int(m[2])
-    if not pid_alive(pid):
-        _STARTED.pop(pid, None)
-        return False
-    try:
-        t0 = datetime.strptime(m[1], "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc).timestamp()
-    except ValueError:
-        return None
-    if pid not in _STARTED:
-        _STARTED[pid] = started(pid)
-    return _STARTED[pid] is None or _STARTED[pid] <= t0 + START_SLACK_S
 
 
 # --- files ----------------------------------------------------------------------------------------------------------------
@@ -412,7 +345,8 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
             "rounds": max([e["round"] for e in ev if isinstance(e.get("round"), int)]
                           + [s["round"] for s in steps if s["state"] != "todo" and isinstance(s["round"], int)] or [0]),
             "dispatches": sum(e.get("event") == "dispatch" for e in ev), "cost": sum(c for _, c in costs), "costs": costs,
-            "steps": steps, "work": work, "models": models_of(setup.get("runners")), "config": setup.get("config"), "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None,
+            "steps": steps, "work": work, "models": models_of(setup.get("runners")), "config": setup.get("config"),
+            "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None,
             "released": any(e.get("event") == "reset" and e.get("row") == "release" for e in ev),  # route.release's last line
             "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
 
@@ -423,47 +357,6 @@ def unreadable_run(run_id, err):
             "wall": 0, "rounds": 0, "dispatches": 0, "cost": 0, "costs": [], "steps": [], "work": None, "models": {}, "config": None,
             "category": None, "action": None,
             "released": False, "reason": f"{type(err).__name__}: {err}"[:200]}
-
-
-# --- the story lane (REQ-V350-02) ------------------------------------------------------------------------------------------
-
-def cap_of(config):
-    """organize.story_usd of a run's config file; 15 (core.load_config's default) when it cannot be read."""
-    try:
-        v = json.loads(Path(config).read_text()).get("organize", {}).get("story_usd", 15)
-    except (OSError, TypeError, ValueError, AttributeError, RecursionError):
-        return 15
-    return v if type(v) in (int, float) else 15
-
-
-def build_story(issue, js, runs):
-    """js: [(run id, events)] of one issue's organizer journals, newest first; runs: the task runs, newest first."""
-    ev = [e for _, j in reversed(js) for e in j]  # oldest first
-    stages = [e for e in ev if e.get("event") == "organize_stage"]
-    feature = next((e["feature"] for e in reversed(stages) if isinstance(e.get("feature"), str)), None)
-    tail = next((e for e in reversed(ev) if e.get("event") in ("organize_stage", "organize_held")
-                 or (e.get("event") == "organize_skip" and e.get("why") == "done")), {})
-    stage = "done" if tail.get("event") == "organize_skip" else str(stages[-1].get("stage")) if stages else "spec"
-    tasks = [r for r in runs if feature and r["feature"] == feature]
-    org_costs = [c for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None]
-    config = next((r["config"] for r in tasks if r.get("config")), None) or next(
-        (e["config"] for e in reversed(ev) if e.get("event") == "run_setup" and isinstance(e.get("config"), str)), None)
-    times = [t for t in (ts(e.get("ts")) for e in ev) if t is not None]
-    return {"issue": issue, "repo": next((str(e["repo"]) for e in reversed(stages) if e.get("repo")), ""), "feature": feature or "?",
-            "stage": STAGE_OF.get(stage, stage), "step": str(stages[-1].get("step", "")) if stages else "",
-            "held": str(tail.get("reason") or "held") if tail.get("event") == "organize_held" else None,
-            "live": any(alive(rid) for rid, _ in js), "tasks": tasks, "spent": sum(org_costs) + sum(r["cost"] for r in tasks),
-            "cap": cap_of(config) if config else 15, "start": times[0] if times else None, "last": times[-1] if times else None}
-
-
-def build_stories(org, runs):
-    """org: [(run id, events)] of organizer journals, newest first. One lane per issue, the newest first."""
-    lanes = {}
-    for rid, ev in org:
-        issue = next((e.get("issue") for e in ev if e.get("event") in ORG and type(e.get("issue")) is int), None)
-        if issue is not None:
-            lanes.setdefault(issue, []).append((rid, ev))
-    return [build_story(i, js, runs) for i, js in lanes.items() if any(e.get("event") == "organize_stage" for _, ev in js for e in ev)]
 
 
 def summarize(runs, now, prs, escalated, stories=()):
@@ -485,7 +378,7 @@ def collect(state, now):
             break
         try:
             ev = load_events(p)
-            if any(e.get("event") in ORG for e in ev) and not any(e.get("event") == "task_start" for e in ev):
+            if any(e.get("event") in board_story.ORG for e in ev) and not any(e.get("event") == "task_start" for e in ev):
                 org.append((p.stem, ev))  # REQ-V350-02: the organizer's, a story lane
             else:
                 runs.append(build_run(p.stem, ev, now))
@@ -493,8 +386,8 @@ def collect(state, now):
             runs.append(unreadable_run(p.stem, err))
     escalated = lambda r: bool(r["work"]) and (Path(r["work"]) / "escalation.md").is_file()
     try:
-        stories = build_stories(org, runs)
+        stories = board_story.build_stories(org, runs)
     except Exception:  # noqa: BLE001 - same: a poisoned organizer journal drops the lanes, never the board
         stories = []
-    recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - STORY_DAY_S]
+    recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]
     return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent)}

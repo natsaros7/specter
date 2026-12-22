@@ -31,7 +31,7 @@
       "kit/scripts/spec_report.py": 4,
       "kit/scripts/tiers.py": 13,
       "orchestrator/assemble.py": 2,
-      "orchestrator/board_model.py": 2,
+      "orchestrator/board_model.py": 1,
       "orchestrator/board_view.py": 2,
       "orchestrator/escalation.py": 1,
       "orchestrator/fakes/propose.sh": 1,
