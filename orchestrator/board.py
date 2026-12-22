@@ -74,7 +74,7 @@ def _demo_runs(now):
     plans = [("20261129T141200-4242", now - 380, live), ("20261129T120500-4100", now - 7200, pushed),
              ("20261129T093000-3990", now - 18000, escalated)]
     gates = lambda p: DEMO_GATES.get(p) if isinstance(p, str) else None
-    return [board_model.build_run(rid, _demo_events(t0, plan), now, gate_reader=gates, proc=lambda _: None) for rid, t0, plan in plans]
+    return [board_model.build_run(rid, _demo_events(t0, plan), now, gate_reader=gates, proc=lambda *_: None) for rid, t0, plan in plans]
 
 
 def _demo_queue(now):

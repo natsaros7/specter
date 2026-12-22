@@ -78,6 +78,14 @@ class Live(Tmp):
     def test_should_not_read_live_when_the_pid_was_reused(self):
         self.assertIs(board_proc.alive(f"{stamp(self.now - 7200)}-{os.getpid()}"), False)
 
+    @unittest.skipIf(shutil.which("ps") is None, "no ps: the recorded start time cannot be compared")
+    def test_should_use_the_recorded_start_time_when_task_start_has_one(self):
+        import resume
+        ev = lambda lstart: [{"event": "task_start", "ts": iso(self.now), "feature": "f", "n": 1, "pid": os.getpid(), "lstart": lstart}]
+        board_proc._STARTED.clear()
+        self.assertTrue(board_model.build_run(self.me, ev(resume.proc_start(os.getpid())), self.now)["live"])
+        self.assertEqual(board_model.build_run(self.me, ev("Mon Jan  1 00:00:00 2001"), self.now)["outcome"], "interrupted")
+
     def test_should_keep_the_stale_rule_when_the_id_names_no_pid(self):
         self.assertIsNone(board_proc.alive("r1"))
         old = board_model.build_run("r1", [{"event": "task_start", "ts": iso(self.now - 5 * 3600), "feature": "f", "n": 1}], self.now)

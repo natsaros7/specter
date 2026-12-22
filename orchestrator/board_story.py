@@ -33,12 +33,13 @@ def build_story(issue, js, runs):
     tail = next((e for e in reversed(ev) if e.get("event") in ("organize_stage", "organize_held")
                  or (e.get("event") == "organize_skip" and e.get("why") == "done")), {})
     stage = "done" if tail.get("event") == "organize_skip" else str(stages[-1].get("stage")) if stages else "spec"
-    tasks = [r for r in runs if feature and r["feature"] == feature]
+    repo = next((str(e["repo"]) for e in reversed(stages) if e.get("repo")), "")
+    tasks = [r for r in runs if feature and r["feature"] == feature and r.get("repo") in (None, repo)]  # older task_start names no repo
     org_costs = [c for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None]
     config = next((r["config"] for r in tasks if r.get("config")), None) or next(
         (e["config"] for e in reversed(ev) if e.get("event") == "run_setup" and isinstance(e.get("config"), str)), None)
     times = [t for t in (ts(e.get("ts")) for e in ev) if t is not None]
-    return {"issue": issue, "repo": next((str(e["repo"]) for e in reversed(stages) if e.get("repo")), ""), "feature": feature or "?",
+    return {"issue": issue, "repo": repo, "feature": feature or "?",
             "stage": STAGE_OF.get(stage, stage), "step": str(stages[-1].get("step", "")) if stages else "",
             "held": str(tail.get("reason") or "held") if tail.get("event") == "organize_held" else None,
             "live": any(alive(rid) for rid, _ in js), "tasks": tasks, "spent": sum(org_costs) + sum(r["cost"] for r in tasks),
@@ -48,7 +49,7 @@ def build_story(issue, js, runs):
 def build_stories(org, runs):
     """org: [(run id, events)] of organizer journals, newest first. One lane per repo and issue (#45 of one repo is not #45 of
     another). A journal that names no repo (organize_skip) joins the newest lane with its issue: the organizer works one repo
-    at a time. shortcut: task runs join by feature name (task_start names no repo); give task_start the repo if two repos share one."""
+    at a time. Task runs join by feature and, when their task_start names one, repo."""
     lanes, loose = {}, []
     for rid, ev in org:
         issue = next((e.get("issue") for e in ev if e.get("event") in ORG and type(e.get("issue")) is int), None)

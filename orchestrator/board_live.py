@@ -21,6 +21,7 @@ import board
 import board_model
 import board_proc
 import board_view
+import core
 
 PORT = 8765
 HEALTH_S = 10  # docker is asked this often, in one thread, so a slow daemon never holds a page
@@ -200,7 +201,6 @@ def make_server(state, port, snap):
 
 def serve(state, port):
     """Foreground: health in a thread, the pid file while serving. SIGTERM unwinds through the finally."""
-    import core
     core._term_to_exit()
     state = Path(state)
     snap = {"value": {"docker": None, "error": "not checked yet", "containers": [], "at": None}}
@@ -227,7 +227,7 @@ def serve(state, port):
 def ours(pid):
     """Whether pid runs `specter_run.py serve` (None when ps cannot say): a killed server's pid file may name a reused pid."""
     try:
-        cmd = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=5, env=board_proc.PS_ENV).stdout
+        cmd = subprocess.run(["ps", "-o", "command=", "-p", str(pid)], capture_output=True, text=True, timeout=5, env=core.child_env()).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     return "specter_run.py" in cmd and " serve" in cmd
