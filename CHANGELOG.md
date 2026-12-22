@@ -16,6 +16,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   neither lists again nor closes is kept as an unconfirmed advisory. An advisory already in `advisories.md` is not
   written again.
 - The PR's `- reviewer:` line, the journal's `dispatch` event and the board name the model a review actually ran.
+- The Inspector card gains "On deep: adversarial", the one home of the deep checklist; the factory's deep review points
+  to it. The card's hand-review file rules now point to `pr_body.py`, which enforces them.
 
 ### Added, one-command factory onboarding (v340, #753)
 
