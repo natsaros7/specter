@@ -8,7 +8,7 @@ import re
 import time
 from html import escape
 
-from board_sky import S
+from board_style import S
 
 STATIONS = (("pick", "Pick", "story"), ("spec", "Spec", "story"), ("approval", "Approval", "story"), ("preflight", "Preflight", "run"),
             ("passlist", "Pass list", "run"), ("build", "Build", "run"), ("verify", "Verify", "run"), ("gates", "Gates", "run"),

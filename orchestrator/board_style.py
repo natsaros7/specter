@@ -1,7 +1,13 @@
 """The board's look: the module's tokens and font plus the gallery board page's rules, and the icon sprite drawn from the module's
-glyphs. The module is the one board_sky loads, so one specter_style.py serves the board and every other surface. If it does not
-load, importing this raises; Journal.write already swallows board errors, so a run never fails on the page."""
-from board_sky import S
+glyphs. One specter_style.py serves the board and every other surface, loaded by path (kit/scripts is not a package). If it does
+not load, importing this raises; Journal.write already swallows board errors, so a run never fails on the page."""
+import importlib.util
+from pathlib import Path
+
+_PATH = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "specter_style.py"
+_spec = importlib.util.spec_from_file_location("specter_style_for_board", _PATH)
+S = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(S)
 
 STATE_CSS = "".join(f".c-{k}{{color:var(--{v[2]})}}" for k, v in S.STATES.items())  # one colour class per table key
 STATE_ICONS = ("done", "bad", "now", "todo", "dest", "review", "stopped")  # the sprite's state symbols, from glyph()

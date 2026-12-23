@@ -27,7 +27,7 @@ diff decoder); standard for the rest. Review: deep for every task (all are trust
 | `orchestrator/task_loop.py#child` exit-2 branch (unchanged) | A child's exit 2 becomes a hold at the board rung with its last stderr line | task 3 |
 | `orchestrator/workspace.py#guarded` and `GUARD_EXTRA` (unchanged) | Which paths a factory task may not touch | every task (who builds) |
 | v250's `gates.py --head` (unchanged except [REQ-V255-16]) | Every task head gated at its exact sha; the green marker is written by it | every task, task 4 |
-| `orchestrator/tests/board_sky_test.py` and its line in o8 | The pattern for a `unittest` file run by one line at a section's head | task 7 |
+| `orchestrator/tests/board_sky_test.py` and its line in o8 (retired in v380; `control_room_test.py` keeps the pattern) | The pattern for a `unittest` file run by one line at a section's head | task 7 |
 | `kit/scripts/spec_graph.py#parse` and `kit/scripts/spec_lint.py#task_blocks` | The kit's task-line and `after:` rule the orchestrator loads instead of its copy | task 7 |
 
 ## Approach ([REQ-V255-01] to [REQ-V255-25])

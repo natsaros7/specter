@@ -17,7 +17,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - The rail's runs and story tasks link to `?run=<id>`; the server takes only a run id with an existing journal.
 - A running agent shows its input and cache tokens and its tool calls so far; its dollar cost lands when it ends.
 - Only the followed run is rendered: the served page went from about 2.1 MB to about 150 KB on a day of runs.
-- The constellation and the step drawer are gone from the page.
+- The constellation and the step drawer are gone from the page, and `board_sky.py` with them; its style loader lives in
+  `board_style.py`.
 - The Waiting card names its work dir with your home as `~`, so a screenshot of the page names no local folder.
 
 ### Fixed, a re-review that lists a blocker again with other backticks is no longer asked about it twice (#800)

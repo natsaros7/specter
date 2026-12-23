@@ -16,7 +16,7 @@ check in G4 keeps it.
 | The state table, `chip(key, detail)`, the `waiting` colour, `audit()` and its CLI | `kit/scripts/specter_style.py` (263 lines today, budget 500) | [REQ-V240-01] [REQ-V240-02] |
 | The table and the chip rule in prose; the Evidence section says light and dark and overflow | `docs/design/style.md` | [REQ-V240-01] [REQ-V240-09] |
 | Shots in both themes, overflow fails; the proof's default ref and its overflow check | `tests/shots.py` (`tests/shots.sh` unchanged), `tests/spec_view_proof.py` | [REQ-V240-09] |
-| The constellation renderer, pure | new `orchestrator/board_sky.py` and its test | [REQ-V240-04] |
+| The constellation renderer, pure (retired in v380: the floor and the trace replaced it) | new `orchestrator/board_sky.py` and its test | [REQ-V240-04] |
 | The board page in the gallery layout, its CSS and sprite, the board.sh rewrite | new `orchestrator/board_style.py`; `orchestrator/board_view.py`, `orchestrator/board_queue.py`; `orchestrator/tests/sections/board.sh` (shell handover) | [REQ-V240-04] |
 | The spec report | `kit/scripts/spec_report.py` | [REQ-V240-05] |
 | SVG templates and marked token blocks; the roadmap text | `docs/design/docs_diagrams.py`, new `docs/design/src/` | [REQ-V240-06] [REQ-V240-07] |
@@ -106,7 +106,7 @@ Kept as they are: the side panel with a step's agent, cost, gates, files and raw
 to it, as each node is today); hash selection and the no-script fallback; the refresh rates (5 s live, 15 s idle); the
 live tick; escaping (every journal value through `esc()`, links only http(s)); the two scripts and their CSP hashes.
 
-- **`orchestrator/board_sky.py` (new, about 200 lines, pure).** `sky(steps, refs, wide=True)` returns the constellation
+- **`orchestrator/board_sky.py` (new, about 200 lines, pure; retired in v380, its style loader moved to board_style.py).** `sky(steps, refs, wide=True)` returns the constellation
   SVG: positions from `layout()` (copied here from `board_view.py` in task 3; task 4 deletes the old one and `connectors()`, which the pen paths replace),
   stars from the module's `star(css=True)`, labels (hand name; mono `agent · duration` or the gate count), seeded dust
   kept off stars and labels, `role="img"` with a `<title>` and `<desc>` in words. Each star is
