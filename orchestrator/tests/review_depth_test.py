@@ -185,6 +185,21 @@ class ScopeTest(unittest.TestCase):
         r.verdict(report(extra="- closed: : fixed\n"), quoted=[ROW.replace("a.py:3", "``")])
         self.assertTrue(any("unconfirmed" in line for line in r.rows), r.rows)
 
+    def test_should_take_a_blocker_listed_again_with_other_backticks_as_listed(self):  # #800 item 1
+        ticked = "| blocker | `a.py:3` | `it breaks` | on x | y | fix z |"  # both cells: either one as written already matches
+        for row, again in ((ROW, ticked), (ticked, ROW)):
+            r = Scope()
+            self.assertFalse(r.verdict(report(again), quoted=[row]))
+            self.assertEqual((r.rows, r.warnings()), ([again], []), (row, again))
+        r = Scope()  # cells of backticks only stay as written: "" would match another blocker of other backticks only
+        r.verdict(report("| blocker | ```` | ```` | t | c | f |"), quoted=["| blocker | `` | `` | on x | y | fix z |"])
+        self.assertTrue(any("unconfirmed" in line for line in r.rows), r.rows)
+
+    def test_should_not_take_the_next_line_as_the_location_of_a_bare_closed_line(self):  # #800 item 2
+        r = Scope()
+        r.verdict(report(extra="- closed:\na.py:3: fixed\n"), quoted=[ROW])
+        self.assertTrue(any("unconfirmed" in line and "a.py:3 |" in line for line in r.rows), r.rows)
+
     def test_should_read_closed_lines_from_the_report_before_its_reformat(self):
         r = Scope()
         r.script = {"review-0-reformat": report()}

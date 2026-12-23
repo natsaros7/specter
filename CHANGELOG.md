@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a re-review that lists a blocker again with other backticks is no longer asked about it twice (#800)
+
+- `orchestrator/review.py#verdict` compared a listed-again blocker's Location and Evidence as written, so a re-review
+  whose row differed in backticks in both cells (`` `a.py:3` `` for `a.py:3`, and the same for its Evidence) added a
+  duplicate unconfirmed advisory and asked about it again.
+  Backticks are now dropped on both sides, as #763 did for `closed` lines, and a cell of backticks only stays as written.
+  A bare `- closed:` no longer takes the next line as its Location: a next line that began with an open blocker's
+  Location used to close it.
+
 ### Fixed, a brand-new repository installs and sets up as GO.md says (#541)
 
 - An agent walked GO.md on a new empty repository and on a plain folder. Install, upgrade and uninstall worked and kept

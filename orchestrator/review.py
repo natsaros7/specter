@@ -29,7 +29,7 @@ DEEP_INLINE = ("Depth: deep, adversarial. Confirm each root cause from the code 
                "and say why, or file its missing test as a finding. Check that every fake keeps the real contract.")
 FIRST = "This is the first review of this change in this run: review the whole patch."
 UNCONFIRMED = "unconfirmed:"
-CLOSED = re.compile(r"^\s*-\s*closed:\s*(.+)$", re.M | re.I)
+CLOSED = re.compile(r"^\s*-\s*closed:[ \t]*(.+)$", re.M | re.I)  # [ \t]: a bare `- closed:` never takes the next line (#800)
 
 
 def with_model(runner, model):
@@ -274,15 +274,16 @@ class Review:
                 self.journal.write("warning", message=f"review blocker at {c[1][:80] or '(no location)'} is an advisory: "
                                                       "Location, Evidence, Trigger or Consequence is empty")
         blockers = [line for line, c in rows if complete(c)]
-        listed = {x for b in blockers for x in cells(b)[1:3]}
+        bare = lambda x: x.replace("`", "") or x  # noqa: E731  backticks only: kept, since "" would match any such cell (#763, #800)
+        listed = {bare(x) for b in blockers for x in cells(b)[1:3]}
         closed = [m.strip().replace("`", "") for m in CLOSED.findall(said + "\n" + text)]  # backticks on either side are no mismatch (#763)
         # shortcut: an unaccounted blocker is an advisory, not a blocker (a forgotten `closed` line would cost a round and a stop);
         # keep it a blocker when a story review finds a defect a re-review dropped
         unconfirmed, ask = [], []
         for q in quoted:
             c = cells(q)
-            loc = c[1].replace("`", "") or c[1]  # backticks only: kept, since "" would match any closed line
-            if not {c[1], c[2]} & listed and not any(m == loc or m.startswith((loc + ":", loc + " ")) for m in closed):
+            loc = bare(c[1])
+            if not {loc, bare(c[2])} & listed and not any(m == loc or m.startswith((loc + ":", loc + " ")) for m in closed):
                 ask.append(q)
                 self.journal.write("warning", message=f"review blocker at {c[1][:80]} is unconfirmed: the re-review neither listed nor closed it")
                 unconfirmed.append("| " + " | ".join(["advisory", *c[1:5], f"{UNCONFIRMED} the re-review did not say it was closed. {c[5]}"]) + " |")
