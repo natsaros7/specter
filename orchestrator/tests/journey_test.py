@@ -206,6 +206,11 @@ class Spans(Tmp):  # REQ-V380-02
         with mock.patch.object(board_journey, "STREAM_MAX", 100):
             self.assertEqual(board_journey.spans(self.p, str(self.work)), [])
 
+    def test_a_stamp_without_milliseconds_or_with_an_offset_still_counts(self):
+        stream(self.p, [dict(call("20:34:44", "t1", "Read", "a"), timestamp="2026-12-22T20:34:44Z"),
+                        dict(call("20:34:45", "t2", "Read", "b"), timestamp="2026-12-22T22:34:45.500+02:00")])
+        self.assertEqual([x["start"] for x in board_journey.spans(self.p, None)], [at("20:34:44"), at("20:34:45") + 0.5])
+
     def test_a_missing_file_is_empty(self):
         self.assertEqual(board_journey.spans(self.state / "none.stdout", None), [])
 

@@ -42,11 +42,12 @@ def pr_of(events):
 
 
 def _stamp(s):
-    """Epoch seconds of a stream timestamp (2026-12-22T20:34:44.288Z); None when odd."""
+    """Epoch seconds of a stream timestamp (2026-12-22T20:34:44.288Z, with or without milliseconds or an offset); None when odd."""
     try:
-        return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc).timestamp()
-    except (TypeError, ValueError):
+        t = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError):
         return None
+    return (t if t.tzinfo else t.replace(tzinfo=timezone.utc)).timestamp()
 
 
 def _stream(path, at):
