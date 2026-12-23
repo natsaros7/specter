@@ -258,7 +258,7 @@ function stop(){if(P){clearInterval(P);P=null;setPlay(false);}}
 function play(){if(t>=E()-1)t=0;st.follow=false;st.sel=null;setPlay(true);P=setInterval(function(){go(t+Math.max(T.D/600,0.25),false);
 if(t>=E()-0.01){stop();st.follow=true;save();}},50);}
 function init(){var j=d.getElementById('tl');T=j?JSON.parse(j.textContent):null;if(!T)return;
-if(st.run!==T.id){st.run=T.id;st.follow=true;st.sel=null;st.at=null;}t=st.follow!==false||st.at==null?E():Math.min(st.at,E());draw();}
+if(st.run!==T.id){st.run=T.id;st.follow=true;st.sel=null;st.at=null;}t=st.follow!==false||st.at==null?E():Math.min(st.at,E());setPlay(!!P);draw();}
 d.addEventListener('input',function(e){if(e.target.id==='ph'&&T){stop();go(+e.target.value,true);}});
 d.addEventListener('click',function(e){if(!T)return;var a=e.target.closest('[data-a]');if(a){var w=a.getAttribute('data-a');
 if(w==='play'){if(P)stop();else play();return;}

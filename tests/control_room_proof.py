@@ -152,6 +152,14 @@ def drag_to(page, x, k="build"):
     page.mouse.up()
 
 
+def swap(page, path):
+    """A journal line appended while the page is open, and the page's swap that follows it."""
+    page.evaluate("document.querySelector('.wrap').dataset.old = '1'")
+    with open(path, "a") as f:
+        f.write(json.dumps({"ts": iso(time.time()), "event": "tools", "dispatch": "review-0"}) + "\n")
+    page.wait_for_selector(".wrap:not([data-old])", state="attached", timeout=10000)
+
+
 def opened(page):
     """The station the open panel sits under, its heading and its calls."""
     return page.evaluate("""() => { const d = document.getElementById('det'), p = d.querySelector('.pd:not([hidden]) h3');
@@ -224,12 +232,13 @@ def prove(b, base, home, live, old, path, out):
     check(moved > before and pg.get_attribute('[data-a="play"]', "aria-label") == "Play the run", f"play moves the playhead and pauses: {before}->{moved}")
     ok("2 a drag to mid-Build opens Build with its calls; step and play move the playhead")
 
+    pg.click('[data-a="play"]')
+    swap(pg, path)
+    check(pg.get_attribute('[data-a="play"]', "aria-label") == "Pause", "a swap while playing keeps the button on Pause")
+    pg.click('[data-a="play"]')
     drag_to(pg, mid)
     kept = int(pg.locator("#ph").input_value())
-    pg.evaluate("document.querySelector('.wrap').dataset.old = '1'")
-    with open(path, "a") as f:
-        f.write(json.dumps({"ts": iso(time.time()), "event": "tools", "dispatch": "review-0"}) + "\n")
-    pg.wait_for_selector(".wrap:not([data-old])", state="attached", timeout=10000)
+    swap(pg, path)
     check(abs(int(pg.locator("#ph").input_value()) - kept) <= 1 and opened(pg)["k"] == "build", "the swap keeps the dragged playhead and Build open")
     check(pg.evaluate(STATE)["follow"] is False, "the swap keeps the page off live")
     pg.click('[data-a="live"]')
