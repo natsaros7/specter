@@ -10,6 +10,7 @@ from pathlib import Path
 import board_model
 from board_gates import gate_id, read_gate_rows
 from board_proc import ts
+from stream import STREAM_MAX
 
 STORY = (("spec", "Spec"), ("approval", "Spec approval"), ("bar", "Merge at the bar"), ("close", "Story close"))
 PAST = {"spec": ("spec-review", "tasks", "close", "review", "done"), "approval": ("tasks", "close", "review", "done")}
@@ -51,6 +52,8 @@ def _stamp(s):
 def _stream(path, at):
     """(moment, event) of each stamped line of an agent's stream-json, up to `at`; [] when unreadable."""
     try:
+        if Path(path).stat().st_size > STREAM_MAX:
+            return []  # stream.py's own read refusal: a live stdout has no write cap
         lines = Path(path).read_text(errors="replace").splitlines()
     except (OSError, TypeError):
         return []
@@ -86,11 +89,12 @@ def fold(text, work=None):
     return HOMES.sub("~", re.sub(re.escape(home) + END, "~", text) if len(home) > 1 else text)
 
 
-def spans(path, work, at=None):
+def spans(path, work, at=None, events=None):
     """REQ-V380-02: [{start, end, name, target}] of each tool call, in order; end is None while the call runs (or past `at`).
-    work: the run's work dir (task_start's), cut from targets: a copied stream's own folder says nothing of it."""
+    work: the run's work dir (task_start's), cut from targets: a copied stream's own folder says nothing of it.
+    events: the stream already read (_stream), so a live step reads its file once for spans and tokens."""
     out, by_id = [], {}
-    for t, e in _stream(path, at):
+    for t, e in _stream(path, at) if events is None else events:
         if e.get("type") == "assistant":
             for b in _blocks(e, "tool_use"):
                 inp = b.get("input") if isinstance(b.get("input"), dict) else {}
@@ -107,12 +111,12 @@ def spans(path, work, at=None):
     return out
 
 
-def tokens(path, at=None):
+def tokens(path, at=None, events=None):
     """REQ-V380-03: a running agent's input and cache tokens so far, each message counted once (its usage repeats on every
     block's event). No output count (mid-stream it is far under the real one) and no dollars: the stream carries no price;
     the exact cost comes with the agent's usage event when it ends."""
     last = {}
-    for _, e in _stream(path, at):
+    for _, e in _stream(path, at) if events is None else events:
         msg = e.get("message") if e.get("type") == "assistant" else None
         if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
             last[str(msg.get("id"))] = msg["usage"]
@@ -184,7 +188,8 @@ def _step(s, start, run, dirs):
     names = [e["dispatch"] for e in s["events"] if e.get("event") == "tools" and isinstance(e.get("dispatch"), str)]
     names = names or ([STREAM[k].format(r=s["round"] or 0)] if k in STREAM and s["state"] != "todo" else [])
     outs = [p for p in (_find(dirs, f"{n}.md.stdout") for n in names) if p]
-    calls = [c for p in outs for c in spans(p, run.get("work"))]
+    read = [_stream(p, None) for p in outs]
+    calls = [c for p, ev in zip(outs, read) for c in spans(p, run.get("work"), events=ev)]
     gates = s["gates"] or next((g for p in s["paths"] if (g := read_gate_rows(str(_find(dirs, Path(p).name) or ""))) is not None), None)
     model = next((e["model"] for e in s["events"] if e.get("event") == "dispatch" and isinstance(e.get("model"), str)), None)
     head = next((str(e["head"])[:7] for e in s["events"] if e.get("event") == "commit" and isinstance(e.get("head"), str)), None)
@@ -194,7 +199,7 @@ def _step(s, start, run, dirs):
     return {"k": STATION[k], "kind": k, "r": s["round"], "f": STATE[s["state"]],
             "s": None if s["state"] == "todo" else rel(s["start"] if k in AGENTS else start),
             "e": rel(end), "who": WHO.get(s["role"] or k, "script"), "model": model or (run.get("models") or {}).get(s["role"]),
-            "cost": s["cost"], "tokens": sum(sum(tokens(p).values()) for p in outs) if live else None, "note": s["note"],
+            "cost": s["cost"], "tokens": sum(sum(tokens(p, events=ev).values()) for p, ev in zip(outs, read)) if live else None, "note": s["note"],
             "calls": [[rel(c["start"]), None if c["end"] is None else round(c["end"] - c["start"], 1), c["name"], c["target"]] for c in calls],
             "gates": [[gate_id(n), n[len(gate_id(n)):].strip(), st] for n, st in gates] if gates else None, "head": head,
             "jdk": (jdk["jdk"][:40] + (" cached" if jdk.get("hit") else "")) if jdk else None,

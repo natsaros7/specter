@@ -108,6 +108,12 @@ class Timeline(Tmp):  # REQ-V380-01
             tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
         self.assertEqual((tl["id"], tl["outcome"], tl["steps"]), (RUN, "unreadable", []))
 
+    def test_should_read_a_live_agents_stream_once_for_its_calls_and_tokens(self):
+        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t1", "Read", "x", usage={"input_tokens": 5})])
+        with mock.patch.object(board_journey, "_stream", wraps=board_journey._stream) as read:
+            tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
+        self.assertEqual((tl["steps"][5]["tokens"], len(tl["steps"][5]["calls"]), read.call_count), (5, 1, 1))
+
     def test_should_put_a_fix_round_on_the_build_station(self):
         red = [e if e["event"] != "gate" else dict(e, rc=1) for e in cut(TASK9, "20:34:28")]
         red += [ev("20:34:40", "dispatch", role="planner", model="claude-opus-5-5"),
@@ -187,6 +193,10 @@ class Spans(Tmp):  # REQ-V380-02
                         {"type": "user", "timestamp": "2026-12-22T20:34:45.140Z",
                          "message": {"content": [{"type": "tool_result", "tool_use_id": {}}]}}])
         self.assertEqual([(x["name"], x["end"]) for x in board_journey.spans(self.p, None)], [("Read", None)])
+
+    def test_a_stream_over_the_read_cap_is_skipped(self):  # a live stdout has no write cap; the page must not read it whole
+        with mock.patch.object(board_journey, "STREAM_MAX", 100):
+            self.assertEqual(board_journey.spans(self.p, str(self.work)), [])
 
     def test_a_missing_file_is_empty(self):
         self.assertEqual(board_journey.spans(self.state / "none.stdout", None), [])
