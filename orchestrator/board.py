@@ -10,13 +10,24 @@ import board_queue
 import board_view
 
 
+def _asked(p, now, state_dir):
+    """A journal the query names: its run; None for an organizer's (no task_start), so the page follows the default."""
+    try:
+        ev = board_model.load_events(p)
+        if not any(e.get("event") == "task_start" for e in ev):
+            return None
+        return board_model.brief_task(board_model.build_run(p.stem, ev, now), state_dir)
+    except Exception as err:  # noqa: BLE001 - journal text is untrusted; as collect, a stub instead of a dead page
+        return board_model.unreadable_run(p.stem, err)
+
+
 def followed(b, state_dir, run=None):
     """REQ-V380-07: the run the page follows, as a timeline: the one asked for (by its journal's name, even past the newest
     MAX_RUNS), else the live one, else the newest; None with no run."""
     r = next((x for x in b["runs"] if x["id"] == run), None) if run else None
     if r is None and run:
         p = next((p for p in (Path(state_dir) / "journal").glob("*.jsonl") if p.stem == run), None)  # never a path from the id
-        r = board_model.brief_task(board_model.build_run(p.stem, board_model.load_events(p), b["now"]), state_dir) if p else None
+        r = _asked(p, b["now"], state_dir) if p else None
     r = r or next((x for x in b["runs"] if x["live"]), None) or (b["runs"][0] if b["runs"] else None)
     # a journal from before run_setup names no models: config.json fills them in
     return board_journey.follow({**r, "models": r["models"] or b["models"]}, state_dir, b["lanes"]) if r else None

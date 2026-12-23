@@ -7,6 +7,7 @@ import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+import board_model
 from board_gates import gate_id, read_gate_rows
 from board_proc import ts
 
@@ -96,10 +97,11 @@ def spans(path, work, at=None):
                 target = next((inp[k] for k in TARGET if isinstance(inp.get(k), str)), "")
                 target = fold(target, work if isinstance(work, str) else None)
                 out.append({"start": t, "end": None, "name": clip(b.get("name"), 40), "target": clip(target)})
-                by_id[b.get("id")] = out[-1]
+                if isinstance(b.get("id"), str):
+                    by_id[b["id"]] = out[-1]
         elif e.get("type") == "user":
             for b in _blocks(e, "tool_result"):
-                s = by_id.get(b.get("tool_use_id"))
+                s = by_id.get(b.get("tool_use_id")) if isinstance(b.get("tool_use_id"), str) else None
                 if s is not None and s["end"] is None:
                     s["end"] = t
     return out
@@ -227,6 +229,15 @@ def _story(run, lanes):
 
 
 def follow(run, state, lanes=(), events=None):
+    """The followed run for the page; an unreadable stub when its files break the timeline: agent output is untrusted, and
+    one poisoned stream must never take the page down."""
+    try:
+        return _follow(run, state, lanes, events)
+    except Exception as err:  # noqa: BLE001 - as board_model.collect: the page always renders
+        return _follow(board_model.unreadable_run(str(run.get("id")), err), None)
+
+
+def _follow(run, state, lanes=(), events=None):
     """The followed run for the page: its steps on its own clock (seconds after its start), the story around it, its task's
     title. events: its journal, for the PR number; without them the steps' own events are read."""
     dirs = _dirs(run, state)

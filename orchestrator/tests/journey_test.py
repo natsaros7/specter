@@ -102,6 +102,12 @@ class Timeline(Tmp):  # REQ-V380-01
         self.assertEqual([(s["k"], s["f"], s["e"]) for s in tl["steps"][5:]], [("review", "now", None), ("pr", "todo", None)])
         self.assertEqual(tl["t1"], at("20:36:10"))
 
+    def test_should_stand_in_an_unreadable_stub_when_a_file_breaks_the_timeline(self):  # agent output is untrusted
+        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t1", "Read", "x")])
+        with mock.patch.object(board_journey, "spans", side_effect=ValueError("poisoned")):
+            tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
+        self.assertEqual((tl["id"], tl["outcome"], tl["steps"]), (RUN, "unreadable", []))
+
     def test_should_put_a_fix_round_on_the_build_station(self):
         red = [e if e["event"] != "gate" else dict(e, rc=1) for e in cut(TASK9, "20:34:28")]
         red += [ev("20:34:40", "dispatch", role="planner", model="claude-opus-5-5"),
@@ -174,6 +180,13 @@ class Spans(Tmp):  # REQ-V380-02
         s = board_journey.spans(self.p, str(self.work))
         self.assertFalse(any(str(self.state) in x["target"] for x in s))
         self.assertNotIn("SECRET-RESULT", json.dumps(s))
+
+    def test_an_id_that_is_not_a_string_never_raises(self):
+        stream(self.p, [{"type": "assistant", "timestamp": "2026-12-22T20:34:44.288Z",
+                         "message": {"content": [{"type": "tool_use", "id": [], "name": "Read", "input": {}}]}},
+                        {"type": "user", "timestamp": "2026-12-22T20:34:45.140Z",
+                         "message": {"content": [{"type": "tool_result", "tool_use_id": {}}]}}])
+        self.assertEqual([(x["name"], x["end"]) for x in board_journey.spans(self.p, None)], [("Read", None)])
 
     def test_a_missing_file_is_empty(self):
         self.assertEqual(board_journey.spans(self.state / "none.stdout", None), [])

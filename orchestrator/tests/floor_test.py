@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -145,6 +146,16 @@ class Follow(Tmp):  # REQ-V380-07
     def test_should_open_the_older_runs_fold_when_it_holds_the_followed_run(self):
         write(self.state, "20261201T202732-1", [dict(e, ts=e["ts"].replace("2026-12-22", "2026-12-01")) for e in self.ev])
         self.assertIn('<details id="older-runs" open>', self.get("/?run=20261201T202732-1")[1])  # before today, still in sight
+
+    def test_should_follow_the_default_run_when_the_query_names_an_organizer_journal(self):
+        write(self.state, "20261222T100000-1", [{"ts": "2026-12-22T10:00:00Z", "event": "organize_stage", "issue": 5, "stage": "spec"}])
+        self.assertEqual(timeline(self.get("/?run=20261222T100000-1")[1])["id"], "20261222T202732-1")
+
+    def test_should_follow_a_stub_when_an_asked_journal_past_the_rail_breaks_the_model(self):
+        b = {**board.board_model.collect(self.state, time.time()), "runs": []}  # as if past the newest MAX_RUNS
+        with mock.patch.object(board.board_model, "build_run", side_effect=ValueError("poisoned")):
+            tl = board.followed(b, self.state, "20261222T190000-1")
+        self.assertEqual((tl["id"], tl["outcome"]), ("20261222T190000-1", "unreadable"))
 
     def test_should_refuse_a_run_id_that_is_not_a_journal(self):
         self.assertEqual(self.get("/?run=../../etc/passwd")[0], 400)
