@@ -293,8 +293,9 @@ class Operations:
 
     def cleanup(self, s, f):
         """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes an ended run of this story's containers, networks, volumes and work
-        dir (and the sandbox worktrees in it), and any story's or repo's dead run's with no journal left (orphan()); then the sandbox's orch/<f>/*
-        branches but integration and a live run's, and its stale worktree registrations, under the sandbox lock. The journals stay. A failure is a line."""
+        dir (and the sandbox worktrees in it), and the containers, networks and volumes of any story's or repo's dead run with no journal left
+        (orphan()); then the sandbox's orch/<f>/* branches but integration and a live run's, and its stale worktree registrations, under the
+        sandbox lock. The journals stay. A failure is a line."""
         ended, live, busy = self.story_runs(s, f)
         done, kept, failed = Counter(), [], []
 
