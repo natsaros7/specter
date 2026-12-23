@@ -140,6 +140,10 @@ def floor(tl):
     return f'<section class="floor" id="floor" aria-label="The task on the factory floor">{"".join(zones)}</section>'
 
 
+STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable",
+          "interrupted": "bad"}  # a run's outcome -> its chip key, for the floor and the rail
+
+
 def outcome(tl):
     """One line under the floor: where the run is, or how it ended and what to do."""
     o = tl["outcome"]
@@ -151,7 +155,7 @@ def outcome(tl):
     if o == "PR pushed":
         said = f"PR #{tl['pr']} pushed" if tl["pr"] else "PR pushed"
         return f'<p class="oc">{S.chip("dest", said)}</p>'
-    key = {"escalated": "bad", "interrupted": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable"}.get(o, "bad")
+    key = STATUS.get(o, "bad")
     todo = (f'<span class="do"><span class="hand">Do this</span> <b>{esc(tl["category"])}.</b> {esc(tl["action"])}</span>'
             if tl.get("category") and tl.get("action") else "")
     return f'<p class="oc">{S.chip(key, o if key == "bad" else None)}<span>{esc(tl["reason"] or "")}</span>{todo}</p>'

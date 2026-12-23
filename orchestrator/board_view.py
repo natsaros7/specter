@@ -6,13 +6,11 @@ import base64
 import hashlib
 
 import board_journey
-from board_floor import clock, context, dur, esc, icon, money, n_of, tick, view  # noqa: F401 - board_queue imports clock, esc, icon from here
+from board_floor import STATUS, clock, context, dur, esc, icon, money, n_of, tick, view  # noqa: F401 - board_queue imports clock, esc, icon from here
 from board_model import MAX_RUNS, gate_id
 from board_story import STAGES
 from board_style import CSS, ICONS, S
 
-STATUS = {"running": "now", "PR pushed": "dest", "escalated": "bad", "stopped": "stopped", "stale": "stale", "unreadable": "unreadable",
-          "interrupted": "bad"}
 chip = S.chip
 LEGEND = ("done", "bad", "now", "todo", "dest")
 

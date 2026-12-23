@@ -217,10 +217,12 @@ HANDLERS = {"dispatch": _open_dispatch, "dispatched": _close_dispatch, "dispatch
             "preflight": _add_preflight, "pr": _add_pr, "pushed": _add_pr, "escalated": _end, "stopped": _end, "commit": _commit}
 
 
+DISPATCH = {"passlist": "passlist", "build": "builder-{r}", "fix": "planner-fix-{r}", "review": "review-{r}"}  # a step's dispatch name
+
+
 def _report(work, s):
-    name = {"passlist": "passlist", "build": f"builder-{s['round']}", "fix": f"planner-fix-{s['round']}",
-            "review": f"review-{s['round']}"}.get(s["kind"])
-    return f"{work}/reports/{name}.md" if work and name else None
+    name = DISPATCH.get(s["kind"])
+    return f"{work}/reports/{name.format(r=s['round'])}.md" if work and name else None
 
 
 def build_steps(ev, work=None, gate_reader=read_gate_rows):

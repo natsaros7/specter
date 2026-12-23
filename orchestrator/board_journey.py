@@ -18,7 +18,7 @@ TOKENS = (("input", "input_tokens"), ("cache_write", "cache_creation_input_token
 STATION = {"preflight": "preflight", "passlist": "passlist", "build": "build", "fix": "build", "verify": "verify", "gates": "gates",
            "review": "review", "pr": "pr"}  # board_model step kind -> floor station; a fix round is the Build station's
 AGENTS = ("passlist", "build", "fix", "review")  # steps an agent works: they start at their dispatch line
-STREAM = {"passlist": "passlist", "build": "builder-{r}", "fix": "planner-fix-{r}", "review": "review-{r}"}  # before its tools line
+STREAM = board_model.DISPATCH  # a step's stream name before its tools line names it
 WHO = {"planner": "Planner", "builder": "Builder", "inspector": "Inspector", "preflight": "script", "verify": "script",
        "gates": "project checks", "pr": "script"}
 CLOSE = ("preflight", "trust_check", "trust_check_error", "gate", "pr", "pushed", "dispatched", "dispatch_failed")
