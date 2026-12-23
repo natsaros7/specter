@@ -8,7 +8,7 @@ integration branch is ahead of the default branch; at `close` its scripted secti
 then the operations seat's story end (v260: cleanup and the digest), retried at `review` until the marker's `cleaned` names the tip.
 Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
 3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/factory/line.py merges it).
---dry-run writes nothing to the platform or the remote."""
+--dry-run writes nothing to the platform or the remote. --survey journals every pick's verdict (up_next, REQ-V390-02) and carries none."""
 import sys
 sys.dont_write_bytecode = True
 import argparse
@@ -20,6 +20,7 @@ from pathlib import Path
 
 import escalation
 import core
+import pick_order
 from halt import Halt
 from operations import Operations, Refuse, screened
 from scan import pr_text, tilde
@@ -34,7 +35,6 @@ from workspace import lock, repo_key
 
 PICK = "specter:pick"
 LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
-SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
 FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|cleaned|revisions): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
 
@@ -91,30 +91,32 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
     def pr(self, head, num, fields="number,state"):
         return next((p for p in self.plat.prs(fields, "--head", head) if str(p["number"]) == num), None)
 
-    def choose(self):
-        """The oldest valid pick whose story is neither held, stopped nor done; a story released later is taken again in pick order."""
+    def choose(self, survey=False):
+        """The oldest valid pick whose story is neither held, stopped, done nor guarded (pick_order.verdict decides); a story released
+        later is taken again in pick order. Journals the pass's pick order (up_next, REQ-V390-02): picks after the carried one are
+        queued, unread. survey: every pick gets its verdict and none is carried (organize.py --survey)."""
+        rows, chosen, nexts = [], None, 0
         for at, i, ev in self.picked():
             n = i["number"]
-            if self.held(i, ev):
-                self.journal.write("organize_skip", issue=n, why="held")
+            if chosen:
+                rows.append(pick_order.row(at, i, "queued"))
                 continue
-            found, m = self.marker(n)
-            if m.get("stopped") and at <= m["stopped"]:
-                self.journal.write("organize_skip", issue=n, why="stopped")
-                continue
-            if m.get("stopped"):
-                m = {}  # a pick newer than the stop restarts the story at the spec step, its frozen feature cleared
-            if m.get("story_pr") and (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED":
-                self.journal.write("organize_skip", issue=n, why="done")
+            why, found, m = pick_order.verdict(at, i, self.held(i, ev), lambda: self.marker(n),
+                                               lambda m: (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED",
+                                               lambda: self.card_guarded(i))
+            nexts += why == "next"
+            rows.append(pick_order.row(at, i, "queued" if why == "next" and nexts > 1 else why))  # a survey: valid, behind the first
+            if why in ("held", "stopped", "done"):
+                self.journal.write("organize_skip", issue=n, why=why)  # guarded: card_guarded journals its own, with the paths
+            if why == "done":
                 f = m["feature"]  # the cleanup the bot may not do (o13: it never closes or deletes) goes to the agent with the maintainer's login
                 left = f"orch/{f}/integration" + (f" and orch/{f}/spec" if m.get("spec_pr") else "")
                 print(f"story #{n}: done (story PR #{m['story_pr']} merged); next: with the maintainer's login, close the card and delete {left}; "
                       "the bot never closes or deletes (docs/run-the-factory.md, After a run)")
-                continue
-            if not m.get("feature") and not SPEC_LINE.search(i.get("body") or "") and self.card_guarded(i):  # guard: ORCH_SELFTEST_ONLY=o30
-                continue  # a card naming only guarded paths: no spec dispatch (REQ-V260-03)
-            return Story(at, i, ev, found, m)
-        return None
+            if why == "next" and not survey:
+                chosen = Story(at, i, ev, found, m)
+        self.journal.write("up_next", repo=self.plat.repo, picks=rows)
+        return chosen
 
     def named(self, n):
         """[(obj, key, PR)]: the bot's spec PRs and story PRs whose marker names issue n."""
@@ -131,7 +133,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
         """The marker's feature (frozen), else the one a maintainer's `Spec:` line names, frozen into the marker on this first read."""
         if s.m.get("feature"):  # guard: ORCH_SELFTEST_ONLY=o30
             return s.m["feature"]
-        line = SPEC_LINE.search(s.issue.get("body") or "")
+        line = pick_order.SPEC_LINE.search(s.issue.get("body") or "")
         if not line:
             return None
         author = s.issue.get("user") or {}
@@ -284,6 +286,12 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
         print(f"story #{h.n}: stage {stage} released by the {SEATS[h.rung]} seat; the next run reruns it")
         return True
 
+    def survey(self):
+        """REQ-V390-02: every pick's verdict journaled as up_next for the board; no stage, no comment, no label (a dry run)."""
+        self.choose(survey=True)
+        print("organize: pick order journaled (up_next)")
+        return 0
+
     def run(self):
         miss = self.plat.missing_labels(LABELS)
         if miss:
@@ -347,6 +355,7 @@ def main(argv=None):
     p.add_argument("--config", type=Path, default=core.STATE / "config.json")
     p.add_argument("--sandbox", type=Path, required=True, help="the checkout the story's tasks run in (the task loop, v210 task 3)")
     p.add_argument("--dry-run", action="store_true", help="print the stage and the next step; write nothing to the platform or the remote")
+    p.add_argument("--survey", action="store_true", help="journal every pick's verdict (up_next, for the board) and carry none; writes nothing")
     args = p.parse_args(argv)
     cfg = core.load_config(args.config)
     org = json.loads(Path(cfg["path"]).read_text()).get("organize")
@@ -366,7 +375,8 @@ def main(argv=None):
         print(f"platform: {e}", file=sys.stderr)
         return 2
     try:
-        return Organizer(plat, journal, args.dry_run, cfg, sandbox).run()
+        org = Organizer(plat, journal, args.dry_run or args.survey, cfg, sandbox)
+        return org.survey() if args.survey else org.run()
     except Stop as e:
         journal.write("stopped", reason=str(e), round=0)
         print(f"stopped: {e}")
