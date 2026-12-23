@@ -46,28 +46,23 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         REF and HEAD (or REF itself when there is none) to the tree, plus untracked files, from the repo top. A row whose
         optional `Runs on` cell holds no code span always runs; one with globs runs when a glob matches a path (tiers.py's
         `hit`). Every row runs when there is no changed path, REF is not a commit, git fails, a path matches no glob of any
-        row, or a path is the table file or a kit `gates.py`, `tiers.py` or `spec_lint.py`. The scope is fixed before the
+        row, or a path is the table file or a kit `gates.py`, `gates_head.py`, `tiers.py` or `spec_lint.py`. The scope is fixed before the
         first row; other rows print `skipped (out of scope)`, a `- scope:` line goes above `started at`, a green verdict
         reads `ready (K passed, S out of scope)` when it skipped any. A scoped run never writes the green marker.
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
-import contextlib
-import fcntl
 import importlib.util
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
-import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-STALE = 60  # seconds: a younger copy may belong to a run that has not locked it yet
 PASS_MAX = 200_000  # a passing row's output kept under GATES_PASS_OUTPUT: a build's test counts, never the 10 MB gate cap
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__: the kit folder is a trust path, so a .pyc there trips the trust check
 
@@ -170,7 +165,7 @@ def changed(root, ref):
     return sorted({p for p in (diff.stdout + new.stdout).split("\0") if p}), base
 
 
-RULES = tuple("/kit/scripts/" + n for n in ("gates.py", "tiers.py", "spec_lint.py"))
+RULES = tuple("/kit/scripts/" + n for n in ("gates.py", "gates_head.py", "tiers.py", "spec_lint.py"))
 
 
 def scope(rows, paths, rules):
@@ -337,97 +332,7 @@ def main(argv):
         return gate_table(specs, rules, specs.parent, ref)
     if head is None or base is None:
         return refuse("--head and --base go together; " + USAGE)
-    top = git(specs, "rev-parse", "--show-toplevel")
-    if top.returncode:
-        return refuse(str(specs) + " is not in a git repository: --head needs one")
-    top = Path(top.stdout.strip()).resolve()
-    shas = [git(top, "rev-parse", "--verify", "--quiet", "--end-of-options", x + "^{commit}") for x in (head, base)]
-    for name, x, r in zip(("--head", "--base"), (head, base), shas):
-        if r.returncode:
-            return refuse(name + " " + x + " is not a commit here (fetch it first)")
-    sha, base_sha = (r.stdout.strip() for r in shas)
-    if ref is not None:  # resolved here: HEAD or @{u} inside the copy would name the copy's own
-        r = git(top, "rev-parse", "--verify", "--quiet", "--end-of-options", ref + "^{commit}")
-        ref = ref if r.returncode else r.stdout.strip()
-    merge = git(top, "merge-tree", "--write-tree", base_sha, sha)
-    if merge.returncode == 1:
-        return refuse(sha + " conflicts with " + base + ": rebase first")
-    if merge.returncode:
-        return refuse("git merge-tree " + base + " " + sha + " failed: " + (merge.stderr.strip() or str(merge.returncode)))
-    try:  # the table's place in the copy; a table outside the repository is not the head's own
-        where = [p.relative_to(top) for p in (specs, rules, specs.parent)]
-    except ValueError:
-        return refuse("--head needs the project (the folder holding --specs) and --file inside " + str(top))
-    copy = None
-    try:
-        common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
-        if common.returncode:
-            return refuse("git rev-parse --git-common-dir failed: " + common.stderr.strip())
-        heads = Path(common.stdout.strip()) / "specter" / "heads"  # beside the clone: a Docker VM shares $HOME, not $TMPDIR (#765)
-        heads.mkdir(parents=True, exist_ok=True)
-        reap(top, heads)
-        copy = Path(tempfile.mkdtemp(prefix="gates-" + sha[:7] + "-", dir=str(heads))).resolve()
-        with contextlib.suppress(OSError):  # no flock on a folder (NFS): run unlocked, and reap() keeps what it cannot lock
-            fcntl.flock(os.open(str(copy), os.O_RDONLY), fcntl.LOCK_EX)  # what reap() reads; the OS frees it on any exit, SIGKILL too
-        add = git(top, "worktree", "add", "--detach", str(copy), sha)
-        if add.returncode:
-            return refuse("git worktree add failed: " + add.stderr.strip())
-        before = tree(copy / where[2])
-        rc = gate_table(*[copy / p for p in where] + [ref])
-        if rc == 0 and full and tree(copy / where[2]) == before:  # a row that changed the tree did not test the tree it names
-            mark_green(top, sha, base_sha, where[1], (specs, copy / where[0]))
-        return rc
-    finally:
-        for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a second stop must not cut the cleanup short
-            signal.signal(s, signal.SIG_IGN)
-        if copy:
-            git(top, "worktree", "remove", "--force", "--force", str(copy))  # twice: a stopped `add` leaves it locked
-            shutil.rmtree(str(copy), ignore_errors=True)
-        git(top, "worktree", "prune")
-
-
-def reap(top, heads):
-    """Remove the copies of --head runs that are gone (#774): a SIGKILL skips the cleanup, so a full checkout and its build
-    output stay in .git and registered. A live run holds a flock on its copy; an unlocked copy under STALE seconds old is
-    kept, since its run may sit between creating and locking it. Any lock error keeps the copy."""
-    for d in heads.glob("gates-*"):
-        try:
-            if d.is_symlink() or not d.is_dir() or time.time() - d.stat().st_mtime < STALE:  # a link is never followed
-                continue
-            fd = os.open(str(d), os.O_RDONLY)
-        except OSError:
-            continue
-        try:
-            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError:
-            os.close(fd)
-            continue
-        git(top, "worktree", "remove", "--force", "--force", str(d))
-        shutil.rmtree(str(d), ignore_errors=True)
-        os.close(fd)
-        print("gates: removed the copy of a --head run that is gone: " + d.name, file=sys.stderr)
-
-
-def mark_green(top, sha, base_sha, rules, specs_dirs):
-    """Write the empty marker .githooks/pre-push looks for: `<tree>-<merge base>-<Gates table blob>` of a head that passed a
-    full default run, so a tree is gated once. Nothing is written when a variable gates_partial_env lists is set (that run
-    gated less than the table says) or when any git lookup fails: the hook then runs the gates."""
-    try:
-        # the union of the invoking checkout's list and the head's, so a head cannot narrow its own
-        if any(v in os.environ for d in specs_dirs for v in listed(d, "gates_partial_env", '["GUARDS"]')):
-            return
-    except ValueError:
-        return
-    name = [git(top, *a) for a in (("rev-parse", sha + "^{tree}"), ("merge-base", sha, base_sha), ("rev-parse", sha + ":" + rules.as_posix()))]
-    common = git(top, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if common.returncode or any(r.returncode or not r.stdout.strip() for r in name):
-        return
-    try:
-        green = Path(common.stdout.strip()) / "specter" / "green"
-        green.mkdir(parents=True, exist_ok=True)
-        (green / "-".join(r.stdout.strip() for r in name)).touch()
-    except OSError:  # no marker, so the hook gates again: slower, never wrong
-        pass
+    return sibling("gates_head").run(sys.modules[__name__], specs, rules, head, base, ref, full)
 
 
 def gate_table(specs, rules, root, ref=None):

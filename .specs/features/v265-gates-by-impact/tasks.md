@@ -35,7 +35,7 @@ change, no config key.
   `ignore = all`, `diff.relative=true` from a subfolder, and the scope fixed before the first row (a row that rewrites
   `.git` changes nothing).
   Read: design.md The column, The scope, No green marker, Q1, Q2, Q4, Q5; `kit/scripts/gates.py#gate_table`;
-  `kit/scripts/gates.py#mark_green`; `kit/scripts/tiers.py#hit`; `tests/gates_head_test.py` (its `marked` helper)
+  `kit/scripts/gates_head.py#mark_green`; `kit/scripts/tiers.py#hit`; `tests/gates_head_test.py` (its `marked` helper)
   Do: red first: the new `gates_head_test.py` cases fail (no `globs` argument, unknown `--scope`); then the code. Python
   3.8, no new dependency, `gates.py` under 500 lines. A run without `--scope` prints today's block byte for byte (a case
   pins it). Trust layer: built by hand on deep; deep adversarial review

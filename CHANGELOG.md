@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, `gates.py --head` lives in its own kit script (#804)
+
+- `kit/scripts/gates.py` was at 493 of its 500-line budget. The `--head` run (the copy beside the clone, the reaping of
+  copies a killed run left, the green marker) moved to `kit/scripts/gates_head.py`, which `gates.py` loads; the command
+  and its output are unchanged. A change to the new file runs every Gates row, as one to `gates.py` does. On a folder
+  without flock, the descriptor of the copy is now closed.
+
 ### Changed, the control room follows one task through the factory, live and replayed (#814)
 
 - The page leads with the floor: the followed task's twelve stations from the story's pick to its close, who ran each
