@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import control_room_test as crt  # noqa: E402
 from control_room_test import board_live, board_model, board_view, iso, journal, stamp  # noqa: E402
+import board  # noqa: E402
 import board_queue  # noqa: E402
 import resume  # noqa: E402
 import specter_run  # noqa: E402
@@ -55,6 +56,16 @@ class Readable(crt.Tmp):
         journal(self.state, work.name, [("task_start", t, {"feature": "f", "n": 3, "work": str(work)}), ("escalated", t + 7200, {"reason": "red"})])
         page = board_view.render(board_model.collect(self.state, self.now))
         self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(t + 7200)), page)
+
+    def test_should_show_the_waiting_cards_work_path_from_the_state_dir_outside_home(self):  # a scratch state, not under ~
+        t, work = self.now - 900, self.state / "work" / "20261222T100000-1"
+        work.mkdir(parents=True)
+        (work / "escalation.md").write_text("x")
+        journal(self.state, work.name, [("task_start", t, {"feature": "f", "n": 3, "work": str(work)}), ("escalated", t + 60, {"reason": "red"})])
+        with mock.patch.dict(os.environ, {"HOME": "/nonexistent-home"}):
+            page = board_view.render(board.model(self.state, self.now))
+        self.assertIn("<code>work/20261222T100000-1/escalation.md</code>", page)
+        self.assertNotIn(str(self.state) + "/", page)
 
     def test_should_read_home_as_a_tilde_in_the_waiting_cards_work_path(self):  # screenshots of the page get published
         t, work = self.now - 900, self.state / ".specter-run" / "work" / "20261222T100000-1"

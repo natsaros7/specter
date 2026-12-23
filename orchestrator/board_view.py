@@ -107,19 +107,25 @@ def trail(r):
     return "".join(rows)
 
 
-def esc_item(r, served):
+def where_work(work, state):
+    """The work dir as the page shows it: home read as ~, else from the state dir; never the machine's own path."""
+    p, root = board_journey.fold(str(work)), (state or "").rstrip("/") + "/"
+    return p[len(root):] if len(root) > 1 and p.startswith(root) else p
+
+
+def esc_item(r, served, state=None):
     when = clock(r.get("ended"), "%d %b %H:%M")  # the escalated line's own time: a seat may write lines after it (REQ-V370-08)
     held = " · before the task started" if r.get("prestart") else ""  # REQ-V370-10: resume held it, or it failed first
     name = f'{esc(r["feature"])} · task {esc(r["n"])}{held}'
     name = f'<a href="?run={esc(r["id"])}">{name}</a>' if served and not r.get("prestart") else name
-    state = chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())
+    mark = chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())
     return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{name}</div>'
-            f'<h3>{esc(board_journey.fold(str(r["reason"])))}</h3></div>{state}'
-            f'</div>{todo(r)}{trail(r)}<code>{esc(board_journey.fold(str(r["work"])))}/escalation.md</code></article>')
+            f'<h3>{esc(board_journey.fold(str(r["reason"])))}</h3></div>{mark}'
+            f'</div>{todo(r)}{trail(r)}<code>{esc(where_work(r["work"], state))}/escalation.md</code></article>')
 
 
 def waiting(b, served):
-    body = "".join(esc_item(r, served) for r in b["escalations"]) + "".join(map(pr_item, b["prs"])) \
+    body = "".join(esc_item(r, served, b.get("state")) for r in b["escalations"]) + "".join(map(pr_item, b["prs"])) \
         or '<p class="muted">Nothing is waiting on you.</p>'
     return (f'<section id="waiting" class="panel waiting"><div class="rh"><h2>Waiting on you</h2>'
             f'<span class="mono c-now">{len(b["escalations"]) + len(b["prs"])}</span></div>{body}</section>')
