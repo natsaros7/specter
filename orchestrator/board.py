@@ -4,15 +4,40 @@ import os
 import time
 from pathlib import Path
 
+import board_journey
 import board_model
 import board_queue
 import board_view
 
 
-def model(state_dir, now=None, config=None):
-    """The board's data: the journals' runs and story lanes, and the queue's parts when config.json has a queue."""
+def _asked(p, now, state_dir):
+    """A journal the query names: its run; None for an organizer's (no task_start), so the page follows the default."""
+    try:
+        ev = board_model.load_events(p)
+        if not any(e.get("event") == "task_start" for e in ev):
+            return None
+        return board_model.brief_task(board_model.build_run(p.stem, ev, now), state_dir)
+    except Exception as err:  # noqa: BLE001 - journal text is untrusted; as collect, a stub instead of a dead page
+        return board_model.unreadable_run(p.stem, err)
+
+
+def followed(b, state_dir, run=None):
+    """REQ-V380-07: the run the page follows, as a timeline: the one asked for (by its journal's name, even past the newest
+    MAX_RUNS), else the live one, else the newest; None with no run."""
+    r = next((x for x in b["runs"] if x["id"] == run), None) if run else None
+    if r is None and run:
+        p = next((p for p in (Path(state_dir) / "journal").glob("*.jsonl") if p.stem == run), None)  # never a path from the id
+        r = _asked(p, b["now"], state_dir) if p else None
+    r = r or next((x for x in b["runs"] if x["live"]), None) or (b["runs"][0] if b["runs"] else None)
+    # a journal from before run_setup names no models: config.json fills them in
+    return board_journey.follow({**r, "models": r["models"] or b["models"]}, state_dir, b["lanes"]) if r else None
+
+
+def model(state_dir, now=None, config=None, run=None):
+    """The board's data: the journals' runs and story lanes, the followed run, and the queue's parts when config.json has a queue."""
     b = board_model.collect(state_dir, now or time.time())
-    return {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"]))}
+    return {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"])), "follow": followed(b, state_dir, run),
+            "state": str(state_dir)}
 
 
 def render(state_dir, now=None, config=None):
@@ -99,6 +124,7 @@ def demo(state_dir, now=None):
     models = {"planner": "claude-opus-5-5", "builder": "claude-sonnet-5-5", "inspector": "claude-opus-5-5"}
     prs = [{"number": 117, "title": "feat(pay): export the ledger as CSV", "url": "https://example.invalid/pr/117", "author": "specter-factory"}]
     b = board_model.summarize(_demo_runs(now), now, prs, escalated=lambda r: True)
+    b["follow"] = board_journey.follow(b["live"][0], None)
     out = Path(state_dir) / "board-demo.html"
     write_file(out, board_view.render({**b, "models": models, "demo": True, **board_queue.parts(_demo_queue(now), True)}))
     return out

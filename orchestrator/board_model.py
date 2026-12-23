@@ -217,10 +217,12 @@ HANDLERS = {"dispatch": _open_dispatch, "dispatched": _close_dispatch, "dispatch
             "preflight": _add_preflight, "pr": _add_pr, "pushed": _add_pr, "escalated": _end, "stopped": _end, "commit": _commit}
 
 
+DISPATCH = {"passlist": "passlist", "build": "builder-{r}", "fix": "planner-fix-{r}", "review": "review-{r}"}  # a step's dispatch name
+
+
 def _report(work, s):
-    name = {"passlist": "passlist", "build": f"builder-{s['round']}", "fix": f"planner-fix-{s['round']}",
-            "review": f"review-{s['round']}"}.get(s["kind"])
-    return f"{work}/reports/{name}.md" if work and name else None
+    name = DISPATCH.get(s["kind"])
+    return f"{work}/reports/{name.format(r=s['round'])}.md" if work and name else None
 
 
 def build_steps(ev, work=None, gate_reader=read_gate_rows):
@@ -375,4 +377,5 @@ def collect(state, now):
     except Exception:  # noqa: BLE001 - same: a poisoned organizer journal drops the lanes, never the board
         stories = []
     recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]
-    return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent)}
+    return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent),
+            "lanes": stories}
