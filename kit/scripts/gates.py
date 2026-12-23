@@ -46,7 +46,7 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         REF and HEAD (or REF itself when there is none) to the tree, plus untracked files, from the repo top. A row whose
         optional `Runs on` cell holds no code span always runs; one with globs runs when a glob matches a path (tiers.py's
         `hit`). Every row runs when there is no changed path, REF is not a commit, git fails, a path matches no glob of any
-        row, or a path is the table file or a kit `gates.py`, `tiers.py` or `spec_lint.py`. The scope is fixed before the
+        row, or a path is the table file or a kit `gates.py`, `gates_head.py`, `tiers.py` or `spec_lint.py`. The scope is fixed before the
         first row; other rows print `skipped (out of scope)`, a `- scope:` line goes above `started at`, a green verdict
         reads `ready (K passed, S out of scope)` when it skipped any. A scoped run never writes the green marker.
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing

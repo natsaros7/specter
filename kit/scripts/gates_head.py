@@ -14,7 +14,8 @@ STALE = 60  # seconds: a younger copy may belong to a run that has not locked it
 
 
 def run(g, specs, rules, head, base, ref, full):
-    """The --head run: gate commit `head` merged onto `base` in a detached worktree of it; the exit code gate_table returns."""
+    """The --head run: gate commit `head` as it is, in a detached worktree under <git common dir>/specter/heads/, once `git merge-tree`
+    shows it merges onto `base` without conflict (base also names the green marker); the exit code gate_table returns, or 2 when refused."""
     top = g.git(specs, "rev-parse", "--show-toplevel")
     if top.returncode:
         return g.refuse(str(specs) + " is not in a git repository: --head needs one")

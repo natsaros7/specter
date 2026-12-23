@@ -56,8 +56,8 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    like code, and read it before running `gates.py` on a branch you didn't write. The `Runs on` column holds the paths
    each row's scripts read, as backticked globs, so `gates.py --scope REF` runs a row only when a path changed since REF
    matches one of them: G1's empty cell runs it always; a path no glob claims (`.gitignore`, a new top-level file that
-   is not `*.py` or `*.sh`) runs every row, and so does a change to this table or to the kit's gates.py, tiers.py or
-   spec_lint.py; and a glob is widened on any doubt, because a row skipped wrongly is the failure.
+   is not `*.py` or `*.sh`) runs every row, and so does a change to this table or to the kit's gates.py, gates_head.py,
+   tiers.py or spec_lint.py; and a glob is widened on any doubt, because a row skipped wrongly is the failure.
 
    | # | Gate | Command | Runs on |
    |---|---|---|---|
