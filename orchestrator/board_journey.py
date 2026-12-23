@@ -190,6 +190,9 @@ def _step(s, start, run, dirs):
     outs = [p for p in (_find(dirs, f"{n}.md.stdout") for n in names) if p]
     read = [_stream(p, None) for p in outs]
     calls = [c for p, ev in zip(outs, read) for c in spans(p, run.get("work"), events=ev)]
+    if k in AGENTS and end is not None and end == s["start"]:  # no closing line (its process died): its last call, else the run's end
+        last = max((c["end"] or c["start"] for c in calls), default=None)
+        end = last if last is not None else (run["start"] + run["wall"] if run["start"] is not None else end)
     gates = s["gates"] or next((g for p in s["paths"] if (g := read_gate_rows(str(_find(dirs, Path(p).name) or ""))) is not None), None)
     model = next((e["model"] for e in s["events"] if e.get("event") == "dispatch" and isinstance(e.get("model"), str)), None)
     head = next((str(e["head"])[:7] for e in s["events"] if e.get("event") == "commit" and isinstance(e.get("head"), str)), None)

@@ -114,6 +114,14 @@ class Timeline(Tmp):  # REQ-V380-01
             tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
         self.assertEqual((tl["steps"][5]["tokens"], len(tl["steps"][5]["calls"]), read.call_count), (5, 1, 1))
 
+    def test_should_end_an_agent_step_that_never_closed_at_its_last_call(self):  # its process died: no dispatched line
+        stream(self.work / "reports" / "builder-0.md.stdout", [call("20:31:35", "t1", "Edit", "a"), result("20:31:36", "t1"),
+                                                               call("20:36:35", "t2", "Edit", "b")])
+        ev = [dict(e, work=str(self.work)) if e["event"] == "task_start" else e for e in cut(TASK9, "20:29:31")]
+        tl = board_journey.follow(board_model.build_run(RUN, ev, at("20:40:00"), proc=lambda *a: False), self.state)
+        build = tl["steps"][2]
+        self.assertEqual((build["k"], build["f"], build["s"], build["e"]), ("build", "bad", 95, 519.3))
+
     def test_should_put_a_fix_round_on_the_build_station(self):
         red = [e if e["event"] != "gate" else dict(e, rc=1) for e in cut(TASK9, "20:34:28")]
         red += [ev("20:34:40", "dispatch", role="planner", model="claude-opus-5-5"),
