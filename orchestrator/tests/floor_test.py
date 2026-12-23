@@ -57,6 +57,13 @@ class Floor(Tmp):  # REQ-V380-05
         self.assertIn("1m 09s\n$0.40", floor)  # the pass list: its time, then its exact cost
         self.assertIn("not organizer-driven", floor)  # no story lane holds this run: the story stations say so, never guess
 
+    def test_should_say_on_the_opened_station_that_its_stream_was_not_drawn(self):  # REQ-V390-04
+        write(self.state, "20261222T202732-1", self.ev, "20:36:10")
+        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t1", "Read", "x")])
+        with mock.patch("board_journey.STREAM_MAX", 10):
+            page = self.page(at("20:36:10") + 60)
+        self.assertIn('<p class="c-bad">review-0.md.stdout is over the 0 MB read cap: its calls are not drawn</p>', page)
+
     def test_should_label_the_loop_back_to_build_with_its_fix_rounds(self):
         red = [e if e["event"] != "gate" else dict(e, rc=1) for e in cut(self.ev, "20:34:28")]
         red += [ev("20:34:40", "dispatch", role="builder"), ev("20:36:00", "dispatched", role="builder", rc=0, seconds=80,

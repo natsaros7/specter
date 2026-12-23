@@ -102,9 +102,8 @@ class Timeline(Tmp):  # REQ-V380-01
         self.assertEqual([(s["k"], s["f"], s["e"]) for s in tl["steps"][5:]], [("review", "now", None), ("pr", "todo", None)])
         self.assertEqual(tl["t1"], at("20:36:10"))
 
-    def test_should_stand_in_an_unreadable_stub_when_a_file_breaks_the_timeline(self):  # agent output is untrusted
-        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t1", "Read", "x")])
-        with mock.patch.object(board_journey, "spans", side_effect=ValueError("poisoned")):
+    def test_should_stand_in_an_unreadable_stub_when_a_file_breaks_the_timeline(self):  # a prompt or report: untrusted too
+        with mock.patch.object(board_journey, "_title", side_effect=[ValueError("poisoned"), None]):
             tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
         self.assertEqual((tl["id"], tl["outcome"], tl["steps"]), (RUN, "unreadable", []))
 
@@ -220,13 +219,52 @@ class Spans(Tmp):  # REQ-V380-02
         with mock.patch.dict(os.environ, {"HOME": str(self.state / "h")}):
             stream(self.kept / "b.md.stdout", [call("20:34:46", "t3", "Read", f"{self.state}/h")])
             got = [x["target"] for x in board_journey.spans(self.p, str(self.work)) + board_journey.spans(self.kept / "b.md.stdout", None)]
-        self.assertEqual(got, ["cd . && ls", "ls -d /srv/home/x ~; echo ~", "~"])
+        self.assertEqual(got, ["cd . && ls", "ls -d /srv/home/x /Users/someone; echo /home/agent", "~"])  # v390: only the operator's bare home
 
     def test_a_target_outside_the_work_dir_reads_its_home_as_a_tilde(self):  # a git worktree, the box's maven cache
         stream(self.p, [call("20:34:44", "t1", "Read", "/Users/someone/sandbox.x1/.git/worktrees/review/HEAD"),
                         call("20:34:45", "t2", "Bash", "ls /home/agent/.m2 /root/.m2; cd /Users/someone/ 2>/dev/null")])
         self.assertEqual([x["target"] for x in board_journey.spans(self.p, str(self.work))],
                          ["~/sandbox.x1/.git/worktrees/review/HEAD", "ls ~/.m2 /root/.m2; cd ~/ 2>/dev/null"])
+
+
+class Leftovers(Tmp):  # REQ-V390-04, the v380 review's leftovers
+    def test_a_url_path_under_home_or_another_bare_home_is_kept(self):
+        with mock.patch.dict(os.environ, {"HOME": "/Users/op"}):
+            for s in ('@GetMapping("/home/{id}")', '@GetMapping("/home/{id}/edit")', "ls /home/agent", "id /Users/someone"):
+                self.assertEqual(board_journey.fold(s), s)
+            self.assertEqual(board_journey.fold("cd /Users/op; ls /Users/someone/x /home/agent/.m2"), "cd ~; ls ~/x ~/.m2")
+
+    def test_the_work_dir_is_cut_only_where_a_path_starts(self):
+        self.assertEqual(board_journey.fold("/a/w/x/z and /w/x/z and /w/x", "/w/x"), "/a/w/x/z and z and .")
+
+    def test_a_stream_over_the_read_cap_says_so_on_its_step(self):
+        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t1", "Read", "x")])
+        with mock.patch.object(board_journey, "STREAM_MAX", 10):
+            tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
+        self.assertEqual(tl["steps"][5]["warn"], ["review-0.md.stdout is over the 0 MB read cap: its calls are not drawn"])
+
+    def test_the_escalation_reason_reads_home_as_a_tilde(self):
+        with mock.patch.dict(os.environ, {"HOME": "/Users/op"}):
+            tl = board_journey.follow({**run_at(TASK9, "20:40:00"), "reason": "gate failed in /Users/op/x"}, self.state)
+        self.assertEqual(tl["reason"], "gate failed in ~/x")
+
+    def test_a_stream_that_breaks_is_named_on_its_step_and_the_rest_kept(self):
+        stream(self.work / "reports" / "builder-0.md.stdout", [call("20:31:35", "t1", "Edit", "a")])
+        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t2", "Read", "x")])
+        real = board_journey.spans
+        bad = lambda p, *a, **k: (_ for _ in ()).throw(ValueError("poisoned")) if Path(p).name == "review-0.md.stdout" else real(p, *a, **k)
+        with mock.patch.object(board_journey, "spans", side_effect=bad):
+            tl = board_journey.follow(run_at(TASK9, "20:36:10", self.work), self.state)
+        self.assertEqual((tl["outcome"], tl["steps"][5]["warn"], len(tl["steps"][2]["calls"])),
+                         ("running", ["review-0.md.stdout unreadable (ValueError): its calls are not drawn"], 1))
+
+
+    def test_a_dispatch_named_twice_draws_its_calls_once(self):  # the proof's swap repeats a `tools` line
+        stream(self.work / "reports" / "review-0.md.stdout", [call("20:34:44", "t2", "Read", "x")])
+        twice = [ev("20:35:00", "tools", dispatch="review-0"), ev("20:35:30", "tools", dispatch="review-0")]
+        tl = board_journey.follow(run_at(TASK9 + twice, "20:36:10", self.work), self.state)
+        self.assertEqual(len(tl["steps"][5]["calls"]), 1)
 
 
 class Tokens(Tmp):  # REQ-V380-03

@@ -189,7 +189,8 @@ def opened(tl, i, s, sel):
           ("tokens so far", f"{s['tokens']:,} in" if s["tokens"] else "")]
     mark = {"running": " data-du", "took": " data-du", "tool calls": " data-nc", "cost": " data-cost"}  # SCRIPT updates these at the playhead
     dl = "".join(f'<div{mark.get(k, "")}><dt>{k}</dt><dd>{esc(v)}</dd></div>' for k, v in kv if v)
-    out = [f'<p>{esc(s["note"])}</p>' if s["note"] and s["f"] != "now" else ""]
+    out = [f'<p class="c-bad">{esc(w)}</p>' for w in s.get("warn") or ()]  # REQ-V390-04: a stream it could not draw
+    out.append(f'<p>{esc(s["note"])}</p>' if s["note"] and s["f"] != "now" else "")
     if s["gates"]:
         out.append(f'<ul class="glist">{"".join(map(gate_row, s["gates"]))}</ul>')
     if s["k"] == "pr" and tl["pr"] and GITHUB_REPO.fullmatch(str(tl["repo"] or "")):
