@@ -21,7 +21,7 @@ changed (Q5 a). AGENTS.md: none. Task PRs merge into
 |---|---|---|
 | `kit/scripts/gates.py#gate_rows` | The table reading; gains `globs=True`, its default return unchanged | tasks 1, 2, 3 |
 | `kit/scripts/gates.py#gate_table` | Rows, lanes (`gates_parallel`), `not run` after a failure, the block | task 1 |
-| `kit/scripts/gates.py#mark_green` | The green marker; a scoped run never calls it | task 1 |
+| `kit/scripts/gates_head.py#mark_green` | The green marker; a scoped run never calls it | task 1 |
 | `kit/scripts/tiers.py#hit` | Glob matching: `fnmatch`, `*` crosses `/`, the folded key too | task 1 |
 | `kit/scripts/ready.py#check_gates` | The block check the bar runs; gains `need` | task 2 |
 | `kit/scripts/provenance.py#check` | The base's table at `baseRefOid` (`tiers.profile_at`), the head, the block | task 2 |

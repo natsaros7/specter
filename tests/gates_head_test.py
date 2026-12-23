@@ -695,7 +695,8 @@ case("--scope: a docs change runs the always row and the docs row, prints the sr
                       "- verdict: ready (2 passed, 1 out of scope)"], ["g1", "g3"]))
 case("--scope: an unclaimed path (.gitignore) runs every row", scoped(R3, {".gitignore": "x\n"}, every("unclaimed path .gitignore"),
                                                                      ["g1", "g2", "g3"]))
-for rel in (".specs/steering/spec-rules.md", "kit/scripts/gates.py", "kit/scripts/tiers.py", ".specs/kit/scripts/spec_lint.py"):
+for rel in (".specs/steering/spec-rules.md", "kit/scripts/gates.py", "kit/scripts/gates_head.py", "kit/scripts/tiers.py",
+            ".specs/kit/scripts/spec_lint.py"):
     change = {rel: "changed\n"} if "kit/" in rel else (
         lambda src: (src / rel).write_text((src / rel).read_text() + "\nnote\n"))
     case("--scope: a change to %s runs every row although a glob claims it" % rel,

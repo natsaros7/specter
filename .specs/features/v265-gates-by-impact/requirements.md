@@ -19,7 +19,7 @@ Every gate run runs every row, whatever the change touched:
 - **At a task PR head.** `gates.py --head` (`kit/scripts/gates.py#main`) takes 5.5 min on the factory VM, once per head,
   for the Gates block the bar reads.
 - **What already exists.** A run of some of the rows is already a notion, but only as a failure: `--file` and the
-  `gates_partial_env` variables stop the green marker (`kit/scripts/gates.py#mark_green`), and the bar refuses a block
+  `gates_partial_env` variables stop the green marker (`kit/scripts/gates_head.py#mark_green`), and the bar refuses a block
   with a row that is not `pass` (`kit/scripts/ready.py#check_gates`, read by `kit/scripts/provenance.py#check`). So
   nothing can say "these rows ran, those could not be affected" and have a story branch accept it.
 - **What stays the safety net.** The merge bar refuses any PR whose base is the default branch
