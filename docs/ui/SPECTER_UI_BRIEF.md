@@ -25,7 +25,7 @@ the operator's machine, outside any repo.
   "Control room").
 - Two local HTML pages existed at this snapshot: the **factory board** (renderer in the repo) and the **quest map** (outside the
   repo). Section 7. The quest map has since been retired for a local status page, also outside the repo (2026-12-14),
-  and the board has been redrawn twice (section 7.1).
+  and the board has been redrawn twice (section 7.1), so some board symbols cited here are gone.
 - Issue #210 describes a future team service: label and /command triggers, per-task sandboxes, a state store, `.specter/`
   overrides, team budgets, dashboards. **None of it exists.**
 

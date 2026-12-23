@@ -76,8 +76,9 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 - The remaining seats: a Build manager that assigns and unblocks, a Board on demand, gate inspection, and an Organizer
   that needs no step-ins.
 - Parallel builders: up to three agents on one story, each in its own box (#332).
-- Board v2: the control room brought to the board's v2 design (#216). On main since 2026-12-23: the control room
-  follows one task through the factory, live and replayed, on a floor of stations and a timeline of its agents' calls.
+- Board v2: the control room brought to the board's v2 design (#216).
+  On main since 2026-12-23: the control room follows one task through the factory, live and replayed, on a floor of
+  stations and a timeline of its agents' calls.
 
 ## 1.0: any repository
 
