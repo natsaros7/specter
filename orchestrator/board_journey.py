@@ -118,6 +118,8 @@ def _same(lane, run):
 
 
 def _bar(lane, run):
+    if run.get("pr") is None:
+        return "todo"  # no PR (escalated, stopped, interrupted): this run never reached the bar, whatever the story did since
     if lane["stage"] in ("close", "review", "done"):
         return "ok"
     if run.get("pr") is not None and re.match(rf"bar-merge: #{run['pr']}\b", str(lane.get("step", ""))):

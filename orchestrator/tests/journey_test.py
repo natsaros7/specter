@@ -230,6 +230,12 @@ class Journey(unittest.TestCase):  # REQ-V380-04
         self.assertEqual(self.story(board_journey.journey(self.run, [lane("done")])),
                          {"spec": "ok", "approval": "ok", "bar": "ok", "close": "ok"})
 
+    def test_a_run_with_no_pr_never_reads_merged(self):  # escalated, then its own retry: nothing reached the bar
+        esc = {**self.run, "pr": None}
+        retry = {"id": "20261222T205000-9", "feature": "v2-cache", "repo": "example/shop", "n": 9, "start": at("20:50:00")}
+        for stage in ("tasks", "close", "done"):
+            self.assertEqual(self.story(board_journey.journey(esc, [lane(stage, tasks=[retry, esc])]))["bar"], "todo", stage)
+
     def test_no_lane_shows_the_run_alone(self):
         j = board_journey.journey(self.run, [lane("tasks", feature="other")])
         self.assertEqual(j["story"], [])
