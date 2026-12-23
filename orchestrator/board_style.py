@@ -68,6 +68,8 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
 .rail details{margin:0 0 14px}.rail summary,.fold>summary{cursor:pointer;color:var(--muted);font-weight:600}
 .story{padding:7px 8px;border-top:1px solid var(--line)}.story .rn a{text-decoration:none}
 .story .tks{display:flex;flex-wrap:wrap;gap:2px 10px;margin-top:2px}.story .tks a{font:11.5px var(--mono);color:var(--muted)}
+.upnext{margin:0 0 14px}.nx{padding:6px 8px}.upnext>.nx{background:var(--sky-3);border-radius:8px;box-shadow:inset 3px 0 0 var(--now)}
+.rail .waits{margin:2px 0 0}.waits .nx{border-top:1px solid var(--line)}.waits .rn{font-weight:400;color:var(--muted)}
 .qlink{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 8px;border-radius:8px;text-decoration:none;color:var(--muted)}
 .qlink .rn{display:flex;gap:6px;align-items:center;font-weight:400}.qlink .rm{gap:6px}
 .qlink .count,.qgroup .count{font:12.5px var(--mono);color:var(--muted)}
