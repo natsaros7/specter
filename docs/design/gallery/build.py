@@ -907,7 +907,8 @@ integration branch and the story PR ahead.">
 # ---------------------------------------------------------------------------------------------------------------
 # index
 # ---------------------------------------------------------------------------------------------------------------
-SURFACES = [("board", "Factory board", "Run list, the live run's path as stars, Waiting on you, an escalation card."),
+SURFACES = [("board", "Factory board", "The v240 board, retired in v380 for the floor and the trace: run list, the run's path as stars, "
+             "Waiting on you."),
             ("spec", "Spec page", "What v230's spec_view.py renders: picture, option cards, task graph, requirements."),
             ("status", "Status report", "Burndown drawn with the pen, story cards as star rows, the next list. Sample, 2026-12-11."),
             ("org", "Org chart", "The org chart, framed with its rules."),

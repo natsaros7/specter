@@ -24,7 +24,8 @@ the operator's machine, outside any repo.
   operator, with a per-start token on its one write, the STOP file (`orchestrator/board_live.py`; orchestrator README,
   "Control room").
 - Two local HTML pages existed at this snapshot: the **factory board** (renderer in the repo) and the **quest map** (outside the
-  repo). Section 7. The quest map has since been retired for a local status page, also outside the repo (2026-12-14).
+  repo). Section 7. The quest map has since been retired for a local status page, also outside the repo (2026-12-14),
+  and the board has been redrawn twice (section 7.1).
 - Issue #210 describes a future team service: label and /command triggers, per-task sandboxes, a state store, `.specter/`
   overrides, team budgets, dashboards. **None of it exists.**
 
@@ -239,6 +240,10 @@ auto-merge test (`tests/live/github/README.md`).
 | React / Next / component library | **does not exist** | |
 
 ### 7.1 Factory board
+
+Since this snapshot the board was redrawn twice: in the one specter look (v240, 0.14.0), then to follow one task
+through the factory, the floor and the trace (v380, on main 2026-12-23). The facts and screenshots below are the
+2026-11-30 board, and some of their symbols are gone. The current board: `orchestrator/README.md`, Factory board.
 
 | Fact | Value | Source |
 |---|---|---|
