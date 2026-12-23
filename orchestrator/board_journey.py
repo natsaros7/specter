@@ -71,26 +71,30 @@ def _blocks(e, kind):
     return [b for b in content if isinstance(b, dict) and b.get("type") == kind] if isinstance(content, list) else []
 
 
-HOMES = re.compile(r"(?<![\w./-])(?:/Users|/home)/[^/\s\"'`]+/")  # any home, the operator's or the box's
+HOMES = re.compile(r"(?<![\w./-])(?:/Users|/home)/[^/\s\"'`;|&()]+(?![\w.-])")  # any home, the operator's or the box's
+END = r"(?![\w.-])"  # a path ends here: `/w/x` is not `/w/xy`
 
 
-def fold(text):
-    """text with every home folder read as ~/: the page, and any screenshot of it, names no one's machine."""
+def fold(text, work=None):
+    """text with the run's work dir read as `.` (its files as relative paths) and every home folder as ~: the page, and any
+    screenshot of it, names no one's machine."""
+    w = (work or "").rstrip("/")
+    if len(w) > 1:
+        text = re.sub(re.escape(w) + END, ".", text.replace(w + "/", ""))
     home = os.path.expanduser("~").rstrip("/")
-    return HOMES.sub("~/", text.replace(home + "/", "~/") if len(home) > 1 else text)
+    return HOMES.sub("~", re.sub(re.escape(home) + END, "~", text) if len(home) > 1 else text)
 
 
 def spans(path, work, at=None):
     """REQ-V380-02: [{start, end, name, target}] of each tool call, in order; end is None while the call runs (or past `at`).
     work: the run's work dir (task_start's), cut from targets: a copied stream's own folder says nothing of it."""
-    cut = (work.rstrip("/") + "/") if isinstance(work, str) and len(work) > 1 else None
     out, by_id = [], {}
     for t, e in _stream(path, at):
         if e.get("type") == "assistant":
             for b in _blocks(e, "tool_use"):
                 inp = b.get("input") if isinstance(b.get("input"), dict) else {}
                 target = next((inp[k] for k in TARGET if isinstance(inp.get(k), str)), "")
-                target = fold(target.replace(cut, "") if cut else target)
+                target = fold(target, work if isinstance(work, str) else None)
                 out.append({"start": t, "end": None, "name": clip(b.get("name"), 40), "target": clip(target)})
                 by_id[b.get("id")] = out[-1]
         elif e.get("type") == "user":
@@ -166,9 +170,8 @@ def _excerpt(path, run):
             text = f.read(16_000).decode(errors="replace")
     except (OSError, TypeError):
         return []
-    work = (run.get("work") or "").rstrip("/") + "/"
     lines = [ln.strip() for ln in text.splitlines() if ln.strip()][:REPORT_LINES]
-    return [clip(fold(ln.replace(work, "") if len(work) > 1 else ln), 160) for ln in lines]
+    return [clip(fold(ln, run.get("work")), 160) for ln in lines]
 
 
 def _step(s, start, run, dirs):

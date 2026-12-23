@@ -107,6 +107,7 @@ def fixture(home, pid):
     stream(work / "reports" / "passlist.md.stdout", t0, [(25 + 12 * i, "Read", f"{work}/src/main/Pass{i}.java") for i in range(5)])
     stream(work / "reports" / "builder-0.md.stdout", t0, [(100 + 5 * i, "Edit", f"{work}/src/main/Build{i}.java") for i in range(32)])
     stream(work / "reports" / "review-0.md.stdout", t0, [(410, "Read", f"{work}/src/main/A.java"), (440, "Grep", "LinkCache"),
+                                                         (450, "Bash", f"cd {work} && ls -d {home} {home}/.m2"),
                                                          (480, "Read", f"{work}/src/test/ATest.java")], open_last=True)
     old = rid(NOW - 7200, 1)
     journal(state, old, run_events(NOW - 7200, 7, state / "work" / old))

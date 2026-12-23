@@ -2,9 +2,11 @@
 (REQ-V380-02), its tokens so far (REQ-V380-03), the run placed in its story (REQ-V380-04). A journal and streams shaped like
 a real clean run (task 9 of a cache story). Run: python3 journey_test.py"""
 import json
+import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -175,6 +177,14 @@ class Spans(Tmp):  # REQ-V380-02
 
     def test_a_missing_file_is_empty(self):
         self.assertEqual(board_journey.spans(self.state / "none.stdout", None), [])
+
+    def test_the_work_dir_itself_and_a_bare_home_never_reach_a_span(self):  # `cd <work>`, `ls -d $HOME`: no trailing slash
+        stream(self.p, [call("20:34:44", "t1", "Bash", f"cd {self.work} && ls"),
+                        call("20:34:45", "t2", "Bash", "ls -d /srv/home/x /Users/someone; echo /home/agent")])
+        with mock.patch.dict(os.environ, {"HOME": str(self.state / "h")}):
+            stream(self.kept / "b.md.stdout", [call("20:34:46", "t3", "Read", f"{self.state}/h")])
+            got = [x["target"] for x in board_journey.spans(self.p, str(self.work)) + board_journey.spans(self.kept / "b.md.stdout", None)]
+        self.assertEqual(got, ["cd . && ls", "ls -d /srv/home/x ~; echo ~", "~"])
 
     def test_a_target_outside_the_work_dir_reads_its_home_as_a_tilde(self):  # a git worktree, the box's maven cache
         stream(self.p, [call("20:34:44", "t1", "Read", "/Users/someone/sandbox.x1/.git/worktrees/review/HEAD"),
