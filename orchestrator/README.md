@@ -100,6 +100,9 @@ work dir, never results); its dollar cost lands when it ends. **Stop the line** 
 `~/.specter-run/STOP`; **Clear STOP** removes it. Both need the page's per-start token, a loopback `Host` and a same-origin
 `Origin`; GET changes nothing. It binds 127.0.0.1 only.
 
+Next: the [roadmap](../docs/roadmap.md), then [the overview](../docs/overview/README.md), whose Demo section shows the
+factory to an audience with this page.
+
 ## Container runtime (trial)
 
 Freedom inside the box, strict at the exit: with `"runtime": "container"` each agent dispatch runs in a throwaway

@@ -56,7 +56,7 @@ The agent looks at the project, says what it would set up, and asks before chang
 questions (`ok` accepts every default) and writes the specs. Commit `.specs/`; teammates get it with the repo and never
 need specter itself.
 
-<p align="center"><img src="docs/assets/go-flow.svg" alt="Paste one line; the agent looks, proposes, installs on your yes, interviews you, and generates the specs" width="100%"></p>
+<p align="center"><img src="docs/assets/go-flow.svg" alt="Paste one line; the agent finds the project, looks, proposes, installs on your yes, interviews you and writes the specs, then wraps up" width="100%"></p>
 
 - Without AI: `~/tools/specter/install.sh ~/code/my-project` (add `--dry-run` to see every path first).
 - Upgrade: run `install.sh` again on the project. Uninstall: `install.sh <project> --uninstall`.

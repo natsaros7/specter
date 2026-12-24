@@ -5,12 +5,13 @@ told "onboard <repo>" or "run <story> on <repo>". The maintainer does four thing
 escalations, and merge the story PR. The worked example is `natsaros7/url-shortener`. What the factory does inside a run is in
 [how it works](how-it-works.md); every config key is in [factory-config.md](factory-config.md).
 
-Today the factory runs on macOS only: it keeps its secrets in the Keychain and runs Docker in Colima. Start it from a
+Today the factory runs on macOS only: it keeps its secrets in the macOS Keychain, and its steps below start Docker in Colima. Start it from a
 Claude Code session in a specter checkout with one line: *"Follow docs/run-the-factory.md: onboard <owner>/<repo>"*.
 
-Three one-time steps need the maintainer's own login, and the agent asks for each when it gets there: create the Claude
-token (`claude setup-token`) and put it in the Keychain, put the App's private key in the Keychain (`orchestrator/app-token.sh`'s
-header says how), and answer GitHub's password or 2FA prompt when the agent installs the App on a repository.
+Four one-time steps need the maintainer's own login, and the agent asks for each when it gets there: create the factory's
+GitHub App (step 3 below), create the Claude token (`claude setup-token`) and put it in the Keychain, put the App's private
+key in the Keychain (`orchestrator/app-token.sh`'s header says how), and answer GitHub's password or 2FA prompt when the
+agent installs the App on a repository.
 
 The agent works with the maintainer's `gh` login (an admin of the repository) and these placeholders: `<specter>` a specter
 checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `main`), `<owner>/<repo>` the repository,
@@ -174,3 +175,6 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   a quiet VM is a real red (#782).
 - **A factory bug.** The agent files it on specter (`gh issue create -R natsaros7/specter`) with the command, its exit code,
   the journal lines around the failure and specter's commit (`git -C <specter> rev-parse HEAD`), without tokens or private code.
+
+Next: watch a run in the [control room](../orchestrator/README.md#control-room-serve), then read the
+[roadmap](roadmap.md) for where the factory goes next.

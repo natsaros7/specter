@@ -114,3 +114,5 @@ Each release updates this page, the [overview deck](overview/deck/specter-overvi
 page's own tables and lists, the burndown from a snapshot of the milestones. `python3 docs/design/docs_diagrams.py snapshot`
 refreshes both, and a gate fails when this page changes and its picture does not. Issues live in the milestones; the day-to-day order lives in the pinned plan
 issue (#76).
+
+Next: [the overview](overview/README.md): the pictures, the deck, and a run order for a demo.

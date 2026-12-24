@@ -88,7 +88,7 @@ pdfinfo docs/overview/deck/specter-overview.pdf | grep Pages   # 17
 A run order for a presenter, about 15 minutes, every command from a specter checkout.
 
 1. The kit, about 5 minutes: run the README's [Try it](../../README.md#try-it-in-2-minutes-no-install) commands live. The
-   cite-demo lint exits 1 on purpose, and `spec_view.py` opens a spec as a page with its decisions as option cards.
+   cite-demo lint exits 1 on purpose, and `spec_view.py` writes one page per feature of the example's specs.
 2. Why it holds: the deck's trust layer and factory slides (the problem, the trust layer, the company, what comes next).
 3. The factory, replayed. A live task does not fit a talk: on url-shortener a card of three tasks took about 20 minutes
    of factory time and 2.05 USD, and the maintainer merges the spec PR before any task starts. So run one task
