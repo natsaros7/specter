@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a killed run's containers, network and volumes no longer outlive its deleted journal (#820)
+
+- Resume row 12 has the maintainer delete a dead run's journal, and story-end cleanup found a run's leftovers only through
+  the story's journals, so a url-shortener network stayed on the factory VM until it was removed by hand. Story-end cleanup
+  now also removes a `specter-<run>-*` container, network or volume whose run has no journal left and whose process is gone.
+  A live run's, or a reused pid's, are kept.
+
 ### Changed, `gates.py --head` lives in its own kit script (#804)
 
 - `kit/scripts/gates.py` was at 493 of its 500-line budget. The `--head` run (the copy beside the clone, the reaping of

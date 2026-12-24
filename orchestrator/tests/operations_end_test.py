@@ -94,6 +94,18 @@ class StoryEndTest(Base):
         self.assertEqual(sorted(p.name for p in work.iterdir()), sorted([live, other]))
         self.assertEqual(len(list((self.tmp / "state" / "journal").glob("2026*.jsonl"))), 4)  # the journals stay
 
+    def test_should_remove_a_dead_runs_leftovers_once_its_journal_is_deleted_and_keep_a_live_ones(self):
+        """#820: resume row 12 asks for a dead run's journal to be deleted, after which no story's runs name its leftovers."""
+        dead, live = f"20261213T110000-{dead_pid()}", f"20261213T110100-{os.getpid()}"  # neither has a journal
+        for k, suffix in (("containers", "builder-1"), ("networks", "net"), ("volumes", "gates-0-tree")):
+            with (self.d / k).open("a") as fh:
+                fh.write(f"specter-{dead}-{suffix}\nspecter-{live}-{suffix}\n")
+        self.end()
+        rm = self.rm()
+        for want in (f"rm -fv specter-{dead}-builder-1", f"network rm specter-{dead}-net", f"volume rm specter-{dead}-gates-0-tree"):
+            self.assertIn(want, rm)
+        self.assertEqual([c for c in rm if live in c or self.runs["other"] in c], [])  # a live run's, and a journal's of another story
+
     def test_should_keep_another_repos_runs_and_a_journal_that_names_no_repo(self):
         root, gone = self.tmp / "state", dead_pid()
         foreign = {f"20261213T110000-{gone}": '{"event": "organize_stage", "issue": 7, "repo": "x/y"}',

@@ -32,6 +32,7 @@ DEFAULT_BOX = "specter-box:0.2"  # specter_run.load_config's default box_image; 
 CONTAINER = Path(__file__).resolve().parent / "container"
 TRACK = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "track.py"  # the orchestrator's own copy, never the project's
 RUN_ID = re.compile(r"\d{8}T\d{6}-(\d+)")  # core.Journal's run id as organize.py and specter_run.py name it: <UTC time>-<pid>
+LEFT = re.compile(r"specter-(\d{8}T\d{6}-(\d{1,7}))-")  # a run's container, network or volume; 7 digits: any host pid, and os.kill never overflows
 EXT = re.compile(r"[A-Za-z0-9_-]\.[A-Za-z][A-Za-z0-9]+$")  # a file extension of 2+ characters: not `e.g`, `v2.5` or `3.5`
 
 
@@ -278,10 +279,23 @@ class Operations:
                 ended.append(path.stem)
         return ended, live, busy
 
+    def orphan(self, name):
+        """#820: True for a container, network or volume named after a run with no journal left (resume row 12 asks the maintainer to
+        delete it) whose process is gone: no story's runs name it any more."""
+        m = LEFT.match(name)
+        if not m:
+            return False
+        if (self.journal.root / "journal" / f"{m[1]}.jsonl").exists():  # guard: ORCH_SELFTEST_ONLY=o30
+            return False  # a run some story's cleanup reaches, once that story ends
+        if alive(int(m[2])):  # guard: ORCH_SELFTEST_ONLY=o30
+            return False  # a live run's, or a reused pid's: kept
+        return True
+
     def cleanup(self, s, f):
-        """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes only what is named after an ended run of this story: its
-        containers, networks and volumes, its work dir (and the sandbox worktrees in it); then the sandbox's orch/<f>/* branches but integration
-        and a live run's, and its stale worktree registrations, under the sandbox lock. The journals stay. A failure is a line."""
+        """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes an ended run of this story's containers, networks, volumes and work
+        dir (and the sandbox worktrees in it), and the containers, networks and volumes of any story's or repo's dead run with no journal left
+        (orphan()); then the sandbox's orch/<f>/* branches but integration and a live run's, and its stale worktree registrations, under the
+        sandbox lock. The journals stay. A failure is a line."""
         ended, live, busy = self.story_runs(s, f)
         done, kept, failed = Counter(), [], []
 
@@ -294,17 +308,16 @@ class Operations:
                 self.journal.write("cleanup_failed", what=what, name=name)
 
         ours = tuple(f"specter-{run}-" for run in ended)  # the dash: run 1-12 never reaches run 1-123
+        orphan = self.orphan
         for what, ls, rm in (("container", ("ps", "-a", "--format", "{{.Names}}"), ("rm", "-fv")),  # -v: a gate sidecar's storage
                              ("network", ("network", "ls", "--format", "{{.Name}}"), ("network", "rm")),
                              ("volume", ("volume", "ls", "--format", "{{.Name}}"), ("volume", "rm"))):  # its tree volume
-            if not ours:
-                break
             r = self.docker(*ls)
             if r is None or r.returncode:
                 failed.append(f"{what}s: docker did not list them")
                 continue
             for name in r.stdout.split():
-                if name.startswith(ours):  # guard: ORCH_SELFTEST_ONLY=o32
+                if name.startswith(ours) or orphan(name):  # guard: ORCH_SELFTEST_ONLY=o32
                     gone(what, name, self.docker(*rm, name, timeout=60))
         listed = [Path(x[len("worktree "):]).resolve() for x in core._git(self.sandbox, "worktree", "list", "--porcelain").stdout.splitlines()
                   if x.startswith("worktree ")]
