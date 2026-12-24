@@ -16,7 +16,7 @@ HEADINGS = ["Purpose", "Tier", "Reports to", "Owns", "Decides alone", "Escalates
             "Rules that bind", "What good looks like"]
 FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}  # copy of orchestrator/dispatch.py: the kit cannot import it
 SCAN = ["kit/roles/*.md", "kit/playbooks/*.md", "kit/docs/*.md", "kit/CHARTER.md", "kit/adapters/**/*", "kit/skill/**/*",
-        "orchestrator/prompts/*.md", "README.md", "docs/*.md"]
+        "orchestrator/prompts/*.md", "kit/scripts/*.py", "README.md", "docs/*.md"]
 
 
 class Bad(Exception):
@@ -69,7 +69,7 @@ def parse_readme(root):
     for n, c in table(lines, ALIAS_HEAD) or []:
         pat = c[2][1:-1] if len(c[2]) > 1 and c[2][0] == c[2][-1] == "`" else c[2]
         try:
-            rx = re.compile(pat)
+            rx = re.compile(pat, re.I)  # a lowercase leftover is still a leftover
         except re.error as e:
             raise Bad("kit/roles/README.md:%d: invalid pattern %r: %s" % (n, pat, e))
         if rx.search(""):

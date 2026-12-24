@@ -205,7 +205,7 @@ Asked for on #513: the decided entries export as ADR stubs with context, options
 - decided: a 2026-12-10 Nikos
 
 ### Q4 How does a pick persist?
-- a: The pasted line, recorded in design.md by the controller — no new code and no GitHub read; the lint checks every key.
+- a: The pasted line, recorded in design.md by the Organizer — no new code and no GitHub read; the lint checks every key.
 - b: spec_view.py --record writes the lines — no hand edit; a writer into specs with its own tests, for a three-line edit.
 - c: A script reads the story issue's comments — nothing pasted; network, a token and a parser for free text.
 - recommended: a

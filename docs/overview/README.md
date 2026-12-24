@@ -10,9 +10,13 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pa
 
 [`task-flow.html`](task-flow.html): one story and one task through the factory, every step and check, generated from [`docs/lifecycle.md`](../lifecycle.md) and the code by `docs/design/docs_diagrams.py`.
 
-![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
+![GO.md in six steps: find the project, look, propose, install, setup interview, wrap up](../assets/go-flow.svg)
 
-`workflow.svg`: the one-time setup and the loop every change follows.
+`go-flow.svg`: the one-time setup, from one paste to a working project.
+
+![Every change, the same loop: spec, plan, build, gates, review, PR](../assets/daily-loop.svg)
+
+`daily-loop.svg`: the loop every change follows, by hand or by the factory.
 
 ![Trust layer: tiers and guardrails give a label, gates, review and verification feed a readiness verdict, evidence flows back from merged history](trust-layer.svg)
 

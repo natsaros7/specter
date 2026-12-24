@@ -10,7 +10,7 @@ the ladder and kit/docs/org-chart.html's roster block; the rung map (orchestrato
 of kit/scripts/tiers.py for the trust layer; a run of spec_lint --cites on examples/cite-demo for the lint demo; docs/lifecycle.md
 and the code for the lifecycle views (lifecycle_views.py); docs/roadmap.md's tables and lists for the roadmap timeline; the
 committed snapshot docs/design/data/burndown.json for the burndown, so the check stays offline. Templates in docs/design/src/
-({{token}} names) fill the trust-layer, workflow, logo and operating-model files; three pages (factory.css, the deck,
+({{token}} names) fill the trust-layer, logo and operating-model files; three pages (factory.css, the deck,
 kit/docs/org-chart.html) get only the block between their markers rewritten.
 """
 import html
@@ -497,13 +497,13 @@ def burndown():
 # ---------------------------------------------------------------- docs/assets/go-flow.svg, daily-loop.svg, lint-demo.svg
 
 def go_flow():
-    # Steps follow GO.md: look (:25), propose (:40), install (:83), interview and approve (setup.md Phase 3-4), generate (Phase 5-6).
-    steps = [("Look", ["read-only scan:", "layout, parts,", "agents in use"], None),
+    # The six nodes are GO.md's Steps 1-6; the interview, its approval and the generate phases are setup.md, inside Step 5.
+    steps = [("Find project", ["your folder is it,", "or asks for a path"], None),
+             ("Look", ["read-only scan:", "layout, parts,", "agents in use"], None),
              ("Propose", ["fit table +", "exact file list"], "you: yes"),
              ("Install", [".specs/kit/, skill", "per agent, rules", "block, git hook"], None),
-             ("Interview", ["5–10 questions,", "1–2 rounds,", "gaps only"], "you: ok"),
-             ("Approve", ["domain map +", "files to write"], "you: go"),
-             ("Generate", [".specs/ written,", "linted, citations", "checked"], "✓ commit? yes")]
+             ("Interview", ["5–10 questions,", "you approve the plan,", ".specs/ written, linted"], "you: ok"),
+             ("Wrap up", ["setup report,", "then the commit"], "✓ commit? yes")]
     xs = [105 + 150 * i for i in range(6)]
     b = head("“Follow GO.md for this project.”", "One paste. The agent does the work; you answer a few questions. Every question has a default.")
     for i in range(5):
@@ -520,10 +520,10 @@ def go_flow():
         b += "</g>"
         if pl and i == 5:  # the commit prompt appears last, once the specs are written
             b += '<g class="done">' + pill(x - 53, 252, 106, pl, T["done"]) + "</g>"
-    b += tx(32, 312, "Nothing changes before step 3 · setup resumes if the session ends", "sans", 13, "muted")
+    b += tx(32, 312, "Nothing changes before step 4 · setup resumes if the session ends", "sans", 13, "muted")
     b += tx(32, 332, "A project that already has a kit or specs is upgraded or adopted instead, with no interview.", "sans", 13, "muted")
     return svg("go-flow", "Follow GO.md: six steps from one paste",
-               "Paste one line; the agent looks, proposes, installs on your yes, interviews you, and generates the specs.",
+               "Paste one line; the agent finds the project, looks, proposes, installs on your yes, interviews you, and wraps up.",
                960, 352, b, css=motion(14, ".done{opacity:0;animation:done 14s ease-out infinite both}"
                                         "@keyframes done{0%,85%,100%{opacity:0}88%,98%{opacity:1}}"))
 
@@ -661,7 +661,7 @@ def templated(name):
 FILES = {"docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
          "docs/img/learning-loop.svg": learning_loop,
          "docs/overview/roadmap.svg": roadmap, "docs/img/roadmap-timeline.svg": timeline, "docs/img/burndown.svg": burndown,
-         "docs/overview/trust-layer.svg": templated("trust-layer.svg"), "docs/overview/workflow.svg": templated("workflow.svg"),
+         "docs/overview/trust-layer.svg": templated("trust-layer.svg"),
          "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social,
          "docs/design/factory-operating-model.html": templated("factory-operating-model.html"),
