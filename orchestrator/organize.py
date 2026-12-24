@@ -101,9 +101,14 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
             if chosen:
                 rows.append(pick_order.row(at, i, "queued"))
                 continue
-            why, found, m = pick_order.verdict(at, i, self.held(i, ev), lambda: self.marker(n),
-                                               lambda m: (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED",
-                                               lambda: self.card_guarded(i))
+            try:
+                why, found, m = pick_order.verdict(at, i, self.held(i, ev), lambda: self.marker(n),
+                                                   lambda m: (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED",
+                                                   lambda: self.card_guarded(i))
+            except Held:
+                if not survey:
+                    raise  # run() holds the story
+                why, found, m = "held", None, {}  # a tampered marker: a survey only says so and goes on
             nexts += why == "next"
             rows.append(pick_order.row(at, i, "queued" if why == "next" and nexts > 1 else why))  # a survey: valid, behind the first
             if why in ("held", "stopped", "done"):
@@ -115,6 +120,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
                       "the bot never closes or deletes (docs/run-the-factory.md, After a run)")
             if why == "next" and not survey:
                 chosen = Story(at, i, ev, found, m)
+        # shortcut: every pass journals, so on a schedule idle passes fill board_model.MAX_FILES; trim them with the schedule story
         self.journal.write("up_next", repo=self.plat.repo, picks=rows)
         return chosen
 

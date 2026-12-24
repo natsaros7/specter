@@ -20,6 +20,9 @@ A pass stops at the story it carries, so picks after it are `queued`: the organi
 more would be a guess. `--survey` looks at every pick for the idle case. It runs under the organizer's lock (a survey
 while the organizer runs exits 2 with the lock's reason) and as a dry run: the guarded check writes no comment. The
 journal it writes is an organizer journal (`up_next` is in `board_story.ORG`), so it never shows as a task run.
+A survey reads a marker that trips (`Held`) as `held` and goes on, where a pass holds the story. A pass journals
+`up_next` before `stage()`, which may still hold the carried story: the board reads that `next` as `held` when an
+`organize_held` for it follows in the same journal.
 
 ## The rail
 

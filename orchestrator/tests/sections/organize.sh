@@ -44,6 +44,8 @@ up30() { printf '%s\n' "$jr" | python3 -c 'import json, sys
 u = [e for e in (json.loads(l) for l in sys.stdin.read().splitlines() if l.strip()) if e.get("event") == "up_next"]
 print(" ".join("%s:%s" % (p["issue"], p["why"]) for p in u[-1]["picks"]) if u else "none")'; }
 [ "$(up30)" = "101:next 100:queued" ] || fail "o30c: the pass journals its pick order, the rest queued: $(up30)"
+rm -rf "$W/journal"; org30 --survey; [ "$rc" = 0 ] && [ "$(up30)" = "101:next 100:queued" ] \
+  || fail "o30c: a survey reads valid picks behind the first as queued (rc=$rc): $(up30) $out"
 # d: a deleted marker while an open bot spec PR names the issue holds the story at maintainer; a dry run of it writes nothing
 clean30; picked30 100; sd30 pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s\n\n<!-- specter:bot obj=spec key=g issue=100 head=x -->\n"}'
 org30 --dry-run; [ "$rc" = 1 ] && said30 'stage held' && ! wrote30 || fail "o30d: a dry run of a hold wanted exit 1 and no write (rc=$rc): $out"
@@ -94,6 +96,8 @@ spec30 MERGED '{"login":"nik"}'; said30 '^story #100: stage tasks; ' || fail "o3
 # m: a bot marker with story_pr but no feature holds the story; it does not crash
 clean30; picked30 100; sd30 comments '{"issue":100,"body":"m\n\n- story_pr: 2\n\n<!-- specter:bot obj=story key=100 -->\n"}'; org30
 [ "$rc" = 1 ] && said30 'stage held' || fail "o30m: a marker with story_pr and no feature wanted a hold (rc=$rc): $out"
+sd30 issue '{"labels":["specter:pick"]}'; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-05T00:00:00Z)]]"; rm -rf "$W/journal"; org30 --survey
+[ "$rc" = 0 ] && [ "$(up30)" = "100:held 101:next" ] || fail "o30m: a survey reads a tampered marker as held and goes on (rc=$rc): $(up30) $out"
 # k: a missing label exits 2 with the create line; a STOP file and the stop label each exit 3 with nothing written
 clean30; printf 'specter:escalated\n' > "$HOME/gh.nolabels"; picked30 100; org30
 [ "$rc" = 2 ] && said30 'gh label create specter:pick' && ! wrote30 || fail "o30k: a missing label wanted exit 2 (rc=$rc): $out"
