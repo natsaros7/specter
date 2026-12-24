@@ -10,7 +10,7 @@ the ladder and kit/docs/org-chart.html's roster block; the rung map (orchestrato
 of kit/scripts/tiers.py for the trust layer; a run of spec_lint --cites on examples/cite-demo for the lint demo; docs/lifecycle.md
 and the code for the lifecycle views (lifecycle_views.py); docs/roadmap.md's tables and lists for the roadmap timeline; the
 committed snapshot docs/design/data/burndown.json for the burndown, so the check stays offline. Templates in docs/design/src/
-({{token}} names) fill the trust-layer, workflow, logo and operating-model files; three pages (factory.css, the deck,
+({{token}} names) fill the trust-layer, logo and operating-model files; three pages (factory.css, the deck,
 kit/docs/org-chart.html) get only the block between their markers rewritten.
 """
 import html
@@ -661,7 +661,7 @@ def templated(name):
 FILES = {"docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
          "docs/img/learning-loop.svg": learning_loop,
          "docs/overview/roadmap.svg": roadmap, "docs/img/roadmap-timeline.svg": timeline, "docs/img/burndown.svg": burndown,
-         "docs/overview/trust-layer.svg": templated("trust-layer.svg"), "docs/overview/workflow.svg": templated("workflow.svg"),
+         "docs/overview/trust-layer.svg": templated("trust-layer.svg"),
          "docs/assets/go-flow.svg": go_flow, "docs/assets/daily-loop.svg": daily_loop,
          "docs/assets/lint-demo.svg": lint_demo, "docs/assets/specter-logo.svg": logo, "docs/assets/social-preview.svg": social,
          "docs/design/factory-operating-model.html": templated("factory-operating-model.html"),
