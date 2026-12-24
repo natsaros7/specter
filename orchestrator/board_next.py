@@ -27,7 +27,7 @@ def story(p, now, tag="li"):
 def repo(u, now, named):
     nxt = next((p for p in u["picks"] if p["why"] == "next"), None)
     wait = [p for p in u["picks"] if p is not nxt]
-    head = (story(nxt, now, "div") if nxt else '<p class="more">nothing to carry: every pick waits</p>')
+    head = (story(nxt, now, "div") if nxt else f'<p class="more">{"nothing to carry: every pick waits" if wait else "nothing picked"}</p>')
     items = lambda ps: "".join(story(p, now) for p in ps)
     rest = wait[SHOWN:]
     return (f'<section class="upnext" aria-label="Up next"><h3>Up next</h3>'

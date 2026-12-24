@@ -79,10 +79,13 @@ def up_next(org):
     """REQ-V390-03: each repo's newest `up_next` (organize.py#choose), newest repo first; a row that is not one is dropped."""
     out = {}
     for _, ev in org:
+        held = set()  # stage() may hold the carried story after choose() journaled it next, in the same pass
         for e in reversed(ev):
+            if e.get("event") == "organize_held":
+                held.add(e.get("issue"))
             if e.get("event") == "up_next" and isinstance(e.get("repo"), str) and isinstance(e.get("picks"), list) and e["repo"] not in out:
                 rows = [p for p in e["picks"] if isinstance(p, dict) and type(p.get("issue")) is int and p.get("why") in WHY]
                 out[e["repo"]] = {"repo": e["repo"], "at": ts(e.get("ts")), "picks": [
                     {"issue": p["issue"], "title": p["title"][:TITLE_MAX] if isinstance(p.get("title"), str) else "", "at": ts(p.get("at")),
-                     "why": p["why"]} for p in rows]}
+                     "why": "held" if p["why"] == "next" and p["issue"] in held else p["why"]} for p in rows]}
     return list(out.values())

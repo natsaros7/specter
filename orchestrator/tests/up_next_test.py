@@ -70,6 +70,20 @@ class UpNext(crt.Tmp):
         _, html = self.rail()
         self.assertIn("nothing to carry", html)
 
+    def test_should_read_next_as_held_when_the_same_pass_held_it_after(self):  # stage() holds after choose() journals
+        t = self.now - 60
+        journal(self.state, f"{stamp(t)}-1", [("up_next", t, {"repo": "o/r", "picks": [pick(100, "next", iso(t)), pick(101, "queued", iso(t))]}),
+                                               ("organize_held", t + 1, {"issue": 100, "reason": "Spec: nope"})])
+        b, html = self.rail()
+        self.assertEqual([(p["issue"], p["why"]) for p in b["up_next"][0]["picks"]], [(100, "held"), (101, "queued")])
+        self.assertIn("nothing to carry", html)
+
+    def test_should_say_nothing_picked_when_no_pick_exists(self):
+        self.org(self.now - 60, [])
+        _, html = self.rail()
+        self.assertIn("nothing picked", html)
+        self.assertNotIn("every pick waits", html)
+
     def test_should_keep_a_survey_journal_out_of_the_runs_and_put_the_block_above_them(self):
         self.org(self.now - 60, [pick(1, "next", iso(self.now))])
         b = board.model(self.state, self.now)
