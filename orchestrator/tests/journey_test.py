@@ -235,6 +235,12 @@ class Leftovers(Tmp):  # REQ-V390-04, the v380 review's leftovers
                 self.assertEqual(board_journey.fold(s), s)
             self.assertEqual(board_journey.fold("cd /Users/op; ls /Users/someone/x /home/agent/.m2"), "cd ~; ls ~/x ~/.m2")
 
+    def test_the_operators_own_home_folds_even_glued_to_a_flag_or_scheme(self):  # the review's privacy case
+        with mock.patch.dict(os.environ, {"HOME": "/Users/op"}):
+            got = [board_journey.fold(s) for s in ("gcc -I/Users/op/x", "open file:///Users/op/r.html",
+                                                       "ls /System/Volumes/Data/Users/op/x", "ls /Users/opx")]
+        self.assertEqual(got, ["gcc -I~/x", "open file://~/r.html", "ls /System/Volumes/Data~/x", "ls /Users/opx"])
+
     def test_the_work_dir_is_cut_only_where_a_path_starts(self):
         self.assertEqual(board_journey.fold("/a/w/x/z and /w/x/z and /w/x", "/w/x"), "/a/w/x/z and z and .")
 

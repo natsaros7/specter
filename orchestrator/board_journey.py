@@ -78,7 +78,9 @@ def _blocks(e, kind):
 
 START = r"(?<![\w./-])"  # a path starts here: `/w/x` is not in `/a/w/x`
 END = r"(?![\w.-])"  # a path ends here: `/w/x` is not `/w/xy`
-HOMES = re.compile(START + r"(?:/Users|/home)/[^/\s\"'`;|&(){}]+(?=/)")  # any home with a path under it; `/home/{id}` is a URL
+# any home with a path under it; `/home/{id}` is a URL. shortcut: a route like `/home/feed/{id}` still folds to `~/{id}`,
+# tell route words from user names if a page shows one
+HOMES = re.compile(START + r"(?:/Users|/home)/[^/\s\"'`;|&(){}]+(?=/)")
 
 
 def fold(text, work=None):
@@ -88,7 +90,7 @@ def fold(text, work=None):
     if len(w) > 1:
         text = re.sub(START + re.escape(w) + END, ".", re.sub(START + re.escape(w) + "/", "", text))
     home = os.path.expanduser("~").rstrip("/")
-    return HOMES.sub("~", re.sub(START + re.escape(home) + END, "~", text) if len(home) > 1 else text)
+    return HOMES.sub("~", re.sub(re.escape(home) + END, "~", text) if len(home) > 1 else text)  # own home: glued to -I or file:// too
 
 
 def spans(path, work, at=None, events=None):
