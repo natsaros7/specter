@@ -88,3 +88,6 @@ options. A change to the trust layer that nobody planned skips the ladder: it is
 
 Every wave ends in a retro. A problem that comes back becomes a scripted check, recorded with its incident and its
 cost. The gates are inspected too, and one that catches nothing or costs more than it saves is loosened or retired.
+
+Next: [`docs/how-it-works.md`](docs/how-it-works.md), the optional factory that runs this method on a whole story. Kit
+only? The README's [What it does on every change](README.md#what-it-does-on-every-change) is all you need day to day.

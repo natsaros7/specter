@@ -99,3 +99,6 @@ If the session or context runs out, setup can resume. Tell the user they can say
 Give the setup report from Phase 6 of `setup.md`. Don't add a second report. Then ask:
 **"Commit the new spec files? 1. yes [default] 2. no, I'll review first."**
 On yes, commit only `.specs/` and the files the installer listed, with the message `docs(specs): add spec-first system`.
+
+Last, tell the user what to say next: *"Spec this: <change>"* starts their first feature. The README's "What it does on
+every change" lists all four phrases, and `PHILOSOPHY.md` explains why the method works this way.

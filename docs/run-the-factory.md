@@ -5,6 +5,9 @@ told "onboard <repo>" or "run <story> on <repo>". The maintainer does four thing
 escalations, and merge the story PR. The worked example is `natsaros7/url-shortener`. What the factory does inside a run is in
 [how it works](how-it-works.md); every config key is in [factory-config.md](factory-config.md).
 
+Today the factory runs on macOS only: it keeps its secrets in the Keychain and runs Docker in Colima. Start it from a
+Claude Code session in a specter checkout with one line: *"Follow docs/run-the-factory.md: onboard <owner>/<repo>"*.
+
 Three one-time steps need the maintainer's own login, and the agent asks for each when it gets there: create the Claude
 token (`claude setup-token`) and put it in the Keychain, put the App's private key in the Keychain (`orchestrator/app-token.sh`'s
 header says how), and answer GitHub's password or 2FA prompt when the agent installs the App on a repository.
@@ -35,12 +38,17 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    [factory-config.md](factory-config.md). The box itself has no Docker and reaches only the `egress_allow` hosts: its builder
    compiles and tests only from what its build cache already holds, and otherwise writes the code and leaves the build to the
    gates (#759).
-3. The factory's GitHub App, the bot, installed on the repository. The maintainer's `gh` login can't add a repository to the
+3. The factory's GitHub App, the bot. The maintainer creates it once, in the browser: Settings, Developer settings,
+   GitHub Apps, New. Repository permissions: Contents, Pull requests and Issues, each read and write (the three
+   `orchestrator/app-token.sh` asks for). Uncheck Webhook. On the App's page, note the App ID (`<app id>` below) and
+   generate a private key (`.pem`); store it in the Keychain as `app-token.sh`'s header says, then delete the file. The
+   App's bot login is `<app slug>[bot]`. Then it is installed on the repository. The maintainer's `gh` login can't add a repository to the
    App (the API wants a GitHub App user token), so the agent does it in the maintainer's browser with Claude in Chrome: it opens
    `https://github.com/apps/<app slug>/installations/new` (the Configure page when the App is already on the account), picks
    "Only select repositories", adds `<repo>` and saves; the maintainer answers a password or 2FA prompt if GitHub shows one.
    `onboard.py` (below) then checks that the App can read the repository. `orchestrator/app-token.sh` mints the bot's tokens
-   (contents, pull requests and issues write) from the App's private key in the macOS keychain, never from a file.
+   (contents, pull requests and issues write) from the App's private key in the macOS keychain, never from a file. The
+   installation id (`<installation id>` below) is the number at the end of the installation's Configure page address.
 4. A Claude login for the box: the agent reads the token from the Keychain in the same command that starts a run, never
    printing it or writing it to a file: `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s <item> -w) python3 ...`
    (`orchestrator/core.py#load_config` exits 2 without it). The first read can raise macOS's Keychain dialog; the maintainer
@@ -95,7 +103,17 @@ works, and `<clone>`, from which the merge bar runs; `<clone>` may be neither `<
 (`tests/live/factory/line.py#check_clone`). Before each start of the driver, and before `plan`, it moves both to the tip:
 `git -C <x> fetch -q origin && git -C <x> checkout -q --detach origin/main` for `<src>` and `<clone>`; the driver refuses a
 `<clone>` whose `HEAD` is not `origin/main`, and `main` moves at every spec merge. It labels the card `specter:pick` with the maintainer's login: only a pick by a
-login in `platform.maintainers` counts (`orchestrator/organize.py#picked`). Then, from `<specter>`:
+login in `platform.maintainers` counts (`orchestrator/organize.py#picked`).
+
+First open the control room, so the maintainer can watch the run: from `<specter>`, `python3 orchestrator/specter_run.py
+serve --detach`, then `http://127.0.0.1:8765/` in a browser. It follows one task: the floor shows its stations from the
+story's pick to its close, with who ran each, how long and at what cost, and the trace under it puts each agent's tool
+calls on a time axis. Drag the playhead to replay; `/?run=<run-id>` opens a finished run. Waiting on you lists what needs
+a person, and STOP halts the line. `serve --stop` ends it. Details: [control room](../orchestrator/README.md#control-room-serve).
+
+![The control room on synthetic runs: the floor of stations, a task at Build in fix round 1, and the trace with its playhead](overview/screenshots/08-control-room.png)
+
+Then start the driver, from `<specter>`:
 
 ```sh
 python3 tests/live/factory/line.py --config <run>/config.json --sandbox <src> --clone <clone>
@@ -136,9 +154,8 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   released as under Holds (#808).
 - **Stop.** `~/.specter-run/STOP`, or the `specter:stop` label on the plan issue (the card, for the organizer), halts before
   the next dispatch and the next write. Removing it lets the next run go on.
-- **The board.** `python3 orchestrator/specter_run.py board --open` draws the runs, their costs and what waits on a person.
-  `python3 orchestrator/specter_run.py serve --detach` serves it live at `http://127.0.0.1:8765/`, with the line's health
-  and a button that stops the line; `serve --stop` ends it ([control room](../orchestrator/README.md#control-room-serve)).
+- **The board.** The control room (above) replays any run whose journal is in `~/.specter-run/journal/`, at `/?run=<run-id>`. `python3
+  orchestrator/specter_run.py board --open` writes the same page as a file.
 - **What a green run ran.** Each run keeps its agents' files and gate output in `~/.specter-run/runs/<run-id>/dispatch/`. In
   `gate-<n>.out`, each passing row's output (the build's test counts, skipped tests included) sits indented under
   `== <gate>: output ==`, above the `### Gates` block (#770).
