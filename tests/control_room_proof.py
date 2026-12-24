@@ -297,8 +297,8 @@ def look(b, base, home, old, out):
 
 
 def up_next(b, base, out):
-    for w, h in ((1280, 900), (390, 844)):
-        pg = b.new_page(viewport={"width": w, "height": h}, color_scheme="dark")
+    for theme, (w, h) in ((t, s) for t in ("light", "dark") for s in ((1280, 900), (390, 844))):
+        pg = b.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
         pg.goto(base, wait_until="load")
         box = pg.locator(".upnext")
         check(box.count() == 1, "one Up next block on the rail")
@@ -309,11 +309,11 @@ def up_next(b, base, out):
               "a hostile title is text, and flagged")
         check(box.bounding_box()["y"] < pg.locator("#rail h3", has_text="Runs").bounding_box()["y"], "Up next sits above the runs")
         check(pg.evaluate("[...document.querySelectorAll('.upnext *')].every(e => e.scrollWidth <= e.clientWidth + 1 || "
-                          "getComputedStyle(e).overflowX === 'visible')") and overflow(pg) == 0, f"{w}: Up next fits")
-        shot = str(out / f"up-next-{w}-dark.png")
+                          "getComputedStyle(e).overflowX === 'visible')") and overflow(pg) == 0, f"{w} {theme}: Up next fits")
+        shot = str(out / f"up-next-{w}-{theme}.png")
         pg.screenshot(path=shot, full_page=True) if w > 1100 else pg.locator("#rail").screenshot(path=shot)  # narrow: the rail sits low
         pg.close()
-    ok("7 Up next: the organizer's pick order on the rail above the runs, each waiting story with its reason")
+    ok("7 Up next: the organizer's pick order on the rail above the runs, each waiting story with its reason, light and dark")
 
 
 if __name__ == "__main__":
