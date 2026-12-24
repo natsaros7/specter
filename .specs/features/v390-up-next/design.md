@@ -24,8 +24,9 @@ journal it writes is an organizer journal (`up_next` is in `board_story.ORG`), s
 ## The rail
 
 Above the runs: "Up next" with the carried story (issue, title, pick time), then the waiting picks, each with its one
-word (held, stopped, done, guarded, queued) beside the shared state star that matches it (held: failed, guarded: waiting
-for a human, queued: waiting), and "as of" the pass. Past five waiting picks the rest fold. One block per repo, named,
+word (held, stopped, done, guarded, queued) as a chip of the shared state table, where held, queued and guarded join
+the aliases on the failed, to do and waiting-for-a-human marks (`docs/design/style.md`), and "as of" the pass.
+The style gallery's board page (`docs/design/gallery/build.py`) draws this control room as the look to aim for. Past five waiting picks the rest fold. One block per repo, named,
 when more than one organizer has journaled. `board_story.up_next` reads the journals and drops a malformed row;
 `board_next.py` renders; titles go through `esc()` and `board_queue.flagged`.
 

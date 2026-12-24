@@ -13,6 +13,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   the result as `up_next` on every pass, at no extra GitHub call. The board reads journals only.
 - `organize.py --survey` journals the pick order without carrying a story, for when the organizer is idle.
 - Titles are escaped, and a title `scan_text.py` flags is marked, as on the project board.
+- The style gallery's board page now shows the control room as it is: the floor, the trace with its playhead, and Up
+  next, in place of the retired v240 constellation.
 
 ### Fixed, the v380 control room's review leftovers (#826)
 

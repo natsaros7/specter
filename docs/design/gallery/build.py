@@ -151,152 +151,165 @@ def page(name, title, body, rules=None, not_text="", css="", js="", home=True):
 
 
 # ---------------------------------------------------------------------------------------------------------------
-# 1. Factory board
+# 1. Control room (the factory board)
 # ---------------------------------------------------------------------------------------------------------------
-def run_svg():
-    # the live run of v210 task 4: round 0 fell at Gates (G4), the fix round passed, review is live
-    st = [("done", 110, 170, "Plan", "Planner · 41s", 0, 38),
-          ("done", 270, 140, "Build", "Builder · 3m 12s", 0, -48),
-          ("bad", 430, 166, "Gates", "G4 red · round 0", 0, -50),
-          ("done", 270, 292, "Fix", "Builder · 2m 05s", 0, 38),
-          ("done", 430, 278, "Gates", "G1–G4, G6 green", 0, 38),
-          ("now", 600, 230, "Review", "now · Inspector", 30, 6),
-          ("dest", 830, 140, "PR", "into the story branch", 0, 48)]
-    p = [(s[1], s[2]) for s in st]
-    busy = p + [(s[1] + s[5], s[2] + s[6]) for s in st]
-    o = [dust(960, 360, 70, 11, busy)]
-    for a, b in ((0, 1), (1, 2), (3, 4), (4, 5)):
-        o.append(walked(p[a], p[b], 400 + a))
-    o.append(fellback("M420,178 C392,226 330,248 280,282", "back to the Builder", 386, 226))
-    o.append(ahead((620, 216), (806, 150)))
-    for i, s in enumerate(st):
-        o.append(star(s[0], s[1], s[2], 80 + i))
-        anchor = "start" if s[5] else "middle"
-        o.append(label(s[1] + s[5], s[2] + s[6] + (4 if s[6] > 0 else 0), s[3], s[4], s[0], anchor, 23, 14))
-    return (f'<svg class="wide" viewBox="50 76 900 296" width="100%" role="img" aria-labelledby="rt rd"><title id="rt">v210 organizer, '
-            f'task 4: the run so far</title><desc id="rd">Plan and Build done in round 0, the gates fell on G4, the fix round '
-            f'passed its gates, review is live with the Inspector, the pull request into the story branch lies ahead.</desc>'
-            f'{"".join(o)}</svg>')
+# the followed task: v4 link-cache, task 9, review live after one fix round (made-up story, made-up repo)
+ZONES = (("the story", 0, 250), ("this task's run", 262, 626), ("into the story", 900, 200))
+FLOOR = [("done", 50, "Pick", "Organizer", "21 Dec", ""), ("done", 125, "Spec", "Planner", "4m 12s", "$0.62"),
+         ("done", 200, "Approval", "you", "merged", ""),
+         ("done", 304, "Preflight", "script", "16s", ""), ("done", 392, "Pass list", "Inspector", "1m 09s", "$0.40"),
+         ("done", 480, "Build", "Builder", "2m 50s", "$0.06"), ("done", 568, "Verify", "script", "8.7s", ""),
+         ("done", 656, "Gates", "checks", "1m 58s", ""), ("now", 744, "Review", "Inspector", "1m 55s", "so far"),
+         ("todo", 832, "PR", "script", "", ""), ("todo", 950, "Merge", "at the bar", "", ""), ("todo", 1050, "Close", "the story", "", "")]
 
 
-def run_vsvg():
-    """Phone width: the same run as a vertical path, as the quest map does under 640 px."""
-    st = [("done", "Plan", "Planner · 41s"), ("done", "Build", "Builder · 3m 12s"), ("bad", "Gates", "G4 red · round 0"),
-          ("done", "Fix", "Builder · 2m 05s"), ("done", "Gates", "G1–G4, G6 green"), ("now", "Review", "now · Inspector"),
-          ("dest", "PR", "into the story branch")]
-    y = lambda i: 60 + i * 66
-    o = []
-    for i in range(len(st) - 1):
-        a, b = (60, y(i)), (60, y(i + 1))
-        o.append(fellback(f"M60,{y(i) + 12} L60,{y(i + 1) - 12}") if st[i][0] == "bad" else
-                 ahead((60, y(i) + 14), (60, y(i + 1) - 24)) if st[i][0] == "now" else walked(a, b, 600 + i))
-    for i, (state, n, sub) in enumerate(st):
-        o.append(star(state, 60, y(i), 80 + i) + label(100, y(i) + 2, n, sub, state, "start", 22, 14))
-    return (f'<svg class="tall" viewBox="0 0 330 {y(6) + 50}" width="100%" role="img" aria-label="v210 organizer, task 4, '
-            f'as a vertical path">{"".join(o)}</svg>')
+def floor_svg():
+    """Three zones left to right; the pen walks the done stations, the path ahead is dashed, the fix loop goes back to Build."""
+    y, o = 116, []
+    for name, x, w in ZONES:
+        o.append(f'<rect x="{x}" y="0" width="{w}" height="220" rx="16" fill="var(--sky-2)" stroke="var(--line)"/>'
+                 f'<text x="{x + 16}" y="30" class="hand" font-size="16" fill="var(--muted)">{e(name)}</text>')
+    xs = [s[1] for s in FLOOR]
+    for i in range(len(FLOOR) - 1):
+        if xs[i + 1] - xs[i] < 100:  # within a zone
+            o.append(walked((xs[i] + 14, y), (xs[i + 1] - 14, y), 700 + i) if FLOOR[i + 1][0] != "todo" else
+                     ahead((xs[i] + 18, y), (xs[i + 1] - 12, y)))
+    o.append(fellback(f"M{xs[7] - 8},{y - 14} C{xs[7] - 30},{y - 58} {xs[5] + 30},{y - 58} {xs[5] + 8},{y - 14}"))
+    o.append(f'<text x="{(xs[5] + xs[7]) / 2 - 40}" y="{y - 52}" text-anchor="middle" class="hand" font-size="14" fill="var(--bad)">'
+             f'a red check goes back to Build · 1 fix round</text>')
+    for i, (st, x, name, who, took, cost) in enumerate(FLOOR):
+        o.append(star(st, x, y, 90 + i) + label(x, y + 42, name, who, st, "middle", 18, 11))
+        o += [f'<text x="{x}" y="{y + 75 + 14 * j}" text-anchor="middle" class="mono" font-size="11" fill="var(--faint)">{e(t)}</text>'
+              for j, t in enumerate((took, cost)) if t]
+    return (f'<svg class="wide" viewBox="0 0 1100 220" width="100%" role="img" aria-labelledby="ft fd"><title id="ft">The floor: '
+            f'link-cache, task 9</title><desc id="fd">The story was picked, specced and approved; the run passed preflight, the '
+            f'pass list, a build, a fix round back to Build and the gates; the Inspector is reviewing; the PR, the merge at the bar '
+            f'and the close lie ahead.</desc>{"".join(o)}</svg>')
 
 
-def trail_row(rnd, who, note, marks):
-    cells = "".join(f'<span class="g"><svg width="22" height="22" viewBox="-11 -11 22 22" aria-hidden="true">{S.glyph(m)}</svg>'
-                    f'<span class="mono">{g}</span></span>' for g, m in marks)
-    return (f'<div class="trail"><div><div class="mono faint">round {rnd} · {who}</div><div>{note}</div></div>'
-            f'<div class="gates">{cells}</div></div>')
+def floor_vsvg():
+    """Phone width: the same twelve stations top to bottom, the zone named where it starts."""
+    o, y, starts = [], 30, {0: "the story", 3: "this task's run", 10: "into the story"}
+    for i, (st, _, name, who, took, cost) in enumerate(FLOOR):
+        if i in starts:
+            o.append(f'<text x="0" y="{y + 4}" class="hand" font-size="15" fill="var(--faint)">{starts[i]}</text>')
+            y += 34
+        o.append(star(st, 58, y, 90 + i) + label(96, y + 2, name, " · ".join(x for x in (who, took, cost) if x), st, "start", 18, 11))
+        y += 58
+    return f'<svg class="tall" viewBox="0 -14 330 {y}" width="100%" role="img" aria-label="The floor, top to bottom">{"".join(o)}</svg>'
+
+
+TRACE = [("done", "Preflight", "script", [(0, 2.5)], 0, "16s · checks pass"),
+         ("done", "Pass list", "Inspector · opus", [(4, 11)], 5, "1m 09s · pass list written · 5 tool calls"),
+         ("done", "Build", "Builder · haiku", [(18, 27), (63, 9)], 30, "commit ca2a764 · 32 tool calls"),
+         ("done", "Verify", "script", [(46, 1.4)], 0, "8.7s · 10 files, clean"),
+         ("done", "Gates", "project checks", [(48, 14), (73, 6)], 0, "red, then green after the fix"),
+         ("now", "Review", "Inspector · opus", [(80, 8)], 4, "working · 4 tool calls"),
+         ("todo", "PR", "script", [], 0, "")]
+AT = .88  # the playhead, as a share of the axis
+
+
+def trace_html():
+    rows = []
+    for st, name, who, bars, ticks, made in TRACE:
+        bs = "".join(f'<span class="bar {st}" style="left:{a}%;width:{w}%"></span>' for a, w in bars)
+        a, w = bars[-1] if bars else (0, 0)
+        tk = "".join(f'<i class="tk" style="left:{a + w * (j + .5) / ticks:.1f}%"></i>' for j in range(ticks))
+        rows.append(f'<div class="row"><div class="rl"><svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">'
+                    f'{S.glyph(st)}</svg><span><b class="hand">{name}</b><span class="mono faint">{who}</span></span></div>'
+                    f'<div class="tr">{bs}{tk}</div><div class="rs">{made}</div></div>')
+    axis = "".join(f'<span style="left:{p}%">21:{10 + i * 2:02d}</span>' for i, p in enumerate((0, 22, 44, 66, 88)))
+    return (f'<section class="panel trace" aria-label="The run on its clock"><div class="tc"><span class="mono muted">◂ ▸ ▸▸</span>'
+            f'<span class="slider"><span style="width:{AT * 100:.0f}%"></span></span><span class="mono">21:18:34 · live</span></div>'
+            f'<div class="rows" style="--x:{AT}"><div class="axis">{axis}</div>{"".join(rows)}<div class="phl" aria-hidden="true">'
+            f'</div></div><p class="mono faint" style="margin:10px 0 0">Drag the line or step a station at a time.</p></section>')
+
+
+def up_next():
+    waits = [(38, "Retire the old link table", "done", "21 Dec 19:18"), (40, "Expire links after 30 days", "held", "22 Dec 15:18"),
+             (43, "Rate-limit the redirect endpoint", "queued", "01:18"), (44, "Rotate the signing key", "guarded", "18:18")]
+    li = "".join(f'<li><div class="rn wn">#{n} {e(t)}</div><div class="rm">{chip(w)}<span class="mono faint">picked {at}</span></div></li>'
+                 for n, t, w, at in waits)
+    return (f'<h3>Up next</h3><div class="mono faint">as of 21:16</div><div class="nx"><div class="rn">#42 Cache the short links '
+            f'in Redis</div><span class="mono faint">picked 22 Dec 19:18</span></div><ul>{li}</ul>')
 
 
 BOARD_CSS = """
 .tall{display:none}
 @media (max-width:640px){.wide{display:none}.tall{display:block;max-width:330px}}
-.bgrid{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;margin-top:24px;align-items:start}
+.bgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;margin-top:24px;align-items:start}
+.floor{grid-column:1/-1}
 .stack{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0}
-.rail ul{list-style:none;margin:0;padding:0}
-.rail li{padding:10px 0;border-top:1px solid var(--line)}
-.rail li:first-of-type{border-top:0}
-.rn{font:600 14px var(--sans);margin-bottom:4px}
-.rm{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rail h3{font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--faint);margin:0 0 2px}
+.rail ul{list-style:none;margin:6px 0 18px;padding:0}
+.rail li{padding:8px 0;border-top:1px solid var(--line)}
+.rn{font:600 14px var(--sans);margin-bottom:4px;overflow-wrap:anywhere}.wn{font-weight:400;color:var(--muted)}
+.rm{display:flex;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;align-items:center}
+.nx{background:var(--sky-3);border-radius:10px;box-shadow:inset 3px 0 0 var(--now);padding:8px 10px;margin-top:8px}
+.oc{margin:0}
 .rh{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px 12px;min-width:0}.rh>div{min-width:0}
-.legend{display:flex;gap:18px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:12px}
+.tc{display:flex;gap:14px;align-items:center}.slider{flex:1;height:4px;border-radius:2px;background:var(--line);position:relative}
+.slider span{display:block;height:4px;border-radius:2px;background:var(--now)}
+.rows{position:relative;margin-top:30px;--l:170px;--r:240px}
+.axis{position:absolute;left:calc(var(--l) + 12px);right:calc(var(--r) + 12px);top:-22px;height:16px}
+.axis span{position:absolute;transform:translateX(-50%);font:11px var(--mono);color:var(--faint)}
+.row{display:grid;grid-template-columns:var(--l) minmax(0,1fr) var(--r);gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.rl{display:flex;gap:8px;align-items:center;min-width:0}.rl>span{min-width:0}
+.rl .mono{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rl svg{flex:none;overflow:visible}
+.rl b{display:block;font-size:17px;font-weight:400}
+.tr{position:relative;height:18px}.rs{font-size:13px;color:var(--muted)}
+.bar{position:absolute;top:2px;height:14px;border-radius:5px;border:1px solid var(--done);background:var(--fill-done)}
+.bar.now{border-color:var(--now);background:var(--fill-now)}
+.tk{position:absolute;top:5px;width:1px;height:8px;background:var(--ink);opacity:.7}
+.phl{position:absolute;top:-6px;bottom:0;width:2px;background:var(--now);
+  left:calc(var(--l) + 12px + (100% - var(--l) - var(--r) - 24px) * var(--x))}
 .waiting{border-color:var(--now)}
-.esc{border-top:1px solid var(--line);margin-top:16px;padding-top:16px}
-.do{background:var(--fill-now,var(--sky-3));border-radius:12px;padding:12px 14px;margin:10px 0}
+.do{background:var(--fill-now,var(--sky-3));border-radius:12px;padding:12px 14px;margin:10px 0 0}
 .do .hand{font-size:18px;color:var(--now)}
-.trail{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--line);font-size:14px;flex-wrap:wrap}
-.gates{display:flex;gap:10px}
-.g{display:flex;flex-direction:column;align-items:center;gap:2px}
-.g svg{overflow:visible}
-.acts{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
-.castg{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
-.cast{background:var(--fill-neutral,var(--sky-3));border-radius:12px;padding:12px 14px}
-.cn{font-size:20px}
-@media (max-width:900px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.bgrid{grid-template-columns:minmax(0,1fr)}.rail{order:3}}
+@media (max-width:640px){.rows{--l:104px;--r:0px}.rs{display:none}.row{grid-template-columns:var(--l) minmax(0,1fr)}
+  .axis{right:0}.axis span:nth-child(even){display:none}.phl{left:calc(var(--l) + 12px + (100% - var(--l) - 12px) * var(--x))}}
 """
 
 
 def board():
-    runs = [("now", "v210-organizer · task 4", "Review, round 1 · 6m 38s", "Review, round 1"),
-            ("bad", "v220-tracker · task 5", "fell at Gates, round 1 · 18m 02s", "at Gates, round 1"),
-            ("review", "v230-visual-spec · task 6", "#528 · human merge", None),
-            ("dest", "v200-publishing · task 8", "PR pushed · 11m 40s", None),
-            ("done", "v220-tracker · task 4", "merged at the bar · 9m 51s", "merged"),
-            ("stale", "v210-organizer · task 3", "no journal line for 2 h", None)]
-    rail = "".join(f'<li><div class="rn">{e(n)}</div><div class="rm">{chip(s, w)}<span class="mono faint">{e(m.split(" · ")[-1])}'
-                   f'</span></div></li>' for s, n, m, w in runs)
-    cast = [("Organizer", "picks the next task, keeps the run moving", "todo", "idle"),
-            ("Planner", "takes the last fix round", "todo", "idle"),
-            ("Builder", "writes and fixes code", "todo", "idle"),
-            ("Inspector", "reviews in a fresh context", "now", "reviewing task 4"),
-            ("Gates & tools", "runs the gates and the push · a script", "done", "G1 to G6 green")]
-    castc = "".join(f'<div class="cast"><div class="hand cn">{n}</div><div class="mono faint">{r}</div>'
-                    f'<div style="margin-top:8px">{chip(s, w)}</div></div>' for n, r, s, w in cast)
-    trail = (trail_row(0, "Builder", "built it; G4 red: a playbook owner is missing",
-                       [("G1", "done"), ("G2", "done"), ("G3", "done"), ("G4", "bad"), ("G6", "done")]) +
-             trail_row(1, "Builder", "added the owner; G4 still red on a retired name",
-                       [("G1", "done"), ("G2", "done"), ("G3", "done"), ("G4", "bad"), ("G6", "done")]))
+    runs = [("now", "link-cache · task 9", "Review, round 1", "8m 41s"), ("bad", "link-cache · task 6", None, "6m 40s"),
+            ("dest", "link-cache · task 7", None, "10m 34s")]
+    rail = "".join(f'<li><div class="rn">{e(n)}</div><div class="rm">{chip(s, w)}<span class="mono faint">{t}</span></div></li>'
+                   for s, n, w, t in runs)
     body = f"""
-<div class="eb">specter · factory board · live · as of 22:24 UTC</div>
-<h1>The factory floor</h1>
-<p class="lead">One live run. One run failed tonight, and one branch waits for your merge. You are called in only when a
-run escalates or a branch needs a human.</p>
+<div class="eb">specter · control room · live · as of 21:18</div>
+<h1>The control room</h1>
+<p class="lead">One task followed through the factory: where it is, how long each station took and what it cost, and what
+the organizer picks next. You are called in only when a run escalates.</p>
 <div class="bgrid">
-  <aside class="panel rail"><h3>Tonight's runs</h3><ul>{rail}</ul>
-  <p class="mono faint" style="margin:14px 0 0">6 runs · $4.18 today · no cap set</p></aside>
+  <section class="floor" aria-label="The task on the factory floor">{floor_svg()}{floor_vsvg()}
+    <p class="oc">{chip("now", "Review: the Inspector is working")}</p></section>
+  <aside class="panel rail">{up_next()}<h3>Runs</h3><div class="mono faint">3 runs · $2.47 today</div><ul>{rail}</ul>
+  <h3>Stories</h3><ul><li><div class="rn">link-cache <span class="mono faint">#42</span></div>
+  <div class="rm">{chip("in-progress", "Tasks")}<span class="mono faint">$3.09 of $15.00</span></div></li></ul></aside>
   <main class="stack">
-    <section class="panel"><div class="rh"><div><div class="eb">live run · #331</div>
-      <h2 style="margin:6px 0 2px">v210 organizer, task 4</h2>
-      <div class="mono muted">20261211T221012-4410 · 6m 38s · $0.91 · 5 of 7 agent runs</div></div>
-      {chip("now", "Review, round 1")}</div>
-      {run_svg()}{run_vsvg()}
-      <div class="legend">{chip("done")}{chip("bad")}{chip("now")}{chip("todo")}{chip("dest")}</div>
+    {trace_html()}
+    <section class="panel waiting"><div class="rh"><h2 style="margin:0">Waiting on you</h2><span class="mono c-now">1</span></div>
+      <div class="rh" style="margin-top:12px"><div><div class="mono faint">link-cache · task 6</div>
+        <h3 style="font-size:17px;margin:6px 0">gates red twice: LinkCacheIT</h3></div>{chip("bad", "escalated 20:25")}</div>
+      <div class="do"><span class="hand">Do this</span><p style="margin:4px 0 0">Edit the spec: the test expects a TTL the
+      task text never names. A rerun starts a new run.</p></div>
     </section>
-    <section class="panel waiting"><div class="rh"><h2 style="margin:0">Waiting on you</h2><span class="mono c-now">2</span></div>
-      <article class="esc"><div class="rh"><div><div class="mono faint">v220 tracker structure · task 5 · #492</div>
-        <h3 style="font-size:17px;margin:6px 0">fell at Gates, round 1</h3></div>{chip("bad", "escalated")}</div>
-        <p class="muted">Category: gates red after the cap. Two rounds spent, G4 still red. Another build round won't fix it.</p>
-        <div class="do"><span class="hand">Do this</span><p style="margin:4px 0 0">Edit the spec. G4's org check names a retired
-        role in <span class="mono">kit/playbooks/tracker.md</span>; the task text asks for it.</p></div>
-        {trail}
-        <div class="acts"><button class="btn primary" type="button">Copy rerun command</button>
-        <button class="btn" type="button">Open escalation.md</button>
-        <span class="mono faint">a rerun starts a new run</span></div>
-      </article>
-      <article class="esc"><div class="rh"><div><div class="mono faint">v230 visual spec review · task 6 · #528</div>
-        <h3 style="font-size:17px;margin:6px 0">delivered, needs your merge</h3></div>{chip("review")}</div>
-        <p class="muted" style="margin:0">Flow docs: spec-rules §4 says a new feature's design.md keeps a decisions block.
-        Merge it, or say OK and the Organizer merges at the bar.</p>
-      </article>
-    </section>
-    <section class="panel"><h3>The cast</h3><div class="castg">{castc}</div></section>
   </main>
 </div>"""
-    rules = ["One <b>now</b> per view: the live step (and the Inspector working it). Gold elsewhere only marks "
-             "<b>Waiting on you</b> and its one primary button.",
-             "Every status is a star plus a word: <i>fell at Gates, round 1</i>, never a red dot alone.",
-             "Hand font only for star names, cast names and <i>Do this</i>; ids, times and costs stay mono.",
-             "Drawn lines use the pen (two passes); panel borders and rules stay crisp 1 px.",
-             "The path: solid pen where walked, dashed 4 8 where it lies ahead, dashed 6 6 in <b>bad</b> where it fell back.",
-             "At 390 px the rail stacks above the run; nothing scrolls sideways."]
-    page("board.html", "specter: factory board", body, rules,
-         "The Primer board: GitHub greens and reds, a pipeline of boxes, a red <i>Waiting on you 17</i> badge, "
-         "no stars, no light theme.", BOARD_CSS)
+    rules = ["The floor reads left to right in three zones: the story, this task's run, into the story. One <b>now</b>: the "
+             "open station, with the ghost over it.",
+             "A red check's loop goes back to Build, dashed 6 6 in <b>bad</b>, and says how many fix rounds it took.",
+             "The trace puts each run station on the run's own clock, a tick per tool call; the playhead is the one gold line.",
+             "<b>Up next</b> is one line: the story the organizer carries next. Every other pick says why it waits in one word "
+             "beside its star, and when it was picked.",
+             "Hand font for zones, stations and <i>Do this</i>; ids, times and costs stay mono.",
+             "At 390 px the floor turns vertical, the trace drops its right column, the rail follows the run; nothing scrolls "
+             "sideways."]
+    page("board.html", "specter: control room", body, rules,
+         "The v240 board: the run as a constellation of stars on a sky, a step drawer beside it, no time axis to replay "
+         "and no word on what the factory picks next.", BOARD_CSS)
 
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -907,7 +920,7 @@ integration branch and the story PR ahead.">
 # ---------------------------------------------------------------------------------------------------------------
 # index
 # ---------------------------------------------------------------------------------------------------------------
-SURFACES = [("board", "Factory board", "The v240 board, retired in v380 for the floor and the trace: run list, the run's path as stars, "
+SURFACES = [("board", "Control room", "The board as of v390: the floor, the trace with its playhead, Up next on the rail, "
              "Waiting on you."),
             ("spec", "Spec page", "What v230's spec_view.py renders: picture, option cards, task graph, requirements."),
             ("status", "Status report", "Burndown drawn with the pen, story cards as star rows, the next list. Sample, 2026-12-11."),
