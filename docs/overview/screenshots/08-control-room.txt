@@ -1,0 +1,2 @@
+$ HOME=<scratch> python3 orchestrator/specter_run.py board --demo   # synthetic runs; the page is shot at 1280 by 960, dark
+<scratch>/.specter-run/board-demo.html

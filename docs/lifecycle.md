@@ -4,6 +4,12 @@ Every step and every check of a story and of one task run in the factory, the on
 Traced from the code at `9926154` (v0.15.0, VERSION 0.16.0-dev); each Where cites `path#symbol`, which `spec_lint --cites` checks.
 Regenerate the pictures with `python3 docs/design/docs_diagrams.py`; its `check` (G4) fails on a kind the rung map lacks, an undefined check, or a script step with no symbol.
 
+![A story from pick to main: the spec written and approved, each task run and merged at the bar, the story closed](img/story-journey.svg)
+
+![One task run: its seven stations and the checks at each, with the fix loops and the halts](img/task-run.svg)
+
+Every step and check with its details on hover: [task-flow.html](overview/task-flow.html).
+
 ## Phases
 
 | Phase | Name | Steps |

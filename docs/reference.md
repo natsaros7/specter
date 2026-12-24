@@ -304,7 +304,7 @@ Run it first and read the report. It lists:
 A missing `steering/project-profile.md` is reported, not recreated: run setup to write it. Re-running an upgrade is a no-op.
 
 The installed version is in `.specs/kit/VERSION`: a release label (`0.15.0`), or on `main` between releases a dev label
-(`0.15.0-dev`). Installed from a git checkout it also names the commit (`0.15.0-dev+ae6bc26c0f1e`), so two installs of
+(`0.16.0-dev`). Installed from a git checkout it also names the commit (`0.16.0-dev+ae6bc26c0f1e`), so two installs of
 main differ, and an upgrade between them prints its line and file report. The `spec-kit.json` the installer creates records the first-install version in `kit_version`; it is never rewritten afterwards, and an existing config is never touched. Changes are listed in [`CHANGELOG.md`](../CHANGELOG.md).
 Self-test, run locally: `tests/selftest.sh`.
 

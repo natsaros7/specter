@@ -10,9 +10,13 @@ Diagrams, screenshots from real runs, and a slide deck for specter. Diagrams, pa
 
 [`task-flow.html`](task-flow.html): one story and one task through the factory, every step and check, generated from [`docs/lifecycle.md`](../lifecycle.md) and the code by `docs/design/docs_diagrams.py`.
 
-![Spec-first workflow: GO, install, setup interview, then spec, implement, gates, review, human check, sync](workflow.svg)
+![GO.md in six steps: find the project, look, propose, install, setup interview, wrap up](../assets/go-flow.svg)
 
-`workflow.svg`: the one-time setup and the loop every change follows.
+`go-flow.svg`: the one-time setup, from one paste to a working project.
+
+![Every change, the same loop: spec, plan, build, gates, review, PR](../assets/daily-loop.svg)
+
+`daily-loop.svg`: the loop every change follows, by hand or by the factory.
 
 ![Trust layer: tiers and guardrails give a label, gates, review and verification feed a readiness verdict, evidence flows back from merged history](trust-layer.svg)
 
@@ -39,7 +43,7 @@ The roadmap page opens with two more generated pictures: [the roadmap timeline](
 
 ## Screenshots
 
-Every screenshot comes from a command run on the acme-shop example in a sandbox built with the recipe in [`examples/acme-shop/README.md`](../../examples/acme-shop/README.md). The raw text sits next to each PNG. `tiers-staged`, `tiers-range`, `ready` and `evidence` were re-captured at 0.10.0 (new reason lines, `- relabelled:`, the `none` size and complexity rules); `tiers --check` is from 0.8.0 and its output has not changed since; `gates` (the `- started at:` line) and `evidence` (the `- relabelled:` wording) were redrawn on 2026-12-22 from the scripts' current print statements; the spec report was regenerated on 2026-12-11 (0.13.0). Absolute paths are replaced by `~`.
+The control room's screenshot is `board --demo`'s synthetic runs, shot at 1280 by 960, dark. Every other screenshot comes from a command run on the acme-shop example in a sandbox built with the recipe in [`examples/acme-shop/README.md`](../../examples/acme-shop/README.md). The raw text sits next to each PNG. `tiers-staged`, `tiers-range`, `ready` and `evidence` were re-captured at 0.10.0 (new reason lines, `- relabelled:`, the `none` size and complexity rules); `tiers --check` is from 0.8.0 and its output has not changed since; `gates` (the `- started at:` line) and `evidence` (the `- relabelled:` wording) were redrawn on 2026-12-22 from the scripts' current print statements; the spec report was regenerated on 2026-12-11 (0.13.0). Absolute paths are replaced by `~`.
 
 | Screenshot | Command | Raw text |
 |---|---|---|
@@ -50,6 +54,7 @@ Every screenshot comes from a command run on the acme-shop example in a sandbox 
 | ![gates](screenshots/04-gates.png) | `gates.py` | [txt](screenshots/04-gates.txt) |
 | ![ready](screenshots/05-ready.png) | `ready.py --range main...HEAD --pr pr.md` ([PR text](screenshots/05a-pr-text.txt)) | [txt](screenshots/05-ready.txt) |
 | ![evidence](screenshots/06-evidence.png) | `tiers.py --evidence` | [txt](screenshots/06-evidence.txt) |
+| ![control room](screenshots/08-control-room.png) | `specter_run.py board --demo`, page opened in headless Chrome | [txt](screenshots/08-control-room.txt) |
 
 Sandbox changes you should know about, since the screenshots depend on them:
 
@@ -61,7 +66,7 @@ Sandbox changes you should know about, since the screenshots depend on them:
 
 ## Deck
 
-[`deck/specter-overview.html`](deck/specter-overview.html) is the one deck, hand-built: 16 slides at 1920 by 1080 on desktop, one column of cards on a phone (nothing scrolls sideways at 390 px), light or dark by the reader's setting. [`deck/specter-overview.pdf`](deck/specter-overview.pdf) is exported from it (2026-12-22, 16 pages, cream light look, for 0.15.0). The colours come from `kit/scripts/tokens.json` through `python3 docs/design/docs_diagrams.py`; the rest of the HTML is edited by hand.
+[`deck/specter-overview.html`](deck/specter-overview.html) is the one deck, hand-built: 17 slides at 1920 by 1080 on desktop, one column of cards on a phone (nothing scrolls sideways at 390 px), light or dark by the reader's setting. [`deck/specter-overview.pdf`](deck/specter-overview.pdf) is exported from it (2026-12-24, 17 pages, cream light look). The colours come from `kit/scripts/tokens.json` through `python3 docs/design/docs_diagrams.py`; the rest of the HTML is edited by hand.
 
 Open the deck: `open docs/overview/deck/specter-overview.html`. Export the PDF (needs Playwright for Python; the page's print rule sets one slide per page):
 
@@ -75,8 +80,33 @@ with sync_playwright() as p:
     page.goto(src.as_uri(), wait_until="networkidle")
     page.pdf(path=str(src.with_suffix(".pdf")), width="1920px", height="1080px", print_background=True, prefer_css_page_size=True)
 PY
-pdfinfo docs/overview/deck/specter-overview.pdf | grep Pages   # 16
+pdfinfo docs/overview/deck/specter-overview.pdf | grep Pages   # 17
 ```
+
+## Demo
+
+A run order for a presenter, about 15 minutes, every command from a specter checkout.
+
+1. The kit, about 5 minutes: run the README's [Try it](../../README.md#try-it-in-2-minutes-no-install) commands live. The
+   cite-demo lint exits 1 on purpose, and `spec_view.py` writes one page per feature of the example's specs.
+2. Why it holds: the deck's trust layer and factory slides (the problem, the trust layer, the company, what comes next).
+3. The factory, replayed. A live task does not fit a talk: on url-shortener a card of three tasks took about 20 minutes
+   of factory time and 2.05 USD, and the maintainer merges the spec PR before any task starts. So run one task
+   beforehand ([run the factory](../run-the-factory.md)), keep its journal, and on stage:
+
+   ```sh
+   python3 orchestrator/specter_run.py serve --detach    # the control room at http://127.0.0.1:8765/
+   open "http://127.0.0.1:8765/?run=<run-id>"            # the run id is its journal's name in ~/.specter-run/journal/
+   python3 orchestrator/specter_run.py serve --stop      # after the talk
+   ```
+
+   Show the floor first (the stations from the pick to the close, who ran each, its time and cost), then the trace: drag
+   the playhead back to Build and press play, and each tick is a tool call at its real time. End on Waiting on you.
+4. No journal on the demo machine: `python3 orchestrator/specter_run.py board --demo` writes
+   `~/.specter-run/board-demo.html`, the same page drawn from synthetic runs; open it as a file.
+
+Before the talk: the run's journal in `~/.specter-run/journal/` and its folder in `~/.specter-run/runs/<run-id>/` (the
+trace reads its agents' calls from there), port 8765 free, and the page opened once.
 
 ## Redrawing the screenshots
 

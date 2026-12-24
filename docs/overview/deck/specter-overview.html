@@ -114,7 +114,7 @@ th { font-weight: 600; }
 <section id="workflow" class="alt">
 <h2>The spec-first workflow</h2>
 <div class="figure" style="display:flex; justify-content:center;">
-<img src="../workflow.svg" alt="Workflow: once per project GO.md, install.sh, setup interview; every change runs spec, implement, gates, review, human check, sync and close-out, with retry loops back to implement on a red gate or a blocker" style="width:1600px; height:625px; object-fit:contain;">
+<img src="../../assets/daily-loop.svg" alt="The loop every change follows: spec, plan, build, gates, review, PR, by hand or by the factory" style="height:625px; width:980px; object-fit:contain;">
 </div>
 <aside>Setup reads the existing code and writes as-built docs first. Then every change runs the same loop: spec, one task per worker, the project’s own gates, a fresh-context review of the frozen diff, the human check, and sync.</aside>
 </section>
@@ -153,7 +153,7 @@ th { font-weight: 600; }
 </section>
 
 <section id="trust">
-<h2>The trust layer at 0.10.0</h2>
+<h2>The trust layer</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
 <img src="../trust-layer.svg" alt="Trust layer: the Tiers and Guardrails tables at the base commit feed the tiers.py label; gates.py, the review contract and verification lines feed the ready.py verdict; the human check follows; after merge tiers.py --evidence feeds back eligible, hold or breach" style="width:1300px; height:676px; object-fit:contain;">
 </div>
@@ -273,13 +273,22 @@ th { font-weight: 600; }
 <aside>Release 0.15.0 shipped on 2026-12-22. The none setting is off until verified on a live host.</aside>
 </section>
 
+<section id="follow">
+<p class="eyebrow">on main, for 0.16.0</p>
+<h2>Follow one task through the factory</h2>
+<div class="figure" style="display:flex; justify-content:center; padding:12px;">
+<img src="../screenshots/08-control-room.png" alt="The control room on synthetic runs: the floor of stations from the pick to the close, a task at Build in fix round 1, and under it the trace with a playhead" style="width:1100px; height:660px; object-fit:contain;">
+</div>
+<aside>The floor shows where the task is and who ran each station; the trace puts every tool call on its real time. Drag the playhead to replay any run at ?run=&lt;id&gt;.</aside>
+</section>
+
 <section id="later" class="alt">
 <h2>What comes next, and what stays out</h2>
 <div class="two">
 <div class="card">
 <p class="eyebrow">Next</p>
 <ul>
-<li><b>Next</b>: the remaining seats (build manager, the Board on demand, gate inspection, the organizer at zero step-ins), parallel builders (#332), board v2 on the control room (#216)</li>
+<li><b>Next</b>: the remaining seats (build manager, the Board on demand, gate inspection, the organizer at zero step-ins), parallel builders (#332), board v2 on the control room (#216; on main: it follows one task, live or replayed)</li>
 <li><b>1.0</b>: any repo: a fresh-repo install path (#541) and a whole code story on a maintainer’s repo, graded (#542; a test-only card has run spec to a merged story PR so far)</li>
 <li>Parked: a second user follows the README (#543), the “at most 3 options” brief (#504)</li>
 </ul>

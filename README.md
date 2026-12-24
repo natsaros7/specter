@@ -56,11 +56,12 @@ The agent looks at the project, says what it would set up, and asks before chang
 questions (`ok` accepts every default) and writes the specs. Commit `.specs/`; teammates get it with the repo and never
 need specter itself.
 
-<p align="center"><img src="docs/assets/go-flow.svg" alt="Paste one line; the agent looks, proposes, installs on your yes, interviews you, and generates the specs" width="100%"></p>
+<p align="center"><img src="docs/assets/go-flow.svg" alt="Paste one line; the agent finds the project, looks, proposes, installs on your yes, interviews you and writes the specs, then wraps up" width="100%"></p>
 
 - Without AI: `~/tools/specter/install.sh ~/code/my-project` (add `--dry-run` to see every path first).
 - Upgrade: run `install.sh` again on the project. Uninstall: `install.sh <project> --uninstall`.
 - Your project already has specs? See [the reference](docs/reference.md#adding-specter-to-a-project-that-already-has-specs).
+- Next: [`PHILOSOPHY.md`](PHILOSOPHY.md), sixteen short principles behind the kit. Kit only? Stop there: the table below is your daily reference.
 
 ## What it does on every change
 
@@ -101,7 +102,7 @@ how much human review its changes need: `required`, `spot` or `none`. Details ar
 The factory is a script, not an agent, and it is optional. From a picked card it writes the spec for your approval, builds each task in a container,
 checks it and opens a PR into the story's branch. A script merges that PR at the bar, and you merge the story PR into `main`; STOP halts it.
 
-Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Read [`docs/how-it-works.md`](docs/how-it-works.md), then the [glossary](docs/glossary.md); the roster is in [`kit/roles/README.md`](kit/roles/README.md). The Inspector runs on Sonnet, and on Opus when a task's risk label asks for a deep review. `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; an agent, or the driver `line.py`, restarts it at each wait point, and you merge the story PR. `orchestrator/specter_run.py serve` shows the factory live at a local address. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
+Ten roles run it, and a problem climbs one rung at a time to the Maintainer. Start with [`docs/how-it-works.md`](docs/how-it-works.md), or the [explainer](docs/overview/factory.html) for the same story in pictures; look terms up in the [glossary](docs/glossary.md) and the roster in [`kit/roles/README.md`](kit/roles/README.md). The Inspector runs on Sonnet, and on Opus when a task's risk label asks for a deep review. `orchestrator/organize.py` carries a card you label `specter:pick` from spec PR to a filled draft story PR, one step per call; an agent, or the driver `line.py`, restarts it at each wait point, and you merge the story PR. `orchestrator/specter_run.py serve` opens the [control room](orchestrator/README.md#control-room-serve), a local page that follows one task through the factory, live or replayed. To run it on your own repository, follow [`docs/run-the-factory.md`](docs/run-the-factory.md).
 
 ## Where it is going
 
@@ -175,16 +176,15 @@ files and a pre-commit hook (a fresh install in a git repo; adopting adds it onl
 
 ## Docs
 
-Read in this order: this README, then the [glossary](docs/glossary.md), then [how it works](docs/how-it-works.md).
+Read in this order (kit only? stop after step 3):
+1. This README: [Try it](#try-it-in-2-minutes-no-install), then [Set it up](#set-it-up-on-your-project).
+2. [`GO.md`](GO.md): your agent follows it and you answer its questions.
+3. [`PHILOSOPHY.md`](PHILOSOPHY.md): why the method is shaped this way.
+4. [How it works](docs/how-it-works.md): the optional factory, a story, a task run, where you act; the [explainer](docs/overview/factory.html) tells it in pictures.
+5. [Run the factory](docs/run-the-factory.md) on your own repository, and watch a task in [the control room](orchestrator/README.md#control-room-serve), live or replayed.
+6. The [roadmap](docs/roadmap.md), then [the overview](docs/overview/README.md): where it is going, the deck, and how to demo it.
 
-- [`docs/glossary.md`](docs/glossary.md): every term the docs use, in one line each, with its owner doc.
-- [`docs/how-it-works.md`](docs/how-it-works.md): the factory in short: a story, a task run, where you act, when a run stops, the company. [`docs/run-the-factory.md`](docs/run-the-factory.md): run it on your own repository, step by step.
-- [`docs/lifecycle.md`](docs/lifecycle.md): every step and check of a task, one table.
-- [`docs/reference.md`](docs/reference.md): the spec tree, every script, all `spec-kit.json` keys, the autonomy profile, upgrade and uninstall, short answers.
-- [`kit/roles/README.md`](kit/roles/README.md), [`kit/CHARTER.md`](kit/CHARTER.md), [`kit/docs/org-chart.html`](kit/docs/org-chart.html): the roster, the principles and the picture.
-- [`kit/docs/spec-driven.md`](kit/docs/spec-driven.md), [`kit/docs/chores.md`](kit/docs/chores.md), [`kit/playbooks/parallel.md`](kit/playbooks/parallel.md): the method, scheduled spec health, several agents at once.
-- [`docs/guardrails.md`](docs/guardrails.md): every check and guardrail.
-- [`docs/roadmap.md`](docs/roadmap.md), [`docs/overview/`](docs/overview/README.md), [`docs/research/`](docs/research/README.md), [`CHANGELOG.md`](CHANGELOG.md): the roadmap and vision, diagrams and the deck, dated research, changes.
+Look things up as you go: the [glossary](docs/glossary.md) (each term in one line); the [roster](kit/roles/README.md), [`kit/CHARTER.md`](kit/CHARTER.md) and the [org chart](kit/docs/org-chart.html); the [reference](docs/reference.md) (the spec tree, every script and key, upgrade and uninstall); the [guardrails](docs/guardrails.md) (every check) and the [lifecycle](docs/lifecycle.md) (every step of a task); [`spec-driven.md`](kit/docs/spec-driven.md), [`chores.md`](kit/docs/chores.md) and [`parallel.md`](kit/playbooks/parallel.md) (the method, spec health, several agents at once); [research](docs/research/README.md) and the [CHANGELOG](CHANGELOG.md).
 
 ## Contributing
 

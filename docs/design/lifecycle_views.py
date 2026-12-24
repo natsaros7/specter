@@ -25,8 +25,8 @@ DOC = "docs/lifecycle.md"
 HEADS = {"phases": "| Phase | Name | Steps |", "steps": "| Id | Phase | Station | Step | Actor | Role | Where | Checks | On failure |",
          "checks": "| Id | Check | Verifies | Actor | Where |"}
 SYMBOL = re.compile(r"`[^`\s]+#[A-Za-z_][\w-]*`")
-STATIONS = {"setup": "Start and claim", "pass list": "Pass list", "build": "Build", "gates": "Gates", "review": "Review",
-            "assemble": "Assemble and ready", "publish": "Publish"}  # the Station column's values and their card titles
+STATIONS = {"setup": "Setup", "pass list": "Pass list", "build": "Build", "gates": "Gates", "review": "Review",
+            "assemble": "Assemble", "publish": "Publish"}  # the Station column's values and their card titles
 MARKS = {"script": ("muted", "●"), "agent": ("now", "◆"), "human": ("review", "▲")}
 e = html.escape
 DATA = None
@@ -195,7 +195,7 @@ def nodes(d):
 
 def journey(d, standalone=True):
     W, bw, bh = 960, 214, 96
-    xs, (y1, y2, y3) = [20, 258, 496, 726], (56, 236, 404)
+    xs, (y1, y2, y3) = [20, 258, 496, 726], (76, 256, 424)
     pos = [(xs[0], y1), (xs[1], y1), (xs[2], y1), (xs[3], y1), (xs[3], y2), (xs[2], y2), (xs[1], y2), (xs[0], y2)]
     m, b = bh // 2, ""
     for (ax, ay), (bx, by) in zip(pos, pos[1:]):  # arrows first, so they sit behind the cards
@@ -207,6 +207,9 @@ def journey(d, standalone=True):
     for x, word in ((xs[3] + bw // 2 + 30, "HALT"), (xs[2] + 60, "HELD"), (xs[1] + bw - 50, "HELD")):
         b += arrow([(x, y2 + bh), (x, y3)], "bad", "4 3") + label(x, y2 + bh + 30, word, "bad")
     b += arrow([(xs[3] + bw - 40, y3), (xs[3] + bw - 40, y2 + bh)], "done", "5 4") + label(xs[3] + bw - 40, y2 + bh + 58, "RELEASED", "done")
+    sx, ex = xs[2] + bw // 2, xs[1] + bw // 2  # spec send-back: lifecycle.md S10 to S12, a third one is held
+    back = "changes requested: back to the Planner, at most 2"
+    b += arrow([(sx, y1), (sx, y1 - 16), (ex, y1 - 16), (ex, y1)], "done", "5 4") + label((sx + ex) // 2, y1 - 16, back, "done")
     for n, ((name, by_, steps, tone), (x, y)) in enumerate(zip(nodes(d), pos), 1):
         b += box(x, y, bw, bh, f"fill-{tone}", {"now": "now", "review": "review"}.get(tone, "line"), 1.5 if tone != "neutral" else 1)
         b += tx(x + 14, y + 22, f"{n}", "mono", 12, "faint") + tx(x + 34, y + 24, name, "hand", 19, "ink") + tx(x + 14, y + 50, by_, "sans", 13)

@@ -40,7 +40,8 @@ What 0.15.0 ships:
   the fix.
 - **The control room.** `orchestrator/specter_run.py serve --detach` shows the factory live at `http://127.0.0.1:8765/`:
   each story's stage, tasks and spend against its cap, a run whose process is gone as interrupted, the line's health,
-  and a button that stops the line.
+  and a button that stops the line. On main since 2026-12-23 it follows one task through the factory, live or replayed,
+  on a floor of stations and a timeline of its agents' calls.
 
 The factory never runs on specter itself. Specter is built by hand, and the factory's bugs come back as issues.
 
@@ -77,8 +78,6 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
   that needs no step-ins.
 - Parallel builders: up to three agents on one story, each in its own box (#332).
 - Board v2: the control room brought to the board's v2 design (#216).
-  On main since 2026-12-23: the control room follows one task through the factory, live and replayed, on a floor of
-  stations and a timeline of its agents' calls.
 
 ## 1.0: any repository
 
@@ -115,3 +114,5 @@ Each release updates this page, the [overview deck](overview/deck/specter-overvi
 page's own tables and lists, the burndown from a snapshot of the milestones. `python3 docs/design/docs_diagrams.py snapshot`
 refreshes both, and a gate fails when this page changes and its picture does not. Issues live in the milestones; the day-to-day order lives in the pinned plan
 issue (#76).
+
+Next: [the overview](overview/README.md): the pictures, the deck, and a run order for a demo.
