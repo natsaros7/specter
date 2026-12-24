@@ -7,7 +7,6 @@ from board_floor import clock, esc
 from board_queue import flagged
 from board_style import S
 
-KEY = {"held": "bad", "stopped": "stopped", "done": "done", "guarded": "review", "queued": "waiting"}  # reason -> state mark
 SHOWN = 5  # waiting stories in sight; the rest fold
 HINT = ('<h3>Up next</h3><p class="more">No pick order journaled yet; the organizer writes one on each pass, '
         '<code>organize.py --survey</code> on demand.</p>')
@@ -17,15 +16,9 @@ def when(t, now):
     return "" if t is None else clock(t, "%H:%M" if time.localtime(t)[:3] == time.localtime(now)[:3] else "%d %b %H:%M")
 
 
-def reason(why):
-    """The state's star with the reason's own word: held, stopped, done, guarded or queued."""
-    return (f'<span class="chip c-{KEY[why]}"><svg width="18" height="18" viewBox="-9 -9 18 18" aria-hidden="true">{S.glyph(KEY[why])}'
-            f'</svg>{why}</span>')
-
-
 def story(p, now, tag="li"):
     flag = '<span class="flag" title="scan_text.py flagged this title; shown as data">flagged</span>' if flagged(p["title"]) else ""
-    mark = "" if p["why"] == "next" else reason(p["why"])
+    mark = "" if p["why"] == "next" else S.chip(p["why"])  # held, stopped, done, guarded, queued: each a word of the state table
     picked = f'<span class="du">picked {esc(when(p["at"], now))}</span>' if p["at"] is not None else ""
     return (f'<{tag} class="nx"><div class="rn">#{esc(p["issue"])} {esc(p["title"])}{flag}</div>'
             f'<div class="rm">{mark}{picked}</div></{tag}>')

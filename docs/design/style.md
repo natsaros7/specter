@@ -88,6 +88,7 @@ Aliases keep a word readers already know, each on one of the seven marks:
 | `blocked` | failed | blocked | `bad` | spec report status |
 | `dropped` | stopped | dropped | `faint` | spec report status |
 | `live`, `built`, `paper` | done, to do, to do | live, built, paper | `done`, `ink`, `faint` | maturity on the org page |
+| `held`, `queued`, `guarded` | failed, to do, waiting for a human | held, queued, guarded | `bad`, `faint`, `review` | board Up next: why a pick waits |
 
 A chip is the mark and the table's word, with ` · detail` after it when given (the detail is escaped).
 
