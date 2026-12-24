@@ -73,6 +73,14 @@ With a `queue` in the config the left rail shows the GitHub Project from `~/.spe
 `board --refresh-queue` fetches read-only. The page never runs `gh`, escapes every value, keeps only http(s) links, blocks any
 script but its own and refreshes every 5 s while a run is live. `board --demo` writes `board-demo.html` from synthetic runs.
 
+The floor, the task-run picture and the lifecycle name one task's stages at three zooms ([`docs/lifecycle.md`](../docs/lifecycle.md)):
+
+| Floor zone | Floor stations | Task-run picture (`docs/img/task-run.svg`) | Lifecycle phases |
+|---|---|---|---|
+| the story | Pick, Spec, Approval | before the run (`docs/img/story-journey.svg`) | O, S |
+| this task's run | Preflight, Pass list, Build, Verify, Gates, Review, PR | Setup, Pass list, Build (Verify is its trust check, T16), Gates, Review, Assemble and Publish (PR) | T |
+| into the story | Merge at the bar, Close | after the run (`docs/img/story-journey.svg`) | B, C |
+
 A run reads live only while its process runs (the pid at the end of its run id, started by the id's time); a run with no end
 event whose process is gone reads `interrupted`. The organizer's journals are not task runs: each story is one lane (Spec, Spec
 approval, Tasks, Close, Final review, Merged) with its task runs and its spend against `organize.story_usd`. A rerun of a task

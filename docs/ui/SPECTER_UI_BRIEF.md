@@ -1,5 +1,9 @@
 # specter UI brief
 
+**Superseded.** This brief is a snapshot of 2026-11-30 and is kept as history. The board has since been redrawn twice (v240,
+then v380: the control room's floor and trace), and the quest map is retired. The current board is in
+[`orchestrator/README.md`](../../orchestrator/README.md#factory-board).
+
 Facts about what specter records, does and allows today, for a UI designer. No UI suggestions. State as of `main` at `43e509b`
 (2026-11-30). **Read sections 0, 7 and 7.3 first.**
 
@@ -242,7 +246,7 @@ auto-merge test (`tests/live/github/README.md`).
 ### 7.1 Factory board
 
 Since this snapshot the board was redrawn twice: in the one specter look (v240, 0.14.0), then to follow one task
-through the factory, the floor and the trace (v380, on main 2026-12-23). The facts and screenshots below are the
+through the factory, the floor and the trace (v380, on main 2026-12-23). The facts below are the
 2026-11-30 board, and some of their symbols are gone. The current board: `orchestrator/README.md`, Factory board.
 
 | Fact | Value | Source |
@@ -255,9 +259,7 @@ through the factory, the floor and the trace (v380, on main 2026-12-23). The fac
 | States drawn | runs: Running, PR pushed, Escalated, Stopped, Stale, Unreadable; steps: live (pulsing ring), ok, bad, todo (dashed) | `board_view.py#STATUS` |
 | Screenshots | from `board --demo` (synthetic runs, so no local paths show) | `orchestrator/board.py#demo` |
 
-| Running run, dark | Escalated run, light |
-|---|---|
-| ![Factory board, a live run in fix round 1, dark mode](img/board-running-dark.png) | ![Factory board, an escalated run, light mode](img/board-escalated-light.png) |
+The board's screenshots were removed on 2026-12-24: this board is retired (see the note above).
 
 Tokens (`board_view.py#CSS`); light/dark from `prefers-color-scheme` only:
 
@@ -305,13 +307,7 @@ Task state: merged (issue closed or PR merged), in review, building (in-progress
 | `#side` | "Found on the way" (open `bug` issues since 2026-11-30) vs "The camp" (the rest); #210 excluded | `#page` |
 | Factory panel | run counts (total, pushed, escalated, other), one mark per run, the last run, a link to `board.html` | `#page` |
 
-| Map, dark | Map, light |
-|---|---|
-| ![Quest map, map view, dark](img/quest-map-dark.png) | ![Quest map, map view, light](img/quest-map-light.png) |
-
-| Game, dark | Side quests, dark | Map, phone width |
-|---|---|---|
-| ![Quest map, game view, dark](img/quest-game-dark.png) | ![Quest map, side quests, dark](img/quest-side-dark.png) | ![Quest map at phone width](img/quest-m-map.png) |
+The quest map's screenshots were removed on 2026-12-24: the page is retired.
 
 Tokens (`questmap.py#TEMPLATE`); dark is the default; light from `prefers-color-scheme: light` or `:root[data-theme="light"]`:
 
