@@ -106,8 +106,9 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
                                                    lambda m: (self.pr(f"orch/{m['feature']}/integration", m["story_pr"]) or {}).get("state") == "MERGED",
                                                    lambda: self.card_guarded(i))
             except Held:
-                if not survey:
-                    raise  # run() holds the story
+                if not survey:  # run() holds the story; the rail must not keep an older pass's next for it
+                    self.journal.write("up_next", repo=self.plat.repo, picks=rows + [pick_order.row(at, i, "held")])
+                    raise
                 why, found, m = "held", None, {}  # a tampered marker: a survey only says so and goes on
             nexts += why == "next"
             rows.append(pick_order.row(at, i, "queued" if why == "next" and nexts > 1 else why))  # a survey: valid, behind the first

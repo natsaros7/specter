@@ -95,7 +95,8 @@ spec30 MERGED '{"login":"factory[bot]"}'; [ "$rc" = 1 ] && said30 'stage held' |
 spec30 MERGED '{"login":"nik"}'; said30 '^story #100: stage tasks; ' || fail "o30j: a maintainer's merge wanted stage tasks (rc=$rc): $out"
 # m: a bot marker with story_pr but no feature holds the story; it does not crash
 clean30; picked30 100; sd30 comments '{"issue":100,"body":"m\n\n- story_pr: 2\n\n<!-- specter:bot obj=story key=100 -->\n"}'; org30
-[ "$rc" = 1 ] && said30 'stage held' || fail "o30m: a marker with story_pr and no feature wanted a hold (rc=$rc): $out"
+[ "$rc" = 1 ] && said30 'stage held' && [ "$(up30)" = "100:held" ] \
+  || fail "o30m: a marker with story_pr and no feature wanted a hold, journaled held (rc=$rc): $(up30) $out"
 sd30 issue '{"labels":["specter:pick"]}'; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-05T00:00:00Z)]]"; rm -rf "$W/journal"; org30 --survey
 [ "$rc" = 0 ] && [ "$(up30)" = "100:held 101:next" ] || fail "o30m: a survey reads a tampered marker as held and goes on (rc=$rc): $(up30) $out"
 # k: a missing label exits 2 with the create line; a STOP file and the stop label each exit 3 with nothing written
