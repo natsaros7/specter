@@ -84,7 +84,10 @@ The floor, the task-run picture and the lifecycle name one task's stages at thre
 A run reads live only while its process runs (the pid at the end of its run id, started by the id's time); a run with no end
 event whose process is gone reads `interrupted`. The organizer's journals are not task runs: each story is one lane (Spec, Spec
 approval, Tasks, Close, Final review, Merged) with its task runs and its spend against `organize.story_usd`. A rerun of a task
-settles its earlier escalation.
+settles its earlier escalation. The rail opens with **Up next** ([REQ-V390-03]): the organizer's own pick order as its newest
+pass journaled it (`up_next`), the story it carries next and each waiting one with its reason (held, stopped, done, guarded,
+queued) and pick time; `organize.py --survey` journals one when the organizer is idle. A step whose agent stream is over the
+read cap or unreadable says so in its opened station, and the rest of the run still draws ([REQ-V390-04]).
 
 ### Control room (`serve`)
 
@@ -260,7 +263,9 @@ shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run 
 
 `organize.py --sandbox <dir> [--dry-run]` carries one card the maintainer labelled `specter:pick` (oldest first, one story at
 a time unless one is held) to a draft story PR. One call reads the story's stage, prints `story #<n>: stage <s>; next:
-<step>`, takes that step and exits; its state is the bot's marker comment and its journal, with no daemon. The spec station
+<step>`, takes that step and exits; its state is the bot's marker comment and its journal, with no daemon. Each pass journals
+its pick order as `up_next` (each pick with its verdict from `pick_order.py`, those after the carried one `queued`) at no extra
+platform call; `--survey` journals every pick's verdict and takes no step (a dry run, exit 0). The spec station
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
 within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR. At story end `operations.py` removes the ended
 runs' containers, networks and work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree

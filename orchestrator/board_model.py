@@ -376,6 +376,10 @@ def collect(state, now):
         stories = board_story.build_stories(org, shown(runs))
     except Exception:  # noqa: BLE001 - same: a poisoned organizer journal drops the lanes, never the board
         stories = []
+    try:
+        nexts = board_story.up_next(org)
+    except Exception:  # noqa: BLE001 - and the pick order
+        nexts = []
     recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]
     return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent),
-            "lanes": stories}
+            "lanes": stories, "up_next": nexts}

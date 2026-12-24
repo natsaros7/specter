@@ -4,11 +4,12 @@ import json
 from pathlib import Path
 
 from board_proc import alive, ts
+from pick_order import TITLE_MAX, WHY
 from stream import num
 
 # a journal with one of these and no task_start is the organizer's (organize.py), never a task run
 ORG = ("organize_stage", "organize_skip", "pick_ignored", "organize_held", "preflight_refused", "manager_failed", "release_failed",
-       "story_released")
+       "story_released", "up_next")
 STORY_DAY_S = 24 * 3600  # a lane neither live nor held shows for a day after its last event; older ones are counted only
 # the story lane's stages, in order (organize.py#stage); bar-merge and decision are the task loop's own waits
 STAGES = (("spec", "Spec"), ("spec-review", "Spec approval"), ("tasks", "Tasks"), ("close", "Close"), ("review", "Final review"),
@@ -72,3 +73,19 @@ def build_stories(org, runs):
         if any(e.get("event") == "organize_stage" for _, ev in js for e in ev):
             out.append(build_story(issue, js, runs))
     return sorted(out, key=lambda s: s["last"] or 0, reverse=True)
+
+
+def up_next(org):
+    """REQ-V390-03: each repo's newest `up_next` (organize.py#choose), newest repo first; a row that is not one is dropped."""
+    out = {}
+    for _, ev in org:
+        held = set()  # stage() may hold the carried story after choose() journaled it next, in the same pass
+        for e in reversed(ev):
+            if e.get("event") == "organize_held":
+                held.add(e.get("issue"))
+            if e.get("event") == "up_next" and isinstance(e.get("repo"), str) and isinstance(e.get("picks"), list) and e["repo"] not in out:
+                rows = [p for p in e["picks"] if isinstance(p, dict) and type(p.get("issue")) is int and p.get("why") in WHY]
+                out[e["repo"]] = {"repo": e["repo"], "at": ts(e.get("ts")), "picks": [
+                    {"issue": p["issue"], "title": p["title"][:TITLE_MAX] if isinstance(p.get("title"), str) else "", "at": ts(p.get("at")),
+                     "why": "held" if p["why"] == "next" and p["issue"] in held else p["why"]} for p in rows]}
+    return list(out.values())

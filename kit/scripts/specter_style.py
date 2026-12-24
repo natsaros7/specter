@@ -142,6 +142,7 @@ STATES = {
     "proposed": ("review", "proposed", "review"), "in-progress": ("now", "in progress", "now"),
     "blocked": ("bad", "blocked", "bad"), "dropped": ("stopped", "dropped", "faint"),
     "live": ("done", "live", "done"), "built": ("todo", "built", "ink"), "paper": ("todo", "paper", "faint"),
+    "held": ("bad", "held", "bad"), "queued": ("todo", "queued", "faint"), "guarded": ("review", "guarded", "review"),
 }
 
 

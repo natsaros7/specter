@@ -6,6 +6,7 @@ from pathlib import Path
 
 import board_journey
 import board_model
+import board_next
 import board_queue
 import board_view
 
@@ -37,7 +38,7 @@ def model(state_dir, now=None, config=None, run=None):
     """The board's data: the journals' runs and story lanes, the followed run, and the queue's parts when config.json has a queue."""
     b = board_model.collect(state_dir, now or time.time())
     return {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"])), "follow": followed(b, state_dir, run),
-            "state": str(state_dir)}
+            "next_rail": board_next.block(b["up_next"], b["now"]), "state": str(state_dir)}
 
 
 def render(state_dir, now=None, config=None):

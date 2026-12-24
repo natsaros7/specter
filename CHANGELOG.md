@@ -5,6 +5,26 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the control room shows what the factory picks next and why the other picks wait (#826)
+
+- The rail opens with **Up next**: the story the organizer carries next, then each other picked story with a one-word
+  reason (held, stopped, done, guarded, queued) and its pick time, as of the organizer's newest pass.
+- The order is the organizer's own: `organize.py` decides each pick with one pure verdict (`pick_order.py`) and journals
+  the result as `up_next` on every pass, at no extra GitHub call. The board reads journals only.
+- `organize.py --survey` journals the pick order without carrying a story, for when the organizer is idle.
+- Titles are escaped, and a title `scan_text.py` flags is marked, as on the project board.
+- The style gallery's board page now shows the control room as it is: the floor, the trace with its playhead, and Up
+  next, in place of the retired v240 constellation.
+
+### Fixed, the v380 control room's review leftovers (#826)
+
+- A URL path such as `/home/{id}` in a tool call no longer reads as `~`; only your own home, and a home with a path under
+  it, fold. The work dir folds only where a path starts.
+- A step whose agent stream is over the 32 MB read cap, or breaks, says so in its station; the rest of the run still
+  draws, where a broken stream used to replace the whole run with "unreadable journal".
+- The floor's escalation reason names your home as `~`, as the Waiting card does.
+- A dispatch journaled twice no longer draws its tool calls twice.
+
 ### Fixed, a killed run's containers, network and volumes no longer outlive its deleted journal (#820)
 
 - Resume row 12 has the maintainer delete a dead run's journal, and story-end cleanup found a run's leftovers only through

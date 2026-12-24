@@ -1,5 +1,6 @@
 if sect o30 "organizer pick and stage (v210 task 1): maintainer picks only, oldest first, stage from the platform, Spec: lines, holds, dry run"; then
 python3 -B "$O/tests/operations_test.py" >/dev/null 2>&1 || fail "o30: operations_test.py failed (run it by hand for the case lines)"
+ut=$(python3 -B "$O/tests/pick_order_test.py" 2>&1) || fail "o30: pick_order_test.py failed (v390 the pick verdict): $ut"
 S="$TMP/o30"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o30 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # sandbox a: feature f In progress; sandbox p: feature f Proposed; each with its own remote and config
 fx "$S/a" 'true'; mkremote "$S/a"; RMTA=$RMT; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; plat13; cp "$C.4" "$S/a.json"
@@ -38,6 +39,13 @@ sd30 events 100 "[[$(pk30 "$BOTA")]]"; sd30 events 101 "[[$(pk30 "$MAL")]]"; sd3
 clean30; sd30 issue '{"labels":["specter:pick"]}'; sd30 issue '{"labels":["specter:pick"]}'
 sd30 events 100 "[[$(pk30 "$NIK" 2026-01-03T00:00:00Z)]]"; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-02T00:00:00Z)]]"; org30
 said30 '^story #101: stage spec; ' || fail "o30c: the older pick (#101) wanted (rc=$rc): $out"
+# up30: the last up_next line's picks as issue:why, in order (REQ-V390-02)
+up30() { printf '%s\n' "$jr" | python3 -c 'import json, sys
+u = [e for e in (json.loads(l) for l in sys.stdin.read().splitlines() if l.strip()) if e.get("event") == "up_next"]
+print(" ".join("%s:%s" % (p["issue"], p["why"]) for p in u[-1]["picks"]) if u else "none")'; }
+[ "$(up30)" = "101:next 100:queued" ] || fail "o30c: the pass journals its pick order, the rest queued: $(up30)"
+rm -rf "$W/journal"; org30 --survey; [ "$rc" = 0 ] && [ "$(up30)" = "101:next 100:queued" ] \
+  || fail "o30c: a survey reads valid picks behind the first as queued (rc=$rc): $(up30) $out"
 # d: a deleted marker while an open bot spec PR names the issue holds the story at maintainer; a dry run of it writes nothing
 clean30; picked30 100; sd30 pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s\n\n<!-- specter:bot obj=spec key=g issue=100 head=x -->\n"}'
 org30 --dry-run; [ "$rc" = 1 ] && said30 'stage held' && ! wrote30 || fail "o30d: a dry run of a hold wanted exit 1 and no write (rc=$rc): $out"
@@ -73,6 +81,9 @@ done
 held30() { clean30; sd30 issue "{\"labels\":[\"specter:pick\"$1]}"; sd30 events 100 "[[$(pk30 "$NIK"),$(esc30 labeled 3 "$BOTA")$2]]"; sd30 comments "$MARK_F"
   sd30 issue '{"labels":["specter:pick"]}'; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-05T00:00:00Z)]]"; org30 --dry-run; }
 held30 ',"specter:escalated"' ''; said30 '^story #101: ' || fail "o30i: a labelled story wanted skipped for #101 (rc=$rc): $out"
+[ "$(up30)" = "100:held 101:next" ] || fail "o30i: a held pick journals held before the next one: $(up30)"
+rm -rf "$W/journal" "$GL"; org30 --survey; [ "$rc" = 0 ] && [ "$(up30)" = "100:held 101:next" ] && ! said30 '^story #' && ! wrote30 \
+  || fail "o30i: --survey journals every verdict and carries nothing (rc=$rc): $(up30) $out"
 held30 '' ",$(esc30 unlabeled 4 "$BOTA")"; said30 '^story #101: ' || fail "o30i: a removal by the bot wanted it kept skipped (rc=$rc): $out"
 held30 '' ",$(esc30 unlabeled 4 "$MAL")"; said30 '^story #101: ' || fail "o30i: a removal by a non-maintainer wanted it kept skipped (rc=$rc): $out"
 held30 '' ",$(esc30 unlabeled 4 "$NIK")"; said30 '^story #100: stage tasks; ' || fail "o30i: a maintainer's removal wanted #100 at its stage (rc=$rc): $out"
@@ -84,7 +95,10 @@ spec30 MERGED '{"login":"factory[bot]"}'; [ "$rc" = 1 ] && said30 'stage held' |
 spec30 MERGED '{"login":"nik"}'; said30 '^story #100: stage tasks; ' || fail "o30j: a maintainer's merge wanted stage tasks (rc=$rc): $out"
 # m: a bot marker with story_pr but no feature holds the story; it does not crash
 clean30; picked30 100; sd30 comments '{"issue":100,"body":"m\n\n- story_pr: 2\n\n<!-- specter:bot obj=story key=100 -->\n"}'; org30
-[ "$rc" = 1 ] && said30 'stage held' || fail "o30m: a marker with story_pr and no feature wanted a hold (rc=$rc): $out"
+[ "$rc" = 1 ] && said30 'stage held' && [ "$(up30)" = "100:held" ] \
+  || fail "o30m: a marker with story_pr and no feature wanted a hold, journaled held (rc=$rc): $(up30) $out"
+sd30 issue '{"labels":["specter:pick"]}'; sd30 events 101 "[[$(pk30 "$NIK" 2026-01-05T00:00:00Z)]]"; rm -rf "$W/journal"; org30 --survey
+[ "$rc" = 0 ] && [ "$(up30)" = "100:held 101:next" ] || fail "o30m: a survey reads a tampered marker as held and goes on (rc=$rc): $(up30) $out"
 # k: a missing label exits 2 with the create line; a STOP file and the stop label each exit 3 with nothing written
 clean30; printf 'specter:escalated\n' > "$HOME/gh.nolabels"; picked30 100; org30
 [ "$rc" = 2 ] && said30 'gh label create specter:pick' && ! wrote30 || fail "o30k: a missing label wanted exit 2 (rc=$rc): $out"
@@ -104,6 +118,7 @@ clean30; picked30 100 "$MAL" 'Change `orchestrator/escalation.py`.'; org30
 [ "$rc" = 0 ] && said30 '^organize: no story to carry' && body30 organize 100-guarded | grep -q 'orchestrator/escalation.py' && [ -z "$(body30 story 100)" ] \
   && printf '%s\n' "$jr" | grep -q '"why": "guarded"' && ! grep -q -- '^--- pr create' "$GL" \
   || fail "o30o: a guarded card wanted one comment and no story (rc=$rc): $out"
+[ "$(up30)" = "100:guarded" ] || fail "o30o: a guarded card journals guarded: $(up30)"
 rm -f "$GL"; org30; [ "$rc" = 0 ] && ! wrote30 || fail "o30o: a second run wanted no write (rc=$rc): $out"
 clean30; picked30 100 "$MAL" 'Change `orchestrator/escalation.py`.'; org30 --dry-run
 [ "$rc" = 0 ] && ! said30 '^story #' && ! wrote30 || fail "o30o: a dry run wanted the skip and no write (rc=$rc): $out"

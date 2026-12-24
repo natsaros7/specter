@@ -51,10 +51,10 @@ def _stamp(s):
 
 
 def _stream(path, at):
-    """(moment, event) of each stamped line of an agent's stream-json, up to `at`; [] when unreadable."""
+    """(moment, event) of each stamped line of an agent's stream-json, up to `at`; [] when unreadable, None over STREAM_MAX."""
     try:
         if Path(path).stat().st_size > STREAM_MAX:
-            return []  # stream.py's own read refusal: a live stdout has no write cap
+            return None  # stream.py's own read refusal: a live stdout has no write cap
         lines = Path(path).read_text(errors="replace").splitlines()
     except (OSError, TypeError):
         return []
@@ -76,8 +76,11 @@ def _blocks(e, kind):
     return [b for b in content if isinstance(b, dict) and b.get("type") == kind] if isinstance(content, list) else []
 
 
-HOMES = re.compile(r"(?<![\w./-])(?:/Users|/home)/[^/\s\"'`;|&()]+(?![\w.-])")  # any home, the operator's or the box's
+START = r"(?<![\w./-])"  # a path starts here: `/w/x` is not in `/a/w/x`
 END = r"(?![\w.-])"  # a path ends here: `/w/x` is not `/w/xy`
+# any home with a path under it; `/home/{id}` is a URL. shortcut: a route like `/home/feed/{id}` still folds to `~/{id}`,
+# tell route words from user names if a page shows one
+HOMES = re.compile(START + r"(?:/Users|/home)/[^/\s\"'`;|&(){}]+(?=/)")
 
 
 def fold(text, work=None):
@@ -85,9 +88,9 @@ def fold(text, work=None):
     screenshot of it, names no one's machine."""
     w = (work or "").rstrip("/")
     if len(w) > 1:
-        text = re.sub(re.escape(w) + END, ".", text.replace(w + "/", ""))
+        text = re.sub(START + re.escape(w) + END, ".", re.sub(START + re.escape(w) + "/", "", text))
     home = os.path.expanduser("~").rstrip("/")
-    return HOMES.sub("~", re.sub(re.escape(home) + END, "~", text) if len(home) > 1 else text)
+    return HOMES.sub("~", re.sub(re.escape(home) + END, "~", text) if len(home) > 1 else text)  # own home: glued to -I or file:// too
 
 
 def spans(path, work, at=None, events=None):
@@ -95,7 +98,7 @@ def spans(path, work, at=None, events=None):
     work: the run's work dir (task_start's), cut from targets: a copied stream's own folder says nothing of it.
     events: the stream already read (_stream), so a live step reads its file once for spans and tokens."""
     out, by_id = [], {}
-    for t, e in _stream(path, at) if events is None else events:
+    for t, e in (_stream(path, at) or []) if events is None else events:
         if e.get("type") == "assistant":
             for b in _blocks(e, "tool_use"):
                 inp = b.get("input") if isinstance(b.get("input"), dict) else {}
@@ -117,7 +120,7 @@ def tokens(path, at=None, events=None):
     block's event). No output count (mid-stream it is far under the real one) and no dollars: the stream carries no price;
     the exact cost comes with the agent's usage event when it ends."""
     last = {}
-    for _, e in _stream(path, at) if events is None else events:
+    for _, e in (_stream(path, at) or []) if events is None else events:
         msg = e.get("message") if e.get("type") == "assistant" else None
         if isinstance(msg, dict) and isinstance(msg.get("usage"), dict):
             last[str(msg.get("id"))] = msg["usage"]
@@ -186,11 +189,19 @@ def _step(s, start, run, dirs):
     k, rel = s["kind"], lambda t: None if t is None or run["start"] is None else round(t - run["start"], 1)
     end = None if s["state"] in ("live", "todo") else (s["start"] + s["seconds"] if k in AGENTS and s["seconds"] is not None
                                                         and s["start"] is not None else _end(s))
-    names = [e["dispatch"] for e in s["events"] if e.get("event") == "tools" and isinstance(e.get("dispatch"), str)]
+    names = list(dict.fromkeys(e["dispatch"] for e in s["events"] if e.get("event") == "tools" and isinstance(e.get("dispatch"), str)))
     names = names or ([STREAM[k].format(r=s["round"] or 0)] if k in STREAM and s["state"] != "todo" else [])
     outs = [p for p in (_find(dirs, f"{n}.md.stdout") for n in names) if p]
-    read = [_stream(p, None) for p in outs]
-    calls = [c for p, ev in zip(outs, read) for c in spans(p, run.get("work"), events=ev)]
+    live, calls, toks, warn = s["state"] == "live" and k in AGENTS, [], 0, []
+    for p in outs:  # REQ-V390-04: a stream too big or broken is named on its step; the rest of the run still draws
+        ev = _stream(p, None)
+        if ev is None:
+            warn.append(f"{p.name} is over the {STREAM_MAX >> 20} MB read cap: its calls are not drawn")
+            continue
+        try:
+            calls, toks = calls + spans(p, run.get("work"), events=ev), toks + (sum(tokens(p, events=ev).values()) if live else 0)
+        except Exception as err:  # noqa: BLE001 - agent output is untrusted
+            warn.append(f"{p.name} unreadable ({type(err).__name__}): its calls are not drawn")
     if k in AGENTS and end is not None and end == s["start"]:  # no closing line (its process died): its last call, else the run's end
         last = max((c["end"] or c["start"] for c in calls), default=None)
         end = last if last is not None else (run["start"] + run["wall"] if run["start"] is not None else end)
@@ -199,11 +210,10 @@ def _step(s, start, run, dirs):
     head = next((str(e["head"])[:7] for e in s["events"] if e.get("event") == "commit" and isinstance(e.get("head"), str)), None)
     jdk = next((e for e in s["events"] if e.get("event") == "toolchain" and isinstance(e.get("jdk"), str)), None)
     report = next((p for p in [*(x for x in s["paths"] if x.endswith(".md")), *(_find(dirs, f"{n}.report.md") for n in names)] if p), None)
-    live = s["state"] == "live" and k in AGENTS
     return {"k": STATION[k], "kind": k, "r": s["round"], "f": STATE[s["state"]],
             "s": None if s["state"] == "todo" else rel(s["start"] if k in AGENTS else start),
             "e": rel(end), "who": WHO.get(s["role"] or k, "script"), "model": model or (run.get("models") or {}).get(s["role"]),
-            "cost": s["cost"], "tokens": sum(sum(tokens(p, events=ev).values()) for p, ev in zip(outs, read)) if live else None, "note": s["note"],
+            "cost": s["cost"], "tokens": toks if live else None, "note": s["note"], "warn": warn,
             "calls": [[rel(c["start"]), None if c["end"] is None else round(c["end"] - c["start"], 1), c["name"], c["target"]] for c in calls],
             "gates": [[gate_id(n), n[len(gate_id(n)):].strip(), st] for n, st in gates] if gates else None, "head": head,
             "jdk": (jdk["jdk"][:40] + (" cached" if jdk.get("hit") else "")) if jdk else None,
@@ -260,5 +270,6 @@ def _follow(run, state, lanes=(), events=None):
     t0 = run["start"]
     return {"id": run["id"], "feature": run["feature"], "n": run["n"], "repo": run.get("repo"), "title": _title(run, dirs),
             "t0": t0, "t1": None if t0 is None else t0 + run["wall"], "live": run["live"], "outcome": run["outcome"],
-            "reason": run.get("reason"), "category": run.get("category"), "action": run.get("action"), "pr": run["pr"],
+            "reason": fold(run["reason"], run.get("work")) if isinstance(run.get("reason"), str) else run.get("reason"),
+            "category": run.get("category"), "action": run.get("action"), "pr": run["pr"],
             "cost": run["cost"], "rounds": run["rounds"], "steps": steps, "story": _story(run, lanes)}

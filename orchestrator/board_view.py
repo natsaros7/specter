@@ -75,7 +75,7 @@ def rail(b, runs, tl, served):
     hidden = len(b["runs"]) - len(runs)
     opened = " open" if any(r["id"] == cur for r in older) else ""  # the followed run stays in sight
     old = b.get("stories_older") or 0
-    return (f'<nav class="rail" id="rail" aria-label="Runs and stories"><h3>Runs</h3>'
+    return (f'<nav class="rail" id="rail" aria-label="Up next, runs and stories">{b.get("next_rail", "")}<h3>Runs</h3>'
             f'<span class="mono">{esc(n_of(len(b["runs_today"]), "run"))} · {esc(money(b["cost_today"]))} today</span>'
             + (f'<ul>{items(recent)}</ul>' if recent else '<p class="more">No run today.</p>' if runs else '<p class="more">No runs yet.</p>')
             + (f'<details id="older-runs"{opened}><summary>Older runs ({len(older)})</summary><ul>{items(older)}</ul></details>' if older else "")
