@@ -300,9 +300,9 @@ the organizer picks next. You are called in only when a run escalates.</p>
 </div>"""
     rules = ["The floor reads left to right in three zones: the story, this task's run, into the story. One <b>now</b>: the "
              "open station, with the ghost over it.",
-             "A red check's loop goes back to Build, dashed 6 6 in <b>bad</b>, and says how many fix rounds it took.",
+             "The loop back to Build is dashed 6 6 in <b>bad</b> and says <i>a red check goes back to Build · 1 fix round</i>.",
              "The trace puts each run station on the run's own clock, a tick per tool call; the playhead is the one gold line.",
-             "<b>Up next</b> is one line: the story the organizer carries next. Every other pick says why it waits in one word "
+             "<i>Up next</i> is one line: the story the organizer carries next. Every other pick says why it waits in one word "
              "beside its star, and when it was picked.",
              "Hand font for zones, stations and <i>Do this</i>; ids, times and costs stay mono.",
              "At 390 px the floor turns vertical, the trace drops its right column, the rail follows the run; nothing scrolls "
