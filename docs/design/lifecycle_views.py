@@ -208,7 +208,8 @@ def journey(d, standalone=True):
         b += arrow([(x, y2 + bh), (x, y3)], "bad", "4 3") + label(x, y2 + bh + 30, word, "bad")
     b += arrow([(xs[3] + bw - 40, y3), (xs[3] + bw - 40, y2 + bh)], "done", "5 4") + label(xs[3] + bw - 40, y2 + bh + 58, "RELEASED", "done")
     sx, ex = xs[2] + bw // 2, xs[1] + bw // 2  # spec send-back: lifecycle.md S10 to S12, a third one is held
-    b += arrow([(sx, y1), (sx, y1 - 16), (ex, y1 - 16), (ex, y1)], "done", "5 4") + label((sx + ex) // 2, y1 - 16, "changes requested: back to the Planner, at most 2", "done")
+    back = "changes requested: back to the Planner, at most 2"
+    b += arrow([(sx, y1), (sx, y1 - 16), (ex, y1 - 16), (ex, y1)], "done", "5 4") + label((sx + ex) // 2, y1 - 16, back, "done")
     for n, ((name, by_, steps, tone), (x, y)) in enumerate(zip(nodes(d), pos), 1):
         b += box(x, y, bw, bh, f"fill-{tone}", {"now": "now", "review": "review"}.get(tone, "line"), 1.5 if tone != "neutral" else 1)
         b += tx(x + 14, y + 22, f"{n}", "mono", 12, "faint") + tx(x + 34, y + 24, name, "hand", 19, "ink") + tx(x + 14, y + 50, by_, "sans", 13)
