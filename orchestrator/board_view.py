@@ -210,13 +210,15 @@ function det(){var o=st.det||{};for(var k in o){var x=d.getElementById(k);if(x&&
 d.addEventListener('toggle',function(e){var x=e.target;if(x.id&&x.tagName==='DETAILS'){st.det=st.det||{};st.det[x.id]=x.open;save();}},true);
 function fmt(s){return s<10?s.toFixed(1)+'s':s<60?(s|0)+'s':
 s<3600?((s/60)|0)+'m '+('0'+((s|0)%60)).slice(-2)+'s':((s/3600)|0)+'h '+('0'+(((s%3600)/60)|0)).slice(-2)+'m';}
-function tick(){var n=Date.now()/1000;d.querySelectorAll('[data-start]').forEach(function(e){e.textContent=fmt(Math.max(n-e.getAttribute('data-start'),0));});}
+var O=0;function sync(b){var v=+b.getAttribute('data-now');O=v?v-Date.now()/1000:0;}// the page's clock: its render time, then real seconds (#853)
+function now(){return Date.now()/1000+O;}
+function tick(){var n=now();d.querySelectorAll('[data-start]').forEach(function(e){e.textContent=fmt(Math.max(n-e.getAttribute('data-start'),0));});}
 var T=null,t=0,P=null,drag=false;
 function p2(n){return('0'+n).slice(-2);}
 function tail(p){if(p.length<=60||p.indexOf('/')<0||p.indexOf(' ')>=0)return p;var a=p.split('/'),o='';
 while(a.length&&a[a.length-1].length+o.length+1<=58)o=a.pop()+(o?'/'+o:'');return '…/'+(o||p.slice(-58));}
 function clk(x){var z=new Date((T.t0+x)*1000);return p2(z.getHours())+':'+p2(z.getMinutes())+':'+p2(z.getSeconds());}
-function E(){return T.live?Math.max(Date.now()/1000-T.t0,T.T):T.T;}
+function E(){return T.live?Math.max(now()-T.t0,T.T):T.T;}
 function at(o,x){return o.s==null||x<o.s?'todo':o.e==null||x<o.e?'now':o.f;}
 function cur(x){var a=null,b=null;T.steps.forEach(function(o,i){if(o.s!=null&&o.s<=x){b=i;if(at(o,x)==='now')a=i;}});return a!=null?a:b;}
 function stn(k,x,e){var l=null,du=0,c=0,cn=0;T.steps.forEach(function(o){if(o.k===k&&o.s!=null&&o.s<=x){l=o;du+=Math.min(o.e==null?e:o.e,x)-o.s;
@@ -284,11 +286,11 @@ d.addEventListener('pointerdown',function(e){if(T&&e.target.closest('#trace .tr'
 d.addEventListener('pointermove',function(e){if(drag)fromX(e.clientX);});
 addEventListener('pointerup',function(){drag=false;});
 addEventListener('pagehide',save);
-det();init();tick();if(st.y)scrollTo(0,st.y);
+sync(d.body);det();init();tick();if(st.y)scrollTo(0,st.y);
 setInterval(function(){tick();if(T&&T.live){if(st.follow!==false&&!P&&!drag)t=E();draw();}},1000);
 var V=d.body.getAttribute('data-v');
 function swap(h){var n=new DOMParser().parseFromString(h,'text/html'),w=n.querySelector('.wrap'),o=d.querySelector('.wrap');if(!w||!o)return;
-V=n.body.getAttribute('data-v');d.title=n.title;var y=scrollY;o.replaceWith(d.adoptNode(w));det();init();scrollTo(0,y);tick();}
+V=n.body.getAttribute('data-v');sync(n.body);d.title=n.title;var y=scrollY;o.replaceWith(d.adoptNode(w));det();init();scrollTo(0,y);tick();}
 function poll(){fetch('/v',{cache:'no-store'}).then(function(r){if(!r.ok)throw r;return r.text();}).then(function(v){d.body.classList.remove('off');
 if(v!==V&&!drag)return fetch(location.pathname+location.search,{cache:'no-store'})
 .then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});})
@@ -325,7 +327,7 @@ def render(b):
     queue = b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
             f"Cost per agent is exact once it ends; a running agent shows its tokens. Run {esc(tl['id'])}." if tl else "")
-    data_v = f' data-v="{esc(sv["v"])}"' if sv else ""  # SCRIPT polls only a page that carries its version
+    data_v = (f' data-v="{esc(sv["v"])}"' if sv else "") + f' data-now="{b["now"]:.0f}"'  # SCRIPT polls only a versioned page; data-now: #853
     explain = EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)).replace("{queue}", QUEUE if b.get("queue_rail") else "")
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'><meta name=color-scheme content='dark light'>"

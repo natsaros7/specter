@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a live run's trace keeps to the page's own clock (#853)
+
+- The page carries its render time (`data-now`), and its script counts from there. A page rendered at a fixed clock (the
+  demo `look_check` pins) or opened long after it was written no longer stretches a live run past its box.
+
 ### Fixed, a live run reads live when TZ differs from the system zone (#825)
 
 - `ps` printed a run's start time in the system zone, and the control room parsed it in the process's `TZ`. So on a
