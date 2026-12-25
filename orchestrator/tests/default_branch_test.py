@@ -80,6 +80,18 @@ class PrecheckTest(unittest.TestCase):
                 self.assertEqual(rc, 2)
                 self.assertIn(f"the sandbox's HEAD is not {name} (", err)
 
+    def test_should_read_the_default_branch_and_stop_on_its_failure_when_the_integration_branch_exists(self):
+        """A later task: the name is read in the start check (the gate export reuses it), so a failed read stops before any spend."""
+        plat = Plat("master", {"refs/heads/orch/f/integration": self.head})
+        asked = mock.Mock(side_effect=plat.default_branch)
+        plat.default_branch = asked
+        self.assertEqual(self.check(plat), (None, ""))
+        self.assertEqual(asked.call_count, 1)
+        plat.default_branch = mock.Mock(side_effect=prepare.PlatformError("git ls-remote failed: exit 128"))
+        rc, err = self.check(plat)
+        self.assertEqual(rc, 2)
+        self.assertIn("git ls-remote failed: exit 128", err)
+
     def test_should_refuse_when_the_remote_names_no_default_branch(self):
         rc, err = self.check(Plat(None, {"refs/heads/main": self.head}))
         self.assertEqual(rc, 2)

@@ -31,9 +31,10 @@ name is read at most once per run. A default branch renamed mid-run is followed 
 - **Story PR.** `DEFAULT` goes; the lookup's `baseRefName` and `gh pr create --base` take `self.plat.default_branch()`. None
   returns before any lookup: there is nothing for the integration branch to be ahead of.
 - **Gate export.** `export(..., branch="main")` names `refs/remotes/origin/<branch>` and, with `git symbolic-ref`,
-  `refs/remotes/origin/HEAD` -> it. `gate_container` passes `self.plat.default_branch()` when a platform is set (cached by
-  the start check, so no new read), else `"main"`: a host run has no trusted remote to ask (`shortcut:`). A platform with no
-  default branch never reaches the gates (the start check refused).
+  `refs/remotes/origin/HEAD` -> it. `gate_container` passes `self.plat.default_branch()` when a platform is set, else
+  `"main"`: a host run has no trusted remote to ask (`shortcut:`). The start check reads the name on every task, not only
+  the first, so the gate round reuses the cached name and a failed read stops the task before any dispatch. A later task
+  on a remote that names no default branch (its integration branch exists) still runs; its export falls back to `main`.
 
 ## The kit ([REQ-V400-05], [REQ-V400-06])
 

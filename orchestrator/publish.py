@@ -85,7 +85,7 @@ class Publish:
         self.open_pr()
 
     def create_integration(self):
-        """The story's integration branch at this run's base (precheck found the sandbox at main's tip), when the remote has none."""
+        """The story's integration branch at this run's base (precheck found the sandbox at the default branch's tip), when the remote has none."""
         if self.plat.remote_sha(f"refs/heads/{self.integration}") is not None:  # guard: ORCH_SELFTEST_ONLY=o24
             return
         # shortcut: integration branches are as open as orch/**; add a ruleset that allows updates only through a merged PR before the

@@ -41,9 +41,10 @@ def precheck(sandbox, feature, n, plat):
     if plat:
         branch = integration(feature)
         try:
+            default = plat.default_branch()  # every task: the gate export reuses the cached name, and a failed read stops here
             tip = plat.remote_sha(f"refs/heads/{branch}")
             if tip is None:  # the story's first task: publish creates the branch at this base, the default branch's tip
-                branch = plat.default_branch()
+                branch = default
                 tip = branch and plat.remote_sha(f"refs/heads/{branch}")
         except PlatformError as e:
             return bad(str(e))

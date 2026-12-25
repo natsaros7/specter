@@ -139,7 +139,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | C06 | C |  | FILLED marker, gh pr edit | script |  | `orchestrator/story_pr.py#close` | K48 | held `infra` (gh pr edit failed) |
 | C07 | C |  | Story end: cleanup and digest | script |  | `orchestrator/operations.py#story_end`, `orchestrator/operations.py#cleanup` | K48, K42 | - |
 | H01 | H |  | Final review; pr_body.py fill; mark ready | human |  | GitHub, `orchestrator/operations.py#story_end` | K74 | - |
-| H02 | H |  | Maintainer merges the story PR into main | human |  | GitHub | K74 | - |
+| H02 | H |  | Maintainer merges the story PR into the default branch | human |  | GitHub | K74 | - |
 | H03 | H |  | Next organize skips the story as done and names the cleanup the bot never does (close the card, delete its orch branches) | script |  | `orchestrator/organize.py#choose` | - | - |
 | H04 | H |  | Evidence after merge (by hand) | human |  | `kit/scripts/tiers.py#evidence` | K76 | - |
 
