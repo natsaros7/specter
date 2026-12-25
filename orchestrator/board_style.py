@@ -110,7 +110,7 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
 #ph{width:100%;margin:0;accent-color:var(--now);cursor:pointer}
 #at{padding-left:14px;font-size:12.5px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .axis{position:relative;height:22px;margin:4px var(--rw) 0 var(--lw);font:11.5px var(--mono);color:var(--faint)}
-.axis span{position:absolute;top:2px;transform:translateX(-50%);white-space:nowrap}
+.axis span{position:absolute;top:2px;white-space:nowrap}
 .rows{position:relative;display:grid;grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);touch-action:pan-y}
 .row{display:contents}
 .row>div{min-height:50px;border-top:1px solid var(--line);display:flex;align-items:center;min-width:0}

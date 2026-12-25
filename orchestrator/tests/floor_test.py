@@ -124,6 +124,14 @@ class Axis(unittest.TestCase):  # #836
         self.assertTrue(len(labels) > 1 and len(set(labels)) == len(labels), labels)
         self.assertTrue(all(len(x) == 5 for x in re.findall(r">([0-9:]+)</span>", board_floor.axis({"t0": at("20:27:56")}, 900))))
 
+    def test_should_shift_each_label_by_its_own_place_so_none_leaves_the_axis(self):  # #834
+        import board_floor
+        for t0, d in ((at("20:27:56"), 150), (at("20:30:14"), 900), (at("23:59:30"), 3600)):
+            spans = re.findall(r'<span style="left:([0-9.]+)%;transform:translateX\(-([0-9.]+)%\)">', board_floor.axis({"t0": t0}, d))
+            self.assertTrue(spans, (t0, d))
+            # a label at p% of the axis moves left by p% of its own width: its edges stay inside the axis at any width
+            self.assertTrue(all(left == shift for left, shift in spans), spans)
+
 
 class Weight(Tmp):  # REQ-V380-07
     def test_should_render_only_the_followed_run_and_stay_under_300_kb_with_fifty_runs(self):
