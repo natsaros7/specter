@@ -618,7 +618,7 @@ def org():
 """
     css = "iframe{width:100%;height:980px;padding:0;margin-top:16px;overflow:hidden}"
     rules = ["Boxes are panels: <b>sky-2</b>, 1 px <b>line</b>, no shadow; only the connectors use the pen.",
-             "Each box says its seat in words: <i>filled</i>, <i>partly filled</i>, or <i>to fill</i>.",
+             "The legend names each seat <i>filled</i>, <i>partly filled</i> or <i>to fill</i>; each box says what its seat does today.",
              "A seat to fill is dashed, as the to-do ring is: not walked yet. A partly filled seat keeps a solid edge in <b>review</b>.",
              "Box names in the hand (2–4 words); model names, branches and counts in mono.",
              "One gold: the front door (you). Everything else is <b>done</b>, <b>faint</b> or ink."]
@@ -629,10 +629,10 @@ def org():
 
 def diagram_svg():
     t = D  # a GitHub-safe SVG cannot follow the page theme: dark set on its own panel
-    ladder = [("bad", 180, 300, "Builder", "round 0 · G4 red", 20, 15),
-              ("bad", 340, 250, "Builder fix", "round 1 · G4 red", 20, 15),
+    ladder = [("bad", 180, 300, "Builder", "round 0 · gates red", 20, 15),
+              ("bad", 340, 250, "Builder fix", "round 1 · gates red", 20, 15),
               ("bad", 490, 200, "Planner fix", "round 2 · the cap", 20, 15),
-              ("done", 640, 150, "Board", "split: up to 3 options", 20, 15)]
+              ("done", 640, 150, "Build manager", "release, Board or you", 20, 15)]
     p = [(s[1], s[2]) for s in ladder]
     busy = p + [(s[1] + 70, s[2] + 20) for s in ladder] + [(790, 110), (850, 116), (800, 310), (870, 316), (500, 350)]
     rng, o = random.Random(3), []
@@ -641,8 +641,8 @@ def diagram_svg():
         if all(abs(x - bx) > 80 or abs(y - by) > 28 for bx, by in busy):
             o.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="{t["ink"]}" opacity="{op:.2f}"/>')
     o.append(f'<text x="32" y="48" class="serif ink" font-size="26">When the fix rounds run out</text>'
-             f'<text x="32" y="72" class="sans muted" font-size="14">#343 · a red check gets two fix rounds; then the task halts '
-             f'and climbs the ladder; you get at most three options</text>')
+             f'<text x="32" y="72" class="sans muted" font-size="14">#343 · a red check gets up to two fix rounds; then the Build '
+             f'manager decides; if it reaches you, at most three options</text>')
     for a in range(3):
         o.append(S.pen(S.ink_line(*p[a], *p[a + 1], 700 + a)))
     o.append(S.pen(S.ink_line(640, 150, 776, 113, 711), t["review"]))
@@ -673,8 +673,8 @@ def diagram_svg():
            f'aria-labelledby="specter-ladder-title specter-ladder-desc">\n'
            f'<title id="specter-ladder-title">When the fix rounds run out (#343)</title>\n'
            f'<desc id="specter-ladder-desc">A task fails at Gates in round 0 with the Builder, again in the Builder fix '
-           f'round 1, and in the Planner fix round 2, which is the cap. The task halts and climbs the ladder; a split Board '
-           f'sends you up to three options. Any round whose gates pass goes straight to its pull request.</desc>\n'
+           f'round 1, and in the Planner fix round 2, which is the cap. The task halts at the Build manager, who '
+           f'releases it, calls the Board, or sends it to you with up to three options. Any round whose gates pass goes straight to its pull request.</desc>\n'
            f'<style>\n{S._style()}\n</style>\n'
            f'<rect x="0.5" y="0.5" width="959" height="439" rx="{T["radius"]}" fill="{t["sky"]}" stroke="{t["line"]}"/>\n'
            f'{"".join(o)}\n{"".join(leg)}\n</svg>\n')
@@ -691,7 +691,7 @@ def diagram():
 <p class="lead">One file, <a href="diagram.svg">diagram.svg</a>, shown through <span class="mono">&lt;img&gt;</span> as GitHub
 does: no script, no link, the font embedded. Below on a white page and on a black one, then at phone width.</p>
 <div class="gh"><div class="ghw"><div class="mono">github light</div><img src="diagram.svg" alt="When the fix rounds run out: three
-rounds fell at Gates, a split Board sends up to three options, you pick one; any green round goes to its PR."></div>
+rounds fell at Gates, the Build manager decides, you pick from up to three options; any green round goes to its PR."></div>
 <div class="ghb"><div class="mono">github dark</div><img src="diagram.svg" alt="The same diagram on a dark page."></div></div>
 <div class="phone"><div class="mono faint">390 px: shown at about 40 %</div><img src="diagram.svg" alt="The same diagram at phone width."></div>
 """
@@ -778,13 +778,14 @@ def explainer():
         ("The components", "A card on the board. Its spec PR. The tasks. The integration branch. The story PR, and main.",
          "The factory moves the card from left to right.", '<span class="b doc">doc</span> #343, the operating model'),
         ("You pick a card", "You pick a card on the board. The Planner writes its spec and the factory opens a spec PR.",
-         "One card, one spec PR.", '<span class="b doc">doc</span> #331 v210 organizer'),
+         "One card, one spec PR.", '<span class="b code">code</span> orchestrator/spec_station.py'),
         ("You review the spec page", "You open the spec page. You pick one option for each open question. You copy one line back.",
          "Look and click, then paste one line.", '<span class="b code">code</span> REQ-V230-07, v230 spec_view.py'),
-        ("The factory builds each task", "The Builder writes the code in a box. The Inspector reviews it. Your project's own gates run on the head.",
+        ("The factory builds each task", "The Builder writes the code in a box. Your project's own gates run, then the Inspector reviews. "
+         "A red check gets up to two fix rounds: the Builder's, then the Planner's.",
          "One task at a time, in a box.", '<span class="b code">code</span> orchestrator/specter_run.py'),
-        ("Task PRs merge at the bar", "A green task PR merges into the integration branch. A red check sends it back: the Builder fixes it, then the Planner.",
-         "Green merges. Red gets two fix rounds.", '<span class="b code">code</span> kit/scripts/merge_bar.py · #368 v200'),
+        ("Task PRs merge at the bar", "A green task PR merges into the integration branch. A PR the bar refuses is held for a person.",
+         "Green merges. Refused waits.", '<span class="b code">code</span> kit/scripts/merge_bar.py · #368 v200'),
         ("You merge one story PR", "The last task merges. The factory opens the story PR. You read one PR and merge it to main.",
          "You read one PR, not seven.", '<span class="b doc">doc</span> #343 merge authority'),
     ]
