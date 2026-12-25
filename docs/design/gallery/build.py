@@ -567,7 +567,7 @@ def status():
     nl = "".join(f'<li>{chip(s, {"review": "for you", "now": "in flight", "todo": None}[s])}<span>{e(t)}</span></li>'
                  for s, t in nxt)
     body = f"""
-<div class="eb">specter factory status · 2026-12-11 10:33 UTC · from the issue tracker and the Organizer's PR states</div>
+<div class="eb">a sample status report · data frozen at 2026-12-11 10:33 UTC, before 0.14.0 shipped</div>
 <h1>Where we are</h1>
 <div class="panel goal"><div class="eb">end goal · #343</div><p style="margin:6px 0 0">On any repo with specter installed,
 the maintainer picks a card. The factory specs it, builds it task by task into an integration branch, and escalates only
@@ -618,8 +618,8 @@ def org():
 """
     css = "iframe{width:100%;height:980px;padding:0;margin-top:16px;overflow:hidden}"
     rules = ["Boxes are panels: <b>sky-2</b>, 1 px <b>line</b>, no shadow; only the connectors use the pen.",
-             "Each box says its state as a mark plus a word: <i>live</i>, <i>built</i>, <i>paper</i>.",
-             "Built and paper boxes are dashed, as the to-do ring is: not walked yet.",
+             "Each box says its seat in words: <i>filled</i>, <i>partly filled</i>, or <i>to fill</i>.",
+             "A seat to fill is dashed, as the to-do ring is: not walked yet. A partly filled seat keeps a solid edge in <b>review</b>.",
              "Box names in the hand (2–4 words); model names, branches and counts in mono.",
              "One gold: the front door (you). Everything else is <b>done</b>, <b>faint</b> or ink."]
     page("org.html", "specter: org chart", body, rules,
@@ -632,7 +632,7 @@ def diagram_svg():
     ladder = [("bad", 180, 300, "Builder", "round 0 · G4 red", 20, 15),
               ("bad", 340, 250, "Builder fix", "round 1 · G4 red", 20, 15),
               ("bad", 490, 200, "Planner fix", "round 2 · the cap", 20, 15),
-              ("done", 640, 150, "Manager seat", "3 options written", 20, 15)]
+              ("done", 640, 150, "Board", "split: up to 3 options", 20, 15)]
     p = [(s[1], s[2]) for s in ladder]
     busy = p + [(s[1] + 70, s[2] + 20) for s in ladder] + [(790, 110), (850, 116), (800, 310), (870, 316), (500, 350)]
     rng, o = random.Random(3), []
@@ -640,9 +640,9 @@ def diagram_svg():
         x, y, r, op = rng.uniform(24, 936), rng.uniform(96, 372), rng.choice((0.6, 0.8, 1.1)), rng.uniform(.25, .6)
         if all(abs(x - bx) > 80 or abs(y - by) > 28 for bx, by in busy):
             o.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="{t["ink"]}" opacity="{op:.2f}"/>')
-    o.append(f'<text x="32" y="48" class="serif ink" font-size="26">The escalation ladder</text>'
-             f'<text x="32" y="72" class="sans muted" font-size="14">#343 · a task climbs one rung per failed round; you see '
-             f'at most three options, never the raw failure</text>')
+    o.append(f'<text x="32" y="48" class="serif ink" font-size="26">When the fix rounds run out</text>'
+             f'<text x="32" y="72" class="sans muted" font-size="14">#343 · a red check gets two fix rounds; then the task halts '
+             f'and climbs the ladder; you get at most three options</text>')
     for a in range(3):
         o.append(S.pen(S.ink_line(*p[a], *p[a + 1], 700 + a)))
     o.append(S.pen(S.ink_line(640, 150, 776, 113, 711), t["review"]))
@@ -671,10 +671,10 @@ def diagram_svg():
         x += 18 + 8 * len(lab) + 44
     svg = (f'<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" role="img" '
            f'aria-labelledby="specter-ladder-title specter-ladder-desc">\n'
-           f'<title id="specter-ladder-title">The escalation ladder (#343)</title>\n'
+           f'<title id="specter-ladder-title">When the fix rounds run out (#343)</title>\n'
            f'<desc id="specter-ladder-desc">A task fails at Gates in round 0 with the Builder, again in the Builder fix '
-           f'round 1, and in the Planner fix round 2, which is the cap. A manager seat writes three options and hands '
-           f'them to you. Any round whose gates pass goes straight to its pull request.</desc>\n'
+           f'round 1, and in the Planner fix round 2, which is the cap. The task halts and climbs the ladder; a split Board '
+           f'sends you up to three options. Any round whose gates pass goes straight to its pull request.</desc>\n'
            f'<style>\n{S._style()}\n</style>\n'
            f'<rect x="0.5" y="0.5" width="959" height="439" rx="{T["radius"]}" fill="{t["sky"]}" stroke="{t["line"]}"/>\n'
            f'{"".join(o)}\n{"".join(leg)}\n</svg>\n')
@@ -687,11 +687,11 @@ def diagram():
     kb = len(svg.encode()) / 1024
     body = f"""
 <div class="eb">a diagram that renders on GitHub · stand-alone SVG · 960 viewBox · {kb:.1f} KB</div>
-<h1>The escalation ladder</h1>
+<h1>When the fix rounds run out</h1>
 <p class="lead">One file, <a href="diagram.svg">diagram.svg</a>, shown through <span class="mono">&lt;img&gt;</span> as GitHub
 does: no script, no link, the font embedded. Below on a white page and on a black one, then at phone width.</p>
-<div class="gh"><div class="ghw"><div class="mono">github light</div><img src="diagram.svg" alt="The escalation ladder: three
-rounds fell at Gates, a manager seat writes three options, you pick one; any green round goes to its PR."></div>
+<div class="gh"><div class="ghw"><div class="mono">github light</div><img src="diagram.svg" alt="When the fix rounds run out: three
+rounds fell at Gates, a split Board sends up to three options, you pick one; any green round goes to its PR."></div>
 <div class="ghb"><div class="mono">github dark</div><img src="diagram.svg" alt="The same diagram on a dark page."></div></div>
 <div class="phone"><div class="mono faint">390 px: shown at about 40 %</div><img src="diagram.svg" alt="The same diagram at phone width."></div>
 """
@@ -777,14 +777,14 @@ def explainer():
     steps = [
         ("The components", "A card on the board. Its spec PR. The tasks. The integration branch. The story PR, and main.",
          "The factory moves the card from left to right.", '<span class="b doc">doc</span> #343, the operating model'),
-        ("You pick a card", "You pick a card on the board. The organizer writes its spec and opens a spec PR.",
+        ("You pick a card", "You pick a card on the board. The Planner writes its spec and the factory opens a spec PR.",
          "One card, one spec PR.", '<span class="b doc">doc</span> #331 v210 organizer'),
         ("You review the spec page", "You open the spec page. You pick one option for each open question. You copy one line back.",
          "Look and click, then paste one line.", '<span class="b code">code</span> REQ-V230-07, v230 spec_view.py'),
-        ("The factory builds each task", "The Builder writes the code in a box. The Inspector reviews it. Gates G1 to G6 run on the head.",
+        ("The factory builds each task", "The Builder writes the code in a box. The Inspector reviews it. Your project's own gates run on the head.",
          "One task at a time, in a box.", '<span class="b code">code</span> orchestrator/specter_run.py'),
-        ("Task PRs merge at the bar", "A green task PR merges into the integration branch. A red gate sends it back to the Builder.",
-         "Green merges. Red goes back once.", '<span class="b code">code</span> kit/scripts/merge_bar.py · #368 v200'),
+        ("Task PRs merge at the bar", "A green task PR merges into the integration branch. A red check sends it back: the Builder fixes it, then the Planner.",
+         "Green merges. Red gets two fix rounds.", '<span class="b code">code</span> kit/scripts/merge_bar.py · #368 v200'),
         ("You merge one story PR", "The last task merges. The factory opens the story PR. You read one PR and merge it to main.",
          "You read one PR, not seven.", '<span class="b doc">doc</span> #343 merge authority'),
     ]
@@ -886,7 +886,7 @@ def slide():
                        "start" if s == "now" else "middle", 24))
     svg = "".join(o)
     body = f"""
-<div class="eb">one deck slide · 1280 × 720</div>
+<div class="eb">one deck slide · 1280 × 720 · sample data from 2026-12-11</div>
 <div class="slide" role="img" aria-label="Slide: A card becomes a story PR. Card and spec PR done, tasks in progress, the
 integration branch and the story PR ahead.">
   <svg viewBox="0 0 1280 720" width="100%">{svg}
@@ -919,10 +919,10 @@ SURFACES = [("board", "Control room", "The board as of v390: the floor, the trac
             ("spec", "Spec page", "What v230's spec_view.py renders: picture, option cards, task graph, requirements."),
             ("status", "Status report", "Burndown drawn with the pen, story cards as star rows, the next list. Sample, 2026-12-11."),
             ("org", "Org chart", "The org chart, framed with its rules."),
-            ("diagram", "GitHub-safe diagram", "Stand-alone SVG on a 960 viewBox: the escalation ladder."),
+            ("diagram", "GitHub-safe diagram", "Stand-alone SVG on a 960 viewBox: when the fix rounds run out."),
             ("explainer", "Explainer reel", "Six steps: a card becomes a story PR, stage and spotlight."),
             ("evidence", "PR evidence", "A PR body: one line, before → after, a real terminal card."),
-            ("slide", "Deck slide", "One 16:9 slide: a title and a constellation.")]
+            ("slide", "Deck slide", "One 16:9 slide: a title and a constellation. Sample, 2026-12-11.")]
 
 
 def _lum(h):

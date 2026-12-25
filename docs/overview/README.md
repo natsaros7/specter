@@ -101,12 +101,14 @@ A run order for a presenter, about 15 minutes, every command from a specter chec
    ```
 
    Show the floor first (the stations from the pick to the close, who ran each, its time and cost), then the trace: drag
-   the playhead back to Build and press play, and each tick is a tool call at its real time. End on Waiting on you.
+   the playhead back to Build and press play, and each tick is a tool call at its real time. End on the rail: Up next
+   names the story the organizer carries next and why each other pick waits, and Waiting on you follows it.
 4. No journal on the demo machine: `python3 orchestrator/specter_run.py board --demo` writes
    `~/.specter-run/board-demo.html`, the same page drawn from synthetic runs; open it as a file.
 
 Before the talk: the run's journal in `~/.specter-run/journal/` and its folder in `~/.specter-run/runs/<run-id>/` (the
-trace reads its agents' calls from there), port 8765 free, and the page opened once.
+trace reads its agents' calls from there), a recent organizer pass for Up next (`python3 orchestrator/organize.py
+--sandbox <checkout> --survey` journals the pick order and takes no step), port 8765 free, and the page opened once.
 
 ## Redrawing the screenshots
 
