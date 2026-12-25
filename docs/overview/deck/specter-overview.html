@@ -84,7 +84,7 @@ th { font-weight: 600; }
 <p class="eyebrow in" style="--i:0">Specter · overview · December 2026</p>
 <h1 class="in" style="--i:1">Specs that don’t go stale</h1>
 <p class="lead in" style="--i:2; color:var(--muted); width:1400px;">A spec-first workflow any AI coding agent can follow, and a trust layer that decides how much of each change a human still has to read.</p>
-<p class="foot">Release 0.15.0: the lean factory on a real repo (Human none still off) · Python 3.8+, stdlib only, no service</p>
+<p class="foot">Release 0.16.0: watch the factory (Human none still off) · Python 3.8+, stdlib only, no service</p>
 <aside>Specter is a kit you copy into a repository. It keeps specs honest with lint and citations, and since 0.6 it adds a staged path toward agent autonomy: every change gets a risk tier, a readiness verdict, and after merge, evidence.</aside>
 </section>
 
@@ -259,23 +259,23 @@ th { font-weight: 600; }
 </section>
 
 <section id="next">
-<p class="eyebrow">0.15.0 · the lean factory on a real repo</p>
-<h2>What 0.15.0 is</h2>
+<p class="eyebrow">0.16.0 · watch the factory</p>
+<h2>What 0.16.0 is</h2>
 <table>
 <tr><th style="width:26%">Piece</th><th style="width:56%">What it does</th><th>Status</th></tr>
-<tr><td>Onboarding</td><td><b>onboard.py</b> sets a repo up in one command: labels, the four rulesets, the App access check; setup is written as agent steps</td><td>in 0.15.0</td></tr>
-<tr><td>Honest stops</td><td>every stop names its cause and the seat that owns it (v280); plan warns before it spends on a task that touches guarded paths (#754)</td><td>in 0.15.0</td></tr>
-<tr><td>Gates by impact</td><td>a gate run runs what the change can break (v265); fewer wasted fix rounds (v264); the project’s JDK and Docker gates in a container (v320)</td><td>in 0.15.0</td></tr>
-<tr><td>Cheaper, safer</td><td>review depth by risk: Sonnet by default, Opus on deep labels (v270); seamless kit upgrades (v330); less spend per task (v263)</td><td>in 0.15.0</td></tr>
-<tr><td>Control room</td><td><b>specter_run.py serve</b>: the factory live at a local address, each story’s stage and spend, the line’s health, a stop button (v370)</td><td>in 0.15.0</td></tr>
+<tr><td>Follow one task</td><td>the control room’s floor: twelve stations from the pick to the close, who ran each, its time and cost; under it the trace, each tool call on its real time, live or replayed at <b>?run=&lt;id&gt;</b> (v380)</td><td>in 0.16.0</td></tr>
+<tr><td>Up next</td><td>the organizer’s own pick order on the rail, and a one-word reason why each other pick waits (v390)</td><td>in 0.16.0</td></tr>
+<tr><td>One look, light or dark</td><td>every page specter ships follows the system setting; one click switches it (#829)</td><td>in 0.16.0</td></tr>
+<tr><td>One docs path</td><td>one reading order from the README to a demo; every stop names the next (#831)</td><td>in 0.16.0</td></tr>
+<tr><td>Fewer surprises</td><td>a CI-workflow task stops before any spend (#830); a killed run’s containers are removed (#820); a brand-new repo installs as GO.md says (#541)</td><td>in 0.16.0</td></tr>
 <tr><td>Real repo proof</td><td>url-shortener: a whole card, spec to merged story PR: 3 tasks, 0 fix rounds, 2.05 USD, about 20 minutes of factory time</td><td>2026-12-22, merged</td></tr>
-<tr><td>Not on specter</td><td>the factory never runs on specter itself; it runs on other repos and their bugs come back as issues (#754, #759, #765, #770)</td><td>rule</td></tr>
+<tr><td>Not on specter</td><td>the factory never runs on specter itself; it runs on other repos and their bugs come back as issues</td><td>rule</td></tr>
 </table>
-<aside>Release 0.15.0 shipped on 2026-12-22. The none setting is off until verified on a live host.</aside>
+<aside>Release 0.16.0 shipped on 2026-12-25. The none setting is off until verified on a live host.</aside>
 </section>
 
 <section id="follow">
-<p class="eyebrow">on main, for 0.16.0</p>
+<p class="eyebrow">in 0.16.0</p>
 <h2>Follow one task through the factory</h2>
 <div class="figure" style="display:flex; justify-content:center; padding:12px;">
 <img src="../screenshots/08-control-room.png" alt="The control room on synthetic runs: the floor of stations from the pick to the close, a task at Build in fix round 1, and under it the trace with a playhead" style="width:1100px; height:660px; object-fit:contain;">
@@ -289,8 +289,8 @@ th { font-weight: 600; }
 <div class="card">
 <p class="eyebrow">Next</p>
 <ul>
-<li><b>Next</b>: the remaining seats (build manager, the Board on demand, gate inspection, the organizer at zero step-ins), parallel builders (#332), board v2 on the control room (#216; on main: it follows one task, live or replayed)</li>
-<li><b>1.0</b>: any repo: a fresh-repo install path (#541) and a whole code story on a maintainer’s repo, graded (#542; a test-only card has run spec to a merged story PR so far)</li>
+<li><b>Next</b>: the remaining seats (build manager, the Board on demand, gate inspection, the organizer at zero step-ins), parallel builders (#332), board v2 on the control room (#216; since 0.16.0 it follows one task, live or replayed)</li>
+<li><b>1.0</b>: any repo: a whole code story on a maintainer’s repo, graded (#542; a test-only card has run spec to a merged story PR so far); a brand-new repo installs as GO.md says since 0.16.0 (#541)</li>
 <li>Parked: a second user follows the README (#543), the “at most 3 options” brief (#504)</li>
 </ul>
 </div>

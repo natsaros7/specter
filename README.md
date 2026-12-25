@@ -111,8 +111,8 @@ The goal is a code factory for any existing repository, driven by a goal and a s
 | Stage | Who coordinates | Status |
 |---|---|---|
 | 3: memory, scheduled chores, the spec loop | a human reads every change | shipped, 0.6 to 0.8 |
-| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.15.0; Human `none` stays off until it is verified live |
-| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14, the lean factory on a real repository in 0.15.0: on url-shortener it carried a first whole card from spec to a merged story PR on 2026-12-22, three tasks with no fix round; a code story the maintainer grades is the 1.0 test |
+| 4: a pipeline; humans set goals and rules | the trust layer decides which changes need a human | shipped, 0.9 to 0.15; Human `none` stays off until it is verified live |
+| 5: an orchestrator runs the agents from the goal and spec | the orchestrator; the Maintainer approves goals, specs and the final PR; manager seats answer halts on platform runs in the container runtime; the organizer carries a picked card to a story PR | slice 1 and the operating model in 0.13, the organizer in 0.14, the lean factory on a real repository in 0.15 (on url-shortener it carried a first whole card from spec to a merged story PR on 2026-12-22, three tasks with no fix round), a control room that follows one task in 0.16.0; a code story the maintainer grades is the 1.0 test |
 
 The orchestrator earns each step on the eval set: dry run (R0), sandbox shadow runs (R1), real PRs on a sandbox repository (R2), real repositories (R3). The [roadmap](docs/roadmap.md) has what shipped, what comes next and the vision.
 
