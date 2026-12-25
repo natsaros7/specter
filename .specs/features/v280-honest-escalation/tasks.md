@@ -83,3 +83,9 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   `build` reads the dispatch's denied files (`stream.read_stdout` records `file`, `dispatch.usage` keeps them); the
   `box-path` kind in `orchestrator/escalation.py#KINDS`; the lifecycle, README and design rows
   Verify: `python3 -B orchestrator/tests/dispatch_test.py` exits 0; then the full gates through `gates.py --head`
+- [x] 8 **Where a hold sits (#701 C and D).** Found in the v280 live run · after: 7 — [REQ-V280-10]
+  Do: `orchestrator/organize.py#hold` journals `organize_held` after the seat's route; `orchestrator/escalate.py#publish`
+  returns the issue it made and `post_escalation` journals `escalation_posted`; `orchestrator/task_loop.py#hold_line` reads
+  it for a task held in the same pass; `tip` moves from `organize.py` into `TaskLoop` to make room
+  Verify: `python3 -B orchestrator/tests/route_test.py` and `python3 -B orchestrator/tests/operations_test.py` exit 0; then
+  the full gates through `gates.py --head`

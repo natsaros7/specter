@@ -336,3 +336,15 @@ then 6. The full task text is in tasks.md.
 ### Task 6
 - **Touches:** new `docs/evals/<date>-v280-honest-escalation.md` (dated the day it runs), `CHANGELOG.md`; a scratch
   copy of specter (rebuilt from the integration tip as in `tests/live/factory/README.md`).
+
+### Task 8
+- **Touches:** `orchestrator/organize.py` (`hold`; `tip` moves out), `orchestrator/task_loop.py` (`tip`, `run_tasks`,
+  `hold_line`), `orchestrator/escalate.py` (`post_escalation`, `publish`), `orchestrator/tests/operations_seat_test.py`,
+  `orchestrator/tests/route_test.py`.
+- The story hold's journal line moves after the seat's route, so it names the rung the comment went to; a dry run, which
+  routes nothing, keeps the kind's own, and so does a kill during the seat (`SystemExit` passes `ask`'s `except Exception`),
+  written in `hold`'s `finally`. The task's post journals its feature and number, the issue URL it got back from
+  `gh issue create` and the routed rung, and the holds comment trusts the task's own line for a task held in the same pass
+  (a reused pid can find another run's journal, so the feature and number must match). In the live run a list read ten
+  seconds after the post found nothing; the cause was not confirmed, and the journal needs no read. Older holds, and a
+  comment on a PR, are looked up as before.

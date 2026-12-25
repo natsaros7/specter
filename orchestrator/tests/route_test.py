@@ -3,6 +3,7 @@ Run: python3 route_test.py"""
 import ast
 import contextlib
 import io
+import json
 import sys
 import tempfile
 import unittest
@@ -15,6 +16,7 @@ import escalate  # noqa: E402
 import escalation  # noqa: E402
 import review  # noqa: E402
 import route  # noqa: E402
+import task_loop  # noqa: E402
 from halt import Halt  # noqa: E402
 
 RECORD = ["Decision: retry the gate", "Question: is it flaky", "Options weighed: retry or stop", "The call: retry", "Why: one red run", "Door: two-way"]
@@ -173,6 +175,53 @@ class Plat:
 
     def create_issue(self, title, body, label, obj, key):
         self.issues.append((title, body, label, obj, key))
+        return f"https://x/issues/{len(self.issues)}"
+
+
+class PostedHoldTest(unittest.TestCase):
+    """#701 D: a task held in this pass names its post and rung from its run's journal; a list read seconds later missed one live."""
+    def test_should_journal_the_new_issue_and_the_routed_rung(self):
+        e, lines = escalate.Escalate(), []
+        e.feature, e.n, e.pr_number, e.plat, e.rows = "f", 2, None, Plat(), []
+        e.plan_row, e.post_body = e.rows.append, lambda *a, **k: "body"
+        e.journal = SimpleNamespace(path=Path("r1.jsonl"), write=lambda ev, **kw: lines.append((ev, kw)))
+        e.post_escalation(Halt(1, "x", kind="gate-limit"), "$0", None, "infra fault", at="board", note="", decision=[])
+        self.assertEqual(lines, [("escalation_posted", {"feature": "f", "n": 2, "url": "https://x/issues/1", "rung": "board"})])  # the route
+
+    def line(self, *events):
+        loop = task_loop.TaskLoop()
+        loop.plat = SimpleNamespace(find_issue=lambda *a: None)  # the list read finds nothing, as in the v280 live run
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d) / "r1.jsonl"
+            run.write_text("".join(json.dumps(e) + "\n" for e in events))
+            return loop.hold_line("f", 1, None, run)
+
+    POSTED = {"event": "escalation_posted", "feature": "f", "n": 1, "url": "https://x/issues/5", "rung": "board"}
+
+    def test_should_name_the_issue_and_rung_its_run_journaled(self):
+        self.assertEqual(self.line(self.POSTED), "- task 1: https://x/issues/5 (rung board)")
+
+    def test_should_keep_only_a_ladder_name_from_the_journal(self):
+        self.assertEqual(self.line({**self.POSTED, "rung": "anyone"}), "- task 1: https://x/issues/5 (rung unknown)")
+
+    def test_should_ignore_another_tasks_post(self):  # a journal found by a reused pid
+        self.assertEqual(self.line({**self.POSTED, "n": 2}), "- task 1: no escalated item found (rung unknown)")
+
+    def test_should_name_the_journaled_issue_in_the_holds_comment(self):  # run_tasks hands the child's journal to hold_line
+        loop, posts, text = task_loop.TaskLoop(), [], "- [ ] 1 do it — [REQ-F-01]\n- [ ] 2 open the story PR · after: 1 — [REQ-F-01]\n"
+        loop.plat = SimpleNamespace(check=lambda: None, find_issue=lambda *a: None, find_comment=lambda *a: None,
+                                    post_comment=lambda *a: posts.append(a[3]))
+        loop.budget, loop.tip, loop.task_prs, loop.move = (lambda s, f: None), (lambda s, f: ("r", "sha", text)), (lambda f: {}), (lambda *a: None)
+        with tempfile.TemporaryDirectory() as d:
+            run = Path(d) / "r1.jsonl"
+            run.write_text(json.dumps(self.POSTED) + "\n")
+            loop.child = lambda s, f, n: (1, run, "escalated")
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(loop.run_tasks(SimpleNamespace(n=7), "f"), 1)
+        self.assertIn("- task 1: https://x/issues/5 (rung board)", posts[0])
+
+    def test_should_fall_back_to_the_platform_without_a_journaled_post(self):
+        self.assertEqual(self.line({"event": "escalated", "rung": "board"}), "- task 1: no escalated item found (rung unknown)")
 
 
 class FactoryDefectTest(unittest.TestCase):
