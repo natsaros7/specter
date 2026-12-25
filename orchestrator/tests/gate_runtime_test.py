@@ -120,8 +120,16 @@ class SdkmanrcTest(unittest.TestCase):
         self.assertEqual(g[g.index("-c") + 1], toolchain.PATH_FIRST + gatebox.PREP)
         self.assertEqual(box[-6:], ["sh", "-c", toolchain.PATH_FIRST + 'exec "$@"', "sh", "claude", "-p"])
 
+    def test_should_accept_a_plus_in_the_id_when_sdkman_lists_one_like_that(self):
+        jdk, seen, _ = self.prep("java=21.0.13.1+2-tem\n")  # #847: the id stays one argv word, so `+` needs no escaping
+        self.assertEqual(jdk, "21.0.13.1+2-tem")
+        self.assertEqual(seen[0][-1], "21.0.13.1+2-tem")
+        self.assertEqual(gatebox.argv(*ARGS, jdk=jdk).count("JAVA_HOME=/opt/specter-jdk/21.0.13.1+2-tem"), 1)
+
     def test_should_halt_naming_the_file_when_it_is_malformed(self):
-        for text in ("java=25-tem/../x\n", "java=25.0.4-tem\njava=21.0.9-tem\n", "maven=3.9.9\n", "java=latest\n"):
+        for text in ("java=25-tem/../x\n", "java=25.0.4-tem\njava=21.0.9-tem\n", "maven=3.9.9\n", "java=latest\n", "java=\n",
+                     "java=21.0.1;id-tem\n", "java=21.0.1$(id)-tem\n", "java=21.0.1 x-tem\n", "java=21/0-tem\n", "java=+21-tem\n",
+                     "java=21.0.1`id`-tem\n"):
             with self.subTest(text):
                 with self.assertRaises(Halt) as cm:
                     self.prep(text)

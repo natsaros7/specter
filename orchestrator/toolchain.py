@@ -27,7 +27,7 @@ PATH_FIRST = 'PATH="$JAVA_HOME/bin:$PATH"; export PATH; '
 
 def jdk(base):
     """The `java=` id of base's root .sdkmanrc, or None when there is none; ValueError naming the file when it does not hold
-    exactly one id sdkman could name (so `$C/$1` never leaves its directory). Other keys are ignored.
+    exactly one id sdkman could name (so `$C/$1` never leaves its directory; `+` is sdkman's own, as in 21.0.13.1+2-tem). Other keys are ignored.
     shortcut: root .sdkmanrc only, read a per-service pin when a repo has two JDKs"""
     f = Path(base) / ".sdkmanrc"
     if f.is_symlink():
@@ -35,7 +35,7 @@ def jdk(base):
     if not f.is_file():
         return None
     ids = [v.strip() for k, _, v in (l.partition("=") for l in f.read_text(errors="replace").splitlines()) if k.strip() == "java"]
-    if len(ids) != 1 or not re.fullmatch(r"[0-9][0-9A-Za-z._]*-[a-z]+", ids[0]):
+    if len(ids) != 1 or not re.fullmatch(r"[0-9][0-9A-Za-z._+]*-[a-z]+", ids[0]):
         raise ValueError(f".sdkmanrc at the base: want one java=<sdkman id> line like java=25.0.4-tem, found {escalation.clean(repr(ids), 120)}")
     return ids[0]
 
