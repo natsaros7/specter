@@ -19,6 +19,7 @@ import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import sync_playwright
 
@@ -388,7 +389,6 @@ def page_clock(b, home, out):
     ok("10 a live run's trace keeps to the page's own clock: rendered an hour ago, it stays inside its box after 3 s")
 
 
-
 def secs(label):
     """fmt()'s text back to seconds: 8.2s, 42s, 3m 07s, 1h 02m."""
     n = [float(x) for x in label.replace("h", " ").replace("m", " ").replace("s", " ").split()]
@@ -403,13 +403,16 @@ def quiet_live(b, base, out):
     pg.clock.install()
     pg.goto(base, wait_until="load")
     T, lab = tl(pg), pg.locator("[data-start]").first
-    before = secs(lab.inner_text())
+    before, t_before = secs(lab.inner_text()), time.time()
+    pages = []  # page fetches, not /v polls: a swap leaves ~30 s before the next one (board_floor.span), so no storm
+    pg.on("request", lambda r: pages.append(r.url) if urlsplit(r.url).path == "/" else None)
     pg.clock.fast_forward(int((T["D"] - T["T"] + 20) * 1000))  # 20 s past the trace's right edge
     pg.wait_for_timeout(3000)
-    over, after = pg.evaluate(EDGE), secs(lab.inner_text())
+    over, after, real = pg.evaluate(EDGE), secs(lab.inner_text()), time.time() - t_before
     check(over <= 1, f"a quiet live run past its drawn span stays inside its trace: {over:.0f} px past its right edge")
     check(tl(pg)["D"] > T["D"], f"the trace rescales: {T['D']:.0f} s -> {tl(pg)['D']:.0f} s")
-    check(after > before, f"the running label keeps counting: {before:.0f} s -> {after:.0f} s")
+    check(1 <= len(pages) <= 2, f"one refetch rescales it, no storm: {len(pages)} page fetches in 3 s")
+    check(abs(after - before - real) <= 2, f"the label counts on the server's clock again: {before:.0f} s -> {after:.0f} s in {real:.1f} s")
     pg.screenshot(path=str(out / "quiet-live-1280-dark.png"), full_page=True)
     pg.close()
     ok("11 a quiet live run past its drawn span rescales its trace, and its running label keeps counting")
