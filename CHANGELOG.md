@@ -5,6 +5,27 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-25
+
+Watch the factory. The control room follows one task through the factory: a floor of twelve stations from the story's
+pick to its close, who ran each, how long it took and what it cost, and under it a trace that puts every tool call of its
+agents on the run's real time, live or replayed at `?run=<id>` (v380). Its rail opens with Up next, the organizer's own
+pick order (v390). Every page specter ships has one dark/light theme picker, and the docs read as one path from the
+README to a demo of the factory. Fixes: a task that must write a CI workflow stops before any spend (#830), a killed
+run's containers no longer outlive its journal (#820), a brand-new repository installs as GO.md says (#541), a re-review
+no longer asks about a blocker twice (#800), and a `Spec:` card's story PR passes the body check (#806). The orchestrator
+is not installed into projects; an upgrade brings the new kit (`kit/docs/upgrading.md`, 0.16.0).
+
+### Changed, the docs read as one path, from the README to a demo of the factory (#831, #840)
+
+- The README gives one reading order (kit users stop after step 3), and GO.md, PHILOSOPHY.md, how-it-works,
+  run-the-factory, the control room and the roadmap each end with the next stop. run-the-factory says how to create the
+  factory's GitHub App, and opens the control room before the first run, with a picture of it.
+- The overview has a run order for a demo (the kit live, then a past task replayed in the control room) and a deck slide
+  of the control room. The glossary adds the roles and tells the Board, the control room and the project board apart.
+- One set of words for a task's stages across the pictures and the docs; workflow.svg, which repeated two others, is gone;
+  go-flow follows GO.md's steps; the style gallery's samples say what the kit does.
+
 ### Fixed, a task that must write a CI workflow stops before any dispatch, as the box guard (#830)
 
 - The box's agent never writes under `.github/workflows/` (it asks for a grant a headless run never gets). A task whose

@@ -21,6 +21,15 @@ Three line forms are machine-read; everything else is prose:
 - stub: docs/pipeline.md -> docs/review-loop.md#The stages of a change
 - stub: scripts/org_check.py -> docs/upgrading.md#0.15.0
 
+## 0.16.0
+
+No new `spec-kit.json` key, no action and no stub. `spec_lint.py` and `spec_view.py` take a feature by its name or by its
+folder's path (`.specs/features/x`). The setup playbook has a section for a repository with no code yet, and GO.md
+suggests `git init` for any folder that is not a git repository. `gates.py --head` moved into `gates_head.py`, which
+`gates.py` loads: the command and its output are unchanged, and a change to either file runs every Gates row. The spec
+page and the org chart carry the theme picker that `specter_style.py` now ships (`theme_script()`). `review-loop.md`
+names a change's stages Spec and plan, Build and gates, Review, PR and merge, Evidence.
+
 ## 0.15.0
 
 `gates.py --scope REF` runs only the Gates rows a change since REF can affect, read from an optional `Runs on` column of
