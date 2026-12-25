@@ -1,4 +1,4 @@
-# v400 Any default branch — Design
+# v410 Any default branch — Design
 
 One read, `Platform.default_branch()` (`orchestrator/platform_gh.py`), feeds the three places that named `main`: the start
 check (`orchestrator/prepare.py#precheck`), the story PR (`orchestrator/story_pr.py#StoryPR.story_pr`) and the gate export
@@ -6,7 +6,7 @@ check (`orchestrator/prepare.py#precheck`), the story PR (`orchestrator/story_pr
 same name without the orchestrator: `kit/scripts/guards.py` through `origin/HEAD`, the auto-merge template through the
 event payload.
 
-## Trade-offs: where the name comes from ([REQ-V400-01])
+## Trade-offs: where the name comes from ([REQ-V410-01])
 
 | Option | Cost | Ops impact | Verdict |
 |---|---|---|---|
@@ -23,7 +23,7 @@ of `platform_gh.py`'s read helpers that rule 3 there allows; that list changes o
 The result is cached on the `Platform` instance: a task run, an organizer run and a spec station each build one, so the
 name is read at most once per run. A default branch renamed mid-run is followed from the next run (`shortcut:` on the cache).
 
-## The callers ([REQ-V400-02], [REQ-V400-03], [REQ-V400-04])
+## The callers ([REQ-V410-02], [REQ-V410-03], [REQ-V410-04])
 
 - **Start check.** With no integration branch, `branch = plat.default_branch()`; None exits 2 with `the platform remote has
   no default branch` (the words `operations.py` and `spec_station.py` already use for a missing `HEAD`), else
@@ -36,7 +36,7 @@ name is read at most once per run. A default branch renamed mid-run is followed 
   the first, so the gate round reuses the cached name and a failed read stops the task before any dispatch. A later task
   on a remote that names no default branch (its integration branch exists) still runs; its export falls back to `main`.
 
-## The kit ([REQ-V400-05], [REQ-V400-06])
+## The kit ([REQ-V410-05], [REQ-V410-06])
 
 - **guards.py.** The default `--base` becomes `origin/HEAD` when `git rev-parse --verify -q origin/HEAD` succeeds, else
   `origin/main`. A clone made by `git clone` has `origin/HEAD`; a CI checkout often has not, and keeps today's default. The
@@ -83,5 +83,5 @@ that copied the auto-merge template before keeps it working on `main`, and copie
 
 ## Spec and doc impact
 
-- `docs/run-the-factory.md` ([REQ-V400-07]): the clone and detach commands, the story PR's target, the spec's branch.
+- `docs/run-the-factory.md` ([REQ-V410-07]): the clone and detach commands, the story PR's target, the spec's branch.
 - `CHANGELOG.md`: Unreleased, Fixed.

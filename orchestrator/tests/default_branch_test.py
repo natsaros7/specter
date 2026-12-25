@@ -1,4 +1,4 @@
-"""v400: the start check (prepare.precheck) and the story PR (StoryPR.story_pr) on the platform's default branch, whatever its
+"""v410: the start check (prepare.precheck) and the story PR (StoryPR.story_pr) on the platform's default branch, whatever its
 name, and on a remote that names none (o24). A fake platform; the sandbox is a scratch git repo. Run: python3 default_branch_test.py"""
 import contextlib
 import io

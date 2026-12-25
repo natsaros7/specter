@@ -155,7 +155,7 @@ def refusal(cmds, container, guarded, docker=False):
 def export(sandbox, head, dest, base=None, branch="main"):
     """dest (new) gets head's tracked files and a .git, nothing else: an ignored or untracked file the agent planted never
     reaches the gates. The .git lets gates.py name the commit it checked, which ready.py requires. Without base it holds one
-    commit. With base (a task's gate round) it holds head's history and origin/<branch> (the default branch's name, v400) names
+    commit. With base (a task's gate round) it holds head's history and origin/<branch> (the default branch's name, v410) names
     base, with origin/HEAD pointing at it, so a gate that diffs against origin/<branch> or origin/HEAD (specter's guards, the
     release check) sees the task's own change, not every file (#657). The fetch is as deep
     as the task's own commits plus one, so a big repo pays for the task, not its history. Raises RuntimeError when git fails."""

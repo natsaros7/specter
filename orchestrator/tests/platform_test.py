@@ -84,7 +84,7 @@ class FindTest(unittest.TestCase):
 
 
 class DefaultBranchTest(unittest.TestCase):
-    """v400: the default branch's name from the platform remote's HEAD, read once per Platform."""
+    """v410: the default branch's name from the platform remote's HEAD, read once per Platform."""
     SHA = "a" * 40
 
     def ask(self, stdout, rc=0):

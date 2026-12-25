@@ -169,7 +169,7 @@ grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-pu
 gitq -C "$D" init; gitq -C "$D" add -A; gitq -C "$D" commit -m base; sed -i.bak 's/x > 3/x >= 4/' "$D/lib.py"
 ( gd --list --base main; [ "$rc" = 0 ] && [ "$out" = "lib.py:9" ] || fail "34d: --list wants the one changed guard (rc=$rc): $out"
   gd --base main; [ "$rc" = 0 ] && saw "CASE=b: bites" && ! saw "CASE=a" || fail "34d: the default runs changed guards only (rc=$rc): $out" ) || r=1
-# v400: no --base reads origin/HEAD when it resolves (a default branch named master), else origin/main as before
+# v410: no --base reads origin/HEAD when it resolves (a default branch named master), else origin/main as before
 ( gitq -C "$D" update-ref refs/remotes/origin/master main; gd --list
   [ "$rc" = 2 ] && saw "origin/main" || fail "34d: no origin/HEAD wants origin/main (rc=$rc): $out"
   gitq -C "$D" symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/master; gd --list

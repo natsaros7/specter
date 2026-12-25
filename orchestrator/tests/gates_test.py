@@ -235,7 +235,7 @@ class ScopeTest(unittest.TestCase):
                    "timeout_s": 60}
         run.outputs, run.gatesdir, run.sandbox, run.head, run.base = [], d / "gates", d / "sandbox", "h" * 40, "b" * 40
         run.base_wt, run.task_wt, run.journal = d / "base", d / "task", mock.Mock(path=d / "run-1.jsonl")
-        run.plat = None  # a host-style run: no platform to ask for the default branch (v400)
+        run.plat = None  # a host-style run: no platform to ask for the default branch (v410)
         script = run.base_wt / ".specs/kit/scripts/gates.py"  # the base's gates.py: the one both runs execute
         script.parent.mkdir(parents=True)
         script.write_text("import sys\nprint(sys.argv[1:])\n")
@@ -272,7 +272,7 @@ class ScopeTest(unittest.TestCase):
         gatebox.export(sb, head, dest, base=base)
         self.assertEqual(gatebox._git(dest, "diff", "--name-only", base, "HEAD").stdout.split(), ["b.txt"])
 
-    def test_should_name_the_base_after_the_default_branch_when_export_gets_one(self):  # v400
+    def test_should_name_the_base_after_the_default_branch_when_export_gets_one(self):  # v410
         sb, git = self.tmp() / "sb", lambda *a: gatebox._git(sb, *a).stdout.strip()
         sb.mkdir()
         git("init", "-q")
@@ -285,7 +285,7 @@ class ScopeTest(unittest.TestCase):
         at = lambda ref: gatebox._git(dest, "rev-parse", "--verify", "-q", ref).stdout.strip()
         self.assertEqual((at("origin/master"), at("origin/HEAD"), at("origin/main")), (base, base, ""))
 
-    def test_should_export_with_the_platforms_default_branch_or_main_without_one(self):  # v400
+    def test_should_export_with_the_platforms_default_branch_or_main_without_one(self):  # v410
         d = self.tmp()
         for plat, want in ((mock.Mock(default_branch=lambda: "master"), "master"), (None, "main")):
             run = self.stub(d / want)

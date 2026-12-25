@@ -392,7 +392,7 @@ git -C "$S/ahead" reset -q --hard HEAD~1; refs=$(git --git-dir="$RMT" for-each-r
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "orch/f/integration" && nodisp14 && [ "$(git --git-dir="$RMT" for-each-ref)" = "$refs" ] \
   && [ "$(prs14)" = 0 ] && ! cat "$GL" 2>/dev/null | grep -qE -- '-X (POST|PATCH)|issue create|issue edit|pr create' \
   || fail "o24: the sandbox at main wanted exit 2 naming orch/f/integration, no write (rc=$rc): $out"
-# v400: a remote whose default branch is master: the first task runs at its tip (default_branch_test.py: the other names and none)
+# v410: a remote whose default branch is master: the first task runs at its tip (default_branch_test.py: the other names and none)
 fx "$S/m" 'test -f edited.txt'; mkremote "$S/m" master; ok24; base=$(git -C "$S/m" rev-parse HEAD); task14 "$S/m"
 [ "$rc" = 0 ] && [ "$(at24)" = "$base" ] && [ "$(made24)" = 1 ] && [ "$(base24)" = orch/f/integration ] \
   || fail "o24: a remote on master wanted orch/f/integration at its tip and the PR into it (rc=$rc made=$(made24)): $out"
