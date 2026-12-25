@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a quiet live run stays inside its trace (#857)
+
+- The served control room fetches its page again once a live run's time passes the span the trace was drawn with, so the
+  trace rescales while the journal is quiet, instead of the running bar growing past its right edge.
+
 ### Fixed, the journal and the holds comment say where a hold sits (#701)
 
 - A story hold's `organize_held` journal line gave the kind's own rung (say, build manager) even when the story seat sent

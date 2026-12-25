@@ -218,6 +218,7 @@ def main():
             polish(b, base, live, old, out)
             waiting_prs(b, base, out)
             page_clock(b, home, out)
+            quiet_live(b, base, out)
             b.close()
     finally:
         server.terminate()
@@ -385,6 +386,33 @@ def page_clock(b, home, out):
     pg.screenshot(path=str(out / "page-clock-1280-dark.png"), full_page=True)
     pg.close()
     ok("10 a live run's trace keeps to the page's own clock: rendered an hour ago, it stays inside its box after 3 s")
+
+
+
+def secs(label):
+    """fmt()'s text back to seconds: 8.2s, 42s, 3m 07s, 1h 02m."""
+    n = [float(x) for x in label.replace("h", " ").replace("m", " ").replace("s", " ").split()]
+    return n[0] * 3600 + n[1] * 60 if "h" in label else n[0] * 60 + n[1] if "m" in label else n[0]
+
+
+def quiet_live(b, base, out):
+    """#857: a live run with no journal write past its drawn span. The page clock jumps; /v stays the same."""
+    pg = b.new_page(viewport={"width": 1280, "height": 900}, color_scheme="dark")
+    while time.time() % 60 > 50:  # /v also turns each minute: keep the step inside one, so only the fix can rescale
+        time.sleep(1)
+    pg.clock.install()
+    pg.goto(base, wait_until="load")
+    T, lab = tl(pg), pg.locator("[data-start]").first
+    before = secs(lab.inner_text())
+    pg.clock.fast_forward(int((T["D"] - T["T"] + 20) * 1000))  # 20 s past the trace's right edge
+    pg.wait_for_timeout(3000)
+    over, after = pg.evaluate(EDGE), secs(lab.inner_text())
+    check(over <= 1, f"a quiet live run past its drawn span stays inside its trace: {over:.0f} px past its right edge")
+    check(tl(pg)["D"] > T["D"], f"the trace rescales: {T['D']:.0f} s -> {tl(pg)['D']:.0f} s")
+    check(after > before, f"the running label keeps counting: {before:.0f} s -> {after:.0f} s")
+    pg.screenshot(path=str(out / "quiet-live-1280-dark.png"), full_page=True)
+    pg.close()
+    ok("11 a quiet live run past its drawn span rescales its trace, and its running label keeps counting")
 
 
 if __name__ == "__main__":

@@ -287,13 +287,16 @@ d.addEventListener('pointermove',function(e){if(drag)fromX(e.clientX);});
 addEventListener('pointerup',function(){drag=false;});
 addEventListener('pagehide',save);
 sync(d.body);det();init();tick();if(st.y)scrollTo(0,st.y);
-setInterval(function(){tick();if(T&&T.live){if(st.follow!==false&&!P&&!drag)t=E();draw();}},1000);
+var F=0;function fin(){F=0;}// a live run past its drawn span: fetch the page now, its scale grows with the run (#857)
+setInterval(function(){tick();if(T&&T.live){if(V&&!F&&!drag&&E()>T.D-2){F=1;load().then(fin,fin);}
+if(st.follow!==false&&!P&&!drag)t=E();draw();}},1000);
 var V=d.body.getAttribute('data-v');
 function swap(h){var n=new DOMParser().parseFromString(h,'text/html'),w=n.querySelector('.wrap'),o=d.querySelector('.wrap');if(!w||!o)return;
 V=n.body.getAttribute('data-v');sync(n.body);d.title=n.title;var y=scrollY;o.replaceWith(d.adoptNode(w));det();init();scrollTo(0,y);tick();}
+function load(){return fetch(location.pathname+location.search,{cache:'no-store'})
+.then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});}
 function poll(){fetch('/v',{cache:'no-store'}).then(function(r){if(!r.ok)throw r;return r.text();}).then(function(v){d.body.classList.remove('off');
-if(v!==V&&!drag)return fetch(location.pathname+location.search,{cache:'no-store'})
-.then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});})
+if(v!==V&&!drag)return load();})
 .catch(function(){d.body.classList.add('off');});}
 if(V)setInterval(poll,2000);})();"""
 CSP_HASHES = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in (HEAD_JS, S.THEME_JS, SCRIPT))
