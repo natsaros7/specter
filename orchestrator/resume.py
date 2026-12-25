@@ -22,8 +22,10 @@ def proc_start(pid):
     with the recorded start time it tells a reused PID from the run, and None proves nothing (resume row 12, not 12a).
     A dead PID makes ps exit 1 printing nothing (macOS and procps alike); any other silent result is not proof the process is gone."""
     try:
-        # LC_ALL=C: lstart is compared as text across processes, and LANG would localize it (`Τρί 22 Δεκ` against `Tue Dec 22`)
-        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=10, env={**core.child_env(), "LC_ALL": "C"})
+        # LC_ALL=C: lstart is compared as text across processes, and LANG would localize it (`Τρί 22 Δεκ` against `Tue Dec 22`).
+        # TZ=UTC0 (POSIX, no tzdata): one zone for every process that records or reads it, whatever their own TZ (#825)
+        r = subprocess.run(["ps", "-o", "lstart=", "-p", str(int(pid))], capture_output=True, text=True, timeout=10,
+                           env={**core.child_env(), "LC_ALL": "C", "TZ": "UTC0"})
         if r.returncode == 0 and r.stdout.strip():
             return r.stdout.strip()
         return "" if r.returncode == 1 and not r.stdout.strip() and not r.stderr.strip() else None

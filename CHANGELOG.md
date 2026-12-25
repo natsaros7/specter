@@ -5,6 +5,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a live run reads live when TZ differs from the system zone (#825)
+
+- `ps` printed a run's start time in the system zone, and the control room parsed it in the process's `TZ`. So on a
+  host whose `TZ` differs from its system zone, a run with no recorded start time (an organizer journal, an older run)
+  read as not live, and seven control room tests failed under `TZ=UTC` on a Mac. `resume.proc_start` now runs `ps` in
+  UTC (`TZ=UTC0`) and `board_proc.alive` parses it as UTC, so the start a run records and every later read agree
+  whatever each process's `TZ`.
+- Upgrade edge: on a host whose system zone is not UTC, a run still alive across this upgrade recorded its start in the
+  system zone, so the board shows it as gone until it ends; resume stays covered by the task or sandbox lock.
+- `control_room_view_test.py`'s outside-home case skips, with its reason, when `TMPDIR` is under a home folder: the page
+  reads such a path as `~` by design, so the case's premise cannot hold there.
+
 ### Fixed, `organize.py --survey` and `--dry-run` run without the agents' token (#835)
 
 - A runtime-container config made every `organize.py` pass ask for `CLAUDE_CODE_OAUTH_TOKEN`, so an operator who only

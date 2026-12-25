@@ -1,4 +1,5 @@
 """Run ids, journal times and processes, for the board (v370): is a run's process still there (REQ-V370-01). Stdlib only."""
+import calendar
 import os
 import re
 import time
@@ -19,7 +20,7 @@ def ts(s):
 
 _STARTED = {}  # pid -> (resume.proc_start(pid), when asked): one ps per live pid per STARTED_S, not per render
 STARTED_S = 30  # a pid reused between two renders is asked again within this
-LSTART = "%a %b %d %H:%M:%S %Y"  # ps -o lstart=, local time
+LSTART = "%a %b %d %H:%M:%S %Y"  # ps -o lstart=, in UTC: resume.proc_start runs ps with TZ=UTC0 (#825)
 
 
 def pid_alive(pid):
@@ -54,6 +55,6 @@ def alive(run_id, lstart=None):
         return now == lstart
     try:
         t0 = datetime.strptime(m[1], "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc).timestamp()
-        return time.mktime(time.strptime(now, LSTART)) <= t0 + START_SLACK_S
+        return calendar.timegm(time.strptime(now, LSTART)) <= t0 + START_SLACK_S  # proc_start prints UTC (#825)
     except ValueError:  # an odd stamp, or a localized lstart
         return True
