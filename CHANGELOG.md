@@ -10,6 +10,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - A run's own PR shows from its journal for 7 days after it opened. An older one shows only while a refreshed list
   (`board --refresh-prs`) holds it, so journals of a deleted or sandbox repository no longer fill the pane.
 
+### Fixed, a live run's trace keeps to the page's own clock (#853)
+
+- The page carries its render time (`data-now`), and its script counts from there. A page rendered at a fixed clock (the
+  demo `look_check` pins) or opened long after it was written no longer stretches a live run past its box.
+
 ### Fixed, Waiting on you lists the PRs that really wait for you, and says how old the list is (#845)
 
 - A PR the factory delivered at a human tier (`spot` or `required`) shows from its run's journal straight away.

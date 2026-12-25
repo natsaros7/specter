@@ -217,6 +217,7 @@ def main():
             up_next(b, base, out)
             polish(b, base, live, old, out)
             waiting_prs(b, base, out)
+            page_clock(b, home, out)
             b.close()
     finally:
         server.terminate()
@@ -367,6 +368,23 @@ def waiting_prs(b, base, out):
     w.screenshot(path=str(out / "waiting-prs-1280-dark.png"))
     pg.close()
     ok("9 Waiting on you: a delivered run's PR from its journal, an old one left off, the refreshed lists dated, a stale one greyed")
+
+
+EDGE = """() => { const tr = document.querySelector('#trace .tr').getBoundingClientRect();
+  return Math.max(...[...document.querySelectorAll('#trace .bar')].filter(b => !b.hidden).map(b => b.getBoundingClientRect().right)) - tr.right; }"""
+
+
+def page_clock(b, home, out):
+    import board  # noqa: PLC0415 - the demo page, as look_check renders it at a fixed clock (#853)
+    page = board.demo(home, now=time.time() - 3600)
+    pg = b.new_page(viewport={"width": 1280, "height": 900}, color_scheme="dark")
+    pg.goto(page.as_uri(), wait_until="load")
+    pg.wait_for_timeout(3000)
+    over = pg.evaluate(EDGE)
+    check(over <= 1 and not overflow(pg), f"a live run rendered an hour ago stays inside its trace: {over:.0f} px past its right edge")
+    pg.screenshot(path=str(out / "page-clock-1280-dark.png"), full_page=True)
+    pg.close()
+    ok("10 a live run's trace keeps to the page's own clock: rendered an hour ago, it stays inside its box after 3 s")
 
 
 if __name__ == "__main__":
