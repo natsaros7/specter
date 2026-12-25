@@ -16,7 +16,7 @@ from platform_gh import PlatformError
 from record import FOLLOW_UP
 from resume import ESCALATED, unmerged
 from core import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_tasks
-from workspace import _manifest
+from workspace import _manifest, box_refused
 
 
 def integration(feature):
@@ -81,6 +81,7 @@ class Prepare:
     def prepare(self):
         """Worktrees and invariants, the preflight command, the Gates rows this runtime may run: before any dispatch."""
         self.setup()
+        self.box_paths()
         self.preflight()
         self.check_gates()
         self.jdk = self.jdk_prep()
@@ -103,6 +104,14 @@ class Prepare:
                     "sandbox": _git(self.sandbox, "status", "--porcelain", "--ignored").stdout, "base": _manifest(self.base_wt),
                     "taskgit": self.taskgit(), "work": ["base", "gates", "inputs", "outbox", "reports", "task"]}
         self.mark_start()
+
+    def box_paths(self):
+        """#830: a task whose Touches (its declared writes) name a path the box never writes stops here, before any dispatch spends
+        on it. Not its text: a Verify line may name a workflow it only reads; a write the Touches miss halts in build instead."""
+        hit = [p for p in dict.fromkeys(self.touched_paths()) if box_refused([p])]
+        if hit:
+            raise Halt(1, f"task {self.n} names {', '.join(f'`{p}`' for p in hit)}: the box never writes it (its agent asks for "
+                          "a grant a headless run never gets), so a human lands this file", kind="box-path")
 
     def preflight(self):
         cmd = self.cfg.get("preflight")

@@ -39,6 +39,10 @@ KINDS = {
     "guarded-task": (TRIP, "this task edits the factory's own code: its Touches name the guarded paths in the reason, and the factory "
                            "never delivers its own trust layer. Deliver it by hand on a branch and PR of your own, or move those "
                            "paths into a task a human delivers", None, MAINTAINER, IMPOSSIBLE),
+    "box-path": (DECISION, "the box never writes the path in the reason: land the file by hand on a branch and PR of your own (the "
+                           "writer's report in reports/ drafts it when a dispatch ran), or move it into a task a human delivers; then "
+                           "settle this run (`specter_run.py settle <run id> --note ...`) and remove the `specter:escalated` label", None, MAINTAINER,
+                 IMPOSSIBLE),
     "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None, BOARD, None),
     "spec-sent-back": (DECISION, "edit the spec branch yourself, merge the spec PR as it is, or close it (the factory revises a spec at most twice)", None,
                        MAINTAINER, SPEC),
@@ -271,7 +275,7 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
     out += [f"Output: {ev[0]}", "", _fence("\n".join(screened(evidence(ev[1]))))] if ev else ["No command output for this reason; see the reports below."]
     if category in (GATES, REPEAT):
         out += quoted(report, "Proposed fix", "Proposed fix", "proposal", "None given: the last report has no Proposed fix section.")
-    elif kind == "decision" and DECISION_HEAD.search(report):
+    elif kind in ("decision", "box-path") and DECISION_HEAD.search(report):  # box-path: the writer's question and its draft
         out += quoted(report, "Decision needed", "Decision needed", "question", "")
     return "\n".join(out + list(decision) + [""] + tail + [""])
 

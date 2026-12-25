@@ -78,3 +78,8 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   `organize_held` line with its cause and rung, the seat's call; then `CHANGELOG.md` and the story PR, summary first, the
   eval as Evidence. The maintainer merges it
   Verify: `sh tests/gates.sh --docker` exits 0 at the story tip; the eval's tables; the story PR link
+- [x] 7 **A path the box never writes (#830).** Found on a real-repo run after the story closed · after: 6 — [REQ-V280-09]
+  Do: `orchestrator/workspace.py#box_refused` over `BOX_REFUSES`; `orchestrator/prepare.py#box_paths` before the preflight;
+  `build` reads the dispatch's denied files (`stream.read_stdout` records `file`, `dispatch.usage` keeps them); the
+  `box-path` kind in `orchestrator/escalation.py#KINDS`; the lifecycle, README and design rows
+  Verify: `python3 -B orchestrator/tests/dispatch_test.py` exits 0; then the full gates through `gates.py --head`

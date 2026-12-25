@@ -57,6 +57,7 @@ returns `given`, else the kind's; for `gates` whose last red gate is a spec chec
 | `unexpected` | operations manager | factory defect |
 | `tripwire` | maintainer | correct stop |
 | `guarded-task` | maintainer | impossible task |
+| `box-path` (#830, [REQ-V280-09]) | maintainer | impossible task |
 | `decision` | board | none: each site names it |
 
 `Halt(code, reason, kind=None, cause=None)`: code 1 with kind `decision` and no cause raises `ValueError` (a test-time
@@ -68,7 +69,7 @@ The decision sites name their cause:
 |---|---|
 | spec | `orchestrator/build.py#build` (writer asks a decision); `orchestrator/passlist.py#write_list` (inspector asks; empty or unnumbered list); `orchestrator/spec_station.py#write` (spec_lint FAILs after the fix); `orchestrator/review.py#screened` (a bad `re:` line in a steering file at base) |
 | environment | a kit script missing at base: `orchestrator/assemble.py#pr` (ready.py), `orchestrator/passlist.py#bad_cites`, `orchestrator/review.py#tier`, `orchestrator/spec_station.py#write`, `orchestrator/workspace.py#at_base`, `orchestrator/workspace.py#guarded`; the scanner missing: `orchestrator/record.py#pr_text`, `orchestrator/review.py#screened`; `orchestrator/review.py#tier` (reviewer model too shallow: config); `orchestrator/workspace.py#check_remote` (three sandbox remote refusals) |
-| impossible task | `orchestrator/prepare.py#check_gates` (no Gates table at base; a row the box cannot run) |
+| impossible task | `orchestrator/prepare.py#check_gates` (no Gates table at base; a row the box cannot run); `orchestrator/prepare.py#box_paths` and `orchestrator/build.py#build` (`box-path`: a path the box never writes, #830) |
 | factory defect | `orchestrator/assemble.py#pr` (no Behaviour, the backstop; ready.py not ready); `orchestrator/publish.py#bar_check` (pr_body finding); `orchestrator/resume.py#recover` (a draft's recorded reason) |
 | correct stop | `orchestrator/resume.py#escalation_row` (an escalated item holds the task); `orchestrator/resume.py#pr_rows` (row 9: closed PR, branch left) |
 

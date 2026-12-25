@@ -146,7 +146,7 @@ seats run outside it.
 | review blockers | `review` |
 | trust or security tripwire | `tripwire` (change outside the worktree, guarded path, symlink, nested repo, planted report), `guarded-task` (the task's own Touches name the guarded path: deliver it by hand) |
 | AI-run budget spent | `budget-build` (build manager), `budget-review` (inspection manager): `max_dispatches` reached before that step |
-| decision needed | `decision` (vague pass list, missing kit file, not ready, unsafe remote) |
+| decision needed | `decision` (vague pass list, missing kit file, not ready, unsafe remote), `box-path` (a path the box never writes, `.github/workflows`: a human lands the file; maintainer rung, #830) |
 | unexpected state | `unexpected`, `review-shape` |
 
 ### 2.4 Feature, task, PR, queue
