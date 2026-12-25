@@ -21,7 +21,8 @@ before the gh call, so a PR that opens while gh runs is not taken as merged.
 
 `board_prs.py#ask` reads a run's journal: the last `tier` line's human and the `pr_opened` url (not a draft).
 `board_model.build_run` keeps it as the run's `ask`. `board_prs.py#waiting` joins both sources: a run's PR at a human tier,
-unless its repository was refreshed after the PR opened and the list does not hold it; the refreshed list wins on the same
+within `FRESH_S` (7 days) of its `pr_opened`, unless its repository was refreshed after the PR opened and the list does not hold it
+(an older journal, say of a deleted repository, is no live ask: only a refreshed list shows it, #852); the refreshed list wins on the same
 url.
 
 | Option | For | Against |

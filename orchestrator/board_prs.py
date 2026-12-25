@@ -18,6 +18,7 @@ TASK = re.compile(r"orch/[\w.-]+/task-\d+")
 INTEGRATION = re.compile(r"orch/[\w.-]+/integration")
 HUMAN = ("spot", "required")
 STALE_S = 86400  # a list older than a day is greyed
+FRESH_S = 7 * 86400  # a run's own PR shows from its journal this long after it opened; older, only a refreshed list shows it (#852)
 MAX_PRS, MAX_TEXT, MAX_FILE = 200, 300, 5_000_000
 FIELDS = "number,title,url,author,baseRefName,headRefName,isDraft,body"
 
@@ -124,6 +125,8 @@ def waiting(state, runs, now):
         if not a or a[1] in seen:
             continue
         human, url, opened = a
+        if opened is None or now - opened > FRESH_S:
+            continue  # an old journal is no live ask: a refresh lists it if it still waits
         e = repos.get(run.get("repo") or "")
         if e and e["fetched"] is not None and opened is not None and e["fetched"] > opened:
             continue  # refreshed after it opened and not listed: merged or closed

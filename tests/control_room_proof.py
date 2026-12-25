@@ -63,9 +63,9 @@ SHORT = rid(NOW - 1800, 1)  # the short run's id (#836: its axis ticks)
 ESC = rid(NOW - 3600, 1)  # the escalated run's id
 
 
-def run_events(t0, n, work, until=None, **start):
+def run_events(t0, n, work, until=None, repo_="example/shop", **start):
     """A clean run shaped like a real one, offsets in seconds; until cuts it (a live run)."""
-    rows = [(0, "task_start", dict(feature="v2-cache", n=n, repo="example/shop", work=str(work), **start)),
+    rows = [(0, "task_start", dict(feature="v2-cache", n=n, repo=repo_, work=str(work), **start)),
             (5, "run_setup", dict(runners={})), (16, "preflight", dict(rc=0, cmd="['docker', 'info']")),
             (21, "dispatch", dict(role="inspector", model="claude-opus-5-5")),
             (91, "dispatched", dict(role="inspector", rc=0, seconds=69.6, timed_out=False, report_exists=True)),
@@ -117,6 +117,10 @@ def fixture(home, pid):
     old = rid(NOW - 7200, 1)
     journal(state, old, run_events(NOW - 7200, 7, state / "work" / old)  # delivered at a human tier: its PR waits (#845)
             + [{"ts": iso(NOW - 7200 + 300), "event": "tier", "rc": 0, "tier": {"tier": "standard", "reviewer": "standard", "human": "spot"}}])
+    gone = rid(NOW - 10 * 86400, 1)  # #852: ten days old at a human tier, no refresh holds it: never listed
+    journal(state, gone, [{**e, "url": "https://github.com/example/gone/pull/55"} if e["event"] == "pr_opened" else e
+                          for e in run_events(NOW - 10 * 86400, 3, state / "work" / gone, repo_="example/gone")]
+            + [{"ts": iso(NOW - 10 * 86400 + 300), "event": "tier", "rc": 0, "tier": {"tier": "standard", "reviewer": "standard", "human": "spot"}}])
     pr = lambda n, t, why, repo: {"number": n, "title": t, "url": f"https://github.com/{repo}/pull/{n}", "author": "factory[bot]", "why": why}
     (state / "prs.json").write_text(json.dumps({"repos": {  # shop's list predates task 7's PR, lib's is three days old
         "example/shop": {"fetched": NOW - 7000, "prs": [pr(70, "v2-cache: the story", "story PR", "example/shop")]},
@@ -355,13 +359,14 @@ def waiting_prs(b, base, out):
     w = pg.locator("#waiting")
     rows = w.locator(".pr").all_inner_texts()
     check(len(rows) == 3 and any("task 7" in r and "human spot" in r for r in rows), f"task 7's PR shows from its journal: {rows}")
+    check(not any("#55" in r for r in rows), f"a ten-day-old journaled PR stays off the list: {rows}")
     stale = w.locator(".pr.stale").all_inner_texts()
     check(len(stale) == 1 and "#12" in stale[0], f"only the three-day-old list is greyed: {stale}")
     said = w.inner_text()
     check("PRs as of" in said and "over a day old" in said and "board --refresh-prs" in said, f"the pane dates its PRs: {said[-160:]}")
     w.screenshot(path=str(out / "waiting-prs-1280-dark.png"))
     pg.close()
-    ok("9 Waiting on you: a delivered run's PR from its journal, the refreshed lists dated, a stale one greyed")
+    ok("9 Waiting on you: a delivered run's PR from its journal, an old one left off, the refreshed lists dated, a stale one greyed")
 
 
 if __name__ == "__main__":
