@@ -83,6 +83,7 @@ def main(argv=None, state=STATE):
     b.add_argument("--open", action="store_true")
     b.add_argument("--demo", action="store_true", help="write board-demo.html from a synthetic run instead")
     b.add_argument("--refresh-queue", action="store_true", help="first fetch the project board into queue.json (runs gh)")
+    b.add_argument("--refresh-prs", action="store_true", help="first fetch the config repo's PRs that wait for a human into prs.json (runs gh)")
     v = sub.add_parser("serve", help="the control room: the board, live, health and STOP at http://127.0.0.1:<port>/")
     v.add_argument("--port", type=int, default=8765)
     v.add_argument("--detach", action="store_true", help="start it in its own session (pid file and log in ~/.specter-run); once only")
@@ -98,8 +99,9 @@ def main(argv=None, state=STATE):
         return board_live.stop(STATE) if args.stop else board_live.detach(STATE, args.port) if args.detach else board_live.serve(STATE, args.port)
     _term_to_exit()
     if args.cmd == "board":
-        import board, board_queue
-        rc = args.refresh_queue and board_queue.refresh(STATE, board.write_file, args.config)
+        import board, board_prs, board_queue
+        rc = (args.refresh_queue and board_queue.refresh(STATE, board.write_file, args.config)) or \
+            (args.refresh_prs and board_prs.refresh(STATE, board.write_file, args.config))
         if rc:
             return rc
         page = board.demo(STATE) if args.demo else STATE / "board.html"

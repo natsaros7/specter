@@ -115,7 +115,12 @@ def fixture(home, pid):
                                                          (450, "Bash", f"cd {work} && ls -d {home} {home}/.m2"),
                                                          (480, "Read", f"{work}/src/test/ATest.java")], open_last=True)
     old = rid(NOW - 7200, 1)
-    journal(state, old, run_events(NOW - 7200, 7, state / "work" / old))
+    journal(state, old, run_events(NOW - 7200, 7, state / "work" / old)  # delivered at a human tier: its PR waits (#845)
+            + [{"ts": iso(NOW - 7200 + 300), "event": "tier", "rc": 0, "tier": {"tier": "standard", "reviewer": "standard", "human": "spot"}}])
+    pr = lambda n, t, why, repo: {"number": n, "title": t, "url": f"https://github.com/{repo}/pull/{n}", "author": "factory[bot]", "why": why}
+    (state / "prs.json").write_text(json.dumps({"repos": {  # shop's list predates task 7's PR, lib's is three days old
+        "example/shop": {"fetched": NOW - 7000, "prs": [pr(70, "v2-cache: the story", "story PR", "example/shop")]},
+        "example/lib": {"fetched": NOW - 3 * 86400, "prs": [pr(12, "Bump the parser", "human required", "example/lib")]}}}))
     esc = ESC
     (state / "work" / esc).mkdir(parents=True)
     (state / "work" / esc / "escalation.md").write_text("gates red twice\n")
@@ -207,6 +212,7 @@ def main():
             look(b, base, home, old, out)
             up_next(b, base, out)
             polish(b, base, live, old, out)
+            waiting_prs(b, base, out)
             b.close()
     finally:
         server.terminate()
@@ -340,6 +346,22 @@ def polish(b, base, live, old, out):
         check(pg.evaluate(BOXES) == 0, f"the outcome line of {run} clears the floor: {pg.locator('.oc').inner_text()}")
     pg.close()
     ok("8 a short run's axis ticks are unique, and the outcome line has its own row under the floor")
+
+
+
+def waiting_prs(b, base, out):
+    pg = b.new_page(viewport={"width": 1280, "height": 900}, color_scheme="dark")
+    pg.goto(base, wait_until="load")
+    w = pg.locator("#waiting")
+    rows = w.locator(".pr").all_inner_texts()
+    check(len(rows) == 3 and any("task 7" in r and "human spot" in r for r in rows), f"task 7's PR shows from its journal: {rows}")
+    stale = w.locator(".pr.stale").all_inner_texts()
+    check(len(stale) == 1 and "#12" in stale[0], f"only the three-day-old list is greyed: {stale}")
+    said = w.inner_text()
+    check("PRs as of" in said and "over a day old" in said and "board --refresh-prs" in said, f"the pane dates its PRs: {said[-160:]}")
+    w.screenshot(path=str(out / "waiting-prs-1280-dark.png"))
+    pg.close()
+    ok("9 Waiting on you: a delivered run's PR from its journal, the refreshed lists dated, a stale one greyed")
 
 
 if __name__ == "__main__":

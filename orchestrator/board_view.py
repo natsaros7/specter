@@ -90,8 +90,18 @@ def rail(b, runs, tl, served):
 def pr_item(p):
     title = f'#{esc(p["number"])} {esc(p["title"])}'
     url = p["url"]
-    link = f'<a href="{esc(url)}" rel="noopener noreferrer">{title}</a>' if url.startswith(("https://", "http://")) else title
-    return f'<div class="pr"><span>{link} <span class="muted">{esc(p["author"])}</span></span>{chip("review")}</div>'
+    link = f'<a href="{esc(url)}" rel="noopener noreferrer">{title}</a>' if url.startswith("https://") else title
+    said = " · ".join(esc(x) for x in (p["author"], p.get("why")) if x)
+    return f'<div class="pr{" stale" if p.get("stale") else ""}"><span>{link} <span class="muted">{said}</span></span>{chip("review")}</div>'
+
+
+def prs_asof(fetched, now):
+    """REQ-V400-02: how old the PR list is, and the command that refreshes it."""
+    f = list(fetched.values())
+    o = min(f) if f and None not in f else None
+    when = ("PRs never fetched" if not f else "PRs of unknown age" if o is None
+            else f'PRs as of {clock(o, "%H:%M" if now - o < 43200 else "%d %b %H:%M")}' + (" (over a day old)" if now - o > 86400 else ""))
+    return f'<p class="mono faint">{when} · refresh with <code>board --refresh-prs</code></p>'
 
 
 def trail(r):
@@ -126,7 +136,8 @@ def waiting(b, served):
     body = "".join(esc_item(r, served, b.get("state")) for r in b["escalations"]) + "".join(map(pr_item, b["prs"])) \
         or '<p class="muted">Nothing is waiting on you.</p>'
     return (f'<section id="waiting" class="panel waiting"><div class="rh"><h2>Waiting on you</h2>'
-            f'<span class="mono c-now">{len(b["escalations"]) + len(b["prs"])}</span></div>{body}</section>')
+            f'<span class="mono c-now">{len(b["escalations"]) + len(b["prs"])}</span></div>{body}'
+            f'{prs_asof(b.get("prs_fetched") or {}, b["now"])}</section>')
 
 
 def hrow(key, text, more=""):
