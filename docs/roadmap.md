@@ -14,7 +14,7 @@ says what has shipped, what comes next and where it is all going. It is the one 
 0.16.0 makes the factory something you can watch. The control room follows one task through it: a floor of twelve
 stations from the story's pick to its close, who ran each (agent and model), how long it took and what it cost, and under
 it a trace that puts every tool call of the task's agents on the run's real time. It works on a live run and on any past
-one, so a demo can replay a task the factory ran before.
+one that still has its journal, so a demo can replay a task the factory ran before.
 
 The proof from 0.15.0 stands: on [url-shortener](https://github.com/natsaros7/url-shortener) (Java 25, Spring Boot) the
 factory carried a whole card from the pick to the merged story PR on 2026-12-22, card #45: three task PRs merged at the
@@ -31,7 +31,7 @@ What 0.16.0 ships:
 - **One theme picker.** Every page specter ships follows the system's light or dark setting, and one click switches it.
 - **One docs path.** The README gives one reading order, every stop names the next, and the overview has a run order
   for a demo.
-- **Fewer surprises in a run.** A task that must write a CI workflow stops before any spend, a killed run's containers
+- **Fewer surprises.** A task that must write a CI workflow stops before any spend, a killed run's containers
   are removed at story end, and a brand-new repository installs and sets up as GO.md says.
 
 The factory never runs on specter itself. Specter is built by hand, and the factory's bugs come back as issues.
@@ -78,10 +78,10 @@ Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
 - A whole code story, not one task, is delivered on one of the maintainer's repositories and graded by the maintainer (#542).
 - A second user follows the README alone (#543, parked for now).
 
-Work on the way there: a fresh repository that installs and onboards end to end (#541), and an escalation that reaches
-the maintainer as a brief to decide from in a minute, with at most three options (#504, parked for now).
+Work on the way there: an escalation that reaches the maintainer as a brief to decide from in a minute, with at most
+three options (#504, parked for now). Since 0.16.0 a brand-new repository installs and sets up as GO.md says (#541).
 
-On GitHub, #541 and #542 sit in the milestone "v1 — lean factory in real use"; the milestone "1.0 — any repo" holds only closed items.
+On GitHub, #542 sits in the milestone "v1 — lean factory in real use"; the milestone "1.0 — any repo" holds only closed items.
 
 ## The vision
 
