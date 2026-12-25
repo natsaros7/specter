@@ -366,6 +366,7 @@ fi
 for f in prs issues comments nolabels failcreate failpatch remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$FB/git" "$GL"
 fi
 if sect o24 "integration branch (v200 task 1): the base check, created at the run's base when absent, every PR's base"; then
+ut=$(python3 -B "$O/tests/default_branch_test.py" 2>&1) || fail "o24: default_branch_test.py failed: $ut"
 S="$TMP/o24"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o24 > "$HOME/tok.out"
 rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 base24() { python3 -c 'import json,os; print(json.load(open(os.environ["HOME"]+"/gh.prs"))[0]["base"])'; }
@@ -391,5 +392,9 @@ git -C "$S/ahead" reset -q --hard HEAD~1; refs=$(git --git-dir="$RMT" for-each-r
 [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "orch/f/integration" && nodisp14 && [ "$(git --git-dir="$RMT" for-each-ref)" = "$refs" ] \
   && [ "$(prs14)" = 0 ] && ! cat "$GL" 2>/dev/null | grep -qE -- '-X (POST|PATCH)|issue create|issue edit|pr create' \
   || fail "o24: the sandbox at main wanted exit 2 naming orch/f/integration, no write (rc=$rc): $out"
+# v400: a remote whose default branch is master: the first task runs at its tip (default_branch_test.py: the other names and none)
+fx "$S/m" 'test -f edited.txt'; mkremote "$S/m" master; ok24; base=$(git -C "$S/m" rev-parse HEAD); task14 "$S/m"
+[ "$rc" = 0 ] && [ "$(at24)" = "$base" ] && [ "$(made24)" = 1 ] && [ "$(base24)" = orch/f/integration ] \
+  || fail "o24: a remote on master wanted orch/f/integration at its tip and the PR into it (rc=$rc made=$(made24)): $out"
 for f in prs issues comments remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$HOME/git.log" "$GL"
 fi

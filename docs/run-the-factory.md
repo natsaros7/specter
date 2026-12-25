@@ -73,8 +73,8 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 3. The agent turns on merge commits (`gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true`): the merge bar
    merges with a merge commit only.
 4. The agent installs or upgrades the kit (`sh <specter>/install.sh <checkout>`), opens a PR with it and merges it with the
-   maintainer's login (`gh pr merge <n> --merge --admin`: the main rulesets let only an admin merge) before the first run,
-   because until it lands `main` has no `.specs/kit/scripts/` for the factory to run. The factory runs the
+   maintainer's login (`gh pr merge <n> --merge --admin`: the default branch's rulesets let only an admin merge) before the first run,
+   because until it lands the default branch has no `.specs/kit/scripts/` for the factory to run. The factory runs the
    repository's own `.specs/kit/scripts/` at the base: the gates (`orchestrator/gatebox.py#argv`), the guarded paths
    (`tiers.py`) and the merge bar (`tests/live/factory/line.py#merge_cmd`); its preflight stops on a kit contract it cannot
    drive. The setup must be complete ([GO.md](../GO.md)): a Gates table of non-interactive commands in
@@ -84,10 +84,10 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 1. The maintainer sets the goal. The agent opens one issue for the story, the card, with the maintainer's login: a `Spec:`
    line counts only in a card a login in `platform.maintainers` wrote (`orchestrator/organize.py#feature`).
-2. The spec: with a line `Spec: <feature>` in the card's body, the factory runs that spec from `main`; it needs
+2. The spec: with a line `Spec: <feature>` in the card's body, the factory runs that spec from the default branch; it needs
    `Status: In progress` in requirements.md (`orchestrator/core.py#status_fail`). Without the line, the factory's spec station
    writes the spec as a PR. Either way the maintainer approves the spec: by merging the spec PR, or by the PR that brought
-   the spec to `main`. A spec PR has three answers: merge it to approve, submit a "Request changes" review to send it back
+   the spec to the default branch. A spec PR has three answers: merge it to approve, submit a "Request changes" review to send it back
    (the factory revises the spec on the same PR, at most twice; a third request holds the story for you), or close it to stop.
 3. No task issues: the factory reads `tasks.md` at its base. A task is ready when its `after:` tasks are ticked; a task
    without `after:` waits for every lower-numbered open task (`orchestrator/core.py#ready_tasks`). A last task whose line
@@ -99,11 +99,11 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 ## Run a story ("run <story> on <repo>")
 
-The agent makes two plain clones of the repository at `origin/main` with clean trees: the sandbox `<src>`, where the factory
+The agent makes two plain clones of the repository at `origin/<default branch>` (`main`, `master` or any other name) with clean trees: the sandbox `<src>`, where the factory
 works, and `<clone>`, from which the merge bar runs; `<clone>` may be neither `<src>` nor a worktree of it
 (`tests/live/factory/line.py#check_clone`). Before each start of the driver, and before `plan`, it moves both to the tip:
-`git -C <x> fetch -q origin && git -C <x> checkout -q --detach origin/main` for `<src>` and `<clone>`; the driver refuses a
-`<clone>` whose `HEAD` is not `origin/main`, and `main` moves at every spec merge. It labels the card `specter:pick` with the maintainer's login: only a pick by a
+`git -C <x> fetch -q origin && git -C <x> checkout -q --detach origin/<default branch>` for `<src>` and `<clone>`; the driver refuses a
+`<clone>` whose `HEAD` is not `origin/<default branch>`, and the default branch moves at every spec merge. It labels the card `specter:pick` with the maintainer's login: only a pick by a
 login in `platform.maintainers` counts (`orchestrator/organize.py#picked`).
 
 First open the control room, so the maintainer can watch the run: from `<specter>`, `python3 orchestrator/specter_run.py
@@ -125,7 +125,7 @@ The driver runs until the story waits on a person or on a hold, and merges each 
 spec merge, after a released hold. Driver details: [the driver's README](../tests/live/factory/README.md).
 
 To rerun or debug one task, the agent uses any open issue as the plan issue `<N>` (the factory posts its plan and escalation
-comments there and reads its `specter:stop` label, `orchestrator/platform_gh.py#start`), detaches `<src>` at `origin/main` or
+comments there and reads its `specter:stop` label, `orchestrator/platform_gh.py#start`), detaches `<src>` at `origin/<default branch>` or
 at the integration branch's tip once it exists (`orchestrator/prepare.py#precheck` refuses any other `HEAD`), and runs
 `python3 orchestrator/specter_run.py --config <run>/config.json task <feature> <n> --sandbox <src> --plan <N>` from
 `<specter>`. After exit 0 it merges the task PR at the bar from a clone of the PR's base:
@@ -133,15 +133,15 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
 
 ## After a run
 
-- **The story PR.** The organizer opens and fills a draft story PR from the integration branch to `main`. The agent reviews it
+- **The story PR.** The organizer opens and fills a draft story PR from the integration branch to the default branch. The agent reviews it
   and marks it ready; the maintainer merges it. The merge bar refuses a PR into the default branch, and the rulesets let only
-  admins update `main`.
+  admins update the default branch.
 - **After the story PR merges.** The next `organize` run skips the story and prints `story #<card>: done`, naming the cleanup
   the bot may not do (it never closes an issue or deletes a branch). The agent does it with the maintainer's login: it closes
   the card with a comment linking the story PR (`gh issue close <card> -R <owner>/<repo> --comment "Done in #<story PR>."`)
   and deletes the merged story branches from `<clone>` (`git -C <clone> push origin --delete orch/<feature>/integration`, and
   `orch/<feature>/spec` when a spec PR made one), each only when `git -C <clone> merge-base --is-ancestor origin/<branch>
-  origin/main` holds after `git -C <clone> fetch -q --prune origin`: a branch with commits past its merge stays, for the maintainer. A branch the platform
+  origin/<default branch>` holds after `git -C <clone> fetch -q --prune origin`: a branch with commits past its merge stays, for the maintainer. A branch the platform
   already deleted needs nothing. Then it moves both checkouts to the tip.
 - **Holds.** An issue or PR labelled `specter:escalated` holds its task or story, open or closed, until a login in
   `platform.maintainers` that is not the bot removes the label (`orchestrator/resume.py#resume`). Closing it or commenting does

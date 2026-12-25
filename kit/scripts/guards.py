@@ -2,7 +2,8 @@
 """Guard mutations: every protection marked as a guard has a test that turns red without it. Python 3.8+, stdlib only.
 
 Usage: python3 .specs/kit/scripts/guards.py [--specs DIR] [--base REF | --all | --only "PATH:LINE ..."] [--list] | --help
-       default DIR = the .specs/ this script is installed in; the project is the folder holding it. Default REF: origin/main.
+       default DIR = the .specs/ this script is installed in; the project is the folder holding it. Default REF: origin/HEAD
+       when it resolves (the default branch, whatever its name), else origin/main.
 
 A guard is a line of a *.py or *.sh file that ends in a marker: the comment `guard:` followed by its case selector, one or
 more NAME=value pairs, e.g. `if under_tier:  # guard: ORCH_SELFTEST_ONLY=o5`. The first NAME picks the test command
@@ -57,6 +58,12 @@ def guards(root):
                 if m:
                     out.append(("%s:%d" % (path, n), path, n, dict(p.split("=", 1) for p in m.group(1).split())))
     return out
+
+
+def default_base(root):
+    """origin/HEAD when it resolves (a clone's, or the gate export's: the default branch, whatever its name), else origin/main."""
+    r = subprocess.run(["git", "-C", str(root), "rev-parse", "--verify", "-q", "origin/HEAD"], capture_output=True, text=True)
+    return "origin/HEAD" if r.returncode == 0 else "origin/main"
 
 
 def changed(root, base):
@@ -198,7 +205,7 @@ def main(argv):
             picked = found
         else:
             # shortcut: a change to the case's test alone does not select its guard; run --all when a test changes
-            lines = changed(root, opts.get("--base", "origin/main"))
+            lines = changed(root, opts.get("--base") or default_base(root))
             picked = [g for g in found if (g[1], g[2]) in lines]
         if flags["--list"]:
             print("\n".join(g[0] for g in picked)) if picked else None

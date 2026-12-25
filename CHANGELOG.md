@@ -65,6 +65,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   time of day, and it checks on every themed page that the button covers no text, link or image at 390 and 1280, at the
   top and after a scroll. `tests/theme_proof.py` runs the same check, the served control room included.
 
+### Fixed, the factory runs on a repository whose default branch is not `main` (#839)
+
+- The factory reads the default branch's name from the platform remote once per run (`git ls-remote --symref`), so a
+  repository on `master` (or any other name) runs a story: the first task starts at that branch's tip, the draft story PR
+  targets it, and a gate round's export names the task base `origin/<default branch>` with `origin/HEAD` pointing at it.
+  A remote with no default branch (an empty repository) stops the first task with exit 2 and the cause, and opens no story PR.
+- `guards.py` without `--base` diffs against `origin/HEAD` when that ref resolves, else `origin/main` as before.
+- `specter-auto-merge.yml` runs for a PR into the default branch, whatever its name. A copy made before keeps working on a
+  `main` repository; copy it again for another name.
+
 ## [0.16.0] - 2026-12-25
 
 Watch the factory. The control room follows one task through the factory: a floor of twelve stations from the story's

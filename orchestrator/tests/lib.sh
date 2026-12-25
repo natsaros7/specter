@@ -147,9 +147,10 @@ json.dump(c, open(sys.argv[1], "w"))
 PY
 }
 task6() { _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK; task4 "$@"; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN; }
-# mkremote <sandbox>: a local bare repo as the platform remote, its main at the sandbox's HEAD; sets RMT and PLAT (no network, ever)
+# mkremote <sandbox> [branch]: a local bare repo as the platform remote, its default branch (main unless named) at the sandbox's
+# HEAD; sets RMT and PLAT (no network, ever)
 mkremote() {
-  RMT="$1-remote.git"; git init -q --bare -b main "$RMT"; git -C "$1" push -q "$RMT" HEAD:refs/heads/main; echo "$RMT" > "$HOME/gh.remote"
+  RMT="$1-remote.git"; git init -q --bare -b "${2:-main}" "$RMT"; git -C "$1" push -q "$RMT" "HEAD:refs/heads/${2:-main}"; echo "$RMT" > "$HOME/gh.remote"
   PLAT='{"repo": "o/r", "token_cmd": ["sh", "'$F'/token.sh"], "bot": "factory", "maintainers": ["nik"], "remote": "'$RMT'"}'
 }
 
