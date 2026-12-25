@@ -249,6 +249,18 @@ rule in the page). The terminal screenshots are redrawn from their `.txt` captur
 shot again from the re-skinned page. `docs/overview/README.md` gets the exact commands; `CHANGELOG.md` one entry for
 the story.
 
+## The theme picker ([REQ-V240-13])
+
+One script, `kit/scripts/specter_style.py#THEME_JS`, served by `theme_script()` into every page's `<head>` (#829). It reads
+`specterTheme` before the first paint, labels each `.specter-theme` button with the theme a click gives, and adds a
+fixed top-right button only when the page has none: the gallery and the control room put theirs in the header. Clicks
+are delegated and a MutationObserver relabels a button that arrives later, so the control room's swap of `.wrap` keeps
+both the choice (on `<html>`, outside the swap) and the label. Pages with a CSP hash the exact text; `@media print`
+hides the button. localStorage is per origin, so the file pages share one choice and the served control room keeps
+its own. Generated pages get it from their generator (`docs_diagrams.py` fills `<!-- specter-theme -->`
+markers and a `{{theme_script}}` token), so the generator checks keep it current. The operating model's template moves
+from fixed dark hexes to the shared tokens (`{{css}}` and `var(--…)`), which gives it a light theme.
+
 ## Decisions
 
 ### M1 Which palette does everything visual on specter use?

@@ -609,19 +609,20 @@ def lint_demo():
 
 
 def fill(name):
-    """docs/design/src/<name> with every {{token}} swapped: a dark token, light:<token>, rgb:<token> (r,g,b), font_face.
+    """docs/design/src/<name> with every {{token}} swapped: a dark token, light:<token>, font_face, css, theme_script.
     An unknown name raises KeyError, so a template cannot drift from tokens.json unseen."""
     def sub(m):
         k = m.group(1)
         if k == "font_face":
             return S.font_face()
+        if k == "css":  # the :root tokens, dark and light, for a template that themes (#829)
+            return S.css()
+        if k == "theme_script":
+            return S.theme_script()
         if k.startswith("human:"):  # the Human column's values, kit/scripts/tiers.py's HUMAN; tiers.py sets git env on import
             return LV.const("kit/scripts/tiers.py", "HUMAN")[int(k[6:])]
         if k.startswith("light:"):
             return S.TOKENS["light"][k[6:]]
-        if k.startswith("rgb:"):
-            h = T[k[4:]]
-            return ",".join(str(int(h[i:i + 2], 16)) for i in (1, 3, 5))
         return T[k]
     return re.sub(r"\{\{([\w:-]+)\}\}", sub, (ROOT / "docs/design/src" / name).read_text())
 
@@ -642,6 +643,15 @@ def social():
 
 
 BLOCK = ("/* specter-tokens:start */", "/* specter-tokens:end */")
+THEME = ("<!-- specter-theme:start -->", "<!-- specter-theme:end -->")
+
+
+def themed(text):
+    """The page with the theme picker (#829) between its two markers, when it has them."""
+    if THEME[0] not in text:
+        return text
+    a, b = text.index(THEME[0]) + len(THEME[0]), text.index(THEME[1])
+    return text[:a] + S.theme_script() + text[b:]
 
 
 def blocked(rel):
@@ -649,8 +659,8 @@ def blocked(rel):
     def page():
         text = (ROOT / rel).read_text()
         a, b = text.index(BLOCK[0]) + len(BLOCK[0]), text.index(BLOCK[1])
-        return f"{text[:a]}\n/* generated from kit/scripts/tokens.json: python3 docs/design/docs_diagrams.py */\n" \
-               f"{S.font_face()}\n{S.css()}\n{text[b:]}"
+        return themed(f"{text[:a]}\n/* generated from kit/scripts/tokens.json: python3 docs/design/docs_diagrams.py */\n"
+                      f"{S.font_face()}\n{S.css()}\n{text[b:]}")
     return page
 
 
@@ -667,6 +677,7 @@ FILES = {"docs/img/org-chart.svg": org_chart, "docs/img/ladder.svg": ladder,
          "docs/design/factory-operating-model.html": templated("factory-operating-model.html"),
          "docs/overview/factory.css": blocked("docs/overview/factory.css"),
          "docs/overview/deck/specter-overview.html": blocked("docs/overview/deck/specter-overview.html"),
+         "docs/overview/factory.html": lambda: themed((ROOT / "docs/overview/factory.html").read_text()),
          "kit/docs/org-chart.html": org_page,
          "docs/img/story-journey.svg": LV.story_journey, "docs/img/task-run.svg": LV.task_run_svg,
          "docs/overview/task-flow.html": LV.page}
