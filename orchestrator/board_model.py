@@ -5,6 +5,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 
+import board_prs
 import board_story
 from board_gates import gate_id, parse_gate_rows, read_gate_rows  # noqa: F401 - board_view and the tests import them from here
 from board_proc import alive, ts
@@ -54,20 +55,6 @@ def load_models(state):
         return models_of(json.loads((Path(state) / "config.json").read_text()).get("runners"))
     except (OSError, ValueError, AttributeError, RecursionError):
         return {}
-
-
-def load_prs(state):
-    """Open PRs from the cached prs.json (gh pr list --json number,title,url,author); [] when absent or odd."""
-    try:
-        prs = json.loads((Path(state) / "prs.json").read_text())
-    except (OSError, ValueError, RecursionError):
-        return []
-    out = []
-    for p in prs if isinstance(prs, list) else []:
-        if isinstance(p, dict):
-            who = p["author"].get("login", "") if isinstance(p.get("author"), dict) else ""
-            out.append({"number": p.get("number", "?"), "title": p.get("title", ""), "url": str(p.get("url", "")), "author": who})
-    return out
 
 
 # --- journal events to steps: one handler per event family ----------------------------------------------------------------
@@ -315,7 +302,9 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
             "hold": not first and any(e.get("event") == "reconciled" and e.get("row") == 2 for e in ev),  # an earlier escalation's label
             "reason": str(last.get("reason", "")) if last and last["event"] != "pushed" else None, "ended": ts(last.get("ts")) if last else None,
             "released": bool(last) and any(e.get("event") in ("reset", "settled") for e in ev[ev.index(last):]),  # a release or a settle
-            "category": str(last["category"]) if last and last.get("category") else None, "action": str(last["action"]) if last and last.get("action") else None}
+            "category": str(last["category"]) if last and last.get("category") else None,
+            "action": str(last["action"]) if last and last.get("action") else None,
+            "ask": board_prs.ask(ev)}  # REQ-V400-03: its PR, when it waits for a human
 
 
 def unreadable_run(run_id, err):
@@ -381,5 +370,6 @@ def collect(state, now):
     except Exception:  # noqa: BLE001 - and the pick order
         nexts = []
     recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]
-    return {**summarize(runs, now, load_prs(state), escalated, recent), "models": load_models(state), "stories_older": len(stories) - len(recent),
+    prs, fetched = board_prs.waiting(state, runs, now)
+    return {**summarize(runs, now, prs, escalated, recent), "prs_fetched": fetched, "models": load_models(state), "stories_older": len(stories) - len(recent),
             "lanes": stories, "up_next": nexts}

@@ -150,6 +150,7 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
 .trail>div{min-width:0;overflow-wrap:anywhere}.gates{display:flex;gap:10px;flex-wrap:wrap}
 .g{display:inline-flex;flex-direction:column;align-items:center;gap:2px}
 .pr{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 12px;border-top:1px solid var(--line);padding:8px 0}
+.pr.stale,.pr.stale a,.pr.stale .muted{color:var(--faint)}
 .hl{list-style:none;margin:8px 0 0;padding:0}.hl>li{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line)}
 .hl>li>div{min-width:0;overflow-wrap:anywhere}.hl ul{margin:4px 0 0;padding-left:18px;font-size:13px;color:var(--muted)}
 .fold{padding:12px 20px}.fold[open]{padding-bottom:16px}

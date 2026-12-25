@@ -66,8 +66,9 @@ Build, Verify, Gates, Review, PR; into the story: Merge at the bar, Close), each
 ghost sits on the open station and a red check's loop back to Build counts the fix rounds. Under it the trace puts each
 run station on the run's time axis with a tick per tool call; drag the playhead, play or step to replay the run, and the
 station under it opens with its tool calls, gate rows and report lines ([REQ-V380-06]). Then **Waiting on you**
-(escalations with their next action, and open PRs from `~/.specter-run/prs.json`, the output of `gh pr list --json
-number,title,url,author`, which you refresh). An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
+(escalations with their next action, and the PRs that wait for a human, [REQ-V400-01]: a delivered run's own PR at a
+human tier straight from its journal, and the lists `board --refresh-prs` writes into `~/.specter-run/prs.json`, one read-only
+`gh pr list` per config's `platform.repo`; the pane says how old they are and greys a list over a day old). An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
 (`settled`, for a task the maintainer finished by hand; resume never reads it) follows its `escalated` line (#808).
 With a `queue` in the config the left rail shows the GitHub Project from `~/.specter-run/queue.json`, which
 `board --refresh-queue` fetches read-only. The page never runs `gh`, escapes every value, keeps only http(s) links, blocks any

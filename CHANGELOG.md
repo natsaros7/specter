@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, Waiting on you lists the PRs that really wait for you, and says how old the list is (#845)
+
+- A PR the factory delivered at a human tier (`spot` or `required`) shows from its run's journal straight away.
+- `specter_run.py board --refresh-prs` fetches, read-only, the open PRs of the config's repository that wait for a human:
+  a factory PR whose Risk tier asks for one, a story PR, and a hand PR into a story's integration branch. Each repository
+  keeps its own list in `~/.specter-run/prs.json`.
+- The pane says how old the list is and how to refresh it, and greys a list over a day old. A newer refresh that no
+  longer lists a run's PR (merged or closed) takes it off. The hand-made `prs.json` of before reads as a list of unknown
+  age, greyed.
+
 ### Fixed, the theme button covers nothing on a phone, and the control room's time axis stays in its box (#834)
 
 - On a page without a theme button of its own (the deck, task-flow, the org chart, factory.html, the operating model,

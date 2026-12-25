@@ -80,7 +80,7 @@ Copies of GitHub data:
 
 - **Queue item** **exists**, read-only (`~/.specter-run/queue.json`, `board_queue.py#_item_of`): `number: int|None`, `title` (≤300),
   `url`, `status`, `milestone`, `prs: [str]` (≤10).
-- **Open PR** **exists**, hand-refreshed (`~/.specter-run/prs.json`, `board_model.py#load_prs`): `number`, `title`, `url`, `author`.
+- **Open PR** **exists**, from a delivered run's journal at a human tier, or refreshed by `board --refresh-prs` (`~/.specter-run/prs.json`, `board_prs.py#waiting`): `number`, `title`, `url`, `author`, `why`, its list's age.
 - **Issue status** **exists** (`kit/scripts/track.py#STATUSES`): `backlog|progress|review|waiting|blocked|done`; labels
   `status: in progress|in review|waiting on maintainer|blocked`.
 
@@ -215,7 +215,7 @@ stdout/stderr and gate outputs in `runs/<id>/dispatch/`, never pruned (`task.py#
 readiness; escalation category and action. Review finding text is in `review-N.md` only; the journal has counts (**partial**).
 
 **Not recorded (does not exist):** who started a run; repo name or URL; GitHub PR URL, state and merged/rejected/abandoned outcome
-(`prs.json` is a hand-refreshed open-PR list, not linked to runs); retry lineage; live agent output on the board; budgets or spend
+(`prs.json` lists only open PRs that wait for a human, refreshed by command); retry lineage; live agent output on the board; budgets or spend
 alerts; machine-readable eval results.
 
 ## 6. Roles
@@ -252,7 +252,7 @@ through the factory, the floor and the trace (v380, on main 2026-12-23). The fac
 | Fact | Value | Source |
 |---|---|---|
 | Purpose | which run is live, where it is in the pipeline, what it cost, what waits on the operator | `orchestrator/README.md` § Factory board |
-| Data | the newest 50 journals, each escalated run's `escalation.md`, `gate-N.out`, `run_setup` models; optional `prs.json`, `queue.json`. No network except `--refresh-queue` | `board_model.py#collect`, `board_queue.py#refresh` |
+| Data | the newest 50 journals, each escalated run's `escalation.md`, `gate-N.out`, `run_setup` models; optional `prs.json`, `queue.json`. No network except `--refresh-queue` and `--refresh-prs` | `board_model.py#collect`, `board_queue.py#refresh`, `board_prs.py#refresh` |
 | Rebuilt | on `task_start`, `dispatch`, `dispatched`, `dispatch_failed`, `gate`, `review`, `pr` and the end events; reloads every 5 s while a run is live, 15 s idle | `core.py#RENDER_ON`, `board_view.py#render` |
 | Layout | after the GitHub Actions run page. Top bar: Live/Idle and a "Waiting on you" count. Left rail: Project board link, then Runs (live first) with "Today: N · $X". Main: the run header (feature, status pill, task, run id, elapsed, total cost) and the Pipeline graph, one row per fix round. A side panel per step, and an annotation box for an escalation | `board_view.py#topbar`, `#rail_item`, `#run_section`, `#graph` |
 | Views (URL hash) | `#run-<run_id>`, `#d-<run_id>-<i>` (step panel), `#waiting`, `#queue` | `board_view.py#dom_id`, `#SCRIPT` |
