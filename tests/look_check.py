@@ -231,15 +231,18 @@ print(json.dumps(out))
 """
 
 
+DEMO_NOW = 1798200194  # #834: a clock whose axis ticks put a label at the right edge (it overflowed 242>232 at 390 px)
+
+
 def surfaces():
-    """The board demo, this feature's spec page and the spec report, rendered once into a temp folder."""
+    """The board demo at a fixed clock, this feature's spec page and the spec report, rendered once into a temp folder."""
     global SURFACES
     if SURFACES is None:
         d = Path(tempfile.mkdtemp(prefix="look_check_"))
         sys.path.insert(0, str(ROOT / "orchestrator"))
         import board  # noqa: PLC0415
         with contextlib.redirect_stdout(io.StringIO()):
-            board.demo(d)
+            board.demo(d, now=DEMO_NOW)
             for cmd in (["spec_view.py", "--specs", ".specs", "v240-one-look", "--out", str(d / "spec.html")],
                         ["spec_report.py", "--specs", ".specs", "--out", str(d / "report.html")]):
                 subprocess.run([sys.executable, "-B", str(ROOT / "kit/scripts" / cmd[0])] + cmd[1:], cwd=str(ROOT), check=True,
@@ -423,6 +426,42 @@ def should_switch_the_theme_on_a_click_and_keep_it_across_a_reload():
     if not py:
         raise Skip("theme: no Playwright, %d pages unchecked" % len(pages))
     r = subprocess.run([py, "-c", THEME_PY, json.dumps([str(p.resolve()) for p in pages])], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]
+    bad = json.loads(r.stdout.strip().splitlines()[-1])
+    assert not bad, bad
+
+
+# #834: the picker's button covers no text, link or image, at the top of the page or after a scroll, at 390 and 1280 px
+COVER_PY = """import json, sys
+sys.path.insert(0, sys.argv[2])
+from shots import covered  # the one cover measurement, shared with tests/theme_proof.py
+from playwright.sync_api import sync_playwright
+out = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for f in json.loads(sys.argv[1]):
+        for w in (390, 1280):
+            pg = b.new_page(viewport={'width': w, 'height': 800}, color_scheme='light')
+            pg.goto('file://' + f, wait_until='load')
+            pg.evaluate('document.fonts.ready')
+            for y in (0, 900):
+                pg.evaluate('window.scrollTo(0, %d)' % y)
+                hits = covered(pg)
+                if hits:
+                    out.append('%s %d at y %d: the theme button covers %s' % (f.rsplit('/', 1)[-1], w, y, ', '.join(hits[:3])))
+            pg.close()
+    b.close()
+print(json.dumps(out))
+"""
+
+
+@case
+def should_keep_the_theme_button_off_every_text_link_and_image():
+    py = playwright_py()
+    pages = [ROOT / p for p in THEMED] + [surfaces()[n] for n in ("board-demo.html", "spec.html")]
+    if not py:
+        raise Skip("theme button: no Playwright, %d pages unchecked" % len(pages))
+    r = subprocess.run([py, "-c", COVER_PY, json.dumps([str(p.resolve()) for p in pages]), str(ROOT / "tests")], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr[-400:]
     bad = json.loads(r.stdout.strip().splitlines()[-1])
     assert not bad, bad

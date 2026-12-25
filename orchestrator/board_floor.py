@@ -172,7 +172,9 @@ def axis(tl, d):
     first = math.ceil(tl["t0"] / step) * step - tl["t0"]
     marks = [first + i * step for i in range(int((d - first) // step) + 1)]
     fmt = "%H:%M:%S" if step < 60 else "%H:%M"  # #836: ticks under a minute apart would repeat their minute
-    return "".join(f'<span style="left:{pct(x, d)}">{esc(clock(tl["t0"] + x, fmt))}</span>' for x in marks)
+    # #834: a label at p% of the axis shifts left by p% of its own width, so it never leaves the axis at any page width
+    return "".join(f'<span style="left:{pct(x, d)};transform:translateX(-{pct(x, d)})">{esc(clock(tl["t0"] + x, fmt))}</span>'
+                   for x in marks)
 
 
 def gate_row(g):

@@ -5,6 +5,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the theme button covers nothing on a phone, and the control room's time axis stays in its box (#834)
+
+- On a page without a theme button of its own (the deck, task-flow, the org chart, factory.html, the operating model,
+  the spec page) the picker added a fixed button at the top right. At 390 px it covered headings and the chapter links,
+  and after a scroll it covered text. It now sits in a row of its own at the top of the page and scrolls away with it.
+- A time label on the control room's axis was centred on its tick, so the last one could reach past the axis' right
+  edge: at 390 px in 11 of 40 clock times. Each label now moves left by its own place on the axis (none at the start,
+  all its width at the end), so it stays inside the axis at any width.
+- look_check renders the board demo at a fixed clock that used to overflow, so its 390 px check no longer depends on the
+  time of day, and it checks on every themed page that the button covers no text, link or image at 390 and 1280, at the
+  top and after a scroll. `tests/theme_proof.py` runs the same check, the served control room included.
+
 ## [0.16.0] - 2026-12-25
 
 Watch the factory. The control room follows one task through the factory: a floor of twelve stations from the story's

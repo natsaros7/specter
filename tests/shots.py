@@ -42,6 +42,23 @@ def overflow(page):
     return page.evaluate("Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth)")
 
 
+COVER_JS = """() => { const b = document.querySelector('.specter-theme'), r = b.getBoundingClientRect(), hit = [];
+  for (const e of document.querySelectorAll('body *')) {
+    if (e === b || e.contains(b) || b.contains(e) || (e.closest('svg') && e.tagName.toLowerCase() !== 'svg')) continue;
+    const tag = e.tagName.toLowerCase(), own = [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+      || ['a', 'img', 'svg', 'input', 'button'].includes(tag);
+    const s = getComputedStyle(e);
+    if (!own || s.visibility === 'hidden' || s.display === 'none' || +s.opacity === 0) continue;
+    if ([...e.getClientRects()].some(q => q.width && q.height && q.left < r.right && q.right > r.left && q.top < r.bottom && q.bottom > r.top))
+      hit.push(tag + ' "' + (e.textContent || '').trim().slice(0, 20) + '"'); }
+  return hit; }"""
+
+
+def covered(page):
+    """What the theme picker's button covers (#834): each visible text, link or image under it, at the current scroll."""
+    return page.evaluate(COVER_JS)
+
+
 def page_for(src, md_base):
     """The HTML to load, and a URL the page is read from (relative links resolve against it)."""
     if md_base:

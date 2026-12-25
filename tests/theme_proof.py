@@ -4,7 +4,8 @@
 Every page that ships the picker: the served control room (control_room_proof's fixture, a temp HOME, a free loopback
 port), the spec page, task-flow, the deck, org-chart, factory.html, the operating model and the gallery. On each: with no
 saved choice the page follows the OS (light, then dark); a click flips data-theme and a computed background; a reload
-keeps it; no console error or CSP violation; no overflow at 1280 and 390 in either theme. Across the file pages the
+keeps it; no console error or CSP violation; no overflow at 1280 and 390 in either theme; the button covers no text,
+link or image at the top or after a scroll (#834). Across the file pages the
 choice carries through localStorage 'specterTheme' (the served page is another origin, so it keeps its own). On the
 control room the choice and the button label survive the 2 s swap. Light and dark screenshots of the control room at
 1280 go to DIR. One `ok <step>` line per step; exit 1 on the first failure."""
@@ -18,7 +19,7 @@ from pathlib import Path
 
 import control_room_proof as C  # same folder: its fixture, server and swap
 from playwright.sync_api import sync_playwright
-from shots import overflow
+from shots import covered, overflow
 
 ROOT = C.ROOT
 FILES = ["docs/overview/task-flow.html", "docs/overview/deck/specter-overview.html", "kit/docs/org-chart.html",
@@ -83,6 +84,17 @@ def no_overflow(b, url, name):
     C.ok(f"{name}: no overflow at 1280 and 390, light and dark")
 
 
+def uncovered(b, url, name):
+    for w in (1280, 390):
+        pg = b.new_page(viewport={"width": w, "height": 800})
+        pg.goto(url, wait_until="load")
+        for y in (0, 900):
+            pg.evaluate(f"window.scrollTo(0, {y})")
+            C.check(not covered(pg), f"{name}: {w} at y {y}: the theme button covers {covered(pg)[:3]}")
+        pg.close()
+    C.ok(f"{name}: the theme button covers nothing at 1280 and 390, at the top or after a scroll")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=tempfile.mkdtemp(prefix="theme-proof-"))
@@ -121,6 +133,7 @@ def main():
                 C.ok(f"{name}: no console error or CSP violation")
                 pg.close()
                 no_overflow(b, url, name)
+                uncovered(b, url, name)
             carried.close()
             b.close()
     finally:
@@ -148,6 +161,7 @@ def served(b, base, path, out):
     C.ok(f"{name}: no console error or CSP violation")
     ctx.close()
     no_overflow(b, base, name)
+    uncovered(b, base, name)
 
 
 if __name__ == "__main__":
