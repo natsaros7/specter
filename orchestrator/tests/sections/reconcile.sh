@@ -90,7 +90,8 @@ hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$(sh -c
   gone17 interrupted d-nostart
 printf '%s\n' "$jr" | grep '"event": "escalated"' | grep -qF 'delete' \
   || fail "o17d-nostart: the message must name the clear step (delete that run's journal file): $jr"
-hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"lstart\":\"$(ps -o lstart= -p $$ | sed 's/^ *//;s/ *$//')\"}]"; rerun17 "$HM"
+LS=$(TZ=UTC0 ps -o lstart= -p $$ | sed 's/^ *//;s/ *$//')  # in UTC, as resume.proc_start records it (#825)
+hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"lstart\":\"$LS\"}]"; rerun17 "$HM"
 [ "$rc" = 0 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -q 'running' \
   || fail "o17d-alive: a live PID with its start time wanted exit 0, running, no write (rc=$rc): $out"
 fi

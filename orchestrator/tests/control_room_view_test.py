@@ -6,7 +6,9 @@ import contextlib
 import io
 import json
 import os
+import shutil
 import sys
+import tempfile
 import time
 import unittest
 from unittest import mock
@@ -17,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import control_room_test as crt  # noqa: E402
 from control_room_test import board_live, board_model, board_view, iso, journal, stamp  # noqa: E402
 import board  # noqa: E402
+import board_journey  # noqa: E402
 import board_queue  # noqa: E402
 import resume  # noqa: E402
 import specter_run  # noqa: E402
@@ -57,6 +60,7 @@ class Readable(crt.Tmp):
         page = board_view.render(board_model.collect(self.state, self.now))
         self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(t + 7200)), page)
 
+    @unittest.skipIf(board_journey.HOMES.search(tempfile.gettempdir()), "TMPDIR is under a home folder, read as ~ by design")
     def test_should_show_the_waiting_cards_work_path_from_the_state_dir_outside_home(self):  # a scratch state, not under ~
         t, work = self.now - 900, self.state / "work" / "20261222T100000-1"
         work.mkdir(parents=True)
@@ -230,6 +234,22 @@ class PreStart(crt.Tmp):
         crt.Waiting.esc(self, "20261222T090000-1", self.now - 7200)
         self.held(self.RID, self.now - 600, row=9)
         self.assertEqual([r["id"] for r in self.board()[0]["escalations"]], [self.RID, "20261222T090000-1"])
+
+
+class AcrossZones(unittest.TestCase):
+    """#825: a start time recorded by a run under one TZ matches the board's read under another: ps runs in one fixed zone."""
+
+    @unittest.skipIf(shutil.which("ps") is None, "no ps: the start time is not compared")
+    def test_should_read_a_run_live_when_it_recorded_its_start_under_another_tz(self):
+        try:
+            with mock.patch.dict(os.environ, {"TZ": "XST+12"}):  # POSIX: 12 hours west of UTC, no tzdata needed
+                time.tzset()
+                recorded = resume.proc_start(os.getpid())
+        finally:
+            time.tzset()
+        crt.board_proc._STARTED.clear()
+        self.assertIs(crt.board_proc.alive(f"{stamp(time.time())}-{os.getpid()}", recorded), True, recorded)
+
 
 if __name__ == "__main__":
     unittest.main()

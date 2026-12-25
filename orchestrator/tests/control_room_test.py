@@ -14,6 +14,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -73,6 +74,17 @@ class Live(Tmp):
         self.assertEqual(r["outcome"], "interrupted")
         build = next(s for s in r["steps"] if s["kind"] == "build")
         self.assertEqual((build["state"], build["note"]), ("bad", "process gone"))
+
+    @unittest.skipIf(shutil.which("ps") is None, "no ps: the start-time check degrades to the pid check")
+    def test_should_read_live_when_tz_differs_from_the_systems_zone(self):  # #825: ps printed the system zone, mktime read it in TZ
+        system = subprocess.run(["date", "+%z"], capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "TZ"}).stdout.strip()
+        try:
+            with mock.patch.dict(os.environ, {"TZ": "XST+12" if system != "-1200" else "XST-14"}):  # POSIX, no tzdata; west unless it is -12
+                time.tzset(), board_proc._STARTED.clear()
+                live = board_proc.alive(f"{stamp(time.time())}-{os.getpid()}")
+        finally:
+            time.tzset(), board_proc._STARTED.clear()
+        self.assertIs(live, True, system)
 
     @unittest.skipIf(shutil.which("ps") is None, "no ps: the start-time check degrades to the pid check")
     def test_should_not_read_live_when_the_pid_was_reused(self):
