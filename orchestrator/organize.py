@@ -172,17 +172,6 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
             return "spec", "the spec station writes the spec"
         return self.tip_stage(s, f)
 
-    def tip(self, s, f):
-        """(fetched ref, sha, tasks.md) at the integration tip, the default tip while that branch is missing (v200's start check)."""
-        ref = f"refs/heads/orch/{f}/integration"
-        sha = self.plat.fetch(ref)
-        if not sha:
-            ref, sha = "HEAD", self.plat.fetch("HEAD")
-        r = core._git(self.plat.owned(), "show", f"{sha}:.specs/features/{f}/tasks.md")
-        if not sha or r.returncode:
-            raise Held(s.n, f".specs/features/{f}/tasks.md is missing at the integration tip", "tripwire", f"ask for a diagnosis, {RELEASE}")
-        return ref, sha, r.stdout
-
     def tip_stage(self, s, f):
         """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip."""
         items = core.task_items(self.tip(s, f)[2])
@@ -235,7 +224,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
         [REQ-V280-03] A manager-rung hold asks its seat first; only its posted release leaves the story unlabelled (exit 0, the next run
         reruns the stage). [REQ-V280-04] A factory defect asks no seat and is filed as its own issue. The exit: 1 held, 0 released."""
         reason = escalation.clean(h.reason, escalation.REASON_CAP)
-        self.journal.write("organize_held", issue=h.n, reason=reason, rung=h.rung, cause=h.cause)  # in full: the journal stays local
+        held = {"issue": h.n, "reason": reason, "rung": h.rung, "cause": h.cause}  # the reason in full: the journal stays local
         out = pr_text(reason)  # a reason can quote a path, git or gh output an agent steered: screened, then fenced, before anyone reads it
         none = "withheld: kit/scripts/scan_text.py did not load; the reason is in the organizer's journal"
         reason = tilde(out[0], os.environ.get("HOME", "")) if out else none  # posted text never names the operator's home
@@ -243,14 +232,19 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
             reason += "\n(lines the injection scanner flags are withheld; the full reason is in the organizer's journal)"
         print(f"story #{h.n}: stage held; next: {h.action} (rung {h.rung}): " + " ".join(reason.split()))
         if self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
+            self.journal.write("organize_held", **held)
             return 1
         self.plat.issue = h.n
-        routed, released = {}, False
+        call, routed, released, logged = None, {}, False, False
         try:
             if h.seat and h.rung in SEATS and h.cause != escalation.FACTORY and self.cfg.get("runtime") == "container":
                 call, routed = self.ask(h, stage, f)
-                released = call == "release" and self.released(h, stage, reason, routed["decision"])
+            self.journal.write("organize_held", **{**held, "rung": routed.get("at", h.rung)})  # where the seat routed it (#701)
+            logged = True
+            released = call == "release" and self.released(h, stage, reason, routed["decision"])
         finally:
+            if not logged:  # a kill (SystemExit) during the seat: the hold stands at the kind's rung
+                self.journal.write("organize_held", **held)
             if not released:
                 self.plat.add_label(h.n, ESCALATED)  # fail closed: a story is held unless a release was posted, even if the comment fails
         if released:

@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the journal and the holds comment say where a hold sits (#701)
+
+- A story hold's `organize_held` journal line gave the kind's own rung (say, build manager) even when the story seat sent
+  the hold to the Board. It is now written after the seat's route and names the rung the hold's comment went to.
+- The "Tasks held" comment on a story could read "task 1: no escalated item found (rung unknown)" for a task that had
+  escalated seconds before: it looked the issue up with a GitHub list read, which in the v280 live run found nothing ten
+  seconds after the issue was made. A task's post now journals the issue it made and its rung (`escalation_posted`), and
+  the comment reads that line for a task held in the same pass.
+
 ### Fixed, a live run's trace keeps to the page's own clock (#853)
 
 - The page carries its render time (`data-now`), and its script counts from there. A page rendered at a fixed clock (the

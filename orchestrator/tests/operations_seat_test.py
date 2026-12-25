@@ -77,6 +77,9 @@ class StorySeatTest(Base):
     def comment(self):
         return self.plat.posts[-1][3] if self.plat.posts else ""
 
+    def held_rungs(self):  # #701 C: the rung each organize_held line journals
+        return [json.loads(l)["rung"] for l in self.events().splitlines() if '"organize_held"' in l]
+
     def test_should_release_with_one_comment_no_label_and_exit_0_when_the_seat_releases(self):
         self.assertEqual(self.hold(), 0)
         rel = [json.loads(l) for l in self.events().splitlines() if '"story_released"' in l]
@@ -89,16 +92,23 @@ class StorySeatTest(Base):
         self.assertEqual(self.hold(run="t2"), 1)
         self.assertEqual((len(FakeSeat.seen), self.plat.labels), (1, [(7, "specter:escalated")]))
         self.assertIn("- rung: board", self.comment())
+        self.assertEqual(self.held_rungs(), ["board"])  # the journal says where the post went, not the kind's own build manager
         self.assertIn("released this story stage once, so it goes to the Board", self.comment())  # no task wording, no reset
         self.assertIn('"manager_skipped"', self.events())
         self.hold(stage="tasks", run="t3")  # another stage of the story still has its one release
         self.assertEqual(len(FakeSeat.seen), 2)
+
+    def test_should_journal_the_hold_when_a_kill_ends_the_seat(self):  # #701: SystemExit(143) passes ask's `except Exception`
+        with mock.patch.object(FakeSeat, "dispatch_once", side_effect=SystemExit(143)), self.assertRaises(SystemExit):
+            self.hold()
+        self.assertEqual((self.plat.labels, self.held_rungs()), ([(7, "specter:escalated")], ["build manager"]))
 
     def test_should_hold_at_the_board_with_the_record_when_the_seat_says_board(self):
         FakeSeat.mode = "board"
         self.assertEqual(self.hold(), 1)
         self.assertEqual(self.plat.labels, [(7, "specter:escalated")])
         self.assertIn("- rung: board", self.comment())
+        self.assertEqual(self.held_rungs(), ["board"])
         self.assertIn("Manager's decision", self.comment())
 
     def test_should_dispatch_in_its_own_work_dir_after_the_brief_and_keep_the_tip_output(self):

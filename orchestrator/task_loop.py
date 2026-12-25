@@ -12,6 +12,7 @@ from pathlib import Path
 
 import escalation
 import core
+from board_model import load_events
 from platform_gh import Stop
 from resume import ESCALATED
 from workspace import lock, repo_key
@@ -45,7 +46,19 @@ def story_task(items):
 
 
 class TaskLoop:
-    """Needs the organizer's plat, journal, cfg, sandbox, ours() and tip()."""
+    """Needs the organizer's plat, journal, cfg, sandbox and ours()."""
+
+    def tip(self, s, f):
+        """(fetched ref, sha, tasks.md) at the integration tip, the default tip while that branch is missing (v200's start check)."""
+        ref = f"refs/heads/orch/{f}/integration"
+        sha = self.plat.fetch(ref)
+        if not sha:
+            ref, sha = "HEAD", self.plat.fetch("HEAD")
+        r = core._git(self.plat.owned(), "show", f"{sha}:.specs/features/{f}/tasks.md")
+        if not sha or r.returncode:
+            raise Held(s.n, f".specs/features/{f}/tasks.md is missing at the integration tip", "tripwire", f"ask for a diagnosis, {RELEASE}")
+        return ref, sha, r.stdout
+
     def task_prs(self, f):
         """{n: PR}: the bot's open PRs from orch/<f>/task-<n> into orch/<f>/integration."""
         head, out = re.compile(rf"orch/{re.escape(f)}/task-(\d+)"), {}
@@ -63,7 +76,7 @@ class TaskLoop:
         """[REQ-V210-07] to [REQ-V210-09]: the lowest ready task at the integration tip that is neither held nor the story-PR task, one
         child at a time, STOP and the budget checked before each. Exit 4 once a task PR waits for the bar; a halted task is held (rerun
         once at once when its run's seat released it) and the line goes on; nothing left but holds posts one comment and exits 1."""
-        held, again = {}, set()
+        held, again, ran = {}, set(), {}
         while True:
             self.plat.check()
             self.budget(s, f)
@@ -75,7 +88,7 @@ class TaskLoop:
                 if not held:
                     print(f"story #{s.n}: waiting: no task is ready (each waits on its after: tasks)")
                     return 0
-                lines = "\n".join(self.hold_line(f, n, p) for n, p in sorted(held.items()))
+                lines = "\n".join(self.hold_line(f, n, p, ran.get(n)) for n, p in sorted(held.items()))
                 key = f"key={s.n}-holds"
                 self.plat.post_comment(s.n, "organize", key, f"Tasks held; the line goes on once each is released:\n\n{lines}",
                                        self.plat.find_comment(s.n, "organize", key))
@@ -98,7 +111,7 @@ class TaskLoop:
             if n not in again and run and '"event": "released"' in run.read_text(errors="replace"):  # guard: ORCH_SELFTEST_ONLY=o32
                 again.add(n)
                 continue
-            held[n] = None
+            held[n], ran[n] = None, run
 
     def move(self, s, ref, sha):
         """The sandbox detached at sha, fetched from the owned clone (no credential): the tip v200's start check requires. Under the
@@ -172,10 +185,18 @@ class TaskLoop:
             raise Held(s.n, f"over budget: {spent:.2f} of {cap} USD", "decision", f"raise organize.story_usd in the run config or close the story, {RELEASE}",
                        cause=escalation.CORRECT)
 
-    def hold_line(self, f, n, pr):
-        """One line of the holds comment: the task, its escalated item (a comment on its PR, else an issue) and that item's rung."""
-        key, tail = f"task={f}/{n}", r" run=[\w-]+"
-        item = (self.plat._find(self.plat._list(f"issues/{pr['number']}/comments?per_page=100"), "escalation", key, tail) if pr
-                else self.plat.find_issue(None, "escalation", key, tail)) or {}
-        rung = re.search(r"^- rung: (maintainer|board|[a-z]+ manager)\b", item.get("body") or "", re.M)  # only a ladder name reaches the comment
-        return f"- task {n}: {item.get('html_url') or (pr or {}).get('url') or 'no escalated item found'} (rung {rung[1] if rung else 'unknown'})"
+    def hold_line(self, f, n, pr, run=None):
+        """One line of the holds comment: the task, its escalated item (a comment on its PR, else an issue) and that item's rung. A task
+        held in this pass (run: its journal) names the issue its run journaled: a list read seconds later missed one (#701)."""
+        key, tail, ladder = f"task={f}/{n}", r" run=[\w-]+", r"maintainer|board|[a-z]+ manager"  # only a ladder name reaches the comment
+        posted = [e for e in load_events(run) if e.get("event") == "escalation_posted" and (e.get("feature"), e.get("n")) == (f, n)
+                  and e.get("url")] if run else []  # this task's own line: a reused pid can find another run's journal
+        if posted:
+            url, rung = posted[-1]["url"], posted[-1].get("rung")
+            rung = rung if isinstance(rung, str) and re.fullmatch(ladder, rung) else None
+        else:
+            item = (self.plat._find(self.plat._list(f"issues/{pr['number']}/comments?per_page=100"), "escalation", key, tail) if pr
+                    else self.plat.find_issue(None, "escalation", key, tail)) or {}
+            url, m = item.get("html_url") or (pr or {}).get("url"), re.search(rf"^- rung: ({ladder})\b", item.get("body") or "", re.M)
+            rung = m and m[1]
+        return f"- task {n}: {url or 'no escalated item found'} (rung {rung or 'unknown'})"

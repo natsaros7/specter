@@ -63,7 +63,7 @@ class Escalate:
         leaves the exit at 1 and escalation.md in place; a rerun finds the marker and posts what is missing. routed: the seat's
         rung, note and record (route.Route.route)."""
         try:
-            self.publish(self.journal.path.stem, self.post_body(h, cost, src, **routed), category, h.cause)
+            url = self.publish(self.journal.path.stem, self.post_body(h, cost, src, **routed), category, h.cause)
         except Stop:  # STOP or specter:stop outranks the post: the caller exits 3
             raise
         except Exception as e:  # noqa: BLE001 - Stop is re-raised above; any other failure of the post is journaled, the escalation stands
@@ -75,6 +75,8 @@ class Escalate:
                 raise
             except Exception as e2:  # noqa: BLE001 - a hung gh (TimeoutExpired) must not skip the kept work dir, the board and the escalated line
                 self.journal.write("plan_row_failed", error=f"{type(e2).__name__}: {str(e2)[:200]}")
+        else:  # the organizer's holds comment reads this: a GitHub list read seconds later missed the issue in a live run (#701)
+            self.journal.write("escalation_posted", feature=self.feature, n=self.n, url=url, rung=routed.get("at") or escalation.rung(h.kind))
 
     def post_body(self, h, cost, src, **routed):
         """The escalation as the platform gets it (no Paths), screened: the held post's body and the release comment's."""
@@ -84,18 +86,20 @@ class Escalate:
     def publish(self, run_id, body, category, cause=None):
         """The escalation of run run_id: the label and a marked comment on the PR, or a labelled bot issue when there is none; the plan row.
         [REQ-V280-04] A factory defect is titled as one, and beside a PR also filed under its own `defect` marker, labelled follow-up:
-        resume, the holds comment and the repost read only the `escalation` marker, so the filing never holds the task."""
-        key, plat = f"task={self.feature}/{self.n} run={run_id}", self.plat
+        resume, the holds comment and the repost read only the `escalation` marker, so the filing never holds the task. Returns the
+        issue it made, else None (a PR's comment, or an issue an earlier post made)."""
+        key, plat, url = f"task={self.feature}/{self.n} run={run_id}", self.plat, None
         title = f"{'factory defect' if cause == escalation.FACTORY else 'escalated'}: {self.feature} task {self.n}"
         if self.pr_number:
             plat.add_label(self.pr_number, ESCALATED)
             if not plat.find_comment(self.pr_number, "escalation", key):
                 plat.post_comment(self.pr_number, "escalation", key, body)
         elif not plat.find_issue(ESCALATED, "escalation", key):
-            plat.create_issue(title, body, ESCALATED, "escalation", key)
+            url = plat.create_issue(title, body, ESCALATED, "escalation", key)
         self.plan_row(f"escalated ({category})")
         if self.pr_number and cause == escalation.FACTORY and not plat.find_issue(None, "defect", key):  # last: the hold is complete first
             plat.create_issue(title, body, FOLLOW_UP, "defect", key)
+        return url
 
     def repost(self, d):
         """Resume rows 2, 6, 13: post the escalation the platform never got, from the kept escalation.md without its Paths section."""
