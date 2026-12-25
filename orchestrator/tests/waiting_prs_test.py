@@ -2,6 +2,7 @@
 greys a stale list (REQ-V400-02), and a delivered run at a human tier shows its PR from its own journal (REQ-V400-03).
 Run: python3 waiting_prs_test.py"""
 import json
+import time
 import subprocess
 import sys
 import unittest
@@ -63,6 +64,22 @@ class Refresh(Tmp):  # REQ-V400-01
         self.refresh()
         self.assertEqual(sorted(self.saved()["repos"]), ["o/other", "o/r"])
 
+    def test_should_drop_the_old_bare_list_on_the_first_refresh(self):  # rv845 BLOCKER
+        (self.state / "prs.json").write_text(json.dumps([{"number": 3, "title": "gone", "url": "https://github.com/x/gone/pull/3"}]))
+        self.refresh([])
+        self.assertEqual(sorted(self.saved()["repos"]), ["o/r"])
+        self.assertIn("PRs as of", board_view.render(board.model(self.state, self.now)))
+
+    def test_should_date_the_list_from_before_the_gh_call(self):  # a PR opened while gh ran is not taken as dropped
+        clock = [1.8e9]
+        done = subprocess.CompletedProcess([], 0, "[]", "")
+        def run(*a, **k):
+            clock[0] += 5
+            return done
+        with mock.patch.object(board_prs.subprocess, "run", side_effect=run), mock.patch.object(board_prs.time, "time", lambda: clock[0]):
+            board_prs.refresh(self.state, board.write_file, self.cfg)
+        self.assertEqual(self.saved()["repos"]["o/r"]["fetched"], 1.8e9)
+
     def test_should_leave_the_file_when_gh_fails(self):
         (self.state / "prs.json").write_text("kept")
         rc, _ = self.refresh(rc=1)
@@ -97,6 +114,12 @@ class Journal(Tmp):  # REQ-V400-03
         tier_run(self.state, f"{stamp(self.now - 600)}-1", self.now - 600, "spot")
         got = self.prs()
         self.assertEqual([(p["number"], p["why"], p["url"]) for p in got], [(9, "human spot", "https://github.com/o/r/pull/9")])
+
+    def test_should_take_the_last_tier_line(self):  # review.py writes one per review round
+        ev = [{"event": "tier", "tier": {"human": "spot"}}, {"event": "tier", "tier": {"human": "none"}},
+              {"event": "pr_opened", "url": "https://github.com/o/r/pull/9", "ts": "2026-12-25T10:00:00Z"}]
+        self.assertIsNone(board_prs.ask(ev))
+        self.assertIsNotNone(board_prs.ask(ev[1:2] + ev[0:1] + ev[2:]))
 
     def test_should_not_show_a_pr_at_human_none_or_a_draft(self):
         tier_run(self.state, f"{stamp(self.now - 600)}-1", self.now - 600, "none")
@@ -134,6 +157,7 @@ class Pane(Tmp):  # REQ-V400-02
         (self.state / "prs.json").write_text(json.dumps(data))
         page = self.page()
         self.assertEqual(page.count('class="pr stale"'), 4)
+        self.assertEqual(page.count("as of " + time.strftime("%d %b", time.localtime(self.now - 2 * 86400))), 5)  # each row and the pane
 
     def test_should_keep_a_hostile_title_and_url_inert(self):
         (self.state / "prs.json").write_text(json.dumps({"repos": {"o/r": {"fetched": self.now, "prs": [

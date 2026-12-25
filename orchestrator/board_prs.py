@@ -62,7 +62,9 @@ def refresh(state, write_file, path=None):
     if repo is None:
         print('prs: the config names no platform.repo ("owner/name")', file=sys.stderr)
         return 2
+    # shortcut: the first MAX_PRS open PRs only, with no sign of a cut; upgrade when a repository passes it
     cmd = ["gh", "pr", "list", "--repo", repo, "--state", "open", "--json", FIELDS, "--limit", str(MAX_PRS)]
+    t0 = time.time()  # before the call: a PR that opens while gh runs is not read as merged
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)  # noqa: env - the user's own gh login
         raw = json.loads(r.stdout) if r.returncode == 0 else None
@@ -74,8 +76,8 @@ def refresh(state, write_file, path=None):
             print(f"prs: gh exited {r.returncode}: {r.stderr.strip()[-300:]}", file=sys.stderr)
         return 1
     keep = [_item(p, why) for p in raw if isinstance(p, dict) and not p.get("isDraft") and (why := needs(p))]
-    repos = {k: v for k, v in _repos(state).items() if k != repo}
-    repos[repo] = {"fetched": time.time(), "prs": keep}
+    repos = {k: v for k, v in _repos(state).items() if k and k != repo}  # "": the old hand-made list goes on the first refresh
+    repos[repo] = {"fetched": t0, "prs": keep}
     write_file(Path(state) / "prs.json", json.dumps({"repos": repos}, indent=1) + "\n")
     print(f"prs: {len(keep)} waiting for a human in {repo}")
     return 0
@@ -114,7 +116,7 @@ def waiting(state, runs, now):
     """(the PRs for Waiting on you, {repo: fetched}): the refreshed lists, then each delivered run's own PR at a human tier that
     no newer refresh of its repository has dropped (merged or closed) and no refreshed entry already shows."""
     repos = _repos(state)
-    out = [{**p, "repo": r, "stale": f is None or now - f > STALE_S, "fetched": f, "source": "refresh"}
+    out = [{**p, "stale": f is None or now - f > STALE_S, "fetched": f, "source": "refresh"}
            for r, e in repos.items() for f in (e["fetched"],) for p in e["prs"]]
     seen = {p["url"] for p in out}
     for run in runs:
@@ -128,6 +130,6 @@ def waiting(state, runs, now):
         m = re.search(r"/pull/(\d+)$", url)
         seen.add(url)
         out.append({"number": int(m[1]) if m else "?", "title": f'{run["feature"]} · task {run["n"]}', "url": url[:MAX_TEXT],
-                    "author": "the factory", "why": f"human {human}", "repo": run.get("repo"), "stale": False, "fetched": None,
+                    "author": "the factory", "why": f"human {human}", "stale": False, "fetched": None,
                     "source": "journal"})
     return out, {r: e["fetched"] for r, e in repos.items()}

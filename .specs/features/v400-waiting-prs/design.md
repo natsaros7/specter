@@ -14,7 +14,8 @@ and never stored. `board_prs.py#needs` names why a PR waits, or None: the tier l
 `board_prs.py#_repos` reads the file back through the same checks (it is plain JSON anyone could write) and keeps each
 repository's fetch time. Waiting on you adds one line, "PRs as of <time> · refresh with `board --refresh-prs`", and an
 entry whose repository's list is over a day old carries `stale` (greyed, "as of <date>"). The old hand-made list (a bare
-JSON array) is read as one list of unknown age, greyed.
+JSON array) is read as one list of unknown age, greyed, and the first refresh drops it. A refresh dates its list from
+before the gh call, so a PR that opens while gh runs is not taken as merged.
 
 ## A delivered run's own PR ([REQ-V400-03])
 

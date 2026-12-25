@@ -6,6 +6,7 @@ import base64
 import hashlib
 
 import board_journey
+import board_prs
 from board_floor import STATUS, clock, context, dur, esc, icon, money, n_of, tick, view  # noqa: F401 - board_queue imports clock, esc, icon from here
 from board_model import MAX_RUNS, gate_id
 from board_story import STAGES
@@ -91,7 +92,8 @@ def pr_item(p):
     title = f'#{esc(p["number"])} {esc(p["title"])}'
     url = p["url"]
     link = f'<a href="{esc(url)}" rel="noopener noreferrer">{title}</a>' if url.startswith("https://") else title
-    said = " · ".join(esc(x) for x in (p["author"], p.get("why")) if x)
+    old = p.get("stale") and ("as of " + clock(p["fetched"], "%d %b") if p.get("fetched") else "of unknown age")
+    said = " · ".join(esc(x) for x in (p["author"], p.get("why"), old) if x)
     return f'<div class="pr{" stale" if p.get("stale") else ""}"><span>{link} <span class="muted">{said}</span></span>{chip("review")}</div>'
 
 
@@ -100,7 +102,7 @@ def prs_asof(fetched, now):
     f = list(fetched.values())
     o = min(f) if f and None not in f else None
     when = ("PRs never fetched" if not f else "PRs of unknown age" if o is None
-            else f'PRs as of {clock(o, "%H:%M" if now - o < 43200 else "%d %b %H:%M")}' + (" (over a day old)" if now - o > 86400 else ""))
+            else f'PRs as of {clock(o, "%H:%M" if now - o < 43200 else "%d %b %H:%M")}' + (" (over a day old)" if now - o > board_prs.STALE_S else ""))
     return f'<p class="mono faint">{when} · refresh with <code>board --refresh-prs</code></p>'
 
 
