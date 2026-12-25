@@ -59,6 +59,10 @@ def rid(t, pid):
     return datetime.fromtimestamp(t, timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{pid}"
 
 
+SHORT = rid(NOW - 1800, 1)  # the short run's id (#836: its axis ticks)
+ESC = rid(NOW - 3600, 1)  # the escalated run's id
+
+
 def run_events(t0, n, work, until=None, **start):
     """A clean run shaped like a real one, offsets in seconds; until cuts it (a live run)."""
     rows = [(0, "task_start", dict(feature="v2-cache", n=n, repo="example/shop", work=str(work), **start)),
@@ -112,11 +116,13 @@ def fixture(home, pid):
                                                          (480, "Read", f"{work}/src/test/ATest.java")], open_last=True)
     old = rid(NOW - 7200, 1)
     journal(state, old, run_events(NOW - 7200, 7, state / "work" / old))
-    esc = rid(NOW - 3600, 1)
+    esc = ESC
     (state / "work" / esc).mkdir(parents=True)
     (state / "work" / esc / "escalation.md").write_text("gates red twice\n")
     journal(state, esc, run_events(NOW - 3600, 6, state / "work" / esc, until=392)
             + [{"ts": iso(NOW - 3200), "event": "escalated", "reason": "gates red twice: LinkCacheIT"}])
+    journal(state, SHORT, run_events(NOW - 1800, 5, state / "work" / SHORT, until=120)  # stopped after 2.5 minutes
+            + [{"ts": iso(NOW - 1650), "event": "stopped", "reason": "STOP file", "round": 0}])
     a = lambda d: iso(NOW - d * 3600)  # picked d hours ago
     picks = [(38, "Retire the old link table", "done", 50), (40, "Expire links after 30 days", "held", 30),
              (42, "Cache the short links in Redis with a write-through policy for the hot set", "next", 26),
@@ -200,6 +206,7 @@ def main():
             prove(b, base, home, live, old, path, out)
             look(b, base, home, old, out)
             up_next(b, base, out)
+            polish(b, base, live, old, out)
             b.close()
     finally:
         server.terminate()
@@ -314,6 +321,25 @@ def up_next(b, base, out):
         pg.screenshot(path=shot, full_page=True) if w > 1100 else pg.locator("#rail").screenshot(path=shot)  # narrow: the rail sits low
         pg.close()
     ok("7 Up next: the organizer's pick order on the rail above the runs, each waiting story with its reason, light and dark")
+
+
+
+BOXES = """() => { const o = document.querySelector('.oc').getBoundingClientRect();
+  return [...document.querySelectorAll('.zone')].map(z => z.getBoundingClientRect())
+    .filter(z => o.top < z.bottom && o.bottom > z.top && o.left < z.right && o.right > z.left).length; }"""
+
+
+def polish(b, base, live, old, out):
+    pg = b.new_page(viewport={"width": 1280, "height": 900}, color_scheme="dark")
+    pg.goto(base + f"?run={SHORT}", wait_until="load")
+    ticks = pg.locator(".axis span").all_inner_texts()
+    check(len(ticks) > 1 and len(set(ticks)) == len(ticks), f"a short run's axis ticks are unique: {ticks}")
+    pg.screenshot(path=str(out / "short-run-1280-dark.png"), full_page=True)
+    for run in (live, ESC, old, SHORT):
+        pg.goto(base + f"?run={run}", wait_until="load")
+        check(pg.evaluate(BOXES) == 0, f"the outcome line of {run} clears the floor: {pg.locator('.oc').inner_text()}")
+    pg.close()
+    ok("8 a short run's axis ticks are unique, and the outcome line has its own row under the floor")
 
 
 if __name__ == "__main__":

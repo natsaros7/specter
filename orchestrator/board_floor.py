@@ -171,7 +171,8 @@ def axis(tl, d):
     step = next((s for s in STEPS_S if d / s <= 7), STEPS_S[-1])
     first = math.ceil(tl["t0"] / step) * step - tl["t0"]
     marks = [first + i * step for i in range(int((d - first) // step) + 1)]
-    return "".join(f'<span style="left:{pct(x, d)}">{esc(clock(tl["t0"] + x))}</span>' for x in marks)
+    fmt = "%H:%M:%S" if step < 60 else "%H:%M"  # #836: ticks under a minute apart would repeat their minute
+    return "".join(f'<span style="left:{pct(x, d)}">{esc(clock(tl["t0"] + x, fmt))}</span>' for x in marks)
 
 
 def gate_row(g):

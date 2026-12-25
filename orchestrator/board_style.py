@@ -98,7 +98,7 @@ a.ri:hover,.ri[aria-current]{background:var(--sky-3)}.ri[aria-current]{box-shado
   border:1.5px dashed var(--dim);border-top:0;border-radius:0 0 999px 999px;pointer-events:none}
 .loop>span{position:absolute;top:22px;left:50%;transform:translateX(-50%);white-space:nowrap;font:13px var(--hand);color:var(--faint)}
 .loop.hot{border-color:var(--bad)}.loop.hot>span{color:var(--bad)}
-.oc{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;color:var(--muted);margin:-4px 2px 0}.oc>span{overflow-wrap:anywhere;min-width:0}
+.oc{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;color:var(--muted);margin:10px 2px 0}.oc>span{overflow-wrap:anywhere;min-width:0}
 .oc .do .hand{color:var(--now);font-size:16px}
 .trace{--lw:150px;--rw:270px;background:var(--sky-2);border:1px solid var(--line);border-radius:var(--radius);padding:12px 18px 12px;min-width:0}
 .ctl{display:grid;grid-template-columns:var(--lw) minmax(0,1fr) var(--rw);align-items:center}
