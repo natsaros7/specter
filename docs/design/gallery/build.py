@@ -121,13 +121,7 @@ svg .hand{font-family:var(--hand)}svg .mono{font-family:var(--mono)}svg .serif{f
 # `.c-<key>` colours for every key in the one state table
 STATE_CSS = "".join(f".c-{k}{{color:var(--{v[2]})}}" for k, v in S.STATES.items())
 
-THEME_JS = """<script>
-(function(){var r=document.documentElement;
-try{var s=localStorage.getItem('specterTheme');if(s)r.dataset.theme=s}catch(e){}
-function cur(){return r.dataset.theme||(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark')}
-var b=document.getElementById('theme');function lab(){b.textContent=(cur()==='dark'?'light':'dark')+' theme'}lab();
-b.onclick=function(){r.dataset.theme=cur()==='dark'?'light':'dark';try{localStorage.setItem('specterTheme',r.dataset.theme)}catch(e){}lab()}})();
-</script>"""
+THEME_JS = S.theme_script()  # the one picker every page ships (#829), in the page's <head>
 
 
 def good_panel(rules, not_text):
@@ -143,9 +137,9 @@ def page(name, title, body, rules=None, not_text="", css="", js="", home=True):
     good = good_panel(rules, not_text) if rules else ""
     doc = (f'<!doctype html><html lang="en"><head><meta charset="utf-8">'
            f'<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark light">'
-           f'<title>{e(title)}</title><style>\n{S.css()}\n{S.font_face()}\n{BASE_CSS}\n{css}\n</style></head><body>'
-           f'<div class="wrap"><header class="top">{nav}<div class="ctl"><button class="theme" id="theme" type="button">theme</button></div></header>'
-           f'{body}{good}</div>{THEME_JS}{js}</body></html>\n')
+           f'<title>{e(title)}</title><style>\n{S.css()}\n{S.font_face()}\n{BASE_CSS}\n{css}\n</style>{THEME_JS}</head><body>'
+           f'<div class="wrap"><header class="top">{nav}<div class="ctl"><button class="theme specter-theme" type="button">theme</button></div></header>'
+           f'{body}{good}</div>{js}</body></html>\n')
     (OUT / name).write_text(doc)
     return doc
 

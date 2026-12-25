@@ -5,6 +5,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, one dark/light theme picker on every page specter ships (#829)
+
+- The control room (served and static), the spec page, task-flow, the deck, the org chart, factory.html, the operating
+  model and the style gallery carry one picker from `kit/scripts/specter_style.py` (`theme_script()`). With no choice a
+  page follows the system setting; a click toggles light and dark, and the choice is saved under `specterTheme`, so it
+  carries to the other pages opened the same way (the files share one store; the served control room keeps its own). The control room and the spec page hash it into their CSP, and the control room keeps it
+  through its 2 s refresh. The operating model moved onto the shared colour tokens, so it has a light theme too.
+- task-flow's tables scroll on a phone instead of widening the page by 58 px.
+- `tests/look_check.py` checks every page carries the picker and, with a browser, that a click and a reload keep it;
+  `tests/theme_proof.py` (by hand) walks every page in Chromium.
+
 ### Fixed, the control room's trace axis and outcome line (#836)
 
 - A run under a few minutes showed each axis minute twice (`18:30 18:31 18:31`); ticks under a minute apart now show

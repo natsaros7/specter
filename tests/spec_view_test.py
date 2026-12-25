@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "kit/scripts"))
 import spec_format as sf  # noqa: E402
 import spec_lint  # noqa: E402
+import specter_style  # noqa: E402
 
 TMP = Path(tempfile.mkdtemp())
 PAT = r"REQ-[A-Z0-9]+-[0-9]+"
@@ -246,6 +247,7 @@ def should_never_fail_a_missing_lead():
 
 # --- REQ-V230-04..09, 11, 13, 15: the page ---------------------------------------------------------------------------
 SCRIPT = ROOT / "kit/scripts/spec_view.py"
+THEME_JS = specter_style.THEME_JS
 HOSTILE = '<script>alert(1)</script></script><!-- " onload="x()'
 REQ_TABLE = "| ID | R | V |\n|---|---|---|\n| [REQ-T-01] | **Table lead.** body text | the acceptance |\n"
 
@@ -281,7 +283,8 @@ def cli(*args):
 
 
 def scripts_of(html):
-    return re.findall(r"<script[^>]*>(.*?)</script>", html, re.S)
+    """The page's own scripts, the theme picker (#829) left out: it is specter_style's, the same on every page."""
+    return [s for s in re.findall(r"<script[^>]*>(.*?)</script>", html, re.S) if s != THEME_JS]
 
 
 @case
@@ -421,8 +424,8 @@ def should_escape_hostile_text_everywhere_and_keep_two_hashed_scripts():
         assert raw not in h, raw
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in h and "&quot; onload=&quot;x()" in h
     assert '<a href="http://evil' not in h and "http://evil.example/x" in h
-    scripts = scripts_of(h)
-    assert len(scripts) == 2 and h.count("<script") == 2
+    scripts = scripts_of(h) + [THEME_JS]
+    assert len(scripts) == 3 and h.count("<script") == 3
     csp = re.search(r'Content-Security-Policy" content="([^"]*)"', h).group(1)
     for sc in scripts:
         assert "'sha256-%s'" % base64.b64encode(hashlib.sha256(sc.encode()).digest()).decode() in csp

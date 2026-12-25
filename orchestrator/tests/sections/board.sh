@@ -161,7 +161,7 @@ printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' && [ "$(printf '
 printf '%s\n' "$pl" | python3 -c 'import base64, hashlib, re, sys
 h = sys.stdin.read(); got = re.search(r"script-src ([^\"]*)", h).group(1).split()
 want = ["\x27sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "\x27" for m in re.findall(r"<script>(.*?)</script>", h, re.S)]
-assert got == want and len(want) == 2, (got, want)' || fail "o8: the CSP must list exactly the hashes of the inline scripts"
+assert got == want and len(want) == 3, (got, want)' || fail "o8: the CSP must list exactly the hashes of the inline scripts"
 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import task, board_model as b
 assert b.FIX_ROLE == {i: r for i, (r, _) in enumerate(task.ROUNDS) if r == "planner"} and b.ROUNDS == len(task.ROUNDS)' "$O" \
   || fail "o8: board_model.FIX_ROLE and ROUNDS must match task.ROUNDS"

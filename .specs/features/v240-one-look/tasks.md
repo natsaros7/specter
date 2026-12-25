@@ -163,3 +163,9 @@ specter, G4 runs `tests/look_check.py` from task 8.
   PDF from the HTML; write the exact commands into the README; one CHANGELOG entry for the story
   Verify: `python3 docs/design/docs_diagrams.py check` exits 0; every PNG keeps its size and is read for overlaps;
   shots proof of `specter-overview.html`; the G4 overview line passes; then `sh tests/gates.sh --docker` exits 0
+
+- [x] 10 **One theme picker on every page (#829).** The maintainer's 12-24 ask, after the story closed · after: 9 — [REQ-V240-13]
+  Do: `kit/scripts/specter_style.py#theme_script` and `THEME_JS`; every page in REQ-V240-13 carries it in its `<head>` (the control
+  room and the spec page hash it into their CSP); the operating model moves onto the shared tokens so it has a light
+  theme; the gallery drops its own copy
+  Verify: `python3 tests/look_check.py` exits 0 with a browser; `tests/theme_proof.py` with the Playwright venv exits 0

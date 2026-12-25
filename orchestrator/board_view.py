@@ -163,6 +163,7 @@ def top(b, tl):
         hb.append(f'<a href="#health"><i class="dot{"" if ok else " bad"}"></i>Docker{"" if h.get("docker") else " unreachable"} · '
                   f'{n_of(cs, "container")}</a><span>STOP {"on" if sv["stop"] else "off"}</span>')
     hb.append('<a class="rj" href="#rail">Runs</a>')  # the rail drops under the floor below 1100 px
+    hb.append('<button type="button" class="btn specter-theme">theme</button>')  # S.THEME_JS labels it, and again after a swap
     hb.append(f'<a class="wl" href="#waiting">Waiting on you · {waits}</a>' if waits else '<span>Nothing waits on you</span>')
     if sv:
         act, label = ("go", "Clear STOP") if sv["stop"] else ("stop", "Stop the line")
@@ -280,7 +281,7 @@ if(v!==V&&!drag)return fetch(location.pathname+location.search,{cache:'no-store'
 .then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});})
 .catch(function(){d.body.classList.add('off');});}
 if(V)setInterval(poll,2000);})();"""
-CSP_HASHES = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in (HEAD_JS, SCRIPT))
+CSP_HASHES = " ".join(f"'sha256-{base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()}'" for s in (HEAD_JS, S.THEME_JS, SCRIPT))
 
 
 def csp(served=False):
@@ -318,7 +319,7 @@ def render(b):
             f'<meta http-equiv="Content-Security-Policy" content="{csp(bool(sv))}">'
             + ("" if sv else f'<meta http-equiv="refresh" content="{5 if live else 15}">')  # the served page swaps itself in place
             + f"<title>{'Control room · live' if live else 'Control room'}</title><style>{CSS}</style>"
-            f'<script>{HEAD_JS}</script></head><body{data_v}>{ICONS}'
+            f'<script>{HEAD_JS}</script>{S.theme_script()}</head><body{data_v}>{ICONS}'
             f'<div class="wrap">{top(b, tl)}<div class="cr">{rail(b, runs, tl, bool(sv))}'
             f'<main class="stack">{main}{waiting(b, bool(sv))}{health(sv) if sv else ""}'
             + (f'<details class="panel fold" id="queue-fold"><summary>Project board</summary>{queue}</details>' if queue else "")

@@ -40,6 +40,35 @@ def css():
             f':root[data-theme="light"]{{{_vars("light")}}}\n:root[data-theme="dark"]{{{_vars("dark")}}}')
 
 
+# The theme picker (#829), one script for every page: it applies a saved choice before the first paint, gives every
+# `.specter-theme` button the theme a click switches to as its label, and adds a small top-right button when the page
+# has none. Clicks are delegated and a MutationObserver relabels a button swapped in later (the control room swaps .wrap
+# every 2 s). The gallery's key, so a choice carries across pages; no choice follows prefers-color-scheme. A page with
+# a CSP hashes this exact text.
+THEME_JS = (
+    "(function(){var d=document,r=d.documentElement,K='specterTheme',q=matchMedia('(prefers-color-scheme: light)');"
+    "try{var s=localStorage.getItem(K);if(s==='light'||s==='dark')r.setAttribute('data-theme',s)}catch(e){}"
+    "function cur(){return r.getAttribute('data-theme')||(q.matches?'light':'dark')}"
+    "function lab(){var t=(cur()==='dark'?'light':'dark')+' theme';"
+    "[].forEach.call(d.querySelectorAll('.specter-theme'),function(b){if(b.textContent!==t)b.textContent=t})}"
+    "function put(){if(!d.querySelector('.specter-theme')){var b=d.createElement('button');b.type='button';"
+    "b.className='specter-theme';b.style.cssText='position:fixed;top:10px;right:10px;z-index:1000;padding:5px 11px;"
+    "border-radius:999px;border:1px solid var(--line);background:var(--sky-2);color:var(--muted);cursor:pointer;"
+    "font:12px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace';d.body.appendChild(b)}"
+    "var st=d.createElement('style');st.textContent='@media print{.specter-theme{display:none!important}}';"
+    "d.head.appendChild(st);lab();"
+    "if(window.MutationObserver)new MutationObserver(lab).observe(d.body,{childList:true,subtree:true})}"
+    "d.addEventListener('click',function(e){if(!(e.target.closest&&e.target.closest('.specter-theme')))return;"
+    "r.setAttribute('data-theme',cur()==='dark'?'light':'dark');try{localStorage.setItem(K,cur())}catch(e){}lab()});"
+    "if(q.addEventListener)q.addEventListener('change',lab);"
+    "if(d.body)put();else d.addEventListener('DOMContentLoaded',put)})();")
+
+
+def theme_script():
+    """The picker as one <script> element, for a page's <head>."""
+    return f"<script>{THEME_JS}</script>"
+
+
 def font_face():
     """Architects Daughter (OFL 1.1, fonts/OFL.txt) as family "Hand", inline: CSPs and <img> SVGs block font URLs."""
     data = base64.b64encode(FONT.read_bytes()).decode()

@@ -367,6 +367,67 @@ def should_fail_the_layout_check_on_a_planted_600px_block_and_an_inner_overflow(
     assert not any(f.startswith("scroller.html") for f in found), "an intended scroll container was flagged"
 
 
+# #829: every HTML page specter ships carries the one picker; the spec report stays script-free (its own case above)
+THEMED = ["docs/overview/deck/specter-overview.html", "docs/overview/task-flow.html", "kit/docs/org-chart.html",
+          "docs/overview/factory.html", "docs/design/factory-operating-model.html"]
+THEME_PY = """import json, sys
+from playwright.sync_api import sync_playwright
+SKY = "getComputedStyle(document.documentElement).getPropertyValue('--sky').trim()"
+THEME = "document.documentElement.getAttribute('data-theme')"
+SWAP = "() => {var w = document.querySelector('.wrap'), n = w.cloneNode(true); n.querySelector('.specter-theme').textContent = 'x'; w.replaceWith(n);}"
+out = []
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for f in json.loads(sys.argv[1]):
+        ctx = b.new_context(color_scheme='dark')
+        pg, name = ctx.new_page(), f.rsplit('/', 1)[-1]
+        pg.goto('file://' + f, wait_until='load')
+        dark, said = pg.evaluate(SKY), pg.inner_text('.specter-theme')
+        pg.click('.specter-theme')
+        if said != 'light theme' or pg.evaluate(THEME) != 'light' or pg.evaluate(SKY) == dark:
+            out.append(name + ': a click on %r did not switch to light' % said)
+        pg.reload(wait_until='load')
+        if pg.evaluate(THEME) != 'light' or pg.evaluate(SKY) == dark or pg.inner_text('.specter-theme') != 'dark theme':
+            out.append(name + ': the choice or its label did not survive a reload')
+        if name == 'board-demo.html':  # the served control room swaps .wrap every 2 s: the new button gets its label
+            pg.evaluate(SWAP)
+            pg.wait_for_timeout(50)
+            if pg.evaluate(THEME) != 'light' or pg.inner_text('.specter-theme') != 'dark theme':
+                out.append(name + ': the choice or its label did not survive a swap of .wrap')
+        ctx.close()
+    b.close()
+print(json.dumps(out))
+"""
+
+
+def themed_pages():
+    gallery = sorted(str(p.relative_to(ROOT)) for p in (ROOT / "docs/design/gallery").glob("*.html"))
+    return {**{p: ROOT / p for p in THEMED + gallery}, **{n: p for n, p in surfaces().items() if n != "report.html"}}
+
+
+@case
+def should_carry_the_one_theme_picker_on_every_page_specter_ships():
+    pages = themed_pages()
+    assert len(pages) > len(THEMED) + 2, sorted(pages)
+    for name, path in pages.items():
+        html = path.read_text()
+        assert html.count(S.theme_script()) == 1, name
+        rest = html.replace(S.theme_script(), "")  # no second switch beside it (task-flow kept its own, #829 review)
+        assert not re.search(r"dataset\.theme|setAttribute\(\s*['\"]data-theme", rest), name
+
+
+@case
+def should_switch_the_theme_on_a_click_and_keep_it_across_a_reload():
+    py = playwright_py()
+    pages = [ROOT / p for p in THEMED] + [surfaces()[n] for n in ("board-demo.html", "spec.html")]
+    if not py:
+        raise Skip("theme: no Playwright, %d pages unchecked" % len(pages))
+    r = subprocess.run([py, "-c", THEME_PY, json.dumps([str(p.resolve()) for p in pages])], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]
+    bad = json.loads(r.stdout.strip().splitlines()[-1])
+    assert not bad, bad
+
+
 @case
 def should_have_no_overflow_on_any_surface_at_390_and_1280_light_and_dark():
     py = playwright_py()
