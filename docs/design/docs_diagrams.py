@@ -310,7 +310,7 @@ MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger
     ("Orchestrator", "slice 1, R1-R3", "done"), ("Operating model", "v150, 12-04", "done"),
     ("Manager seats", "v180, 0.13.0", "done"), ("0.14.0", "card to story PR", "done"),
     ("0.15.0", "lean factory, real repo", "done"), ("0.16.0", "watch the factory", "done"),
-    ("Next", "seats, builders, board v2", "now"), ("1.0", "any repo", "todo")]
+    ("Next", "code story, seats, builders", "now"), ("1.0", "any repo", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
           ("4", "Agent pipeline", ["built 0.9 to 0.15;", "human check by tier,", "the none setting is off"], "now"),
@@ -341,8 +341,8 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.16.0 (2026-12-25): watch the factory, the control room follows one task. Now: the remaining seats, "
-                       "parallel builders (#332), board v2 (#216)."),
+    for y, t in ((494, "0.16.0 (2026-12-25): the control room follows one task. Next, 0.17: a whole code story graded (#542), "
+                       "any default branch (#839), the seats, parallel builders (#332)."),
                  (514, "1.0: any repo, a whole code story on the maintainer's own repo, graded; a second user follows the README.")):
         b += tx(110, y, t, "sans", 13, "muted")
     return svg("rm", "Specter on the Kiro stage ladder, 2026-12-25",
@@ -353,7 +353,8 @@ def roadmap():
                "v230, v240 and v250, and 0.15.0 on 2026-12-22: the lean factory on a real repository, where on url-shortener it carried "
                "a whole card from spec to a merged story PR with no fix round, and the control room, the factory live at a local "
                "address, and 0.16.0 on 2026-12-25: the control room follows one task through the factory, live or replayed. "
-               "Now: the remaining seats, parallel builders and board v2. 1.0 is any repo.", W, H, b)
+               "Next, 0.17: a whole code story on url-shortener graded by the maintainer, any default branch, the remaining seats and "
+               "parallel builders. 1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/img/roadmap-timeline.svg, burndown.svg

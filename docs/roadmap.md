@@ -57,19 +57,20 @@ Dates are those of each release's note in the CHANGELOG; a release's git tag can
 
 The [changelog](../CHANGELOG.md) has every change.
 
-## Next: more seats, parallel builders, board v2
+## Next: 0.17, a whole code story on a real repository
 
 The factory is drawn as a small company ([org chart](../kit/docs/org-chart.html)). Today the Builder, the Inspector and
 Gates & tools hold their seats in full. The Planner mostly does: the spec station and the fix round are code, while the
 goal brainstorm is by hand. The Organizer and the Operations manager hold theirs in part. The Build and Inspection
 managers answer routed halts only, the Board sits for retros only, and gate inspection is not built.
 
-Next, in the [next milestone](https://github.com/natsaros7/specter/milestones):
+Next, for 0.17 (the [milestones](https://github.com/natsaros7/specter/milestones) hold the issues):
 
-- The remaining seats: a Build manager that assigns and unblocks, a Board on demand, gate inspection, and an Organizer
-  that needs no step-ins.
+- A whole code story: url-shortener's Redis cache story to its story PR, graded by the maintainer (#542).
+- Any default branch: the factory on a repository whose default branch is not `main` (#839).
+- The remaining seats: a Build manager, a Board on demand, gate inspection, an Organizer with no step-ins (#597).
 - Parallel builders: up to three agents on one story, each in its own box (#332).
-- Board v2: the control room brought to the board's v2 design (#216).
+- PRs waiting for you: the control room lists them from a real refresh, not a hand-made snapshot (#845).
 
 ## 1.0: any repository
 
