@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the control room's trace axis and outcome line (#836)
+
+- A run under a few minutes showed each axis minute twice (`18:30 18:31 18:31`); ticks under a minute apart now show
+  seconds.
+- The outcome line under the floor (`failed · escalated`, `delivered · PR #66 pushed`) sat on the floor panels' bottom
+  edge and was partly hidden; it now has its own row.
+
 ### Added, the control room shows what the factory picks next and why the other picks wait (#826)
 
 - The rail opens with **Up next**: the story the organizer carries next, then each other picked story with a one-word

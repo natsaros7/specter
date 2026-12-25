@@ -117,6 +117,14 @@ class Trace(Tmp):  # REQ-V380-06
         self.assertIn("calls so far", det)
 
 
+class Axis(unittest.TestCase):  # #836
+    def test_should_show_seconds_when_ticks_are_under_a_minute_apart(self):
+        import board_floor
+        labels = re.findall(r">([0-9:]+)</span>", board_floor.axis({"t0": at("20:27:56")}, 150))
+        self.assertTrue(len(labels) > 1 and len(set(labels)) == len(labels), labels)
+        self.assertTrue(all(len(x) == 5 for x in re.findall(r">([0-9:]+)</span>", board_floor.axis({"t0": at("20:27:56")}, 900))))
+
+
 class Weight(Tmp):  # REQ-V380-07
     def test_should_render_only_the_followed_run_and_stay_under_300_kb_with_fifty_runs(self):
         for i in range(49):
