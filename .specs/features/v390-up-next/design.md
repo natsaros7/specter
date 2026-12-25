@@ -41,6 +41,13 @@ segment, so a route like `/home/{id}` in a tool target stays. The work-dir cut g
 it on its step and the rest of the timeline stands. The escalation reason is folded once in the timeline, so the floor and
 the Waiting card agree. Found on the way: a dispatch named by two `tools` lines read its stream twice; the names are deduped.
 
+## A survey needs no agents' token ([REQ-V390-05])
+
+`core.load_config(path, token=True)` keeps the one token check; `organize.py` passes `token=False` for `--survey` and
+`--dry-run`. Both return before any dispatch: a dry run after `stage` and `save`, a held story before it routes a seat. A
+task run (`specter_run.py task`, the organizer's child) loads with the default, so anything that dispatches still needs
+the token.
+
 ## Trade-offs
 
 | Choice | Took | Gave up |
@@ -48,6 +55,7 @@ the Waiting card agree. Found on the way: a dispatch named by two `tools` lines 
 | Journal the order, not a file | one source (the journal), no new format, free per pass | picks added since the last pass are missing until the next pass or a survey |
 | Callables into a pure function | the organizer's calls and their order unchanged | a slightly odd signature |
 | `queued` for picks past the carried one | no extra reads per pass | no reason for them until a survey |
+| A `token` flag on `load_config` | one check, the caller says whether it dispatches; a caller that omits it fails closed | a flag on a loader |
 
 ## Decisions
 

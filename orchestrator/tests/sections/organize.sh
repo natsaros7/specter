@@ -8,8 +8,9 @@ repo "$S/p" "Proposed" "- [ ] 1 do it — [REQ-F-01]"; mkremote "$S/p"; plat13; 
 clean30() { for f in prs issues comments events labels; do rm -f "$HOME/gh.$f"; done; rm -f "$GL"; rm -rf "$W/journal" "$W/STOP"
   printf '%s\n' specter:pick specter:escalated specter:follow-up specter:stop > "$HOME/gh.nolabels"; }
 sd30() { python3 "$F/seed.py" "$@"; }
-# org30 [args]: one organize run through the fake gh ($cfg30 picks the config, default a's); sets rc, out (stdout and stderr), jr
-org30() { _p=$PATH; export PATH="$FB:$PATH" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret
+# org30 [args]: one organize run through the fake gh ($cfg30 picks the config, default a's; a set $tok30 is the agents' token);
+# sets rc, out (stdout and stderr), jr
+org30() { _p=$PATH; export PATH="$FB:$PATH" CLAUDE_CODE_OAUTH_TOKEN=${tok30-tok-box-secret}
   rc=0; out=$(runpy "$O/organize.py" --config "${cfg30:-$S/a.json}" --sandbox "$S/a" "$@" 2>&1) || rc=$?; PATH=$_p; unset CLAUDE_CODE_OAUTH_TOKEN
   jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true); }
 wrote30() { grep -qE -- '^--- (api -X (POST|PATCH)|issue create|issue edit|pr create)' "$GL" 2>/dev/null; }
@@ -27,9 +28,11 @@ HELD30='{"headRefName":"orch/f/task-1","headRefOid":"x","isDraft":true,"labels":
 
 # a: a maintainer's pick is chosen and the marker written on first read; the same state read twice gives the same stage and step
 # (a run that writes the marker now also runs the spec station: o31 checks the marker on the first read)
-clean30; picked30 100; org30 --dry-run; first=$out; org30 --dry-run
+clean30; picked30 100; org30 --dry-run; first=$out; tok30=; org30 --dry-run; unset tok30  # the second with no agents' token (#835)
 [ "$rc" = 0 ] && said30 '^story #100: stage spec; next: ' && [ "$out" = "$first" ] && [ ! -e "$HOME/gh.comments" ] \
   || fail "o30a: a maintainer pick wanted stage spec, the same line twice (rc=$rc): $first / $out"
+tok30=; org30; unset tok30; [ "$rc" = 2 ] && said30 'needs CLAUDE_CODE_OAUTH_TOKEN' \
+  || fail "o30a: a pass that may dispatch, with no agents' token, wanted exit 2 naming it (rc=$rc): $out"
 # b: a pick by the bot, by a non-maintainer and with no actor each journal pick_ignored; nothing starts, nothing is written
 clean30; for a in "$BOTA" "$MAL" null; do sd30 issue '{"labels":["specter:pick"]}'; done
 sd30 events 100 "[[$(pk30 "$BOTA")]]"; sd30 events 101 "[[$(pk30 "$MAL")]]"; sd30 events 102 "[[$(pk30 null)]]"; org30
@@ -44,8 +47,8 @@ up30() { printf '%s\n' "$jr" | python3 -c 'import json, sys
 u = [e for e in (json.loads(l) for l in sys.stdin.read().splitlines() if l.strip()) if e.get("event") == "up_next"]
 print(" ".join("%s:%s" % (p["issue"], p["why"]) for p in u[-1]["picks"]) if u else "none")'; }
 [ "$(up30)" = "101:next 100:queued" ] || fail "o30c: the pass journals its pick order, the rest queued: $(up30)"
-rm -rf "$W/journal"; org30 --survey; [ "$rc" = 0 ] && [ "$(up30)" = "101:next 100:queued" ] \
-  || fail "o30c: a survey reads valid picks behind the first as queued (rc=$rc): $(up30) $out"
+rm -rf "$W/journal"; tok30=; org30 --survey; unset tok30; [ "$rc" = 0 ] && [ "$(up30)" = "101:next 100:queued" ] \
+  || fail "o30c: a survey, with no agents' token (#835), reads valid picks behind the first as queued (rc=$rc): $(up30) $out"
 # d: a deleted marker while an open bot spec PR names the issue holds the story at maintainer; a dry run of it writes nothing
 clean30; picked30 100; sd30 pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s\n\n<!-- specter:bot obj=spec key=g issue=100 head=x -->\n"}'
 org30 --dry-run; [ "$rc" = 1 ] && said30 'stage held' && ! wrote30 || fail "o30d: a dry run of a hold wanted exit 1 and no write (rc=$rc): $out"

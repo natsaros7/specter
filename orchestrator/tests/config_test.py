@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 ORCH = Path(__file__).resolve().parent.parent
@@ -72,6 +73,27 @@ class GateCpus(unittest.TestCase):
 
     def test_should_not_warn_about_gate_cpus(self):
         self.assertNotIn("unknown key", load(gate_cpus=6)[1])
+
+
+class AgentsToken(unittest.TestCase):
+    """#835: a container config needs the agents' token only for a pass that may dispatch an agent."""
+    def load(self, **kw):
+        """load_config of the host example in runtime container, with no token in the environment: (runtime or exit code, stderr)."""
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ), contextlib.redirect_stderr(io.StringIO()) as err:
+            os.environ.pop(core.BOX_TOKEN, None)
+            (Path(d) / "c.json").write_text(json.dumps({**HOST, "runtime": "container", "container_allowed": "2026-12-25 t"}))
+            try:
+                return core.load_config(str(Path(d) / "c.json"), **kw)["runtime"], err.getvalue()
+            except SystemExit as e:
+                return e.code, err.getvalue()
+
+    def test_should_refuse_a_container_config_without_the_token_by_default(self):
+        rc, err = self.load()
+        self.assertEqual(rc, 2)
+        self.assertIn(core.BOX_TOKEN, err)
+
+    def test_should_load_it_without_the_token_for_a_pass_that_dispatches_nothing(self):  # organize --survey, --dry-run
+        self.assertEqual(self.load(token=False)[0], "container")
 
 
 class BoxCacheTtl(unittest.TestCase):

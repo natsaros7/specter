@@ -128,7 +128,8 @@ run in a second, network-less container (with `gate_docker` on, the gate reaches
    run when that matters.
 3. The agent sets the token for the run's command only, from the Keychain, never printed or in a file:
    `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w) python3 ...`. It reaches the box by
-   name only; `load_config` exits 2 when it is unset.
+   name only; `load_config` exits 2 when it is unset, except for `organize.py --survey` and `--dry-run`, which dispatch no
+   agent.
 4. Use `config.container.example.json`: `container_allowed`, box and gate sizes, `egress_allow`, and runners with
    `--permission-mode acceptEdits` (writers add `Bash`), not `bypassPermissions`: the box reads the account's managed settings,
    which turn bypass into `default`, so the config would claim a mode that never runs (#307). Where those settings ask before
