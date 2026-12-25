@@ -10,6 +10,7 @@ import os
 import shutil
 import stat
 import subprocess
+from fnmatch import fnmatchcase
 from pathlib import Path
 
 import escalation
@@ -23,8 +24,16 @@ from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 # (Workspace.guarded). Host mode runs them on the host, and in container mode an edit could still fake a green gate.
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", ".sdkmanrc", "*/.sdkmanrc"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
+# shortcut: CI workflows only, the one refusal seen on a real run (#830); add a glob when a box run refuses another path
+BOX_REFUSES = (".github/workflows", ".github/workflows/*")  # the box's agent asks a grant for these writes, which a headless run never gets
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 REPORT_MAX = 1_000_000
+def box_refused(paths, rooted=False):
+    """The BOX_REFUSES globs that paths hit: repo-relative Touches tokens, or with rooted the absolute paths of the box's denials."""
+    rel = [p[2:] if p.startswith("./") else p for p in paths if isinstance(p, str)]  # `./.github/...` is the same Touches path
+    return sorted({g for p in rel for g in BOX_REFUSES if fnmatchcase(p, ("*/" if rooted else "") + g)})
+
+
 def ident(name, email):
     return ("-c", f"user.name={name}", "-c", f"user.email={email}", "-c", "commit.gpgsign=false")
 

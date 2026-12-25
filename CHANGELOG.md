@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a task that must write a CI workflow stops before any dispatch, as the box guard (#830)
+
+- The box's agent never writes under `.github/workflows/` (it asks for a grant a headless run never gets). A task whose
+  design Touches name such a path now stops right after setup as `box-path`, at the maintainer, cause
+  `impossible task`: "a human lands this file", for 0 USD. It used to dispatch the pass list and the Builder first.
+- When a Builder still hits the refusal and asks a decision, the escalation is `box-path` too, read from the CLI's own
+  denial list, not `decision` with cause `spec`; the brief quotes the Builder's question, and its next action says to land the drafted file by hand, settle
+  the run and remove the `specter:escalated` label.
+  The journal's `tools` line now names the file of each denied write.
+
 ### Added, one dark/light theme picker on every page specter ships (#829)
 
 - The control room (served and static), the spec page, task-flow, the deck, the org chart, factory.html, the operating

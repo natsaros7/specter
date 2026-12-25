@@ -230,6 +230,7 @@ agent text: the kind's default in the table below, or the one a `decision` site 
 | `decision` | board | none: each site names it |
 | `tripwire` | maintainer | correct stop |
 | `guarded-task` | maintainer | impossible task |
+| `box-path` | maintainer | impossible task |
 
 ## What a run records
 
@@ -238,7 +239,8 @@ From the journal and `~/.specter-run/runs/<run-id>/` alone: the mode, models, co
 - `run_setup` (first): `runtime`, each runner's `model`, `cmd` and `env_pass` names (never a value), the images, the config
   path and `config_sha256`, and `specter` (this repo's commit, `-dirty` when the tree has changes).
 - `tools` and `usage`, per dispatch: tool counts, each Bash command's `ok`, `rc` and `piped`, `denials`, `permissionMode`
-  (a `warning` event when it differs from the cmd's), tokens, `total_cost_usd`. Box-reported: evidence, never a verdict input.
+  (a `warning` event when it differs from the cmd's), tokens, `total_cost_usd`. Box-reported: evidence, never a verdict input; a
+  denied write under `BOX_REFUSES` only turns a writer's decision halt into `box-path` (#830).
 - `egress`, after each container dispatch: the relay's allowed count and up to 20 refused host and reason pairs.
 - `runs/<run-id>/dispatch/`, on every outcome: each dispatch's prompt, output and report, and the gate and preflight
   outputs, each capped at 2 MB. Nothing prunes `runs/`.

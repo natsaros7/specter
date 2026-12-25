@@ -191,6 +191,7 @@ class Dispatch:
     def usage(self, role, report):
         f, tools = read_stdout(report)
         self.journal.write("tools", role=role, dispatch=Path(report).stem, **tools)
+        self.denied = [d["file"] for d in tools["denials"] if "file" in d]  # this dispatch's refused writes, for build (#830)
         cmd, asked = self.cfg["runners"][SEAT_RUNNER if role in SEATS.values() else role]["cmd"], "default"
         for i, a in enumerate(cmd):
             if a == "--permission-mode" and i + 1 < len(cmd):

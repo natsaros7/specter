@@ -1,7 +1,9 @@
 """The AI-run budget (o3, REQ-V280-05): retries run outside max_dispatches, the network retry runs once also at the cap, and the
 cap halts budget-build or budget-review at that step's manager rung. The backoff variable parses with a fallback (v263).
 The real dispatch_once and PassList.write_list around a stubbed agent run: nothing runs. Run: python3 dispatch_test.py"""
+import json
 import os
+import re
 import sys
 import tempfile
 import unittest
@@ -10,9 +12,11 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import build  # noqa: E402
 import dispatch  # noqa: E402
 import escalation  # noqa: E402
 import passlist  # noqa: E402
+import prepare  # noqa: E402
 from halt import Halt  # noqa: E402
 
 
@@ -124,6 +128,107 @@ class Budget(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPECTER_RETRY_WAIT_S": "0"}):
             self.line(net={"b"}).dispatch("builder", "t", "b", None)
         self.sleep.assert_called_once_with(0.0)
+
+
+class BoxPath(unittest.TestCase):
+    """#830: a write the box's agent never makes (it asks for a grant a headless run never gets) stops as box-path: before any
+    dispatch when the task names the path, and with that cause, not spec, when the writer's dispatch hit the refusal anyway."""
+    WRITE = {"tool_name": "Write", "tool_use_id": "t1", "tool_input": {"file_path": "/work/task/.github/workflows/stack.yml", "content": "on: push"}}
+
+    def stdout(self, *denials):
+        report = Path(tempfile.mkdtemp()) / "build-0.md"
+        Path(f"{report}.stdout").write_text(json.dumps({"type": "result", "total_cost_usd": 0.1, "permission_denials": list(denials)}) + "\n")
+        return report
+
+    def test_should_record_the_file_of_a_denied_write_and_keep_it_for_the_station(self):
+        r = Line()
+        r.cost, r.reported, r.cfg["runners"]["builder"]["cmd"] = 0, 0, []
+        dispatch.Dispatch.usage(r, "builder", self.stdout(self.WRITE, {"tool_name": "Bash", "tool_use_id": "t2", "tool_input": {"command": "ls"}}))
+        tools = r.journal.write.call_args_list[0].kwargs
+        self.assertEqual(tools["denials"], [{"tool": "Write", "file": "/work/task/.github/workflows/stack.yml"}, {"tool": "Bash", "cmd": "ls"}])
+        self.assertEqual(r.denied, ["/work/task/.github/workflows/stack.yml"])
+
+    def prep(self, line, touches=""):
+        p = Prep(line, touches)
+        with self.assertRaises(Halt) as h:
+            p.prepare()
+        return p, h.exception
+
+    def test_should_halt_box_path_before_the_preflight_when_the_touches_name_a_workflow_file(self):
+        p, h = self.prep("3 **CI.** The stack check · after: 2", "`.github/workflows/stack.yml`, `README.md`")
+        self.assertEqual((h.kind, h.cause, escalation.rung(h.kind)), ("box-path", escalation.IMPOSSIBLE, escalation.MAINTAINER))
+        self.assertIn("`.github/workflows/stack.yml`", h.reason)
+        self.assertIn("a human lands this file", h.reason)
+        self.assertEqual(p.steps, ["setup"])
+
+    def test_should_halt_box_path_when_the_touches_name_the_workflows_folder_with_or_without_a_slash(self):
+        for folder in ("`.github/workflows/`", "`.github/workflows`", "`./.github/workflows/x.yml`"):
+            self.assertEqual(self.prep("3 **CI.** The stack check", folder)[1].kind, "box-path", folder)
+
+    def test_should_prepare_as_before_when_the_touches_name_no_path_the_box_refuses(self):
+        for touches in ("`src/A.java`", "`.github/copilot-instructions.md`, `docs/workflows/ci.md`", "`docs/.github/workflows/x.yml`"):
+            p = Prep("3 **CI.** Document the check", touches)
+            p.prepare()
+            self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep"], touches)
+
+    def test_should_prepare_as_before_when_only_the_task_text_names_a_workflow(self):  # the split box-path's own action suggests
+        p = Prep("2 **Script.** Add `scripts/ci.sh` · after: 1\n  Verify: `.github/workflows/ci.yml` calls it", "`scripts/ci.sh`")
+        p.prepare()
+        self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep"])
+
+    def built(self, denied):
+        b = Built(denied)
+        with self.assertRaises(Halt) as h:
+            b.build()
+        return h.exception
+
+    def test_should_name_the_box_guard_not_the_spec_when_the_writer_asks_after_a_refused_workflow_write(self):
+        h = self.built(["/work/task/.github/workflows/stack.yml"])
+        self.assertEqual((h.kind, h.cause), ("box-path", escalation.IMPOSSIBLE))
+        self.assertIn("`.github/workflows/*`", h.reason)
+        self.assertIn("settle", escalation.action(h.kind)[1])
+        text = escalation.brief("f", 3, h.reason, h.kind, 0, 2, "$0.22", "/sb", None, [], Built.REPORT)
+        self.assertIn("land `.github/workflows/stack.yml` by hand?", text)  # the writer's question and draft reach the maintainer
+
+    def test_should_keep_a_spec_decision_when_the_refused_write_is_elsewhere(self):
+        h = self.built(["/work/task/src/A.java"])
+        self.assertEqual((h.kind, h.cause), ("decision", escalation.SPEC))
+
+
+class Prep(prepare.Prepare):
+    """prepare() with its steps recorded and the task's line and Touches given."""
+    def __init__(self, line, touches):
+        self.line, self.touches, self.steps, self.n = line, touches, [], 3
+
+    def task_line(self):
+        return self.line
+
+    def touched_paths(self):
+        return re.findall(r"`([^`]+)`", self.touches)
+
+    def __getattribute__(self, name):
+        if name in ("setup", "preflight", "check_gates", "jdk_prep"):
+            return lambda: self.steps.append(name)
+        return object.__getattribute__(self, name)
+
+
+class Built(build.Build):
+    """build() round 0 whose builder report asks a decision; the dispatch's denied writes given."""
+    round, head, base, plat, feedback, outputs, done, task_wt, ident = 0, "h", "b", None, "", [], "", Path("."), ()
+    REPORT = "### Decision needed\nThe box refused the write: land `.github/workflows/stack.yml` by hand?\n"
+
+    def __init__(self, denied):
+        self.denied_after = denied
+
+    def dispatch(self, *a, **k):
+        self.denied = self.denied_after
+        return self.REPORT
+
+    def commit(self, *a):
+        pass
+
+    def trust_check(self):
+        pass
 
 
 if __name__ == "__main__":

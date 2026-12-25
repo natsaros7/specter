@@ -11,7 +11,7 @@ import ratchet
 from core import SAFE, child_env
 from kitload import kit
 from stream import _open_regular
-from workspace import _git, tail_text
+from workspace import _git, box_refused, tail_text
 
 # a fix prompt: the last gate output's tail (the GATE FAILED line and the ### Gates block are at its end), the planner's diff's head
 GATE_OUT_MAX, DIFF_MAX = 64_000, 200_000
@@ -62,6 +62,9 @@ class Build:
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
         if escalation.asks_decision(self.last_report):  # after the trust check: a planted path still trips first
+            if refused := box_refused(getattr(self, "denied", []), rooted=True):  # the CLI's own denial list, not the report: the box guard's cause
+                raise Halt(1, f"the box refused the {role}'s write under {', '.join(f'`{g}`' for g in refused)} and the {role} asks "
+                              "for a decision: a human lands this file", kind="box-path")
             raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
         if not behaviour(self.last_report):  # after the trust check (a planted path trips first) and before the gates: one reformat
             self.last_report = self.dispatch(role, "reformat", f"{template}-{self.round}-reformat", None, True, shape=SHAPE,

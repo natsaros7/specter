@@ -119,7 +119,9 @@ def read_stdout(report):
              "bash": bash, "denials": [], "stream_ok": ok}
     for d in denials:
         inp = d.get("tool_input") if isinstance(d.get("tool_input"), dict) else {}
-        tools["denials"].append({"tool": _clip(d.get("tool_name"), 64), **({"cmd": _clip(inp["command"], 200)} if "command" in inp else {})})
+        path = inp.get("file_path", inp.get("notebook_path"))  # a refused Write, Edit or NotebookEdit: box-path names the box guard (#830)
+        tools["denials"].append({"tool": _clip(d.get("tool_name"), 64), **({"cmd": _clip(inp["command"], 200)} if "command" in inp else {}),
+                                 **({"file": _clip(path, 300)} if isinstance(path, str) else {})})
     if nbash > len(bash):
         tools["bash_dropped"] = nbash - len(bash)
     if truncated:
