@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, `organize.py --survey` and `--dry-run` run without the agents' token (#835)
+
+- A runtime-container config made every `organize.py` pass ask for `CLAUDE_CODE_OAUTH_TOKEN`, so an operator who only
+  wanted the board's Up next (`--survey`), or a dry run, had to put the agents' token in the environment. Neither
+  dispatches an agent, so both now load the config without it; every other pass and every task run still refuse a
+  container config with no token.
+
 ### Fixed, Waiting on you no longer lists old PRs from early run journals (#852)
 
 - A run's own PR shows from its journal for 7 days after it opened. An older one shows only while a refreshed list

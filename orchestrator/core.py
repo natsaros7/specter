@@ -56,7 +56,7 @@ def _runner(runners, role):
     return {"cmd": cmd, "model": model, "report": "file", "env_pass": env_pass}
 
 
-def load_config(path):
+def load_config(path, token=True):
     try:
         data = Path(path).read_bytes()
         raw = json.loads(data)
@@ -96,7 +96,7 @@ def load_config(path):
     if runtime == "container":
         if not allowed:
             die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
-        if not os.environ.get(BOX_TOKEN):
+        if token and not os.environ.get(BOX_TOKEN):  # token=False: a pass that dispatches no agent (#835)
             die("runtime", f"container needs {BOX_TOKEN} in the environment (see README, Container runtime)")
     if runtime == "host":  # the container example's runners (Bash, no permission prompts) must not run on the host
         for role, r in runners.items():
