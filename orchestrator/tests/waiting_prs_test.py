@@ -121,6 +121,16 @@ class Journal(Tmp):  # REQ-V400-03
         self.assertIsNone(board_prs.ask(ev))
         self.assertIsNotNone(board_prs.ask(ev[1:2] + ev[0:1] + ev[2:]))
 
+    def test_should_list_a_journaled_pr_only_within_a_week_unless_a_refresh_holds_it(self):  # #852
+        day = 86400
+        tier_run(self.state, f"{stamp(self.now - 8 * day)}-1", self.now - 8 * day, "spot")
+        self.assertEqual(self.prs(), [])  # eight days old, no refresh: an old journal, never a live ask
+        tier_run(self.state, f"{stamp(self.now - day)}-2", self.now - day, "spot", url="https://github.com/o/r/pull/10")
+        self.assertEqual([p["number"] for p in self.prs()], [10])
+        (self.state / "prs.json").write_text(json.dumps({"repos": {"o/r": {"fetched": self.now - 9 * day, "prs": [
+            {"number": 9, "title": "t", "url": "https://github.com/o/r/pull/9", "author": "u", "why": "human spot"}]}}}))
+        self.assertEqual(sorted(p["number"] for p in self.prs()), [9, 10])  # a refresh holds the old one: listed
+
     def test_should_not_show_a_pr_at_human_none_or_a_draft(self):
         tier_run(self.state, f"{stamp(self.now - 600)}-1", self.now - 600, "none")
         tier_run(self.state, f"{stamp(self.now - 500)}-2", self.now - 500, "required", draft=True)
