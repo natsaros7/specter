@@ -90,23 +90,23 @@ The match runs on agent-written output: a forged line can only turn a red into a
 
 `specter_run.py [--config <c>] cache [--ref <sha>]`, run from the sandbox checkout like `plan`. `depcache.fill`:
 
-1. **Which commit.** `--ref`, else the tip of `origin/<default branch>` (`Platform.default_branch()`, `main` without a
-   platform). Fetch it; refuse a ref that does not resolve.
-2. **Export** it with `gatebox.export` (one commit) into `~/.specter-run/work/cache-<ts>/tree`, the folder the VM shares.
-   The base for gates.py and the table is that same commit (the fill trusts it whole).
+1. **Which commit.** `--ref`, else the tip of origin's default branch (`git ls-remote --symref origin HEAD`, fetched with the
+   operator's own git: no platform token, `orchestrator/depcache.py#resolve`). A ref that names no commit exits 2.
+2. **Export** it twice with `gatebox.export` into `~/.specter-run/work/cache-<run id>/base` and `/tree`, the folder the VM
+   shares: the base for gates.py and the table is that same commit (the fill trusts it whole), mounted apart as a gate run's is.
 3. **Toolchains.** `toolchain.prep` (JDK) and `toolchain.prep_node` (Node) for that commit.
 4. **The networked run.** The gate's own `gatebox.argv`, called with `fill=True` (no second container path, Q4 condition).
    `fill` changes exactly four things: the cache mount is read-write (`-v <name>:/home/agent/.m2` without `:ro`); without
    `gate_docker` the network is the default bridge (`--network bridge`) instead of `none`, and with it the run sits inside
-   `gatebox.sidecar` exactly as a gate run does; no offline variables; `PREP` ends in `SAVE` instead of `exec`. `PREP`
+   `gatebox.sidecar` exactly as a gate run does; no offline variables; `FILL_PREP` (PREP whose tail saves) instead of `PREP`. `PREP`
    seeds `$HOME/.m2` and `$HOME/.npm` from `/home/agent/.m2/m2` and `/home/agent/.m2/npm` (an incremental refill keeps what it had); gates.py
-   runs every row (no `--scope`); then, whatever its exit code, `SAVE` replaces `/home/agent/.m2/m2` and `/home/agent/.m2/npm` with the run's
+   runs every row (no `--scope`); then, whatever its exit code, the tail replaces `/home/agent/.m2/m2` and `/home/agent/.m2/npm` with the run's
    `$HOME/.m2` and `$HOME/.npm` (copied to `*.new`, then swapped with `mv`). The host stamp was deleted before this run. Under `timeout` like a
    gate run; the container killed by name on every way out.
 5. **The proof.** A normal gate run (`--network none`, `cache=<name>` read-only, the offline variables), every row.
 6. **The stamp**, only when step 5 is green: the orchestrator writes the host file (atomic replace); no container.
-7. **Exit** 0 with both verdict lines and the volume's size, or 1 naming the step that failed. The journal (a `cache` run id)
-   records each step.
+7. **Exit** 0 with both verdict lines, 1 naming the step that failed, 2 on bad input (no key, no commit). The journal records
+   `toolchain` and a `cache` line per step; the work folder goes on every way out.
 
 The fill runs project code with network and a writable cache, so where it runs from is the trust decision (Q6): the
 default branch's tip, which the maintainer merged, or a commit the maintainer names by hand with `--ref`. It never runs on
