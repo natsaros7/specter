@@ -33,8 +33,9 @@ offer GO.
 ## Working on specter itself
 
 Only when the user asks to change specter (not to install it). Spec non-trivial changes in `.specs/features/` first.
-A change is mergeable only if every gate exits 0 (a docs-only change: G1 and G4, the `gates_docs_rows` of `.specs/spec-kit.json`). Run them from the repo root; they are non-interactive and G1 to G4 and G6 need no
-network or JDK, and the selftest works in a `mktemp` dir and leaves the tree untouched.
+A change is mergeable only if every gate exits 0 (a docs-only change: G1 and G4, the `gates_docs_rows` of
+`.specs/spec-kit.json`). Run them from the repo root; they are non-interactive and G1 to G4 and G6 need no network or JDK,
+and the selftest works in a `mktemp` dir and leaves the tree untouched.
 
 Normal way to run them: `sh tests/gates.sh --docker` (host security scanners make a bare run slow). Once per clone, enable the
 pre-push hook that runs them: `git config core.hooksPath .githooks`. The hook unsets `SELFTEST_ONLY` and refuses a dirty tree; `SPECTER_SKIP_GATES=1` or `git push --no-verify` skips it.
