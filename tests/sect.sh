@@ -1,5 +1,5 @@
-# Section helpers both selftests share; sourced by orchestrator/tests/lib.sh (G6), never run alone. The caller defines fail
-# and sets ONLY to " <ids> ", or to "  " for every section.
+# Section helpers both selftests share; sourced by orchestrator/tests/lib.sh (G6) and tests/lib.sh (G3), never run alone.
+# The caller defines fail and, before the first sect, sets ONLY to " <ids> ", or to "  " for every section.
 t_id=; t_at=$(date +%s); ran=0
 sect() { # <id> <title>: 0 if the section runs; prints the previous section's seconds
   [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac

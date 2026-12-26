@@ -11,9 +11,4 @@ fail() { echo "FAIL: $*"; exit 1; }
 VT='| Severity | Location | Evidence | Trigger | Consequence | Fix |\n|---|---|---|---|---|---|\n'  # the Review block's verdict table header (REQ-V060-13)
 gitq() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@" >/dev/null; }
 UQ=0  # fixture content counter: unique per call, no clock; tiers_guardrails.sh and tiers_base.sh share it
-t_id=; t_at=$(date +%s)
-sect() { # id title: 0 if the section runs; prints the previous section's seconds
-  [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac
-  now=$(date +%s); [ -z "$t_id" ] || echo "   [$t_id: $((now - t_at))s]"; t_id=$1; t_at=$now; echo "$1. $2"
-}
-sect_end() { [ -z "$t_id" ] || echo "   [$t_id: $(( $(date +%s) - t_at ))s]"; }
+. "$KIT/tests/sect.sh"  # sect, sect_end and sect_ids, shared with G6

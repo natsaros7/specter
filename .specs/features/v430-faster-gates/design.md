@@ -63,8 +63,8 @@ decides from what the base trusts.
 ## One section helper ([REQ-V430-09])
 
 `tests/sect.sh` holds what both drivers had a copy of: `sect`, `sect_end`, and the checks of the section list, now
-`sect_ids`. Each lib sources it after defining `fail` and `ONLY`; the shard calls stay in the drivers, since lever 5
-reworks them. One id pattern serves both drivers: G3 files glue sections as `fi; if sect <id>`, G6 files open each on its
+`sect_ids`. Each lib sources it after defining `fail`, and each driver sets `ONLY` before its first `sect`; the shard
+calls stay in the drivers. One id pattern serves both drivers: G3 files glue sections as `fi; if sect <id>`, G6 files open each on its
 own line, and the pattern takes either, giving the same 72 and 44 ids as each driver's own grep did. An unknown asked id
 exits 2 on both, as G3 did; G6 exited 1.
 

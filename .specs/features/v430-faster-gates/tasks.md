@@ -12,3 +12,4 @@ Deploy impact: none (kit files ship with a release; installed projects get them 
 - [x] 8 Test first: provenance takes a docs-only scoped block into main, from the base's key — [REQ-V430-08]
 - [x] 9 Test first: one section helper for both selftests, the G6 side, and the files at their budget split — [REQ-V430-09]
 - [x] 10 Test first: a section and its DEPS on one shard — [REQ-V430-10]
+- [x] 11 Refactor: G3 sources `tests/sect.sh` and drops its copies — [REQ-V430-09]
