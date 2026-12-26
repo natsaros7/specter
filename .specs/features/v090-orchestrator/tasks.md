@@ -187,7 +187,9 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Built 2026-12-26 (#332): `orchestrator/batch.py#form`, section `batch` and o2. A task that overlaps one already in waits,
     and a later disjoint task may still join. `plan` prints the batch's own worst case (its size × `max_dispatches`; the
     design's `max_agents` × `max_dispatches` is the bound). The v110 copy case became o2's fixture, because v110's tasks
-    have moved since 12-03.
+    have moved since 12-03. A line that cannot be read whole (an unclosed backtick or parenthesis, an empty token, no path)
+    runs alone, and `./`, `..` and a leading `/` are folded before comparing. The key lives in `orchestrator/core.py`
+    (`load_config`); the config examples keep the default, so they did not change.
 - [ ] 15 Shared state safe for parallel lines, in the single-task line: the plan comment's find, merge and post move
   out of `plan_row` into a plain function `record.plan_comment(plat, feature, rows=..., batch=...)` that holds an exclusive
   `fcntl.flock` on `~/.specter-run/locks/plan-<feature>.lock` from its find to its post, parses `- task N:` and `- batch:`

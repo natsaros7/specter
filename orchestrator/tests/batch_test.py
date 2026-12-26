@@ -24,7 +24,9 @@ class Overlap(unittest.TestCase):
              ("`tests/sections/*.sh`", "`tests/sections/x.sh`"), ("`a/*.py`", "`a/b/*.py`"),
              ("`features/*/requirements.md`", "`features/x/`"),
              ("`examples/acme-shop/eval/specs/<id>/`", "`examples/acme-shop/eval/specs/ord-160/tasks.md`"),
-             ("`docs/evals/<date>-x.md`", "`docs/evals/2026-12-03-x.md`"), ("`x.py`", "`docs/*.md`")]
+             ("`docs/evals/<date>-x.md`", "`docs/evals/2026-12-03-x.md`"), ("`x.py`", "`docs/*.md`"),
+             ("`./a/b.py`", "`a/b.py`"), ("`/a/b.py`", "`a/b.py`"), ("`a/`", "`a/b/../c.py`"), ("`./a/`", "`a/c.py`"),
+             ("`/`", "`a/b.py`"), ("`./`", "`x/y.py`")]
 
     def test_should_never_batch_two_tasks_whose_paths_overlap(self):
         for a, b in self.PAIRS:
@@ -44,6 +46,11 @@ class Alone(unittest.TestCase):
     def test_should_run_a_task_with_no_touches_alone_and_close_the_batch(self):
         self.assertEqual(form({1: None, 2: "`b.py`"}), [1])
         self.assertEqual(form({1: "`a.py`", 2: None, 3: "`c.py`"}), [1])
+
+    def test_should_run_a_task_alone_when_its_line_cannot_be_read_whole(self):  # review of #873: these read as no path at all
+        for line in ("`a.py` (x, `b.py`", "`c.py`, `a.py` (x, `b.py`", "``a.py``", ".", "`a.py`, ``", "`a.py"):
+            self.assertEqual(form({1: line, 2: "`b.py`, `a.py`"}), [1], line)
+            self.assertIsNone(batch.paths(line), line)
 
     def test_should_run_a_task_alone_when_an_item_names_no_path(self):
         self.assertEqual(form({1: "every station module", 2: "`b.py`"}), [1])

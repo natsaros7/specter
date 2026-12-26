@@ -6,6 +6,7 @@ warning only and has no folder rule), upgrade when the kit exposes a parser modu
 import sys
 sys.dont_write_bytecode = True
 import fnmatch
+import posixpath
 import re
 
 import core
@@ -21,7 +22,7 @@ def paths(line):
     out, item, text, depth, tick, start = [], [], "", 0, False, 0
     for i, ch in enumerate(line + ","):  # the sentinel comma closes the last item
         if ch == "`":
-            if tick and not depth:
+            if tick and not depth and line[start:i].strip():
                 item.append(line[start:i])
             tick, start = not tick, i + 1
         elif not tick and ch in "()":
@@ -32,13 +33,15 @@ def paths(line):
             out, item, text = out + item, [], ""
             continue
         text += ch
-    return None if tick else out  # an unclosed backtick: the last item was never read
+    return out if out and not tick and not depth else None  # an unclosed backtick or parenthesis: the rest was never read
 
 
 def norm(path):
-    """A `<...>` placeholder reads as `*`; a folder (a trailing `/`) as everything under it (fnmatch's `*` crosses `/`)."""
+    """A `<...>` placeholder reads as `*`; a folder (a trailing `/`) as everything under it (fnmatch's `*` crosses `/`); `./`, `..`
+    and a leading `/` are folded first, so one file never reads as two."""
     path = re.sub(r"<[^>]*>", "*", path.strip())
-    return path + "*" if path.endswith("/") else path
+    clean = posixpath.normpath(path).lstrip("/")
+    return "*" if clean in ("", ".") else clean + "/*" if path.endswith("/") else clean  # `/` or `.`: the whole tree
 
 
 def overlap(a, b):
