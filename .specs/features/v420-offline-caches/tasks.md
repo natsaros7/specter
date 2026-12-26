@@ -15,6 +15,8 @@ become guarded.
 - **Decisions.** Q1 to Q12 decided 2026-12-26 by the coordinating session on the recommendations (Q12 b), with four
   conditions folded in; the maintainer may overturn any. Draft PR on #861; the spike's numbers go there as a comment.
 - **Gates.** `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/main`, rc captured.
+- **State.** Tasks 1 to 8 in on the branch, draft PR #864; the live proof is `docs/evals/2026-12-26-gate-dep-cache.md`, the
+  upgrade step is on #863. Task 10's Status line waits for the maintainer's sign-off on Q1 to Q12.
 
 - [x] 1 **Decision gate.** Q1 to Q12 recorded as `decided:` in design.md (the coordinating session, 2026-12-26), the conditions folded into the requirements — [REQ-V420-02] [REQ-V420-03] [REQ-V420-04] [REQ-V420-06] [REQ-V420-07]
 - [x] 2 **Spike the fill and the offline run on factory.** Live, by hand; numbers and miss wording into design.md · after: 1 — [REQ-V420-01]
@@ -32,10 +34,10 @@ become guarded.
   Goal: a project's pinned Node installed once into `specter-node` and first on the gate's `PATH`; no `.nvmrc`, no Node
   Read: design.md Node; `orchestrator/toolchain.py#jdk`; `orchestrator/toolchain.py#prep`
   Gate: `sh tests/gates.sh --docker --only G6` exits 0
-- [ ] 6 **Docs and the acme move.** run-the-factory onboarding step, factory-config row, guardrails rows, README seeding, acme eval docs and `sandbox.sh --container`, CHANGELOG · after: 4, 5 — [REQ-V420-10] [REQ-V420-11]
+- [x] 6 **Docs and the acme move.** run-the-factory onboarding step, factory-config row, guardrails rows, README seeding, acme eval docs and `sandbox.sh --container`, CHANGELOG · after: 4, 5 — [REQ-V420-10] [REQ-V420-11]
   Gate: `sh tests/gates.sh --docker --only G4` and `--only G3` exit 0
-- [ ] 7 **Live proof on factory.** Fill and run offline: a Maven-wrapper project and the npm fixture, `--network none` in the argv · after: 6 — [REQ-V420-05]
+- [x] 7 **Live proof on factory.** Fill and run offline: a Maven-wrapper project and the npm fixture, `--network none` in the argv · after: 6 — [REQ-V420-05]
   Done: `docs/evals/<date>-gate-dep-cache.md` with the fill output, both green Gates blocks, the argv, the volume sizes
-- [ ] 8 **Upgrade step on #863.** Comment the step (set `gate_cache`, run `specter_run.py cache`) on #863 for the 0.17.0 notes; the first live gate after the upgrade confirms it there · after: 6 — [REQ-V420-14]
+- [x] 8 **Upgrade step on #863.** Comment the step (set `gate_cache`, run `specter_run.py cache`) on #863 for the 0.17.0 notes; the first live gate after the upgrade confirms it there · after: 6 — [REQ-V420-14]
 - [ ] 9 **Gate green.** `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/main` exits 0; both `spec_lint.py` runs exit 0 · after: 7 — [REQ-V420-12]
 - [ ] 10 **Close-out and PR.** Status `Done <date> (<PR>)`, design.md and the Drift Register true; one PR to `main` with the `### Behaviour`, `### Where to look`, `### Gates`, `### Review` and `### Verification` blocks and the `Deploy impact:` line · after: 9 — [REQ-V420-11] [REQ-V420-12]
