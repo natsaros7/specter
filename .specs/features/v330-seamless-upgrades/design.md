@@ -33,7 +33,7 @@ no-action and stub rule, the release tree streamed by `tests/gates.sh`, `kit/CON
 |---|---|---|
 | The dev label | `VERSION`, `kit/scripts/install.py` (`install`, `vtuple`, `notes`), `tests/gates.sh` (G4 row), `tests/readme_check.py` C5, `docs/overview/roadmap.svg`, release steps | [REQ-V330-01] |
 | No manual step | `kit/docs/upgrading.md`, two stubs, `.specs/.gitignore`, G3 15b | [REQ-V330-02] |
-| The real-release test | `tests/sections/upgrade.sh` (15r), `tests/sections.order`, `tests/gates.sh` (`--docker` stream) | [REQ-V330-03] |
+| The real-release test | `tests/sections/upgrade_head.sh` (15r), `tests/sections.order`, `tests/gates.sh` (`--docker` stream) | [REQ-V330-03] |
 | The kit contract | `kit/CONTRACT`, `orchestrator/kitload.py`, `orchestrator/gatebox.py`, `orchestrator/core.py`, G6 | [REQ-V330-04] |
 
 ### The dev label ([REQ-V330-01], Q1, Q2)
@@ -111,7 +111,7 @@ no-action and stub rule, the release tree streamed by `tests/gates.sh`, `kit/CON
   before any gate runs, and exports `SPECTER_RELEASE_TREE=/tmp/release`. The dirty-tree path sends nothing extra and
   15r skips there: a hand run. The pre-push hook refuses a dirty tree and `gates.py --head` gates a clean copy, so the run
   of record has the tree.
-- Section 15r (`tests/sections/upgrade.sh`, after 15c in `tests/sections.order`): the release tree from
+- Section 15r (`tests/sections/upgrade_head.sh`, after 15c in `tests/sections.order`): the release tree from
   `SPECTER_RELEASE_TREE`, else `git -C "$KIT" archive` of the last release when `$KIT/.git` exists and the tag resolves,
   else the SKIP line. The fixture: `git init`, `.claude/`, install with `--agents=claude`. Then it writes
   `spec-rules.md` from the release's template with three rows (`test -f hello.txt`, the lint, `--cites`), a feature
@@ -281,7 +281,7 @@ Order: 1, 2, 3, 4. The full task text is in tasks.md.
   `tests/sections/install.sh` (section 2), `tests/sections/uninstall.sh` (section 6), `CHANGELOG.md`.
 
 ### Task 3
-- **Touches:** `tests/gates.sh` (the `--docker` stream), `tests/sections/upgrade.sh` (15r), `tests/sections.order`,
+- **Touches:** `tests/gates.sh` (the `--docker` stream), `tests/sections/upgrade_head.sh` (15r), `tests/sections.order`,
   `tests/selftest.sh` (`G3_WEIGHT`).
 
 ### Task 4

@@ -67,12 +67,14 @@
       "tests/sections/quality.sh": 1,
       "tests/sections/ready.sh": 41,
       "tests/sections/scanners.sh": 17,
-      "tests/sections/tiers_evidence.sh": 87,
+      "tests/sections/tiers_base.sh": 55,
+      "tests/sections/tiers_evidence.sh": 32,
       "tests/sections/tiers_guardrails.sh": 60,
       "tests/sections/tiers_label.sh": 19,
       "tests/sections/track.sh": 11,
       "tests/sections/uninstall.sh": 19,
-      "tests/sections/upgrade.sh": 20,
+      "tests/sections/upgrade.sh": 19,
+      "tests/sections/upgrade_head.sh": 1,
       "tests/selftest.sh": 1
     },
     "functions": [
