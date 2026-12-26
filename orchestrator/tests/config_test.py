@@ -75,6 +75,33 @@ class GateCpus(unittest.TestCase):
         self.assertNotIn("unknown key", load(gate_cpus=6)[1])
 
 
+CONTAINER = {"runtime": "container", "container_allowed": "2026-12-26 t"}
+
+
+class GateCache(unittest.TestCase):
+    """v420 [REQ-V420-02]: gate_cache names the project's own dependency cache volume; no default, container runtime only."""
+    def load(self, **kw):
+        with mock.patch.dict(os.environ, {core.BOX_TOKEN: "t"}):
+            return load(**CONTAINER, **kw)
+
+    def test_should_have_no_cache_when_the_key_is_unset(self):
+        self.assertIsNone(self.load()[0]["gate_cache"])
+
+    def test_should_take_a_volume_name(self):
+        c, err = self.load(gate_cache="specter-cache-shop")
+        self.assertEqual(c["gate_cache"], "specter-cache-shop")
+        self.assertNotIn("unknown key", err)
+
+    def test_should_refuse_a_name_that_is_not_a_volume_or_belongs_to_something_else(self):
+        for bad in ("", 3, True, "-v", "Cache", "a", "x" * 65, "has space", core.BOX_M2, "specter-jdk", "specter-node",
+                    "specter-20261226T101010-123-gates-0"):
+            with mock.patch.dict(os.environ, {core.BOX_TOKEN: "t"}):
+                self.assertIn("gate_cache", dies(**CONTAINER, gate_cache=bad), bad)
+
+    def test_should_refuse_it_outside_runtime_container(self):
+        self.assertIn("gate_cache", dies(gate_cache="specter-cache-shop"))
+
+
 class AgentsToken(unittest.TestCase):
     """#835: a container config needs the agents' token only for a pass that may dispatch an agent."""
     def load(self, **kw):

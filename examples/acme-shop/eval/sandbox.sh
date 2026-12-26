@@ -3,11 +3,12 @@
 # Same as the README sandbox recipe, then the Maven Gates rows go through the JDK container so Maven never runs on
 # the host. The example's own Gates table is left as a real project would have it. Needs docker only at gate time.
 # --container: for the orchestrator's runtime container, whose gate container already holds the JDK and has no docker
-#   and no network: the Maven rows become `./mvnw -o ...` and run directly in it.
+#   and no network: the Maven rows stay `./mvnw ...` and run directly in it, offline from the config's `gate_cache` (v420:
+#   the gate adds --offline; a row's own -o would stop `specter_run.py cache` from filling it).
 set -eu
 dir=${1:?usage: sandbox.sh <dir under \$HOME> [--container]}
 case ${2-} in '') to='sh scripts/mvnw-docker.sh '; how='run in the container' ;;
-  --container) to='./mvnw -o '; how='run offline, directly (for runtime container)' ;;
+  --container) to='./mvnw '; how='left as ./mvnw, run offline from gate_cache (for runtime container)' ;;
   *) echo "sandbox: unknown option ${2-} (usage: sandbox.sh <dir> [--container])" >&2; exit 2 ;; esac
 # Resolve before the check ("$HOME/../../tmp/x" is text-under-$HOME but not real-under-$HOME), and never delete what
 # this script did not make: a non-empty dir needs the marker it writes below.

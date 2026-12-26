@@ -361,33 +361,5 @@ class RowsTest(unittest.TestCase):
         self.assertFalse(gatebox.rows("| Name | Value |\n|---|---|\n| a | `b` |\n"))
 
 
-class MavenTest(unittest.TestCase):
-    """runs_maven and argv(m2=): the gates' Maven cache is mounted only where a Gates row runs Maven (v263)."""
-    def base(self, text):
-        d = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, d)
-        if text is not None:
-            (d / ".specs/steering").mkdir(parents=True)
-            (d / ".specs/steering/spec-rules.md").write_text(text)
-        return d
-
-    def test_should_mount_the_cache_when_a_row_runs_mvnw(self):
-        self.assertTrue(gatebox.runs_maven(self.base("| Gate | Command |\n|---|---|\n| G1 | `./mvnw -B verify` |\n")))
-
-    def test_should_not_mount_it_when_no_row_runs_maven(self):
-        text = "Maven is the build tool (mvn).\n\n| Gate | Command |\n|---|---|\n| G1 | `sh tests/gates.sh --only G1` |\n"
-        self.assertFalse(gatebox.runs_maven(self.base(text)))
-
-    def test_should_mount_it_when_the_rules_cannot_be_read(self):
-        self.assertTrue(gatebox.runs_maven(self.base(None)))
-
-    def test_should_drop_only_the_cache_mount_when_m2_is_false(self):
-        args = ("n", "img", "4g", 6, "/base", "/exp", 60)
-        full, lean = gatebox.argv(*args), gatebox.argv(*args, m2=False)
-        k = full.index("specter-acme-m2:/m2ro:ro")
-        self.assertEqual(full[k - 1], "-v")
-        self.assertEqual(lean, full[:k - 1] + full[k + 1:])
-
-
 if __name__ == "__main__":
     unittest.main()

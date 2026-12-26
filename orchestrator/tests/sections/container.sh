@@ -21,7 +21,8 @@ mv "$C.good" "$C"
 ! grep -q bypassPermissions "$O/config.container.example.json" || fail "o6: the container example must not ask for bypassPermissions"
 # a green run through the fake docker: every dispatch gets exactly this prefix, split mounts included
 fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
-python3 -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c["gate_cpus"]=3; json.dump(c,open(p,"w"))' "$C.4"  # the boxes keep 2
+python3 -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c.update(gate_cpus=3, gate_cache="specter-o6-cache"); json.dump(c,open(p,"w"))' "$C.4"
+mkdir -p "$W/caches"; printf '{"volume": "specter-o6-cache", "commit": "c", "files": {}}\n' > "$W/caches/specter-o6-cache.json"  # v420: a proven fill
 task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"
@@ -38,7 +39,7 @@ runs = [a for a in runs if a not in gates]
 assert len(runs) == 3, f"want 3 dispatches (passlist, builder, inspector), got {len(runs)}"
 assert len(gates) == 1, f"want 1 gate container, got {len(gates)}"
 assert tok not in text and "docker.sock" not in text
-assert not any("specter-acme-m2" in x for a in runs for x in a), "an agent box must never get the gates' cache"
+assert not any("specter-o6-cache" in x for a in runs for x in a), "an agent box must never get the gates' cache (v420: the configured one)"
 rv, gen = ["/bin/sh", f"{fakes}/rv.sh", "clean"], ["sh", f"{fakes}/gen.sh"]
 seen = {}
 for a in runs:
@@ -94,14 +95,17 @@ name = g[g.index("--name") + 1]
 assert name == f"specter-{re.search(r'/work/([^/]+)$', work).group(1)}-gates-0", name
 base, exp = f"{work}/base", f"{work}/gates/0"
 prep = ('exec 2>&1 && '  # #773: one stream, so docker can't put the kept output after the Gates block
-        'mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+        'mkdir -p "$HOME/.m2" "$HOME/.npm" && lim=$(ulimit -f) && ulimit -f unlimited '
+        '&& { [ ! -d /home/agent/.m2/m2 ] || cp -R /home/agent/.m2/m2/. "$HOME/.m2/"; } '
+        '&& { [ ! -d /home/agent/.m2/npm ] || cp -R /home/agent/.m2/npm/. "$HOME/.npm/"; } '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 # v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it
-# v263 (#664): gate_cpus (3 here, the boxes keep 2), and no Maven cache mount: the fixture's only Gates row runs no Maven
+# v263 (#664): gate_cpus (3 here, the boxes keep 2); v420: the configured gate_cache read-only, and npm and Maven told to stay offline
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "3", "--pids-limit", "1024",
             "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp", "-e", "GATES_PASS_OUTPUT=1",
-            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-w", exp, "specter-box:0.2",
+            "-e", "npm_config_offline=true", "-e", "MAVEN_ARGS=--offline",
+            "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-v", "specter-o6-cache:/home/agent/.m2:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",
             "--specs", ".specs", "--file", f"{base}/.specs/steering/spec-rules.md"]
 expected += ["--scope", run_base]  # v265 (#653): a task round runs the rows its diff since the run base can affect
@@ -244,8 +248,8 @@ i=0; while [ ! -s "$S/driver.pid" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 
 i=0; while ! grep -q "^--- run" "$LOG" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 kill -TERM "$(cat "$S/driver.pid")"; i=0; while kill -0 "$(cat "$S/driver.pid")" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 grep -qx "specter-o6-builder-1" "$LOG" && grep -q "^--- kill" "$LOG" || fail "o6b: SIGTERM mid-dispatch must docker kill the box: $(cat "$LOG")"
-# PREP copies the m2 cache (196 MB in the real gate container) and must survive run()'s 10 MB file-size limit, which only the
-# fake docker's children inherit; run()'s output cap (stdout past 10 MB) must still hold. /m2ro is swapped for a 12 MB temp dir:
+# PREP copies the gate cache (357 MB in the v420 spike) and must survive run()'s 10 MB file-size limit, which only the
+# fake docker's children inherit; run()'s output cap (stdout past 10 MB) must still hold. CACHE_AT is swapped for a temp dir with 12 MB in m2/:
 # the closest proof without Docker.
 PREPT="$S/prep"; mkdir -p "$PREPT/m2/repo" "$PREPT/home" "$PREPT/src"; head -c 12000000 /dev/zero > "$PREPT/m2/repo/big.jar"
 head -c 12000000 /dev/zero > "$PREPT/src/big.bin"  # v262: the export is copied in the same lifted window, then the rows run in the copy
@@ -258,7 +262,7 @@ import gatebox
 t = Path(sys.argv[1])
 env = {**os.environ, "HOME": str(t / "home")}
 def go(name, gate):
-    cmd = ["sh", "-c", gatebox.PREP.replace("/m2ro", str(t / "m2")), "sh", "sh", "-c", gate]
+    cmd = ["sh", "-c", gatebox.PREP.replace(gatebox.CACHE_AT, str(t)), "sh", "sh", "-c", gate]
     return gatebox.run(cmd, name, t / (name + ".out"), t / "src", 60, env)
 assert go("ok", "pwd; echo fine") == 0, (t / "ok.out").read_text()
 assert (t / "home/.m2/repo/big.jar").stat().st_size == 12_000_000

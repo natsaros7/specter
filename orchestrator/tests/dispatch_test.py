@@ -191,12 +191,12 @@ class BoxPath(unittest.TestCase):
         for touches in ("`src/A.java`", "`.github/copilot-instructions.md`, `docs/workflows/ci.md`", "`docs/.github/workflows/x.yml`"):
             p = Prep("3 **CI.** Document the check", touches)
             p.prepare()
-            self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep"], touches)
+            self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep", "node_prep", "cache_check"], touches)
 
     def test_should_prepare_as_before_when_only_the_task_text_names_a_workflow(self):  # the split box-path's own action suggests
         p = Prep("2 **Script.** Add `scripts/ci.sh` · after: 1\n  Verify: `.github/workflows/ci.yml` calls it", "`scripts/ci.sh`")
         p.prepare()
-        self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep"])
+        self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep", "node_prep", "cache_check"])
 
     def built(self, denied):
         b = Built(denied)
@@ -229,7 +229,7 @@ class Prep(prepare.Prepare):
         return re.findall(r"`([^`]+)`", self.touches)
 
     def __getattribute__(self, name):
-        if name in ("setup", "preflight", "check_gates", "jdk_prep"):
+        if name in ("setup", "preflight", "check_gates", "jdk_prep", "node_prep", "cache_check"):
             return lambda: self.steps.append(name)
         return object.__getattribute__(self, name)
 
