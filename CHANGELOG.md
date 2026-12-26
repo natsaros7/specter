@@ -13,6 +13,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   conflicts on adjacent lines. A task with no Touches, or with a Touches item that names no path, runs alone. Nothing
   runs a batch yet: this is v090 task 14, the offline formation rule.
 
+### Added, the bar into the default branch in one command (#656)
+
+- `main_bar.py PR --repo R --review FILE` runs the bar for a PR into the default branch. When the base has moved, it
+  merges the base into the PR (a clean two-parent merge, pushed as a fast-forward, never a rebase). It gates that merge,
+  fills and checks the body, and runs provenance, which carries the review across a clean merge and refuses a hand edit
+  or a resolved conflict. It prints the merge line only while the base tip is still in the gated head, so a merge made
+  right away lands the gated tree (the line pins the head, not the base); when the base moves during a round, it merges
+  and gates again (`--rounds`, default 3). Before, every move of the base cost a rebase, a full gate run and a new review.
+
 ### Changed, a sharded G3 runs each section once (#656)
 
 - Each G3 child added the sections its own sections need, so a needed one ran in every child that held a needer: 12

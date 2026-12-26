@@ -92,4 +92,6 @@ python3 "$KIT/tests/merge_bar_test.py" || fail "33b: a merge bar case failed (FA
 python3 "$KIT/tests/lib_test.py" || fail "33b: a _lib case failed (FAIL lines above)"
 fi; if sect 33c "handover.py: tick, evidence links, hygiene and the body check (tests/handover_test.py, one line per case)"; then
 python3 "$KIT/tests/handover_test.py" || fail "33c: a handover case failed (FAIL lines above)"
+fi; if sect 33d "main_bar.py: merge the base in, gate it, fill, check, provenance, the tip re-checked (tests/main_bar_test.py)"; then
+python3 "$KIT/tests/main_bar_test.py" || fail "33d: a main bar case failed (FAIL lines above)"
 fi

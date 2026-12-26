@@ -79,3 +79,20 @@ it builds, weighs 26 s by `G3_WEIGHT`; three children still get 45, 45 and 44 s.
 |---|---|---|
 | A. One unit per DEPS chain (taken) | no section runs twice; one awk change, and G3 passes the list it already has | a big chain bounds a child once the shards outnumber it |
 | B. Each needer builds its own fixtures, as G6's parts do | any section can run on any child | many sections to rewrite, each paying its setup again |
+
+## One command for the bar into the default branch ([REQ-V430-11] [REQ-V430-12] [REQ-V430-13])
+
+`merge_bar.py` merges task PRs into a story branch and refuses the default branch, whose PRs the maintainer merges.
+Before this, a PR into the default branch took five hand steps (gate, fill, check, provenance, the merge line), and
+every move of the base cost a rebase, a full gate run and a fresh review. `gates.py --head` gates the head's own tree and
+only checks that it merges onto the base without a conflict, so after the base moved the tree that lands was never
+gated. `main_bar.py` merges the base into the PR instead: the reviewed commits stay byte for byte, provenance already
+carries a review across a clean two-parent merge of the base (and refuses one with a hand edit or a resolved conflict),
+and the gates run on the very tree GitHub's merge will make, as long as the base tip is still an ancestor of the head
+when the merge line prints. It runs each tool as a child process, so each keeps its own exit codes and checks.
+
+| Option | For | Against |
+|---|---|---|
+| A. Merge the base into the PR, gate the merge (taken) | no review lap when the base moves; the gated tree is the merged tree | a merge commit per move of the base in the PR's history |
+| B. Rebase, gate, review again | linear history | a review lap and a gate run per move of the base |
+| C. Gate the head alone, merge behind the base | no extra commit | the tree that lands was never gated |
