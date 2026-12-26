@@ -10,7 +10,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - With `gates_docs_rows` in `spec-kit.json` (specter's: G1 and G4), `gates.py --scope REF` runs only those rows when no
   changed path needs another row, and every row otherwise: a mix, an unclaimed path or a rules change runs them all. In
   `--head` mode a row counts as a docs row only when both the invoking checkout and the head list it, so a head cannot
-  widen its own list. A specter docs or spec head clears its gates in seconds instead of about 100 s.
+  widen its own list. A specter docs head clears its gates in seconds instead of about 100 s. G3 now also claims every spec folder
+  and the `.specs/kit` link, which it reads.
 - A `--head --base B --scope B` run now writes the green marker when it ran every row or the docs rows, so the pre-push
   hook skips that tree. This replaces v265's "a scoped run never writes the marker" for those two cases; a run
   scoped per row, or at a ref other than its base, still writes none.

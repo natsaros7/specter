@@ -56,7 +56,7 @@ decides from what the base trusts.
 
 | Option | For | Against |
 |---|---|---|
-| A. Docs rows or every row, into main only via provenance (taken) | a docs or spec PR clears in seconds; any code path still runs every row; one bar command for every PR | a key to keep in step with the `Runs on` globs (pinned by gates_head_test's own-table cases) |
+| A. Docs rows or every row, into main only via provenance (taken) | a docs PR clears in seconds; any code path still runs every row; one bar command for every PR | a key to keep in step with the `Runs on` globs (pinned by gates_head_test's own-table cases) |
 | B. The per-row scope at main too | the most rows skipped | a code change would merge without G6 or G2 when no glob of theirs matches: Nikos's yes covered docs only |
 | C. No marker for any scoped run (v265's rule as it was) | nothing changes in the hook | a docs head pays the full gates again at `git push`, so the bar saves nothing |
 

@@ -846,13 +846,16 @@ def floor(rows, paths):
 
 
 case("own table: docs/x.md runs G1 and G4", own_rows("docs/x.md", ["G1", "G4"]))
-case("own table: .specs/features/x/tasks.md runs G1 and G4", own_rows(".specs/features/x/tasks.md", ["G1", "G4"]))
+case("own table: .specs/features/x/tasks.md runs G1, G3 and G4 (G3 renders and lints every feature)",
+     own_rows(".specs/features/x/tasks.md", ["G1", "G3", "G4"]))
 case("own table: orchestrator/x.py runs G1 and G6 at least", own_rows("orchestrator/x.py", ["G1", "G6"], at_least=True))
 case("own table: kit/scripts/x.py runs every row", own_rows("kit/scripts/x.py", ALL))
 case("own table: .gitignore runs every row", own_rows(".gitignore", ALL))
 case("own table: every tracked path is claimed by a glob or is an intended fallback", all_claimed)
 case("own table, gates_docs_rows: docs/x.md runs G1 and G4 only", own_docs(["docs/x.md"], ["G1", "G4"]))
-case("own table, gates_docs_rows: a spec folder's tasks.md runs G1 and G4 only", own_docs([".specs/features/x/tasks.md"], ["G1", "G4"]))
+case("own table, gates_docs_rows: GO.md runs G1 and G4 only", own_docs(["GO.md"], ["G1", "G4"]))
+case("own table, gates_docs_rows: a spec folder's tasks.md runs every row", own_docs([".specs/features/x/tasks.md"], ALL))
+case("own table, gates_docs_rows: the self-hosted kit link .specs/kit runs every row", own_docs([".specs/kit"], ALL))
 case("own table, gates_docs_rows: a kit rules .md runs every row", own_docs(["kit/rules/x.md"], ALL))
 case("own table, gates_docs_rows: docs/reference.md (G3 reads it) runs every row", own_docs(["docs/reference.md"], ALL))
 case("own table, gates_docs_rows: docs/x.md with tests/x.py runs every row", own_docs(["docs/x.md", "tests/x.py"], ALL))
@@ -868,7 +871,8 @@ case("own table: a new zz/new.py runs G3 and G4 (G4's citations resolve bare nam
 case("own table: what G3 reads runs G3", floor(["G3"], [
     "tests/gates.sh", "tests/sections/selfhost.sh", "tests/x.py", "install.sh", "AGENTS.md", "CLAUDE.md", "README.md",
     "CHANGELOG.md", "VERSION", ".githooks/pre-push", ".specs/steering/x.md", ".specs/spec-kit.json", "kit/x.md",
-    "examples/acme-shop/x", "examples/cite-demo/x", ".specs/features/v090-orchestrator/design.md", "orchestrator/x.py",
+    "examples/acme-shop/x", "examples/cite-demo/x", ".specs/features/v090-orchestrator/design.md", ".specs/features/x/tasks.md",
+    ".specs/kit", "orchestrator/x.py",
     "docs/reference.md"]))
 case("own table: what G6 reads runs G6", floor(["G6"], [
     "tests/gates.sh", "tests/prop.py", "tests/live_limits.sh", "tests/live/factory/line.py", "tests/sections/quality.sh",

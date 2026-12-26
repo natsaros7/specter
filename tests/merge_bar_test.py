@@ -1540,10 +1540,14 @@ prov_case("--scoped on a head with no merge base with baseRefOid exits 2", S_RAN
 
 
 # v430 lever 3: into the default branch, a scoped block passes only for a diff that needs no row outside the base's
-# gates_docs_rows (REQ-V430-08)
+# gates_docs_rows (REQ-V430-08). Each refused block ran every row its diff's per-row scope needs, so only the docs rule
+# refuses it.
+D_TABLE = S_TABLE.replace("`docs/**` |", "`docs/**` `.specs/**` |") + "| G4 | Tests | `true` | `tests/**` |\n"
+
+
 def docs_repo():
-    """main lists G1 and G2 (the docs row) in gates_docs_rows; heads off it: docs only, docs and code, and one that widens
-    its own list to every row beside a code change."""
+    """main lists G1 and G2 (the docs row, which also claims .specs/) in gates_docs_rows; heads off it: docs only, docs and
+    code, code only, and one that widens its own list to G3 beside a code change (only its own list would pass it)."""
     t = Path(tempfile.mkdtemp(dir=TMP.name)) / "docs"
     git_(TMP.name, "init", "-q", "-b", "main", str(t))
 
@@ -1557,28 +1561,37 @@ def docs_repo():
         git_(t, "commit", "-q", "-m", msg)
         return git_(t, "rev-parse", "HEAD")
     kit = lambda rows: json.dumps({"gates_docs_rows": rows}) + "\n"
-    b = commit({".specs/steering/spec-rules.md": S_TABLE, ".specs/spec-kit.json": kit(["G1", "G2"])}, "base")
+    b = commit({".specs/steering/spec-rules.md": D_TABLE, ".specs/spec-kit.json": kit(["G1", "G2"])}, "base")
     heads = [commit(f, n, b) for n, f in (("d", {"docs/a.md": "a\n"}), ("m", {"docs/a.md": "a\n", "src/x.py": "x\n"}),
+                                          ("c", {"src/x.py": "x\n"}),
                                           ("w", {".specs/spec-kit.json": kit(["G1", "G2", "G3"]), "src/x.py": "x\n"}))]
     git_(t, "checkout", "-qf", "main")
     return [t, b] + heads
 
 
 try:
-    DREPO, DB, DD, DM, DW = docs_repo()
+    DREPO, DB, DD, DM, DC, DW = docs_repo()
 except Exception as e:  # a broken fixture fails its cases, never the run
     DREPO, DB = None, "0" * 40
-    DD = DM = DW = DB
+    DD = DM = DC = DW = DB
     print("FAIL the v430 docs fixture: %s" % e)
     failed.append("the v430 docs fixture")
-prov_case("without --scoped passes a scoped block when the diff needs only the base's gates_docs_rows", S_RAN, lambda: DD,
-          lambda: DB, 0, ["PASS", "docs only: 2 of 3 rows"], scoped=False, repo=lambda: DREPO)
-prov_case("without --scoped fails that block when the diff also needs a row outside gates_docs_rows", S_RAN, lambda: DM,
-          lambda: DB, 1, ["FAIL", "lane 'G3 Code' is skipped"], scoped=False, repo=lambda: DREPO)
-prov_case("without --scoped reads gates_docs_rows at the base: a head that widens its own list still needs every row", S_RAN,
-          lambda: DW, lambda: DB, 1, ["FAIL", "lane 'G3 Code' is skipped"], scoped=False, repo=lambda: DREPO)
-prov_case("without --scoped passes a full block on a docs-only diff", S_FULL, lambda: DD, lambda: DB, 0, ["PASS"], scoped=False,
-          repo=lambda: DREPO)
+SKIP = "skipped (out of scope)"
+D_BLOCK = lambda g2, g3, g4, verdict: G_ROWS % ("- G2 Docs: %s\n- G3 Code: %s\n- G4 Tests: %s" % (g2, g3, g4), verdict)
+D_DOC = D_BLOCK("pass (b)", SKIP, SKIP, "ready (2 passed, 2 out of scope)")
+D_NO_G4 = D_BLOCK("pass (b)", "pass (c)", SKIP, "ready (3 passed, 1 out of scope)")
+D_CODE = D_BLOCK(SKIP, "pass (c)", SKIP, "ready (2 passed, 2 out of scope)")
+D_FULL = D_BLOCK("pass (b)", "pass (c)", "pass (d)", "ready (4 passed)")
+for name, block, head, rc_want, want in (
+        ("passes a scoped block when the diff needs only the base's gates_docs_rows", D_DOC, lambda: DD, 0,
+         ["PASS", "docs only: 2 of 4 rows"]),
+        ("fails a block that ran a docs and code diff's per-row scope (main needs every row then)", D_NO_G4, lambda: DM, 1,
+         ["FAIL", "lane 'G4 Tests' is skipped"]),
+        ("fails a block that ran a code-only diff's per-row scope", D_CODE, lambda: DC, 1, ["FAIL", "is skipped"]),
+        ("reads gates_docs_rows at the base: a head that adds G3 to its own list still needs every row", D_NO_G4,
+         lambda: DW, 1, ["FAIL", "lane 'G4 Tests' is skipped"]),
+        ("passes a full block on a docs-only diff", D_FULL, lambda: DD, 0, ["PASS"])):
+    prov_case("without --scoped " + name, block, head, lambda: DB, rc_want, want, scoped=False, repo=lambda: DREPO)
 
 
 def subfolder_rules():

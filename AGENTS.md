@@ -38,7 +38,7 @@ network or JDK, and the selftest works in a `mktemp` dir and leaves the tree unt
 
 Normal way to run them: `sh tests/gates.sh --docker` (host security scanners make a bare run slow). Once per clone, enable the
 pre-push hook that runs them: `git config core.hooksPath .githooks`. The hook unsets `SELFTEST_ONLY` and refuses a dirty tree; `SPECTER_SKIP_GATES=1` or `git push --no-verify` skips it.
-The hook also exits 0 without gating when `python3 kit/scripts/gates.py --specs .specs --head <sha> --base <ref>` already passed HEAD's tree in full: every row of `.specs/steering/spec-rules.md` green (with `--scope <ref>`, G1 and G4 for a docs-only head) and the tree unchanged, no `--file`, none of the `gates_partial_env` variables set, the same Gates table at HEAD, and a base that is an ancestor of HEAD (marker under `<git common dir>/specter/green/`). That run's G3 lane is Python 3.8.
+The hook also exits 0 without gating when `python3 kit/scripts/gates.py --specs .specs --head <sha> --base <ref>` already passed HEAD's tree in full: every row of `.specs/steering/spec-rules.md` green (with `--scope` at that same `<ref>`, G1 and G4 for a docs-only head) and the tree unchanged, no `--file`, none of the `gates_partial_env` variables set, the same Gates table at HEAD, and a base that is an ancestor of HEAD (marker under `<git common dir>/specter/green/`). That run's G3 lane is Python 3.8.
 A set `SELFTEST_ONLY` makes `gates.sh` print `G3 PARTIAL` and exit 1.
 The gates' display names: G1 Yoda, G2 Sherlock, G3 Culling Game, G4 Black Mirror, G5 Capsule Corp, G6 MAGI.
 
