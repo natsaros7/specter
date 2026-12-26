@@ -142,6 +142,16 @@ class CauseTest(unittest.TestCase):
         self.assertEqual((escalation.cause("gates", None, out), escalation.spec_red(out)), ("correct stop", None))
         self.assertNotIn("edit the spec", escalation.action("gates", out, "x")[1])
 
+    def test_should_not_read_a_spec_cause_from_the_blocks_worker_text_when_a_scope_or_pass_row_quotes_fail(self):  # #701 round 2
+        end = "- started at: abc1234\n- commit: abc1234\n- verdict: not ready (1 failed, 0 not run)\n"
+        scope = "### Gates\n- 1 tests: FAIL (exit 1)\n- 2 citations: not run\n- scope: every row (unclaimed path docs/x citations: FAIL (exit 1)\n"
+        lane = "### Gates\n- 1 tests: FAIL (exit 1)\n- 2 G6 MAGI: pass (citations: FAIL (exit 1)\n"  # a lane row that passed, after the red one
+        for block in (scope, lane):
+            out = "boom\nGATE FAILED: 1 tests (exit 1)\n" + block + end
+            self.assertEqual((escalation.spec_red(out), escalation.cause("gates", None, out)), (None, "correct stop"), block)
+        spec = "FAIL x: no citation\nGATE FAILED: 1 citations (exit 1)\n### Gates\n- 1 citations: FAIL (exit 1)\n- 2 G6 MAGI: pass (ok)\n" + end
+        self.assertEqual(escalation.spec_red(spec), ("1 citations", "FAIL x: no citation"))
+
     def test_should_print_the_cause_under_the_category_in_the_brief(self):
         text = escalation.brief("f", 1, "x", "infra", 0, 1, "unknown", "/sb", None, [])
         self.assertIn("- category: infra fault\n- cause: environment\n- rung:", text)

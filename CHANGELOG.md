@@ -11,7 +11,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   gate output the reason names. The seat's brief now quotes that output under Evidence, or says the file is empty.
 - The spec cause read the last `GATE FAILED` line of the gate output. An output line with no last newline swallows
   gates.py's own line, so a forged one could turn a red test into "edit the spec" advice and skip the repeat-round halt.
-  The red gate now comes from the Gates block gates.py prints last.
+  The red gate now comes from the rows of the Gates block gates.py prints last, not from its scope line or a passing
+  row's quoted output.
 - A review table row marked `Non-blocker` counted as a blocker, so its clean reformat halted `review-shape`.
 - `organize.py` and `prepare.py` spelled out the follow-up and stop labels; each now comes from its one constant.
 - G6 o31q runs a story seat end to end: a spec hold asks the operations-manager seat on the spec station's box, its

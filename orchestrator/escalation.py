@@ -51,7 +51,10 @@ KINDS = {
 }
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
-FAIL_ROW = re.compile(r"^- (.+): FAIL \(exit -?\d+\)$")  # a red row of the Gates block gates.py prints
+# a row of the Gates block gates.py prints: the label is the trusted table's, so the shortest one wins and a pass row's quoted output
+# (worker text, last in the row) stays inside its status; the block's first line after the rows ends them (the scope line quotes paths)
+GATE_ROW = re.compile(r"^- (.+?): (pass \(.*\)|FAIL \(exit -?\d+\)|not run|skipped \(out of scope\))$")
+ROWS_END = ("- tree changed during gates", "- scope: ", "- started at: ")
 PROPOSAL_LINES = 30
 LINE_CUT, SECTION_CUT = " [cut]", "[cut: the rest is in the report]"  # section()'s marks; route rejects a release quote that carries one
 REASON_CAP = 700
@@ -168,7 +171,13 @@ def spec_red(out_text):
     last newline swallows gates.py's own GATE FAILED line, so a forged one would read as the last (#701)."""
     all_lines = out_text.splitlines() if out_text else []
     at = len(all_lines) - all_lines[::-1].index("### Gates") if "### Gates" in all_lines else len(all_lines)
-    failed = [m.group(1) for m in map(FAIL_ROW.match, all_lines[at:]) if m]
+    failed = []
+    for line in all_lines[at:]:
+        if line.startswith(ROWS_END):
+            break
+        row = GATE_ROW.match(line)
+        if row and row.group(2).startswith("FAIL"):
+            failed.append(row.group(1))
     # the parenthesised description is dropped: specter's own G3 label mentions citations but is the selftest
     if not (failed and SPEC_GATE.search(re.sub(r"\(.*?\)", "", failed[-1]))):
         return None

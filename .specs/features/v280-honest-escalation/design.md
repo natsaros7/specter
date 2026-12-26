@@ -356,6 +356,7 @@ then 6. The full task text is in tasks.md.
   `orchestrator/tests/sections/organize.sh` (o31q) and the unit tests named in REQ-V280-11.
 - The seat's box mounts its own work dir, not the run's, so a tip hold's output reaches the seat only through the brief.
   `spec_red` drives three things: the cause, the brief's "edit the spec" advice and the repeat-round exemption in
-  `task.py`; gates.py's block is the one part of the output no gate command writes after. The host runtime's
+  `task.py`; gates.py's block is the one part of the output no gate command writes after, but its scope line quotes paths
+  and a passing row quotes the gate's last output line, so only the rows count, each read with the shortest label. The host runtime's
   ignored-file check after a reformat (`git status --ignored` for the task worktree) is left out: no unit harness takes a
   real snapshot, so its red test needs a new fake mode and fixture, and the container runtime gates a fresh export.
