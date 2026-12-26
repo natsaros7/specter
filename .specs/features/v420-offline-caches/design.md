@@ -43,12 +43,15 @@ The volume's layout:
 
 The stamp lives on the host, not in the volume (The stamp check).
 
-`gatebox.argv(..., cache=<name or None>, fill=False)` replaces `m2=`: with a name it adds `-v <name>:/cache:ro`; without `docker` it
+`gatebox.argv(..., cache=<name or None>, fill=False)` replaces `m2=`: with a name it adds `-v <name>:/home/agent/.m2:ro`; without `docker` it
 also adds `-e npm_config_offline=true -e MAVEN_ARGS=--offline` (Q12; with `gate_docker` the gate has network and a task's new
-dependency may still download). The mount point is `/cache` in a gate and in the fill alike. `PREP`'s cache step becomes, in the lifted `ulimit -f` window as today:
+dependency may still download). The mount point is `/home/agent/.m2` (`gatebox.CACHE_AT`) in a gate and in the fill alike: the box image makes that directory
+empty and 0777, and Docker gives a fresh volume its mount point's mode, so the fill's host uid can write a new cache
+(the spike: at a path the image lacks, the volume is root's, 755, and the write is refused). It works with `specter-gate`
+and with `box_image` as the gate image alike; a gate's own HOME is `/tmp` (or the tree volume), so nothing else reads that path. `PREP`'s cache step becomes, in the lifted `ulimit -f` window as today:
 
 ```
-mkdir -p "$HOME/.m2" "$HOME/.npm" && { [ ! -d /cache/m2 ] || cp -R /cache/m2/. "$HOME/.m2/"; } && { [ ! -d /cache/npm ] || cp -R /cache/npm/. "$HOME/.npm/"; }
+mkdir -p "$HOME/.m2" "$HOME/.npm" && { [ ! -d /home/agent/.m2/m2 ] || cp -R /home/agent/.m2/m2/. "$HOME/.m2/"; } && { [ ! -d /home/agent/.m2/npm ] || cp -R /home/agent/.m2/npm/. "$HOME/.npm/"; }
 ```
 
 Both callers pass `cache=c["gate_cache"]` (Q8: the key's presence decides; `runs_maven` and its tests go). `GATE_M2` goes.
@@ -75,8 +78,9 @@ The stamp: `{"volume": <name>, "commit": <sha>, "ref": <name>, "filled": <UTC IS
 
 ### Cache misses ([REQ-V420-07], Q7)
 
-`gaterun.CACHE_MISS`, a tuple of regexes from the spike's recorded wording (npm's `ENOTCACHED`; Maven's offline
-"has not been downloaded from it before"; the wrapper's failed distribution fetch). In `Gates.gates`, after the
+`gaterun.CACHE_MISS`, a tuple of regexes from the spike's recorded wording (`docs/evals/2026-12-26-gate-dep-cache-spike.md`):
+`in offline mode and the artifact \S+ has not been downloaded from it before` (Maven), `^Failed to install the Maven
+distribution$` (wrapper 3.4), `^(curl|wget): Failed to fetch \S*apache-maven-` (wrapper 3.3), `^npm error code ENOTCACHED$` (npm). In `Gates.gates`, after the
 `env_fault` check, a red run whose output matches one halts `infra` (cause environment), quoting the line (cleaned,
 capped, as `env_fault` lines are) and naming `specter_run.py cache --ref <sha>` with a note that a dependency added by the
 task enters the cache only from a commit the maintainer trusts. `tip_run` gets the same check through the same function.
@@ -92,11 +96,11 @@ The match runs on agent-written output: a forged line can only turn a red into a
    The base for gates.py and the table is that same commit (the fill trusts it whole).
 3. **Toolchains.** `toolchain.prep` (JDK) and `toolchain.prep_node` (Node) for that commit.
 4. **The networked run.** The gate's own `gatebox.argv`, called with `fill=True` (no second container path, Q4 condition).
-   `fill` changes exactly four things: the cache mount is read-write (`-v <name>:/cache` without `:ro`); without
+   `fill` changes exactly four things: the cache mount is read-write (`-v <name>:/home/agent/.m2` without `:ro`); without
    `gate_docker` the network is the default bridge (`--network bridge`) instead of `none`, and with it the run sits inside
    `gatebox.sidecar` exactly as a gate run does; no offline variables; `PREP` ends in `SAVE` instead of `exec`. `PREP`
-   seeds `$HOME/.m2` and `$HOME/.npm` from `/cache/m2` and `/cache/npm` (an incremental refill keeps what it had); gates.py
-   runs every row (no `--scope`); then, whatever its exit code, `SAVE` replaces `/cache/m2` and `/cache/npm` with the run's
+   seeds `$HOME/.m2` and `$HOME/.npm` from `/home/agent/.m2/m2` and `/home/agent/.m2/npm` (an incremental refill keeps what it had); gates.py
+   runs every row (no `--scope`); then, whatever its exit code, `SAVE` replaces `/home/agent/.m2/m2` and `/home/agent/.m2/npm` with the run's
    `$HOME/.m2` and `$HOME/.npm` (copied to `*.new`, then swapped with `mv`). The host stamp was deleted before this run. Under `timeout` like a
    gate run; the container killed by name on every way out.
 5. **The proof.** A normal gate run (`--network none`, `cache=<name>` read-only, the offline variables), every row.
@@ -129,7 +133,7 @@ rm -rf "$D/$1" && cd /tmp && curl -fsSLO "https://nodejs.org/dist/v$1/$F" && cur
 ```
 
 `gate.Dockerfile`'s toolchain stage makes `/opt/specter-node` owned by its non-root user, so a fresh volume takes that
-owner; the tag moves to `specter-toolchain:0.2`. `toolchain.mount_node(v)`: `-v specter-node:/opt/specter-node:ro` and
+owner (the spike: without it the install's `mkdir` is refused); the tag moves to `specter-toolchain:0.2`. `toolchain.mount_node(v)`: `-v specter-node:/opt/specter-node:ro` and
 `PATH` with `/opt/specter-node/<v>/bin` first. Gate only: the box gets no Node (out of scope). Callers: `jdk_prep`'s
 neighbour in `Prepare.prepare`, `tip_run`, and the fill. A failed install halts `infra` quoting the last line.
 `SHASUMS256.txt` comes over the same TLS as the tarball, the trust sdkman's downloads get; `shortcut: Node's release is
@@ -178,16 +182,20 @@ sequenceDiagram
 
 ## The spike ([REQ-V420-01])
 
-Filled by task 2 from `docs/evals/<date>-gate-dep-cache-spike.md`.
+Done 2026-12-26: `docs/evals/2026-12-26-gate-dep-cache-spike.md` (a Maven-wrapper 3.4.0 backend and an npm frontend).
 
 | What | Measured |
 |---|---|
-| Maven-wrapper project: cache size after a networked rows run; after `dependency:go-offline` alone; what the second lacks | spike: pending |
-| npm fixture with a `package-lock.json` (one real dependency, `npm ci` and `npm run build`): `npm/` size, offline result | spike: pending |
-| Per-run copy of `m2/` and `npm/` into `$HOME` on `factory` (volume to container layer) | spike: pending |
-| Cache-miss wording: Maven offline, the wrapper without its distribution, npm `ENOTCACHED` (exact lines for `CACHE_MISS`) | spike: pending |
-| `MAVEN_ARGS=--offline` honoured through the script-only wrapper; `npm_config_offline=true` equal to `npm ci --offline` | spike: pending |
-| Node tarball install into a volume from `specter-toolchain` on the default bridge: time, size, `node -v` in the gate | spike: pending |
+| Maven-wrapper project: cache size after a networked rows run; after `dependency:go-offline` alone; what the second lacks | rows: 119 s, 145 MB with the wrapper dist; `go-offline`: 33 s, 207 MB, yet offline every row fails on two compile artifacts it never fetched (Q5 a confirmed) |
+| npm fixture with a `package-lock.json` (one real dependency, `npm ci` and `npm run build`): `npm/` size, offline result | a real frontend (546 packages): fill `npm ci` 44 s, lint 6 s, build 12 s, `~/.npm` 212 MB; offline `npm ci` 12 s, lint 10 s, build 17 s, all green |
+| Per-run copy of `m2/` and `npm/` into `$HOME` on `factory` (volume to container layer) | 333 to 367 ms warm, 1034 ms cold, for 357 MB in 3712 files |
+| Cache-miss wording: Maven offline, the wrapper without its distribution, npm `ENOTCACHED` (exact lines for `CACHE_MISS`) | recorded in the report; the four patterns in Cache misses |
+| `MAVEN_ARGS=--offline` honoured through the script-only wrapper; `npm_config_offline=true` equal to `npm ci --offline` | yes ("in offline mode"); yes. Without the npm variable an offline `npm ci` hangs 141 s, then `Exit handler never called!` |
+| Node tarball install into a volume from `specter-toolchain` on the default bridge: time, size, `node -v` in the gate | miss 3 s, hit 0 s, 202 MB; `v22.22.1`, npm 10.9.4, as the gate's host uid |
+
+Two design changes came out of it: the cache mounts at `/home/agent/.m2` (a fresh volume at a path the image lacks is not
+writable by the gate's uid), and the toolchain image needs `/opt/specter-node` owned by its user. A red row cuts a fill
+short (the later phases resolve nothing), so a project whose rows need Docker fills with `gate_docker`, as it gates.
 
 ## Trade-offs
 

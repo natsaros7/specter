@@ -17,7 +17,7 @@ become guarded.
 - **Gates.** `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/main`, rc captured.
 
 - [x] 1 **Decision gate.** Q1 to Q12 recorded as `decided:` in design.md (the coordinating session, 2026-12-26), the conditions folded into the requirements — [REQ-V420-02] [REQ-V420-03] [REQ-V420-04] [REQ-V420-06] [REQ-V420-07]
-- [ ] 2 **Spike the fill and the offline run on factory.** Live, by hand; numbers and miss wording into design.md · after: 1 — [REQ-V420-01]
+- [x] 2 **Spike the fill and the offline run on factory.** Live, by hand; numbers and miss wording into design.md · after: 1 — [REQ-V420-01]
   Goal: the cache layout, copy cost, `go-offline` gap, offline variables and cache-miss lines task 3 to 5 use are measured, not guessed
   Done: `docs/evals/<date>-gate-dep-cache-spike.md`; design.md The spike with no `spike: pending`
 - [ ] 3 **Key, mount, copy, guards; selftests moved.** Test first, then `load_config`, `argv(cache=)`, `PREP`, `GUARD_EXTRA`; `GATE_M2` and `runs_maven` gone · after: 2 — [REQ-V420-02] [REQ-V420-03] [REQ-V420-08] [REQ-V420-09] [REQ-V420-12]
