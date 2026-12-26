@@ -142,6 +142,21 @@ plan_in "$R/ok"
   && printf '%s\n' "$out" | grep -qF 'task 2: touches: `a.py`, `b.py` (wrapped)' && ! printf '%s\n' "$out" | grep -qF z.py || fail "o2: good spec wanted exit 0, ready [2], touches (rc=$rc): $out"
 after=$(cd "$R/ok" && git status --porcelain; find . -path ./.git -prune -o -type f -print | sort | xargs cksum)
 [ "$before" = "$after" ] || fail "o2: plan changed the repo tree"
+printf '%s\n' "$out" | grep -qxF "batch: 2 (max_agents 1; worst case 7 dispatches)" || fail "o2: plan must print the batch, one task by default: $out"
+python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["max_agents"]=2; json.dump(c, open(sys.argv[2], "w"))' "$C" "$TMP/c2.json"
+repo "$R/two" "In progress" '- [x] 1 first — [REQ-F-01]
+- [ ] 2 second · after: 1 — [REQ-F-01]
+  wrapped, so its checkbox line is not next to task 3 (v090 task 14)
+- [ ] 3 third · after: 1 — [REQ-F-01]' '### Task 2: second
+
+- **Touches:** `a.py` (`main`)
+
+### Task 3: third
+
+- **Touches:** `b/c.py`'
+rc=0; out=$(cd "$R/two" && run --config "$TMP/c2.json" plan f 2>&1) || rc=$?
+[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qxF "batch: 2, 3 (max_agents 2; worst case 14 dispatches)" \
+  || fail "o2: max_agents 2 wanted the disjoint tasks 2 and 3 in one batch (rc=$rc): $out"
 [ -z "$(ls -A "$HOME/.specter-run/work" 2>/dev/null)" ] || fail "o2: leftover work dir: $(ls "$HOME/.specter-run/work")"
 [ ! -e "$HOME/.specter-run/journal" ] || fail "o2: plan wrote a journal"
 [ -z "$(git -C "$R/ok" worktree list | sed 1d)" ] || fail "o2: leftover git worktree"

@@ -10,13 +10,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
 
+import batch
 from core import STATE, Journal, _show, _term_to_exit, load_config, preconditions, ready_tasks, touches
 from halt import Halt
 from operations import by_hand
 from workspace import Workspace
 
 
-def plan(repo, feature):
+def plan(repo, feature, cfg):
     fails = preconditions(repo, feature)
     if fails:
         print("preconditions: FAIL", *[f"  - {f}" for f in fails], sep="\n")
@@ -25,15 +26,17 @@ def plan(repo, feature):
     ready = ready_tasks(_show(repo, f"{base}/tasks.md"))
     print("preconditions: ok")
     print("ready: " + (", ".join(map(str, ready)) or "none"))
-    design = _show(repo, f"{base}/design.md")
+    design, tasks_md = _show(repo, f"{base}/design.md"), _show(repo, f"{base}/tasks.md")
     for n in ready:
         print(f"  task {n}: touches: {touches(design, n) or 'none declared (runs alone)'}")
+    first = batch.form(ready, lambda n: touches(design, n), tasks_md, cfg["max_agents"])  # v090 task 14: offline, nothing runs it yet
+    print(f"batch: {', '.join(map(str, first)) or 'none'} (max_agents {cfg['max_agents']}; worst case {len(first) * cfg['max_dispatches']} dispatches)")
     # #754: a ready task that names a guarded path is a by-hand task; say so before any dispatch spends on it. The run's own
     # guard (Workspace.guarded) on this checkout (tiers.py and the Gates rows as checked out, autonomy.md at HEAD), so plan and
     # the trust check agree on what is guarded.
     here = SimpleNamespace(base_wt=repo, sandbox=repo, base="HEAD", journal=SimpleNamespace(write=lambda *a, **k: None))
     try:
-        lines, _ = by_hand(_show(repo, f"{base}/tasks.md"), design, lambda paths: Workspace.guarded(here, paths))
+        lines, _ = by_hand(tasks_md, design, lambda paths: Workspace.guarded(here, paths))
     except Halt as e:
         lines = [f"guard check skipped: {e.reason}"]
     for line in lines:
@@ -114,7 +117,7 @@ def main(argv=None, state=STATE):
         return 0
     cfg = load_config(args.config)
     if args.cmd == "plan":
-        return plan(Path.cwd(), args.feature)
+        return plan(Path.cwd(), args.feature, cfg)
     from task import run_task
     journal = Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
     plat = None

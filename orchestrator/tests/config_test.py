@@ -137,6 +137,18 @@ class RunnerModel(unittest.TestCase):
         self.assertEqual(load(runners=runner("builder"))[0]["runners"]["builder"]["model"], "claude-haiku-5-5")
 
 
+
+class MaxAgents(unittest.TestCase):  # v090 task 14: tasks of one feature run at once
+    def test_should_default_to_one_agent(self):
+        self.assertEqual(load()[0]["max_agents"], 1)
+
+    def test_should_take_one_to_three(self):
+        self.assertEqual([load(max_agents=n)[0]["max_agents"] for n in (1, 2, 3)], [1, 2, 3])
+
+    def test_should_refuse_anything_else(self):
+        for bad in (0, 4, 2.0, "2", True):
+            self.assertIn("max_agents", dies(max_agents=bad))
+
 if __name__ == "__main__":
     os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
     unittest.main(verbosity=0)
