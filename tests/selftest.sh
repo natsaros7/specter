@@ -12,23 +12,23 @@ ids=$(for f in $FILES; do grep -o 'sect [0-9a-z]* "' "$KIT/tests/sections/$f.sh"
 [ "$ids" = "$(cat "$KIT/tests/sections.order")" ] || fail "section ids differ from tests/sections.order (added, moved or reordered a section: change both)"
 on_disk=$(cd "$KIT/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
 [ "$(printf '%s\n' $FILES | sort)" = "$on_disk" ] || fail "FILES differs from tests/sections/*.sh (list every section file)"
+# A section that reads what an earlier one built lists it in DEPS (needer:needed), and the needed one runs as well.
+DEPS="3:2 4:2 6:2 5f2:5f 5g:5f 5h:5g 5i:5g 5j:5f 5k:5f 5l:5f 8:7 10:5f 11:5f 12:5f 13b2:13b 13b3:13b2 13c2:13c 13c3:13 13d:13c2 11c:11b 11d:11b 11e:11b 14b:14 15b:15 15c:15 27b:27 27c:27 27d:27"
 # GATES_PAR=1 and no SELFTEST_ONLY: GATES_SHARDS_G3 children (tests/gates.sh sets it from the CPUs; unset runs in line), split
-# by section seconds (tests/shard.sh); each child adds its own DEPS below, so a needed section can run in two children.
-# shortcut: seconds measured 2026-12-18 at d4bca0a, an unlisted section weighs 1; re-measure when one shard runs 1.5x another.
-G3_WEIGHT="33b:18 13c3:6 13c2:6 34f:5 33c:5 13e:5 11:5 32:3"
+# by section seconds (tests/shard.sh); a section and its DEPS go to one child, so none runs twice (#656).
+# shortcut: seconds measured 2026-12-25 at e5e4017, an unlisted section weighs 1; re-measure when one shard runs 1.5x another.
+G3_WEIGHT="33b:21 11:16 13c2:8 13e:6 13c3:6 33c:5 34f:5 32:3"
 # No section may write bytecode into the kit: sections copy $KIT/kit/scripts, and the children share it. `python3 -I`
 # ignores PYTHONDONTWRITEBYTECODE, so an -I snippet that imports kit modules sets sys.dont_write_bytecode itself.
 pyc() { find "$KIT/kit" -name __pycache__ | sort; }; pyc0=$(pyc)
 PYC="a section wrote bytecode into the kit (a python3 -I import without sys.dont_write_bytecode)"
 if [ "${GATES_PAR:-0}" = 1 ] && [ -z "${SELFTEST_ONLY:-}" ] && [ "${GATES_SHARDS_G3:-1}" -gt 1 ]; then
-  rc=0; sh "$KIT/tests/shard.sh" G3 "$GATES_SHARDS_G3" SELFTEST_ONLY "$G3_WEIGHT" 1 "$KIT/tests/sections.order" "$0" || rc=$?
+  rc=0; sh "$KIT/tests/shard.sh" G3 "$GATES_SHARDS_G3" SELFTEST_ONLY "$G3_WEIGHT" 1 "$KIT/tests/sections.order" "$0" "$DEPS" || rc=$?
   [ "$(pyc)" = "$pyc0" ] || { echo "FAIL: $PYC: $(pyc)"; [ "$rc" != 0 ] || rc=1; }
   exit "$rc"
 fi
 
-# SELFTEST_ONLY="13e 13c": run only the named sections (ids as in the echoed headers), after the setup above.
-# A section that reads what an earlier one built lists it in DEPS (needer:needed), and the needed one runs as well.
-DEPS="3:2 4:2 6:2 5f2:5f 5g:5f 5h:5g 5i:5g 5j:5f 5k:5f 5l:5f 8:7 10:5f 11:5f 12:5f 13b2:13b 13b3:13b2 13c2:13c 13c3:13 13d:13c2 11c:11b 11d:11b 11e:11b 14b:14 15b:15 15c:15 27b:27 27c:27 27d:27"
+# SELFTEST_ONLY="13e 13c": run only the named sections (ids as in the echoed headers) and their DEPS, after the setup above.
 ONLY=" ${SELFTEST_ONLY:-} "
 case "${SELFTEST_ONLY:-x}" in *[![:space:]]*) ;; *) echo "selftest: SELFTEST_ONLY is blank" >&2; exit 2;; esac
 for n in ${SELFTEST_ONLY:-}; do  # a typo must not turn into a green run of nothing

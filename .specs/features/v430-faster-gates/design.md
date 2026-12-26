@@ -67,3 +67,15 @@ decides from what the base trusts.
 reworks them. One id pattern serves both drivers: G3 files glue sections as `fi; if sect <id>`, G6 files open each on its
 own line, and the pattern takes either, giving the same 72 and 44 ids as each driver's own grep did. An unknown asked id
 exits 2 on both, as G3 did; G6 exited 1.
+
+## A section and its DEPS on one shard ([REQ-V430-10])
+
+Each G3 child added the DEPS of its own ids, so a needed section ran in every child that held a section needing it: at
+main, 12 sections ran twice, 90 runs for 72 ids. `tests/shard.sh` now joins each pair's ids into one unit (union-find in
+awk) and places the units longest first. The largest unit, 5f and the ten sections that read what it builds, weighs 26 s
+by `G3_WEIGHT`; three children still get 45, 45 and 44 s.
+
+| Option | For | Against |
+|---|---|---|
+| A. One unit per DEPS chain (taken) | no section runs twice; one awk change, and G3 passes the list it already has | a big chain bounds a child once the shards outnumber it |
+| B. Each needer builds its own fixtures, as G6's parts do | any section can run on any child | many sections to rewrite, each paying its setup again |
