@@ -41,20 +41,20 @@ have to change every station. On an owned object it changes one class.
 
 | Workspace member | G6 sections that exercise it | Gap |
 |---|---|---|
-| `verify`, `snapshot`, `gitstate`, `taskgit` | o4 escape cases (`orchestrator/tests/sections/line.sh#esc4`: commit, escape, tag, sbwrite, basewrite, pyc, gatetamper, basecommit, baseskip, redirect, filter), o5 (`pyc`, `redit`), o22 (the guard on `dispatch.py`'s inspector check) | no `# guard:` marker on any `verify` branch |
+| `verify`, `snapshot`, `gitstate`, `taskgit` | o4e escape cases (`orchestrator/tests/sections/line.sh#esc4`: commit, escape, tag, sbwrite, basewrite, pyc, gatetamper, basecommit, baseskip, redirect, filter), o5 (`pyc`, `redit`), o22 (the guard on `dispatch.py`'s inspector check) | no `# guard:` marker on any `verify` branch |
 | `commit`, `nested_repos` | o4 (every round), o7 (the `nested` plant), o25 (the tick before a commit), o31 (the spec station's nested check) | no marker on `commit`'s nested check |
-| `git` | every o4 and o5 run | the failure halt ("failed in the task worktree") |
-| `at_base` | o4 (`card3`: "roles/inspector.md missing at base"), every run's card and spec reads | none |
-| `guarded` | o4 (trust, orchwrite, donewrite, reqwrite, taskswrite, rename), o7, o30 (`card_guarded`), o31 (`guard_check`) | the "tiers.py missing at base" halt |
-| `kit` | o4 (tier and ready children get no `DOCKER_*`), o5, o11, o31 (spec_lint) | a script missing at base returns None |
+| `git` | every o4 part's and o5's run | the failure halt ("failed in the task worktree") |
+| `at_base` | o4b (`card3`: "roles/inspector.md missing at base"), every run's card and spec reads | none |
+| `guarded` | o4e (trust, orchwrite, donewrite, reqwrite, taskswrite, rename), o7, o30 (`card_guarded`), o31 (`guard_check`) | the "tiers.py missing at base" halt |
+| `kit` | o4d (tier and ready children get no `DOCKER_*`), o5, o11, o31 (spec_lint) | a script missing at base returns None |
 | `check_remote` | o5 (a marked bare remote; "not made by specter") | the pushurl refusal and the `insteadOf` refusal |
-| `gates_env` | o4 (`denv`: the gates child and the preflight get `DOCKER_HOST`) | none |
-| `changed` | o4 trust cases | none |
+| `gates_env` | o4d (`denv`: the gates child and the preflight get `DOCKER_HOST`) | none |
+| `changed` | o4e trust cases | none |
 | worktree setup in `prepare.setup` and `spec_station.setup` | o4, o31 | the "cannot create a worktree at the base" halt |
 | reviewer worktree in `review.review` | o5 (`redit`, `pyc`: "reviewer edited code") | none |
 | `inv["work"]` in `route.consult` | o22 (guard on `route.py`) | none |
 | gate export in `gaterun.gate_container` | o6 (the gate argv mounts `work/gates/0`) | none |
-| `_cleanup` | o4 (green and STOP leave no worktree), o5 (clean) | none |
+| `_cleanup` | o4 and o4e (green and STOP leave no worktree), o5 (clean) | none |
 
 ## Requirements
 

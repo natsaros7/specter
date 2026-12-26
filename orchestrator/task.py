@@ -132,7 +132,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         locks.append((f"task-{plat.repo.replace('/', '_')}-{feature}-{n}", f"task {feature}/{n}"))
     for name, what in locks:
         why = lock(name, what)[1]  # the fd stays open: the lock lives until this process ends
-        if why:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=u
+        if why:  # guard: ORCH_SELFTEST_ONLY=o17t O17_CASE=u
             print(f"task: {why}", file=sys.stderr)
             return 2
     run = TaskRun(cfg, sandbox, feature, n, journal, plat)

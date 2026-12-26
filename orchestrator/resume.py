@@ -108,10 +108,10 @@ class Resume:
         """The event's actor is a listed maintainer and neither the bot nor a bot account; a missing event or actor is not."""
         a = (e or {}).get("actor") or {}
         login = a.get("login")
-        if login not in self.plat.maintainers:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+        if login not in self.plat.maintainers:  # guard: ORCH_SELFTEST_ONLY=o17e O17_CASE=e
             return False
         # the bot's login is the bot whatever the actor's type says (a user named like it is no maintainer), hence the type forced to Bot
-        if self.plat.is_our_bot({**a, "type": "Bot"}) or a.get("type") == "Bot":  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+        if self.plat.is_our_bot({**a, "type": "Bot"}) or a.get("type") == "Bot":  # guard: ORCH_SELFTEST_ONLY=o17e O17_CASE=e
             return False
         return True
 
@@ -139,7 +139,7 @@ class Resume:
             return self.escalation_row(pr)
         rel = []  # the PRs since the last reset
         for p in self.prs:
-            if (p.get("createdAt") or "") < self.since and self.mark(p) not in self.pushes:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+            if (p.get("createdAt") or "") < self.since and self.mark(p) not in self.pushes:  # guard: ORCH_SELFTEST_ONLY=o17e O17_CASE=e
                 continue
             rel.append(p)
         if len(rel) > 1:
@@ -228,7 +228,7 @@ def unmerged(plat, feature, n, tasks_md):
     for m in sorted(m for m, ticked, _ in items if ticked and m in pre):
         rows = plat.prs("state,number", "--head", f"orch/{feature}/task-{m}")
         live = [r["number"] for r in rows if r["state"] == "OPEN"]
-        if live and not any(r["state"] == "MERGED" for r in rows):  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=j
+        if live and not any(r["state"] == "MERGED" for r in rows):  # guard: ORCH_SELFTEST_ONLY=o17j O17_CASE=j
             bad.append((m, live[0]))
     return bad
 

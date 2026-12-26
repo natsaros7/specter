@@ -71,7 +71,7 @@ class Publish:
         r = _git(self.sandbox, "branch", self.branch, self.head)
         try:
             # a refused push earlier left this branch local: it is reset to this head, but one the remote holds is never forced
-            if r.returncode and self.plat.remote_sha(f"refs/heads/{self.branch}") is not None:  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=q
+            if r.returncode and self.plat.remote_sha(f"refs/heads/{self.branch}") is not None:  # guard: ORCH_SELFTEST_ONLY=o17j O17_CASE=q
                 raise Halt(1, f"git branch {self.branch} failed: {r.stderr.strip()}", kind="infra")
             if r.returncode:
                 r = _git(self.sandbox, "branch", "-f", self.branch, self.head)

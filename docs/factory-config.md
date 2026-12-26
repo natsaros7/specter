@@ -49,6 +49,8 @@ Read from the operator's shell, never from the config:
   dispatch no agent.
 - `SPECTER_EGRESS_WAIT_S`: seconds a container task waits for the egress relay's ready line (default 10, range above 0 up to
   300); a bad value halts `infra` before anything is made (`orchestrator/egress.py#start`).
+- `SPECTER_BOX_GONE_S`: seconds a killed box may take to stop before the run halts (default 5, range 0 to 300; any other
+  value keeps 5). A shorter wait only halts sooner (`orchestrator/core.py#_box_kill`); the selftest sets 0.5.
 
 ## Runner notes
 

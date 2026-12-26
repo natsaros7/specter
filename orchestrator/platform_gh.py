@@ -187,7 +187,7 @@ class Platform:
     def events(self, number):
         """Every page of an item's events (a PR is an item), oldest first: the newest of a kind is the last."""
         events = self._list(f"issues/{number}/events?per_page=100")
-        events.sort(key=lambda e: e.get("created_at") or "")  # guard: ORCH_SELFTEST_ONLY=o17 O17_CASE=e
+        events.sort(key=lambda e: e.get("created_at") or "")  # guard: ORCH_SELFTEST_ONLY=o17e O17_CASE=e
         return events
 
     def prs(self, fields, *args):

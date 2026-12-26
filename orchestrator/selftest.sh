@@ -14,8 +14,10 @@ for n in ${ORCH_SELFTEST_ONLY:-}; do  # a typo must not turn into a green run of
 done
 # GATES_PAR=1 (the gate container, which has spare cores) and no ORCH_SELFTEST_ONLY: GATES_SHARDS_G6 children (tests/gates.sh sets
 # it from the CPUs), split by section seconds (tests/shard.sh). A guard run sets ORCH_SELFTEST_ONLY, so it never shards.
-# shortcut: seconds measured 2026-12-18 at d4bca0a, an unlisted section weighs 4; re-measure when one shard runs 1.5x another.
-G6_WEIGHT="o4:40 o17:31 o5:27 o6:21 o19:20 o14:18 o32:16 o11:16 o7:14 o31:12"
+# shortcut: seconds measured 2026-12-18 at d4bca0a (the parts of o4, o5, o6, o17, o31: 2026-12-26, #656), an unlisted section weighs 4;
+# re-measure when one shard runs 1.5x another.
+G6_WEIGHT="o19:20 o14:18 o11:16 o32:16 o31l:15 o4c:15 o4e:15 o4b:14 o7:14 o31:13 o5c:13"
+G6_WEIGHT="$G6_WEIGHT o5b:12 o17:11 o4d:11 o5d:11 o17e:10 o17j:10 o5:10 o5e:10 o6:9 o6b:8 o17t:7 o4:5"
 if [ "${GATES_PAR:-0}" = 1 ] && [ -z "${ORCH_SELFTEST_ONLY:-}" ]; then
   rc=0; sh "$O/../tests/shard.sh" G6 "${GATES_SHARDS_G6:-4}" ORCH_SELFTEST_ONLY "$G6_WEIGHT" 4 "$O/tests/sections.order" "$0" || rc=$?
   exit "$rc"

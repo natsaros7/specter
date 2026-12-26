@@ -14,6 +14,7 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
+import knobs
 import toolchain
 from kitload import contract_fail, kit
 
@@ -184,17 +185,16 @@ def box_cmd(box, cmd, cwd, timeout_s):
             str(timeout_s + 30), *(("sh", "-c", toolchain.PATH_FIRST + 'exec "$@"', "sh") if box.get("jdk") else ()), *cmd]
 
 
-def _box_kill(name, env, confirm=True, wait_s=5):
-    """SIGKILL on the docker client leaves the container running: kill it by name, then (confirm) require that it is gone or
-    stopped (--rm removes it a moment later; a stopped container runs nothing). Raises RuntimeError when `docker container
-    inspect` still finds it running or cannot say."""
+def _box_kill(name, env, confirm=True):
+    """SIGKILL on the docker client leaves the container running: kill it by name, then (confirm) require it gone or stopped (--rm removes
+    it a moment later; a stopped one runs nothing). RuntimeError when `docker container inspect` still finds it running or cannot say."""
     try:
         subprocess.run(["docker", "kill", name], env=env, capture_output=True, timeout=30)
     except (OSError, subprocess.TimeoutExpired):
         pass  # the inspect below decides
     if not confirm:
         return
-    deadline, r = time.monotonic() + wait_s, None
+    deadline, r = time.monotonic() + knobs.seconds("SPECTER_BOX_GONE_S", 5), None  # a shorter wait only halts sooner (fail closed)
     while True:
         try:
             r = subprocess.run(["docker", "container", "inspect", "--format", "{{.State.Running}}", name], env=env, capture_output=True,

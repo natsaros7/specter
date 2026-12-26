@@ -1,6 +1,5 @@
-if sect o17 "resume: the journal and the platform decide the start (design.md Slice 2 rows, #157)"; then
-ut=$(python3 -B "$O/tests/resume_test.py" 2>&1) || fail "o17: resume_test.py failed: $ut"
-S="$TMP/o17"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o17; printf '%s\n' "$TK" > "$HOME/tok.out";
+setup17() { # <section id>: the fake gh and git, the helpers and the hand-made states every o17 part shares
+S="$TMP/$1"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; TK=tok-secret-o17; printf '%s\n' "$TK" > "$HOME/tok.out";
   rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 c17() { [ -z "${O17_CASE:-}" ] || [ "$O17_CASE" = "$1" ]; }  # O17_CASE=<letter> runs one case
 # a git that logs its argv and, with $HOME/git.killpush, kills the orchestrator once the push is made
@@ -38,6 +37,9 @@ CN='{"event":"closed",'$EV'0Z","actor":{"login":"nik"}}'; DN='{"event":"head_ref
 CB='{"event":"closed",'$EV'5Z","actor":{"login":"factory[bot]"}}'
 unl() { printf '{"event":"unlabeled","label":{"name":"specter:escalated"},"created_at":"2026-01-02T00:00:09Z","actor":%s}' "$1"; }
 
+}
+if sect o17 "resume: the journal and the platform decide the start (design.md Slice 2 rows, #157), cases a to d"; then
+setup17 o17
 if c17 a; then clean17  # row 3: killed after the journaled push, before the PR create: the rerun creates the PR from the kept pr.md
 fx "$S/a" 'test -f edited.txt'; mkremote "$S/a"; ok17; echo "pr create" > "$HOME/gh.killbefore"; task14 "$S/a"
 [ "$rc" != 0 ] && [ "$rc" != 1 ] && printf '%s\n' "$jr" | grep -q '"event": "pushed"' && ! printf '%s\n' "$jr" | grep -q '"event": "pr_opened"' && [ "$(prs14)" = 0 ] \
@@ -95,6 +97,11 @@ hm17; sd17 journal 20260101T000000-1 "[{\"event\":\"task_start\",\"pid\":$$,\"ls
 [ "$rc" = 0 ] && nodisp17 && nowrite17 && printf '%s\n' "$out" | grep -q 'running' \
   || fail "o17d-alive: a live PID with its start time wanted exit 0, running, no write (rc=$rc): $out"
 fi
+clean17; rm -f "$HOME/gh.remote" "$HOME/tok.out" "$FB/git" "$GL"
+fi
+if sect o17e "resume: the journal and the platform decide the start (design.md Slice 2 rows, #157), cases e to n"; then
+ut=$(python3 -B "$O/tests/resume_test.py" 2>&1) || fail "o17e: resume_test.py failed: $ut"
+setup17 o17e
 if c17 e; then  # rows 8 and 8a: a maintainer's close and delete resets, the bot's does not
 # resume_test.py: the closer, deleter and label's clearer each a non-maintainer, a missing delete event, two closes, a closed PR still labelled
 e17() { hm17; sd17 journal 20260101T000000-1 "$JPR"; sd17 pr "$HMPR";
@@ -161,6 +168,10 @@ touch "$HOME/gh.failpatch"; task14 "$S/n" keep; rm -f "$HOME/gh.failpatch"
 rerun17 "$S/n"; printf '%s\n' "$jr" | grep -q '"row": 15' && printf '%s\n' "$jr" | grep -q '"event": "task_start"' \
   || fail "o17n: the rerun wanted row 15, a fresh start (rc=$rc): $out $jr"
 fi
+clean17; rm -f "$HOME/gh.remote" "$HOME/tok.out" "$FB/git" "$GL"
+fi
+if sect o17j "resume: the journal and the platform decide the start (design.md Slice 2 rows, #157), cases j to s"; then
+setup17 o17j
 if c17 j; then clean17  # #157, #407: a ticked prerequisite blocks only while an orch/ PR of it is open and none is merged
 fx "$S/j" 'test -f edited.txt';
   printf '# F-1 — Tasks\n\n- [x] 1 first — [REQ-F-01]\n- [ ] 2 second · after: 1 — [REQ-F-01]\n' > "$S/j/.specs/features/f/tasks.md"
@@ -249,6 +260,10 @@ printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pr
   && jq15 comments 'd[0]["body"]' | grep -q 'task 1: escalated (post failed: .*), rerun posts it' && ! jq15 comments 'd[0]["body"]' | grep -q 'claimed' \
   || fail "o17s: a failed post wanted exit 1, escalation.md kept and the plan row saying post failed (rc=$rc): $out $(jq15 comments 'd' 2>&1)"
 fi
+clean17; rm -f "$HOME/gh.remote" "$HOME/tok.out" "$FB/git" "$GL"
+fi
+if sect o17t "resume: the journal and the platform decide the start (design.md Slice 2 rows, #157), cases t, u and k"; then
+setup17 o17t
 if c17 t; then clean17  # #240: the post and the plan row both fail: still exit 1, escalation.md and the journal stand
 fx "$S/t" 'test -f edited.txt'; mkremote "$S/t"; ok17
 printf '#!/bin/sh\nexit 1\n' > "$RMT/hooks/pre-receive"; chmod +x "$RMT/hooks/pre-receive"; touch "$HOME/gh.failissue" "$HOME/gh.failpatch"; task14 "$S/t" keep

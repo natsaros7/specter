@@ -51,7 +51,7 @@ class Gates:
             line = escalation.clean(fault, 200)
             raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
         capped = self.cfg["runtime"] == "container" and rc and out.stat().st_size >= gatebox.OUT_MAX  # the cap is container-only
-        if rc == -signal.SIGXFSZ or capped:  # guard: ORCH_SELFTEST_ONLY=o6
+        if rc == -signal.SIGXFSZ or capped:  # guard: ORCH_SELFTEST_ONLY=o6b
             # the docker client is Go: it ignores SIGXFSZ, so a capped write is EFBIG and a plain rc 1 with the file at the cap
             raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
         if rc not in (0, 1):
