@@ -22,6 +22,7 @@ mv "$C.good" "$C"
 # a green run through the fake docker: every dispatch gets exactly this prefix, split mounts included
 fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
 python3 -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c.update(gate_cpus=3, gate_cache="specter-o6-cache"); json.dump(c,open(p,"w"))' "$C.4"
+mkdir -p "$W/caches"; printf '{"volume": "specter-o6-cache", "commit": "c", "files": {}}\n' > "$W/caches/specter-o6-cache.json"  # v420: a proven fill
 task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"

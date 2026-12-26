@@ -8,6 +8,7 @@ import signal
 import subprocess
 from pathlib import Path
 
+import depcache
 import gatebox
 import escalation
 import toolchain
@@ -89,6 +90,7 @@ class Prepare:
         self.preflight()
         self.check_gates()
         self.jdk = self.jdk_prep()
+        self.cache_check()
 
     def setup(self):
         self.journal.write("run_setup", **run_setup(self.cfg))
@@ -157,3 +159,12 @@ class Prepare:
             raise Halt(1, str(e), kind="decision", cause=escalation.ENVIRONMENT)
         except (OSError, RuntimeError) as e:
             raise Halt(1, f"toolchain: {e}", kind="infra")
+
+    def cache_check(self):
+        """v420: the project's gate cache is there and stamped by a proven fill (container runtime, with gate_cache)."""
+        if self.cfg["runtime"] != "container":
+            return
+        try:
+            depcache.check(self.cfg, self.base_wt, self.gates_env(), self.journal)
+        except (OSError, RuntimeError) as e:
+            raise Halt(1, f"gate cache: {e}", kind="infra")

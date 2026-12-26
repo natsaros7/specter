@@ -17,10 +17,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import core
+import depcache
 import escalation
 import gatebox
 import toolchain
-from gaterun import env_fault, one_block
+from gaterun import REFILL, cache_miss, env_fault, one_block
 from halt import Halt
 from kitload import kit
 from platform_gh import PlatformError
@@ -233,6 +234,7 @@ class Operations:
         env = {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
             jdk = toolchain.prep(base, f"{name}-toolchain", env, self.journal)  # the default branch's root .sdkmanrc
+            depcache.check(c, base, env, self.journal)  # v420: the project's gate cache, there and stamped
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
                                cache=c.get("gate_cache"), jdk=jdk, docker=bool(c.get("gate_docker")))  # v420: the project's own cache
@@ -249,9 +251,9 @@ class Operations:
         text = out.read_text(errors="replace")
         if used > gatebox.EXPORT_MAX or rc is None:  # guard: ORCH_SELFTEST_ONLY=o30
             raise hold(f"the export grew to {used} bytes" if used > gatebox.EXPORT_MAX else f"timed out after {c['timeout_s']}s", "gate-limit")
-        fault = rc and env_fault(text)
-        if fault:  # guard: ORCH_SELFTEST_ONLY=o30
-            raise hold(f"environment: {escalation.clean(fault, 200)!r}", "docker")
+        fault, miss = rc and env_fault(text), rc and cache_miss(text)
+        if fault or miss:  # guard: ORCH_SELFTEST_ONLY=o30
+            raise hold(f"environment: {escalation.clean(fault, 200)!r}", "docker") if fault else hold(f"gate cache miss: {miss!r}; {REFILL}", "infra")
         if rc == -signal.SIGXFSZ or rc and out.stat().st_size >= gatebox.OUT_MAX:  # guard: ORCH_SELFTEST_ONLY=o30
             raise hold(f"output over {gatebox.OUT_MAX} bytes", "gate-limit")
         if rc not in (0, 1):  # guard: ORCH_SELFTEST_ONLY=o30

@@ -54,6 +54,10 @@ PREP = ('exec 2>&1 && mkdir -p "$HOME/.m2" "$HOME/.npm" && lim=$(ulimit -f) && u
         f'&& {{ [ ! -d {CACHE_AT}/m2 ] || cp -R {CACHE_AT}/m2/. "$HOME/.m2/"; }} && {{ [ ! -d {CACHE_AT}/npm ] || cp -R {CACHE_AT}/npm/. "$HOME/.npm/"; }} '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
+# The fill (v420, depcache.fill) runs the rows as a gate does, then, whatever they returned, swaps the run's ~/.m2 and ~/.npm in as
+# the cache's m2/ and npm/; the copy goes to *.new first so a failed copy leaves the old part. A failed save exits 3.
+FILL_PREP = PREP[:-len('exec "$@"')] + (f'{{ "$@"; rc=$?; for d in m2 npm; do rm -rf {CACHE_AT}/$d.new && cp -R "$HOME/.$d" {CACHE_AT}/$d.new '
+                                        f'&& rm -rf {CACHE_AT}/$d && mv {CACHE_AT}/$d.new {CACHE_AT}/$d || exit 3; done; exit "$rc"; }}')
 
 
 def rows(text):
@@ -184,21 +188,23 @@ def disk_use(root):
     return total
 
 
-def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, scope=None, jdk=None, docker=False):
+def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, scope=None, jdk=None, docker=False, fill=False):
     """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
     container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
     and `timeout` inside so it ends even without the orchestrator. cache: the project's gate_cache volume, read-only at CACHE_AT (PREP
     copies it in), and without docker the OFFLINE variables (v420).
     jdk: the .sdkmanrc JDK first (toolchain). docker: sidecar(name)'s network namespace and daemon, and HOME on its tree volume, so
-    PREP's copy (and every compose bind mount) is at the same path in the gate and in the daemon."""
-    return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
-            "--memory", memory, "--cpus", str(cpus), "--pids-limit", "1024", "--network", f"container:{name}-docker" if docker else "none",
+    PREP's copy (and every compose bind mount) is at the same path in the gate and in the daemon. fill (depcache.fill only): the same
+    run with the network on (the default bridge, or the sidecar's), the cache writable, no OFFLINE, and FILL_PREP's save tail."""
+    return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}", "--memory", memory, "--cpus", str(cpus),
+            "--pids-limit", "1024", "--network", f"container:{name}-docker" if docker else "bridge" if fill else "none",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/gates-tree" if docker else "HOME=/tmp",
             "-e", "GATES_PASS_OUTPUT=1",  # #770: a green run's output records what it ran (older kits ignore it)
             *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
-            *(OFFLINE if cache and not docker else ()),
-            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{cache}:{CACHE_AT}:ro") if cache else ()), "-w", str(export_dir),
-            *toolchain.mount(jdk), image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", (toolchain.PATH_FIRST if jdk else "") + PREP, "sh",
+            *(OFFLINE if cache and not docker and not fill else ()),
+            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{cache}:{CACHE_AT}" + ("" if fill else ":ro")) if cache else ()),
+            "-w", str(export_dir), *toolchain.mount(jdk), image, "timeout", "-k", "10", str(timeout_s + 30),
+            "sh", "-c", (toolchain.PATH_FIRST if jdk else "") + (FILL_PREP if fill else PREP), "sh",
             "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
             "--file", f"{base}/.specs/steering/spec-rules.md"] + (["--scope", scope] if scope else [])  # a task round: its rows only (v265)
 

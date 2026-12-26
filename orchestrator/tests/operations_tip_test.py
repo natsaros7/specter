@@ -89,7 +89,7 @@ class TipGatesTest(Base):
     def test_should_run_the_tip_with_gate_cpus_and_no_cache_when_none_is_configured(self):  # v263, v420
         runs = self.gate()[2]
         self.assertIn("--cpus 2 ", runs[0])
-        self.assertNotIn(gatebox.CACHE_AT, runs[0])
+        self.assertNotIn(f":{gatebox.CACHE_AT}", runs[0])  # no volume mounted there (PREP names the path either way)
 
     def test_should_post_one_comment_keyed_by_the_tip_whose_block_names_it_when_green(self):
         held, posts, runs = self.gate()

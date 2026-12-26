@@ -22,11 +22,11 @@ by hand on deep, one deep review.
 
 Read at `1bf39ee` (specter `main`, 2026-12-26), and on this machine's Docker profiles the same day.
 
-- **One cache, named for the example.** `orchestrator/gatebox.py#GATE_M2` is `specter-acme-m2`, with its own `shortcut:`
+- **One cache, named for the example.** `orchestrator/gatebox.py` (line 29 at `1bf39ee`, `GATE_M2`, removed by this feature) is `specter-acme-m2`, with its own `shortcut:`
   saying to move it to a config key. `orchestrator/gatebox.py#argv` mounts it at `/m2ro` read-only when `m2` is true, and
   `orchestrator/gatebox.py#PREP` copies `/m2ro` into `$HOME/.m2` before the rows run. Both callers pass
   `m2=gatebox.runs_maven(...)` (`orchestrator/gaterun.py#Gates.gate_container`, `orchestrator/operations.py#Operations.tip_run`), and
-  `orchestrator/gatebox.py#runs_maven` is true only when a Gates row names `mvn` or `mvnw`. Checked: `rg GATE_M2` finds
+  `orchestrator/gatebox.py` (lines 60-66 at `1bf39ee`, `runs_maven`, removed by this feature) is true only when a Gates row names `mvn` or `mvnw`. Checked: `rg GATE_M2` finds
   only `gatebox.py`; the literal `specter-acme-m2` is also in the comment on `orchestrator/core.py#BOX_M2`, five test files and the acme docs.
 - **It is empty where the factory runs.** On the `factory` Colima profile the volume holds 4 KB (an empty directory,
   created 2026-12-11); on the `default` profile it holds 195 MiB (`repository/`, `wrapper/`, filled 2026-11-25 by acme's
