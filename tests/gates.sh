@@ -29,7 +29,7 @@ export BASE_VERSION
 # of the tree a marker names (kit/scripts/gates.py), not of the commit or the clock. An empty one lets prop.py draw its own.
 [ -n "${PROP_SEED+x}" ] || PROP_SEED=$(printf %d "0x$(git -C "$top" rev-parse 'HEAD^{tree}' 2>/dev/null | cut -c1-8)" 2>/dev/null) || PROP_SEED=
 export PROP_SEED
-# G6 then runs the guards (kit/scripts/guards.py) on lines changed against origin/main: listed here for the same reason, and
+# G6 also runs the guards (kit/scripts/guards.py) on lines changed against origin/main: listed here for the same reason, and
 # all of them when there is no merge base (fail closed).
 if [ -z "${GUARDS+x}" ] && { [ -z "$only" ] || [ "$only" = G6 ]; }; then
   gl() { python3 "$(dirname "$0")/../kit/scripts/guards.py" --specs "$(dirname "$0")/../.specs" --list "$@"; }
@@ -98,7 +98,7 @@ c=$(awk '$1 != "max" { print int($1 / $2) }' /sys/fs/cgroup/cpu.max 2>/dev/null)
 # Shards when parallel (#656): G3 a third of the CPUs (2 to 4), G6 the rest (4 to 8), so the two finish near the same time.
 s3=$((c / 3)); [ "$s3" -ge 2 ] || s3=2; [ "$s3" -le 4 ] || s3=4
 s6=$((c - s3)); [ "$s6" -ge 4 ] || s6=4; [ "$s6" -le 8 ] || s6=8
-export GATES_SHARDS_G3="${GATES_SHARDS_G3:-$s3}" GATES_SHARDS_G6="${GATES_SHARDS_G6:-$s6}"
+export GATES_SHARDS_G3="${GATES_SHARDS_G3:-$s3}" GATES_SHARDS_G6="${GATES_SHARDS_G6:-$s6}" GUARDS_JOBS="${GUARDS_JOBS:-$c}"
 par=${GATES_PAR:-0}; ran=; po=$(mktemp -d) || exit 2; trap 'rm -rf "$po"' EXIT
 gate() { # id command
   [ -z "$only" ] || [ "$only" = "$1" ] || return 0
@@ -119,7 +119,10 @@ gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path
 gate G2 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs examples/acme-shop/.specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'
 gate G3 'sh tests/selftest.sh'
 gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 tests/org_check.py --root . --config orchestrator/config.example.json && python3 tests/org_check.py --root . --config orchestrator/config.container.example.json && python3 tests/look_check.py && python3 tests/docs_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || [ "${v%-dev}" != "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
-gate G6 'sh orchestrator/selftest.sh && python3 kit/scripts/guards.py --specs .specs --only "$GUARDS"'
+# G6: the guards run beside the selftest (#656), up to GUARDS_JOBS at once, the CPUs by default; their lines print after the
+# selftest's, so the last line stays guards' count. A red selftest is G6's exit code, else the guards'.
+gate G6 'g=$(mktemp) || exit 2; python3 kit/scripts/guards.py --specs .specs --only "$GUARDS" > "$g" 2>&1 & p=$!
+  s=0; sh orchestrator/selftest.sh || s=$?; r=0; wait "$p" || r=$?; cat "$g"; rm -f "$g"; [ "$s" = 0 ] || exit "$s"; exit "$r"'
 wait
 for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done
 for g in $ran; do # the first non-zero rc, in gate order; a gate with no rc file (killed, disk full) is red, never green

@@ -11,9 +11,11 @@ from the `guards` key of DIR/spec-kit.json, {NAME: command}; the pairs are set i
 alone. For each guard, in a scratch copy of the project (no .git, no nested repo), the marked protection is removed
 (Python: the whole statement becomes `pass`, and an `if`/`elif` test becomes `False and (...)`; shell: the line becomes
 `:`, and an `if`/`elif`/`while` gets `false && `), so the branch never runs while the normal path stays intact. Then the
-command runs with `sh -c` from the copy and must exit non-zero. Each selector first runs once with nothing removed: a
-case that is already red proves nothing. A mutated run longer than max(60 s, 10 x that baseline) has its process group
-killed and counts as red. The project itself is never written, and a marked file that is a symlink is refused.
+command runs with `sh -c` from the copy and must exit non-zero. Each selector also runs once with nothing removed: a
+case that is already red proves nothing, and its mutated runs are killed. A mutated run longer than max(60 s, 10 x that
+baseline) from its own start has its process group killed and counts as red. Up to GUARDS_JOBS runs go at once (a whole
+number from 1; default: the CPUs), each worker in a scratch copy of its own, and every baseline starts before any
+mutation. The project itself is never written, and a marked file that is a symlink is refused.
 Selection: by default only guards whose marker line changed against the merge base of REF (git diff, working tree
 included); --all takes every guard; --only takes the PATH:LINE keys given (for a copy without .git); --list prints the
 selected keys and runs nothing.
@@ -24,13 +26,16 @@ symlink, an unknown --only key, or no git for the default selection.
 import ast
 import json
 import os
+import queue
 import re
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__: the kit folder is a trust path, so a .pyc there trips the trust check
@@ -117,19 +122,33 @@ def parses(path, text):
     return subprocess.run(["sh", "-n"], input=text, text=True, capture_output=True).returncode == 0
 
 
-def run(cmd, cwd, sel, timeout=None):
-    """(exit code, seconds); the code is None when the run passed timeout and its process group was killed. The whole
-    environment, as gates.py gives a gate, plus the selector. shortcut: the baseline has no timeout, as gates.py has none"""
-    start = time.monotonic()
-    p = subprocess.Popen(["sh", "-c", cmd], cwd=str(cwd), env={**os.environ, **sel}, stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+def start(cmd, cwd, sel):
+    """(process, start time) of cmd in its own process group, with the whole environment, as gates.py gives a gate, plus
+    the selector."""
+    return subprocess.Popen(["sh", "-c", cmd], cwd=str(cwd), env={**os.environ, **sel}, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True), time.monotonic()
+
+
+def finish(p, t0, limit=None):
+    """(exit code, seconds); the code is None when the run passed `limit` seconds from t0 and its process group was killed.
+    shortcut: the unmutated run has no limit, as gates.py has none"""
     try:
-        rc = p.wait(timeout=timeout)
+        rc = p.wait(timeout=None if limit is None else max(0.0, t0 + limit - time.monotonic()))
     except subprocess.TimeoutExpired:
         os.killpg(p.pid, signal.SIGKILL)
         p.wait()
         rc = None
-    return rc, time.monotonic() - start
+    return rc, time.monotonic() - t0
+
+
+def run(cmd, cwd, sel, timeout=None):
+    return finish(*start(cmd, cwd, sel), timeout)
+
+
+def jobs():
+    """GUARDS_JOBS when it is a whole number from 1, else the CPUs (tests/gates.sh passes the container's quota)."""
+    v = os.environ.get("GUARDS_JOBS", "")
+    return int(v) if v.isdigit() and int(v) > 0 else os.cpu_count() or 1
 
 
 def settings(specs):
@@ -143,35 +162,74 @@ def settings(specs):
     return cmds
 
 
-def check(root, picked, cmds):
-    """Run the picked guards in one scratch copy; return the result lines."""
-    out, tmp = [], Path(tempfile.mkdtemp(prefix="guards-"))
+def check(root, picked, cmds, n=1):
+    """Run the picked guards, n at once, each worker in a scratch copy of its own; return the result lines in pick order.
+    Every selector's run with nothing removed is queued before any mutation, so a mutation never waits on a run that has
+    not started. A mutated run starts at once; its limit, max(FLOOR_S, 10 x that run's seconds), counts from its own
+    start, and a red unmutated run kills it: the case proves nothing."""
+    made, free, lock, red, work = [], queue.Queue(), threading.Lock(), {}, []
+    skip = lambda top, names: [n for n in names if n in (".git", "__pycache__") or nested(top, n)]
+
+    def copy():  # a free scratch copy, or a new one: at most n exist, one per worker
+        try:
+            return free.get_nowait()
+        except queue.Empty:
+            with lock:
+                made.append(tmp / ("tree%d" % len(made)))
+                c = made[-1]
+            shutil.copytree(str(root), str(c), symlinks=True, ignore=skip)
+            return c
+
+    def baseline(sid):  # red[sid] = [done, (exit code, seconds)]; done is set even when the run could not start
+        try:
+            c = copy()
+            red[sid][1] = run(cmds[sid[0][0]], c, dict(sid))
+            free.put(c)
+        finally:
+            red[sid][0].set()
+
+    def known(sid):
+        red[sid][0].wait()
+        if red[sid][1] is None:
+            raise Bad("%s: the run with nothing removed did not start" % " ".join("%s=%s" % kv for kv in sid))
+        return red[sid][1]
+
+    def guard(key, path, sel, text, mutated):
+        sid, label = tuple(sel.items()), "%s %s" % (key, " ".join("%s=%s" % kv for kv in sel.items()))
+        if not parses(path, mutated):
+            return ("FAIL %s: red with nothing removed, so it proves nothing" % label if known(sid)[0] != 0
+                    else "FAIL %s: the mutated file does not parse" % label)
+        c = copy()
+        try:
+            (c / path).write_text(mutated, encoding="utf-8")
+            p, t0, b = start(cmds[sid[0][0]], c, sel) + (None,)
+            try:
+                b = known(sid)
+            finally:
+                if b is None or b[0] != 0:  # no verdict, or the case is red anyway: this run proves nothing
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.wait()
+            if b[0] != 0:
+                return "FAIL %s: red with nothing removed, so it proves nothing" % label
+            rc, _ = finish(p, t0, max(FLOOR_S, 10 * b[1]))
+        finally:
+            (c / path).write_text(text, encoding="utf-8")
+            free.put(c)
+        return ("%s: bites (timeout)" % label if rc is None else "%s: bites (exit %d)" % (label, rc) if rc
+                else "FAIL %s: still green with the line removed" % label)
+
+    for key, path, line, sel in picked:  # every mutation is made, and refused, before anything runs
+        text = (root / path).read_text(encoding="utf-8")
+        work.append((key, path, sel, text, mutate(text, path, line)))
+        red.setdefault(tuple(sel.items()), [threading.Event(), None])
+    tmp = Path(tempfile.mkdtemp(prefix="guards-"))
     try:
-        copy = tmp / "tree"
-        skip = lambda top, names: [n for n in names if n in (".git", "__pycache__") or nested(top, n)]
-        shutil.copytree(str(root), str(copy), symlinks=True, ignore=skip)
-        red = {}
-        for key, path, n, sel in picked:
-            src = copy / path
-            text = src.read_text(encoding="utf-8")
-            mutated, label = mutate(text, path, n), "%s %s" % (key, " ".join("%s=%s" % kv for kv in sel.items()))
-            cmd = cmds[next(iter(sel))]
-            sid = tuple(sel.items())
-            if sid not in red:
-                red[sid] = run(cmd, copy, sel)
-            if red[sid][0] != 0:
-                out.append("FAIL %s: red with nothing removed, so it proves nothing" % label)
-            elif not parses(path, mutated):
-                out.append("FAIL %s: the mutated file does not parse" % label)
-            else:
-                src.write_text(mutated, encoding="utf-8")
-                rc, _ = run(cmd, copy, sel, max(FLOOR_S, 10 * red[sid][1]))
-                src.write_text(text, encoding="utf-8")
-                out.append("%s: bites (timeout)" % label if rc is None else "%s: bites (exit %d)" % (label, rc) if rc
-                           else "FAIL %s: still green with the line removed" % label)
+        with ThreadPoolExecutor(n) as pool:
+            for sid in red:
+                pool.submit(baseline, sid)
+            return [f.result() for f in [pool.submit(guard, *w) for w in work]]
     finally:
         shutil.rmtree(str(tmp), ignore_errors=True)
-    return out
 
 
 def main(argv):
@@ -210,7 +268,7 @@ def main(argv):
         if flags["--list"]:
             print("\n".join(g[0] for g in picked)) if picked else None
             return 0
-        out = check(root, picked, cmds)
+        out = check(root, picked, cmds, jobs())
     except Bad as err:
         print("guards: %s" % err, file=sys.stderr)
         return 2

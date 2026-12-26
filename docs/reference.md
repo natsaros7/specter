@@ -97,7 +97,7 @@ python3 .specs/kit/scripts/track.py [BOARD] [--repo R] --audit  # list label/col
 python3 .specs/kit/scripts/track.py [--repo R] --stale DURATION  # open work quiet longer than 45m, 2h, 1d: next action each (REST, no board)
 python3 .specs/kit/scripts/track.py [--repo R] --status [--since ISO]  # merged, in flight, waiting on you, milestones (REST, no board)
 python3 .specs/kit/scripts/scan_text.py [--allow FILE] FILE...  # injection tripwire on agent-read text (- is stdin; exit 1 a hit, 2 a usage error)
-python3 .specs/kit/scripts/guards.py --specs .specs  # each `# guard: NAME=value` protection removed (an `if` made dead) in a scratch copy must turn its case red; changed lines only, or --all (exit 1 a FAIL, 2 a bad setting)
+python3 .specs/kit/scripts/guards.py --specs .specs  # each `# guard: NAME=value` protection removed (an `if` made dead) in a scratch copy must turn its case red; changed lines only, or --all; up to GUARDS_JOBS at once, default the CPUs (exit 1 a FAIL, 2 a bad setting)
 ```
 
 Citations: `path:12`, `path:12-20,31`, `path#L12-L20`, and `<repo>:path:12` (repo = a `cite_aliases` key or a folder name).

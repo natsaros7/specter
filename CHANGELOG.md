@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the gates of record wait less on code changes (#656)
+
+- `guards.py` runs up to `GUARDS_JOBS` guards at once (default: the CPUs), each in a scratch copy of its own. Every case
+  still runs once with nothing removed first, and a case that is red that way kills its mutated runs. In specter's G6 the
+  guards now run beside the orchestrator selftest instead of after it.
+- `gates.py` starts the `gates_parallel` lanes first and runs the other rows beside them, in table order. A red row
+  outside the lanes still fails the run in seconds: it stops the lanes, which read `not run`.
+
 ### Fixed, the v280 review follow-ups (#701)
 
 - A story seat deciding a tip hold (a timeout, an output cap, an exit 2) saw only the reason line: its box cannot read the
