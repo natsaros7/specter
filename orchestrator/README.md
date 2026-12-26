@@ -122,9 +122,11 @@ run in a second, network-less container (with `gate_docker` on, the gate reaches
    `"gate_image": "specter-gate:0.2"`. The run installs the pinned JDK once into the `specter-jdk` volume; with `gate_docker`,
    stack gates (compose) run against the gate run's own daemon, whose fixed ports live in its sidecar's network namespace, so
    two runs never clash.
-2. Seed the box's Maven cache once from the gates' cache into the box's own volume (the box never mounts `specter-acme-m2`):
-   `docker run --rm -v specter-acme-m2:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/. /to/'` (add
-   `--user 0` if the volume is root-owned); again when the dependencies change. shortcut: shared box cache, re-seed it per
+2. Fill the project's gate cache (`gate_cache`, v420) from the default branch: `python3 <specter>/orchestrator/specter_run.py
+   --config <run>/config.json cache` in the source checkout (`--ref <sha>` for a commit you trust). Then seed the box's Maven
+   cache once from its `m2/` into the box's own volume (the box never mounts the gate cache):
+   `docker run --rm -v <gate_cache>:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/m2/. /to/'` (add
+   `--user 0` if the volume is root-owned); both again when the dependencies change. shortcut: shared box cache, re-seed it per
    run when that matters.
 3. The agent sets the token for the run's command only, from the Keychain, never printed or in a file:
    `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w) python3 ...`. It reaches the box by

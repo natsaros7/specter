@@ -20,15 +20,15 @@ become guarded.
 - [x] 2 **Spike the fill and the offline run on factory.** Live, by hand; numbers and miss wording into design.md · after: 1 — [REQ-V420-01]
   Goal: the cache layout, copy cost, `go-offline` gap, offline variables and cache-miss lines task 3 to 5 use are measured, not guessed
   Done: `docs/evals/<date>-gate-dep-cache-spike.md`; design.md The spike with no `spike: pending`
-- [ ] 3 **Key, mount, copy, guards; selftests moved.** Test first, then `load_config`, `argv(cache=)`, `PREP`, `GUARD_EXTRA`; `GATE_M2` and `runs_maven` gone · after: 2 — [REQ-V420-02] [REQ-V420-03] [REQ-V420-08] [REQ-V420-09] [REQ-V420-12]
+- [x] 3 **Key, mount, copy, guards; selftests moved.** Test first, then `load_config`, `argv(cache=)`, `PREP`, `GUARD_EXTRA`; `GATE_M2` and `runs_maven` gone · after: 2 — [REQ-V420-02] [REQ-V420-03] [REQ-V420-08] [REQ-V420-09] [REQ-V420-12]
   Goal: with the key a gate run mounts the configured cache read-only and copies both parts in; without it, today's argv minus the acme mount
   Read: design.md The key and the mount, Guards, Migration; `orchestrator/gatebox.py#argv`; `orchestrator/core.py#load_config`
   Gate: `sh tests/gates.sh --docker --only G6` exits 0
-- [ ] 4 **Fill command, stamp check, cache misses.** Test first, then `orchestrator/depcache.py`, `gatebox.argv(fill=)`, `specter_run.py cache`, the stamp check in both gate callers, `CACHE_MISS`, the no-task-path test · after: 3 — [REQ-V420-04] [REQ-V420-07] [REQ-V420-13]
+- [x] 4 **Fill command, stamp check, cache misses.** Test first, then `orchestrator/depcache.py`, `gatebox.argv(fill=)`, `specter_run.py cache`, the stamp check in both gate callers, `CACHE_MISS`, the no-task-path test · after: 3 — [REQ-V420-04] [REQ-V420-07] [REQ-V420-13]
   Goal: one command fills, proves and stamps a cache from the default branch's tip or a `--ref`, through the gate's own `docker run`; a run refuses an unstamped cache and holds on a miss; no task-run path reaches the fill
   Read: design.md The stamp check, Cache misses, The fill, Q6; `orchestrator/gatebox.py#sidecar`; `orchestrator/toolchain.py#prep`
   Gate: `sh tests/gates.sh --docker --only G6` exits 0
-- [ ] 5 **Node from the root .nvmrc.** Test first, then `toolchain.node`, `prep_node`, `mount_node`, the toolchain stage and tag `0.2` · after: 3 — [REQ-V420-06]
+- [x] 5 **Node from the root .nvmrc.** Test first, then `toolchain.node`, `prep_node`, `mount_node`, the toolchain stage and tag `0.2` · after: 3 — [REQ-V420-06]
   Goal: a project's pinned Node installed once into `specter-node` and first on the gate's `PATH`; no `.nvmrc`, no Node
   Read: design.md Node; `orchestrator/toolchain.py#jdk`; `orchestrator/toolchain.py#prep`
   Gate: `sh tests/gates.sh --docker --only G6` exits 0

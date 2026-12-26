@@ -12,7 +12,10 @@ One goal at a time, each in a fresh sandbox. Maven never runs on the host.
    the sandbox's `spec-rules.md` to `sh scripts/mvnw-docker.sh ...`, so every Gate runs in the JDK container
    (`azul/zulu-openjdk:21`; Alpine cannot run protoc). It exits 1 unless exactly three rows changed. For an
    orchestrator run, seed the goal's approved spec next: [`specs/`](specs/README.md). For the orchestrator's
-   `runtime: container`, add `--container`: the rows become `./mvnw -o ...` and run in its gate container, which has no docker.
+   `runtime: container`, add `--container`: the rows stay `./mvnw ...` and run in its gate container, which has no docker and
+   no network. Its config names `"gate_cache": "specter-acme-cache"`, filled once from the sandbox with
+   `python3 <specter>/orchestrator/specter_run.py --config <run>/config.json cache` (networked; again when the poms change);
+   the gate then runs Maven with `--offline` from a copy of it.
 2. **Offline.** The Docker volume `specter-acme-m2` is already filled by an earlier `sh tests/acme-build.sh --docker`.
    Run the loop with `ACME_NETWORK=none` so a build cannot reach out; fill the volume again only with a networked build you
    chose to run.

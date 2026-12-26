@@ -69,12 +69,12 @@ name from the selftest config instead of the acme literal.
    reads or writes it. Missing or unparseable: halt `infra` with the same command. A fill deletes it before its networked
    run and writes it only after a green proof, so a stamp always describes a proven cache.
 3. The lock files at the base (`git ls-files` for `package-lock.json`, `pom.xml`, `.mvn/wrapper/maven-wrapper.properties`
-   and `.nvmrc`, any depth) are hashed (sha256) and compared with the stamp's `files`. The journal gets `dep_cache` with
+   and `.nvmrc`, any depth) are read as git blob ids (`git ls-tree`, `orchestrator/depcache.py#lock_files`) and compared with the stamp's `files`. The journal gets `dep_cache` with
    `volume`, `commit`, `filled` and `stale` (the paths that differ, added or removed). Stale is a journal line, not a halt:
    a task that adds a dependency on a story branch makes every later base differ, and refilling from the default branch
    would not help.
 
-The stamp: `{"volume": <name>, "commit": <sha>, "ref": <name>, "filled": <UTC ISO-8601>, "files": {<path>: <sha256>}}`.
+The stamp: `{"volume": <name>, "commit": <sha>, "ref": <name>, "filled": <UTC ISO-8601>, "files": {<path>: <git blob id>}}`.
 
 ### Cache misses ([REQ-V420-07], Q7)
 
