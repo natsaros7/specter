@@ -89,6 +89,7 @@ python3 .specs/kit/scripts/pr_body.py skeleton  # a body to start from: the labe
 python3 .specs/kit/scripts/pr_body.py fill --pr N --repo R --gates G --review V  # write the Gates block and review between the fill markers
 python3 .specs/kit/scripts/handover.py --pr N --repo R --task FEATURE/N [--shots DIR]  # tick, push, evidence links, hygiene, body check
 python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S] [--config FILE] [--skip-track]  # merge a task PR at the bar (exit 3: merged, clear, audit)
+python3 .specs/kit/scripts/main_bar.py <pr> --repo R --review V [--specs S] [--out D] [--rounds N]  # a PR into the default branch: merge the base in, gate it, fill, check, provenance, the merge line
 python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--config FILE] [--skip-track]  # landing audit; --skip-track: no board
 python3 .specs/kit/scripts/sort_diff.py --range BASE...HEAD [--specs S] [--json]  # sort a change into hot spot, logic and mechanical
 python3 .specs/kit/scripts/specter_style.py audit FILE...  # a page or picture: colours outside tokens.json, chip words outside the state table (`look: FILE: finding`; exit 1 a finding, 2 an unreadable file)
