@@ -49,6 +49,13 @@ class ParseReviewTest(unittest.TestCase):
         _, rows = review.parse_review(report("| blocker | a:1 | x \\| y | t | c | f |"))
         self.assertEqual(rows[0][1][2], "x \\| y")
 
+    def test_should_read_a_pipe_inside_a_code_span_as_text_and_escape_it_for_the_pr_table(self):  # #656 P4: one reformat spent on this
+        row = "| advisory | `app.yml:25` | the pass list bars `.specs/domains|system` here | t | c | f |"
+        _, rows = review.parse_review(report(row))
+        self.assertEqual(rows[0][1][2], "the pass list bars `.specs/domains\\|system` here")
+        self.assertIn("`.specs/domains\\|system`", rows[0][0])  # GitHub splits a table cell at a bare | even inside backticks
+        self.assertEqual(review.complete_blockers(report(row.replace("advisory", "blocker"))), 1)
+
     def test_should_return_no_rows_when_the_table_is_empty(self):
         self.assertEqual(review.parse_review(report())[1], [])
 

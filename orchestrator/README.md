@@ -29,7 +29,8 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   `~/.specter-run/work/<run-id>/`, then the tier label, a review by the Inspector in a separate detached worktree of the head,
   readiness (`ready.py`) and the PR text. The label picks the review's model: `runners.inspector`'s when it reaches the
   label's tier, else the inspector's command on `runners.planner.model` (its `--model` swapped; a command with none halts), else a
-  `decision` halt (journal `review_depth`). A
+  `decision` halt (journal `review_depth`). A deep label caused only by pom.xml files whose diff changes nothing but
+  dependency versions gets a standard review, the label and its Human column unchanged (`review.py#version_only`, #656). A
   re-review after blockers reads `review-<round>.fix.patch`, the fix since the last review, with those blockers quoted; one it
   neither lists again nor closes is kept as an unconfirmed advisory, and an advisory already in `advisories.md` is not
   written again. Gate failures and review blockers spend the same two fix rounds after the build

@@ -1,6 +1,7 @@
 """Station: review, the risk tier at the head, the screened report, the reviewer's verdict table. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import difflib
 import json
 import os
 import re
@@ -19,6 +20,8 @@ HEADER = "| Severity | Location | Evidence | Trigger | Consequence | Fix |"
 SHAPE = (f"one verdict table with exactly this header line, then the separator `|---|---|---|---|---|---|`:\n{HEADER}\n"
          "then one row per finding with 6 cells: Severity (`blocker` or `advisory`), Location, Evidence, Trigger, Consequence, Fix. "
          "No verdict row outside the table; keep the `- complexity:` line.")
+VERSION = re.compile(r"[ \t]*<version>[^<>]*</version>[ \t]*")
+TAG = re.compile(r"<(/?)([A-Za-z][\w.-]*)[^>]*?(/?)>")  # an element's open or close tag; `<?xml`, `<!--` and `<![CDATA[` are none
 LEAD = re.compile(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # list and quote markers, dropped as kit/scripts/ready.py#check_review does
 STANDARD = "Depth: standard."
 ON_DEEP = "### On deep: adversarial"  # the card's section: the deep checklist's one home (REQ-V270-06)
@@ -44,13 +47,39 @@ def with_model(runner, model):
     return {**runner, "cmd": cmd, "model": model} if named else None
 
 
+def enclosing(text, line):
+    """The elements open around a line of an XML text, comments dropped: what a `<version>` on that line belongs to."""
+    stack = []
+    for close, name, empty in TAG.findall(re.sub(r"<!--.*?-->", "", "\n".join(text.splitlines()[:line]), flags=re.S)):
+        if close and name in stack:
+            del stack[len(stack) - 1 - stack[::-1].index(name):]
+        elif not close and not empty:
+            stack.append(name)
+    return stack
+
+
+def version_only(old, new):
+    """#656 P1: True when a pom.xml diff changes nothing but the `<version>` of dependencies that were already there: every changed
+    line a `<version>` line replaced one for one, right inside a `<dependency>`, with no `<plugin>` around it.
+    A new dependency, a plugin, a parent, a property, a repository, a scope or a comment change is not one."""
+    if old is None or new is None:
+        return False
+    a, b = old.splitlines(), new.splitlines()
+    ops = [op for op in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal"]
+    return bool(ops) and all(tag == "replace" and i2 - i1 == j2 - j1 and all(
+        VERSION.fullmatch(a[i]) and VERSION.fullmatch(b[j]) and (s := enclosing(old, i))[-1:] == ["dependency"]
+        and "plugin" not in s for i, j in zip(range(i1, i2), range(j1, j2))) for tag, i1, i2, j1, j2 in ops)
+
+
 def fenced(rows):
     """Quoted rows in a fence: each starts with `| ` (rebuilt or read so), so none can close it."""
     return ["```", *(rows or ["(none)"]), "```"]
 
 
 def cells(line):
-    """A table row's cells, split on unescaped `|` only, as gates.split_row does; `\\|` stays as written."""
+    """A table row's cells, split on unescaped `|` only, as gates.split_row does; `\\|` stays as written. A `|` inside a code span
+    is escaped first (#656 P4): the reviewer meant one cell, and GitHub would split it there too, so the rebuilt row carries `\\|`."""
+    line = re.sub(r"`[^`]*`", lambda m: re.sub(r"(?<!\\)\|", r"\\|", m.group(0)), line)
     return [c.strip() for c in re.split(r"(?<!\\)\|", line.strip().strip("|"))]
 
 
@@ -126,8 +155,35 @@ class Review:
         if view != self.head:  # the view is never pushed: the block names the head and what the rating left out
             self.tier_text = self.tier_text.replace(view, self.head) + "\n- left out: " + ", ".join(own) + " (the factory's own, checked by the build)"
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
+        if want == "deep":
+            want = self.tier_reviewer = self.bumped(own) or want
         self.review_runner = self.pick_runner(want)
         self.depth = STANDARD if want != "deep" else DEEP if ON_DEEP in self.card("inspector") else DEEP_INLINE
+
+    def bumped(self, own):
+        """#656 P1: "standard" when the label is deep only because of pom.xml files whose diff changes nothing but dependency versions
+        (version_only) and the rest of the change, rated alone, asks for no more than standard; else None. The label, its Human column
+        and the Risk tier block stay as tiers.py gave them: one line in the block says why the review is lighter."""
+        files = [p for p in self.changed(self.base) if p not in own]
+        bumps = [p for p in files if p.rsplit("/", 1)[-1] == "pom.xml" and version_only(self.blob(self.base, p), self.blob(self.head, p))]
+        if not bumps:
+            return None
+        if len(bumps) < len(files):  # an empty rest would rate as the last tier, so only a non-empty one is rated
+            j = self.kit("tiers.py", "--specs", ".specs", "--range", f"{self.base}...{self.tier_view(own + bumps)}", "--json")
+            try:
+                rest = json.loads(j.stdout).get("reviewer") if j and not j.returncode else None
+            except (ValueError, AttributeError):
+                rest = None
+            if TIER_RANK.get(rest, 9) > TIER_RANK["standard"]:  # an unknown or failed rating keeps deep
+                return None
+        self.tier_text += f"\n- review depth: standard ({', '.join(bumps)} changes only dependency versions; the rest asks no more; #656)"
+        self.journal.write("review_bumps", files=bumps)
+        return "standard"
+
+    def blob(self, rev, path):
+        """path's text at rev, or None when rev has no such file."""
+        r = _git(self.task_wt, "show", f"{rev}:{path}", adm=self.adm["task"])
+        return None if r.returncode else r.stdout
 
     def tier_view(self, own):
         """A commit on the base with the head's tree less the paths in own, each put back as it is at the base: built in a

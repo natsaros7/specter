@@ -14,3 +14,4 @@ Deploy impact: none (kit files ship with a release; installed projects get them 
 - [x] 10 Test first: a section and its DEPS on one shard — [REQ-V430-10]
 - [x] 11 Refactor: G3 sources `tests/sect.sh` and drops its copies — [REQ-V430-09]
 - [x] 12 Test first: `main_bar.py` merges the base in, gates the merge, fills, checks, runs provenance, and re-checks the tip — [REQ-V430-11] [REQ-V430-12] [REQ-V430-13]
+- [x] 13 Test first: a version-only pom.xml bump reviews at standard depth, anything more stays deep; a pipe in a code span stays in its cell — [REQ-V430-14] [REQ-V430-15]
