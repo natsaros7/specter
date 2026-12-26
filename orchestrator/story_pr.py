@@ -19,7 +19,6 @@ from task_loop import RELEASE, Held
 
 FILLED = "<!-- specter:story-filled -->"  # added to the story PR body once its scripted sections are filled: the stage is then review
 SECTION = "<!-- story:section1 -->"  # spec_station.SECTION: around section 1's draft in the spec PR body
-DEFAULT = "main"  # shortcut: the story PR targets main, as v200's start check does; read the default branch's name when a repo has another
 LATER, SESSION = "- (filled once every task but the story-PR task is merged)", "- (the session writes this at the final review)"
 TITLES = {"3": "What changed, wave by wave", "4": "Decisions taken along the way", "6": "Risks and known limits", "8": "Cost and wall time"}
 END = {"pushed": "0", "escalated": "1", "stopped": "3"}  # a run's closing journal event, read as its exit code
@@ -58,15 +57,18 @@ class StoryPR:
         integ = f"orch/{f}/integration"
         if s.m.get("story_pr"):
             return
+        base = self.plat.default_branch()
+        if not base:  # an empty remote: nothing for the integration branch to be ahead of
+            return
         p = next((p for p in self.plat.prs("number,state,author,baseRefName", "--head", integ)
-                  if p.get("state") == "OPEN" and p.get("baseRefName") == DEFAULT and self.ours(p)), None)
+                  if p.get("state") == "OPEN" and p.get("baseRefName") == base and self.ours(p)), None)
         if p is None:
             tip, main = self.plat.fetch(f"refs/heads/{integ}"), self.plat.fetch("HEAD")
             ahead = core._git(self.plat.owned(), "rev-list", "--count", f"{main}..{tip}").stdout.strip() if tip and main else ""
             if ahead in ("", "0"):  # guard: ORCH_SELFTEST_ONLY=o33
                 return
             file = self.plat._body(self.draft(s, f, tip), "story-pr", f"key={f} issue={s.n}")
-            r = self.plat.gh("pr", "create", "--draft", "--head", integ, "--base", DEFAULT, "--title", self.screen(s, f"story: {f} (#{s.n})"),
+            r = self.plat.gh("pr", "create", "--draft", "--head", integ, "--base", base, "--title", self.screen(s, f"story: {f} (#{s.n})"),
                              "--body-file", str(file))
             num = re.search(r"/pull/(\d+)$", r.stdout.strip())
             if r.returncode or not num:

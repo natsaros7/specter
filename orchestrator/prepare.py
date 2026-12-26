@@ -41,11 +41,15 @@ def precheck(sandbox, feature, n, plat):
     if plat:
         branch = integration(feature)
         try:
+            default = plat.default_branch()  # every task: the gate export reuses the cached name, and a failed read stops here
             tip = plat.remote_sha(f"refs/heads/{branch}")
-            if tip is None:  # the story's first task: publish creates the branch at this base
-                branch, tip = "main", plat.remote_sha("refs/heads/main")
+            if tip is None:  # the story's first task: publish creates the branch at this base, the default branch's tip
+                branch = default
+                tip = branch and plat.remote_sha(f"refs/heads/{branch}")
         except PlatformError as e:
             return bad(str(e))
+        if not branch:
+            return bad("the platform remote has no default branch")
         if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():  # guard: ORCH_SELFTEST_ONLY=o24
             return bad(f"the sandbox's HEAD is not {branch} ({tip}): fetch the sandbox and check it out")
         try:

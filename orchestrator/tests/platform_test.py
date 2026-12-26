@@ -83,6 +83,43 @@ class FindTest(unittest.TestCase):
         self.assertIsNone(self.plat._find([it], "escalation", "task=f/1"))
 
 
+class DefaultBranchTest(unittest.TestCase):
+    """v410: the default branch's name from the platform remote's HEAD, read once per Platform."""
+    SHA = "a" * 40
+
+    def ask(self, stdout, rc=0):
+        """(plat, the ls-remote argvs it ran): a Platform whose git answers ls-remote with stdout and rc."""
+        plat, calls = platform_gh.Platform.__new__(platform_gh.Platform), []
+        plat.url, plat.dir = "https://github.com/o/r.git", Path("/nonexistent")
+
+        def git(repo, *args, **kw):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, rc, stdout=stdout, stderr="")
+        plat.git, plat.owned = git, lambda: Path("/nonexistent/clone")
+        return plat, calls
+
+    def test_should_name_the_branch_when_head_points_at_master_or_main(self):
+        for name in ("master", "main"):
+            with self.subTest(name):
+                plat, calls = self.ask(f"ref: refs/heads/{name}\tHEAD\n{self.SHA}\tHEAD\n")
+                self.assertEqual(plat.default_branch(), name)
+                self.assertEqual(calls, [("ls-remote", "--symref", plat.url, "HEAD")])
+
+    def test_should_return_none_when_the_remote_names_no_default_branch(self):
+        plat, _ = self.ask("")
+        self.assertIsNone(plat.default_branch())
+
+    def test_should_read_the_remote_once_when_asked_again(self):
+        plat, calls = self.ask(f"ref: refs/heads/master\tHEAD\n{self.SHA}\tHEAD\n")
+        self.assertEqual((plat.default_branch(), plat.default_branch()), ("master", "master"))
+        self.assertEqual(len(calls), 1)
+
+    def test_should_raise_platform_error_when_ls_remote_fails(self):
+        plat, _ = self.ask("", rc=128)
+        with self.assertRaises(platform_gh.PlatformError):
+            plat.default_branch()
+
+
 class FaultTest(unittest.TestCase):
     """A platform call that cannot run or times out is a PlatformError, and run_task escalates it as infra (v263)."""
     def test_should_raise_platform_error_when_the_call_times_out_or_cannot_run(self):

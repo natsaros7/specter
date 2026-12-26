@@ -212,6 +212,9 @@ for k in 'head.repo.full_name' 'author_association'; do grep -E '^[[:space:]]*if
 grep -E '^[[:space:]]*if:' "$AM" | grep -qF -e "!endsWith(github.event.pull_request.head.ref, '/integration')" \
   || fail "14b: specter-auto-merge.yml job if: does not skip a head ending in /integration"
 grep -qF -e '`<prefix>/<story>/integration`' "$RL" || fail "14b: review-loop.md does not say the job skips an integration head"
+# v410: any default branch: the job runs for a PR into it, fetches and reads it by the event's name, and names no main
+grep -E '^[[:space:]]*if:' "$AM" | grep -qF -e 'github.event.pull_request.base.ref == github.event.repository.default_branch' \
+  && ! grep -qE 'heads/main|origin/main|\[main\]' "$AM" || fail "14b: specter-auto-merge.yml must follow the default branch, not main"
 ! grep -E '^[[:space:]]*(- )?uses:' "$AM" | grep -vE '@[0-9a-f]{40}( |$)' | grep -q . || fail "14b: specter-auto-merge.yml has an action not pinned by sha"
 ! grep -vE '^[[:space:]]*#' "$AM" | grep -E 'GITHUB_TOKEN|^[[:space:]]*(push|schedule|workflow_run):' | grep -q . || fail "14b: specter-auto-merge.yml uses GITHUB_TOKEN or a push/schedule/workflow_run trigger"
 # the lessons ship in the kit: setup.md names the container wrap and the empty-mount note

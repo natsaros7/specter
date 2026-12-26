@@ -233,6 +233,17 @@ class Platform:
             raise PlatformError(f"git ls-remote failed: exit {r.returncode}")
         return next((sha for sha, _, name in (l.partition("\t") for l in r.stdout.splitlines()) if name == ref), None)
 
+    def default_branch(self):
+        """The name of the branch the platform remote's HEAD points to, or None when it names none (an empty repository): one
+        ls-remote per Platform, so per run. shortcut: cached, so a default branch renamed mid-run is followed from the next run."""
+        if not hasattr(self, "_default"):
+            r = self.git(self.owned(), "ls-remote", "--symref", self.url, "HEAD", write=False)
+            if r.returncode:
+                raise PlatformError(f"git ls-remote failed: exit {r.returncode}")
+            m = re.search(r"^ref: refs/heads/(\S+)\tHEAD$", r.stdout, re.M)
+            self._default = m and m[1]
+        return self._default
+
     def heads(self, prefix):
         """The platform remote's ref names that start with prefix (a full name, like refs/heads/orch/<f>/): a read."""
         r = self.git(self.owned(), "ls-remote", "--refs", self.url, write=False)

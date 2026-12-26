@@ -152,11 +152,12 @@ def refusal(cmds, container, guarded, docker=False):
     return None
 
 
-def export(sandbox, head, dest, base=None):
+def export(sandbox, head, dest, base=None, branch="main"):
     """dest (new) gets head's tracked files and a .git, nothing else: an ignored or untracked file the agent planted never
     reaches the gates. The .git lets gates.py name the commit it checked, which ready.py requires. Without base it holds one
-    commit. With base (a task's gate round) it holds head's history and origin/main names base, so a gate that diffs against
-    origin/main (specter's guards, the release check) sees the task's own change, not every file (#657). The fetch is as deep
+    commit. With base (a task's gate round) it holds head's history and origin/<branch> (the default branch's name, v410) names
+    base, with origin/HEAD pointing at it, so a gate that diffs against origin/<branch> or origin/HEAD (specter's guards, the
+    release check) sees the task's own change, not every file (#657). The fetch is as deep
     as the task's own commits plus one, so a big repo pays for the task, not its history. Raises RuntimeError when git fails."""
     dest.mkdir()  # fails if it exists: nothing left over may pose as the export
     depth = "1"
@@ -167,7 +168,8 @@ def export(sandbox, head, dest, base=None):
         depth = str(int(n.stdout.strip()) + 1)  # head's commits since base, and base itself
     fetch = ("fetch", "-q", "--no-tags", "--depth", depth, f"file://{sandbox}", head) + ((base,) if base else ())
     steps = [("init", "-q"), fetch, ("-c", "advice.detachedHead=false", "checkout", "-q", "--detach", head)]
-    for args in steps + ([("update-ref", "refs/remotes/origin/main", base)] if base else []):
+    ref = f"refs/remotes/origin/{branch}"
+    for args in steps + ([("update-ref", ref, base), ("symbolic-ref", "refs/remotes/origin/HEAD", ref)] if base else []):
         r = _git(dest, *args)
         if r.returncode:
             raise RuntimeError(f"export: git {' '.join(a for a in args if not a.startswith(('-', 'file:')))} failed: {r.stderr.strip()[-200:]}")
