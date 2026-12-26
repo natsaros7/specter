@@ -116,11 +116,11 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
         base, tree = work / "base", work / "tree"  # two exports: the gate mounts the trusted base and the tree it copies apart
         gatebox.export(sandbox, sha, base)
         gatebox.export(sandbox, sha, tree)
-        jdk = toolchain.prep(base, f"specter-{run}-cache-toolchain", env, journal)
+        jdk, node = toolchain.prep(base, f"specter-{run}-cache-toolchain", env, journal), toolchain.prep_node(base, f"specter-{run}-cache-node", env, journal)
         for step in ("fill", "proof"):
             n, out = f"specter-{run}-cache-{step}", work / f"{step}.out"
             cmd = gatebox.argv(n, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, tree, c["timeout_s"], cache=name,
-                               jdk=jdk, docker=bool(c.get("gate_docker")), fill=step == "fill")
+                               jdk=jdk, node=node, docker=bool(c.get("gate_docker")), fill=step == "fill")
             with gatebox.sidecar(n, c, env):
                 rc = gatebox.run(cmd, n, out, tree, c["timeout_s"], env)
             text = out.read_text(errors="replace")

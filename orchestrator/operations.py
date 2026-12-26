@@ -233,11 +233,11 @@ class Operations:
         hold = lambda why, kind: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", kind, f"read the output named, {RELEASE}", out=out)
         env = {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
-            jdk = toolchain.prep(base, f"{name}-toolchain", env, self.journal)  # the default branch's root .sdkmanrc
+            jdk, node = toolchain.prep(base, f"{name}-toolchain", env, self.journal), toolchain.prep_node(base, f"{name}-node", env, self.journal)
             depcache.check(c, base, env, self.journal)  # v420: the project's gate cache, there and stamped
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
-                               cache=c.get("gate_cache"), jdk=jdk, docker=bool(c.get("gate_docker")))  # v420: the project's own cache
+                               cache=c.get("gate_cache"), jdk=jdk, node=node, docker=bool(c.get("gate_docker")))  # v420: the project's cache
             with gatebox.sidecar(name, c, env):
                 rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
