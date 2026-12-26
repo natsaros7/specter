@@ -127,9 +127,9 @@ class Fixture:
         self.git("commit", "-qam", "main moves")
         self.git("push", "-q", "origin", "main")
 
-    def review(self, sha, gates=True):
+    def review(self, sha, gates=True, rc=0):
         lines = ["### Review", "VERDICT: CLEAN", "- reviewed at: " + sha]
-        lines += ["- gates at %s: rc 0 (run by the controller)" % sha[:8]] if gates else []
+        lines += ["- gates at %s: rc %d (run by the controller)" % (sha[:8], rc)] if gates else []
         lines += ["- history: round 1", "### Blockers", "- none", "### Notes", "- none"]
         (self.t / "review.md").write_text("\n".join(lines) + "\n")
 
@@ -189,7 +189,8 @@ def merged():
         return "the branch head %s has parents %s, not the reviewed head then main" % (m[:8], f.parents(m))
     gates = (f.t / "out/7-gates.md").read_text()
     review = (f.t / "out/7-review.md").read_text()
-    if "- commit: " + m[:7] not in gates or "- gates at %s: rc 0" % m[:12] not in review or "reviewed at: " + f.reviewed not in review:
+    if "- commit: " + m[:7] not in gates or "- gates at %s: rc 0 (run by main_bar.py)" % m[:12] not in review \
+            or "reviewed at: " + f.reviewed not in review:
         return "the gate or review file is not at the merge: %s / %s" % (gates, review)
     return None
 
@@ -247,6 +248,24 @@ def no_gates_line():
     return None if "gates at" in out else "does not name the missing line: " + out[-300:]
 
 
+def red_review():
+    f = Fixture()
+    f.move()
+    f.review(f.reviewed, rc=1)
+    rc, out = f.run()
+    if rc != 1 or "rc 1" not in out:
+        return "rc %s: %s" % (rc, out[-600:])
+    return None if f.head() == f.reviewed and f.patches() == 0 and f.runs() == 0 else "pushed, gated or patched"
+
+
+def tool_fails():
+    f = Fixture()
+    rc, out = f.run("--specs", str(f.t / "no-specs"))
+    if rc != 2 or f.patches():
+        return "rc %s, %d PATCH: %s" % (rc, f.patches(), out[-600:])
+    return None if "gates.py exited 2" in out else "does not name the tool: " + out[-300:]
+
+
 def moves_once():
     f = Fixture()
     rc, out = f.run(MOVE="1", MOVES="1")
@@ -283,6 +302,8 @@ case("REQ-V430-11: a head in another repository is not pushed to; exit 1", fork)
 case("REQ-V430-11: a push the origin rejects exits 1; nothing gated or filled", rejected)
 case("REQ-V430-12: a red gate exits 1 with no PATCH and no merge line", red_gate)
 case("REQ-V430-12: a review file with no gates at line exits 1 before any PATCH", no_gates_line)
+case("REQ-V430-12: a review whose gates line reads rc 1 exits 1 before any push", red_review)
+case("REQ-V430-12: a tool that exits 2 (gates.py on a missing table) makes the run exit 2, nothing filled", tool_fails)
 case("REQ-V430-13: main moves during the gate run: merged and gated again, then the merge line", moves_once)
 case("REQ-V430-13: main moves while the body is filled: the last re-check starts a second round", moves_on_fill)
 case("REQ-V430-13: main moves and --rounds 1 is spent: exit 1, no merge line", moves_rounds)
