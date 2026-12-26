@@ -8,7 +8,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 ### Changed, a sharded G3 runs each section once (#656)
 
 - Each G3 child added the sections its own sections need, so a needed one ran in every child that held a needer: 12
-  sections ran twice, 90 runs for 72 ids. `tests/shard.sh` takes the needer:needed pairs and puts a section and all it
+  sections ran in two or three children, 90 runs for 72 ids. `tests/shard.sh` takes the needer:needed pairs and puts a section and all it
   needs on one child. In the gate image with 3 shards: 72 runs, and G3 alone 57 s to 49 s on a busy VM.
 
 ### Fixed, the v290 review follow-ups and ignored files under a seat (#711, #859)

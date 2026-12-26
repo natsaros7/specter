@@ -231,6 +231,10 @@ run sh "$KIT/tests/shard.sh" T 3 ONLY_X "a:5 c:4 d:4" 1 "$X/ord" "$X/kid.sh"
 run sh "$KIT/tests/shard.sh" T 2 ONLY_X "a:5 b:4 c:1 d:1" 1 "$X/ord" "$X/kid.sh" "d:c c:a z:a"
 [ "$rc" = 3 ] && printf '%s\n' "$out" | tr '\n' '|' | grep -qxF "T shard 1/2 rc=3|ids: a c d 0|T shard 2/2 rc=0|ids: b 0|" ||
   fail "34e: shard.sh wanted a c d (one unit) | b and rc 3 (rc=$rc): $out"
+# a needer of two joins both; two pairs whose needed ids are absent join nothing
+run sh "$KIT/tests/shard.sh" T 2 ONLY_X "a:5 b:4 c:1 d:1" 1 "$X/ord" "$X/kid.sh" "d:a d:b a:z c:y"
+[ "$rc" = 3 ] && printf '%s\n' "$out" | tr '\n' '|' | grep -qxF "T shard 1/2 rc=0|ids: a b d 0|T shard 2/2 rc=3|ids: c 0|" ||
+  fail "34e: shard.sh wanted a b d (one unit) | c and rc 3 (rc=$rc): $out"
 run sh "$KIT/tests/shard.sh" T 6 ONLY_X "" 1 "$X/ord" "$X/kid.sh"
 printf '%s\n' "$out" | grep -q "T shard 4/6 rc=0" && ! printf '%s\n' "$out" | grep -q "T shard 5/6" || fail "34e: shard.sh started an empty child: $out"
 for k in 0 abc ""; do

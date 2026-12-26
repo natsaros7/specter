@@ -71,7 +71,7 @@ exits 2 on both, as G3 did; G6 exited 1.
 ## A section and its DEPS on one shard ([REQ-V430-10])
 
 Each G3 child added the DEPS of its own ids, so a needed section ran in every child that held a section needing it: at
-main, 12 sections ran twice, 90 runs for 72 ids. `tests/shard.sh` now joins each pair's ids into one unit (union-find in
+main, 12 sections ran in two or three children, 90 runs for 72 ids. `tests/shard.sh` now joins each pair's ids into one unit (union-find in
 awk) and places the units longest first. The largest unit, 5f and the ten sections that read what it builds, weighs 26 s
 by `G3_WEIGHT`; three children still get 45, 45 and 44 s.
 
