@@ -1,6 +1,7 @@
 # v420 Gate dependency caches: one read-only cache per project (Maven, npm) and a pinned Node — Requirements
 
-Status: Proposed 2026-12-26 (number v420 assigned by the coordinator; Q1 to Q12 open, design.md Decisions)
+Status: In progress 2026-12-26 (Q1 to Q12 decided 2026-12-26 by the coordinating session "Specter setup workflows" on the
+recommendations, with four conditions folded in; the maintainer has not reviewed them yet; see design.md Decisions)
 Tracker: #861. Branch `feat/861-gate-dep-caches` from `main`. Size M: one config key, a module that fills and checks the
 cache (`orchestrator/depcache.py`), the gate's mount and copy, a Node pin read like `.sdkmanrc`, one subcommand, the
 selftest migration, four docs. Trust layer throughout (`orchestrator/*` is guarded, the gate container is layer 1): built
@@ -67,20 +68,13 @@ As the maintainer of a Maven + npm project on the factory, I want its gates, bac
 container with no network, from a cache I filled once from a commit I trust, so that the factory checks every task the way
 my own build does, and a missing dependency stops the task with a clear next step instead of burning fix rounds.
 
-## Decisions that block implementation
+## Decisions
 
-Twelve open questions, each with options, trade-offs and a recommendation: design.md `## Decisions`, Q1 to Q12. The
-requirements below are written for the recommended options; a different pick rewrites the requirements it names before
-task 2 starts.
-
-| Question | Gates |
-|---|---|
-| Q1, Q2: Node in the image or per project, and where the pin is read | [REQ-V420-06], [REQ-V420-09] |
-| Q3, Q9: the key's shape and default, the acme migration | [REQ-V420-02], [REQ-V420-10] |
-| Q4, Q5, Q6: who fills, what the fill runs, from which commit | [REQ-V420-04] |
-| Q7: stale caches and cache misses | [REQ-V420-07] |
-| Q8, Q12: when it is mounted; the npm layout and offline flags | [REQ-V420-03] |
-| Q10, Q11: the box's cache; guarding nested wrappers | [REQ-V420-08], [REQ-V420-09] |
+Q1 to Q12 are decided (design.md `## Decisions`, every recommended option, Q12 `b`). The coordinator's conditions, folded
+in: the fill runs only at the default branch's tip or at a `--ref` the maintainer names, never on a commit a task run made,
+and the cache is never writable in a gate or a box ([REQ-V420-04], [REQ-V420-13]); the fill reuses the gate's own
+`docker run` with the network switched on, no second container path ([REQ-V420-04]); the upgrade step goes into #863's
+0.17.0 notes and the first live gate after the upgrade confirms it ([REQ-V420-14]).
 
 ## Requirements
 
@@ -92,8 +86,8 @@ the story tip's).
 |---|---|---|
 | [REQ-V420-01] | **A spike measures the fill before the build.** On `factory`, by hand: a Maven-wrapper project and an npm fixture with a `package-lock.json` get a cache filled by a networked gate-image run, then pass their rows in a gate-shaped `--network none` container from it. The report records the volume's size, the per-run copy time, what `dependency:go-offline` alone leaves out, and the exact words Maven, `mvnw` and npm print on a cache miss. | `docs/evals/<date>-gate-dep-cache-spike.md` holds the commands and output; design.md's spike table is filled from it, with no `spike: pending` left |
 | [REQ-V420-02] | **The cache is a config key, not a constant.** `gate_cache` (optional, no default) SHALL name a Docker volume: `[a-z0-9][a-z0-9_.-]{1,63}`, not `specter-box-m2`, not a toolchain volume, not a name the cleanup sweep would remove (`orchestrator/operations.py#LEFT`); it needs `runtime: container`. Else `load_config` exits 2 naming the key. `GATE_M2` and every literal `specter-acme-m2` outside the acme example and G5 are gone. | G6 (config section): each bad value exits 2 naming `gate_cache`; a good one loads; `rg 'specter-acme-m2' orchestrator/` finds nothing; `tests/docs_check.py` (G4) passes with the new row |
-| [REQ-V420-03] | **Gates mount it read-only and copy it in.** With `gate_cache` set, both gate callers SHALL mount the cache read-only, and `PREP` SHALL copy its Maven part into `$HOME/.m2` and its npm part into `$HOME/.npm` before the rows run; on a gate run without `gate_docker` the gate SHALL set `npm_config_offline=true` and `MAVEN_ARGS=--offline`. Without the key, no cache mount and no offline variables. A stamp missing at the run's start SHALL halt `infra` naming the fill command, before the first dispatch. | G6 (fake docker): the argv with and without the key, with and without `gate_docker`; `PREP` copies both parts and only when mounted; a volume with no stamp halts `infra` with the command in the line |
-| [REQ-V420-04] | **One command fills it from a commit the maintainer trusts.** `specter_run.py cache` SHALL export the default branch's tip (or `--ref <sha>`), run the base's Gates rows once in a gate-image container with network (the default bridge, or the sidecar with `gate_docker`) and the cache read-write, save that run's `$HOME/.m2` and `$HOME/.npm` into it, then run the rows again as a normal `--network none` gate run from the cache read-only, and write the stamp only when that second run is green. It SHALL exit 0 then, else 1 with both verdict lines. A fill never runs during a task run. | G6 (fake docker): the two runs' argv, the stamp written last and only on green, no stamp on red, `--ref` used as given; the live run in [REQ-V420-05] |
+| [REQ-V420-03] | **Gates mount it read-only and copy it in.** With `gate_cache` set, both gate callers SHALL mount the cache read-only, and `PREP` SHALL copy its Maven part into `$HOME/.m2` and its npm part into `$HOME/.npm` before the rows run; on a gate run without `gate_docker` the gate SHALL set `npm_config_offline=true` and `MAVEN_ARGS=--offline`. Without the key, no cache mount and no offline variables. A missing volume or stamp at the run's start SHALL halt `infra` naming the fill command, before the first dispatch. The stamp is a host file (`~/.specter-run/caches/<volume>.json`), read and written by the orchestrator, never by a container. | G6 (fake docker): the argv with and without the key, with and without `gate_docker`; `PREP` copies both parts and only when mounted; a missing volume or stamp halts `infra` with the command in the line |
+| [REQ-V420-04] | **One command fills it, only from the default branch's tip or a commit the maintainer names.** `specter_run.py cache` SHALL export the tip of `origin/<default branch>`, or the `--ref <sha>` the maintainer gives on the command line, and nothing else: never a commit a task run made, never from inside a task run. It SHALL run that commit's Gates rows once through `gatebox.argv`, the gate's own `docker run`, with only the network switched on (the default bridge, or the sidecar with `gate_docker`) and the cache read-write, saving that run's `$HOME/.m2` and `$HOME/.npm` into it; then run the rows again as a normal `--network none` gate run with the cache read-only; and write the stamp only when that second run is green. There is no second container path. It SHALL exit 0 then, else 1 with both verdict lines. Outside the fill the cache is never writable: every gate mounts it read-only, the box never mounts it. | G6 (fake docker): both runs' argv come from `gatebox.argv` and differ only in the network, the cache mount mode, the offline variables and the save step; the stamp written only on green, none on red; `--ref` used as given, else the default branch's tip; the live run in [REQ-V420-05] |
 | [REQ-V420-05] | **A Maven-wrapper project and an npm project pass offline from it.** On `factory`, in container runtime and without `gate_docker`, a factory gate run on a Maven-wrapper project and one on a fixture with a `package-lock.json` whose rows are `npm ci` and `npm run build` (offline through `npm_config_offline`, which is `npm ci --offline`), each with its own `gate_cache` filled by `specter_run.py cache`, SHALL be green with `--network none` in the argv. | `docs/evals/<date>-gate-dep-cache.md`: the fill's output, each green Gates block, the gate argv showing `--network none` and the cache `:ro`, the volumes' sizes |
 | [REQ-V420-06] | **The gate runs the Node the project pins.** In container runtime, before the first dispatch and before the tip gate, the orchestrator SHALL read the base's root `.nvmrc` (a regular file, never a link): its first line that is not blank or `#`, fully matching `v?[0-9]+\.[0-9]+\.[0-9]+`, else halt `decision` naming the file. It SHALL install that Node once into the `specter-node` volume from a short `specter-toolchain` container on the default bridge (the official linux tarball for the VM's architecture, checked against the release's `SHASUMS256.txt`, a `.specter-ok` marker last) and mount it read-only in the gate with its `bin` first on `PATH`. No `.nvmrc`: no Node, journaled `toolchain` with `node: "none"`. | G6 (fake docker): an id, a malformed file halting naming it, no file journaling `none`; the gate argv mounts `specter-node` `:ro` only with an id; the live run's journal shows the Node version |
 | [REQ-V420-07] | **Stale and missing caches are named, not blamed on the code.** At the run's start the orchestrator SHALL journal `dep_cache` with the volume, the stamp's commit and the lock files (`package-lock.json`, `pom.xml`, `.mvn/wrapper/maven-wrapper.properties`, `.nvmrc`, any depth) whose hash at the base differs from the stamp's. A red gate run whose output holds a cache-miss line (the spike's wording for Maven, `mvnw` and npm) SHALL halt `infra` quoting that line and naming the fill command, not start a fix round. | G6: a changed lock file is listed, an unchanged one is not; each cache-miss line halts `infra` quoting it; a red gate without one goes to the fix round as today |
@@ -101,15 +95,17 @@ the story tip's).
 | [REQ-V420-09] | **The files that pick what the cache holds are guarded.** `GUARD_EXTRA` SHALL also hold `*/mvnw`, `*/mvnw.cmd`, `*/.mvn/*`, `.nvmrc` and `*/.nvmrc`: a wrapper or Node change is a by-hand change, as `.sdkmanrc` is. | G6: a diff touching `backend/.mvn/wrapper/maven-wrapper.properties` or `.nvmrc` is a guarded hit |
 | [REQ-V420-10] | **The acme example and the selftests move to the key.** Acme's factory docs (eval README, container trial) SHALL name a `gate_cache` filled by `specter_run.py cache`; `examples/acme-shop/eval/sandbox.sh --container` SHALL leave the Maven rows as `./mvnw ...` (the gate supplies `--offline`, and a row's own `-o` would stop the fill). G5's `specter-acme-m2` stays G5's own, and `examples/acme-shop/scripts/mvnw-docker.sh` and `tests/acme-build.sh` stay unchanged. The selftests SHALL pass the key where they relied on the constant. | G6 and G3 green; `rg specter-acme-m2` hits only the acme example, `tests/acme-build.sh`, the CHANGELOG and dated reports |
 | [REQ-V420-11] | **The docs say how a project sets this up.** `docs/run-the-factory.md` "Onboard a repository" SHALL have the fill step and when to run it again; `docs/factory-config.md` the `gate_cache` row; `docs/guardrails.md` layer 1 the gate-container row (the configured cache, the fill's trust, `specter-node` read-only) and the box-cache row; `orchestrator/README.md` the box-cache seeding from the project's cache; `CHANGELOG.md` one entry. A frontend note SHALL say that a build fetching at build time (web fonts, telemetry) fails at `--network none`. | `spec_lint --cites` 0 FAIL; `tests/docs_check.py` and `tests/org_check.py` exit 0 |
+| [REQ-V420-13] | **No task-run code path reaches the fill.** Only `specter_run.py`'s `cache` subcommand SHALL call `depcache.fill`; no module a task run, a tip gate, the organizer or the spec station loads SHALL reference it. | G6: a test reads every `orchestrator/*.py` with `ast` and finds `depcache.fill` named only in `specter_run.py`'s `cache` branch; the same test fails on a planted caller |
+| [REQ-V420-14] | **The upgrade says how to keep a Maven gate's cache.** #863's 0.17.0 upgrade notes SHALL carry the step (set `gate_cache`, run `specter_run.py cache` once before the first gate), posted as a comment on #863; the first live gate after the upgrade SHALL confirm it with a green offline gate from the filled cache. | the comment on #863; the confirming run's journal lines (`dep_cache`, the green Gates block), recorded on #863 when that run happens |
 | [REQ-V420-12] | **Nothing else changes.** With `gate_cache` unset and no `.nvmrc`, a gate run's argv SHALL be today's minus the acme mount; `gate_docker`'s sidecar, the gate's `--network none`, and the box's argv are unchanged. | Existing G6 tests pass with only the acme-mount expectations edited; the argv test without the key equals today's minus `-v specter-acme-m2:/m2ro:ro` |
 
 ## Behaviour deltas — sign-off
 
 | Delta | Impact | Decision |
 |---|---|---|
-| A config without `gate_cache` mounts no Maven cache (today: the acme volume, whenever a row names Maven) | a run config that relied on the shared volume must name it; on `factory` it was empty anyway | pending: the maintainer, with Q9 |
-| The cache is mounted for every gate run when the key is set (today: only when a row names Maven) | a project that sets the key pays the copy on every round | pending: the maintainer, with Q8 |
-| A red offline gate with a cache-miss line halts `infra` (today: a fix round) | a task that adds a dependency is held for a refill instead of failing three rounds | pending: the maintainer, with Q7 |
+| A config without `gate_cache` mounts no Maven cache (today: the acme volume, whenever a row names Maven) | a run config that relied on the shared volume must name it; on `factory` it was empty anyway | decided by the coordinating session 2026-12-26 (Q9); the maintainer's sign-off pending |
+| The cache is mounted for every gate run when the key is set (today: only when a row names Maven) | a project that sets the key pays the copy on every round | decided by the coordinating session 2026-12-26 (Q8); the maintainer's sign-off pending |
+| A red offline gate with a cache-miss line halts `infra` (today: a fix round) | a task that adds a dependency is held for a refill instead of failing three rounds | decided by the coordinating session 2026-12-26 (Q7); the maintainer's sign-off pending |
 
 ## Out of scope
 
@@ -124,4 +120,4 @@ the story tip's).
 
 ## Open decisions
 
-- DECISION: Q1 to Q12 in design.md `## Decisions` — the maintainer, before task 2.
+None open. Q1 to Q12 are decided (design.md); the maintainer may still overturn any of them.
