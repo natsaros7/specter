@@ -7,11 +7,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Changed, the gates of record wait less on code changes (#656)
 
-- `guards.py` runs up to `GUARDS_JOBS` guards at once (default: the CPUs), each in a scratch copy of its own. Every case
-  still runs once with nothing removed first, and a case that is red that way kills its mutated runs. In specter's G6 the
-  guards now run beside the orchestrator selftest instead of after it.
+- `guards.py` runs up to `GUARDS_JOBS` guards at once, each in a scratch copy of its own. The default stays 1: set it
+  higher only when no guards command shares state outside the copy (a port, a lock, a database). Every case still runs
+  once with nothing removed first, and a case that is red that way kills its mutated runs. A stop kills every run and
+  removes the copies. Specter's G6 sets it to the CPUs and runs the guards beside the orchestrator selftest.
 - `gates.py` starts the `gates_parallel` lanes first and runs the other rows beside them, in table order. A red row
-  outside the lanes still fails the run in seconds: it stops the lanes, which read `not run`.
+  outside the lanes still fails the run in seconds: it stops the lanes still going, which read `not run`. So a lane may
+  share no writable path with any row now, not only with the other lanes.
 
 ### Fixed, the v280 review follow-ups (#701)
 

@@ -121,7 +121,9 @@ gate G3 'sh tests/selftest.sh'
 gate G4 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs .specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs .specs && python3 kit/scripts/spec_lint.py --specs .specs --cites && python3 tests/readme_check.py && python3 tests/agents_gates.py && python3 tests/org_check.py --root . --config orchestrator/config.example.json && python3 tests/org_check.py --root . --config orchestrator/config.container.example.json && python3 tests/look_check.py && python3 tests/docs_check.py && v=$(cat VERSION) && { [ -z "$BASE_VERSION" ] || [ "$BASE_VERSION" = "$v" ] || [ "${v%-dev}" != "$v" ] || { grep -q "Release $v shipped" docs/overview/deck/specter-overview.html && grep -q "today ($v)" docs/overview/roadmap.svg || { echo "overview: deck must say \"Release $v shipped\" and roadmap \"today ($v)\"" >&2; exit 1; }; }; }'
 # G6: the guards run beside the selftest (#656), up to GUARDS_JOBS at once, the CPUs by default; their lines print after the
 # selftest's, so the last line stays guards' count. A red selftest is G6's exit code, else the guards'.
+# The guards run in the background, where a plain sh ignores Ctrl-C: a stop sends them TERM, and guards.py kills its runs.
 gate G6 'g=$(mktemp) || exit 2; python3 kit/scripts/guards.py --specs .specs --only "$GUARDS" > "$g" 2>&1 & p=$!
+  trap "kill \$p 2>/dev/null; rm -f \"\$g\"; exit 130" INT; trap "kill \$p 2>/dev/null; rm -f \"\$g\"; exit 143" TERM
   s=0; sh orchestrator/selftest.sh || s=$?; r=0; wait "$p" || r=$?; cat "$g"; rm -f "$g"; [ "$s" = 0 ] || exit "$s"; exit "$r"'
 wait
 for g in G3 G6; do [ ! -f "$po/$g.out" ] || cat "$po/$g.out"; done

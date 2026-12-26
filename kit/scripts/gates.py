@@ -33,10 +33,11 @@ Exit 1: a gate failed; gates not yet started don't run. stdout gets the same blo
         `verdict: not ready (F failed, R not run)`; the failing output and `GATE FAILED: <gate> (exit N)` go to stderr.
 Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json (ids = the first word of the gate's label)
         starts those rows together, first, and the other rows run beside them in table order; the block keeps table order.
-        A failure outside the group leaves the rest `not run` and stops the group (TERM to each lane's process tree), which
-        then reads `not run` too; one in the group lets the rest of the group finish. A row outside the group may not read
-        a lane's output. A lane that
-        yields no result counts as FAIL. List only gates that share no writable path (temp dirs, caches, ports). Default:
+        A failure outside the group leaves the rest `not run` and stops the group (TERM to each lane's process tree): a lane
+        still going reads `not run` too, one that had ended keeps its result. One in the group lets the rest of the group
+        finish. A row outside the group may not read a lane's output. A lane that yields no result counts as FAIL. The
+        lanes run beside every other row, so list only gates that share no writable path (temp dirs, build output, caches,
+        ports) with any row. Default:
         every row runs in order.
 --head also writes an empty marker `<git common dir>/specter/green/<tree>-<merge base>-<Gates table blob>` after a full
         default run: no --file, every row exit 0, the copy unchanged, none of the `gates_partial_env` variables set
@@ -361,16 +362,14 @@ def gate_table(specs, rules, root, ref=None):
     runs = {}
     CANCEL.clear()
     with ThreadPoolExecutor(max(1, len(group))) as pool:
-        lanes = [pool.submit(lane, root, *r) for r in group]  # the lanes start first, beside the other rows (#656)
+        lanes = [pool.submit(lambda r: (lane(root, *r), CANCEL.is_set()), r) for r in group]  # first, beside the other rows (#656)
         for label, cmd in [r for r in rows if r not in group]:  # in table order: the lanes hold the slow ones (#658)
             runs[label] = execute(root, label, cmd)
             if runs[label].returncode:
-                CANCEL.set()  # a red row stops the lanes; they read `not run`
+                CANCEL.set()  # a red row stops the lanes: a lane still going reads `not run`, one that had ended keeps its result
                 signal_rows([p for p in list(LIVE)], signal.SIGTERM)
                 break
-        done = [f.result() for f in lanes]
-    if not CANCEL.is_set():
-        runs.update(zip([l for l, _ in group], done))
+        runs.update((label, run) for (label, _), (run, late) in zip(group, [f.result() for f in lanes]) if not late)
     for label, _ in pairs:  # the block keeps table order
         run = runs.get(label)
         if label not in labels:

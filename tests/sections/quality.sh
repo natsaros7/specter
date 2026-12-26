@@ -174,6 +174,20 @@ grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-pu
   [ "$rc" = 1 ] && saw "s1.sh:1 CASE=p1: bites (exit 1)" && saw "s2.sh:1 CASE=p2: bites (exit 1)" && [ -e "$P/hs/p1.saw" ] && [ -e "$P/hs/p2.saw" ] \
     && saw "FAIL s3.sh:1 CASE=rh: red with nothing removed" && [ $(( $(date +%s) - t0 )) -lt 30 ] \
     || fail "34d: GUARDS_JOBS=3 runs p1 and p2 at once and kills rh's mutated run (rc=$rc, marks: $(ls "$P/hs" | tr '\n' ' ')): $out" ) || r=1
+# GUARDS_JOBS unset runs one at a time: a case that holds a lock outside the copy gets no false bite (review of #656)
+( L="$TMP/glock"; mkdir -p "$L/.specs"; printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$L/.specs/spec-kit.json"
+  printf 'mkdir "$LK/lk" 2>/dev/null || exit 1; sleep 1; rmdir "$LK/lk"; sh s.sh\n' > "$L/t.sh"
+  printf 'echo hi  #@ CASE=a\n' | sed 's/#@/# guard:/' > "$L/s.sh"
+  out=$(cd "$L" && unset GUARDS_JOBS && LK="$TMP" python3 "$KIT/kit/scripts/guards.py" --specs "$L/.specs" --all 2>&1) && rc=0 || rc=$?
+  [ "$rc" = 1 ] && saw "FAIL s.sh:1 CASE=a: still green with the line removed" || fail "34d: GUARDS_JOBS unset runs one at a time (rc=$rc): $out" ) || r=1
+# a stop (TERM) kills every run's process group and removes the scratch copies
+( K="$TMP/gstop"; KT="$TMP/gstop-tmp"; mkdir -p "$K/.specs" "$KT"; printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$K/.specs/spec-kit.json"
+  printf 'i=0; while :; do i=$((i + 1)); echo $i > "$HS/beat"; sleep 0.1; done  #@ CASE=h\n' | sed 's/#@/# guard:/' > "$K/t.sh"
+  (cd "$K" && HS="$KT" TMPDIR="$KT" exec python3 "$KIT/kit/scripts/guards.py" --specs "$K/.specs" --all) > /dev/null 2>&1 & gp=$!
+  i=0; while [ ! -s "$KT/beat" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  kill -TERM "$gp"; grc=0; wait "$gp" || grc=$?; b1=$(cat "$KT/beat"); sleep 0.5  # a run still going keeps counting
+  [ "$grc" = 143 ] && [ -n "$b1" ] && [ "$b1" = "$(cat "$KT/beat")" ] && [ "$(ls "$KT")" = beat ] \
+    || fail "34d: TERM kills the runs and removes the copies (rc=$grc, beat $b1 then $(cat "$KT/beat"), left: $(ls "$KT" | tr '\n' ' '))" ) || r=1
 ( printf 'echo z  #@ NOPE=1\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
   [ "$rc" = 2 ] && saw "no guards command for NOPE" || fail "34d: a selector with no command wants exit 2 (rc=$rc): $out" ) || r=1
 # by default only guards on lines changed against the base run
@@ -261,6 +275,11 @@ rm -f "$PT/ran2" "$PT/ran3"; t0=$(date +%s); pg; e=$(python3 "$KIT/kit/scripts/g
 printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `%s` |\n| G2 | two | `touch lane2` |\n' \
   'i=0; while [ ! -e lane2 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; [ -e lane2 ]' > "$PR"
 rm -f "$PT/lane2"; pg; [ "$rc" = 0 ] && has '- G1 one: pass (exit 0)' || fail "34f: the lanes must start before the other rows (rc=$rc): $out"
+# a lane that ended before the red row keeps its result; one still going reads `not run`
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `sleep 1; exit 5` |\n| G2 | two | `exit 4` |\n| G3 | three | `sleep 20` |\n' > "$PR"
+printf '{"gates_parallel": ["G2", "G3"]}\n' > "$PK"; pg
+[ "$rc" = 1 ] && has '- G1 one: FAIL (exit 5)' && has '- G2 two: FAIL (exit 4)' && has '- G3 three: not run' \
+  || fail "34f: a lane that ended before the red row keeps its result (rc=$rc): $out"
 printf '{"gates_parallel": "G3"}\n' > "$PK"; pg; [ "$rc" = 2 ] || fail "34f: a non-list gates_parallel wants exit 2 (rc=$rc): $out"
 rm "$PK"; tbl 'echo two' 'echo three'; pg
 [ "$rc" = 1 ] || fail "34f: without gates_parallel the lanes run in order, so the handshake times out (rc=$rc): $out"
