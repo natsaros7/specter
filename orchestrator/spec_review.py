@@ -49,10 +49,10 @@ class SpecReview:
         last = max(votes, key=lambda r: r.get("submitted_at") or "", default=None)
         if not last or last["state"] != "CHANGES_REQUESTED":  # guard: ORCH_SELFTEST_ONLY=o31
             return None
-        if last.get("commit_id") != pr.get("headRefOid"):  # guard: ORCH_SELFTEST_ONLY=o31
+        if last.get("commit_id") != pr.get("headRefOid"):  # guard: ORCH_SELFTEST_ONLY=o31l
             return None
         s.review = last
-        if int(s.m.get("revisions", 0)) >= MAX_REVISIONS:  # guard: ORCH_SELFTEST_ONLY=o31
+        if int(s.m.get("revisions", 0)) >= MAX_REVISIONS:  # guard: ORCH_SELFTEST_ONLY=o31l
             raise Held(s.n, f"spec PR #{s.m['spec_pr']} was sent back a third time: {last.get('html_url')}", "spec-sent-back",
                        escalation.action("spec-sent-back")[1])
         return "spec-revise", "the spec station revises the spec"

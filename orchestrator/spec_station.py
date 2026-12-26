@@ -178,7 +178,7 @@ class SpecRun(Workspace, Dispatch):
         """[REQ-V350-02] f, when the change from the spec branch's head is a non-empty edit of the three files of `.specs/features/<f>/` (` M`
         or `M ` only, so a file turned into a symlink is no edit): a new, deleted, renamed or other path halts as a tripwire (journal only)."""
         changes, want = self.changes(), {f".specs/features/{f}/{n}" for n in FILES}
-        if not changes or any(e[:2] not in (" M", "M ") or e[3:] not in want for e in changes):  # guard: ORCH_SELFTEST_ONLY=o31
+        if not changes or any(e[:2] not in (" M", "M ") or e[3:] not in want for e in changes):  # guard: ORCH_SELFTEST_ONLY=o31l
             self.journal.write("spec_rejected", changes=changes[:20])
             raise Halt(1, f"the planner's revision changed {len(changes)} path(s), not an edit of the spec's own files", kind="tripwire")
         return f

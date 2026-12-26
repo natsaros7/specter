@@ -13,6 +13,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build  # noqa: E402
+import core  # noqa: E402
 import dispatch  # noqa: E402
 import escalation  # noqa: E402
 import passlist  # noqa: E402
@@ -128,6 +129,27 @@ class Budget(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPECTER_RETRY_WAIT_S": "0"}):
             self.line(net={"b"}).dispatch("builder", "t", "b", None)
         self.sleep.assert_called_once_with(0.0)
+
+
+class BoxGone(unittest.TestCase):
+    """#656: SPECTER_BOX_GONE_S bounds the wait for a killed box to stop (the selftest's lingering box sets 0.5); a bad value keeps
+    the default. The fake inspect always says the box runs, so _box_kill raises at the deadline; the clock moves only in sleep."""
+    def waited(self, env):
+        clock = [0.0]
+        running = mock.Mock(return_value=mock.Mock(returncode=0, stdout="true\n", stderr=""))
+        with mock.patch.dict(os.environ, env), mock.patch.object(core.subprocess, "run", running), \
+                mock.patch.object(core.time, "monotonic", lambda: clock[0]), \
+                mock.patch.object(core.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)):
+            with self.assertRaises(RuntimeError):
+                core._box_kill("box", {})
+        return clock[0]
+
+    def test_should_wait_the_given_seconds_for_a_killed_box_when_the_wait_is_valid(self):
+        self.assertEqual((self.waited({"SPECTER_BOX_GONE_S": "1"}), self.waited({"SPECTER_BOX_GONE_S": "0"})), (1.0, 0.0))
+
+    def test_should_wait_the_default_for_a_killed_box_when_the_wait_is_not_a_number_in_range(self):
+        for bad in ("abc", "-1", "301", "nan", ""):
+            self.assertEqual(self.waited({"SPECTER_BOX_GONE_S": bad}), 5.0, bad)
 
 
 class BoxPath(unittest.TestCase):

@@ -33,9 +33,9 @@ Everything else is specter's own code and tests.
 - [x] 2 Guard `read_stdout` with `num` (moved into `orchestrator/stream.py`), send fix rounds the last gate output only
   (its last `GATE_OUT_MAX` 64 000 bytes, `errors="replace"`), cut the planner's diff at `DIFF_MAX` 200 000 bytes with a
   cut marker, slice the board to `MAX_RUNS` and render it only on events that start a run or an agent step or close a
-  step. Behaviour (trust), the maintainer merges. Characterise first: o10 huge-int cost (red first), o4 big and
+  step. Behaviour (trust), the maintainer merges. Characterise first: o10 huge-int cost (red first), o4c big and
   non-UTF-8 output within the caps with the `GATE FAILED` line and the `### Gates` block still in the prompt, and the
-  diff's cut marker, o8 with 60 journals and an exact render count, o4's gc case for the orchestrator's git maintenance.
+  diff's cut marker, o8 with 60 journals and an exact render count, o4d's gc case for the orchestrator's git maintenance.
   Proves it: G6 — [REQ-V110-01] [REQ-V110-06] [REQ-V110-07]
 - [x] 3 Move the scanner loader into `orchestrator/scan.py` and make the orchestrator halt as a decision, with the fixed
   reason, when it cannot load; add `scan_text.UNSAFE` for `sort_diff`, `tiers` and `ready`, with `escalation.clean`'s

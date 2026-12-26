@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the slow G6 sections run as parts of 15 s or less (#656)
+
+- G6's shards waited on one section: o4 ran 60 to 70 s alone while the rest of the lane was done. o4, o5, o6, o17 and o31
+  now run as 18 parts (o4 to o4e, o5 to o5e, o6 and o6b, o17, o17e, o17j and o17t, o31 and o31l), each 5 to 16 s when run
+  alone, with the same checks. Each part sets up its own fixtures, so any shard can run it on its own.
+- A killed box's stop wait is `SPECTER_BOX_GONE_S` (default 5 s, as before); the selftest's lingering-box cases set 0.5,
+  which takes 9 s off o6. The parsing it shares with `SPECTER_RETRY_WAIT_S` lives in `orchestrator/knobs.py`.
+
 ### Changed, the gates of record wait less on code changes (#656)
 
 - `guards.py` runs up to `GUARDS_JOBS` guards at once, each in a scratch copy of its own. The default stays 1: set it

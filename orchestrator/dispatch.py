@@ -4,11 +4,11 @@ import sys
 sys.dont_write_bytecode = True
 import fnmatch
 import json
-import os
 import re
 import time
 from pathlib import Path
 
+import knobs
 from halt import Halt
 from platform_gh import Stop
 from route import SEATS
@@ -24,15 +24,6 @@ TIER_RANK = {"light": 0, "standard": 1, "deep": 2}
 NET_ERROR = re.compile(r"EAI_AGAIN|ECONNRESET|ETIMEDOUT|ENOTFOUND|getaddrinfo|Temporary failure in name resolution|Could not resolve host"
                        r"|Can't reach the API server|API Error: (?:5\d\d|429)\b|\b(?:HTTP|status)[ :]+(?:5\d\d|429)\b|overloaded_error")
 RETRY_WAIT_S = 20  # backoff before the retry; SPECTER_RETRY_WAIT_S overrides it (the selftest sets 0)
-
-
-def retry_wait():
-    """SPECTER_RETRY_WAIT_S when it is a number of seconds from 0 to 300, else RETRY_WAIT_S: a typo must not escalate a run."""
-    try:
-        w = float(os.environ.get("SPECTER_RETRY_WAIT_S", RETRY_WAIT_S))
-    except ValueError:
-        return RETRY_WAIT_S
-    return w if 0 <= w <= 300 else RETRY_WAIT_S
 
 
 SHELL_HOST = ("You have no shell: don't run tests, builds or git. The orchestrator commits and runs the Gates after you exit and gives you "
@@ -67,7 +58,7 @@ class Dispatch:
             if not getattr(h, "network", False):
                 raise
         self.journal.write("dispatch_retry", role=role, dispatch=name, reason="network error")
-        time.sleep(retry_wait())
+        time.sleep(knobs.seconds("SPECTER_RETRY_WAIT_S", RETRY_WAIT_S))
         return self.dispatch_once(role, template, f"{name}-retry", cwd, True, **fields)
 
     def dispatch_once(self, role, template, name, cwd, retry=False, runner=None, **fields):
@@ -117,7 +108,7 @@ class Dispatch:
             raise Halt(1, f"worker changed something outside its worktree ({role}: task worktree)", kind="tripwire")
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
-        if res["rc"] == 0 and not (report.is_file() and report.stat().st_size) and report_from_result(report, logs):  # guard: ORCH_SELFTEST_ONLY=o5
+        if res["rc"] == 0 and not (report.is_file() and report.stat().st_size) and report_from_result(report, logs):  # guard: ORCH_SELFTEST_ONLY=o5c
             self.journal.write("report_from_result", role=role, dispatch=name)
             res["report_exists"] = True
         if res["rc"] != 0 or not res["report_exists"]:

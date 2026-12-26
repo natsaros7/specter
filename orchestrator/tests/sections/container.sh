@@ -1,4 +1,4 @@
-if sect o6 "container runtime: docker prefix, token, kill"; then
+if sect o6 "container runtime: docker prefix, token, config, egress"; then
 S="$TMP/o6"; mkdir -p "$S"
 mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
 # config: container needs the token in the Foreman's env, and validates the box keys
@@ -184,33 +184,37 @@ assert eg[0]["allowed"] == 1 and eg[0]["refused"] == want, eg[0]
 fx "$S/link2" 'exit 0'; cfg6 fail.sh edit.sh passlist.sh; rm -f "$LOG" "$LOG.relay"; : > "$LOG.egress-link"
 task6 "$S/link2"; rm -f "$LOG.egress-link"
 printf '%s\n' "$jr" | grep '"event": "warning"' | grep -qF "egress log" || fail "o6: a symlinked egress log wanted a warning: $jr"
+rm -rf "$W"
+fi
+if sect o6b "container runtime: prompts, report hygiene, a lingering box, the kill"; then
+S="$TMP/o6b"; mkdir -p "$S"
 # prompts: container mode lets the agent run the tests, host mode keeps "no shell"
 fx "$S/red" 'echo RED; exit 1'; cfg6 edit.sh edit.sh passlist.sh
 task6 "$S/red"
-grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6: container prompts must allow Bash"
-! grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt still says no shell"
-grep -q "Never run git commit" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt dropped the git rule"
+grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6b: container prompts must allow Bash"
+! grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: container prompt still says no shell"
+grep -q "Never run git commit" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: container prompt dropped the git rule"
 for want in "Don't run the project's Gates" "Never put a command in the background" "no Docker" "let the Gates judge"; do  # v262 (#660); #759
-  grep -qF "$want" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: container prompt lacks '$want'"
+  grep -qF "$want" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: container prompt lacks '$want'"
 done
-! grep -qF "offline Maven cache" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: the box promises a Maven cache it may not have (#759)"
+! grep -qF "offline Maven cache" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: the box promises a Maven cache it may not have (#759)"
 fx "$S/host" 'echo RED; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/host"
-grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md && ! grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must keep 'no shell'"
-! grep -qF "Don't run the project's Gates" "$W"/work/*/reports/builder-0.prompt.md || fail "o6: host prompt must not carry the box's rules"
-grep -q "not a finding" "$O/prompts/inspector.md" || fail "o6: the inspector prompt must say a red gate in the author's box run is not a finding (#396)"
+grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md && ! grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: host prompt must keep 'no shell'"
+! grep -qF "Don't run the project's Gates" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: host prompt must not carry the box's rules"
+grep -q "not a finding" "$O/prompts/inspector.md" || fail "o6b: the inspector prompt must say a red gate in the author's box run is not a finding (#396)"
 # report hygiene (both modes): a forged report left in a later dispatch's outbox, a symlinked report, an oversize report
 fx "$S/forge" 'test -f edited.txt'; cfg4 forge.sh edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/forge"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "outbox" && [ "$(disp inspector)" = 1 ] || fail "o6: a pre-existing report dir must halt the dispatch naming the outbox (rc=$rc): $esc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "outbox" && [ "$(disp inspector)" = 1 ] || fail "o6b: a pre-existing report dir must halt the dispatch naming the outbox (rc=$rc): $esc"
 fx "$S/link" 'exit 0'; cfg4 link.sh edit.sh passlist.sh; task4 "$S/link"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "regular file" || fail "o6: a symlinked report must halt, 'regular file' (rc=$rc): $esc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "regular file" || fail "o6b: a symlinked report must halt, 'regular file' (rc=$rc): $esc"
 fx "$S/big" 'exit 0'; cfg4 big.sh edit.sh passlist.sh; task4 "$S/big"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "too large" || fail "o6: an oversize report must halt, 'too large' (rc=$rc): $esc"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "too large" || fail "o6b: an oversize report must halt, 'too large' (rc=$rc): $esc"
 # the box must be gone before the Foreman goes on: kill, then inspect; still there (or kill failing) halts before verify
 fx "$S/live" 'exit 0'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"
-export FAKE_DOCKER_LIVE=1; task6 "$S/live"
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" && [ "$(disp builder)" = 0 ] || fail "o6: a lingering box must halt 'still running' (rc=$rc): $esc"
-export FAKE_DOCKER_KILLFAIL=1; task6 "$S/live"; unset FAKE_DOCKER_LIVE FAKE_DOCKER_KILLFAIL
-[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" || fail "o6: a failing kill with the box alive must halt (rc=$rc): $esc"
+export FAKE_DOCKER_LIVE=1 SPECTER_BOX_GONE_S=0.5; task6 "$S/live"  # the fake box never stops: a short wait halts the same (#656)
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" && [ "$(disp builder)" = 0 ] || fail "o6b: a lingering box must halt 'still running' (rc=$rc): $esc"
+export FAKE_DOCKER_KILLFAIL=1; task6 "$S/live"; unset FAKE_DOCKER_LIVE FAKE_DOCKER_KILLFAIL SPECTER_BOX_GONE_S
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "still running" || fail "o6b: a failing kill with the box alive must halt (rc=$rc): $esc"
 # timeout and SIGTERM mid-dispatch: the Foreman docker-kills the box by the name it ran with
 drivebox() { # <timeout_s> <log>: one boxed hanging dispatch; the driver's pid goes to $S/driver.pid
   (cd "$O" && PATH="$FB:$PATH" FAKE_DOCKER_LOG="$2" FAKE_DOCKER_HANG=1 CLAUDE_CODE_OAUTH_TOKEN=$TOK python3 -c '
@@ -228,8 +232,8 @@ assert r["timed_out"], r
 ' "$S" "$1")
 }
 rm -f "$LOG"; mkdir -p "$S/cwd"; echo "REPORT: $S/report.md" > "$S/prompt"
-drivebox 1 "$LOG" || fail "o6: boxed hang run"
-python3 - "$LOG" <<'PY' || fail "o6: kill by name"
+drivebox 1 "$LOG" || fail "o6b: boxed hang run"
+python3 - "$LOG" <<'PY' || fail "o6b: kill by name"
 import sys
 recs = [r.split("\n")[:-1] for r in open(sys.argv[1]).read().split("--- ")[1:]]
 kills = [r for r in recs if r[0] == "kill"]
@@ -239,13 +243,13 @@ rm -f "$LOG"; drivebox 60 "$LOG" >/dev/null 2>&1 &
 i=0; while [ ! -s "$S/driver.pid" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 i=0; while ! grep -q "^--- run" "$LOG" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 kill -TERM "$(cat "$S/driver.pid")"; i=0; while kill -0 "$(cat "$S/driver.pid")" 2>/dev/null && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
-grep -qx "specter-o6-builder-1" "$LOG" && grep -q "^--- kill" "$LOG" || fail "o6: SIGTERM mid-dispatch must docker kill the box: $(cat "$LOG")"
+grep -qx "specter-o6-builder-1" "$LOG" && grep -q "^--- kill" "$LOG" || fail "o6b: SIGTERM mid-dispatch must docker kill the box: $(cat "$LOG")"
 # PREP copies the m2 cache (196 MB in the real gate container) and must survive run()'s 10 MB file-size limit, which only the
 # fake docker's children inherit; run()'s output cap (stdout past 10 MB) must still hold. /m2ro is swapped for a 12 MB temp dir:
 # the closest proof without Docker.
 PREPT="$S/prep"; mkdir -p "$PREPT/m2/repo" "$PREPT/home" "$PREPT/src"; head -c 12000000 /dev/zero > "$PREPT/m2/repo/big.jar"
 head -c 12000000 /dev/zero > "$PREPT/src/big.bin"  # v262: the export is copied in the same lifted window, then the rows run in the copy
-(cd "$O" && PATH="$FB:$PATH" python3 - "$PREPT" <<'PY') || fail "o6: PREP must survive a >10 MB m2 cache and the gate command must still be capped"
+(cd "$O" && PATH="$FB:$PATH" python3 - "$PREPT" <<'PY') || fail "o6b: PREP must survive a >10 MB m2 cache and the gate command must still be capped"
 import sys
 sys.dont_write_bytecode = True
 import os

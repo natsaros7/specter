@@ -148,8 +148,8 @@ left=$(ls "$S/n.tmp" | grep -c '^specter-gh-' || true); alive=0; kill -0 "$cp" 2
 if grep -nE 'add_label\([^)]*PICK|add-label[^)]*pick' "$O"/*.py; then fail "o30l: orchestrator code adds specter:pick (above)"; fi
 clean30; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
-if sect o31 "spec station (v210 task 2): one planner dispatch, one new feature folder, lint and one fix, the spec PR, the approval"; then
-S="$TMP/o31"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o31 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
+setup31() { # <section id>: sandbox b, its remote, and the helpers both o31 parts share
+S="$TMP/$1"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o31 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # sandbox b: feature f In progress and the kit's roles, scripts and playbooks; its remote is the platform's
 fx "$S/b" 'true'; cp -R "$SPEC_KIT/playbooks" "$S/b/.specs/kit/playbooks"; mkdir "$S/b/.specs/features/old"; echo x > "$S/b/.specs/features/old/notes.md"
 git -C "$S/b" add -A; git -C "$S/b" -c user.name=t -c user.email=t@t commit -q -m pb  # old/: a folder main has, without the spec files
@@ -178,6 +178,10 @@ orch31() { git --git-dir="$RB" for-each-ref --format='%(refname)' refs/heads/orc
 # held31 <rung> <case>: exit 1, the label and a hold comment at that rung, no orch/ ref pushed but $keep31, no PR opened
 held31() { [ "$rc" = 1 ] && grep -q -- '^--- issue edit 100 --add-label specter:escalated' "$GL" && body31 organize 100 | grep -q -- "^- rung: $1" \
   && [ "$(orch31)" = "${keep31:-}" ] && ! grep -q -- '^--- pr create' "$GL" || fail "o31$2: wanted a hold at $1 with nothing pushed (rc=$rc): $out"; }
+rv31() { git --git-dir="$RB" rev-parse "$1"; }
+}
+if sect o31 "spec station (v210 task 2): one planner dispatch, one new feature folder, lint and one fix, the spec PR, the approval, cases a to k"; then
+setup31 o31
 
 # a: good: one dispatch; the integration branch at main's tip; orch/new-thing/spec one commit of the three files on it; one PR into it; the marker
 clean31; pick31; org31 good
@@ -186,7 +190,6 @@ pm31 'Add a thing' && pm31 '^# Playbook: goal' && pm31 '^# Playbook: new feature
   || fail "o31a: the prompt wanted the card's title and both playbooks: $pmt"
 pm31 "The commit your spec starts from is \`$(printf '%.12s' "$MAIN")\`" && pm31 'git may not work where you run' \
   || fail "o31a: the prompt wanted the base sha to pin citations to, since git fails in the box (#779): $pmt"
-rv31() { git --git-dir="$RB" rev-parse "$1"; }
 [ "$(rv31 orch/new-thing/integration)" = "$MAIN" ] && [ "$(rv31 orch/new-thing/spec~1)" = "$MAIN" ] \
   && [ "$(git --git-dir="$RB" diff --name-only "$MAIN" orch/new-thing/spec | tr '\n' ' ')" = "$NT/design.md $NT/requirements.md $NT/tasks.md " ] \
   || fail "o31a: wanted the integration branch at main and a spec branch of three files: $(orch31)"
@@ -289,6 +292,10 @@ organize.Organizer(Plat(), Journal(), False, {}).hold(organize.Held(100, "cannot
 PY
 )
 ! printf '%s\n' "$hj" | grep -qF "$HOME" && printf '%s\n' "$hj" | grep -qF 'cannot read ~/x' || fail "o31j: wanted the home path read as ~: $hj"
+clean31; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
+fi
+if sect o31l "spec station (v350): a spec PR sent back for revision, and the story seat end to end, cases l to q"; then
+setup31 o31l
 # l..p: (v350) a "Request changes" review on the spec PR sends the spec back: one revision on the same branch and PR, at most two
 ready31() { clean31; pick31; org31 good; rm -rf "$W/journal" "$W/runs"; rm -f "$GL"; old31=$(rv31 orch/new-thing/spec); keep31=$(orch31); }
 # rev31 <state> <login> <head|old> <id> <time>: a review on spec PR 1, made on the PR's head commit or on an older one
