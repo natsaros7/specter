@@ -79,6 +79,14 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    (`tiers.py`) and the merge bar (`tests/live/factory/line.py#merge_cmd`); its preflight stops on a kit contract it cannot
    drive. The setup must be complete ([GO.md](../GO.md)): a Gates table of non-interactive commands in
    `.specs/steering/spec-rules.md`, and `python3 .specs/kit/scripts/spec_lint.py` passes.
+5. A repository whose gates fetch dependencies (Maven, npm) under `"runtime": "container"`: the agent sets `"gate_cache":
+   "specter-<repo>-cache"` in the config and fills it from a checkout of the default branch: `cd <src> && python3
+   <specter>/orchestrator/specter_run.py --config <run>/config.json cache` (`--ref <sha>` for a commit the maintainer trusts;
+   never a commit a task run produced). The fill is the one networked gate run; every gate after it reads a copy of the cache
+   offline. Fill again when a lock file (`pom.xml`, `package-lock.json`, `.nvmrc`) changes on the default branch (the journal's
+   `dep_cache` row says `stale`) or when a run holds on `gate cache miss`. A root `.nvmrc` with one exact version gives the gate
+   that Node (`specter-toolchain:0.2`). A frontend build that fetches at build time (web fonts, telemetry) fails offline: turn
+   the fetch off in the build or vendor the asset. Details: [factory-config.md](factory-config.md), `gate_cache`.
 
 ## Prepare a story
 
