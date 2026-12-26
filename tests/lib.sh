@@ -10,7 +10,7 @@ export TZ=UTC LC_ALL=C  # same result on any locale or time zone (sort order of 
 fail() { echo "FAIL: $*"; exit 1; }
 VT='| Severity | Location | Evidence | Trigger | Consequence | Fix |\n|---|---|---|---|---|---|\n'  # the Review block's verdict table header (REQ-V060-13)
 gitq() { git -c user.name=t -c user.email=t@t -c init.defaultBranch=main "$@" >/dev/null; }
-UQ=0  # fixture content counter: unique per call, no clock; tiers_guardrails.sh and tiers_evidence.sh share it
+UQ=0  # fixture content counter: unique per call, no clock; tiers_guardrails.sh and tiers_base.sh share it
 t_id=; t_at=$(date +%s)
 sect() { # id title: 0 if the section runs; prints the previous section's seconds
   [ "$ONLY" = "  " ] || case "$ONLY" in *" $1 "*) ;; *) return 1;; esac

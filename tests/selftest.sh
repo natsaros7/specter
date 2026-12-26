@@ -6,7 +6,8 @@ python3 --version  # the first line names the Python the lane runs on (G3 runs 3
 
 # Run order is load-bearing (13c3 needs 13, and DEPS below names such pairs): keep this
 # list in run order. tests/sections.order holds the section ids in that order and the checks below fail on any drift.
-FILES="install citations uninstall lint tiers_label tiers_guardrails tiers_evidence ready upgrade platform scanners eval track quality selfhost org"
+FILES="install citations uninstall lint tiers_label tiers_guardrails tiers_base tiers_evidence ready upgrade upgrade_head"
+FILES="$FILES platform scanners eval track quality selfhost org"
 ids=$(for f in $FILES; do grep -o 'sect [0-9a-z]* "' "$KIT/tests/sections/$f.sh" | cut -d' ' -f2; done)
 [ "$ids" = "$(cat "$KIT/tests/sections.order")" ] || fail "section ids differ from tests/sections.order (added, moved or reordered a section: change both)"
 on_disk=$(cd "$KIT/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
