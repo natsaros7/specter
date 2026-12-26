@@ -137,7 +137,7 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   and marks it ready; the maintainer merges it. The merge bar refuses a PR into the default branch, and the rulesets let only
   admins update the default branch. `main_bar.py`, the one-command bar into the default branch, runs the Gates rows where
   it runs, so it is not for the story PR: the factory gates the story's tip in the gate container
-  (`orchestrator/story_pr.py#close`).
+  (`orchestrator/operations.py#tip_gates`).
 - **After the story PR merges.** The next `organize` run skips the story and prints `story #<card>: done`, naming the cleanup
   the bot may not do (it never closes an issue or deletes a branch). The agent does it with the maintainer's login: it closes
   the card with a comment linking the story PR (`gh issue close <card> -R <owner>/<repo> --comment "Done in #<story PR>."`)

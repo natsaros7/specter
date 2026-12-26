@@ -35,9 +35,9 @@ The gates of record get faster. `gates_docs_rows` (default: none, which keeps th
 A red row outside the lanes stops them. `guards.py` runs up to `GUARDS_JOBS` guards at once (default 1, the old
 behaviour). A `--head --base B --scope B` run now writes the green marker when it ran every row or the docs rows.
 
-`main_bar.py` runs the bar for a PR into the default branch in one command. When the base has moved, it merges the base
-into the PR (never a rebase, so the review carries over), gates the merge, fills and checks the body, runs provenance,
-and prints the merge line. `spec_lint.py` refuses a `cite_docs` or `cite_ignore_globs` that is not a list (exit 1,
+`main_bar.py` runs the bar for a PR into the default branch in one command. It merges the base into the PR when the base
+has moved (never a rebase, so the review carries over), then gates the result, fills and checks the body, runs
+provenance, and prints the merge line. `spec_lint.py` refuses a `cite_docs` or `cite_ignore_globs` that is not a list (exit 1,
 naming the key). A string there was read a character at a time, so fix it into a list.
 
 ## 0.16.0
