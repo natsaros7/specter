@@ -17,6 +17,7 @@ import escalation
 
 IMAGE = "specter-toolchain:0.1"  # orchestrator/container/gate.Dockerfile, --target toolchain
 VOLUME = "specter-jdk"
+NODE_VOLUME = "specter-node"  # the .nvmrc Node (v420)
 INSTALL_S = 900  # one install's bound; the spike's miss took 20 s
 # A hit is a check in the volume; a miss removes any partial install, then marks the finished one last. The id is $1, never shell text.
 # shortcut: one install at a time (the orchestrator runs one task at a time), add a lock when runs go parallel

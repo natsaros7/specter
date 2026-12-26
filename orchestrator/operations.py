@@ -235,7 +235,7 @@ class Operations:
             jdk = toolchain.prep(base, f"{name}-toolchain", env, self.journal)  # the default branch's root .sdkmanrc
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
-                               m2=gatebox.runs_maven(base), jdk=jdk, docker=bool(c.get("gate_docker")))  # v263: the Maven cache only for Maven rows
+                               cache=c.get("gate_cache"), jdk=jdk, docker=bool(c.get("gate_docker")))  # v420: the project's own cache
             with gatebox.sidecar(name, c, env):
                 rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)
