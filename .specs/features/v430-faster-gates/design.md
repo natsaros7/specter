@@ -31,7 +31,7 @@ does for a stop. Each lane's result carries whether `CANCEL` was set when it end
 A part starts with `S="$TMP/<id>"` and builds its own fixtures. Parts that share setup call one function with their id
 (`orchestrator/tests/sections/reconcile.sh#setup17`, `orchestrator/tests/sections/organize.sh#setup31`), and each part
 ends by removing what it made, so `tests/shard.sh` may put any part on any child in any order. `G6_WEIGHT` in
-`orchestrator/selftest.sh` lists each part's seconds alone; a part that runs 1.5x its weight is the cue to re-measure.
+`orchestrator/selftest.sh` lists each part's seconds alone; one shard running 1.5x another is the cue to re-measure.
 
 | Option | For | Against |
 |---|---|---|

@@ -46,7 +46,7 @@ and `kit/playbooks/organize.md` say the same where they describe the spec PR.
 
 ## Tests
 
-G6 o31 (`orchestrator/tests/sections/organize.sh`) gains the send-back cases on the fake platform: `fakes/gh` serves
+G6 o31l (`orchestrator/tests/sections/organize.sh`) gains the send-back cases on the fake platform: `fakes/gh` serves
 `headRefOid` in `pr list` from `gh.prs`, and the two new GET routes from `gh.reviews` and `gh.reviewcomments`;
 `fakes/specwrite.py` gains a `revise` mode (an edit of `requirements.md` and a report with `## What changed` and a new
 `## Final PR section 1`) and modes for the containment cases. `orchestrator/tests/operations_test.py` keeps its

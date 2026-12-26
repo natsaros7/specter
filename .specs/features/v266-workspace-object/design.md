@@ -89,7 +89,7 @@ Questions, decided 2026-12-18 by the controller on the maintainer's delegation (
 
 - New `orchestrator/tests/workspace_test.py`, run by o4: the characterisation cases of [REQ-V266-01], the `__mro__` and
   `head` setter cases of [REQ-V266-02], and the `ast` check of [REQ-V266-04].
-- Guards on `verify` (o4) and `commit`'s nested check (o7); the guards already on `route.py` (o22),
+- Guards on `verify` (o4e) and `commit`'s nested check (o7); the guards already on `route.py` (o22),
   `spec_station.py` (o31) and `dispatch.py` (o22) re-run where their lines change.
 - Whole G6 at each step; G1 and G4 at the end.
 

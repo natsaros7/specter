@@ -179,7 +179,7 @@ worker-influenced code that `verify` only checks afterwards.
 
 | Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
 |---|---|---|---|---|---|
-| Before any dispatch the task is reconciled against the Slice 2 table, rows 1 to 15, and a last row that escalates anything else with no write | a rerun redoing or duplicating work | `orchestrator/resume.py#decide` | G6 o17, o17e and o17j, cases a to q | tested | |
+| Before any dispatch the task is reconciled against the Slice 2 table, rows 1 to 15, and a last row that escalates anything else with no write | a rerun redoing or duplicating work | `orchestrator/resume.py#decide` | G6 o17 to o17t, cases a to q | tested | |
 | A close or branch delete clears a task only when the newest such event is by a login in `platform.maintainers` that is not the bot; a missing actor escalates | the bot or a stranger releasing an escalated task | `orchestrator/resume.py#human`, `orchestrator/resume.py#closed_gone` | guard o17e e (the two actor markers, `orchestrator/resume.py#human`) | tested | |
 | Every page of an item's events is read, and the newest event wins | an old event on page one deciding | `orchestrator/platform_gh.py#events` | guard o17e e | tested | |
 | A removed `specter:escalated` label clears a run only when a maintainer removed it from that run's own item | an earlier run's cleared item releasing a later one | `orchestrator/resume.py#quiet_rows` | G6 o17e g, l | tested | |
