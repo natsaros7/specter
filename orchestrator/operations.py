@@ -229,7 +229,7 @@ class Operations:
         dest, out, name = base.parent / "gates" / tip[:12], base.parent / f"gates-{tip[:12]}.out", f"specter-{run}-gates-tip"
         dest.parent.mkdir(parents=True, exist_ok=True)
         # the kinds gaterun.Gates.gates gives the same fault in a task run (v280 D2): one map, one rung
-        hold = lambda why, kind: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", kind, f"read the output named, {RELEASE}")
+        hold = lambda why, kind: Held(s.n, f"gates at the story tip {tip[:12]}: {why} ({out})", kind, f"read the output named, {RELEASE}", out=out)
         env = {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}
         try:
             jdk = toolchain.prep(base, f"{name}-toolchain", env, self.journal)  # the default branch's root .sdkmanrc

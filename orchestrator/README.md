@@ -211,7 +211,8 @@ agent text: the kind's default in the table below, or the one a `decision` site 
   `specter:follow-up`. Resume, the holds comment and the repost read only the `escalation` marker, so that filing never holds the task.
 - **Story holds** (`organize.py`). A story hold at a manager rung, with the platform and the container runtime, not a dry run and not a
   factory defect, asks that rung's seat once (`spec_station.StorySeat`): the spec station's box in its own work dir `<run>-seat`, the story brief
-  written there before the dispatch, the feature's spec at the integration tip after the spec stage. Any failure of the seat, setup included,
+  written there before the dispatch (quoting the tip gate output a hold names, which the box cannot read), the feature's spec at the
+  integration tip after the spec stage. Any failure of the seat, setup included,
   holds the story at its rung (`manager_failed`). A `release` posts the record as one bot comment on the story issue, journals `story_released`
   (repo, issue, stage), sets no label and exits 0, so the next run reruns the stage; a second hold of that stage goes to the Board with no
   dispatch, and no reset lifts that bound. `board`, `maintainer` and an invalid answer hold the story at the rung the answer names. A red tip or

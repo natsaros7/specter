@@ -24,7 +24,7 @@ import pick_order
 from halt import Halt
 from operations import Operations, Refuse, screened
 from scan import pr_text, tilde
-from platform_gh import Platform, PlatformError, Stop
+from platform_gh import STOP, Platform, PlatformError, Stop
 from record import FOLLOW_UP
 from resume import ESCALATED, Resume, latest
 from route import NOTE_FAILED, SEATS
@@ -34,7 +34,7 @@ from task_loop import BOARD, RELEASE, Held, TaskLoop, names, story_task
 from workspace import lock, repo_key
 
 PICK = "specter:pick"
-LABELS = (PICK, ESCALATED, "specter:follow-up", "specter:stop")
+LABELS = (PICK, ESCALATED, FOLLOW_UP, STOP)
 FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|cleaned|revisions): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
 

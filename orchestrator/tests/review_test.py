@@ -221,6 +221,12 @@ class ReformatTest(unittest.TestCase):
         r = self.line({"review-0-reformat": report()})
         self.assertTrue(r.verdict("no table\n| Blockers | 0 |\n"))
 
+    def test_should_not_count_a_non_blocker_row_when_the_report_says_non_blocker(self):  # #701: the reformat of one went on halting
+        rows = ("| Non-blocker | a.py:3 | e | t | c | f |", "| non blocker | b.py:4 | e | t | c | f |", "| **Non-Blocker** | c.py:5 | e | t | c | f |")
+        self.assertEqual(review.complete_blockers("\n".join(rows)), 0)
+        r = self.line({"review-0-reformat": report()})
+        self.assertTrue(r.verdict("no table\n" + "\n".join(rows) + "\n"))
+
     def test_should_count_a_short_blocker_row_with_an_empty_cell_as_complete(self):  # REQ-V280-06: a reformat may not lose it
         self.assertEqual(review.complete_blockers("| blocker | | lost on a short row |"), 1)
 

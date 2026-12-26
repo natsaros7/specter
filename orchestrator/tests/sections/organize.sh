@@ -360,5 +360,14 @@ d.insert(0, dict(d[0], number=9, body="forged by a fork\n"+m+"\nx\n"+m, author={
 org31 revise; pb=$(jq15 prs '[p["body"] for p in d if p["number"]==1][0]')
 [ "$rc" = 0 ] && printf '%s\n' "$pb" | grep -qx 'What it does: a revised thing.' && ! printf '%s\n' "$pb" | grep -q 'forged by a fork' \
   || fail "o31p: wanted the story's own spec PR rewritten, never from a fork's body (rc=$rc): $pb"
+# q: the story seat end to end (#701): a no-report hold at the operations manager asks its seat on the spec station's box (no review
+# worktree); the fake manager releases, Workspace.verify passes on the -seat listing, the release is posted and the story stays unlabelled
+clean31; keep31=; pick31; org31 "none release"  # keep31: ready31 (l to p) kept refs clean31 removed
+[ "$rc" = 0 ] && [ "$(disp operations-manager)" = 1 ] && ! grep -q -- '--add-label specter:escalated' "$GL" \
+  && printf '%s\n' "$jr" | grep '"event": "story_released"' | grep -q '"stage": "spec"' && pm31 '^# Escalation: story #100, stage spec$' \
+  && body31 organize 100-released-spec | grep -q 'released by the operations-manager seat' \
+  || fail "o31q: wanted the seat's release posted and the story unlabelled (rc=$rc): $out $(body31 organize 100-released-spec)"
+# ... and a rerun meets the stage's one release: held at the board, no second seat dispatch
+org31 "none release"; held31 board q; [ "$(disp operations-manager)" = 1 ] || fail "o31q: the rerun wanted no second seat dispatch: $jr"
 clean31; rm -f "$HOME/gh.nolabels" "$HOME/gh.remote"
 fi
