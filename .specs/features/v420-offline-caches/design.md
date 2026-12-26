@@ -61,20 +61,31 @@ name from the selftest config instead of the acme literal.
 ### The stamp check ([REQ-V420-03], [REQ-V420-07], Q7)
 
 `orchestrator/depcache.py#check(cfg, base, env, journal)`, called from `Prepare.prepare` after `jdk_prep` and from
-`tip_run` before its gate, with `gate_cache` set:
+`tip_run` before its gate (container runtime only). Without `gate_cache` and without `gate_docker`, a Gates row at the base
+that runs `mvn`, `mvnw` or `npm` halts `infra` naming the key and the fill (`orchestrator/depcache.py#fetches`, #864 review:
+the upgrade without the key would otherwise spend every fix round on an unreachable registry). With `gate_cache` set:
 
 1. `docker volume inspect <name>` fails: halt `infra`, "gate cache `<name>` does not exist: fill it with `specter_run.py
    cache`" (inspect first: `docker run -v` would create an empty volume).
 2. The stamp is a host file, `~/.specter-run/caches/<name>.json` (`core.STATE`), read by the orchestrator: no container
    reads or writes it. Missing or unparseable: halt `infra` with the same command. A fill deletes it before its networked
-   run and writes it only after a green proof, so a stamp always describes a proven cache.
+   run and writes it only after a green proof, so a stamp always describes a proven cache. A stamp whose `root` (the filled
+   commit's root commits) differs from the base's halts `infra`: two configs naming one volume would let one project's gates
+   resolve another's fill (#864 review).
 3. The lock files at the base (`git ls-files` for `package-lock.json`, `pom.xml`, `.mvn/wrapper/maven-wrapper.properties`
    and `.nvmrc`, any depth) are read as git blob ids (`git ls-tree`, `orchestrator/depcache.py#lock_files`) and compared with the stamp's `files`. The journal gets `dep_cache` with
    `volume`, `commit`, `filled` and `stale` (the paths that differ, added or removed). Stale is a journal line, not a halt:
    a task that adds a dependency on a story branch makes every later base differ, and refilling from the default branch
    would not help.
 
-The stamp: `{"volume": <name>, "commit": <sha>, "ref": <name>, "filled": <UTC ISO-8601>, "files": {<path>: <git blob id>}}`.
+The stamp: `{"volume": <name>, "commit": <sha>, "ref": <name>, "filled": <UTC ISO-8601>, "files": {<path>: <git blob id>},
+"root": [<root commit>], "offline": <true unless gate_docker>}`.
+
+Every gate and fill sets `MAVEN_OPTS=-Duser.home=<its HOME>` (`/tmp`, or `/gates-tree` with `gate_docker`): the JVM takes
+`user.home` from the passwd entry, not `$HOME`, so under uid 1000 (the images' `agent`, home `/home/agent`) Maven would use the
+mount point's root as its local repository, writing past `m2/` in the fill and reading the read-only mount in a gate. Probed
+2026-12-26 in `specter-gate:0.2` with `--user 1000:1000 -e HOME=/tmp`: Maven 3.9.9 logs `Using local repository at
+/home/agent/.m2/repository`, and `/tmp/.m2/repository` with the variable (#864 review).
 
 ### Cache misses ([REQ-V420-07], Q7)
 
@@ -90,6 +101,8 @@ The match runs on agent-written output: a forged line can only turn a red into a
 
 `specter_run.py [--config <c>] cache [--ref <sha>]`, run from the sandbox checkout like `plan`. `depcache.fill`:
 
+0. **Nothing mounts it.** `docker ps -q --filter volume=<name>` lists a container: exit 1 naming it. A live gate's `cp -R`
+   from the mount would lose files under the swap and turn into a red round (#864 review).
 1. **Which commit.** `--ref`, else the tip of origin's default branch (`git ls-remote --symref origin HEAD`, fetched with the
    operator's own git: no platform token, `orchestrator/depcache.py#resolve`). A ref that names no commit exits 2.
 2. **Export** it twice with `gatebox.export` into `~/.specter-run/work/cache-<run id>/base` and `/tree`, the folder the VM
@@ -103,7 +116,9 @@ The match runs on agent-written output: a forged line can only turn a red into a
    runs every row (no `--scope`); then, whatever its exit code, the tail replaces `/home/agent/.m2/m2` and `/home/agent/.m2/npm` with the run's
    `$HOME/.m2` and `$HOME/.npm` (copied to `*.new`, then swapped with `mv`). The host stamp was deleted before this run. Under `timeout` like a
    gate run; the container killed by name on every way out.
-5. **The proof.** A normal gate run (`--network none`, `cache=<name>` read-only, the offline variables), every row.
+5. **The proof.** A normal gate run (`--network none`, `cache=<name>` read-only, the offline variables), every row. With
+   `gate_docker` the proof, like every such gate, has its sidecar's network and no offline variables, so it proves only that the
+   rows pass: the fill says so instead of "proven offline", and the stamp records `"offline": false` (#864 review).
 6. **The stamp**, only when step 5 is green: the orchestrator writes the host file (atomic replace); no container.
 7. **Exit** 0 with both verdict lines, 1 naming the step that failed, 2 on bad input (no key, no commit). The journal records
    `toolchain` and a `cache` line per step; the work folder goes on every way out.
@@ -325,7 +340,8 @@ npm needs a writable cache, so the cache is copied into `$HOME/.npm` as `~/.m2` 
   exported as given, else the default branch's tip.
 - No task path to the fill (new `orchestrator/tests/fill_reach_test.py`, [REQ-V420-13]): `ast` over every
   `orchestrator/*.py` finds `depcache.fill` (attribute or `from depcache import fill`) only in `specter_run.py`'s `cache`
-  branch; a planted caller in a temp copy fails it.
+  branch, and an `argv(..., fill=)` call or a `FILL_PREP` name nowhere outside `depcache.py` and `gatebox.py`; a planted
+  caller of each in a temp copy fails it.
 - Cache misses (`orchestrator/tests/gates_test.py`): each `CACHE_MISS` line from the spike halts `infra` quoting it; a red
   without one returns 1 as today; a green with one is still green.
 - Node (`orchestrator/tests/gate_runtime_test.py`): `.nvmrc` `22.22.1`, `v22.22.1`, a comment line first; `lts/*`, `22`, two

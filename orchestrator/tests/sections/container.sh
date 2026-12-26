@@ -22,7 +22,8 @@ mv "$C.good" "$C"
 # a green run through the fake docker: every dispatch gets exactly this prefix, split mounts included
 fx "$S/green" 'test -f edited.txt'; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh clean"; rm -f "$LOG"
 python3 -c 'import json,sys; p=sys.argv[1]; c=json.load(open(p)); c.update(gate_cpus=3, gate_cache="specter-o6-cache"); json.dump(c,open(p,"w"))' "$C.4"
-mkdir -p "$W/caches"; printf '{"volume": "specter-o6-cache", "commit": "c", "files": {}}\n' > "$W/caches/specter-o6-cache.json"  # v420: a proven fill
+mkdir -p "$W/caches"; printf '{"volume": "specter-o6-cache", "commit": "c", "files": {}, "root": ["%s"]}\n' \
+  "$(git -C "$S/green" rev-list --max-parents=0 HEAD)" > "$W/caches/specter-o6-cache.json"  # v420: a proven fill of this repository
 task6 "$S/green"
 [ "$rc" = 0 ] || fail "o6: container green wanted exit 0 (rc=$rc): $out
 $esc"
@@ -103,7 +104,8 @@ prep = ('exec 2>&1 && '  # #773: one stream, so docker can't put the kept output
 # v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it
 # v263 (#664): gate_cpus (3 here, the boxes keep 2); v420: the configured gate_cache read-only, and npm and Maven told to stay offline
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "3", "--pids-limit", "1024",
-            "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp", "-e", "GATES_PASS_OUTPUT=1",
+            "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
+            "-e", "MAVEN_OPTS=-Duser.home=/tmp", "-e", "GATES_PASS_OUTPUT=1",
             "-e", "npm_config_offline=true", "-e", "MAVEN_ARGS=--offline",
             "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-v", "specter-o6-cache:/home/agent/.m2:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",

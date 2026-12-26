@@ -45,6 +45,15 @@ class CacheTest(unittest.TestCase):
         self.assertNotIn("npm_config_offline=true", a)
         self.assertNotIn("MAVEN_ARGS=--offline", a)
 
+    def test_should_point_the_jvm_home_at_the_gate_home_whatever_the_uid(self):  # review MAJOR: uid 1000 is the images' agent
+        for docker in (False, True):
+            for fill in (False, True):
+                with self.subTest(docker=docker, fill=fill):
+                    a = gatebox.argv(*self.args, cache="c", docker=docker, fill=fill)
+                    home = a[a.index("--security-opt") + 3].split("=", 1)[1]
+                    e = a.index(f"MAVEN_OPTS=-Duser.home={home}")
+                    self.assertEqual(a[e - 1], "-e")
+
     def test_should_copy_each_part_of_the_cache_that_is_there_into_home(self):
         self.assertIn(f'{{ [ ! -d {gatebox.CACHE_AT}/m2 ] || cp -R {gatebox.CACHE_AT}/m2/. "$HOME/.m2/"; }}', gatebox.PREP)
         self.assertIn(f'{{ [ ! -d {gatebox.CACHE_AT}/npm ] || cp -R {gatebox.CACHE_AT}/npm/. "$HOME/.npm/"; }}', gatebox.PREP)
@@ -131,8 +140,8 @@ class FillTest(unittest.TestCase):
                     "gate_cpus": 6, "timeout_s": 60, "gate_docker": False, "gate_cache": "shop-cache"}
         self.state = self.d / "state"
 
-    def fill(self, rcs, ref=None, proof_text="### Gates\n- 1 a: pass\n- verdict: ready (1 passed)\n"):
-        cmds, stamps, exports = [], [], []
+    def fill(self, rcs, ref=None, proof_text="### Gates\n- 1 a: pass\n- verdict: ready (1 passed)\n", live=""):
+        cmds, stamps, exports, self.said = [], [], [], io.StringIO()
         stamp = self.state / "caches/shop-cache.json"
 
         def run(cmd, name, out, cwd, timeout_s, env):
@@ -146,7 +155,8 @@ class FillTest(unittest.TestCase):
                 mock.patch.object(depcache.toolchain, "prep_node", return_value=None), \
                 mock.patch.object(gatebox, "export", side_effect=lambda sb, sha, dest, **k: exports.append(sha) or dest.mkdir() or
                                   (dest / "backend").mkdir() or (dest / "backend/pom.xml").write_text("<project/>")), \
-                contextlib.redirect_stdout(io.StringIO()):
+                mock.patch.object(depcache, "_docker", lambda args, env: subprocess.CompletedProcess(args, 0, live, "")), \
+                mock.patch.object(gatebox, "sidecar", lambda *a: contextlib.nullcontext()), contextlib.redirect_stdout(self.said):
             rc = depcache.fill(self.cfg, self.sandbox, ref, {}, mock.Mock(), self.state)
         return rc, cmds, stamps, exports, stamp
 
@@ -164,6 +174,23 @@ class FillTest(unittest.TestCase):
         got = json.loads(stamp.read_text())
         self.assertEqual((got["volume"], got["commit"], got["ref"]), ("shop-cache", self.tip, "origin/master"))
         self.assertEqual(list(got["files"]), ["backend/pom.xml"])
+        self.assertEqual(got["root"], [git(self.sandbox, "rev-list", "--max-parents=0", self.tip)], "the stamp names its repository")
+        self.assertTrue(got["offline"])
+        self.assertIn("proven offline", self.said.getvalue())
+
+    def test_should_refuse_to_fill_while_a_container_mounts_the_volume(self):  # review MINOR: a refill under a live gate's copy
+        rc, cmds, _, _, stamp = self.fill([0, 0], live="0123abcd\n")
+        self.assertEqual((rc, cmds), (1, []))
+        self.assertTrue(stamp.exists(), "refused before the old stamp goes")
+        self.assertIn("0123abcd", self.said.getvalue())
+
+    def test_should_say_the_proof_had_network_with_gate_docker(self):  # review MINOR: the stamp must not claim an offline proof
+        self.cfg["gate_docker"] = True
+        rc, _, _, _, stamp = self.fill([0, 0])
+        self.assertEqual(rc, 0)
+        self.assertFalse(json.loads(stamp.read_text())["offline"])
+        self.assertNotIn("proven offline", self.said.getvalue())
+        self.assertIn("gate_docker", self.said.getvalue())
 
     def test_should_leave_no_stamp_when_the_proof_is_red(self):
         rc, cmds, stamps, _, stamp = self.fill([0, 1], proof_text="### Gates\n- verdict: not ready\n")
@@ -201,10 +228,33 @@ class CheckTest(unittest.TestCase):
             depcache.check(self.cfg, self.base, {}, journal, self.state)
         return seen, journal
 
-    def stamp(self, files):
+    def stamp(self, files, root=None):
         (self.state / "caches").mkdir(parents=True, exist_ok=True)
+        root = root or [git(self.base, "rev-list", "--max-parents=0", "HEAD")]
         (self.state / "caches/shop-cache.json").write_text(json.dumps({"volume": "shop-cache", "commit": "c" * 40, "filled": "2026-12-26T00:00:00Z",
-                                                                      "files": files}))
+                                                                      "files": files, "root": root}))
+
+    def test_should_halt_when_the_stamp_is_another_repositorys(self):  # review MINOR: two configs naming one volume
+        self.stamp({}, root=["f" * 40])
+        with self.assertRaises(RuntimeError) as e:
+            self.check()
+        self.assertIn("another repository", str(e.exception))
+
+    def rules(self, cmd):
+        (self.base / ".specs/steering").mkdir(parents=True, exist_ok=True)
+        (self.base / ".specs/steering/spec-rules.md").write_text(f"## Gates\n\n| # | Gate | Command |\n|---|---|---|\n| G1 | b | `{cmd}` |\n")
+
+    def test_should_halt_naming_the_key_when_a_row_fetches_and_there_is_no_cache(self):  # review MINOR: the upgrade without gate_cache
+        self.cfg = {"gate_cache": None}
+        for cmd in ("cd backend && ./mvnw -B verify", "mvn -q test", "cd frontend && npm ci"):
+            with self.subTest(cmd=cmd):
+                self.rules(cmd)
+                with self.assertRaises(RuntimeError) as e:
+                    self.check()
+                self.assertIn("gate_cache", str(e.exception))
+                self.assertIn("specter_run.py cache", str(e.exception))
+        self.cfg = {"gate_cache": None, "gate_docker": True}  # its gate has network: no cache needed
+        self.assertEqual(self.check()[0], [])
 
     def test_should_halt_naming_the_fill_when_the_volume_is_missing_without_running_a_container(self):
         with self.assertRaises(RuntimeError) as e:
@@ -233,6 +283,7 @@ class CheckTest(unittest.TestCase):
 
     def test_should_do_nothing_without_the_key(self):
         self.cfg = {"gate_cache": None}
+        self.rules("sh check.sh")
         seen, journal = self.check(inspect_rc=1)
         self.assertEqual((seen, journal.write.called), ([], False))
 

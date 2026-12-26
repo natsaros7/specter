@@ -36,7 +36,7 @@ class GateDockerTest(unittest.TestCase):
         self.assertEqual(gatebox.argv(*ARGS, cache=None, jdk=None, docker=False), [
             "docker", "run", "--rm", "--init", "--name", "g", "--user", f"{os.getuid()}:{os.getgid()}", "--memory", "4g", "--cpus", "6",
             "--pids-limit", "1024", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
-            "-e", "HOME=/tmp", "-e", "GATES_PASS_OUTPUT=1",
+            "-e", "HOME=/tmp", "-e", "MAVEN_OPTS=-Duser.home=/tmp", "-e", "GATES_PASS_OUTPUT=1",
             "-v", "/base:/base:ro", "-v", "/exp:/exp:ro", "-w", "/exp", "img", "timeout", "-k", "10", "90", "sh", "-c", gatebox.PREP, "sh",
             "python3", "-I", "-B", "/base/.specs/kit/scripts/gates.py", "--specs", ".specs", "--file", "/base/.specs/steering/spec-rules.md"])
 

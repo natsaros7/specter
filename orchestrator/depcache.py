@@ -63,17 +63,36 @@ def check(cfg, base, env, journal, state=core.STATE):
     a story's own dependency change makes every later base differ, and a refill from the default branch would not help."""
     name = cfg.get("gate_cache")
     if not name:
+        if not cfg.get("gate_docker") and fetches(base):  # an offline gate with no cache: every such row fails, a fix round each
+            raise RuntimeError(f"a Gates row runs Maven or npm but the config names no gate_cache: set it, then {REFILL}")
         return
     if _docker(["volume", "inspect", name], env).returncode:
         raise RuntimeError(f"gate cache {name} does not exist: {REFILL}")
     try:
         st = json.loads(stamp_path(state, name).read_text())
-        files, commit = dict(st["files"]), st["commit"]
+        files, commit, root = dict(st["files"]), st["commit"], st["root"]
     except (OSError, ValueError, KeyError, TypeError):
         raise RuntimeError(f"gate cache {name} has no stamp from a proven fill: {REFILL}") from None
+    if root != roots(base):  # two configs naming one volume: one project's gates would resolve the other's fill
+        raise RuntimeError(f"gate cache {name} was filled from another repository (root {root}): name a volume of this project's own and "
+                           f"{REFILL}")
     now = lock_files(base)
     journal.write("dep_cache", volume=name, commit=commit, filled=st.get("filled"),
                   stale=sorted(p for p in set(now) | set(files) if now.get(p) != files.get(p)))
+
+
+def roots(repo, rev="HEAD"):
+    """The root commits of rev: what ties a stamp to one repository whatever its remote is called."""
+    return core._git(repo, "rev-list", "--max-parents=0", rev).stdout.split()
+
+
+def fetches(base):
+    """True when a Gates row of the base's spec-rules.md runs mvn, mvnw or npm; False when there is no readable table (the gate's own
+    check names that)."""
+    try:
+        return any(re.search(r"\b(mvnw?|npm)\b", c) for c in gatebox.rows((Path(base) / ".specs/steering/spec-rules.md").read_text()))
+    except (OSError, ValueError):
+        return False
 
 
 def resolve(sandbox, ref):
@@ -94,10 +113,11 @@ def resolve(sandbox, ref):
 def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
     """specter_run.py cache, the only caller (fill_reach_test.py): 0 when the cache is filled and proven, 1 when a step failed, 2 on
     bad input. The commit's own rows run once through gatebox.argv(fill=True), the gate's docker run with the network on and the cache
-    writable, which saves the run's ~/.m2 and ~/.npm into it; then once as a plain offline gate. The stamp goes first and comes back
-    only after a green proof. shortcut: one fill at a time per volume, add a lock when two operators or runs refill at once.
+    writable, which saves the run's ~/.m2 and ~/.npm into it; then once as a plain gate (offline unless gate_docker). It refuses while a
+    container mounts the volume (a live gate's copy would lose files under the swap). The stamp goes first and comes back only after a
+    green proof. shortcut: one fill at a time per volume, add a lock when two operators refill at once (the mount check narrows it).
     shortcut: the cache only grows across refills, add --clean when its size slows the per-run copy."""
-    name, c = cfg.get("gate_cache"), cfg
+    name, docker = cfg.get("gate_cache"), bool(cfg.get("gate_docker"))
     if not name:
         print("cache: the config names no gate_cache: nothing to fill")
         return 2
@@ -105,6 +125,10 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
     if not sha:
         print(f"cache: {label} names no commit")
         return 2
+    live = _docker(["ps", "-q", "--filter", f"volume={name}"], env)
+    if live.returncode or live.stdout.strip():
+        print(f"cache: {name} is mounted by running containers ({' '.join(live.stdout.split()) or live.stderr.strip()}): refill when they end")
+        return 1
     run, stamp = journal.path.stem, stamp_path(state, name)
     work = Path(state) / "work" / f"cache-{run}"
     try:
@@ -119,10 +143,10 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
         jdk, node = toolchain.prep(base, f"specter-{run}-cache-toolchain", env, journal), toolchain.prep_node(base, f"specter-{run}-cache-node", env, journal)
         for step in ("fill", "proof"):
             n, out = f"specter-{run}-cache-{step}", work / f"{step}.out"
-            cmd = gatebox.argv(n, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, tree, c["timeout_s"], cache=name,
-                               jdk=jdk, node=node, docker=bool(c.get("gate_docker")), fill=step == "fill")
-            with gatebox.sidecar(n, c, env):
-                rc = gatebox.run(cmd, n, out, tree, c["timeout_s"], env)
+            cmd = gatebox.argv(n, cfg["gate_image"] or cfg["box_image"], cfg["box_memory"], cfg["gate_cpus"], base, tree, cfg["timeout_s"], cache=name,
+                               jdk=jdk, node=node, docker=docker, fill=step == "fill")
+            with gatebox.sidecar(n, cfg, env):
+                rc = gatebox.run(cmd, n, out, tree, cfg["timeout_s"], env)
             text = out.read_text(errors="replace")
             print(f"cache {step}: rc {rc}, " + next((l for l in reversed(text.splitlines()) if l.startswith("- verdict: ")), "no verdict line"))
             journal.write("cache", step=step, rc=rc, volume=name, commit=sha)
@@ -130,14 +154,15 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
                 print(f"cache: the fill did not finish (rc {rc}): no stamp; its output: {out}")
                 return 1
         if rc != 0 or not one_block(text):
-            print(f"cache: the offline proof is not green: no stamp. A row that needs what no row fetched, or a red {label}, leaves it so")
+            print(f"cache: the proof is not green: no stamp. A row that needs what no row fetched, or a red {label}, leaves it so")
             return 1
         tmp = stamp.with_suffix(".tmp")
         stamp.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(json.dumps({"volume": name, "commit": sha, "ref": label, "filled": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-                                   "files": lock_files(sandbox, sha)}, indent=1) + "\n")
+                                   "files": lock_files(sandbox, sha), "root": roots(sandbox, sha), "offline": not docker}, indent=1) + "\n")
         os.replace(tmp, stamp)
-        print(f"cache: {name} filled from {label} ({sha[:12]}) and proven offline")
+        print(f"cache: {name} filled from {label} ({sha[:12]}) " + ("(gate_docker: the proof had network, and so do the gates: they fetch "
+                                                                     "what the cache lacks, which only speeds them up)" if docker else "and proven offline"))
         return 0
     except (OSError, RuntimeError, ValueError) as e:
         print(f"cache: {e}")

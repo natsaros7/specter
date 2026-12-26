@@ -28,7 +28,8 @@ from kitload import contract, kit
 
 # The project's gate_cache (v420) mounts here: the images make this one directory empty and 0777, and Docker gives a fresh volume
 # its mount point's mode, so the fill's host uid can write a new cache (elsewhere the volume is root's, 755: the spike). A gate's
-# own HOME is /tmp or the tree volume, so nothing else reads this path in a gate.
+# own HOME is /tmp or the tree volume, and argv sets the JVM's user.home to it too: the JVM reads the passwd entry, not $HOME, so
+# under uid 1000 (the images' agent, home /home/agent) Maven would use this path's root as its local repository (#864 review).
 CACHE_AT = "/home/agent/.m2"
 OFFLINE = ("-e", "npm_config_offline=true", "-e", "MAVEN_ARGS=--offline")  # a miss fails at once (npm without it hangs, then crashes)
 OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads from it
@@ -196,9 +197,10 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, sco
     jdk, node: the .sdkmanrc JDK and the .nvmrc Node first (toolchain). docker: sidecar(name)'s network namespace and daemon, and HOME on its tree volume, so
     PREP's copy (and every compose bind mount) is at the same path in the gate and in the daemon. fill (depcache.fill only): the same
     run with the network on (the default bridge, or the sidecar's), the cache writable, no OFFLINE, and FILL_PREP's save tail."""
+    home = "/gates-tree" if docker else "/tmp"
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}", "--memory", memory, "--cpus", str(cpus),
             "--pids-limit", "1024", "--network", f"container:{name}-docker" if docker else "bridge" if fill else "none",
-            "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/gates-tree" if docker else "HOME=/tmp",
+            "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", f"HOME={home}", "-e", f"MAVEN_OPTS=-Duser.home={home}",
             "-e", "GATES_PASS_OUTPUT=1",  # #770: a green run's output records what it ran (older kits ignore it)
             *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
             *(OFFLINE if cache and not docker and not fill else ()),

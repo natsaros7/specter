@@ -13,13 +13,18 @@ ORCH = Path(__file__).resolve().parent.parent
 
 
 def callers(root):
-    """{module file name: [the enclosing branch or function of each place it names depcache.fill]}."""
+    """{module file name: [the line of each place it names depcache.fill, argv(fill=) or FILL_PREP]}."""
     found = {}
     for f in sorted(Path(root).glob("*.py")):
         tree = ast.parse(f.read_text(), str(f))
         for node in ast.walk(tree):
             named = (isinstance(node, ast.Attribute) and node.attr == "fill" and isinstance(node.value, ast.Name) and node.value.id == "depcache") \
                 or (isinstance(node, ast.ImportFrom) and node.module == "depcache" and any(a.name in ("fill", "*") for a in node.names))
+            # the capability itself (#864 review): a networked argv with a writable cache, or its save tail, outside depcache and gatebox
+            named = named or f.name not in ("depcache.py", "gatebox.py") and (
+                (isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", None)) == "argv"
+                 and any(k.arg == "fill" for k in node.keywords))
+                or (isinstance(node, ast.Attribute) and node.attr == "FILL_PREP") or (isinstance(node, ast.Name) and node.id == "FILL_PREP"))
             if named:
                 found.setdefault(f.name, []).append(node.lineno)
     return found
@@ -49,6 +54,15 @@ class FillReach(unittest.TestCase):
         (d / "prepare.py").write_text((d / "prepare.py").read_text() + sneak)
         (d / "task_loop.py").write_text((d / "task_loop.py").read_text() + "\nfrom depcache import fill as f2\n")
         self.assertEqual(sorted(callers(d)), ["prepare.py", "specter_run.py", "task_loop.py"])
+
+    def test_should_catch_a_planted_fill_argv_or_fill_prep(self):  # review MINOR: the capability itself, not only depcache.fill
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        for f in ORCH.glob("*.py"):
+            shutil.copy(f, d / f.name)
+        (d / "gaterun.py").write_text((d / "gaterun.py").read_text() + "\n\ndef sneak(c):\n    return gatebox.argv(1, 2, 3, 4, 5, 6, 7, fill=c.get('x'))\n")
+        (d / "operations.py").write_text((d / "operations.py").read_text() + "\nSNEAK = gatebox.FILL_PREP\n")
+        self.assertEqual(sorted(callers(d)), ["gaterun.py", "operations.py", "specter_run.py"])
 
 
 if __name__ == "__main__":

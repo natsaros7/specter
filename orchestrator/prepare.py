@@ -172,7 +172,8 @@ class Prepare:
             raise Halt(1, f"toolchain: {e}", kind="infra")
 
     def cache_check(self):
-        """v420: the project's gate cache is there and stamped by a proven fill (container runtime, with gate_cache)."""
+        """v420: the project's gate cache is there and stamped by a proven fill for this repository, or, with no gate_cache, no Gates row
+        fetches with Maven or npm into an offline gate. Container runtime only: a host-mode gate has the network."""
         if self.cfg["runtime"] != "container":
             return
         try:
