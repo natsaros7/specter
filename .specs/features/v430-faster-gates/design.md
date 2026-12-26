@@ -96,3 +96,24 @@ when the merge line prints. It runs each tool as a child process, so each keeps 
 | A. Merge the base into the PR, gate the merge (taken) | no review lap when the base moves; the gated tree is the merged tree | a merge commit per move of the base in the PR's history |
 | B. Rebase, gate, review again | linear history | a review lap and a gate run per move of the base |
 | C. Gate the head alone, merge behind the base | no extra commit | the tree that lands was never gated |
+
+## Part 2, the task loop: review depth and a pipe in a code span ([REQ-V430-14] [REQ-V430-15])
+
+Five delivered tasks on the factory's first real project (#656 part 2): review took 28 % of the time and 76 % of the cost. Every change
+to a module's `pom.xml` matched the profile's critical row, so the deep reviewer ran (165 to 198 s, $1.08 to $1.37). A
+standard review of a test-only task on the same Opus inspector cost about $0.20. The depth makes most of the difference;
+the model makes the rest. `orchestrator/review.py#version_only` reads a pom.xml diff line by line: each changed line must
+be a `<version>` line replaced one for one, right inside a `<dependency>` (the stack of open tags up to that line, with
+comments dropped first), with no `<plugin>` around it. When the label asks for deep, `Review.bumped` takes those files
+out (the #781 tier view) and rates the rest with the base's `tiers.py`. An empty rest, or one rated standard or lighter,
+gives a standard review. The label and its Human column stay, so a bump still needs the human the profile asks for.
+
+| Option | For | Against |
+|---|---|---|
+| A. The review station lowers only the depth, from a line diff (taken) | the label, the Human column and `tiers.py` (pinned) stay; no profile change | a version bump through a property, or a plugin bump, still reviews deep |
+| B. A profile row per file kind in `tiers.py` | one place for every project | grows a pinned trust file; every project's profile changes |
+| C. A cheaper inspector model for every standard review | larger saving | lowers every standard-tier review, beyond the yes for P1 |
+
+One review in five spent a reformat dispatch because a cell held a backticked path with a `|` in it, and the row split
+into 7 cells. `review.cells` escapes a `|` inside a code span before it splits a row. GitHub would split the cell there
+too, so the rebuilt row carries the escape, and `ready.py`, which splits on unescaped pipes only, reads the same 6 cells.
