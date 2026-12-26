@@ -198,7 +198,11 @@ No style nits the linter already covers. Do not edit files.
 The reviewer cites the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) and never re-runs G3 or G6; the head was gated with
 `python3 .specs/kit/scripts/gates.py --specs .specs --head <sha> --base origin/<base>`. In a project whose `spec-kit.json`
 sets `gates_docs_rows`, a PR into the default branch adds `--scope origin/<base>`: a docs-only head runs only those rows,
-any other head every row, and `provenance.py` takes the docs-only block. A reviewer may run one named test
+any other head every row, and `provenance.py` takes the docs-only block. For a PR into the default branch,
+`python3 .specs/kit/scripts/main_bar.py <pr> --repo <owner/name> --review <file>` does the whole bar in one command, from a
+clone of the base: it merges the base into the PR when the base has moved (never a rebase, so the review carries over),
+gates that merge, fills and checks the body, runs provenance, and prints the merge line while the base tip is still in
+the gated head (merge right away: the line pins the head, not the base). A reviewer may run one named test
 to check a claim. Probe inputs that name blockers go inside a code fence: a list item that names a blocker counts as an
 open blocker at the bar.
 
