@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `plan` prints the first batch of tasks that may run at once (#332)
+
+- Run config `max_agents` (1 to 3, default 1). `plan` prints `batch: <tasks> (max_agents N; worst case M dispatches)`:
+  ready tasks in number order whose Touches paths do not overlap (a folder or glob covers files not yet written; a bare
+  name can be anywhere) and whose checkbox lines are not adjacent, because each task PR ticks its own line and git
+  conflicts on adjacent lines. A task with no Touches, or with a Touches item that names no path, runs alone. Nothing
+  runs a batch yet: this is v090 task 14, the offline formation rule.
+
 ### Changed, a sharded G3 runs each section once (#656)
 
 - Each G3 child added the sections its own sections need, so a needed one ran in every child that held a needer: 12

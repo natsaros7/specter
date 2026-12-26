@@ -158,7 +158,7 @@ on 2026-12-03, each as recommended (design.md Decisions rows 24 to 32), so 16 to
 Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows first, plus the other gates via
 `sh tests/gates.sh --docker`; no GitHub Actions minutes. No live batch runs before 18 and 19 are merged.
 
-- [ ] 14 Batch formation, offline: run configuration `max_agents` (integer 1 to 3, default 1; else exit 2) in
+- [x] 14 Batch formation, offline: run configuration `max_agents` (integer 1 to 3, default 1; else exit 2) in
   `load_config`; `batch.form` takes the ready set and each task's Touches line (`touches`) and returns the first batch:
   tasks in number order while they fit, at most `max_agents`. A line is split on commas and semicolons outside parentheses
   and backticks; a backticked token outside parentheses is a path, one inside is a symbol and ignored; a task with no
@@ -184,6 +184,10 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (orchestrator code).
   - Amended (v200-integration-publishing): two tasks whose checkbox lines are adjacent in `tasks.md` overlap, so they
     never share a batch (Slice 3's amendment block).
+  - Built 2026-12-26 (#332): `orchestrator/batch.py#form`, section `batch` and o2. A task that overlaps one already in waits,
+    and a later disjoint task may still join. `plan` prints the batch's own worst case (its size × `max_dispatches`; the
+    design's `max_agents` × `max_dispatches` is the bound). The v110 copy case became o2's fixture, because v110's tasks
+    have moved since 12-03.
 - [ ] 15 Shared state safe for parallel lines, in the single-task line: the plan comment's find, merge and post move
   out of `plan_row` into a plain function `record.plan_comment(plat, feature, rows=..., batch=...)` that holds an exclusive
   `fcntl.flock` on `~/.specter-run/locks/plan-<feature>.lock` from its find to its post, parses `- task N:` and `- batch:`

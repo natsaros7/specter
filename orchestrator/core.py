@@ -67,8 +67,8 @@ def load_config(path, token=True):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "runners", "gate_image", "preflight", "gate_cpus", "gate_docker",
-                     "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))  # queue: board_queue.py; organize: organize.py
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "max_agents", "runners", "gate_image", "preflight", "gate_cpus",
+                     "gate_docker", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))  # queue, organize: their modules
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
         for old, new in ALIASES.items():
@@ -116,9 +116,9 @@ def load_config(path, token=True):
         type(v) in (int, float) and 0 < v <= 64 or die(k, "must be a number above 0 and up to 64")
     if type(gate_docker := raw.get("gate_docker", False)) is not bool or gate_docker and (runtime != "container" or not images["gate_image"]):
         die("gate_docker", "must be true or false; true needs runtime container and a gate_image with the docker CLI (gate.Dockerfile)")
-    md = raw.get("max_dispatches", 7)
-    if type(md) is not int or not 1 <= md <= 7:
-        die("max_dispatches", "must be an integer from 1 to 7")
+    md, agents = raw.get("max_dispatches", 7), raw.get("max_agents", 1)
+    type(md) is int and 1 <= md <= 7 or die("max_dispatches", "must be an integer from 1 to 7")
+    type(agents) is int and 1 <= agents <= 3 or die("max_agents", "must be an integer from 1 to 3 (tasks of one feature at once)")
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
@@ -132,9 +132,9 @@ def load_config(path, token=True):
         die("organize.story_usd", "must be a number from 1 to 200 (USD per story)")
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
-            "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "queue": board_queue.queue_of(queue), "story_usd": story_usd,
-            "runners": runners, "gate_image": images["gate_image"], "box_image": images["box_image"], "box_memory": box_memory, "box_cpus": box_cpus,
-            "gate_cpus": gate_cpus, "gate_docker": gate_docker, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
+            "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "max_agents": agents, "queue": board_queue.queue_of(queue),
+            "story_usd": story_usd, "runners": runners, "gate_image": images["gate_image"], "box_image": images["box_image"], "box_memory": box_memory,
+            "box_cpus": box_cpus, "gate_cpus": gate_cpus, "gate_docker": gate_docker, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
 # step, so a new run and a running agent show at once, and the events that close a step
