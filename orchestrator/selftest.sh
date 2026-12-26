@@ -4,7 +4,7 @@
 set -eu
 . "$(dirname "$0")/tests/lib.sh"  # O, TMP, the trap, fail, sect, run, repo, cfg4 and the other helpers every section shares
 # Run order is load-bearing; tests/sections.order holds the ids in run order, and sect_ids (tests/sect.sh) fails on any drift.
-FILES="config line review container gates board escalate record screen props platform publish pr lint reconcile build egress organize taskloop storypr"
+FILES="config line review container gates board escalate record screen props platform publish pr lint reconcile build egress organize taskloop storypr batch"
 sect_ids "$O/tests/sections" "$O/tests/sections.order" ORCH_SELFTEST_ONLY "${ORCH_SELFTEST_ONLY:-}" $FILES
 # GATES_PAR=1 (the gate container, which has spare cores) and no ORCH_SELFTEST_ONLY: GATES_SHARDS_G6 children (tests/gates.sh sets
 # it from the CPUs), split by section seconds (tests/shard.sh). A guard run sets ORCH_SELFTEST_ONLY, so it never shards.

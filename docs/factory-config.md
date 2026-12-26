@@ -12,6 +12,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `container_allowed` | - | a string `<YYYY-MM-DD> <who>` with a real date | The recorded OK for the container runtime: when and who approved it. |
 | `timeout_s` | `2700` | `60..14400` | Seconds one agent dispatch or one gate run may take; in a box `timeout` also ends it at `timeout_s + 30`. |
 | `max_dispatches` | `7` | `1..7` | Agent runs per task: the pass list, the build round, two fix rounds and three reviews. Retries do not count. |
+| `max_agents` | `1` | `1..3` | Tasks of one feature that may run at once (v090 slice 3). Today only `plan` reads it: it prints the first batch, ready tasks whose Touches and checkbox lines do not overlap. |
 | `runners` | required | `planner`, `builder` and `inspector` | One runner per role. The retired names `runners.generator` and `runners.reviewer` are read as `builder` and `inspector` for one release. |
 | `runners.planner` | required | an object | The last fix round and every manager seat; must be a deep model for a seat to run. |
 | `runners.builder` | required | an object | The build round and the first fix round. |
