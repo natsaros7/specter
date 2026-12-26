@@ -3,6 +3,7 @@ ut=$(python3 -B "$O/tests/gates_test.py" 2>&1) || fail "o7: gates_test.py failed
 ut=$(python3 -B "$O/tests/kit_test.py" 2>&1) || fail "o7: kit_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/gate_runtime_test.py" 2>&1) || fail "o7: gate_runtime_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/depcache_test.py" 2>&1) || fail "o7: depcache_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/fill_reach_test.py" 2>&1) || fail "o7: fill_reach_test.py failed: $ut"
 S="$TMP/o7"
 # the scripts a Gates row runs are trust files: editing one halts before any gate runs (both runtimes' dispatch path)
 for edit in scripts/check.sh mvnw .mvn/wrapper.properties scripts/sub/x.sh; do

@@ -88,6 +88,8 @@ def main(argv=None, state=STATE):
     v.add_argument("--port", type=int, default=8765)
     v.add_argument("--detach", action="store_true", help="start it in its own session (pid file and log in ~/.specter-run); once only")
     v.add_argument("--stop", action="store_true", help="stop the one --detach started")
+    k = sub.add_parser("cache", help="fill the config's gate_cache from the default branch's tip (or --ref), proven by an offline gate run")
+    k.add_argument("--ref", help="a commit the maintainer trusts, instead of the tip of origin/<default branch>")
     s = sub.add_parser("settle", help="a task the maintainer finished by hand: its escalated run leaves Waiting on you")
     s.add_argument("run_id")
     s.add_argument("--note", required=True, help="why, e.g. 'landed by hand in #12'")
@@ -112,11 +114,14 @@ def main(argv=None, state=STATE):
             import webbrowser
             webbrowser.open(page.as_uri())
         return 0
-    cfg = load_config(args.config)
+    cfg = load_config(args.config, token=args.cmd != "cache")  # the fill dispatches no agent
     if args.cmd == "plan":
         return plan(Path.cwd(), args.feature)
-    from task import run_task
     journal = Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
+    if args.cmd == "cache":  # the maintainer's own command: the only path to the fill (fill_reach_test.py)
+        import core, depcache
+        return depcache.fill(cfg, Path.cwd(), args.ref, {**core.child_env(*core.GATES_ENV_EXTRA), "PYTHONDONTWRITEBYTECODE": "1"}, journal)
+    from task import run_task
     plat = None
     if args.plan is not None:
         import platform_gh
