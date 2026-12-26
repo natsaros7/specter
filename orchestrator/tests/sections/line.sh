@@ -51,6 +51,7 @@ assert f("FAILED REQ-F-01") != f("FAILED REQ-F-02") and f("ERROR cancel[1]") != 
 assert f(*[f"FAILED t{i}" for i in range(20)]) != f(*[f"FAILED t{i}" for i in range(15)])
 assert f("FAILED expected 1234567") != f("FAILED expected 1234568")  # all digits: a number, not a hash
 PY
+rm -rf "$W"
 fi
 if sect o4b "task: the hygiene block and the role cards in the writer prompts"; then
 S="$TMP/o4b"; mkdir -p "$S"
@@ -101,6 +102,7 @@ printf '%s\n' "$gp" | grep -qF CARD-generator && printf '%s\n' "$ip" | grep -qF 
 card "$S/card3" "" ""
 [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "roles/inspector.md missing at base" ||
   fail "o4b: no card at all must still halt naming the new path (rc=$rc): $esc"
+rm -rf "$W"
 fi
 if sect o4c "task: a 20 MB red output and a 300 kB undecodable diff on the host runtime"; then
 S="$TMP/o4c"; mkdir -p "$S"
@@ -132,6 +134,7 @@ diff = part("planner-fix-2.prompt.md", "The change so far (git diff from the bas
 mark = b"\n[diff cut at 200000 bytes]"
 assert diff.endswith(mark) and len(diff) - len(mark) <= 200_000 and b"big.txt" in diff, (len(diff), diff[-100:])
 PY
+rm -rf "$W"
 fi
 if sect o4d "task: no git maintenance, docker env, hostile and Maven output, runtime faults, preflight"; then
 S="$TMP/o4d"; mkdir -p "$S"
@@ -240,6 +243,7 @@ fx "$S/pre2" 'exit 0'; cfg4 edit.sh edit.sh passlist.sh; cfgpre '["sh","-c","ech
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "PRE-EVIDENCE" || fail "o4d: preflight output must be quoted as evidence: $esc"
 printf '%s\n' "$esc" | grep -qF "never git, a build or an IDE" && printf '%s\n' "$esc" | grep -qF "lost on rerun" || fail "o4d: every brief must carry the rerun and kept-worktree rule: $esc"
 grep -q PRE-EVIDENCE "$W"/work/*/reports/preflight.out && printf '%s\n' "$esc" | grep -qF "preflight.out" || fail "o4d: preflight output must be saved and cited: $esc"
+rm -rf "$W"
 fi
 if sect o4e "task: escapes and trust plants, fsmonitor, a global filter, STOP"; then
 S="$TMP/o4e"; mkdir -p "$S"

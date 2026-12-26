@@ -4,10 +4,10 @@ task5() { task4 "$1"; pr=$(cat "$W"/runs/*/pr.md 2>/dev/null || true); }
 rem() { git --git-dir="$1.git" for-each-ref --format='%(refname)' 2>/dev/null || true; }
 esc5() {
   fx "$S/$1" 'test -f edited.txt'; cfg5 "${4:-gen.sh}" "/bin/sh $F/rv.sh $2"; task5 "$S/$1"
-  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$3" || fail "o5: $1 wanted exit 1 naming '$3' (rc=$rc): $out
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qiF "$3" || fail "$t_id: $1 wanted exit 1 naming '$3' (rc=$rc): $out
 $esc"
-  [ -z "$(rem "$S/$1")" ] || fail "o5: $1 pushed: $(rem "$S/$1")"
-  ! printf '%s\n' "$out$esc" | grep -q Traceback || fail "o5: $1 traced back: $out"
+  [ -z "$(rem "$S/$1")" ] || fail "$t_id: $1 pushed: $(rem "$S/$1")"
+  ! printf '%s\n' "$out$esc" | grep -q Traceback || fail "$t_id: $1 traced back: $out"
 }
 if sect o5 "task: tier, review, readiness, PR text, push"; then
 ut=$(python3 -B "$O/tests/review_test.py" 2>&1) || fail "o5: review_test.py failed: $ut"
