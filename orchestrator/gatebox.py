@@ -26,7 +26,11 @@ import toolchain
 from core import _box_kill, _git, _killpg
 from kitload import contract, kit
 
-GATE_M2 = "specter-acme-m2"  # shortcut: the gates' cache is Maven's and named for acme-shop, upgrade to a config key for another build tool
+# The project's gate_cache (v420) mounts here: the images make this one directory empty and 0777, and Docker gives a fresh volume
+# its mount point's mode, so the fill's host uid can write a new cache (elsewhere the volume is root's, 755: the spike). A gate's
+# own HOME is /tmp or the tree volume, so nothing else reads this path in a gate.
+CACHE_AT = "/home/agent/.m2"
+OFFLINE = ("-e", "npm_config_offline=true", "-e", "MAVEN_ARGS=--offline")  # a miss fails at once (npm without it hangs, then crashes)
 OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads from it
 # shortcut: checked after the run, so a gate can fill the disk before the halt, and a directory it made unreadable is neither
 # counted nor removed; upgrade to a size-capped volume
@@ -35,9 +39,10 @@ OPS = {"&&", "||", ";", "|", "&"}
 DIND = "docker:29.10.2-dind-rootless@sha256:e56c5ebc87cf108b571f65b11955793eeeda593c7ef40565e368a222c28f9ad9"
 API = "tcp://127.0.0.1:2375"  # the sidecar's daemon, forwarded by rootlesskit inside its own network namespace only
 WAIT_S = 60  # the sidecar's daemon answered in 1 to 2 s in the spike
-# The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates.
-# /m2ro is absent only under the selftest's fake docker. safe.directory: the bind mount's files can show another owner in the
-# container (Colima), and git then refuses the export, so gates.py could not name the commit.
+# The cache is mounted read-only and copied per run: a plugin or test a run executes cannot poison the next run's gates. Each part
+# (m2/: ~/.m2 with the wrapper's dists, npm/: ~/.npm) is copied only when there: a gate without gate_cache, and a fresh fill, have
+# none. safe.directory: the bind mount's files can show another owner in the container (Colima), and git then refuses the export,
+# so gates.py could not name the commit.
 # Under the selftest's fake docker the container's processes inherit run()'s file-size limit (a real container does not; there
 # only the docker client's output cap applies). The copy lifts that limit (run() leaves the hard limit raisable) and puts it
 # back, hard and soft, before the gates start, unconditionally so a fake gate cannot lift it; the && chain fails closed.
@@ -45,7 +50,8 @@ WAIT_S = 60  # the sidecar's daemon answered in 1 to 2 s in the spike
 # selftest sections ran 1.4x slower on it (#656). The copy is made in the lifted window too; the export itself is mounted read-only.
 # exec 2>&1 first: docker keeps no order between a container's stdout and stderr, so a green run's kept output (stderr, #770)
 # landed after or inside its Gates block and one_block halted it as tripwire (#773). One pipe keeps the order gates.py wrote.
-PREP = ('exec 2>&1 && mkdir -p "$HOME/.m2" && lim=$(ulimit -f) && ulimit -f unlimited && { [ ! -d /m2ro ] || cp -R /m2ro/. "$HOME/.m2/"; } '
+PREP = ('exec 2>&1 && mkdir -p "$HOME/.m2" "$HOME/.npm" && lim=$(ulimit -f) && ulimit -f unlimited '
+        f'&& {{ [ ! -d {CACHE_AT}/m2 ] || cp -R {CACHE_AT}/m2/. "$HOME/.m2/"; }} && {{ [ ! -d {CACHE_AT}/npm ] || cp -R {CACHE_AT}/npm/. "$HOME/.npm/"; }} '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 
@@ -55,15 +61,6 @@ def rows(text):
     ValueError on a row that reading refuses; [] when there is no table."""
     return [cmd for _, cmd in kit("gates").gate_rows(text) or []]
 
-
-
-def runs_maven(base):
-    """True when a Gates row of the base's spec-rules.md names mvn or mvnw, or when that can't be read (it fails safe: the cache
-    is mounted, as before v263)."""
-    try:
-        return any(re.search(r"\bmvnw?\b", c) for c in rows((Path(base) / ".specs/steering/spec-rules.md").read_text()))
-    except (OSError, ValueError):
-        return True
 
 
 def gates(text, container, guarded, docker=False):
@@ -187,10 +184,11 @@ def disk_use(root):
     return total
 
 
-def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=None, jdk=None, docker=False):
+def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, scope=None, jdk=None, docker=False):
     """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
     container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
-    and `timeout` inside so it ends even without the orchestrator. m2: mount the gates' Maven cache (PREP copies it in only when mounted).
+    and `timeout` inside so it ends even without the orchestrator. cache: the project's gate_cache volume, read-only at CACHE_AT (PREP
+    copies it in), and without docker the OFFLINE variables (v420).
     jdk: the .sdkmanrc JDK first (toolchain). docker: sidecar(name)'s network namespace and daemon, and HOME on its tree volume, so
     PREP's copy (and every compose bind mount) is at the same path in the gate and in the daemon."""
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
@@ -198,7 +196,8 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, m2=True, scope=
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/gates-tree" if docker else "HOME=/tmp",
             "-e", "GATES_PASS_OUTPUT=1",  # #770: a green run's output records what it ran (older kits ignore it)
             *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
-            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{GATE_M2}:/m2ro:ro") if m2 else ()), "-w", str(export_dir),
+            *(OFFLINE if cache and not docker else ()),
+            "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{cache}:{CACHE_AT}:ro") if cache else ()), "-w", str(export_dir),
             *toolchain.mount(jdk), image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c", (toolchain.PATH_FIRST if jdk else "") + PREP, "sh",
             "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
             "--file", f"{base}/.specs/steering/spec-rules.md"] + (["--scope", scope] if scope else [])  # a task round: its rows only (v265)

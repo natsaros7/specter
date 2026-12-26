@@ -69,7 +69,7 @@ class Gates:
             gatebox.export(self.sandbox, self.head, dest, base=self.base, branch=(self.plat and self.plat.default_branch()) or "main")
             name = f"specter-{self.journal.path.stem}-gates-{n}"
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
-                               m2=gatebox.runs_maven(self.base_wt), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
+                               cache=c.get("gate_cache"), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
                                jdk=self.jdk, docker=bool(c.get("gate_docker")))
             with gatebox.sidecar(name, c, env):
                 rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)

@@ -32,7 +32,7 @@ class GateDockerTest(unittest.TestCase):
     tmp, stub = gates_test.ScopeTest.tmp, gates_test.ScopeTest.stub
 
     def test_should_keep_todays_argv_when_the_key_is_off(self):
-        self.assertEqual(gatebox.argv(*ARGS, m2=False, jdk=None, docker=False), [
+        self.assertEqual(gatebox.argv(*ARGS, cache=None, jdk=None, docker=False), [
             "docker", "run", "--rm", "--init", "--name", "g", "--user", f"{os.getuid()}:{os.getgid()}", "--memory", "4g", "--cpus", "6",
             "--pids-limit", "1024", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
             "-e", "HOME=/tmp", "-e", "GATES_PASS_OUTPUT=1",
@@ -154,6 +154,11 @@ class SdkmanrcTest(unittest.TestCase):
         ws = self.linked(lambda d: "../kit")
         self.assertCountEqual(workspace.Workspace.guarded(ws, [".sdkmanrc", "services/a/.sdkmanrc", "docs/x.md"]),
                               [".sdkmanrc", "services/a/.sdkmanrc"])
+
+    def test_should_guard_a_nested_maven_wrapper_and_the_node_pin(self):  # v420 [REQ-V420-09]
+        ws = self.linked(lambda d: "../kit")
+        hits = ["backend/mvnw", "backend/mvnw.cmd", "backend/.mvn/wrapper/maven-wrapper.properties", ".nvmrc", "frontend/.nvmrc"]
+        self.assertCountEqual(workspace.Workspace.guarded(ws, hits + ["backend/pom.xml", "frontend/package-lock.json"]), hits)
 
 
 if __name__ == "__main__":
