@@ -89,3 +89,10 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   it for a task held in the same pass; `tip` moves from `organize.py` into `TaskLoop` to make room
   Verify: `python3 -B orchestrator/tests/route_test.py` and `python3 -B orchestrator/tests/operations_test.py` exit 0; then
   the full gates through `gates.py --head`
+- [x] 9 **The v280 review follow-ups (#701).** Found in the deep reviews of tasks 1 to 6a · after: 8 — [REQ-V280-11]
+  Do: `orchestrator/task_loop.py#Held` takes `out`, `orchestrator/operations.py#tip_run` passes it and
+  `orchestrator/escalation.py#story_brief` quotes it; `escalation.spec_red` reads the Gates block; the `Non-blocker` lookbehind in
+  `orchestrator/review.py#complete_blockers`; `platform_gh.STOP` for `organize.LABELS` and `prepare`; G6 o31q with
+  `orchestrator/fakes/specwrite.py` handing a seat's prompt to `fakes/manager.py`
+  Verify: `python3 -B orchestrator/tests/operations_tip_test.py`, `route_test.py`, `review_test.py` and `onboard_test.py` exit 0;
+  then the full gates through `gates.py --head`

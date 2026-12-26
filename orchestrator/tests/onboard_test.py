@@ -1,6 +1,7 @@
 """onboard.py (#753, o13): the App check, the four labels and the four rulesets on a fake gh that keeps the repo's objects in
 memory. Pure: no gh, no token command runs. Run: python3 onboard_test.py"""
 import contextlib
+import importlib.util
 import io
 import json
 import subprocess
@@ -14,6 +15,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import onboard  # noqa: E402
 import platform_gh  # noqa: E402
+import record  # noqa: E402
 from organize import LABELS  # noqa: E402
 
 TOK = "tok-secret-753"
@@ -68,6 +70,13 @@ def run(repo, *args, plat=PLAT):
 
 
 class OnboardTest(unittest.TestCase):
+    def test_should_take_each_label_name_from_its_one_constant_when_organize_lists_them(self):  # #701: no second spelling to drift
+        spec = importlib.util.spec_from_file_location("organize_fresh", Path(onboard.__file__).with_name("organize.py"))
+        fresh = importlib.util.module_from_spec(spec)
+        with mock.patch.object(record, "FOLLOW_UP", "f"), mock.patch.object(platform_gh, "STOP", "s"):
+            spec.loader.exec_module(fresh)
+        self.assertEqual(fresh.LABELS[2:], ("f", "s"))
+
     def test_should_report_ok_and_write_nothing_when_every_object_is_there(self):
         repo = Repo(LABELS, RULESETS)
         rc, out = run(repo)

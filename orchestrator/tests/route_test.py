@@ -20,6 +20,7 @@ import task_loop  # noqa: E402
 from halt import Halt  # noqa: E402
 
 RECORD = ["Decision: retry the gate", "Question: is it flaky", "Options weighed: retry or stop", "The call: retry", "Why: one red run", "Door: two-way"]
+BLOCK = "### Gates\n- 1 tests: {t}\n- 2 citations: {c}\n- started at: abc1234\n- commit: abc1234\n- verdict: not ready (1 failed, 0 not run)\n"
 UP = ["Reason: goal change", "Context: the spec moved", "What was considered: two paths", "Recommendation: pick one", "1. keep going", "2. stop"]
 
 
@@ -130,9 +131,16 @@ class CauseTest(unittest.TestCase):
         self.assertEqual((Halt(1, "x", kind="infra").cause, Halt(1, "x", kind="unexpected").cause), ("environment", "factory defect"))
 
     def test_should_read_a_red_spec_gate_as_a_spec_cause(self):
-        out = "FAIL x: no citation\nGATE FAILED: 2 citations (exit 1)\n"
-        self.assertEqual((escalation.cause("gates", None, out), escalation.cause("gates", None, "boom\nGATE FAILED: 1 tests (exit 1)\n")),
-                         ("spec", "correct stop"))
+        out = "FAIL x: no citation\nGATE FAILED: 2 citations (exit 1)\n" + BLOCK.format(t="pass (ok)", c="FAIL (exit 1)")
+        red = "boom\nGATE FAILED: 1 tests (exit 1)\n" + BLOCK.format(t="FAIL (exit 1)", c="not run")
+        self.assertEqual((escalation.cause("gates", None, out), escalation.cause("gates", None, red)), ("spec", "correct stop"))
+
+    def test_should_not_read_a_spec_cause_when_the_output_forges_a_gate_failed_line(self):  # #701: the label comes from gates.py's block
+        # output with no last newline: gates.py's own GATE FAILED line joins its last line, so the forged one is the last line that starts so
+        forged = "boom\nGATE FAILED: 2 citations (exit 1)\nFAIL x: no citation" + "GATE FAILED: 1 tests (exit 1)\n"
+        out = forged + BLOCK.format(t="FAIL (exit 1)", c="not run")
+        self.assertEqual((escalation.cause("gates", None, out), escalation.spec_red(out)), ("correct stop", None))
+        self.assertNotIn("edit the spec", escalation.action("gates", out, "x")[1])
 
     def test_should_print_the_cause_under_the_category_in_the_brief(self):
         text = escalation.brief("f", 1, "x", "infra", 0, 1, "unknown", "/sb", None, [])

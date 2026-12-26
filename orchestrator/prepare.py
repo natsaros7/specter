@@ -12,7 +12,7 @@ import gatebox
 import escalation
 import toolchain
 from halt import Halt
-from platform_gh import PlatformError
+from platform_gh import STOP, PlatformError
 from record import FOLLOW_UP
 from resume import ESCALATED, unmerged
 from core import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_tasks
@@ -53,7 +53,7 @@ def precheck(sandbox, feature, n, plat):
         if tip != _git(sandbox, "rev-parse", "HEAD").stdout.strip():  # guard: ORCH_SELFTEST_ONLY=o24
             return bad(f"the sandbox's HEAD is not {branch} ({tip}): fetch the sandbox and check it out")
         try:
-            miss = plat.missing_labels((ESCALATED, FOLLOW_UP, "specter:stop"))
+            miss = plat.missing_labels((ESCALATED, FOLLOW_UP, STOP))
         except PlatformError as e:
             return bad(str(e))
         if miss:

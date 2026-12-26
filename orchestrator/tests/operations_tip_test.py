@@ -219,6 +219,14 @@ class TipGatesTest(Base):
         held, posts, _ = self.gate()
         self.assertEqual((held.kind, held.rung, held.cause, posts), ("docker", escalation.OPERATIONS, "environment", []))
 
+    def test_should_give_the_seat_the_tip_output_when_a_tip_hold_names_one(self):  # #701: a seat read only the reason line
+        self.out(2, "gates: no table. Nothing run\n")
+        held = self.gate()[0]
+        text = escalation.story_brief(7, "close", held)
+        self.assertIn(f"Output: gates-{self.tip[:12]}.out", text.split("## Evidence")[-1])
+        self.assertIn("gates: no table. Nothing run", text.split("## Evidence")[-1])
+        self.assertNotIn("## Evidence", escalation.story_brief(7, "close", organize.Held(7, "red", "gates", "fix")))
+
     def test_should_hold_at_operations_and_post_nothing_when_gates_exit_neither_0_nor_1(self):  # v280: the task run's kind
         self.out(2, "gates: no table. Nothing run\n")
         held, posts, _ = self.gate()
@@ -244,6 +252,7 @@ class TipGatesTest(Base):
         (self.d / "sleep").write_text("")
         held, posts, _ = self.gate(timeout_s=1)
         self.assertEqual((held.kind, held.rung, held.cause, posts), ("gate-limit", escalation.BUILD, "environment", []))
+        self.assertIn("The output file is empty or not readable.", escalation.story_brief(7, "close", held).split("## Evidence")[-1])  # #701
 
     def test_should_gate_the_tip_before_the_retro_and_the_fill_and_fill_nothing_when_held(self):
         o, order = self.seat(), []

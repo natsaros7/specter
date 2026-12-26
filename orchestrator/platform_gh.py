@@ -15,6 +15,7 @@ import core
 
 TOKEN_VARS = ("GH_TOKEN", "GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN")
 REMINT_S = 50 * 60  # installation tokens last an hour
+STOP = "specter:stop"  # the plan issue's stop label
 # the bot's own helper: the token comes from the child's environment, so it is on no argv
 HELPER = '!f() { echo username=x-access-token; echo "password=$GH_TOKEN"; }; f'
 
@@ -276,7 +277,7 @@ class Platform:
         # shortcut: stop-label removal is not actor-checked (anyone who can edit labels can lift a stop), upgrade when a scheduled run exists (O6)
         r = self.gh("issue", "view", str(self.issue), "--json", "labels", write=False)
         try:
-            return "specter:stop" in {l["name"] for l in json.loads(r.stdout)["labels"]}
+            return STOP in {l["name"] for l in json.loads(r.stdout)["labels"]}
         except (ValueError, KeyError, TypeError):
             raise PlatformError(f"cannot read the plan issue's labels (gh exit {r.returncode})")  # fail closed
 

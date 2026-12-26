@@ -51,6 +51,7 @@ KINDS = {
 }
 ERROR_LINE = re.compile(r"^\[ERROR\]|\bERROR\b|\bFAILED\b|\bFAIL\b|BUILD FAILURE|Traceback|^E\s|\w+(Error|Exception)\b|(Failures|Errors): [1-9]")
 SPEC_GATE = re.compile(r"\bcit(e|es|ation|ations)\b|\bspecs?[ -]?lint\b", re.I)  # a Gates row name of a spec check (gates.py's GATE FAILED label)
+FAIL_ROW = re.compile(r"^- (.+): FAIL \(exit -?\d+\)$")  # a red row of the Gates block gates.py prints
 PROPOSAL_LINES = 30
 LINE_CUT, SECTION_CUT = " [cut]", "[cut: the rest is in the report]"  # section()'s marks; route rejects a release quote that carries one
 REASON_CAP = 700
@@ -162,13 +163,16 @@ def fingerprint(out_text):
 
 
 def spec_red(out_text):
-    """(gate label, first FAIL line) when the last red gate is a spec-lint or citation check, else None. The label alone decides:
-    gates.py prints GATE FAILED after the command output, and output lines (worker-controlled) must not pick the advice."""
-    lines = evidence(out_text) if out_text else []
-    failed = [re.sub(r" \(exit \d+\)$", "", l.removeprefix("GATE FAILED: ")) for l in lines if l.startswith("GATE FAILED")]
+    """(gate label, first FAIL line) when the last red gate is a spec-lint or citation check, else None. The label alone decides, read
+    from the last "### Gates" block (gates.py prints it after all command output): output lines are worker-controlled, and one with no
+    last newline swallows gates.py's own GATE FAILED line, so a forged one would read as the last (#701)."""
+    all_lines = out_text.splitlines() if out_text else []
+    at = len(all_lines) - all_lines[::-1].index("### Gates") if "### Gates" in all_lines else len(all_lines)
+    failed = [m.group(1) for m in map(FAIL_ROW.match, all_lines[at:]) if m]
     # the parenthesised description is dropped: specter's own G3 label mentions citations but is the selftest
     if not (failed and SPEC_GATE.search(re.sub(r"\(.*?\)", "", failed[-1]))):
         return None
+    lines = evidence(out_text)
     return failed[-1], next((l.strip() for l in lines if l.lstrip().startswith("FAIL ")), lines[-1])
 
 
@@ -282,10 +286,14 @@ def brief(feature, n, reason, kind, rnd, dispatches, cost, sandbox, src, tail, r
 
 def story_brief(n, stage, h):
     """[REQ-V280-03] A story hold's brief for its seat: What happened and Do this, as brief() writes them, without the task rerun command.
-    The reason is fenced: a story reason quotes gh, git and agent output."""
+    The reason is fenced: a story reason quotes gh, git and agent output. A hold that names its gate output (h.out) gets brief()'s
+    Evidence section from it: the seat's box cannot read the file (#701)."""
     category, do = action(h.kind, "", h.reason)
+    text = evidence_text(h.out) if h.out else ""
+    shown = _fence("\n".join(screened(evidence(text)))) if text else "The output file is empty or not readable."
+    ev = ["## Evidence", "", f"Output: {h.out.name}", "", shown, ""] if h.out else []
     return "\n".join([f"# Escalation: story #{n}, stage {stage}", "", "## What happened", ""] + _what(h.kind, category, None, None, h.cause)
-                     + ["- reason:", "", _fence(ends(h.reason, REASON_CAP)), "", "## Do this", "", f"For story #{n}, stage {stage}: {do}", ""])
+                     + ["- reason:", "", _fence(ends(h.reason, REASON_CAP)), "", "## Do this", "", f"For story #{n}, stage {stage}: {do}", ""] + ev)
 
 
 def safe_brief(feature, n, reason, kind, *rest, report="", **routed):

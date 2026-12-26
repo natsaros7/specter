@@ -20,7 +20,10 @@ v350, run in the spec branch's worktree (the three files are there); each writes
   revnew    revise, and a new file in the folder
   revout    revise, and an edit of feature f's requirements.md, which main has
   revnone   a report and no change
-  revlint   requirements.md edited so that it defines no REQ (spec_lint FAILs)"""
+  revlint   requirements.md edited so that it defines no REQ (spec_lint FAILs)
+As a story seat (its outbox `<seat>-manager`; the seat runs on runners.planner, Q1 a) it hands its prompt to manager.py, in the mode
+argv[2] names (default none: no report), o31q."""
+import subprocess
 import sys
 from pathlib import Path
 
@@ -29,6 +32,9 @@ prompt = sys.stdin.read()
 modes = sys.argv[1].split(",")
 mode = modes[-1] if FIX_HEAD in prompt else modes[0]
 report = [line[8:] for line in prompt.splitlines() if line.startswith("REPORT: ")][-1]
+if Path(report).parent.name.endswith("-manager"):
+    seat = [sys.executable, str(Path(__file__).with_name("manager.py")), sys.argv[2] if sys.argv[2:] else "none"]
+    sys.exit(subprocess.run(seat, input=prompt, text=True).returncode)
 if mode.startswith("rev"):
     folder = Path(".specs/features/new-thing")
     if mode != "revnone":

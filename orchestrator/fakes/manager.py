@@ -1,4 +1,4 @@
-"""Fake manager seat (G6 o22, o23): Python, because agents never write .sh files. Reads the prompt's last `REPORT: <path>` line.
+"""Fake manager seat (G6 o22, o23; o31q through specwrite.py): Python, because agents never write .sh files. Reads the prompt's last `REPORT: <path>` line.
 Under Q1 (a) it is runners.planner, so it also serves planner-fix: there (its outbox is not `<seat>-manager`) it writes a plain
 report. As the seat it prints a claude-style result line with a cost, answers only when the run's escalation.md exists (the
 escalation is on disk before the dispatch), and answers by mode ($1):
