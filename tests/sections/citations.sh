@@ -234,5 +234,15 @@ dc '`src/m.py:3` `src/m.py#L3`'
 [ "$rc" = 1 ] && [ "$(echo "$out" | grep -c 'line citation in a checked doc: cite a symbol')" = 2 ] || fail "5m(n) line citation: rc=$rc $out"
 dc 'moved: `src/m.py` (line 3 at `abc1234`)'
 [ "$rc" = 0 ] && echo "$out" | grep -q "1 pinned" || fail "5m(o) pinned form in a checked doc: rc=$rc $out"
+# each doc once: two globs on one doc, and a glob on a spec doc that --cites reads anyway (#711)
+printf '{"cite_docs": ["docs/c*.md", "docs/checked.md", ".specs/*.md", ".specs/features/*/*.md"]}\n' > "$S/.specs/spec-kit.json"
+dc '`src/m.py#run` `src/k.py#RUNGS` `src/k.py#ROUNDS` `src/k.py#wrapped`'
+[ "$rc" = 0 ] && echo "$out" | grep -q "0 FAIL of 6 citation(s)" || fail "5m(p) a doc two globs match, or a spec doc, read twice: rc=$rc $out"
+printf 'EQ == 1\n' >> "$S/src/k.py"; dc '`src/k.py#EQ`'  # a comparison at column 0 defines nothing
+[ "$rc" = 1 ] && echo "$out" | grep -q 'k.py#EQ.* symbol not found' || fail "5m(q) X == 1 read as a definition: rc=$rc $out"
+for k in cite_docs cite_ignore_globs; do  # a string would be read a character at a time, its '*' matching every file
+  printf '{"%s": "docs/c*.md"}\n' "$k" > "$S/.specs/spec-kit.json"; rc=0; out=$(L --specs "$S/.specs" --cites 2>&1) || rc=$?
+  [ "$rc" = 1 ] && echo "$out" | grep -qF "$k must be a list of globs" || fail "5m(r) $k as a string: rc=$rc $out"
+done
 
 fi
