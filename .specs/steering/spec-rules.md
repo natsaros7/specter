@@ -58,12 +58,15 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    matches one of them: G1's empty cell runs it always; a path no glob claims (`.gitignore`, a new top-level file that
    is not `*.py` or `*.sh`) runs every row, and so does a change to this table or to the kit's gates.py, gates_head.py,
    tiers.py or spec_lint.py; and a glob is widened on any doubt, because a row skipped wrongly is the failure.
+   `gates_docs_rows` in `spec-kit.json` names G1 and G4: a change whose paths need no other row (docs/ but its reference.md,
+   GO.md, PHILOSOPHY.md) is done when those two pass, and the gate run into `main` (`--scope origin/main`) runs only them; any other change
+   runs every row (#656).
 
    | # | Gate | Command | Runs on |
    |---|---|---|---|
    | G1 | Shell syntax of every shell file, and hygiene | `sh tests/gates.sh --docker --only G1` | |
    | G2 | Example specs lint and citations | `sh tests/gates.sh --docker --only G2` | `examples/acme-shop/*` `kit/*` `tests/gates.sh` `.specs/spec-kit.json` |
-   | G3 | Selftest | `sh tests/gates.sh --docker --only G3` | `tests/*` `kit/*` `orchestrator/*` `examples/*` `install.sh` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `VERSION` `.githooks/*` `.specs/README.md` `.specs/spec-kit.json` `.specs/steering/*` `.specs/features/v090*` `docs/reference.md` `*.py` `*.sh` |
+   | G3 | Selftest | `sh tests/gates.sh --docker --only G3` | `tests/*` `kit/*` `orchestrator/*` `examples/*` `install.sh` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `VERSION` `.githooks/*` `.specs/README.md` `.specs/spec-kit.json` `.specs/steering/*` `.specs/features/*` `.specs/kit` `docs/reference.md` `*.py` `*.sh` |
    | G4 | Specter's own specs and README | `sh tests/gates.sh --docker --only G4` | `.specs/*` `docs/*` `kit/*` `orchestrator/*` `tests/*` `examples/*` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `GO.md` `PHILOSOPHY.md` `SECURITY.md` `LICENSE` `VERSION` `install.sh` `.githooks/*` `*.py` `*.sh` |
    | G6 | Orchestrator selftest | `sh tests/gates.sh --docker --only G6` | `orchestrator/*` `kit/*` `tests/live/*` `examples/acme-shop/scripts/*` `examples/acme-shop/.specs/steering/*` `.specs/spec-kit.json` `*.py` `*.sh` |
 

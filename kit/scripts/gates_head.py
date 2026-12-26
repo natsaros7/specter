@@ -51,8 +51,10 @@ def run(g, specs, rules, head, base, ref, full):
         if add.returncode:
             return g.refuse("git worktree add failed: " + add.stderr.strip())
         before = g.tree(copy / where[2])
-        rc = g.gate_table(*[copy / p for p in where] + [ref])
-        if rc == 0 and full and g.tree(copy / where[2]) == before:  # a row that changed the tree did not test the tree it names
+        rc = g.gate_table(*[copy / p for p in where] + [ref], trusted=specs)
+        # a scoped run vouches when it ran every row or the docs rows, its scope taken against the marker's base (#656)
+        vouch = full and g.VOUCHES[0] and ref in (None, base_sha)
+        if rc == 0 and vouch and g.tree(copy / where[2]) == before:  # a row that changed the tree did not test the tree it names
             mark_green(g, top, sha, base_sha, where[1], (specs, copy / where[0]))
         return rc
     finally:
