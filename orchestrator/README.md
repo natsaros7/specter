@@ -117,7 +117,7 @@ run in a second, network-less container (with `gate_docker` on, the gate reaches
    glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`), on Ubuntu 24.04, with a
    clean `HOME` and no docker CLI or socket. After moving from 0.1, rebuild and re-seed the box m2 volume (step 2). For a repo
    that pins its JDK in a root `.sdkmanrc`, or with `gate_docker`, also build the toolchain and gate images, after the box:
-   `docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.1 orchestrator/container`
+   `docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.2 orchestrator/container`
    and `docker build -f orchestrator/container/gate.Dockerfile --target gate -t specter-gate:0.2 orchestrator/container`, then set
    `"gate_image": "specter-gate:0.2"`. The run installs the pinned JDK once into the `specter-jdk` volume; with `gate_docker`,
    stack gates (compose) run against the gate run's own daemon, whose fixed ports live in its sidecar's network namespace, so

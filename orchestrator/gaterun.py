@@ -45,6 +45,7 @@ def one_block(text):
 class Gates:
     """Hands the line the gate rc and its output file."""
     jdk = None  # the base's .sdkmanrc java id, once Prepare.jdk_prep installed it (container runtime)
+    node = None  # the base's .nvmrc Node version, once Prepare.node_prep installed it (v420)
 
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
@@ -85,7 +86,7 @@ class Gates:
             name = f"specter-{self.journal.path.stem}-gates-{n}"
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
                                cache=c.get("gate_cache"), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
-                               jdk=self.jdk, docker=bool(c.get("gate_docker")))
+                               jdk=self.jdk, node=self.node, docker=bool(c.get("gate_docker")))
             with gatebox.sidecar(name, c, env):
                 rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
             used = gatebox.disk_use(dest)

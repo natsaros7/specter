@@ -32,7 +32,7 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 2. The agent box image, once per Docker profile, from `<specter>`: `docker build -t specter-box:0.2 orchestrator/container`
    (the tag is `box_image` in the config). Without it the first dispatch fails with `Unable to find image`. A repository
    that pins its JDK in a root `.sdkmanrc`, or whose gates need Docker (Testcontainers, compose), also needs
-   `specter-toolchain:0.1` and `specter-gate:0.2` from `orchestrator/container/gate.Dockerfile`, `"gate_image":
+   `specter-toolchain:0.2` and `specter-gate:0.2` from `orchestrator/container/gate.Dockerfile`, `"gate_image":
    "specter-gate:0.2"`, and for Docker `"gate_docker": true` (both need `"runtime": "container"`). The run installs the pinned
    JDK once into the `specter-jdk` volume. The build commands are in step 1 of the
    [container runtime](../orchestrator/README.md#container-runtime-trial), the keys and what `gate_docker` opens up in

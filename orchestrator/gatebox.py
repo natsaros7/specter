@@ -188,12 +188,12 @@ def disk_use(root):
     return total
 
 
-def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, scope=None, jdk=None, docker=False, fill=False):
+def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, scope=None, jdk=None, docker=False, fill=False, node=None):
     """docker run for one gate run: no network, no capabilities, the host's uid, no writable mount (PREP copies the export into the
     container and the rows run there, `--specs .specs` from the copy), the trusted gates.py and Gates table from the base read-only,
     and `timeout` inside so it ends even without the orchestrator. cache: the project's gate_cache volume, read-only at CACHE_AT (PREP
     copies it in), and without docker the OFFLINE variables (v420).
-    jdk: the .sdkmanrc JDK first (toolchain). docker: sidecar(name)'s network namespace and daemon, and HOME on its tree volume, so
+    jdk, node: the .sdkmanrc JDK and the .nvmrc Node first (toolchain). docker: sidecar(name)'s network namespace and daemon, and HOME on its tree volume, so
     PREP's copy (and every compose bind mount) is at the same path in the gate and in the daemon. fill (depcache.fill only): the same
     run with the network on (the default bridge, or the sidecar's), the cache writable, no OFFLINE, and FILL_PREP's save tail."""
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}", "--memory", memory, "--cpus", str(cpus),
@@ -203,8 +203,8 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, sco
             *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
             *(OFFLINE if cache and not docker and not fill else ()),
             "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{cache}:{CACHE_AT}" + ("" if fill else ":ro")) if cache else ()),
-            "-w", str(export_dir), *toolchain.mount(jdk), image, "timeout", "-k", "10", str(timeout_s + 30),
-            "sh", "-c", (toolchain.PATH_FIRST if jdk else "") + (FILL_PREP if fill else PREP), "sh",
+            "-w", str(export_dir), *toolchain.mount(jdk), *toolchain.mount_node(node), image, "timeout", "-k", "10", str(timeout_s + 30), "sh", "-c",
+            (toolchain.PATH_FIRST if jdk else "") + (toolchain.NODE_PATH_FIRST if node else "") + (FILL_PREP if fill else PREP), "sh",
             "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py", "--specs", ".specs",
             "--file", f"{base}/.specs/steering/spec-rules.md"] + (["--scope", scope] if scope else [])  # a task round: its rows only (v265)
 

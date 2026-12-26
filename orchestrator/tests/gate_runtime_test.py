@@ -108,7 +108,7 @@ class SdkmanrcTest(unittest.TestCase):
         self.assertEqual(jdk, "25.0.4-tem")
         self.assertEqual(seen, [["run", "--rm", "--init", "--name", "specter-run-1-toolchain", "--cap-drop", "ALL", "--security-opt",
                                  "no-new-privileges", "--memory", "1g", "--pids-limit", "256", "-v", "specter-jdk:/opt/sdkman/candidates/java",
-                                 "specter-toolchain:0.1", "timeout", "-k", "10", "900", "bash", "-c", toolchain.SCRIPT, "bash", "25.0.4-tem"]])
+                                 "specter-toolchain:0.2", "timeout", "-k", "10", "900", "bash", "-c", toolchain.SCRIPT, "bash", "25.0.4-tem"]])
         self.assertEqual(journal.call_args[0][0], "toolchain")
         self.assertEqual({k: journal.call_args[1][k] for k in ("jdk", "hit")}, {"jdk": "25.0.4-tem", "hit": False})
         mount = ["-v", "specter-jdk:/opt/specter-jdk:ro", "-e", "JAVA_HOME=/opt/specter-jdk/25.0.4-tem"]
@@ -159,6 +159,63 @@ class SdkmanrcTest(unittest.TestCase):
         ws = self.linked(lambda d: "../kit")
         hits = ["backend/mvnw", "backend/mvnw.cmd", "backend/.mvn/wrapper/maven-wrapper.properties", ".nvmrc", "frontend/.nvmrc"]
         self.assertCountEqual(workspace.Workspace.guarded(ws, hits + ["backend/pom.xml", "frontend/package-lock.json"]), hits)
+
+
+
+class NvmrcTest(unittest.TestCase):
+    """v420 [REQ-V420-06]: the Node of the base's root .nvmrc, installed once into specter-node, read-only and first on the gate's PATH."""
+    tmp = gates_test.ScopeTest.tmp
+
+    def prep(self, text, out="miss\n"):
+        base, seen, journal = self.tmp(), [], mock.Mock()
+        if text is not None:
+            (base / ".nvmrc").write_text(text)
+        stub = SimpleNamespace(cfg={"runtime": "container"}, base_wt=base, journal=mock.Mock(path=Path("run-1.jsonl")), gates_env=lambda: {})
+        stub.journal.write = journal
+        with mock.patch.object(toolchain.subprocess, "run", fake_docker(seen, out)):
+            return prepare.Prepare.node_prep(stub), seen, journal
+
+    def test_should_install_the_pinned_node_once_and_put_it_first_in_the_gate(self):
+        for text in ("22.22.1\n", "v22.22.1\n", "# the frontend's Node\n\n22.22.1\r\n"):
+            with self.subTest(text):
+                node, seen, journal = self.prep(text)
+                self.assertEqual(node, "22.22.1")
+                self.assertEqual(seen, [["run", "--rm", "--init", "--name", "specter-run-1-node", "--cap-drop", "ALL", "--security-opt",
+                                         "no-new-privileges", "--memory", "1g", "--pids-limit", "256", "-v", "specter-node:/opt/specter-node",
+                                         "specter-toolchain:0.2", "timeout", "-k", "10", "900", "bash", "-c", toolchain.NODE_SCRIPT, "bash", "22.22.1"]])
+                self.assertEqual((journal.call_args[0][0], journal.call_args[1]["node"], journal.call_args[1]["hit"]), ("toolchain", "22.22.1", False))
+        g = gatebox.argv(*ARGS, node="22.22.1")
+        self.assertEqual(g[g.index("img") - 4:g.index("img")], ["-v", "specter-node:/opt/specter-node:ro", "-e", "NODE_HOME=/opt/specter-node/22.22.1"])
+        self.assertEqual(g[g.index("-c") + 1], toolchain.NODE_PATH_FIRST + gatebox.PREP)
+        both = gatebox.argv(*ARGS, jdk="25.0.4-tem", node="22.22.1")
+        self.assertEqual(both[both.index("-c") + 1], toolchain.PATH_FIRST + toolchain.NODE_PATH_FIRST + gatebox.PREP)
+
+    def test_should_check_the_download_against_the_release_sums_and_mark_it_last(self):
+        sc = toolchain.NODE_SCRIPT
+        self.assertIn('curl -fsSLO "https://nodejs.org/dist/v$1/SHASUMS256.txt"', sc)
+        self.assertIn("sha256sum -c -", sc)
+        self.assertTrue(sc.rstrip().endswith('touch "$D/$1/.specter-ok" && echo miss'), sc)
+
+    def test_should_keep_no_node_with_one_journal_line_when_there_is_no_file(self):
+        node, seen, journal = self.prep(None)
+        self.assertEqual((node, seen), (None, []))
+        self.assertEqual((journal.call_args[0][0], journal.call_args[1]["node"]), ("toolchain", "none"))
+        self.assertNotIn("specter-node", " ".join(gatebox.argv(*ARGS)))
+
+    def test_should_halt_naming_the_file_when_it_is_not_one_exact_version(self):
+        for text in ("lts/*\n", "22\n", "22.22\n", "node\n", "22.22.1 23.0.0\n", "22.22.1;id\n", "", "# only a comment\n"):
+            with self.subTest(text):
+                with self.assertRaises(Halt) as cm:
+                    self.prep(text)
+                self.assertEqual(cm.exception.kind, "decision")
+                self.assertIn(".nvmrc", str(cm.exception))
+
+    def test_should_refuse_a_symlinked_file(self):
+        base = self.tmp()
+        (base / "pin").write_text("22.22.1\n")
+        (base / ".nvmrc").symlink_to(base / "pin")
+        with self.assertRaisesRegex(ValueError, "symlink"):
+            toolchain.node(base)
 
 
 if __name__ == "__main__":

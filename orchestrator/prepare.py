@@ -89,7 +89,7 @@ class Prepare:
         self.box_paths()
         self.preflight()
         self.check_gates()
-        self.jdk = self.jdk_prep()
+        self.jdk, self.node = self.jdk_prep(), self.node_prep()
         self.cache_check()
 
     def setup(self):
@@ -155,6 +155,17 @@ class Prepare:
             return None
         try:
             return toolchain.prep(self.base_wt, f"specter-{self.journal.path.stem}-toolchain", self.gates_env(), self.journal)
+        except ValueError as e:
+            raise Halt(1, str(e), kind="decision", cause=escalation.ENVIRONMENT)
+        except (OSError, RuntimeError) as e:
+            raise Halt(1, f"toolchain: {e}", kind="infra")
+
+    def node_prep(self):
+        """v420: the base's .nvmrc Node, installed for the gate (container runtime), or None: no Node."""
+        if self.cfg["runtime"] != "container":
+            return None
+        try:
+            return toolchain.prep_node(self.base_wt, f"specter-{self.journal.path.stem}-node", self.gates_env(), self.journal)
         except ValueError as e:
             raise Halt(1, str(e), kind="decision", cause=escalation.ENVIRONMENT)
         except (OSError, RuntimeError) as e:

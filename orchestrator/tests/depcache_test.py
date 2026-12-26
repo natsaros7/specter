@@ -143,6 +143,7 @@ class FillTest(unittest.TestCase):
         stamp.parent.mkdir(parents=True, exist_ok=True)
         stamp.write_text("{}")  # a stale stamp from an earlier fill
         with mock.patch.object(gatebox, "run", run), mock.patch.object(depcache.toolchain, "prep", return_value=None), \
+                mock.patch.object(depcache.toolchain, "prep_node", return_value=None), \
                 mock.patch.object(gatebox, "export", side_effect=lambda sb, sha, dest, **k: exports.append(sha) or dest.mkdir() or
                                   (dest / "backend").mkdir() or (dest / "backend/pom.xml").write_text("<project/>")), \
                 contextlib.redirect_stdout(io.StringIO()):
