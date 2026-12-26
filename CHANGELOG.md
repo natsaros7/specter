@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, one section helper for both selftests (#656)
+
+- `tests/sect.sh` holds `sect`, `sect_end` and the checks of the section list that the two selftests each had a copy of.
+  The orchestrator selftest uses it, and an unknown `ORCH_SELFTEST_ONLY` id now exits 2 (bad input), as `SELFTEST_ONLY`
+  does. The four section files at their 400-line budget split at a section boundary, with ids and run order unchanged.
+
 ### Changed, the slow G6 sections run as parts of 15 s or less (#656)
 
 - G6's shards waited on one section: o4 ran 60 to 70 s alone while the rest of the lane was done. o4, o5, o6, o17 and o31

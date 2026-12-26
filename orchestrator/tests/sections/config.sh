@@ -1,7 +1,19 @@
 if sect o1 "config, journal, stop file"; then
 ut=$(python3 -B "$O/tests/config_test.py" 2>&1) || fail "o1: config_test.py failed: $ut"
 rc=0; out=$(ORCH_SELFTEST_ONLY="o2 o99" sh "$O/selftest.sh" 2>&1) || rc=$?  # not o1: a broken check would recurse into this line
-[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "unknown ORCH_SELFTEST_ONLY section: o99" || fail "o1: an unknown id must fail (rc=$rc): $out"
+[ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "unknown ORCH_SELFTEST_ONLY section: o99" || fail "o1: an unknown id is bad input, exit 2 (rc=$rc): $out"
+# sect_ids (tests/sect.sh, shared with G3): the ids in run order, or exit 1 on a drift from the order file or the folder
+D1="$TMP/o1-sect"; mkdir -p "$D1"; printf 'if sect a "x"; then\nfi; if sect b "y"; then\nfi\n' > "$D1/one.sh"; printf 'if sect c "z"; then\nfi\n' > "$D1/two.sh"
+si() { # <order file text> [asked ids]: rc and out of sect_ids over one.sh and two.sh in $D1
+  printf '%b' "$1" > "$D1.order"; rc=0
+  out=$(O1V="${2:-}" sh -c '. "$1"; fail() { echo "FAIL: $*"; exit 1; }; sect_ids "$2" "$3" O1V "$O1V" one two && echo "ids=$(echo $ids)"' \
+    sh "$O/../tests/sect.sh" "$D1" "$D1.order" 2>&1) || rc=$?
+}
+si 'a\nb\nc\n' "b c"; [ "$rc" = 0 ] && [ "$out" = "ids=a b c" ] || fail "o1: sect_ids wanted ids a b c (rc=$rc): $out"
+si 'b\na\nc\n'; [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "section ids differ" || fail "o1: a reordered order file must fail (rc=$rc): $out"
+touch "$D1/three.sh"; si 'a\nb\nc\n'; rm "$D1/three.sh"
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF "FILES differs" || fail "o1: an unlisted section file must fail (rc=$rc): $out"
+si 'a\nb\nc\n' "a q"; [ "$rc" = 2 ] && printf '%s\n' "$out" | grep -qF "unknown O1V section: q" || fail "o1: an unknown id wanted exit 2 (rc=$rc): $out"
 mk() { python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); exec(sys.argv[2]); json.dump(c,open(sys.argv[1],"w"))' "$C" "$1"; }
 # bad <key> <python edit>: the edited good config must exit 2 naming <key>
 bad() {
