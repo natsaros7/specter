@@ -86,3 +86,7 @@ change in place. No installer change, no config key for the factory, no new gate
   G4's command, AGENTS.md, the pinned citations in Done specs) for the maintainer's merge. The maintainer merges it
   Verify: `sh tests/gates.sh --docker` exits 0 at the story tip through `gates.py --head`; the story PR's claims table has
   every row ticked
+- [x] 6 **The v290 review follow-ups (#711).** Found in the task 1 review · after: 5 — [REQ-V290-09]
+  Do: `kit/scripts/spec_lint.py#load_config` checks both keys with `denylist_sha256` in one loop (the file is pinned at its
+  size); the no-op `dict.fromkeys` on the checked docs goes; G3 5m(p), 5m(q), 5m(r); the `cite_docs` row in `docs/reference.md`
+  Verify: `sh tests/gates.sh --docker --only G3` exits 0; then the full gates through `gates.py --head`

@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the v290 review follow-ups and ignored files under a seat (#711, #859)
+
+- `spec_lint.py` refuses a `cite_docs` or `cite_ignore_globs` that is not a list (exit 1, naming the key). A string was
+  read a character at a time, so its `*` made every file a checked doc. The reference says that a column-0 `NAME =`
+  inside a triple-quoted string counts as a definition.
+- On the host runtime, an inspector, seat or reformat dispatch that creates or removes an ignored path in the task
+  worktree (a new `__pycache__/`) now halts as a tripwire, as a write to a tracked path does. Git lists an ignored folder
+  once, so a file added inside one that already exists is still not seen.
+
 ### Changed, a docs-only change skips the big suites (#656)
 
 - With `gates_docs_rows` in `spec-kit.json` (specter's: G1 and G4), `gates.py --scope REF` runs only those rows when no

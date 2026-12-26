@@ -96,3 +96,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   `orchestrator/fakes/specwrite.py` handing a seat's prompt to `fakes/manager.py`
   Verify: `python3 -B orchestrator/tests/operations_tip_test.py`, `route_test.py`, `review_test.py` and `onboard_test.py` exit 0;
   then the full gates through `gates.py --head`
+- [x] 10 **Ignored files in the task worktree (#859).** Split out of task 9 · after: 9 — [REQ-V280-12]
+  Do: `--ignored` on the task status in `orchestrator/workspace.py#Workspace`'s `snapshot`; `fakes/manager.py` mode `plantignored`;
+  G6 o22f2
+  Verify: `ORCH_SELFTEST_ONLY=o22 sh orchestrator/selftest.sh` exits 0; then the full gates through `gates.py --head`

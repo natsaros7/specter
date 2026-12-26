@@ -150,14 +150,14 @@ def load_config(specs):
     cap = config["steering_max_lines"]
     if cap is not None and (isinstance(cap, bool) or not isinstance(cap, int) or cap < 0):
         sys.exit("spec-kit.json: steering_max_lines must be a non-negative integer or null, got " + json.dumps(cap))
-    deny, dec = config["denylist_sha256"], config["decisions"]
-    if not isinstance(deny, list) or not all(isinstance(d, str) for d in deny):
-        sys.exit("spec-kit.json: denylist_sha256 must be a list of hex digests, got " + json.dumps(deny))
+    for key, what in (("denylist_sha256", "hex digests"), ("cite_docs", "globs"), ("cite_ignore_globs", "globs")):
+        if not isinstance(config[key], list) or not all(isinstance(g, str) for g in config[key]):  # a string reads per character
+            sys.exit("spec-kit.json: %s must be a list of %s, got %s" % (key, what, json.dumps(config[key])))
     if config["unresolved_req"] not in ("warn", "off"):
         sys.exit('spec-kit.json: unresolved_req must be "warn" or "off", got ' + json.dumps(config["unresolved_req"]))
-    if not isinstance(dec, dict):
-        sys.exit("spec-kit.json: decisions must be an object, got " + json.dumps(dec))
-    dec = config["decisions"] = dict({"file": "steering/decisions.md", "backlinks": False, "enabled": True}, **dec)
+    if not isinstance(config["decisions"], dict):
+        sys.exit("spec-kit.json: decisions must be an object, got " + json.dumps(config["decisions"]))
+    dec = config["decisions"] = dict({"file": "steering/decisions.md", "backlinks": False, "enabled": True}, **config["decisions"])
     unknown = sorted(set(dec) - {"file", "backlinks", "enabled"})
     if unknown:
         sys.exit("spec-kit.json: decisions has unknown key(s) " + ", ".join(unknown) + " (known: file, backlinks, enabled)")
@@ -842,7 +842,7 @@ def cites(specs):
         return None, "ambiguous (use the repo-relative path): " + ", ".join(hits[:3]) if hits else "no such file"
     docs = [md for md in sorted(specs.rglob("*.md")) if not skipped(md.relative_to(specs))]
     checked = [root / f for f in files if any(fnmatch.fnmatch(f, g) for g in config["cite_docs"]) and (root / f).is_file()]
-    checked = [md for md in dict.fromkeys(checked) if md not in docs]
+    checked = [md for md in checked if md not in docs]  # a doc two globs match is listed once already
     for md in docs + checked:
         text = FENCE.sub("", md.read_text())
         pinned += len(PINNED.findall(text))

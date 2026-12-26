@@ -184,7 +184,7 @@ class Workspace:
                 "base_head": run(self.base_wt, "rev-parse", "HEAD", adm=base).strip(), "refs": run(self.sandbox, "for-each-ref"),
                 "sandbox": run(self.sandbox, "status", "--porcelain", "--ignored"), "base": _manifest(self.base_wt),
                 "taskgit": self.taskgit(),
-                "work": sorted(p.name for p in self.work.iterdir()), "task": run(self.task_wt, "status", "--porcelain", adm=task)}
+                "work": sorted(p.name for p in self.work.iterdir()), "task": run(self.task_wt, "status", "--porcelain", "--ignored", adm=task)}
 
     def taskgit(self):
         """The task worktree's `.git` file, never through a symlink the agent planted, and capped."""

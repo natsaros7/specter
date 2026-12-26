@@ -222,6 +222,11 @@ run22 "$S/plant" 'echo "ERROR boom $N"; exit 1' plant; NT=$(note22 NOTE_TRIP || 
 [ "$rc" = 1 ] && [ -n "$NT" ] && [ -f "$(ls -d "$W"/work/* 2>/dev/null | head -n 1)/task/planted.txt" ] && ev22 manager_failed '"kind": "tripwire"' \
   && ! ev22 manager_call && held22 && both22 "- rung: maintainer" && both22 "$NT" && ! grep -qF "$REC22" "$S/iss.md" \
   || fail "o22f: a planting seat wanted a tripwire and a held item at maintainer (rc=$rc): $esc"
+# f2: the same into an ignored path (the fixture ignores __pycache__/), which a plain git status does not list (#859)
+run22 "$S/plantig" 'echo "ERROR boom $N"; exit 1' plantignored
+[ "$rc" = 1 ] && [ -f "$(ls -d "$W"/work/* 2>/dev/null | head -n 1)/task/__pycache__/planted.pyc" ] \
+  && ev22 manager_failed '"kind": "tripwire"' 'task worktree)' && ! ev22 manager_call && held22 && both22 "- rung: maintainer" \
+  || fail "o22f2: a seat planting an ignored file wanted a tripwire (rc=$rc): $esc"
 # g: no seat for a decision halt (rung board), a tripwire (rung maintainer), a halt before the claim, or a run without a platform config
 fx "$S/dec" 'echo "ERROR boom $N"; exit 1'; mkremote "$S/dec"; cfg6 decide.sh "$MG release" passlist.sh; plat13; task14 "$S/dec"
 [ "$rc" = 1 ] && [ "$(seats22)" = 0 ] && ev22 escalated '"kind": "decision"' '"rung": "board"' && held22 \
