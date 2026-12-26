@@ -33,6 +33,7 @@ import tempfile
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True  # an installed kit must stay free of __pycache__ (guarded path)
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from _lib import REPO, Fail, git, pr_facts  # noqa: E402
