@@ -163,6 +163,31 @@ grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-pu
 ( gd --only "lib.py:2"; [ "$rc" = 0 ] && saw "CASE=a: bites" && ! saw "CASE=b" || fail "34d: --only runs the named guard alone (rc=$rc): $out" ) || r=1
 ( printf 'echo z  #@ CASE=zz\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
   [ "$rc" = 1 ] && saw "FAIL s.sh:3 CASE=zz: red with nothing removed" || fail "34d: a case red before any mutation proves nothing (rc=$rc): $out" ) || r=1
+# #656: up to GUARDS_JOBS runs at once, each in a copy of its own. Mutated p1 and p2 each wait for the other's mark, so both
+# see it only when they really overlap; rh is red with nothing removed, so its hanging mutated run is killed, not waited for
+( P="$TMP/gpar"; mkdir -p "$P/.specs" "$P/hs"; printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$P/.specs/spec-kit.json"
+  printf 'case $CASE in p1) sh s1.sh p1 p2;; p2) sh s2.sh p2 p1;; rh) sh s3.sh;; esac\n' > "$P/t.sh"
+  for k in 1 2; do printf 'exit 0  #@ CASE=p%s\n%s\n' $k 'touch "$HS/$1"; i=0; while [ ! -e "$HS/$2" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done
+[ ! -e "$HS/$2" ] || touch "$HS/$1.saw"; exit 1' | sed 's/#@/# guard:/' > "$P/s$k.sh"; done
+  printf 'exit 1  #@ CASE=rh\nsleep 60\n' | sed 's/#@/# guard:/' > "$P/s3.sh"
+  t0=$(date +%s); out=$(cd "$P" && HS="$P/hs" GUARDS_JOBS=3 python3 "$KIT/kit/scripts/guards.py" --specs "$P/.specs" --all 2>&1) && rc=0 || rc=$?
+  [ "$rc" = 1 ] && saw "s1.sh:1 CASE=p1: bites (exit 1)" && saw "s2.sh:1 CASE=p2: bites (exit 1)" && [ -e "$P/hs/p1.saw" ] && [ -e "$P/hs/p2.saw" ] \
+    && saw "FAIL s3.sh:1 CASE=rh: red with nothing removed" && [ $(( $(date +%s) - t0 )) -lt 30 ] \
+    || fail "34d: GUARDS_JOBS=3 runs p1 and p2 at once and kills rh's mutated run (rc=$rc, marks: $(ls "$P/hs" | tr '\n' ' ')): $out" ) || r=1
+# GUARDS_JOBS unset runs one at a time: a case that holds a lock outside the copy gets no false bite (review of #656)
+( L="$TMP/glock"; mkdir -p "$L/.specs"; printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$L/.specs/spec-kit.json"
+  printf 'mkdir "$LK/lk" 2>/dev/null || exit 1; sleep 1; rmdir "$LK/lk"; sh s.sh\n' > "$L/t.sh"
+  printf 'echo hi  #@ CASE=a\n' | sed 's/#@/# guard:/' > "$L/s.sh"
+  out=$(cd "$L" && unset GUARDS_JOBS && LK="$TMP" python3 "$KIT/kit/scripts/guards.py" --specs "$L/.specs" --all 2>&1) && rc=0 || rc=$?
+  [ "$rc" = 1 ] && saw "FAIL s.sh:1 CASE=a: still green with the line removed" || fail "34d: GUARDS_JOBS unset runs one at a time (rc=$rc): $out" ) || r=1
+# a stop (TERM) kills every run's process group and removes the scratch copies
+( K="$TMP/gstop"; KT="$TMP/gstop-tmp"; mkdir -p "$K/.specs" "$KT"; printf '{"guards": {"CASE": "sh t.sh"}}\n' > "$K/.specs/spec-kit.json"
+  printf 'i=0; while :; do i=$((i + 1)); echo $i > "$HS/beat"; sleep 0.1; done  #@ CASE=h\n' | sed 's/#@/# guard:/' > "$K/t.sh"
+  (cd "$K" && HS="$KT" TMPDIR="$KT" exec python3 "$KIT/kit/scripts/guards.py" --specs "$K/.specs" --all) > /dev/null 2>&1 & gp=$!
+  i=0; while [ ! -s "$KT/beat" ] && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+  kill -TERM "$gp"; grc=0; wait "$gp" || grc=$?; b1=$(cat "$KT/beat"); sleep 0.5  # a run still going keeps counting
+  [ "$grc" = 143 ] && [ -n "$b1" ] && [ "$b1" = "$(cat "$KT/beat")" ] && [ "$(ls "$KT")" = beat ] \
+    || fail "34d: TERM kills the runs and removes the copies (rc=$grc, beat $b1 then $(cat "$KT/beat"), left: $(ls "$KT" | tr '\n' ' '))" ) || r=1
 ( printf 'echo z  #@ NOPE=1\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
   [ "$rc" = 2 ] && saw "no guards command for NOPE" || fail "34d: a selector with no command wants exit 2 (rc=$rc): $out" ) || r=1
 # by default only guards on lines changed against the base run
@@ -208,6 +233,18 @@ for k in 0 abc ""; do
 done
 : > "$X/none"; run sh "$KIT/tests/shard.sh" T 2 ONLY_X "" 1 "$X/none" "$X/kid.sh"
 [ "$rc" = 2 ] || fail "34e: no ids wants exit 2, not a green run of nothing (rc=$rc)"
+# #656: G6 runs the guards beside its selftest (the stub selftest waits for the guards' mark), prints their lines last, and is
+# red when either is: the selftest's code first
+G="$TMP/g34e6"; mkdir -p "$G/tests" "$G/orchestrator" "$G/kit/scripts"; cp "$KIT/tests/gates.sh" "$G/tests/"
+printf 'i=0; while [ ! -e g.started ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; [ -e g.started ] || exit 7; echo self; exit "${SF:-0}"\n' \
+  > "$G/orchestrator/selftest.sh"
+printf '%s\n' 'import os, sys' 'open("g.started", "w").close()' 'f = os.environ.get("GF", "0")' \
+  'print("guards: 1 run, %s FAIL" % f)' 'sys.exit(int(f))' > "$G/kit/scripts/guards.py"
+g6() { rm -f "$G/g.started"; out=$(cd "$G" && GUARDS=x BASE_VERSION= GATES_PAR=0 "$@" sh tests/gates.sh --only G6 2>&1) && rc=0 || rc=$?; }
+g6 env; [ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | tail -n 2 | tr '\n' '|')" = "guards: 1 run, 0 FAIL|G6 rc=0|" ] \
+  || fail "34e: G6 wants the guards beside the selftest and their count last (rc=$rc): $out"
+g6 env GF=1; [ "$rc" = 1 ] || fail "34e: a red guard must make G6 red (rc=$rc): $out"
+g6 env SF=3 GF=1; [ "$rc" = 3 ] || fail "34e: a red selftest is G6's exit code (rc=$rc): $out"
 fi; if sect 34f "gates.py: gates_parallel lanes run together, rc captured per lane, table order and fail-fast kept"; then
 PT="$TMP/g34f"; mkdir -p "$PT/.specs/steering"; PR="$PT/.specs/steering/spec-rules.md"; PK="$PT/.specs/spec-kit.json"
 pg() { rm -f "$PT/a2" "$PT/a3"; rc=0; out=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>/dev/null) || rc=$?; }
@@ -225,13 +262,26 @@ tbl 'echo two; exit 3' 'echo three'; pg
   && has '- verdict: not ready (1 failed, 0 not run)' || fail "34f: a red lane wanted its FAIL, the other lane's pass, G4 run first (rc=$rc): $out"
 tbl 'echo two' 'exit 4'; pg
 [ "$rc" = 1 ] && has '- G3 three: FAIL (exit 4)' && has '- G2 two: pass (two)' || fail "34f: a red second lane wanted FAIL (exit 4) (rc=$rc): $out"
-# v262 (#658): the rows outside the lanes run first, so a cheap red row after the lanes in table order stops them before they start
-printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `echo one` |\n| G2 | two | `touch ran2` |\n' > "$PR"
-printf '| G3 | three | `touch ran3` |\n| G4 | four | `exit 5` |\n' >> "$PR"
-rm -f "$PT/ran2" "$PT/ran3"; pg; e=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>&1 >/dev/null) || :
+# #656: the lanes start first and the other rows run beside them, so a cheap red row after the lanes in table order (#658)
+# stops them mid-run: no lane reaches its touch, both read `not run`, and the run takes far less than a lane's 20 s
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `echo one` |\n| G2 | two | `sleep 20; touch ran2` |\n' > "$PR"
+printf '| G3 | three | `sleep 20; touch ran3` |\n| G4 | four | `exit 5` |\n' >> "$PR"
+rm -f "$PT/ran2" "$PT/ran3"; t0=$(date +%s); pg; e=$(python3 "$KIT/kit/scripts/gates.py" --specs "$PT/.specs" 2>&1 >/dev/null) || :
 [ "$rc" = 1 ] && has '- G1 one: pass (one)' && has '- G2 two: not run' && has '- G3 three: not run' && has '- G4 four: FAIL (exit 5)' \
-  && [ ! -e "$PT/ran2" ] && [ ! -e "$PT/ran3" ] || fail "34f: a red row outside the lanes must stop them before they start (rc=$rc): $out"
+  && [ $(( $(date +%s) - t0 )) -lt 15 ] && [ ! -e "$PT/ran2" ] && [ ! -e "$PT/ran3" ] \
+  || fail "34f: a red row outside the lanes must stop them mid-run (rc=$rc, $(( $(date +%s) - t0 ))s): $out"
 [ "$(printf '%s\n' "$e" | grep -c '^<< G[14] [a-z]*: exit [05] in [0-9]*s$')" = 2 ] || fail "34f: one '<<' seconds line per row run wanted: $e"
+# #656: the lanes start before the other rows: G1 passes only if lane G2's mark appears while it waits (5 s at most)
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `%s` |\n| G2 | two | `touch lane2` |\n' \
+  'i=0; while [ ! -e lane2 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; [ -e lane2 ]' > "$PR"
+rm -f "$PT/lane2"; pg; [ "$rc" = 0 ] && has '- G1 one: pass (exit 0)' || fail "34f: the lanes must start before the other rows (rc=$rc): $out"
+# a lane that ended before the red row keeps its result; one still going reads `not run`
+# (G1 waits for G2's mark, so a slow start of the lane under load cannot turn this red)
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `%s; sleep 1; exit 5` |\n| G2 | two | `touch lane2; exit 4` |\n| G3 | three | `sleep 20` |\n' \
+  'i=0; while [ ! -e lane2 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done' > "$PR"
+printf '{"gates_parallel": ["G2", "G3"]}\n' > "$PK"; rm -f "$PT/lane2"; pg
+[ "$rc" = 1 ] && has '- G1 one: FAIL (exit 5)' && has '- G2 two: FAIL (exit 4)' && has '- G3 three: not run' \
+  || fail "34f: a lane that ended before the red row keeps its result (rc=$rc): $out"
 printf '{"gates_parallel": "G3"}\n' > "$PK"; pg; [ "$rc" = 2 ] || fail "34f: a non-list gates_parallel wants exit 2 (rc=$rc): $out"
 rm "$PK"; tbl 'echo two' 'echo three'; pg
 [ "$rc" = 1 ] || fail "34f: without gates_parallel the lanes run in order, so the handshake times out (rc=$rc): $out"
