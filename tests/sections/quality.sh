@@ -276,8 +276,10 @@ printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `%s` |\n| G2 | two |
   'i=0; while [ ! -e lane2 ] && [ $i -lt 50 ]; do sleep 0.1; i=$((i+1)); done; [ -e lane2 ]' > "$PR"
 rm -f "$PT/lane2"; pg; [ "$rc" = 0 ] && has '- G1 one: pass (exit 0)' || fail "34f: the lanes must start before the other rows (rc=$rc): $out"
 # a lane that ended before the red row keeps its result; one still going reads `not run`
-printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `sleep 1; exit 5` |\n| G2 | two | `exit 4` |\n| G3 | three | `sleep 20` |\n' > "$PR"
-printf '{"gates_parallel": ["G2", "G3"]}\n' > "$PK"; pg
+# (G1 waits for G2's mark, so a slow start of the lane under load cannot turn this red)
+printf '| # | Gate | Command |\n|---|---|---|\n| G1 | one | `%s; sleep 1; exit 5` |\n| G2 | two | `touch lane2; exit 4` |\n| G3 | three | `sleep 20` |\n' \
+  'i=0; while [ ! -e lane2 ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done' > "$PR"
+printf '{"gates_parallel": ["G2", "G3"]}\n' > "$PK"; rm -f "$PT/lane2"; pg
 [ "$rc" = 1 ] && has '- G1 one: FAIL (exit 5)' && has '- G2 two: FAIL (exit 4)' && has '- G3 three: not run' \
   || fail "34f: a lane that ended before the red row keeps its result (rc=$rc): $out"
 printf '{"gates_parallel": "G3"}\n' > "$PK"; pg; [ "$rc" = 2 ] || fail "34f: a non-list gates_parallel wants exit 2 (rc=$rc): $out"
