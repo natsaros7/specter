@@ -41,7 +41,8 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         every row runs in order.
 --head also writes an empty marker `<git common dir>/specter/green/<tree>-<merge base>-<Gates table blob>` after a full
         default run: no --file, every row exit 0, the copy unchanged, none of the `gates_partial_env` variables set
-        (spec-kit.json, the invoking checkout's list and the head's together). The pre-push
+        (spec-kit.json, the invoking checkout's list and the head's together). A --scope run counts as full when REF is
+        the --base commit and it ran every row or, under gates_docs_rows, the docs rows. The pre-push
         hook skips a tree it names.
 --scope REF (either mode) runs only the rows the changed paths can affect: the paths of `git diff` from the merge base of
         REF and HEAD (or REF itself when there is none) to the tree, plus untracked files, from the repo top. A row whose
@@ -49,7 +50,9 @@ Opt-in parallel lanes: `"gates_parallel": ["G3", "G6"]` in <specs>/spec-kit.json
         `hit`). Every row runs when there is no changed path, REF is not a commit, git fails, a path matches no glob of any
         row, or a path is the table file or a kit `gates.py`, `gates_head.py`, `tiers.py` or `spec_lint.py`. The scope is fixed before the
         first row; other rows print `skipped (out of scope)`, a `- scope:` line goes above `started at`, a green verdict
-        reads `ready (K passed, S out of scope)` when it skipped any. A scoped run never writes the green marker.
+        reads `ready (K passed, S out of scope)` when it skipped any. With `gates_docs_rows` (spec-kit.json, gate ids
+        such as ["G1", "G4"]; in --head mode only the ids both the invoking checkout and the head list) the scope is
+        those rows or every row: a change that needs any other row runs them all, and the line reads `docs only: K of M`.
 Exit 2: no file, no table, a row without exactly one code span, an empty or repeated gate label, or a template placeholder (`<...>`) left in. Nothing
         runs: commands are never guessed.
 """
@@ -170,10 +173,11 @@ def changed(root, ref):
 RULES = tuple("/kit/scripts/" + n for n in ("gates.py", "gates_head.py", "tiers.py", "spec_lint.py"))
 
 
-def scope(rows, paths, rules):
+def scope(rows, paths, rules, docs=None):
     """(labels, why) for rows [(label, command, globs)] and the changed paths: the always rows plus each row a path hits,
     why None; or every label and why: no path, tiers.py not loading, a rules change (the table file `rules`, a path
-    from the top or None, or a kit script that reads it), or a path no glob claims."""
+    from the top or None, or a kit script that reads it), a path no glob claims, or, with docs (gates_docs_rows ids),
+    a row the paths need that docs does not list."""
     every = [r[0] for r in rows]
     if not paths:
         return every, "no changed path"
@@ -189,10 +193,12 @@ def scope(rows, paths, rules):
     for p in paths:
         if not hit(p, claimed):
             return every, "unclaimed path " + p
-    return [l for l, _, g in rows if not g or any(hit(p, g) for p in paths)], None
+    labels = [l for l, _, g in rows if not g or any(hit(p, g) for p in paths)]
+    out = [l for l in labels if docs is not None and l.split()[0] not in docs]
+    return (every, out[0] + " is not in gates_docs_rows") if out else (labels, None)
 
 
-def scope_line(rows, root, rules, ref):
+def scope_line(rows, root, rules, ref, docs=None):
     """(labels to run, the `- scope:` line) for --scope REF, taken before the first row runs; every label on any error."""
     try:
         paths, base = changed(root, ref)
@@ -201,14 +207,16 @@ def scope_line(rows, root, rules, ref):
         else:
             top = Path(git(root, "rev-parse", "--show-toplevel").stdout.strip()).resolve()
             rel = rules.relative_to(top).as_posix() if top in rules.parents else None
-            labels, why = scope(rows, paths, rel)
+            labels, why = scope(rows, paths, rel, docs)
     except Exception as err:  # noqa: BLE001 - undecodable git output and the like: every row
         labels, why = [r[0] for r in rows], "scope failed: " + str(err)
     if why:
         return labels, "- scope: every row (" + why + ")"
-    return labels, "- scope: %d changed paths since %s; %d of %d rows" % (len(paths), base[:7], len(labels), len(rows))
+    return labels, "- scope: %d changed paths since %s; %s%d of %d rows" % (
+        len(paths), base[:7], "docs only: " if docs is not None else "", len(labels), len(rows))
 
 
+VOUCHES = [False]  # whether the last gate_table may back a green marker: every row ran, or a docs-only scope skipped the rest
 LIVE, STOPPING, CANCEL = set(), [], threading.Event()  # the rows running now; the signals stop() got; lanes to stop. stop() takes no lock: set add, discard and
 # list() are atomic under the GIL, and a lock held by the main thread it interrupts would deadlock it
 
@@ -284,6 +292,13 @@ def parallel_ids(specs):
     return listed(specs, "gates_parallel", '["G3", "G6"]')
 
 
+def docs_ids(*dirs):
+    """The gate ids every one of these spec dirs lists under gates_docs_rows (a head cannot widen the invoking
+    checkout's list), or None when one lists none: --scope then stays per row."""
+    sets = [listed(d, "gates_docs_rows", '["G1", "G4"]') for d in dirs]
+    return set.intersection(*sets) if all(sets) else None
+
+
 USAGE = "usage: gates.py [--specs DIR] [--file PATH] [--head SHA --base REF] [--scope REF] | --help"
 
 
@@ -325,7 +340,7 @@ def main(argv):
                 specs, rules = (Path(value).resolve(), rules) if flag == "--specs" else (specs, Path(value).resolve())
     if argv:
         return refuse("unknown argument(s) " + " ".join(argv) + "; " + USAGE)
-    full = rules is None and ref is None  # only the project's whole table makes a run the one a marker may vouch for
+    full = rules is None  # only the project's own table makes a run one a marker may vouch for (and gates_head checks the scope)
     rules = rules or specs / "steering" / "spec-rules.md"
     for s in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):  # a signal the caller ignores (nohup) stays ignored
         if signal.getsignal(s) is not signal.SIG_IGN:
@@ -337,8 +352,9 @@ def main(argv):
     return sibling("gates_head").run(sys.modules[__name__], specs, rules, head, base, ref, full)
 
 
-def gate_table(specs, rules, root, ref=None):
-    """Run the Gates table at `rules` from `root` and print the block; the exit code. With ref, only the --scope rows."""
+def gate_table(specs, rules, root, ref=None, trusted=None):
+    """Run the Gates table at `rules` from `root` and print the block; the exit code. With ref, only the --scope rows,
+    under the gates_docs_rows both `specs` and `trusted` (the invoking checkout's, for a --head copy) list."""
     try:
         table = gate_rows(rules.read_text(), globs=True)
     except OSError:
@@ -348,14 +364,15 @@ def gate_table(specs, rules, root, ref=None):
     if not table:
         return refuse("no Gates table (| # | Gate | Command |) in " + str(rules) + "; add one, see .specs/kit/templates/steering/spec-rules.md")
     try:
-        par = parallel_ids(specs)
+        par, docs = parallel_ids(specs), docs_ids(*[d for d in (specs, trusted) if d])
     except ValueError as err:
         return refuse(str(specs / "spec-kit.json") + ": " + str(err))
     summary, failed, nfail = [], 0, 0
     if not root.is_dir():
         return refuse("no project folder " + str(root))
     pairs = [r[:2] for r in table]
-    labels, line = scope_line(table, root, rules, ref) if ref is not None else ([l for l, _ in pairs], "")
+    labels, line = scope_line(table, root, rules, ref, docs) if ref is not None else ([l for l, _ in pairs], "")
+    VOUCHES[0] = len(labels) == len(pairs) or docs is not None
     before, started = tree(root), commit(root)
     rows, out = [r for r in pairs if r[0] in labels], len(pairs) - len(labels)
     group = [r for r in rows if r[0].split()[0] in par]

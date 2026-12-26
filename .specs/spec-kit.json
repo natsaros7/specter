@@ -10,6 +10,7 @@
   "cite_docs": ["docs/guardrails.md", "docs/glossary.md", "docs/how-it-works.md", "docs/lifecycle.md",
                 "docs/factory-config.md", "docs/run-the-factory.md", "orchestrator/README.md"],
   "gates_parallel": ["G3", "G6"],
+  "gates_docs_rows": ["G1", "G4"],
   "gates_partial_env": ["SELFTEST_ONLY", "ORCH_SELFTEST_ONLY", "GUARDS", "BASE_VERSION", "PROP_SEED"],
   "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh"},
   "hygiene": {

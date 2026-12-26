@@ -58,6 +58,9 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    matches one of them: G1's empty cell runs it always; a path no glob claims (`.gitignore`, a new top-level file that
    is not `*.py` or `*.sh`) runs every row, and so does a change to this table or to the kit's gates.py, gates_head.py,
    tiers.py or spec_lint.py; and a glob is widened on any doubt, because a row skipped wrongly is the failure.
+   `gates_docs_rows` in `spec-kit.json` names G1 and G4: a change whose paths need no other row (docs, spec folders)
+   is done when those two pass, and the gate run into `main` (`--scope origin/main`) runs only them; any other change
+   runs every row (#656).
 
    | # | Gate | Command | Runs on |
    |---|---|---|---|

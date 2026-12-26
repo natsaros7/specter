@@ -44,6 +44,22 @@ ends by removing what it made, so `tests/shard.sh` may put any part on any child
 retry wait in `dispatch`. A value that is not a number from 0 to 300 keeps the default, so a typo neither halts a run
 early nor skips a wait. A shorter box-gone wait only halts sooner: a box still running after it is the same halt.
 
+## Docs-only heads ([REQ-V430-06] [REQ-V430-07] [REQ-V430-08])
+
+`kit/scripts/gates.py#scope` takes the `gates_docs_rows` ids: when the per-row scope holds a row outside them, the run
+falls back to every row, the same fallback an unclaimed path gets. `gates.py#docs_ids` takes the ids every given spec
+folder lists, and `gates_head.py#run` passes the invoking checkout's folder beside the copy's, so a head cannot widen its
+own list. `gate_table` records in `VOUCHES` whether the run may back a marker (every row ran, or a docs-only scope), and
+`gates_head.py#run` writes it only when the scope ref is the `--base` commit, the marker's own base.
+`kit/scripts/provenance.py#docs_need` reads the base's `spec-kit.json` and table, never the head's, so the merge bar
+decides from what the base trusts.
+
+| Option | For | Against |
+|---|---|---|
+| A. Docs rows or every row, into main only via provenance (taken) | a docs or spec PR clears in seconds; any code path still runs every row; one bar command for every PR | a key to keep in step with the `Runs on` globs (pinned by gates_head_test's own-table cases) |
+| B. The per-row scope at main too | the most rows skipped | a code change would merge without G6 or G2 when no glob of theirs matches: Nikos's yes covered docs only |
+| C. No marker for any scoped run (v265's rule as it was) | nothing changes in the hook | a docs head pays the full gates again at `git push`, so the bar saves nothing |
+
 ## One section helper ([REQ-V430-09])
 
 `tests/sect.sh` holds what both drivers had a copy of: `sect`, `sect_end`, and the checks of the section list, now

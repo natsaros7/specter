@@ -5,6 +5,19 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, a docs-only change skips the big suites (#656)
+
+- With `gates_docs_rows` in `spec-kit.json` (specter's: G1 and G4), `gates.py --scope REF` runs only those rows when no
+  changed path needs another row, and every row otherwise: a mix, an unclaimed path or a rules change runs them all. In
+  `--head` mode a row counts as a docs row only when both the invoking checkout and the head list it, so a head cannot
+  widen its own list. A specter docs or spec head clears its gates in seconds instead of about 100 s.
+- A `--head --base B --scope B` run now writes the green marker when it ran every row or the docs rows, so the pre-push
+  hook skips that tree. This replaces v265's "a scoped run never writes the marker" for those two cases; a run
+  scoped per row, or at a ref other than its base, still writes none.
+- `provenance.py` without `--scoped` (a PR into the default branch) takes a scoped block only when the base's
+  `gates_docs_rows` holds every row the diff needs, computed from the base's table and spec-kit.json; any doubt needs
+  every row, as before.
+
 ### Changed, one section helper for both selftests (#656)
 
 - `tests/sect.sh` holds `sect`, `sect_end` and the checks of the section list that the two selftests each had a copy of.

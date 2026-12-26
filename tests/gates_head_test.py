@@ -545,13 +545,17 @@ def column(src, out, rows):
         tuple(l.split(" ", 1)) + (c.replace("OUT", str(out)), " ".join("`%s`" % g for g in globs.split()))) for l, c, globs in rows))
 
 
-def topic(rows, change, par=None, col=True):
-    """main holds `rows` (with the column unless col is False); branch topic, checked out, adds one commit made by
-    `change` ({path: text} or a callable on src). Returns (src, tmpdir, out, main's sha7)."""
+def topic(rows, change, par=None, col=True, kit=None):
+    """main holds `rows` (with the column unless col is False) and, with kit, that spec-kit.json; branch topic, checked
+    out, adds one commit made by `change` ({path: text} or a callable on src). Returns (src, tmpdir, out, main's sha7)."""
     src, tmpdir, out = repo([(l, c) for l, c, _ in rows], par)
     if col:
         column(src, out, rows)
         git(src, "commit", "-qam", "column")
+    if kit:
+        (src / ".specs/spec-kit.json").write_text(json.dumps(kit) + "\n")
+        git(src, "add", "-A")
+        git(src, "commit", "-qm", "kit")
     git(src, "checkout", "-qb", "topic")
     if callable(change):
         change(src)
@@ -568,10 +572,10 @@ def ran(out):
     return sorted(p.name for p in out.iterdir() if p.name.startswith("g"))
 
 
-def scoped(rows, change, want, runs, ref="main", par=None, col=True, args=()):
+def scoped(rows, change, want, runs, ref="main", par=None, col=True, args=(), kit=None):
     """gates.py --scope REF on topic: exit 0, every line of `want` in the block, exactly the rows `runs` ran."""
     def run():
-        src, tmpdir, out, b7 = topic(rows, change, par, col)
+        src, tmpdir, out, b7 = topic(rows, change, par, col, kit)
         rc, so, se = gates(src, tmpdir, *(list(args) + ["--scope", ref]))
         lines = so.splitlines()
         miss = [w for w in want if w.replace("B7", b7) not in lines]
@@ -727,15 +731,57 @@ case("--head --scope HEAD names the invoking checkout's HEAD, not the copy's",
 
 
 def head_every():
-    """--head HEAD --base main --scope main with nothing changed: every row ran green, still no green marker."""
+    """--head HEAD --base main --scope main with nothing changed: every row ran green, so the marker is written as for a
+    full run (REQ-V430-07 supersedes REQ-V265-03 here)."""
     src, tmpdir, out = repo(OK)
     rc, so, se = gates(src, tmpdir, "--head", "HEAD", "--base", "main", "--scope", "main")
-    got = list(marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
-    if rc or "- scope: every row (no changed path)" not in so.splitlines() or got:
+    got = sorted(p.name for p in marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
+    if rc or "- scope: every row (no changed path)" not in so.splitlines() or got != [marker_name(src)]:
         return "rc %s, markers %s: %s %s" % (rc, got, so, se[-300:])
 
 
-case("--head --scope: a green run whose scope was every row writes no green marker", head_every)
+case("--head --scope: a green run whose scope was every row writes the green marker", head_every)
+
+# v430 lever 3: with gates_docs_rows, --scope runs those rows for a docs-only change and every row otherwise; a --head run
+# scoped at its base that ran every row or the docs rows writes the marker (REQ-V430-06, REQ-V430-07)
+R4 = R3 + [("G4 tests", "touch OUT/g4; echo four", "tests/*")]
+DOCS = {"gates_docs_rows": ["G1", "G3"]}
+MIX = {"docs/x.md": "doc\n", "tests/x": "t\n"}
+G4_OUT = "- scope: every row (G4 tests is not in gates_docs_rows)"
+case("gates_docs_rows: a docs-only change runs the docs rows and says so",
+     scoped(R4, DOC, ["- G2 src: skipped (out of scope)", "- G4 tests: skipped (out of scope)",
+                      "- scope: 1 changed paths since B7; docs only: 2 of 4 rows", "- verdict: ready (2 passed, 2 out of scope)"],
+            ["g1", "g3"], kit=DOCS))
+case("gates_docs_rows: a docs change mixed with a path another row claims runs every row",
+     scoped(R4, MIX, [G4_OUT, "- verdict: ready (4 passed)"], ["g1", "g2", "g3", "g4"], kit=DOCS))
+case("without gates_docs_rows the same mixed change keeps the per-row scope",
+     scoped(R4, MIX, ["- G2 src: skipped (out of scope)", "- scope: 2 changed paths since B7; 3 of 4 rows"], ["g1", "g3", "g4"]))
+
+
+def head_docs(change, want, runs, marker, ref="main", rows=R4):
+    """--head topic --base main --scope REF from a checkout of main, whose spec-kit.json lists DOCS: green, `want` in the
+    block, exactly `runs` ran, and the green marker for topic only when `marker`."""
+    def run():
+        src, tmpdir, out, b7 = topic(rows, change, kit=DOCS)
+        git(src, "checkout", "-q", "main")
+        rc, so, se = gates(src, tmpdir, "--head", "topic", "--base", "main", "--scope", ref)
+        got = sorted(p.name for p in marker_dir(src).glob("*")) if marker_dir(src).is_dir() else []
+        if rc or want.replace("B7", b7) not in so.splitlines() or ran(out) != runs or got != ([marker_name(src, "topic")] if marker else []):
+            return "rc %s, ran %s, markers %s, want marker %s: %s %s" % (rc, ran(out), got, marker, so, se[-300:])
+        return cleaned(src, tmpdir)
+    return run
+
+
+WIDE = dict(MIX, **{".specs/spec-kit.json": json.dumps({"gates_docs_rows": ["G1", "G3", "G4"]}) + "\n"})
+R4W = R3[:2] + [("G3 docs", "touch OUT/g3; echo three", "docs/* .specs/*"), R4[3]]
+case("--head --scope: a green docs-only run writes the green marker",
+     head_docs(DOC, "- scope: 1 changed paths since B7; docs only: 2 of 4 rows", ["g1", "g3"], True))
+case("--head --scope: a green mixed run runs every row and writes the green marker",
+     head_docs(MIX, G4_OUT, ["g1", "g2", "g3", "g4"], True))
+case("--head --scope: a head that widens its own gates_docs_rows still runs every row (the lists' intersection counts)",
+     head_docs(WIDE, G4_OUT, ["g1", "g2", "g3", "g4"], True, rows=R4W))
+case("--head --scope: a scope ref other than the base writes no marker, every row run or not",
+     head_docs(DOC, "- scope: every row (unclaimed path .specs/spec-kit.json)", ["g1", "g2", "g3", "g4"], False, ref="main~1"))
 
 # v265 task 3: specter's own table says what each row checks (REQ-V265-07); its rows are read, never run
 from gates import scope  # noqa: E402
@@ -752,6 +798,18 @@ FALLBACK_DIRS = (".claude/",)
 def own(path):
     labels, why = scope(OWN, [path], OWN_RULES)
     return [l.split()[0] for l in labels], why
+
+
+OWN_DOCS = set(json.loads((ROOT / ".specs/spec-kit.json").read_text(encoding="utf-8"))["gates_docs_rows"])
+
+
+def own_docs(paths, want):
+    """specter's table and its gates_docs_rows: the rows a change of `paths` runs (REQ-V430-06)."""
+    def run():
+        labels, why = scope(OWN, paths, OWN_RULES, OWN_DOCS)
+        if [l.split()[0] for l in labels] != want:
+            return "%s gives %s (%s), want %s" % (paths, labels, why, want)
+    return run
 
 
 def own_rows(path, want, at_least=False):
@@ -793,6 +851,11 @@ case("own table: orchestrator/x.py runs G1 and G6 at least", own_rows("orchestra
 case("own table: kit/scripts/x.py runs every row", own_rows("kit/scripts/x.py", ALL))
 case("own table: .gitignore runs every row", own_rows(".gitignore", ALL))
 case("own table: every tracked path is claimed by a glob or is an intended fallback", all_claimed)
+case("own table, gates_docs_rows: docs/x.md runs G1 and G4 only", own_docs(["docs/x.md"], ["G1", "G4"]))
+case("own table, gates_docs_rows: a spec folder's tasks.md runs G1 and G4 only", own_docs([".specs/features/x/tasks.md"], ["G1", "G4"]))
+case("own table, gates_docs_rows: a kit rules .md runs every row", own_docs(["kit/rules/x.md"], ALL))
+case("own table, gates_docs_rows: docs/reference.md (G3 reads it) runs every row", own_docs(["docs/reference.md"], ALL))
+case("own table, gates_docs_rows: docs/x.md with tests/x.py runs every row", own_docs(["docs/x.md", "tests/x.py"], ALL))
 case("own table: .claude/ files (an installed copy's, or a checkout's in the --docker copy) run every row", own_rows(".claude/agents/builder.md", ALL))
 case("own table: the sweep accepts an installed copy's tracked .claude/ files",
      lambda: all_claimed([".claude/agents/builder.md", ".claude/skills/spec-first/SKILL.md"]))

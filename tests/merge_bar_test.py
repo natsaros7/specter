@@ -1517,9 +1517,9 @@ def prov(gates_block, head, base_oid, scoped=True, repo=None, specs=".specs"):
     return r.returncode, r.stdout + r.stderr
 
 
-def prov_case(name, gates_block, head, base_oid, rc_want, want, scoped=True):
+def prov_case(name, gates_block, head, base_oid, rc_want, want, scoped=True, repo=lambda: None):
     def run():
-        rc, out = prov(gates_block, head(), base_oid(), scoped)
+        rc, out = prov(gates_block, head(), base_oid(), scoped, repo())
         if rc != rc_want or any(w not in out for w in want):
             return "want rc %s and %s, got rc %s: %s" % (rc_want, want, rc, out.strip()[-400:])
     case("provenance: " + name, run)
@@ -1537,6 +1537,48 @@ prov_case("--scoped passes a full block", S_FULL, lambda: SH, lambda: SB1, 0, ["
 prov_case("without --scoped fails a scoped block whose needed rows all passed (REQ-V265-04)", S_RAN, lambda: SH, lambda: SB1, 1,
           ["FAIL", "lane 'G3 Code' is skipped"], scoped=False)
 prov_case("--scoped on a head with no merge base with baseRefOid exits 2", S_RAN, lambda: SO, lambda: SB1, 2, ["no merge base"])
+
+
+# v430 lever 3: into the default branch, a scoped block passes only for a diff that needs no row outside the base's
+# gates_docs_rows (REQ-V430-08)
+def docs_repo():
+    """main lists G1 and G2 (the docs row) in gates_docs_rows; heads off it: docs only, docs and code, and one that widens
+    its own list to every row beside a code change."""
+    t = Path(tempfile.mkdtemp(dir=TMP.name)) / "docs"
+    git_(TMP.name, "init", "-q", "-b", "main", str(t))
+
+    def commit(files, msg, start=None):
+        if start:
+            git_(t, "checkout", "-q", "-b", msg, start)
+        for path, text in files.items():
+            (t / path).parent.mkdir(parents=True, exist_ok=True)
+            (t / path).write_text(text)
+        git_(t, "add", "-A")
+        git_(t, "commit", "-q", "-m", msg)
+        return git_(t, "rev-parse", "HEAD")
+    kit = lambda rows: json.dumps({"gates_docs_rows": rows}) + "\n"
+    b = commit({".specs/steering/spec-rules.md": S_TABLE, ".specs/spec-kit.json": kit(["G1", "G2"])}, "base")
+    heads = [commit(f, n, b) for n, f in (("d", {"docs/a.md": "a\n"}), ("m", {"docs/a.md": "a\n", "src/x.py": "x\n"}),
+                                          ("w", {".specs/spec-kit.json": kit(["G1", "G2", "G3"]), "src/x.py": "x\n"}))]
+    git_(t, "checkout", "-qf", "main")
+    return [t, b] + heads
+
+
+try:
+    DREPO, DB, DD, DM, DW = docs_repo()
+except Exception as e:  # a broken fixture fails its cases, never the run
+    DREPO, DB = None, "0" * 40
+    DD = DM = DW = DB
+    print("FAIL the v430 docs fixture: %s" % e)
+    failed.append("the v430 docs fixture")
+prov_case("without --scoped passes a scoped block when the diff needs only the base's gates_docs_rows", S_RAN, lambda: DD,
+          lambda: DB, 0, ["PASS", "docs only: 2 of 3 rows"], scoped=False, repo=lambda: DREPO)
+prov_case("without --scoped fails that block when the diff also needs a row outside gates_docs_rows", S_RAN, lambda: DM,
+          lambda: DB, 1, ["FAIL", "lane 'G3 Code' is skipped"], scoped=False, repo=lambda: DREPO)
+prov_case("without --scoped reads gates_docs_rows at the base: a head that widens its own list still needs every row", S_RAN,
+          lambda: DW, lambda: DB, 1, ["FAIL", "lane 'G3 Code' is skipped"], scoped=False, repo=lambda: DREPO)
+prov_case("without --scoped passes a full block on a docs-only diff", S_FULL, lambda: DD, lambda: DB, 0, ["PASS"], scoped=False,
+          repo=lambda: DREPO)
 
 
 def subfolder_rules():
