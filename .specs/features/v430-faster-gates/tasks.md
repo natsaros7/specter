@@ -7,3 +7,4 @@ Deploy impact: none (kit files ship with a release; installed projects get them 
 - [x] 3 Test first: the lanes start first and a red row stops them — [REQ-V430-03]
 - [x] 4 Characterise first: each G6 part alone, the check counts, every moved guard marker bites — [REQ-V430-04]
 - [x] 5 Test first: the box-gone wait read from the environment — [REQ-V430-05]
+- [x] 9 Test first: one section helper for both selftests, the G6 side, and the files at their budget split — [REQ-V430-09]

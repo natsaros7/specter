@@ -43,3 +43,11 @@ ends by removing what it made, so `tests/shard.sh` may put any part on any child
 `orchestrator/knobs.py#seconds` reads an operator's seconds for both waits: the box-gone wait in `core._box_kill` and the
 retry wait in `dispatch`. A value that is not a number from 0 to 300 keeps the default, so a typo neither halts a run
 early nor skips a wait. A shorter box-gone wait only halts sooner: a box still running after it is the same halt.
+
+## One section helper ([REQ-V430-09])
+
+`tests/sect.sh` holds what both drivers had a copy of: `sect`, `sect_end`, and the checks of the section list, now
+`sect_ids`. Each lib sources it after defining `fail` and `ONLY`; the shard calls stay in the drivers, since lever 5
+reworks them. One id pattern serves both drivers: G3 files glue sections as `fi; if sect <id>`, G6 files open each on its
+own line, and the pattern takes either, giving the same 72 and 44 ids as each driver's own grep did. An unknown asked id
+exits 2 on both, as G3 did; G6 exited 1.

@@ -3,15 +3,9 @@
 # ORCH_SELFTEST_ONLY="o1 o2" runs just those sections; a run that executes none fails.
 set -eu
 . "$(dirname "$0")/tests/lib.sh"  # O, TMP, the trap, fail, sect, run, repo, cfg4 and the other helpers every section shares
-# Run order is load-bearing; tests/sections.order holds the ids in run order and the checks below fail on drift.
+# Run order is load-bearing; tests/sections.order holds the ids in run order, and sect_ids (tests/sect.sh) fails on any drift.
 FILES="config line review container gates board escalate record screen props platform publish pr lint reconcile build egress organize taskloop storypr"
-ids=$(for f in $FILES; do grep -o '^if sect [0-9a-z]* "' "$O/tests/sections/$f.sh" | cut -d' ' -f3; done)
-[ "$ids" = "$(cat "$O/tests/sections.order")" ] || fail "section ids differ from orchestrator/tests/sections.order"
-on_disk=$(cd "$O/tests/sections" && ls *.sh | sed 's/\.sh$//' | sort)
-[ "$(printf '%s\n' $FILES | sort)" = "$on_disk" ] || fail "FILES differs from orchestrator/tests/sections/*.sh (list every section file)"
-for n in ${ORCH_SELFTEST_ONLY:-}; do  # a typo must not turn into a green run of fewer sections
-  printf '%s\n' "$ids" | grep -qxF -- "$n" || fail "unknown ORCH_SELFTEST_ONLY section: $n"
-done
+sect_ids "$O/tests/sections" "$O/tests/sections.order" ORCH_SELFTEST_ONLY "${ORCH_SELFTEST_ONLY:-}" $FILES
 # GATES_PAR=1 (the gate container, which has spare cores) and no ORCH_SELFTEST_ONLY: GATES_SHARDS_G6 children (tests/gates.sh sets
 # it from the CPUs), split by section seconds (tests/shard.sh). A guard run sets ORCH_SELFTEST_ONLY, so it never shards.
 # shortcut: each section's seconds in a full sharded G6 run in the gate image (7 shards at once, the mean of two runs, 2026-12-26,
