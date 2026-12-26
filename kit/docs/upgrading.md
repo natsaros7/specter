@@ -21,6 +21,25 @@ Three line forms are machine-read; everything else is prose:
 - stub: docs/pipeline.md -> docs/review-loop.md#The stages of a change
 - stub: scripts/org_check.py -> docs/upgrading.md#0.15.0
 
+## 0.17.0
+
+No action and no stub; the block stays open until the release. A copy of `specter-auto-merge.yml` made before keeps
+working on a `main` repository. The template now runs for a PR into the default branch whatever its name, so a project
+on another default branch copies it again. Until then auto-merge never runs, and nothing else changes. `guards.py`
+without `--base` diffs against `origin/HEAD` when that ref resolves.
+
+The gates of record get faster. `gates_docs_rows` (default: none, which keeps the per-row scope) names gate ids such as
+`["G1", "G4"]`. A change whose paths need no other row then runs only those rows under `gates.py --scope REF`, and
+`provenance.py` takes that block into the default branch only when the base lists the rows. `gates.py` starts the
+`gates_parallel` lanes first and runs the other rows beside them, so a lane may share no writable path with any row.
+A red row outside the lanes stops them. `guards.py` runs up to `GUARDS_JOBS` guards at once (default 1, the old
+behaviour). A `--head --base B --scope B` run now writes the green marker when it ran every row or the docs rows.
+
+`main_bar.py` runs the bar for a PR into the default branch in one command. When the base has moved, it merges the base
+into the PR (never a rebase, so the review carries over), gates the merge, fills and checks the body, runs provenance,
+and prints the merge line. `spec_lint.py` refuses a `cite_docs` or `cite_ignore_globs` that is not a list (exit 1,
+naming the key). A string there was read a character at a time, so fix it into a list.
+
 ## 0.16.0
 
 No new `spec-kit.json` key, no action and no stub. `spec_lint.py` and `spec_view.py` take a feature by its name or by its
