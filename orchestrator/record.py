@@ -12,7 +12,7 @@ from resume import proc_start
 from core import _git
 from kitload import kit
 from stream import KEEP_MAX, _open_regular
-from workspace import _cleanup
+from workspace import _cleanup, lock
 
 NOSCAN = "the injection scanner did not load (kit/scripts/scan_text.py): report withheld"  # REQ-V110-04's fixed reason
 FOLLOW_UP, BODY_MAX = "specter:follow-up", 65_000  # BODY_MAX: the platform's 65,536 less the marker
@@ -38,6 +38,42 @@ def pr_text(text, marks=False):
     from scan import tilde
     text = "\n".join(lines[i] if i in keep else line for i, line in enumerate(out[0].split("\n")))  # the screen keeps the line count
     return tilde(text, os.environ.get("HOME", "")), out[1]  # after the screen: the posted text never names the operator's home
+
+
+def screened(text, marks=False):
+    """What is posted: screened, the home path read ~, cut under the platform's limit. The marker is added after, by the adapter."""
+    text = pr_text(text, marks)[0]
+    if len(text) <= BODY_MAX:
+        return text
+    return text[:max(text.rfind("\n", 0, BODY_MAX), 0) or BODY_MAX] + "\n\n[cut: over the platform's body limit]"  # at a line end: never half a table row
+
+
+PLAN_LINE = re.compile(r"^- (?:task (\d+)|batch): (.*)$", re.M)  # the plan comment's one grammar: a task's row, or the batch line
+
+
+def plan_comment(plat, feature, rows=None, batch=None):
+    """The feature's one plan comment on the plan issue (plat.issue), created if absent, else edited in place: rows ({n: text})
+    replace those tasks' rows, batch the `- batch:` line; every other line read back is kept. Held under STATE/locks/
+    plan-<feature>.lock from the find to the post, so two lines writing at once lose neither row (v090 task 15). A plain
+    function: plan_row calls it, and so will the batch parent. PlatformError when the lock cannot be taken."""
+    fd, why = lock(f"plan-{feature}.lock", f"the plan comment of {feature}", wait=True)
+    if why:
+        raise PlatformError(why)
+    try:
+        key = f"task={feature}"
+        found = plat.find_comment(plat.issue, "plan", key)
+        tasks, line = {}, None
+        for m in PLAN_LINE.finditer(found["body"] if found else ""):
+            if m[1]:
+                tasks[int(m[1])] = m[2]
+            else:
+                line = m[2]
+        tasks.update(rows or {})
+        line = line if batch is None else batch
+        text = "\n".join([f"- task {k}: {tasks[k]}" for k in sorted(tasks)] + ([f"- batch: {line}"] if line is not None else []))
+        plat.post_comment(plat.issue, "plan", key, screened(f"### Plan: {feature}\n\n{text}"), found)
+    finally:
+        os.close(fd)
 
 
 def _keep(run):
@@ -66,7 +102,8 @@ class Record:
             self.started = True
             self.journal.write("task_start", feature=self.feature, n=self.n, base=_git(self.sandbox, "rev-parse", "HEAD").stdout.strip(),
                                work=str(self.work), repo=self.plat and self.plat.repo,
-                               pid=os.getpid(), lstart=proc_start(os.getpid()))  # the start time tells a reused PID from this run (resume rows 11, 12)
+                               pid=os.getpid(), lstart=proc_start(os.getpid()),  # the start time tells a reused PID from this run (resume rows 11, 12)
+                               **({"batch": self.batch} if self.batch is not None else {}))  # `task --batch`: the batch this run is one of
 
     def keep(self):
         """Each dispatch's prompt, stdout, stderr and report, and the gate outputs, into runs/<id>/dispatch/ (each capped at KEEP_MAX),
@@ -92,20 +129,11 @@ class Record:
                 continue
 
     def body(self, text, marks=False):
-        """What is posted: screened, the home path read ~, cut under the platform's limit. The marker is added after, by the adapter."""
-        text = pr_text(text, marks)[0]
-        if len(text) <= BODY_MAX:
-            return text
-        return text[:max(text.rfind("\n", 0, BODY_MAX), 0) or BODY_MAX] + "\n\n[cut: over the platform's body limit]"  # at a line end: never half a table row
+        return screened(text, marks)
 
     def plan_row(self, state):
-        """This task's row in the feature's one plan comment on the plan issue (the claim): created if absent, else edited in place.
-        The issue's body is never touched."""
-        key, plat = f"task={self.feature}", self.plat
-        found = plat.find_comment(plat.issue, "plan", key)
-        rows = {int(m[1]): m[0] for m in re.finditer(r"^- task (\d+): .*$", found["body"], re.M)} if found else {}
-        rows[self.n] = f"- task {self.n}: {state}{self.reset_note} (run {self.journal.path.stem})"  # every state of a run that reset row 12a says so
-        plat.post_comment(plat.issue, "plan", key, self.body(f"### Plan: {self.feature}\n\n" + "\n".join(rows[k] for k in sorted(rows))), found)
+        """This task's row in the feature's one plan comment on the plan issue (the claim). The issue's body is never touched."""
+        plan_comment(self.plat, self.feature, rows={self.n: f"{state}{self.reset_note} (run {self.journal.path.stem})"})  # a reset run says so (row 12a)
 
     def soft_row(self, state):
         """plan_row for a status display: a failure is a journal line, never an escalation of what is already posted."""

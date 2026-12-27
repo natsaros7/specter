@@ -137,7 +137,7 @@ class Egress:
     def drain(self, journal, dispatch):
         """One `egress` event for the dispatch that just ended: the allowed count and at most REFUSED_MAX (host, reason) pairs, deny and error
         verdicts both. Hosts and reasons are re-checked here, so a hostile name reads (invalid).
-        shortcut: log offsets attribute lines to a dispatch only while one box runs at a time; key the log by box name for parallel batches."""
+        shortcut: one box at a time per relay (log offsets attribute lines to a dispatch); a batch gives each task its own relay."""
         lines, problem = self.read()
         if problem:
             journal.write("warning", message=f"egress log {problem}")

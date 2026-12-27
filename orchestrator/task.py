@@ -50,8 +50,9 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
     """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
     base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
 
-    def __init__(self, cfg, sandbox, feature, n, journal, plat=None):
+    def __init__(self, cfg, sandbox, feature, n, journal, plat=None, batch=None):
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
+        self.batch = batch  # `task --batch <id>`: on task_start only (v090 task 15)
         self.ident = self.commit_ident()
         self.pr_url = self.pr_number = self.follow = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
@@ -120,7 +121,7 @@ def halt_of(e):
     return Halt(1, f"internal error: {type(e).__name__}: {e}", kind="unexpected")
 
 
-def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
+def run_task(cfg, repo, feature, n, sandbox, journal, plat=None, batch=None):
     """Run one task through gates, review and PR text to a pushed branch (exit 0), or stop (3) or escalate (1). repo is the
     invocation's cwd, unused. Exits 2 on bad input before anything is created."""
     rc = precheck(sandbox, feature, n, plat)
@@ -135,7 +136,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None):
         if why:  # guard: ORCH_SELFTEST_ONLY=o17t O17_CASE=u
             print(f"task: {why}", file=sys.stderr)
             return 2
-    run = TaskRun(cfg, sandbox, feature, n, journal, plat)
+    run = TaskRun(cfg, sandbox, feature, n, journal, plat, batch)
     try:
         if cfg["runtime"] == "container":
             run.egress = egress.start(cfg, journal.path.stem, run.reports)  # before any platform write: a box has no network without it

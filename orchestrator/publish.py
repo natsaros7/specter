@@ -137,12 +137,11 @@ class Publish:
         self.opened()
 
     def opened(self):
-        """What follows an open PR: its number, the plan row and the follow-up issue."""
+        """What follows an open PR: its number and the follow-up issue."""
         num = re.search(r"/pull/(\d+)$", self.pr_url)
         if not num:
             raise Halt(1, "gh pr create printed no pull request URL", kind="infra")
-        self.pr_number = int(num[1])
-        self.soft_row(f"PR opened: {self.pr_url}")
+        self.pr_number = int(num[1])  # no plan row here (#656 P6): finish's "in review" row names the PR seconds later
         try:
             self.follow = self.follow_up()
         except PlatformError as e:
