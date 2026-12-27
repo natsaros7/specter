@@ -123,7 +123,9 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   timeout (its line no longer carries the argv's local paths) and `-I` (a user-site hook never loads); the hand line
   says to file the output with `track.py file`; #898 holds two older diffs without `--text`.
 - [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
-  Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`).
+  Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`);
+  `kit/scripts/inspection.py` and `tests/inspection_test.py` (`follow-up --pr`: this story's task PRs went to `main`, with
+  no integration branch to read; added 2026-12-28).
   Goal: the five hand steps of #650 go to 0 on a real story, shown with the commands and their output
   Read: the task PRs of this story; #647 and #649 (the hand baseline); `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout)
   Do: per task PR, record the depth line, the rounds and per re-review the fix-diff and full-diff line counts; run

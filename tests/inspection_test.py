@@ -528,6 +528,19 @@ def follow_scope():
     return bad and "Out of scope read wrong: %r" % bad
 
 
+def follow_pr():
+    r, calls = follow(PRS, "# R\n", "--json", args={"--pr": "10,13"})
+    lines = item_lines(r)
+    missing, _ = follow(PRS, "# R\n", args={"--pr": "10,14"})
+    bad = [(v, follow(PRS, "# R\n", args={"--pr": v})) for v in ("0", "x", "10,", "10,,12", "-1")]
+    return ([l for l in lines if l.startswith("- ")] != ["- a.py:1: one; fix a [#10]", "- dup.py:2: twice; fix d [#10]"]
+            and "--pr 10,13 wants #10's items only: %r" % lines
+            or ("2 merged" not in lines[0] or "--pr 10,13" not in lines[0]) and "first line %r" % lines[:1]
+            or (missing.returncode != 2 or "#14" not in missing.stderr) and "an unmerged --pr: rc %d %r" % (missing.returncode, missing.stderr)
+            or [(v, r2.returncode, c) for v, (r2, c) in bad if r2.returncode != 2 or c]
+            and "a bad --pr is not refused before gh: %r" % [(v, r2.returncode, c) for v, (r2, c) in bad if r2.returncode != 2 or c])
+
+
 def follow_up():
     r, calls = follow(PRS, REQS, "--json")
     got = json.loads(r.stdout) if r.returncode == 0 else {}
@@ -606,6 +619,7 @@ for name, fn in (("brief: docs only is standard, writes the patch and the brief"
                  ("follow-up: nothing to file prints follow-up: none, rc 0", follow_none),
                  ("follow-up: a body over the cap is cut at a line end with the count line", follow_cap),
                  ("follow-up: a failing gh exits 2; a bad repo exits 2 before any gh call", follow_fail),
+                 ("follow-up --pr: only the named PRs; one not merged into the branch exits 2; a bad list exits 2 before gh", follow_pr),
                  ("follow-up: every < outside a code span is escaped (items, bullets, titles), so no raw HTML hides the rest", follow_html),
                  ("follow-up: an empty gh reply or a page not a list exits 2; odd PR shapes dropped; broken markers read the whole body",
                   follow_replies),
