@@ -9,7 +9,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 The factory on more repositories. It runs on a repository whose default branch is not `main` (#839), and its host may be
 Linux with plain Docker as well as a Mac: the runbook gives the Linux path, an SSH tunnel to the control room and a
-systemd timer for the chores (#895; proven by a gate run on bare Linux, no task run there yet). A Maven or npm project's
+systemd timer for the chores (#892; proven by a gate run on bare Linux, no task run there yet). A Maven or npm project's
 gates read its own dependency cache offline, so a missing dependency fails a gate in seconds instead of hanging on the
 network (#861). In the container runtime, a task that names one of the project's gate scripts or toolchain pins is now
 built, and its draft PR waits for the maintainer's review; a script a Gates row runs stays a hard stop (#888). The gates

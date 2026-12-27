@@ -26,7 +26,7 @@ What 0.17.0 ships:
   runs for a PR into it, whatever its name (#839).
 - **A Linux host.** The App key comes from a file only its owner can read, or a systemd credential, beside the macOS
   Keychain. The runbook gives the Linux path, an SSH tunnel to the control room and a systemd timer for the chores.
-  A gate run on bare Linux proves it; no task has run there yet (#895).
+  A gate run on bare Linux proves it; no task has run there yet (#892).
 - **Offline gate caches.** `specter_run.py cache` fills a project's Maven and npm cache once and proves it offline, so a
   missing dependency fails a gate in seconds instead of hanging on the network (#861).
 - **Gate scripts a task names.** In the container runtime a task that names `scripts/`, `mvnw` or a toolchain pin is
