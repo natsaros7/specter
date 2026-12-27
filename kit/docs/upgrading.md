@@ -23,7 +23,7 @@ Three line forms are machine-read; everything else is prose:
 
 ## 0.17.0
 
-No action and no stub; the block stays open until the release. A copy of `specter-auto-merge.yml` made before keeps
+No action and no stub. A copy of `specter-auto-merge.yml` made before keeps
 working on a `main` repository. The template now runs for a PR into the default branch whatever its name, so a project
 on another default branch copies it again. Until then auto-merge never runs, and nothing else changes. `guards.py`
 without `--base` diffs against `origin/HEAD` when that ref resolves.
@@ -39,6 +39,25 @@ behaviour). A `--head --base B --scope B` run now writes the green marker when i
 has moved (never a rebase, so the review carries over), then gates the result, fills and checks the body, runs
 provenance, and prints the merge line. `spec_lint.py` refuses a `cite_docs` or `cite_ignore_globs` that is not a list (exit 1,
 naming the key). A string there was read a character at a time, so fix it into a list.
+
+New in the kit: `inspection.py` gives a review its depth and brief from the risk label (`brief`, `gates-line`) and
+assembles a story's follow-up issue from its merged PRs (`follow-up`). The Inspector card asks for three parts: blockers,
+advisories and notes. A `pom.xml` change that only bumps the version of dependencies already there now labels a standard
+review, with one line that says why.
+
+If the factory runs on your project in the container runtime, its host has three steps before the first run after this
+upgrade (the orchestrator is not installed into projects, so these are on the factory's host, not in your repository):
+
+1. A project with a `pom.xml`, or Gates rows that run `mvn`, `mvnw` or `npm`: set `"gate_cache": "specter-<repo>-cache"` in
+   the run config. Without it such a run halts `infra` at its start, naming the key. The gate no longer mounts the
+   fixed `specter-acme-m2` volume.
+2. Rebuild the gate image `specter-toolchain:0.2` from `orchestrator/container/gate.Dockerfile`.
+3. Fill and prove the cache from the default branch: `cd <src> && python3 <specter>/orchestrator/specter_run.py --config
+   <run>/config.json cache`. Run it again when a lock file changes; a run journals `dep_cache` with `stale` until then.
+
+A root `.nvmrc` must hold one exact version (`22.22.1` or `v22.22.1`): a range or alias halts every run at its start.
+`mvnw`, `.mvn/` and `.nvmrc` are guarded paths now. In the container runtime a task that names one of them, or a
+script under `scripts/`, is built and its PR waits for your review; a script a Gates row runs stays a hard stop.
 
 ## 0.16.0
 
