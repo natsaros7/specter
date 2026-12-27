@@ -167,12 +167,14 @@ class LinkedKitCardTest(Base):
         self.assertFalse(self.seat(runtime="container").card_guarded(card))
         self.assertTrue(self.seat(runtime="host").card_guarded(card))
         self.assertTrue(self.seat(runtime="container").card_guarded({**card, "body": "Change `kit/scripts/tiers.py`."}))
+        self.assertTrue(self.seat(runtime="container").card_guarded({**card, "body": "Fix `scripts/check.sh`."}))  # a Gates row names it
 
     def owned(self):
         import shutil
         repo = self.tmp / "owned"
         shutil.copytree(O.parent / "kit/scripts", repo / "kit/scripts", ignore=shutil.ignore_patterns("__pycache__"))
-        (repo / ".specs").mkdir()
+        (repo / ".specs/steering").mkdir(parents=True)  # held() reads the Gates table: with none, it holds nothing
+        (repo / ".specs/steering/spec-rules.md").write_text("| Gate | Command |\n|---|---|\n| G1 | `sh scripts/check.sh` |\n")
         (repo / ".specs/kit").symlink_to("../kit")
         git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
                                         capture_output=True, text=True, check=True).stdout.strip()

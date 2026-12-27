@@ -21,13 +21,14 @@ ROOT = Path(__file__).resolve().parents[2]
 CHECK = "sh scripts/check.sh"  # a Gates row's entry script under a held glob: hard
 
 
-def base(test):
+def base(test, *rows):
     d = Path(tempfile.mkdtemp())
     test.addCleanup(shutil.rmtree, d, True)
     (d / ".specs/kit").mkdir(parents=True)
     (d / ".specs/kit/scripts").symlink_to(ROOT / "kit/scripts")
     (d / ".specs/steering").mkdir()
-    (d / ".specs/steering/spec-rules.md").write_text(f"| Gate | Command |\n|---|---|\n| G1 | `{CHECK}` |\n")
+    table = "".join(f"| G{i} | `{c}` |\n" for i, c in enumerate((CHECK, *rows), 1))
+    (d / ".specs/steering/spec-rules.md").write_text("| Gate | Command |\n|---|---|\n" + table)
     return SimpleNamespace(base_wt=d, sandbox=d, base="HEAD", journal=None)
 
 
@@ -38,6 +39,17 @@ class HeldTest(unittest.TestCase):
     def test_should_hold_only_the_gate_runner_and_toolchain_homes_in_container_runtime(self):
         held = workspace.Workspace.held(base(self), self.FILES, "container")
         self.assertEqual(held, sorted(["scripts/load.sh", ".mvn/wrapper.properties", "api/mvnw", ".sdkmanrc"]))
+
+    def test_should_keep_hard_every_held_path_a_row_names_in_a_form_the_entry_parser_misses(self):
+        ws = base(self, "timeout 900 sh scripts/gate.sh", "cd api && ./mvnw -B verify", "env CI=1 bash scripts/ci.sh",
+                  'sh -c "cd web && ./mvnw -q test"')  # the review's three forms, and a cd inside sh -c
+        files = ["scripts/gate.sh", "api/mvnw", "scripts/ci.sh", "web/mvnw", "scripts/load.sh", "Scripts/Gate.sh"]
+        self.assertEqual(workspace.Workspace.held(ws, files, "container"), ["scripts/load.sh"])
+
+    def test_should_hold_nothing_when_the_gates_table_cannot_be_read(self):
+        ws = base(self)
+        (ws.base_wt / ".specs/steering/spec-rules.md").unlink()
+        self.assertEqual(workspace.Workspace.held(ws, ["scripts/load.sh"], "container"), [])
 
     def test_should_hold_nothing_in_host_runtime(self):
         self.assertEqual(workspace.Workspace.held(base(self), self.FILES, "host"), [])
@@ -80,11 +92,15 @@ class HoldTest(unittest.TestCase):
         h = self.run_(["scripts/load.sh"])
         self.assertEqual((h.kind, h.cause), (escalation.HOLD, escalation.CORRECT))
         self.assertIn("scripts/load.sh", h.reason)
+        self.assertIn("the gates ran the task's own copy", h.reason)  # the review knows where to look
         self.assertEqual(escalation.rung(h.kind), escalation.MAINTAINER)
 
-    def test_should_keep_an_earlier_stop_and_hold_nothing_without_held_paths(self):
+    def test_should_keep_an_earlier_stop_naming_the_held_paths_and_hold_nothing_without_them(self):
         first = Halt(1, "pr_body: x", kind="decision", cause=escalation.FACTORY)
-        self.assertIs(self.run_(["scripts/load.sh"], first), first)
+        h = self.run_(["scripts/load.sh"], first)
+        self.assertEqual((h.code, h.kind, h.cause), (1, "decision", escalation.FACTORY))
+        self.assertTrue(h.reason.startswith("pr_body: x (also: ") and "scripts/load.sh" in h.reason, h.reason)
+        self.assertIs(self.run_([], first), first)
         self.assertIsNone(self.run_([]))
 
     def post(self, stop):

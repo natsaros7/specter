@@ -299,11 +299,18 @@ class Workspace:
 
     def held(self, files, runtime):
         """[REQ-V450-01] The files only HELD guards, sorted: the base's tiers.py run with and without HELD, so a path an entry
-        script, a Knowledge link or a tiers.py glob also guards stays hard. [] in host runtime, where the gates run on the host."""
+        script, a Knowledge link or a tiers.py glob also guards stays hard, and so does one any Gates row names. [] in host runtime,
+        where the gates run on the host, and when the base's Gates table cannot be read."""
         if runtime != "container":  # guard: ORCH_SELFTEST_ONLY=o7
             return []
+        try:  # a held path any base Gates row names, in any form (`timeout 9 sh x`, `cd api && ./mvnw`), is the judge's: hard
+            rules = (self.base_wt / ".specs/steering/spec-rules.md").read_text(encoding="utf-8")
+            named = {p.casefold() for p in gatebox.row_paths(gatebox.rows(rules))}  # casefold: a folding checkout's spelling
+        except (OSError, ValueError):
+            return []  # no table to read: hold nothing
         hits = Workspace.guarded(self, files)  # called on the class: the plan and the card guard pass a namespace
         hard = set(Workspace.guarded(self, hits, held=False)) if hits else set()
+        hard |= {f for f in hits if f.casefold() in named}  # guard: ORCH_SELFTEST_ONLY=o7
         return [f for f in hits if f not in hard]
 
     def kit(self, script, *args):

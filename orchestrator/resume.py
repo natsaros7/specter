@@ -278,7 +278,7 @@ class Reconcile:
         run_id, push = d["push"]
         self.runs, self.head = STATE / "runs" / run_id, push["head"]
         hold = push.get("kind") == escalation.HOLD  # [REQ-V450-03] a resumed hold stays one
-        self.stop = (Halt(1, push["reason"], kind=escalation.HOLD, cause=escalation.CORRECT) if hold else
+        self.stop = (Halt(1, push["reason"], kind="maintainer-review", cause=escalation.CORRECT) if hold else
                      Halt(1, push["reason"], kind="decision", cause=escalation.FACTORY)) if push.get("draft") and push.get("reason") else None
         self.claim()
         if d["act"] == "create_pr":

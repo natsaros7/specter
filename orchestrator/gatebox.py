@@ -117,6 +117,21 @@ def entry_scripts(cmds):
     return sorted(out)
 
 
+def row_paths(cmds):
+    """[REQ-V450-01] Every word of every row as a repo path (quotes and a leading ./ dropped, normalised), and each also under the
+    dir of a `cd <dir>` earlier in its row, even inside `sh -c "..."`: what a row names in any form, parsed or not, is the judge's."""
+    out = set()
+    for cmd in cmds:
+        here = ""
+        for seg in re.split(r"&&|\|\||[;|\n]", cmd):
+            words = [w.strip("'\"") for w in re.split(r"[\s()<>=,]+", seg) if w.strip("'\"")]
+            if "cd" in words[:-1]:
+                here = posixpath.join(here, words[words.index("cd") + 1])
+            for w in (re.sub(r"^(\./)+", "", w) for w in words):
+                out |= {posixpath.normpath(w), posixpath.normpath(posixpath.join(here, w))} if w else set()
+    return out
+
+
 def refusal(cmds, container, guarded, docker=False):
     """Why these Gates rows may not run, or None. Container: without gate_docker (docker) the gate container has no docker, so a
     row with a word (not a flag) naming docker is refused; with it, only an unparseable row is. Host: every segment must be

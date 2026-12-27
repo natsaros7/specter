@@ -140,8 +140,9 @@ class Operations:
                 # `route.py` beside `x/route.py` names it, unless a root `route.py` exists (then the root file may be the target)
                 paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths) and not os.path.exists(wt / p)}
                 ns = SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal)
-                # [REQ-V450-06] in the container runtime a held path is built and its PR waits, so only hard paths count
-                hits = Workspace.guarded(ns, sorted(paths | ticked), held=self.cfg.get("runtime", "host") != "container")
+                hits = Workspace.guarded(ns, sorted(paths | ticked))
+                soft = set(Workspace.held(ns, hits, self.cfg.get("runtime", "host")))  # [REQ-V450-06] built, its PR waits
+                hits = [h for h in hits if h not in soft]
         except (Halt, PlatformError) as e:
             self.journal.write("card_guard_error", issue=n, error=str(getattr(e, "reason", e)))
             return False

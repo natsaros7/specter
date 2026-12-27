@@ -44,9 +44,10 @@ KINDS = {
                            "writer's report in reports/ drafts it when a dispatch ran), or move it into a task a human delivers; then "
                            "settle this run (`specter_run.py settle <run id> --note ...`) and remove the `specter:escalated` label", None, MAINTAINER,
                  IMPOSSIBLE),
-    HOLD: (DECISION, "read the PR's diff and gate output: the task changed protected paths it names (in the reason), and the factory "
-                 "never merges that on its own. To take it, mark the draft ready and merge it yourself, or mark it ready and remove the "
-                 "`specter:escalated` label so the bar merges it on the next run; to drop it, close the PR", None, MAINTAINER, CORRECT),
+    HOLD: (DECISION, "read the diff of the protected paths the reason names first: the gates ran the task's own copy of them, so a "
+                 "green gate proves nothing about those files. The factory never merges that on its own. To take it, mark the draft ready "
+                 "and merge it yourself, or mark it ready and remove the `specter:escalated` label so the bar merges it on the next run; "
+                 "to drop it, close the PR. Offline, the branch is pushed: open a PR from it", None, MAINTAINER, CORRECT),
     "decision": (DECISION, "decide what the task or the sandbox needs (spec wording, a raised limit, another sandbox path)", None, BOARD, None),
     "spec-sent-back": (DECISION, "edit the spec branch yourself, merge the spec PR as it is, or close it (the factory revises a spec at most twice)", None,
                        MAINTAINER, SPEC),

@@ -69,7 +69,7 @@ class Publish:
         self.tripwire()
         if not self.stop:  # before the push: the pushed journal line carries a draft's reason for a rerun
             self.bar_check()
-        self.hold()  # after the body check: a finding there keeps its own decision
+        self.hold()  # after the body check, whose finding keeps its own decision  # guard: ORCH_SELFTEST_ONLY=o16 O16_CASE=h
         r = _git(self.sandbox, "branch", self.branch, self.head)
         try:
             # a refused push earlier left this branch local: it is reset to this head, but one the remote holds is never forced
@@ -111,9 +111,12 @@ class Publish:
     def hold(self):
         """[REQ-V450-03] When the trust check passed held paths and nothing else stopped the run: the stop that ends it on the
         maintainer's review, after the push (a draft PR in platform mode, which the organizer holds)."""
+        note = (f"the task changed protected paths it names ({', '.join(self.held_paths)}), and the gates ran the task's own copy of "
+                "them: read those files' diff before you trust a green gate")
+        if self.held_paths and self.stop:  # another stop wins, and its reason still names the held paths
+            self.stop = Halt(self.stop.code, f"{self.stop.reason} (also: {note})", kind=self.stop.kind, cause=self.stop.cause)
         if self.held_paths and not self.stop:  # guard: ORCH_SELFTEST_ONLY=o7
-            self.stop = Halt(1, f"the task changed protected paths it names ({', '.join(self.held_paths)}): its PR waits for the "
-                                "maintainer's review", kind=escalation.HOLD, cause=escalation.CORRECT)
+            self.stop = Halt(1, f"{note}. Its PR waits for the maintainer's review", kind="maintainer-review", cause=escalation.CORRECT)
 
     def bar_check(self):
         """The base's pr_body.check(text, head) on the text a ready PR would post, as guarded() runs tiers.py. A finding, or a check

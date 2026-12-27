@@ -6,11 +6,15 @@
 host-mode refusal and every other caller see the same globs as before. `Workspace.guarded(files, held=False)` leaves
 `HELD` out. `Workspace.held(files, runtime)` returns the files that `guarded` finds and `guarded(held=False)` does not.
 That is two runs of the base's `tiers.py` child, and the second runs only on the first's hits. So a path an entry script,
-a Knowledge link or a `tiers.py` glob also guards is hard by construction, with no second matcher to drift from `tiers.hit`.
+a Knowledge link or a `tiers.py` glob also guards is hard by construction. One more rule keeps a gate runner hard when the
+entry parser misses its row's form (`timeout 900 sh scripts/gate.sh`, `cd api && ./mvnw -B verify`, `env CI=1 bash ...`):
+`orchestrator/gatebox.py#row_paths` reads every word of every base row, with each segment's `cd` directory joined on, and a
+held path any of them names, compared case-insensitively, stays hard. It over-matches on purpose: a word that only looks
+like a path makes a held path hard, which is the old behaviour. With no table to read, `held` holds nothing.
 
 | Path kind | Why it is guarded | After v450 (container) |
 |---|---|---|
-| Judge and rules: `tiers.py` globs, `orchestrator/*`, the driver, `requirements.md`, `tasks.md`, the kit, entry scripts, ratchet, pass list | a run could change what judges it | hard stop, unchanged |
+| Judge and rules: `tiers.py` globs, `orchestrator/*`, the driver, `requirements.md`, `tasks.md`, the kit, any path a Gates row names, ratchet, pass list | a run could change what judges it | hard stop, unchanged |
 | Gate runners and toolchain pins: `scripts/*`, `mvnw`, `.mvn/*`, `.sdkmanrc`, `.nvmrc` | an edit could fake a green gate, or change the JDK the gate uses | built when named; the PR waits for the maintainer |
 
 Host runtime keeps every path hard. There the gates run on the host, and the host-mode refusal (`orchestrator/gatebox.py#refusal`) lets a
@@ -21,16 +25,20 @@ row run only guarded scripts, so a held edit would be an agent-written script ru
 `orchestrator/workspace.py#named` is the one reader: `by_hand` and the trust check both use it. It takes the backticked spans of the design Touches and of the task's own line, plus each span's whitespace words, so
 `` `bash -n scripts/load.sh` `` names `scripts/load.sh` (#882). Matching is exact: a glob in Touches names nothing.
 
-Named is the right test because the task text comes from a spec the maintainer merged (the spec approval station): the
-person who reviews the PR at the end already agreed that this task changes that file.
+Named is the right test because the task's line and its `requirements.md` are guarded and come from a spec the maintainer
+merged (the spec approval station): the person who reviews the PR at the end already agreed that this task changes that
+file. The design's Touches line is not guarded, so a run could widen it. That widens only what waits for the same review,
+never what merges on its own.
 
 `orchestrator/build.py#trust_check` computes the hits as before, then takes `held(hits)` that the task names out of them and journals
 them as `held`. Whatever is left halts as before, with the same `guarded-task` or `tripwire` kind.
 
 A gate round runs the task's own copy of a held script. A gate that ran the base's copy would test nothing of the change
 (task 3's own check is `bash -n scripts/load.sh`). In container runtime the gate container keeps that copy off the host.
-A faked green there costs only the maintainer's review, which the PR waits for anyway. An entry script, the part that
-decides what runs and what passes, stays hard. `.sdkmanrc` and `.nvmrc` pick the gate's JDK and Node from the base
+A faked green there costs only the maintainer's review, which the PR waits for anyway, so the hold's reason says the
+gates ran the task's own copy and names the paths: the review knows where to look. A script a Gates row names, the part
+that decides what runs and what passes, stays hard. The review at the bar into the integration branch runs at the
+factory's usual depth; the maintainer's own read at the end is the deep one. `.sdkmanrc` and `.nvmrc` pick the gate's JDK and Node from the base
 (`orchestrator/toolchain.py#prep`), so a change to them is gated on the old toolchain. The maintainer reads that in the
 diff before the merge.
 
@@ -43,7 +51,7 @@ diff before the merge.
 ## The hold ([REQ-V450-03])
 
 `orchestrator/publish.py#hold` sets `self.stop` to `Halt(kind="maintainer-review")` when the trust check passed held paths and nothing
-else stopped the run. In platform mode it runs after `bar_check`, so a body finding keeps its own decision, and
+else stopped the run. In platform mode it runs after `bar_check`, so a body finding keeps its own decision (its reason gains the held paths), and
 `post_text` keeps the ready text for this kind. The draft flag comes with the PR's creation, so a failed label write still
 leaves a PR the organizer holds (`orchestrator/task_loop.py#waiting` skips drafts). `run_task` raises the stop after the push as for any
 draft, and `escalate` labels the PR and posts the maintainer's action. The maintainer marks the PR ready and merges it, or

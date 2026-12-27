@@ -202,7 +202,7 @@ REPORT; change no other file". It runs with `cwd` None (its outbox), `retry=True
 
 ### Tasks the factory can run ([REQ-V280-07], D10)
 
-`spec_station.unbuildable(tasks_md, design_md, f)`: for each buildable task (`operations.by_hand`'s rule: not the
+`spec_station.unbuildable(tasks_md, design_md, f)`: for each buildable task (`spec_station.by_hand`'s rule: not the
 story-PR task, not DECISION), a line when `core.touches(design_md, n)` is None (`task N: no "- **Touches:**" bullet under
 "### Task N" in design.md`), or names no backticked path besides `.specs/features/<f>/tasks.md` and `tasks.md` (`task N:
 Touches name only tasks.md, which the orchestrator ticks`). `SpecRun.write`: a draft whose spec_lint exits 0 but
