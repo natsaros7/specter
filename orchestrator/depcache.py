@@ -110,6 +110,15 @@ def resolve(sandbox, ref):
     return (r.stdout.strip() or None) if r.returncode == 0 else None, ref.replace("refs/remotes/", "")
 
 
+def kept(out, runs):
+    """A red step's output, moved into the run's own folder before the work dir goes (#885); where it is now."""
+    try:
+        runs.mkdir(parents=True, exist_ok=True)
+        return Path(shutil.move(str(out), str(runs / out.name)))
+    except OSError:
+        return out
+
+
 def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
     """specter_run.py cache, the only caller (fill_reach_test.py): 0 when the cache is filled and proven, 1 when a step failed, 2 on
     bad input. The commit's own rows run once through gatebox.argv(fill=True), the gate's docker run with the network on and the cache
@@ -141,7 +150,7 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
     if theirs and theirs != roots(sandbox, sha):  # the volume is another repository's: refilling it would hand its gates this one's
         print(f"cache: {name} is stamped for another repository (root {theirs}): name a volume of this project's own")
         return 1
-    work = Path(state) / "work" / f"cache-{run}"
+    work, runs = Path(state) / "work" / f"cache-{run}", Path(state) / "runs" / run  # runs/<run>: a red step's output stays (#885)
     try:
         stamp.unlink()
     except FileNotFoundError:
@@ -162,10 +171,11 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
             print(f"cache {step}: rc {rc}, " + next((l for l in reversed(text.splitlines()) if l.startswith("- verdict: ")), "no verdict line"))
             journal.write("cache", step=step, rc=rc, volume=name, commit=sha)
             if step == "fill" and rc not in (0, 1):  # 3: the save failed; None: timed out
-                print(f"cache: the fill did not finish (rc {rc}): no stamp; its output: {out}")
+                print(f"cache: the fill did not finish (rc {rc}): no stamp; its output: {kept(out, runs)}")
                 return 1
         if rc != 0 or not one_block(text):
-            print(f"cache: the proof is not green: no stamp. A row that needs what no row fetched, or a red {label}, leaves it so")
+            print(f"cache: the proof is not green: no stamp. A row that needs what no row fetched, or a red {label}, leaves it so; "
+                  f"its output: {kept(out, runs)}")
             return 1
         tmp = stamp.with_suffix(".tmp")
         stamp.parent.mkdir(parents=True, exist_ok=True)

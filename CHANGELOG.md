@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a red cache fill keeps its output (#885)
+
+- `specter_run.py cache` removed its work folder on every exit, so a red proof, or a fill that did not finish, left only
+  its `rc`. The failing step's `fill.out` or `proof.out` now moves to the run's folder (`~/.specter-run/runs/<run>/`), and
+  the line that reports the failure prints that path. A green fill still leaves nothing behind.
+
 ### Added, `inspection.py`: a review's depth and brief from the label (v270 task 1, #650)
 
 - `inspection.py brief` labels a range with the kit's own tier code and prints `depth: deep, adversarial` or `depth:
