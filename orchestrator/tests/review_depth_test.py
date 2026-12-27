@@ -124,6 +124,7 @@ class DepthTest(unittest.TestCase):
         self.assertNotIn("{scope}", prompt)
 
 
+
 class Scope(Line):
     def __init__(self):
         super().__init__({})
