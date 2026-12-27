@@ -54,7 +54,7 @@ Writes into `--out`:
 
 | File | What |
 |---|---|
-| `review.patch` | `git diff --no-renames --no-ext-diff --no-textconv BASE..HEAD` |
+| `review.patch` | `git diff --no-renames --no-ext-diff --no-textconv --text --no-color BASE..HEAD` (`--text`: a `-diff` attribute in the change cannot hide its code; amended 2026-12-27) |
 | `fix.patch` | with `--since`: the same flags, `PREV..HEAD` |
 | `brief.md` | the Inspector prompt of `kit/docs/review-loop.md` (read from the trusted copy) with `<patch file>`, `<feature>` and `<base>` filled; then `Depth: deep, adversarial: follow the "On deep: adversarial" section of your card` or `Depth: standard`; then, with `--since`, the scope part; then the output shape (REQ-V270-04) with `- rules: <BASE>`, `- reviewed at: <HEAD>` and `- gates at <HEAD7>: rc PENDING (run by <who>)` (`--who`, default `the session`) |
 

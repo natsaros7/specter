@@ -3,32 +3,40 @@
 review's gates line filled from the gate file, and a review's advisories. Python 3.8+, stdlib and git.
 
 Usage: python3 .specs/kit/scripts/inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT
-                                                       [--since PREV --prev FILE]
+                                                       [--since PREV --prev FILE] [--who WHO]
        python3 .specs/kit/scripts/inspection.py gates-line --review FILE --gates FILE
        Run brief from a trusted copy of the kit at the base: it labels with that copy's tiers.py and fills that copy's
        review-loop prompt, so a change cannot pick its own depth or brief. DIR is the .specs/ of the repo holding the range.
 
 brief labels the range with tiers.classify (the code `tiers.py --range` runs) and prints `depth: deep, adversarial` (the
 label's reviewer is deep) or `depth: standard`, then `- why: <tier> (<up to 5 files at that tier>)`, then the files it
-wrote into OUT: review.patch (the merge base to HEAD, --no-renames --no-ext-diff --no-textconv) and brief.md (the
-Inspector prompt of kit/docs/review-loop.md with the patch, the feature and the base filled, then the depth line). A range
+wrote into OUT: review.patch (the merge base to HEAD, --no-renames --no-ext-diff --no-textconv --text --no-color, so a
+.gitattributes in the change cannot hide its own code) and brief.md (the Inspector prompt of kit/docs/review-loop.md with
+the patch, the feature and the base filled, then the depth line, then the Review block to write: `- rules: <base>`,
+`- reviewed at: <HEAD>` and `- gates at <HEAD7>: rc PENDING (run by <WHO>)`, WHO by default `the session`). A range
 tiers.py refuses exits 2 with its message. With --since PREV --prev FILE (a re-review after a fix round): PREV must be an
 ancestor of HEAD and FILE's one `- reviewed at:` must name PREV, else exit 1 with one line and nothing written; fix.patch
-holds PREV..HEAD, and brief.md gains a scope part: FILE's open blockers quoted in a fence (they are the old review's, not
-this one's), its advisories listed as already recorded, and the ask (closed or open per blocker, the fix diff for new
-defects, a defect outside the fix still a blocker with a Fix cell that starts `(outside the fix)`).
+holds PREV..HEAD, and brief.md gains a scope part: FILE's open blockers, the lines pr_body.py's review check reports
+(blocker rows, must-fix items, a BLOCKER heading with its section or item), and its advisories, each quoted in a fence
+(they are the old review's, not this one's), and the ask (closed or open per blocker, the fix diff for new defects, a
+defect outside the fix still a blocker with a Fix cell that starts `(outside the fix)`). A FILE whose verdict is BLOCKED
+with no open blocker that reader finds exits 1.
 
 gates-line rewrites the review file's one `- gates at <sha>: rc <PENDING or n> (run by <who>)` line to rc 0 when the gate
-file's last ### Gates block says `- verdict: ready`, else rc 1, keeping <who>, when the block's one `- commit:` (not
-+dirty) and the line's sha are prefixes of each other. Any other case exits 1 and leaves the file as it was; the new file
-goes through a temporary file in the same folder and a rename. pr_body.py reads the result; it is not changed.
+file's last ### Gates block says `- verdict: ready (...)` with no `- tree changed during gates` line, else rc 1, keeping
+<who>, when the block's one `- commit:` (not +dirty) and the line's sha are prefixes of each other. A verdict line
+gates.py does not write, or any other case, exits 1 and leaves the file as it was. Only that line changes: the file keeps
+its line endings and mode, and a symlink keeps pointing at it (the new file goes through a temporary file in the target's
+folder and a rename). pr_body.py reads the result; it is not changed.
 
 advisories(text), also for the story follow-up (v270 task 2): the table rows of severity advisory, as `Location:
-Evidence; Fix`, and the list items under an `### Advisories` heading, in document order; never Notes, never Blockers.
+Evidence; Fix`, and the list items under an `### Advisories` heading (not one that says none), in document order; never
+Notes, never Blockers.
 Exit 0 done, 1 refused, 2 bad input.
 """
 import os
 import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -41,16 +49,31 @@ import gates  # noqa: E402
 import pr_body  # noqa: E402
 import tiers  # noqa: E402
 
-USAGE = ("usage: inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT [--since PREV --prev FILE]"
+USAGE = ("usage: inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT [--since PREV --prev FILE] [--who WHO]"
          " | gates-line --review FILE --gates FILE")
 FEATURE = re.compile(r"[a-z0-9][a-z0-9._-]{0,80}")
 RANGE = re.compile(r"[^.\s][^\s]*?\.\.\.?[^.\s][^\s]*")  # tiers.main's own
-DIFF = ("diff", "--no-renames", "--no-ext-diff", "--no-textconv")
+DIFF = ("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--text", "--no-color")
+WHO = re.compile(r"[^()\r\n]{1,80}")  # it ends the gates line's (run by ...)
+FOUND = re.compile(r"review: line (\d+) (?:is a blocker row|names a blocker|lists a must-fix item): ")  # pr_body.review_rules
 LINE = re.compile(r"(\s*- gates at ([0-9a-f]{7,40}): rc )(PENDING|\d+)( \(run by [^)]+\)\s*)")
 DEEP = 'Depth: deep, adversarial: follow the "On deep: adversarial" section of your card.'
 ASK = """1. For each quoted blocker: say `closed` with the evidence (a `path:line` and what changed), or `open` as a blocker row again.
 2. Review {fix} for new defects. {review} is context: the rest of the change was reviewed at {prev}.
 3. A real defect outside the fix diff is still a blocker; its Fix cell starts `(outside the fix)`."""
+SHAPE = """Write the Review block in this shape, then the three parts:
+```text
+### Review
+VERDICT: CLEAN or BLOCKED
+- rules: {base}
+- reviewed at: {head}
+- gates at {head7}: rc PENDING (run by {who})
+| Severity | Location | Evidence | Trigger | Consequence | Fix |
+|---|---|---|---|---|---|
+### Blockers
+### Advisories
+### Notes
+```"""
 
 
 class Refused(Exception):
@@ -104,28 +127,31 @@ def advisories(text):
         cell = lambda name: clean(cells[head[name]]) if name in head and head[name] < len(cells) else ""
         if cell("severity").lower() == "advisory":
             found.append((n, cell("location") + (": " + cell("evidence") if cell("evidence") else "") + ("; " + cell("fix") if cell("fix") else "")))
-    on = 0
+    on, item = 0, None  # item: found's index of the list item a wrapped line may continue
     for k, (n, l) in enumerate(rows):
         lv = pr_body.level(rows, k)
         if lv:
             on = lv if re.fullmatch(r"\s*#{1,6}\s+[\W_]*Advisories[\W_]*", l, re.I) else 0 if lv <= on or not on else on
+            item = None
             continue
         lead = pr_body.LEAD.match(l)
         if on and lead and l[lead.end():].strip():
-            found.append((n, l[lead.end():].strip()))
-        elif on and found and l.strip() and l[:1].isspace() and found[-1][0] < n:
-            found[-1] = (n, found[-1][1] + " " + l.strip())  # a wrapped line continues the item above
+            said = l[lead.end():].strip()
+            item = None if pr_body.NONE.fullmatch(said) else len(found)
+            found += [] if item is None else [(n, said)]
+        elif on and item is not None and l.strip() and l[:1].isspace():
+            found[item] = (n, found[item][1] + " " + l.strip())  # a wrapped line continues the item above
     return [t for _, t in sorted(found)]
 
 
 def open_blockers(text):
-    """The lines of a review's open blockers: table rows of severity blocker, and what pr_body.blocker reads as one (a
-    heading's section with it)."""
+    """The lines of a review's open blockers, as the bar reads them: the lines pr_body.review_rules reports as a blocker
+    row, a must-fix item or a blocker, with a blocker heading's section."""
     rows = pr_body.lines(text)
-    got = {n: "|" + "|".join(" %s " % c for c in cells) + "|" for n, head, cells in tables(rows)
-           if "severity" in head and clean(cells[head["severity"]]).lower() == "blocker"}
+    nums = {int(m.group(1)) for m in map(FOUND.match, pr_body.review_rules(rows, None)) if m}
+    got = {}
     for k, (n, l) in enumerate(rows):
-        if not pr_body.blocker(rows, k):
+        if n not in nums:
             continue
         got[n], lv = l, pr_body.level(rows, k)
         if lv:  # a heading: its section, as pr_body.blocker read it (an ATX heading's next line, a setext one's after the rule)
@@ -154,11 +180,11 @@ def prompt(path, feature, base):
 
 
 def brief(argv):
-    o = opts(argv, ("--specs", "--range", "--feature", "--out", "--since", "--prev"))
+    o = opts(argv, ("--specs", "--range", "--feature", "--out", "--since", "--prev", "--who"))
     if not {"--specs", "--range", "--feature", "--out"} <= set(o) or ("--since" in o) != ("--prev" in o):
         raise Refused(2, USAGE)
-    if not FEATURE.fullmatch(o["--feature"]) or not RANGE.fullmatch(o["--range"]):
-        raise Refused(2, "--feature must be a feature folder name and --range BASE...HEAD; " + USAGE)
+    if not FEATURE.fullmatch(o["--feature"]) or not RANGE.fullmatch(o["--range"]) or not WHO.fullmatch(o.get("--who", "the session")):
+        raise Refused(2, "--feature must be a feature folder name, --range BASE...HEAD and --who one line without parentheses; " + USAGE)
     specs = Path(o["--specs"]).resolve()
     root, out = specs.parent, Path(o["--out"])
     try:
@@ -178,6 +204,9 @@ def brief(argv):
         said = re.findall(r"^- reviewed at: *([0-9a-f]{7,40})\s*$", prev, re.M)
         if len(said) != 1 or commit(root, said[0]) != since:
             raise Refused(1, "--prev %s: its - reviewed at: is not %s (found %s)" % (o["--prev"], since[:12], ", ".join(said) or "none"))
+        blockers, recorded = open_blockers(prev), advisories(prev)
+        if not blockers and any(m and m.group(1).upper() == "BLOCKED" for m in (pr_body.VERDICT.match(l) for _, l in pr_body.lines(prev))):
+            raise Refused(1, "--prev %s says BLOCKED but holds no open blocker the bar reads: quote them by hand" % o["--prev"])
     patches = [("review.patch", base)] + ([("fix.patch", since)] if prev is not None else [])
     diffs = {}
     for name, a in patches:
@@ -188,12 +217,12 @@ def brief(argv):
     text = prompt(out.resolve() / "review.patch", o["--feature"], base).rstrip("\n").split("\n")
     text += ["", DEEP if c["reviewer"] == "deep" else "Depth: standard"]
     if prev is not None:
-        blockers, recorded = open_blockers(prev), advisories(prev)
         text += ["", "Scope: a re-review after a fix round. The change was reviewed at %s; %s holds what changed since." % (since, out.resolve() / "fix.patch"),
                  "", "The open blockers of that review, quoted (its findings, not yours):" if blockers else "That review left no open blocker."]
         text += fenced(blockers) if blockers else []
-        text += ["", "Already recorded advisories (do not repeat them):"] + ["- " + a for a in recorded] if recorded else []
+        text += ["", "Already recorded advisories, quoted (do not repeat them):"] + fenced(["- " + a for a in recorded]) if recorded else []
         text += ["", ASK.format(fix=out.resolve() / "fix.patch", review=out.resolve() / "review.patch", prev=since)]
+    text += [""] + SHAPE.format(base=base, head=head, head7=head[:7], who=o.get("--who", "the session")).split("\n")
     out.mkdir(parents=True, exist_ok=True)  # after every refusal: a refused brief writes nothing
     for name, data in diffs.items():
         (out / name).write_bytes(data)
@@ -209,14 +238,14 @@ def gates_line(argv):
     o = opts(argv, ("--review", "--gates"))
     if set(o) != {"--review", "--gates"}:
         raise Refused(2, USAGE)
-    path = Path(o["--review"])
+    path = Path(os.path.realpath(o["--review"]))  # a symlink keeps pointing at the file
     try:
-        text, gate = path.read_text(), Path(o["--gates"]).read_text()
+        text, gate = path.read_bytes().decode("utf-8"), Path(o["--gates"]).read_text()
     except (OSError, UnicodeDecodeError) as e:
         raise Refused(2, str(e))
     found = pr_body.gates_lines(pr_body.lines(text))  # the lines the bar reads: none in a fence or a comment
-    raw = text.split("\n")
-    m = len(found) == 1 and LINE.fullmatch(raw[found[0][0] - 1])
+    raw = re.split(r"(\r\n|\r|\n)", text)  # lines at even indexes, each line's own ending after it: walk's numbering
+    m = len(found) == 1 and LINE.fullmatch(raw[2 * found[0][0] - 2])
     if not m:
         raise Refused(1, "%s holds %d gates lines, not one `- gates at <sha>: rc <PENDING or n> (run by <who>)`" % (path, len(found)))
     g = gate.replace("\r\n", "\n").split("\n")
@@ -229,12 +258,15 @@ def gates_line(argv):
     sha = m.group(2)
     if len(commits) != 1 or not re.fullmatch(r"[0-9a-f]{7,40}", commits[0]) or not (sha.startswith(commits[0]) or commits[0].startswith(sha)):
         raise Refused(1, "the gate block's - commit: %s does not match the review's gates line at %s" % (", ".join(commits) or "(none)", sha[:12]))
-    rc = "0" if block[-1].startswith("- verdict: ready") else "1"
-    raw[found[0][0] - 1] = m.group(1) + rc + m.group(4)
-    fd, tmp = tempfile.mkstemp(dir=str(path.resolve().parent), prefix=".gates-line-")
+    if not pr_body.GATES_VERDICT.fullmatch(block[-1].rstrip()):
+        raise Refused(1, "the gate block's verdict is not one gates.py writes: %s" % block[-1][:80])
+    rc = "0" if block[-1].startswith("- verdict: ready (") and "- tree changed during gates" not in block else "1"
+    raw[2 * found[0][0] - 2] = m.group(1) + rc + m.group(4)
+    fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".gates-line-")
     try:
-        with os.fdopen(fd, "w") as f:
-            f.write("\n".join(raw))
+        with os.fdopen(fd, "wb") as f:
+            f.write("".join(raw).encode("utf-8"))
+        os.chmod(tmp, stat.S_IMODE(path.stat().st_mode))
         os.replace(tmp, str(path))
     except BaseException:
         os.unlink(tmp)

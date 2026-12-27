@@ -1,6 +1,9 @@
 """inspection.py's cases (v270 REQ-V270-01 to 04), run by G3 section 33e: brief on a temporary repo with a two-row autonomy
 profile, the re-review scope, gates-line and the advisories reader. One `ok <name>` or `FAIL <name>: <why>` line per case;
 exit 1 if any fails."""
+import os
+import re
+import stat
 import subprocess
 import sys
 import tempfile
@@ -122,6 +125,25 @@ for i in range(7):
 git("checkout", "-q", "--detach", DOCS)
 MIXED = commit("kit/scripts/x.py", "x = 1\n", "a kit script on top of docs")
 git("tag", "v1", KIT)
+git("checkout", "-q", "--detach", BASE)
+commit(".gitattributes", "kit/scripts/h.py -diff\n", "a change that marks its own code -diff")
+HID = commit("kit/scripts/h.py", "secret = 1\n", "the code it hides")  # the work tree stays here: git diff reads its attributes
+HAND = """### Review
+VERDICT: BLOCKED
+- reviewed at: {sha}
+- gates at {sha}: rc PENDING (run by the session)
+| Sev | Location | Evidence |
+|---|---|---|
+| **Blockers** | k.py:1 | a plural first cell under another header |
+| advisory | short row |
+### Blockers
+1. kit/scripts/x.py:4: a run of five ````` backticks
+2. kit/scripts/x.py:5: the second
+### Advisories
+- none
+### Notes
+- a note
+"""
 
 
 def standard():
@@ -280,6 +302,114 @@ def three_parts():
     return (got != want and "advisories: %r" % got) or (found and "check: %s" % found)
 
 
+def shape():
+    out = T / "b-shape"
+    r = brief(KIT, out, "--who", "the controller")
+    text = (out / "brief.md").read_text() if r.returncode == 0 else ""
+    want = ["- rules: %s" % BASE, "- reviewed at: %s" % KIT, "- gates at %s: rc PENDING (run by the controller)" % KIT[:7]]
+    block = text[text.rfind("```text\n") + 8:text.rfind("\n```")].replace("CLEAN or BLOCKED", "CLEAN")
+    rf = review_file(block, "shaped.md")
+    filled = run("gates-line", "--review", str(rf), "--gates", str(gates_file(KIT)))
+    again = brief(FIX, T / "b-shape2", "--since", KIT, "--prev", str(rf))
+    dflt, bad = brief(DOCS, T / "b-dflt"), brief(KIT, T / "b-who", "--who", "me) (x")
+    dtext = (T / "b-dflt/brief.md").read_text() if dflt.returncode == 0 else ""
+    return (r.returncode and "exit %d: %s" % (r.returncode, r.stderr)) or \
+        (any(w not in text.splitlines() for w in want) and "brief.md lacks the Review block: " + text[-400:]) or \
+        ((filled.returncode or again.returncode) and "the block does not round-trip: %s %s" % (filled.stderr, again.stderr)) or \
+        ("- gates at %s: rc PENDING (run by the session)" % DOCS[:7] not in dtext and "default who: " + dtext[-300:]) or \
+        ((bad.returncode != 2 or (T / "b-who").exists()) and "a --who with parentheses: exit %d" % bad.returncode)
+
+
+def fence_of(text, start):
+    """The lines inside the first fence that opens after the line holding start."""
+    lines = text.splitlines()
+    i = next((k for k, l in enumerate(lines) if start in l), None)
+    j = next((k for k in range(i + 1, len(lines)) if re.fullmatch(r"`{4,}text", lines[k])), None) if i is not None else None
+    if j is None:
+        return None, []
+    k = next(k for k in range(j + 1, len(lines)) if lines[k] == lines[j][:-4])
+    return lines[j][:-4], lines[j + 1:k]
+
+
+def hand_prev():
+    out = T / "b-hand"
+    r = brief(FIX, out, "--since", KIT, "--prev", str(review_file(HAND.format(sha=KIT), "hand.md")))
+    text = (out / "brief.md").read_text() if r.returncode == 0 else ""
+    ticks, quoted = fence_of(text, "open blockers")
+    return (r.returncode and "exit %d: %s" % (r.returncode, r.stderr)) or \
+        (not any("k.py:1" in l for l in quoted) and "the plural row under Sev is not quoted: %r" % quoted) or \
+        (not any("the second" in l for l in quoted) and "the heading's numbered items are not quoted: %r" % quoted) or \
+        (len(ticks or "") < 6 and "the fence (%r) does not outgrow a run of five backticks" % ticks) or \
+        ("Already recorded" in text and "a `- none` item is listed as recorded: " + text)
+
+
+def recorded_fenced():
+    out = T / "b-rec"
+    r = brief(FIX, out, "--since", KIT, "--prev", str(prev_file(KIT, "rec.md")))
+    _, quoted = fence_of((out / "brief.md").read_text(), "Already recorded") if r.returncode == 0 else (None, [])
+    return quoted != ["- kit/scripts/x.py:9: a long line; follow-up: wrap it"] and "recorded advisories not fenced: %r %s" % (quoted, r.stderr)
+
+
+def blocked_none():
+    out = T / "b-bnone"
+    r = brief(FIX, out, "--since", KIT, "--prev", str(review_file(REVIEW.format(sha=KIT).replace("| blocker |", "| advisory |"), "bnone.md")))
+    return (r.returncode != 1 or out.exists() or "BLOCKED" not in r.stderr) and "exit %d: %s" % (r.returncode, r.stderr)
+
+
+def hidden():
+    out = T / "b-hid"
+    r = brief(HID, out)
+    patch = (out / "review.patch").read_text() if r.returncode == 0 else ""
+    return "+secret = 1" not in patch and "review.patch hides the code: exit %d %s %s" % (r.returncode, patch[-200:], r.stderr)
+
+
+def line_last_block():
+    red = "not ready (1 failed, 0 not run)"
+    for first, last, want in (("ready (1 passed)", red, "1"), (red, "ready (1 passed)", "0")):
+        rf, gf = review_file(REVIEW.format(sha=KIT), "last.md"), T / "two.md"
+        gf.write_text(gates_file(KIT, first, "g1.md").read_text() + gates_file(KIT, last, "g2.md").read_text())
+        r = run("gates-line", "--review", str(rf), "--gates", str(gf))
+        if r.returncode or "rc %s (run by" % want not in rf.read_text():
+            return "last block %s: exit %d %s %s" % (last, r.returncode, r.stderr, rf.read_text()[:200])
+    return ""
+
+
+def line_short_sha():
+    rf = review_file(REVIEW.format(sha=KIT).replace("- gates at %s: rc PENDING" % KIT, "- gates at %s: rc 1" % KIT[:7]), "short.md")
+    r = run("gates-line", "--review", str(rf), "--gates", str(gates_file(KIT)))
+    return (r.returncode or "- gates at %s: rc 0 (run by the controller)\n" % KIT[:7] not in rf.read_text()) and \
+        "exit %d: %s %s" % (r.returncode, r.stderr, rf.read_text()[:300])
+
+
+def line_verdicts():
+    rf = review_file(REVIEW.format(sha=KIT), "odd.md")
+    before = rf.read_bytes()
+    odd = run("gates-line", "--review", str(rf), "--gates", str(gates_file(KIT, "readyish")))
+    if odd.returncode != 1 or rf.read_bytes() != before:
+        return "readyish: exit %d, file %s" % (odd.returncode, "changed" if rf.read_bytes() != before else "kept")
+    gf = T / "moved.md"
+    gf.write_text("### Gates\n- G1 Build: pass (ok)\n- tree changed during gates\n- commit: %s\n- verdict: ready (1 passed)\n" % KIT)
+    r = run("gates-line", "--review", str(rf), "--gates", str(gf))
+    return (r.returncode or "rc 1 (run by" not in rf.read_text()) and "tree changed: exit %d %s" % (r.returncode, r.stderr)
+
+
+def line_keeps_file():
+    real, link = T / "crlf.md", T / "link.md"
+    real.write_bytes(REVIEW.format(sha=KIT).replace("\n", "\r\n").encode())
+    os.chmod(str(real), 0o644)
+    link.symlink_to(real)
+    r = run("gates-line", "--review", str(link), "--gates", str(gates_file(KIT)))
+    want = REVIEW.format(sha=KIT).replace("rc PENDING", "rc 0").replace("\n", "\r\n").encode()
+    return (r.returncode and "exit %d: %s" % (r.returncode, r.stderr)) or (real.read_bytes() != want and "bytes: %r" % real.read_bytes()[:300]) or \
+        (not link.is_symlink() and "the symlink became a file") or (stat.S_IMODE(real.stat().st_mode) != 0o644 and "mode %o" % real.stat().st_mode)
+
+
+def advisory_edges():
+    text = "| Severity | Location | Evidence | Fix |\n|---|---|---|---|\n| advisory | a.py:1 | e | f |\n\n### Advisories\n  an indented paragraph\n- none\n"
+    got = inspection.advisories(text)
+    return got != ["a.py:1: e; f"] and "advisories: %r" % got
+
+
 for name, fn in (("brief: docs only is standard, writes the patch and the brief", standard),
                  ("brief: a kit script is deep, adversarial and names the card section", deep),
                  ("brief: an unmatched path takes the last row, deep", unmatched),
@@ -296,7 +426,17 @@ for name, fn in (("brief: docs only is standard, writes the patch and the brief"
                  ("gates-line: a red block gives rc 1", line_red),
                  ("gates-line: no gates line, or two, exit 1, the file unchanged", line_count),
                  ("gates-line: a +dirty commit exits 1", line_dirty),
-                 ("advisories: rows and the Advisories list, never Notes or Blockers; the bar finds no blocker", three_parts)):
+                 ("advisories: rows and the Advisories list, never Notes or Blockers; the bar finds no blocker", three_parts),
+                 ("brief: brief.md ends with the Review block, --who in it; a filled block passes gates-line and --since", shape),
+                 ("brief --since: the bar's own blocker reader, a plural row and a heading's list; the fence outgrows the backticks", hand_prev),
+                 ("brief --since: recorded advisories are quoted in a fence", recorded_fenced),
+                 ("brief --since: a BLOCKED review with no blocker the bar reads exits 1, nothing written", blocked_none),
+                 ("brief: a -diff attribute in the change does not hide its code from review.patch", hidden),
+                 ("gates-line: the last ### Gates block decides, either way", line_last_block),
+                 ("gates-line: a 7-char line sha matches a full commit, and a numeric rc is rewritten", line_short_sha),
+                 ("gates-line: a verdict gates.py never writes exits 1; a changed tree gives rc 1", line_verdicts),
+                 ("gates-line: only the line changes: CRLF, mode and a symlink kept", line_keeps_file),
+                 ("advisories: a `- none` item and a paragraph under the heading are not advisories", advisory_edges)):
     case(name, fn)
 TMP.cleanup()
 sys.exit(1 if failed else 0)

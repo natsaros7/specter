@@ -41,6 +41,11 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   gains a `top` key (the files at the label's tier), so the why line comes from the code that set the depth instead of
   a second copy of its loop. The card's "On deep: adversarial" section was already in (#767); this task added the
   bullet to refute each Evidence claim, and the three parts to the card's output and to the review-loop prompt.
+  Round 2 (deep review): brief.md now ends with the Review block the design names (`--who`); the old review's open
+  blockers are the lines `pr_body.review_rules` reports, and a BLOCKED review with none exits 1; recorded advisories are
+  fenced too; `gates-line` takes only a verdict gates.py writes, reads a changed tree as red, and keeps the file's line
+  endings, mode and symlink; `advisories` skips a `- none` item; `review.patch` adds `--text --no-color` (REQ-V270-01
+  amended). `orchestrator/review.py`'s patch has the same `-diff` gap: filed, not changed here.
 - [ ] 2 **Story follow-up body.** `inspection.py follow-up`: merged task PRs' advisories and the Out of scope, one body · after: 1 — [REQ-V270-05]
   Touches: `kit/scripts/inspection.py` (`follow_up`, `main`), `tests/inspection_test.py` (its fake gh), `docs/reference.md`
   (one line). No shell: section 33d runs the file.
