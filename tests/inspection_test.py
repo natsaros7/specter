@@ -143,6 +143,7 @@ VERDICT: BLOCKED
 - none
 ### Notes
 - a note
+- must-fix: kit/scripts/x.py:6: one from the notes
 """
 
 
@@ -311,11 +312,14 @@ def shape():
     rf = review_file(block, "shaped.md")
     filled = run("gates-line", "--review", str(rf), "--gates", str(gates_file(KIT)))
     again = brief(FIX, T / "b-shape2", "--since", KIT, "--prev", str(rf))
-    dflt, bad = brief(DOCS, T / "b-dflt"), brief(KIT, T / "b-who", "--who", "me) (x")
+    bar = pr_body.review_rules(pr_body.lines(gates_file(KIT).read_text() + rf.read_text()), KIT)
+    dflt, bad, nl = brief(DOCS, T / "b-dflt"), brief(KIT, T / "b-who", "--who", "me) (x"), brief(KIT, T / "b-nl", "--who", "a\nb")
     dtext = (T / "b-dflt/brief.md").read_text() if dflt.returncode == 0 else ""
     return (r.returncode and "exit %d: %s" % (r.returncode, r.stderr)) or \
         (any(w not in text.splitlines() for w in want) and "brief.md lacks the Review block: " + text[-400:]) or \
         ((filled.returncode or again.returncode) and "the block does not round-trip: %s %s" % (filled.stderr, again.stderr)) or \
+        (bar and "the bar refuses the block filled as handed out: %s" % bar) or \
+        (nl.returncode != 2 and "a --who with a newline: exit %d" % nl.returncode) or \
         ("- gates at %s: rc PENDING (run by the session)" % DOCS[:7] not in dtext and "default who: " + dtext[-300:]) or \
         ((bad.returncode != 2 or (T / "b-who").exists()) and "a --who with parentheses: exit %d" % bad.returncode)
 
@@ -339,6 +343,7 @@ def hand_prev():
     return (r.returncode and "exit %d: %s" % (r.returncode, r.stderr)) or \
         (not any("k.py:1" in l for l in quoted) and "the plural row under Sev is not quoted: %r" % quoted) or \
         (not any("the second" in l for l in quoted) and "the heading's numbered items are not quoted: %r" % quoted) or \
+        (not any("one from the notes" in l for l in quoted) and "the must-fix item is not quoted: %r" % quoted) or \
         (len(ticks or "") < 6 and "the fence (%r) does not outgrow a run of five backticks" % ticks) or \
         ("Already recorded" in text and "a `- none` item is listed as recorded: " + text)
 
@@ -351,9 +356,12 @@ def recorded_fenced():
 
 
 def blocked_none():
-    out = T / "b-bnone"
-    r = brief(FIX, out, "--since", KIT, "--prev", str(review_file(REVIEW.format(sha=KIT).replace("| blocker |", "| advisory |"), "bnone.md")))
-    return (r.returncode != 1 or out.exists() or "BLOCKED" not in r.stderr) and "exit %d: %s" % (r.returncode, r.stderr)
+    for name, text in (("colon", REVIEW.format(sha=KIT)), ("bare", REVIEW.format(sha=KIT).replace("VERDICT: BLOCKED", "VERDICT BLOCKED"))):
+        out = T / ("b-bnone-" + name)
+        r = brief(FIX, out, "--since", KIT, "--prev", str(review_file(text.replace("| blocker |", "| advisory |"), "bnone.md")))
+        if r.returncode != 1 or out.exists() or "not CLEAN" not in r.stderr:
+            return "%s: exit %d: %s" % (name, r.returncode, r.stderr)
+    return ""
 
 
 def hidden():
@@ -384,9 +392,10 @@ def line_short_sha():
 def line_verdicts():
     rf = review_file(REVIEW.format(sha=KIT), "odd.md")
     before = rf.read_bytes()
-    odd = run("gates-line", "--review", str(rf), "--gates", str(gates_file(KIT, "readyish")))
-    if odd.returncode != 1 or rf.read_bytes() != before:
-        return "readyish: exit %d, file %s" % (odd.returncode, "changed" if rf.read_bytes() != before else "kept")
+    for verdict in ("readyish", "ready (1 passed) and more"):
+        odd = run("gates-line", "--review", str(rf), "--gates", str(gates_file(KIT, verdict)))
+        if odd.returncode != 1 or rf.read_bytes() != before:
+            return "%s: exit %d, file %s" % (verdict, odd.returncode, "changed" if rf.read_bytes() != before else "kept")
     gf = T / "moved.md"
     gf.write_text("### Gates\n- G1 Build: pass (ok)\n- tree changed during gates\n- commit: %s\n- verdict: ready (1 passed)\n" % KIT)
     r = run("gates-line", "--review", str(rf), "--gates", str(gf))
@@ -405,9 +414,10 @@ def line_keeps_file():
 
 
 def advisory_edges():
-    text = "| Severity | Location | Evidence | Fix |\n|---|---|---|---|\n| advisory | a.py:1 | e | f |\n\n### Advisories\n  an indented paragraph\n- none\n"
+    text = ("| Severity | Location | Evidence | Fix |\n|---|---|---|---|\n| advisory | a.py:1 | e | f |\n\n### Advisories\n  an indented paragraph\n"
+            "- none\n- b.py:2: kept\n#### More\n  not part of b\n")
     got = inspection.advisories(text)
-    return got != ["a.py:1: e; f"] and "advisories: %r" % got
+    return got != ["a.py:1: e; f", "b.py:2: kept"] and "advisories: %r" % got
 
 
 for name, fn in (("brief: docs only is standard, writes the patch and the brief", standard),
@@ -427,10 +437,10 @@ for name, fn in (("brief: docs only is standard, writes the patch and the brief"
                  ("gates-line: no gates line, or two, exit 1, the file unchanged", line_count),
                  ("gates-line: a +dirty commit exits 1", line_dirty),
                  ("advisories: rows and the Advisories list, never Notes or Blockers; the bar finds no blocker", three_parts),
-                 ("brief: brief.md ends with the Review block, --who in it; a filled block passes gates-line and --since", shape),
-                 ("brief --since: the bar's own blocker reader, a plural row and a heading's list; the fence outgrows the backticks", hand_prev),
+                 ("brief: brief.md ends with the Review block, --who in it; filled as handed out it passes gates-line, --since and the bar", shape),
+                 ("brief --since: the bar's own blocker reader: a plural row, a heading's list, a must-fix item; the fence outgrows the backticks", hand_prev),
                  ("brief --since: recorded advisories are quoted in a fence", recorded_fenced),
-                 ("brief --since: a BLOCKED review with no blocker the bar reads exits 1, nothing written", blocked_none),
+                 ("brief --since: a review not CLEAN (colon or not) with no blocker the bar reads exits 1, nothing written", blocked_none),
                  ("brief: a -diff attribute in the change does not hide its code from review.patch", hidden),
                  ("gates-line: the last ### Gates block decides, either way", line_last_block),
                  ("gates-line: a 7-char line sha matches a full commit, and a numeric rc is rewritten", line_short_sha),

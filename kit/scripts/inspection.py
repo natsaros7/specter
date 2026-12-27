@@ -19,8 +19,8 @@ ancestor of HEAD and FILE's one `- reviewed at:` must name PREV, else exit 1 wit
 holds PREV..HEAD, and brief.md gains a scope part: FILE's open blockers, the lines pr_body.py's review check reports
 (blocker rows, must-fix items, a BLOCKER heading with its section or item), and its advisories, each quoted in a fence
 (they are the old review's, not this one's), and the ask (closed or open per blocker, the fix diff for new defects, a
-defect outside the fix still a blocker with a Fix cell that starts `(outside the fix)`). A FILE whose verdict is BLOCKED
-with no open blocker that reader finds exits 1.
+defect outside the fix still a blocker with a Fix cell that starts `(outside the fix)`). A FILE whose one verdict line
+(as the bar reads it) is not CLEAN, with no open blocker that reader finds, exits 1.
 
 gates-line rewrites the review file's one `- gates at <sha>: rc <PENDING or n> (run by <who>)` line to rc 0 when the gate
 file's last ### Gates block says `- verdict: ready (...)` with no `- tree changed during gates` line, else rc 1, keeping
@@ -61,7 +61,8 @@ DEEP = 'Depth: deep, adversarial: follow the "On deep: adversarial" section of y
 ASK = """1. For each quoted blocker: say `closed` with the evidence (a `path:line` and what changed), or `open` as a blocker row again.
 2. Review {fix} for new defects. {review} is context: the rest of the change was reviewed at {prev}.
 3. A real defect outside the fix diff is still a blocker; its Fix cell starts `(outside the fix)`."""
-SHAPE = """Write the Review block in this shape, then the three parts:
+SHAPE = """Write the Review block in this shape; replace a `none` with your items, or keep it (the bar reads an empty
+blocker heading as an open blocker):
 ```text
 ### Review
 VERDICT: CLEAN or BLOCKED
@@ -71,7 +72,9 @@ VERDICT: CLEAN or BLOCKED
 | Severity | Location | Evidence | Trigger | Consequence | Fix |
 |---|---|---|---|---|---|
 ### Blockers
+none
 ### Advisories
+none
 ### Notes
 ```"""
 
@@ -100,7 +103,14 @@ def commit(root, rev):
     return r.stdout.decode().strip() if r.returncode == 0 else None
 
 
-def clean(cell):
+def clean(prev):
+    """True when a review's one verdict line, as the bar reads it (pr_body.ANY_VERDICT), says CLEAN."""
+    said = [l for _, l in pr_body.lines(prev) if pr_body.ANY_VERDICT.match(l) and not pr_body.GATES_VERDICT.match(l)]
+    m = len(said) == 1 and pr_body.VERDICT.match(said[0])
+    return bool(m) and m.group(1).upper() == "CLEAN"
+
+
+def bare(cell):
     return re.sub(r"^[\s*_`]+|[\s*_`]+$", "", cell)
 
 
@@ -111,7 +121,7 @@ def tables(rows):
         lead = pr_body.LEAD.match(l)
         s = l[lead.end():] if lead and not l.lstrip().startswith("|") else l
         if pr_body.is_sep(s.strip()) and k:
-            head = {clean(c).lower(): i for i, c in enumerate(gates.split_row(rows[k - 1][1]))}
+            head = {bare(c).lower(): i for i, c in enumerate(gates.split_row(rows[k - 1][1]))}
         elif head is not None and "|" in s:
             out.append((n, head, gates.split_row(s)))
         else:
@@ -124,7 +134,7 @@ def advisories(text):
     rows = pr_body.lines(text)
     found = []
     for n, head, cells in tables(rows):
-        cell = lambda name: clean(cells[head[name]]) if name in head and head[name] < len(cells) else ""
+        cell = lambda name: bare(cells[head[name]]) if name in head and head[name] < len(cells) else ""
         if cell("severity").lower() == "advisory":
             found.append((n, cell("location") + (": " + cell("evidence") if cell("evidence") else "") + ("; " + cell("fix") if cell("fix") else "")))
     on, item = 0, None  # item: found's index of the list item a wrapped line may continue
@@ -205,8 +215,8 @@ def brief(argv):
         if len(said) != 1 or commit(root, said[0]) != since:
             raise Refused(1, "--prev %s: its - reviewed at: is not %s (found %s)" % (o["--prev"], since[:12], ", ".join(said) or "none"))
         blockers, recorded = open_blockers(prev), advisories(prev)
-        if not blockers and any(m and m.group(1).upper() == "BLOCKED" for m in (pr_body.VERDICT.match(l) for _, l in pr_body.lines(prev))):
-            raise Refused(1, "--prev %s says BLOCKED but holds no open blocker the bar reads: quote them by hand" % o["--prev"])
+        if not blockers and not clean(prev):
+            raise Refused(1, "--prev %s is not CLEAN but holds no open blocker the bar reads: quote them by hand" % o["--prev"])
     patches = [("review.patch", base)] + ([("fix.patch", since)] if prev is not None else [])
     diffs = {}
     for name, a in patches:
