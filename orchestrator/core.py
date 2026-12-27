@@ -68,7 +68,8 @@ def load_config(path, token=True):
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "max_agents", "runners", "passlist_model", "gate_image",
-                     "preflight", "gate_cpus", "gate_docker", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))
+                     "preflight", "gate_cpus", "gate_docker", "gate_cache", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow",
+                     "organize"))
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
         for old, new in ALIASES.items():
@@ -109,8 +110,7 @@ def load_config(path, token=True):
     box_memory = raw.get("box_memory", "4g")
     if not isinstance(box_memory, str) or not re.fullmatch(r"[1-9]\d*[mg]", box_memory):
         die("box_memory", 'must be a string like "4g" or "512m"')
-    box_cpus = raw.get("box_cpus", 2)
-    gate_cpus = raw.get("gate_cpus", box_cpus)  # the gate box's own quota: G6 shards only at 4+ CPUs (tests/gates.sh)
+    gate_cpus = raw.get("gate_cpus", box_cpus := raw.get("box_cpus", 2))  # the gate box's own quota: G6 shards only at 4+ CPUs (tests/gates.sh)
     for k, v in (("box_cpus", box_cpus), ("gate_cpus", gate_cpus)):
         type(v) in (int, float) and 0 < v <= 64 or die(k, "must be a number above 0 and up to 64")
     if type(gate_docker := raw.get("gate_docker", False)) is not bool or gate_docker and (runtime != "container" or not images["gate_image"]):
@@ -121,7 +121,8 @@ def load_config(path, token=True):
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
-    import board_queue, platform_gh, egress  # here: they import this module
+    import board_queue, platform_gh, egress, depcache  # here: they import this module
+    (gate_cache := raw.get("gate_cache")) is None or depcache.name_ok(gate_cache, runtime) or die("gate_cache", depcache.WANT)
     queue = raw.get("queue")
     if queue is not None and board_queue.queue_of(queue) is None:
         die("queue", 'must be {"owner": "<login>", "project": <number>}')
@@ -132,9 +133,8 @@ def load_config(path, token=True):
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
             "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "max_agents": agents, "queue": board_queue.queue_of(queue),
-            "story_usd": story_usd, "runners": runners, "passlist_model": pm, "gate_image": images["gate_image"], "box_image": images["box_image"],
-            "box_memory": box_memory, "box_cpus": box_cpus, "gate_cpus": gate_cpus, "gate_docker": gate_docker,
-            "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
+            "story_usd": story_usd, "runners": runners, "passlist_model": pm, **images, "box_memory": box_memory, "box_cpus": box_cpus,
+            "gate_cpus": gate_cpus, "gate_docker": gate_docker, "gate_cache": gate_cache, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
 # step, so a new run and a running agent show at once, and the events that close a step
@@ -164,7 +164,7 @@ class Journal:
 ENV_ALLOW = ("PATH", "HOME", "LANG", "TERM")  # read only by child_env (srclint)
 BOX_ONLY = ("Bash", "bypassPermissions", "--dangerously-skip-permissions")  # refused anywhere in a host runner's args
 BOX_TOKEN = "CLAUDE_CODE_OAUTH_TOKEN"  # passed to the box by name (-e NAME): the value is never on argv, in a file or in the journal
-BOX_M2 = "specter-box-m2"  # the agent's own Maven cache; never the gates' specter-acme-m2 (a planted jar would run in the trusted gates)
+BOX_M2 = "specter-box-m2"  # the agent's own Maven cache; never a gate_cache (a planted jar would run in the trusted gates)
 # shortcut: in runtime host, agent-written gate code gets the host docker daemon (and HOME), so this env split is hygiene, not
 # isolation; upgrade by using runtime container, where only the gate container's docker client gets them
 GATES_ENV_EXTRA = ("DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG")  # gates run containers; agents, tier and ready children never need a socket

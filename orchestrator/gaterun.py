@@ -20,6 +20,18 @@ ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker
               r'context "[^"]+": context not found', r'^(docker: )?error during connect: (Get|Post|Head|Delete) "')  # Docker's own wording: a gate failing with one is the host's fault, not the code's
 
 
+# v420: the words Maven, the Maven wrapper (3.4, 3.3) and npm print when the gate cache lacks what a row needs (the spike's report,
+# docs/evals/2026-12-26-gate-dep-cache-spike.md): a hold for a refill, not a fix round an agent cannot win
+CACHE_MISS = (r"in offline mode and the artifact \S+ has not been downloaded from it before", r"^Failed to install the Maven distribution$",
+              r"^(curl|wget): Failed to fetch \S*apache-maven-", r"^npm error code ENOTCACHED$", "^" + re.escape(gatebox.COPY_FAILED) + "$")
+REFILL = "fill it with `specter_run.py cache` from the default branch, or `--ref <sha>` once a commit you trust holds the dependency"
+
+
+def cache_miss(text):
+    """The first line of gate output saying the gate cache lacks a dependency, or None."""
+    return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in CACHE_MISS)), None)
+
+
 def env_fault(text):
     """The first line of gate output that matches a known container or runtime fault, or None."""
     return next((l.strip() for l in text.splitlines() if any(re.search(p, l.strip()) for p in ENV_FAULTS)), None)
@@ -35,13 +47,17 @@ def one_block(text):
 
 def verdict(rc, out, container=True):
     """rc (0 green, 1 red) when a finished gate run reads as the gates' own verdict; else the Halt for what ended it: a Docker
-    fault in red output is the host's (`docker`), a capped output (container only: a host run has no cap) is `gate-limit`, an rc
-    other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is a tripwire. The task's station asks;
+    fault in red output is the host's (`docker`), a gate cache miss in it `infra` (v420), a capped output (container only: a host
+    run has no cap) is `gate-limit`, an rc other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is
+    a tripwire. The task's station asks;
     the story's tip gates will (v090 task 16)."""
     fault = rc and env_fault(out.read_text(errors="replace"))
     if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
         line = escalation.clean(fault, 200)
         raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
+    miss = rc and cache_miss(out.read_text(errors="replace"))
+    if miss:  # agent-written output too: a forged line turns a red into a hold, never into a green
+        raise Halt(1, f"environment (gate cache miss, quoted): {escalation.clean(miss, 200)!r} ({out.name}); {REFILL}", kind="infra")
     capped = container and rc and out.stat().st_size >= gatebox.OUT_MAX
     if rc == -signal.SIGXFSZ or capped:  # guard: ORCH_SELFTEST_ONLY=o6b
         # the docker client is Go: it ignores SIGXFSZ, so a capped write is EFBIG and a plain rc 1 with the file at the cap
@@ -56,6 +72,7 @@ def verdict(rc, out, container=True):
 class Gates:
     """Hands the line the gate rc and its output file."""
     jdk = None  # the base's .sdkmanrc java id, once Prepare.jdk_prep installed it (container runtime)
+    node = None  # the base's .nvmrc Node version, once Prepare.node_prep installed it (v420)
 
     def gates(self):
         out = self.reports / f"gate-{len(self.outputs)}.out"
@@ -80,8 +97,8 @@ class Gates:
             gatebox.export(self.sandbox, self.head, dest, base=self.base, branch=(self.plat and self.plat.default_branch()) or "main")
             name = f"specter-{self.journal.path.stem}-gates-{n}"
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
-                               m2=gatebox.runs_maven(self.base_wt), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
-                               jdk=self.jdk, docker=bool(c.get("gate_docker")))
+                               cache=c.get("gate_cache"), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
+                               jdk=self.jdk, node=self.node, docker=bool(c.get("gate_docker")))
             fd = self.gate_lock()
             try:
                 with gatebox.sidecar(name, c, env):

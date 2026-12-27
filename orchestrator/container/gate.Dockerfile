@@ -1,16 +1,16 @@
 # Two images for the v320 gate runtime (orchestrator README, "Container runtime"); the box's own Dockerfile is unchanged.
-#   docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.1 orchestrator/container
+#   docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.2 orchestrator/container
 #   docker build -f orchestrator/container/gate.Dockerfile --target gate -t specter-gate:0.2 orchestrator/container  (after the box)
 
-# toolchain: sdkman, owned by a non-root user, with the java candidates dir made here, so a fresh specter-jdk volume mounted
-# on it takes that user as owner (orchestrator/toolchain.py installs into it).
+# toolchain: sdkman, owned by a non-root user, with the java candidates dir and /opt/specter-node made here, so a fresh specter-jdk or
+# specter-node volume mounted on one takes that user as owner (orchestrator/toolchain.py installs into them; 0.2 added the Node dir).
 FROM ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09 AS toolchain
 # The installer's bytes pin sdkman itself (its version is baked in); ci=true writes auto_answer=true and selfupdate=false.
 ARG SDKMAN_INSTALL_SHA256=48c9776546188a211316b6e8245eb27dc27e003fd2bbab5b3713995b9c4a0609
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates zip unzip bash \
  && rm -rf /var/lib/apt/lists/* \
  && (userdel -r ubuntu 2>/dev/null || true) && useradd --uid 1000 --create-home --shell /bin/bash sdk \
- && mkdir -p /opt/sdkman && chown sdk:sdk /opt/sdkman
+ && mkdir -p /opt/sdkman /opt/specter-node && chown sdk:sdk /opt/sdkman /opt/specter-node
 USER sdk
 ENV SDKMAN_DIR=/opt/sdkman
 RUN curl -fsSL "https://get.sdkman.io?rcupdate=false&ci=true" -o /tmp/sdkman-install.sh \

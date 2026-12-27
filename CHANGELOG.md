@@ -5,6 +5,34 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, gates read a project's own dependency cache offline (#861)
+
+- **Upgrade step (breaking for Maven projects under `runtime: container`):** the gate no longer mounts the fixed
+  `specter-acme-m2` volume for a project with a `pom.xml`. Before the first run after upgrading, set `"gate_cache":
+  "specter-<repo>-cache"` in the config, rebuild `specter-toolchain:0.2` (`orchestrator/container/gate.Dockerfile`), and run
+  `cd <src> && python3 <specter>/orchestrator/specter_run.py --config <run>/config.json cache` from the default branch. Without
+  the key, a run whose Gates rows run `mvn`, `mvnw` or `npm` halts `infra` at its start, naming the key.
+- **Upgrade step (any project under `runtime: container` with a root `.nvmrc`):** the file must hold one exact version
+  (`22.22.1` or `v22.22.1`). A range or alias (`22`, `lts/*`) halts every run at its start, and `.nvmrc` is now guarded, so
+  only a maintainer's commit fixes it.
+- `gate_cache` names the project's cache volume (`m2/` and `npm/`). Every gate mounts it read-only, copies it into HOME, and,
+  without `gate_docker`, runs with `npm_config_offline=true` and `MAVEN_ARGS=--offline`, so a missing dependency fails in
+  seconds with a line the run quotes (`gate cache miss`, an `infra` hold) instead of hanging on a dead network.
+- `specter_run.py cache [--ref <sha>]` fills it: the default branch's tip (or the commit named), through the gate's own
+  `docker run` with the network on, then a second, offline run of the same rows proves the cache before the host stamp
+  (`~/.specter-run/caches/<volume>.json`) is written. It refuses while a container mounts the volume, or when the volume is stamped for another repository. With `gate_docker` the
+  proof and the gates have network, so the cache only speeds them up: the fill says so and the stamp records
+  `"offline": false`. No task-run path reaches the fill or its networked argv (`fill_reach_test.py`). A run halts `infra` when
+  the volume or its stamp is missing or the stamp is another repository's (root commit), and journals `dep_cache` with
+  `stale` when a lock file changed since.
+- Gates and the fill set `MAVEN_OPTS` and `JAVA_TOOL_OPTIONS` to `-Duser.home=<HOME>`, so Maven's local repository is the
+  gate's own under any uid, even when a row sets its own `MAVEN_OPTS` (under uid 1000 the JVM took the images' `/home/agent`
+  from passwd). A failed cache copy (a refill swapping it) holds the run `infra` instead of reddening the round, and the fill
+  refuses a shallow checkout.
+- A root `.nvmrc` with one exact version gives the gate that Node, installed once into `specter-node`, checked against the
+  release's SHASUMS256. `mvnw`, `.mvn/` and `.nvmrc` are guarded paths.
+- `examples/acme-shop/eval/sandbox.sh --container` leaves the Maven rows as `./mvnw ...`; the gate adds `--offline`.
+
 ### Changed, shared state safe for parallel task lines (v090 task 15, #332)
 
 - In the container runtime one task's gate container runs at a time on the host: a run waits for
