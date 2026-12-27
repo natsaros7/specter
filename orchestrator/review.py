@@ -21,7 +21,8 @@ SHAPE = (f"one verdict table with exactly this header line, then the separator `
          "then one row per finding with 6 cells: Severity (`blocker` or `advisory`), Location, Evidence, Trigger, Consequence, Fix. "
          "No verdict row outside the table; keep the `- complexity:` line.")
 VERSION = re.compile(r"[ \t]*<version>[^<>]*</version>[ \t]*")
-TAG = re.compile(r"<(/?)([A-Za-z][\w.-]*)[^>]*?(/?)>")  # an element's open or close tag; `<?xml`, `<!--` and `<![CDATA[` are none
+TAG = re.compile(r"""<(/?)([A-Za-z][\w.-]*)(?:[^>"']|"[^"]*"|'[^']*')*?(/?)>""")  # an open or close tag; a quoted `>` stays inside it
+NOISE = re.compile(r"<!--.*?-->|<\?.*?\?>", re.S)  # comments and processing instructions; any CDATA left keeps the line deep
 LEAD = re.compile(r"^\s*(?:(?:[-*+>]|\d+[.)])\s*)+")  # list and quote markers, dropped as kit/scripts/ready.py#check_review does
 STANDARD = "Depth: standard."
 ON_DEEP = "### On deep: adversarial"  # the card's section: the deep checklist's one home (REQ-V270-06)
@@ -48,9 +49,13 @@ def with_model(runner, model):
 
 
 def enclosing(text, line):
-    """The elements open around a line of an XML text, comments dropped: what a `<version>` on that line belongs to."""
-    stack = []
-    for close, name, empty in TAG.findall(re.sub(r"<!--.*?-->", "", "\n".join(text.splitlines()[:line]), flags=re.S)):
+    """The elements open around a line of an XML text: what a `<version>` on that line belongs to. Comments and processing
+    instructions are dropped first, so markup in them opens and closes nothing; None when the line sits inside one, or after
+    any CDATA (rare in a pom; read as a whole it could hide a tag, so it fails closed)."""
+    head, stack = NOISE.sub("", "\n".join(text.splitlines()[:line])), []
+    if re.search(r"<!--|<!\[CDATA\[|<\?", head):
+        return None
+    for close, name, empty in TAG.findall(head):
         if close and name in stack:
             del stack[len(stack) - 1 - stack[::-1].index(name):]
         elif not close and not empty:
@@ -58,17 +63,24 @@ def enclosing(text, line):
     return stack
 
 
+def bom(lines, i):
+    """True when the `<dependency>` around line i imports a BOM (`<scope>import</scope>`): one bump moves every version it manages."""
+    start = next((k for k in range(i, -1, -1) if re.search(r"<dependency[\s>]", lines[k])), 0)
+    end = next((k for k in range(i, len(lines)) if "</dependency>" in lines[k]), len(lines) - 1)
+    return bool(re.search(r"<scope>\s*import\s*</scope>", "\n".join(lines[start:end + 1])))
+
+
 def version_only(old, new):
     """#656 P1: True when a pom.xml diff changes nothing but the `<version>` of dependencies that were already there: every changed
     line a `<version>` line replaced one for one, right inside a `<dependency>`, with no `<plugin>` around it.
-    A new dependency, a plugin, a parent, a property, a repository, a scope or a comment change is not one."""
+    A new dependency, a BOM import, a plugin, a parent, a property, a repository, a scope or a comment change is not one."""
     if old is None or new is None:
         return False
     a, b = old.splitlines(), new.splitlines()
     ops = [op for op in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes() if op[0] != "equal"]
     return bool(ops) and all(tag == "replace" and i2 - i1 == j2 - j1 and all(
-        VERSION.fullmatch(a[i]) and VERSION.fullmatch(b[j]) and (s := enclosing(old, i))[-1:] == ["dependency"]
-        and "plugin" not in s for i, j in zip(range(i1, i2), range(j1, j2))) for tag, i1, i2, j1, j2 in ops)
+        VERSION.fullmatch(a[i]) and VERSION.fullmatch(b[j]) and (s := enclosing(old, i) or [])[-1:] == ["dependency"]
+        and "plugin" not in s and not bom(a, i) for i, j in zip(range(i1, i2), range(j1, j2))) for tag, i1, i2, j1, j2 in ops)
 
 
 def fenced(rows):
@@ -155,8 +167,8 @@ class Review:
         if view != self.head:  # the view is never pushed: the block names the head and what the rating left out
             self.tier_text = self.tier_text.replace(view, self.head) + "\n- left out: " + ", ".join(own) + " (the factory's own, checked by the build)"
         want = self.tier_reviewer = (data or {}).get("reviewer") or ""  # the Review block names it when the model's tier differs
-        if want == "deep":
-            want = self.tier_reviewer = self.bumped(own) or want
+        if want == "deep":  # only the depth drops: tier_reviewer stays the label's, which the Review block and ready.py read
+            want = self.bumped(own) or want
         self.review_runner = self.pick_runner(want)
         self.depth = STANDARD if want != "deep" else DEEP if ON_DEEP in self.card("inspector") else DEEP_INLINE
 

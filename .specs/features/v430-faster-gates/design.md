@@ -104,7 +104,8 @@ to a module's `pom.xml` matched the profile's critical row, so the deep reviewer
 standard review of a test-only task on the same Opus inspector cost about $0.20. The depth makes most of the difference;
 the model makes the rest. `orchestrator/review.py#version_only` reads a pom.xml diff line by line: each changed line must
 be a `<version>` line replaced one for one, right inside a `<dependency>` (the stack of open tags up to that line, with
-comments dropped first), with no `<plugin>` around it. When the label asks for deep, `Review.bumped` takes those files
+comments and processing instructions dropped first, quoted attributes skipped, and any CDATA failing closed), with no
+`<plugin>` around it and no `<scope>import</scope>` in it: a BOM bump moves every version it manages. When the label asks for deep, `Review.bumped` takes those files
 out (the #781 tier view) and rates the rest with the base's `tiers.py`. An empty rest, or one rated standard or lighter,
 gives a standard review. The label and its Human column stay, so a bump still needs the human the profile asks for.
 

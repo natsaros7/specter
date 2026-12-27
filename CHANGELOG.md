@@ -9,7 +9,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - A pom.xml diff that changes nothing but the `<version>` of dependencies already there no longer makes the review deep.
   The label, its Human column and the Risk tier block stay as `tiers.py` gave them, and one line says why the review is
-  lighter. A new dependency, a plugin, the parent, the project's own version, a property, a scope, a repository or a
+  lighter. A new dependency, a BOM import, a plugin, the parent, the project's own version, a property, a scope, a repository or a
   comment change still reviews deep, and so does any other file that asks for deep. On the factory's first real project
   a deep review cost $1.08 to $1.37 a task, and a standard one on the same model about $0.20.
 - A `|` inside a code span of a review row no longer splits the cell, so it no longer costs a reformat dispatch, which

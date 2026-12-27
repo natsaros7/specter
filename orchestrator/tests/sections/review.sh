@@ -12,6 +12,7 @@ $esc"
 if sect o5 "task: tier, review, readiness, PR text, push"; then
 ut=$(python3 -B "$O/tests/review_test.py" 2>&1) || fail "o5: review_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/review_depth_test.py" 2>&1) || fail "o5: review_depth_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/review_bump_test.py" 2>&1) || fail "o5: review_bump_test.py failed (#656 P1): $ut"
 S="$TMP/o5"; mkdir -p "$S"
 fx "$S/clean" 'test -f edited.txt'; cfg5 gen.sh "/bin/sh $F/rv.sh clean"; task5 "$S/clean"
 [ "$rc" = 0 ] || fail "o5: clean wanted exit 0 (rc=$rc): $out
