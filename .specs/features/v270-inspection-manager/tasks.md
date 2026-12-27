@@ -116,6 +116,8 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   `follow_up.py`, not `inspection.py`, because kitload puts kit/scripts first on sys.path, where the kit's `inspection.py`
   would shadow it. o15 `flag` now checks that the PR body carries nothing unscreened; the screen of the story's issue is
   `inspection_test.py`'s.
+  Folded in #883: `review.py#Review.patch` writes the review and fix patches with `--text --no-color`, so a `-diff`
+  attribute in the change never hides its code (`review_depth_test.py` PatchTest, against a real git).
 - [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
   Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`).
   Goal: the five hand steps of #650 go to 0 on a real story, shown with the commands and their output

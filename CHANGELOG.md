@@ -14,6 +14,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - Task runs no longer file a follow-up issue per PR or post its link comment: advisories stay in the PR's Review table.
   Follow-up issues filed before this change stay as they are.
 - The Inspection manager's card, the roster, `review-loop.md` and `final-pr.md` say what the seat does in code and in the tool.
+- The factory's review patch and re-review fix patch are written with `--text --no-color`: a `-diff` attribute in the
+  change no longer hides its code from the Inspector (#883).
 
 ### Added, `inspection.py follow-up`: a story's follow-up issue assembled from its merged PRs (v270 task 2, #650)
 
