@@ -37,9 +37,9 @@ system names `systemctl start docker` (or `DOCKER_HOST`). The tests set the syst
 
 ## What the Linux run found ([REQ-V460-03])
 
-The proof runs on the `factory` Colima VM: Ubuntu 24.04.4, Docker 29.5.2, user `lima`, `HOME=/home/lima.guest`. The clone,
-the factory's state folder (`~/.specter-run`) and the two secrets sit on the VM's own disk; only the GitHub remote and the
-Claude API are shared with the Mac. Each finding and its fix is listed here as the run shows it.
+The proof runs on the `factory` Colima VM: Ubuntu 24.04.4, Docker 29.5.2, user `lima`, `HOME=/home/lima.guest`, the
+specter clone on the VM's own disk, no `security` and no `colima` in it: the gates run bare. The egress probe and a task
+run to its PR are dropped (the maintainer, 2026-12-27, relayed by the coordinator: "ok go on, skip the live linux run"). Each finding and its fix:
 
 | Finding | Where | Fix |
 |---|---|---|
