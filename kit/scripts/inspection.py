@@ -310,6 +310,8 @@ def pulls(repo, branch):
         raise Refused(2, "gh api: %s" % e)
     if r.returncode:
         raise Refused(2, "gh api failed: %s" % (r.stderr.strip().splitlines() or ["rc %d" % r.returncode])[-1])
+    if not r.stdout.strip():
+        raise Refused(2, "gh api printed nothing")
     out, at, got = r.stdout, 0, []
     try:
         while out[at:].strip():  # an older gh prints one array per page
@@ -324,16 +326,29 @@ def pulls(repo, branch):
 
 
 def out_of_scope(text):
-    """The top-level bullets of the Out of scope section, wrapped lines joined."""
-    items, on = [], False
+    """The top-level bullets of the Out of scope section, wrapped lines joined; a section with text and no bullet gives one
+    pointer item. A fenced block is skipped whole, so its `#` lines end nothing."""
+    items, on, said, fence = [], False, False, ""
     for l in text.splitlines():
-        if re.match(r"#{1,6}\s", l):
+        m = re.match(r" {0,3}(`{3,}|~{3,})", l)
+        if fence or m:
+            fence = "" if fence and m and m.group(1).startswith(fence) else fence or m.group(1)
+            said = said or on
+        elif re.match(r"#{1,6}\s", l):
             on = re.fullmatch(r"#{1,6}\s+Out of scope\b.*", l, re.I) is not None
         elif on and re.match(r"[-*+]\s+\S", l):
             items.append(l[1:].strip())
         elif on and items and l[:1].isspace() and l.strip():
             items[-1] += " " + l.strip()
-    return items
+        else:
+            said = said or (on and bool(l.strip()))
+    items = [t for t in items if not pr_body.NONE.fullmatch(t)]
+    return items or (["the Out of scope section has no bullet list: read it in requirements.md"] if said else [])
+
+
+def unblock(t):
+    """t with a leading < escaped: at a list item's start it would open an HTML block that hides what follows."""
+    return "\\" + t if t.startswith("<") else t
 
 
 def cut(lines):
@@ -369,14 +384,14 @@ def follow_up(argv):
             k = " ".join(t.split())
             if k not in seen:
                 seen.add(k)
-                items.append("- %s [#%d]" % (k, p["number"]))
+                items.append("- %s [#%d]" % (unblock(k), p["number"]))
         if items:
             parts += ["## %s (#%d)" % (" ".join(str(p.get("title")).split()), p["number"]), ""] + items + [""]
     count = len(seen) + len(scope)
     title = "%s follow-ups: what the story left out" % a["--feature"]
     head = "Assembled by `inspection.py follow-up` from the %d merged PR%s into `%s`: their open advisories, then the requirements' Out of scope." % (
         len(prs), "" if len(prs) == 1 else "s", a["--integration"])
-    body = cut([head, ""] + parts + (["## Out of scope (requirements.md)", ""] + ["- " + s for s in scope] if scope else []))
+    body = cut([head, ""] + parts + (["## Out of scope (requirements.md)", ""] + ["- " + unblock(s) for s in scope] if scope else []))
     if as_json:
         print(json.dumps({"title": title, "body": body, "count": count}))
     else:

@@ -64,6 +64,9 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   items in Notes ("Carried from ..., still open"), so all 12 review and environment items of #647 came from Notes or the
   live proof, none from an `### Advisories` part. Deviation: `--json` prints JSON with `count` 0 when there is nothing
   to file (the factory step reads the count), and the plain form prints `follow-up: none`.
+  Deep review round 1 (BLOCKED): an item starting with `<!--` or `<textarea` opened an HTML block that hid the rest of
+  the issue; now escaped (`unblock`). Also: an empty gh reply exits 2, a prose Out of scope gives a pointer item, a
+  fence's `#` line ends nothing, a `None` bullet is no item; 8 cases, 31 mutants red.
 - [x] 3 **Factory review depth and scope.** The label picks the runner; a fix round reviews the fix diff and the open blockers · after: 1 — [REQ-V270-06] [REQ-V270-07]
   Touches: `orchestrator/review.py` (`tier`, `review`), `orchestrator/dispatch.py` (`dispatch`, `dispatch_once`, `usage`:
   a runner override), `orchestrator/prompts/inspector.md` (`{depth}`, `{scope}`), `orchestrator/assemble.py` (`pr`: the
