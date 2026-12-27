@@ -7,18 +7,21 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [0.17.0] - 2026-12-28
 
-The factory on more repositories. It runs on a repository whose default branch is not `main` (#839), and on a Linux
-host with plain Docker as well as on a Mac (#895). A Maven or npm project's gates read its own dependency cache offline,
-so a missing dependency fails a gate in seconds instead of hanging on the network (#861). A task that names one of the
-project's gate scripts or toolchain pins is now built, and its draft PR waits for the maintainer's review; a script a
-Gates row runs stays a hard stop (#888). The gates of record are faster: a docs-only change clears them in 12 s instead
-of 101 s, and `main_bar.py` runs the bar into the default branch in one command (#656). A story's close files one
-follow-up issue from its merged task PRs, and `inspection.py` gives a review its depth and brief from the risk label
-(v270). `plan` prints the first batch of tasks that could run at once, and shared state is safe for parallel task lines
-(#332). The control room's Waiting on you lists the PRs that really wait for you (#845, #852). One limit stays: on an
-account whose managed settings ask before an agent edits a `.sh` file, the box can't write one, so such a task still
-lands by hand (#894). The orchestrator is not installed into projects; an upgrade brings the new kit
-(`kit/docs/upgrading.md`, 0.17.0), which also lists the steps for a project the factory runs on in the container runtime.
+The factory on more repositories. It runs on a repository whose default branch is not `main` (#839), and its host may be
+Linux with plain Docker as well as a Mac: the runbook gives the Linux path, an SSH tunnel to the control room and a
+systemd timer for the chores (#895; proven by a gate run on bare Linux, no task run there yet). A Maven or npm project's
+gates read its own dependency cache offline, so a missing dependency fails a gate in seconds instead of hanging on the
+network (#861). In the container runtime, a task that names one of the project's gate scripts or toolchain pins is now
+built, and its draft PR waits for the maintainer's review; a script a Gates row runs stays a hard stop (#888). The gates
+of record are faster: a docs-only change clears them in 12 s instead of 101 s, and `main_bar.py` runs the bar into the
+default branch in one command (#656). A story's close files one follow-up issue from its merged task PRs, and
+`inspection.py` gives a review its depth and brief from the risk label (v270). `plan` prints the first batch of tasks
+that could run at once, and shared state is safe for parallel task lines (#332). The control room's Waiting on you lists
+the PRs that really wait for you (#845, #852). One limit stays: on an account whose managed settings ask before an agent
+edits a `.sh` file, the box can't write one, so such a task still lands by hand (#894). The orchestrator is not
+installed into projects; an upgrade brings the new kit (`kit/docs/upgrading.md`, 0.17.0), which also lists the steps for
+a project the factory runs on in the container runtime.
+
 ### Changed, one follow-up issue per story in the factory (v270 task 4, #650)
 
 - At story close, after the tip is gated, the organizer files the story's one follow-up issue (`specter:follow-up`) from the

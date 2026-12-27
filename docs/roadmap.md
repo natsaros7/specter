@@ -11,10 +11,10 @@ says what has shipped, what comes next and where it is all going. It is the one 
 
 ## Where it stands: 0.17.0, the factory on more repositories
 
-0.17.0 takes the factory to more repositories. It runs on a repository whose default branch is not `main`, on a Linux
-host with plain Docker as well as on a Mac, and a Maven or npm project's gates read its own dependency cache offline. A
-task that names one of the project's gate scripts or toolchain pins now gets built, and its PR waits for the
-maintainer's review instead of the run refusing it.
+0.17.0 takes the factory to more repositories. It runs on a repository whose default branch is not `main`, its host
+may be Linux with plain Docker as well as a Mac, and a Maven or npm project's gates read its own dependency cache
+offline. In the container runtime, a task that names one of the project's gate scripts or toolchain pins now gets
+built, and its PR waits for the maintainer's review instead of the run refusing it.
 
 The proof from 0.15.0 stands: on [url-shortener](https://github.com/natsaros7/url-shortener) (Java 25, Spring Boot) the
 factory carried a whole card from the pick to the merged story PR on 2026-12-22, card #45: three task PRs merged at the
@@ -25,7 +25,8 @@ What 0.17.0 ships:
 - **Any default branch.** The factory reads the default branch's name from the platform, and the auto-merge template
   runs for a PR into it, whatever its name (#839).
 - **A Linux host.** The App key comes from a file only its owner can read, or a systemd credential, beside the macOS
-  Keychain; the runbook gives both paths (#895).
+  Keychain. The runbook gives the Linux path, an SSH tunnel to the control room and a systemd timer for the chores.
+  A gate run on bare Linux proves it; no task has run there yet (#895).
 - **Offline gate caches.** `specter_run.py cache` fills a project's Maven and npm cache once and proves it offline, so a
   missing dependency fails a gate in seconds instead of hanging on the network (#861).
 - **Gate scripts a task names.** In the container runtime a task that names `scripts/`, `mvnw` or a toolchain pin is

@@ -42,16 +42,15 @@ naming the key). A string there was read a character at a time, so fix it into a
 
 New in the kit: `inspection.py` gives a review its depth and brief from the risk label (`brief`, `gates-line`) and
 assembles a story's follow-up issue from its merged PRs (`follow-up`). The Inspector card asks for three parts: blockers,
-advisories and notes. A `pom.xml` change that only bumps the version of dependencies already there now labels a standard
-review, with one line that says why.
+advisories and notes.
 
 If the factory runs on your project in the container runtime, its host has three steps before the first run after this
 upgrade (the orchestrator is not installed into projects, so these are on the factory's host, not in your repository):
 
-1. A project with a `pom.xml`, or Gates rows that run `mvn`, `mvnw` or `npm`: set `"gate_cache": "specter-<repo>-cache"` in
-   the run config. Without it such a run halts `infra` at its start, naming the key. The gate no longer mounts the
-   fixed `specter-acme-m2` volume.
-2. Rebuild the gate image `specter-toolchain:0.2` from `orchestrator/container/gate.Dockerfile`.
+1. A project whose Gates rows run `mvn`, `mvnw` or `npm`: set `"gate_cache": "specter-<repo>-cache"` in the run config.
+   Without it, and without `gate_docker`, such a run halts `infra` at its start, naming the key. The gate no longer
+   mounts the fixed `specter-acme-m2` volume for a project with a `pom.xml`.
+2. Rebuild the gate image `specter-toolchain:0.2` from specter's `orchestrator/container/gate.Dockerfile` (not installed).
 3. Fill and prove the cache from the default branch: `cd <src> && python3 <specter>/orchestrator/specter_run.py --config
    <run>/config.json cache`. Run it again when a lock file changes; a run journals `dep_cache` with `stale` until then.
 
