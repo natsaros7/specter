@@ -112,7 +112,8 @@ clean30; picked30 100; echo specter:stop > "$HOME/gh.labels"; org30
 # n: (v260 REQ-V260-01) no Docker answers: one `preflight:` line naming the fix, exit 2, nothing written, no pick read; a dry run asks nothing
 clean30; picked30 100; mv "$FB/docker" "$FB/docker.ok"; printf '#!/bin/sh\nexit 1\n' > "$FB/docker"; chmod +x "$FB/docker"
 org30 --dry-run; dry=$rc; dout=$out; org30; mv "$FB/docker.ok" "$FB/docker"
-[ "$rc" = 2 ] && said30 '^preflight: no Docker answers; fix: colima start factory' && ! said30 '^story #' && ! wrote30 && [ "$dry" = 0 ] \
+nd30=0; printf '%s\n' "$out" | grep -Eq '^preflight: no Docker answers; fix: (colima start factory|sudo systemctl start docker)' && nd30=1
+[ "$rc" = 2 ] && [ "$nd30" = 1 ] && ! said30 '^story #' && ! wrote30 && [ "$dry" = 0 ] \
   && printf '%s\n' "$dout" | grep -q '^story #100: stage spec; ' \
   || fail "o30n: no Docker wanted exit 2 and no write; a dry run wanted the stage (rc=$rc): $out"
 # o: (v260 REQ-V260-03) a card naming only a guarded path: no story, one comment, the journal's why=guarded, no PR; a second run writes
