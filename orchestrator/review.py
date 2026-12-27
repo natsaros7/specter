@@ -235,6 +235,11 @@ class Review:
                            via="inspector" if chosen is rs["inspector"] else "planner model")
         return chosen
 
+    def patch(self, since):
+        """The diff since..head a reviewer reads: --text and --no-color, so a `-diff` attribute or a color setting in the
+        change never hides its code (#883)."""
+        return self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--text", "--no-color", f"{since}..{self.head}")
+
     def scope(self):
         """What this review reads (Q2 b): after a review in this run left complete blockers, the fix since that review as its own
         patch in inputs/, those blockers quoted and the advisories already recorded; else the whole patch. A real defect outside
@@ -242,7 +247,7 @@ class Review:
         if not (self.reviewed and self.blocker_rows):
             return FIRST
         fix = self.inputs / f"review-{self.round}.fix.patch"
-        fix.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.reviewed}..{self.head}"))
+        fix.write_text(self.patch(self.reviewed))
         return "\n".join([
             f"This is a re-review. The blockers quoted below are open from the reviews before it; the fix since the last one, which "
             f"read `{self.reviewed}`, is the patch file `{fix}`.",
@@ -305,7 +310,7 @@ class Review:
             raise Halt(1, f"cannot create the reviewer worktree: {r.stderr.strip()}", kind="infra")
         self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
         patch = self.inputs / f"review-{self.round}.patch"
-        patch.write_text(self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{self.base}..{self.head}"))
+        patch.write_text(self.patch(self.base))
         genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
         genreport.write_text(self.screened(genreport.name))
         scope = self.scope()

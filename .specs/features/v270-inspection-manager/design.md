@@ -5,7 +5,7 @@ re-review** it scopes the brief to the fix diff and the open blockers. **At stor
 merged task PR, and the requirements' Out of scope, into one follow-up issue. The same rules run in two places: a kit
 script, `kit/scripts/inspection.py`, which a session runs by hand in any repo (as `track.py` and `handover.py` are run),
 and the factory, where the review station (`orchestrator/review.py`) applies the depth and the scope for each task run
-and a new organizer station, `orchestrator/inspection.py`, runs the kit script at story end. The routed-halt answer
+and a new organizer station, `orchestrator/follow_up.py` (amended 2026-12-28: not `inspection.py`, which the kit's script of that name would shadow on kitload's sys.path), runs the kit script at story end. The routed-halt answer
 (`orchestrator/route.py`, v180) stays as it is.
 
 Trust: `kit/scripts/*` is the trust row of `.specs/steering/autonomy.md`, so tasks 1 and 2 are reviewed deep and
@@ -39,7 +39,7 @@ Task PRs merge into `story/inspection-manager/integration` at the bar; the maint
 | Story follow-up body | `inspection.py follow-up` | a session at the final review; the factory at `close` | [REQ-V270-05] |
 | Factory depth | `orchestrator/review.py` `tier()` and `review()`, `dispatch.py` runner override, `prompts/inspector.md` `{depth}` | each factory review | [REQ-V270-06] |
 | Factory scoped re-review | `review.py` `review()`, `prompts/inspector.md` `{scope}` | factory fix rounds after review blockers | [REQ-V270-07] |
-| Factory story follow-up | new `orchestrator/inspection.py` `follow_up()`, one call in `StoryPR.close`; `publish.py` loses `follow_up` | stage `close` | [REQ-V270-08] |
+| Factory story follow-up | new `orchestrator/follow_up.py` `follow_up()`, one call in `StoryPR.close`; `publish.py` loses `follow_up` | stage `close` | [REQ-V270-08] |
 | The seat on paper | roster, cards, review-loop, final-pr, org chart and generator | with task 4 | [REQ-V270-09] |
 | Proof; gates green, nothing else changed | `docs/evals/`, every task head | task 5; every task | [REQ-V270-10] [REQ-V270-11] |
 
@@ -125,7 +125,7 @@ review, if any, is asked about it again.
 
 ### The story follow-up in the factory ([REQ-V270-08])
 
-`orchestrator/inspection.py`, a mixin on `Organizer` like v260's `Operations`; `StoryPR.close` calls
+`orchestrator/follow_up.py`, a mixin on `Organizer` like v260's `Operations`; `StoryPR.close` calls
 `self.follow_up(s, f)` after `tip_gates` and before the fill, so section 6 can carry the link:
 
 1. Write `requirements.md` at the tip (`git show <tip>:.specs/features/<f>/requirements.md` in the owned clone) to the
@@ -179,7 +179,7 @@ runs every review on Opus, so a docs-only task pays deep rates.
 - decided: b 2026-12-17 controller (maintainer's delegation, #76)
 
 ### Q3 Where does a story's one follow-up issue come from?
-- a: At story end, from the merged task PRs' Review blocks plus the requirements' Out of scope; the factory's per-task issues stop — one writer and one durable source, which also holds the by-hand task PRs; `publish.py#follow_up` goes, and the shell cases that assert its issue or its PR link comment change (o15 main, `big`, `flag`; o16c, o16f, o16g; o17b).
+- a: At story end, from the merged task PRs' Review blocks plus the requirements' Out of scope; the factory's per-task issues stop — one writer and one durable source, which also holds the by-hand task PRs; `orchestrator/publish.py`'s `follow_up` goes, and the shell cases that assert its issue or its PR link comment change (o15 main, `big`, `flag`; o16c, o16f, o16g; o17b).
 - b: Each task run appends its advisories to one story issue (key `story=<f>`) when it publishes; story end adds the Out of scope — advisories visible while the story runs; two writers to one issue, and by-hand tasks need the session to append.
 - c: Keep the per-task issues and add a story issue that links them — the least code change; N+1 issues per story, and the maintainer still opens N.
 - recommended: a
@@ -190,7 +190,7 @@ runs every review on Opus, so a docs-only task pays deep rates.
 | Choice | Why |
 |---|---|
 | One kit script for the session, the factory runs it at story end | The same reader for hand and factory PRs; the orchestrator runs its own kit copy as a child, as v260 runs `track.py` |
-| The task-level depth and scope stay in `review.py`, the story step in `orchestrator/inspection.py` | `review.py` is the review station already; the story step sits beside v260's story-end calls; tasks 3 and 4 touch disjoint files except `assemble.py` (chained) |
+| The task-level depth and scope stay in `review.py`, the story step in `orchestrator/follow_up.py` | `review.py` is the review station already; the story step sits beside v260's story-end calls; tasks 3 and 4 touch disjoint files except `assemble.py` (chained) |
 | Deep implies adversarial | One rule both places; a profile that marks a path deep asks for the hardest look there too |
 | Advisories read from PR bodies, not local `advisories.md` | The body is durable (working rule 22) and holds by-hand tasks; local run folders do not |
 | The tool prints, a session files with `track.py file` | `track.py` already boards an issue; a second filing path would drift |

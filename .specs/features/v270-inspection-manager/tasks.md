@@ -86,8 +86,8 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   Verify: `python3 -B orchestrator/tests/review_depth_test.py` exits 0; `python3 tests/org_check.py --root . --config
   orchestrator/config.example.json` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with the controller's lines
   in; then the full gates through `gates.py --head`
-- [ ] 4 **Story follow-up in the factory.** One issue per story at `close`; task runs file none; the seat on paper · after: 2, 3 — [REQ-V270-08] [REQ-V270-09]
-  Touches: new `orchestrator/inspection.py` (`Inspection.follow_up`), `orchestrator/organize.py` (the mixin in
+- [x] 4 **Story follow-up in the factory.** One issue per story at `close`; task runs file none; the seat on paper · after: 2, 3 — [REQ-V270-08] [REQ-V270-09]
+  Touches: new `orchestrator/follow_up.py` (`Inspection.follow_up`), `orchestrator/organize.py` (the mixin in
   `Organizer`'s bases), `orchestrator/story_pr.py` (`close`: one call, the section 6 line), `orchestrator/publish.py`
   (`follow_up` removed, `opened`, `finish`), `orchestrator/resume.py` (`recover` docstring), `orchestrator/assemble.py`
   (`summary`), new `orchestrator/tests/inspection_test.py`, `orchestrator/README.md`, `kit/roles/README.md`,
@@ -101,13 +101,27 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   advisory screen to `inspection_test.py` (REQ-V270-08), the line-end cut to `tests/inspection_test.py` (REQ-V270-05,
   task 2); o15 `big` keeps its PR-body cut.
   Goal: the maintainer reads one follow-up issue per story, linked from the story PR, and no per-task issues
-  Read: design.md The story follow-up in the factory, Q3; `orchestrator/story_pr.py#close`; `orchestrator/publish.py#follow_up`;
+  Read: design.md The story follow-up in the factory, Q3; `orchestrator/story_pr.py#close`; `orchestrator/publish.py`'s `follow_up` (removed here);
   `orchestrator/platform_gh.py` (`find_issue`, `create_issue`, `find_comment`, `post_comment`, and `api`'s guard); v260's
   `Operations.track` (the child it copies)
   Do: red first: `inspection_test.py` fails (no module); then the step, the removal and the docs. The maintainer runs
   `/writing-for-agents` on the cards. Built by hand on deep; deep review
   Verify: `python3 -B orchestrator/tests/inspection_test.py` exits 0; the REQ-V270-09 greps; `sh tests/gates.sh --docker
   --only G4` and `--only G6` exit 0; then the full gates through `gates.py --head`
+  Built 2026-12-27 (#650): `orchestrator/follow_up.py` (`Inspection.follow_up`), `organize.py` (the mixin), `story_pr.py`
+  (`close`: the call after `tip_gates`, the line in section 6), `publish.py` (`follow_up` removed), `task.py`, `resume.py`,
+  `assemble.py`, `kitload.py` (`KIT_SURFACE` gains `scripts/inspection.py`: the failure line names the project's copy),
+  `orchestrator/tests/inspection_test.py` (6 cases, the real kit script against a fake gh), o15 (its head, main, `big`,
+  `flag`), o16c, o16f, o16g and o17b, the cards and docs, the org chart regenerated. Deviation: the module is
+  `follow_up.py`, not `inspection.py`, because kitload puts kit/scripts first on sys.path, where the kit's `inspection.py`
+  would shadow it. o15 `flag` now checks that the PR body carries nothing unscreened; the screen of the story's issue is
+  `inspection_test.py`'s.
+  Folded in #883: `review.py#Review.patch` writes the review and fix patches with `--text --no-color`, so a `-diff`
+  attribute in the change never hides its code (`review_depth_test.py` PatchTest, against a real git).
+  Deep review round 1 (BLOCKED): o16g read the line-end cut from the per-task issue this task removes; it now reads
+  it from the PR body (`record.screened`, the same cut). Also: tests for a tip without requirements.md, the child's
+  timeout (its line no longer carries the argv's local paths) and `-I` (a user-site hook never loads); the hand line
+  says to file the output with `track.py file`; #898 holds two older diffs without `--text`.
 - [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
   Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`).
   Goal: the five hand steps of #650 go to 0 on a real story, shown with the commands and their output

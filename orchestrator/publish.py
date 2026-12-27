@@ -1,4 +1,5 @@
-"""Station: publish, the branch pushed (a local bare remote, or the platform) and the PR, its plan row and follow-up.
+"""Station: publish, the branch pushed (a local bare remote, or the platform) and the PR and its plan row. A task run files no
+follow-up issue: its advisories stay in the PR's Review table, and the story files one at close (follow_up.py, REQ-V270-08).
 Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
@@ -11,7 +12,6 @@ from assemble import VERDICT_LINE
 import escalation
 from halt import Halt
 from platform_gh import PlatformError
-from record import FOLLOW_UP
 from core import BOX_TOKEN, _git, child_env
 from workspace import REMOTE_MARK
 
@@ -26,7 +26,7 @@ print(json.dumps(pr_body.check(d["body"], d["head"])))
 
 
 class Publish:
-    """Hands the line the PR url and number, and the follow-up issue."""
+    """Hands the line the PR url and number."""
 
     def tripwire(self):
         """Nothing leaves in the pushed commits that must not: every commit's patch, not the net diff (a secret removed in a later round
@@ -150,28 +150,11 @@ class Publish:
         self.opened()
 
     def opened(self):
-        """What follows an open PR: its number and the follow-up issue."""
+        """What follows an open PR: its number."""
         num = re.search(r"/pull/(\d+)$", self.pr_url)
         if not num:
             raise Halt(1, "gh pr create printed no pull request URL", kind="infra")
         self.pr_number = int(num[1])  # no plan row here (#656 P6): finish's "in review" row names the PR seconds later
-        try:
-            self.follow = self.follow_up()
-        except PlatformError as e:
-            raise Halt(1, f"{e} (the PR is open: {self.pr_url})", kind="infra")
-
-    def follow_up(self):
-        """One issue per PR from advisories.md (screened like the PR text), linked by a PR comment; the issue's URL, or None."""
-        adv = self.runs / "advisories.md"
-        if not adv.exists():
-            return None
-        key, plat = f"task={self.feature}/{self.n} head={self.head}", self.plat
-        found = plat.find_issue(FOLLOW_UP, "follow-up", key)
-        url = found["html_url"] if found else plat.create_issue(f"follow-up: {self.feature} task {self.n}", self.body(
-            f"Advisories from the review of {self.branch} at {self.head}.\n\n" + adv.read_text()), FOLLOW_UP, "follow-up", key)
-        if not plat.find_comment(self.pr_number, "follow-up", key):
-            plat.post_comment(self.pr_number, "follow-up", key, self.body(f"Follow-up issue for this PR's advisories: {url}"))
-        return url
 
     def finish(self):
-        self.soft_row(f"in review: {self.pr_url}" + (f", follow-up {self.follow}" if self.follow else ""))
+        self.soft_row(f"in review: {self.pr_url}")

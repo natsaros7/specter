@@ -103,7 +103,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | T30 | T | publish | Bar pre-check (pr_body.check on the text to post) | script |  | `orchestrator/publish.py#bar_check` | K46, K42 | to T31 (a finding: the PR becomes a draft, then `decision`) |
 | T31 | T | publish | Branch, integration branch if absent, push | script |  | `orchestrator/publish.py#push_platform`, `orchestrator/publish.py#create_integration` | K47, K48 | `infra` (push or branch failed) |
 | T32 | T | publish | Open task PR into integration (draft if stop) | script |  | `orchestrator/publish.py#open_pr` | K48, K42 | `infra` (gh pr create failed) |
-| T33 | T | publish | Plan row, follow-up issue for advisories | script |  | `orchestrator/publish.py#opened`, `orchestrator/publish.py#follow_up` | K48, K42 | `infra` (platform error) |
+| T33 | T | publish | Plan row (advisories stay in the PR's Review table) | script |  | `orchestrator/publish.py#opened`, `orchestrator/publish.py#finish` | K48, K42 | `infra` (platform error) |
 | T34 | T | publish | Draft? escalate | script |  | `orchestrator/task.py#run_task`, `orchestrator/publish.py#hold` | - | `decision` (not ready, no Behaviour, a pr_body finding); `maintainer-review` (held paths the task names: the draft keeps the ready text, offline the branch is pushed first) |
 | T35 | T | publish | Finish: plan row in review, keep evidence, clean up, exit 0 | script |  | `orchestrator/task.py#run_task`, `orchestrator/publish.py#finish` | K48 | - |
 | E01 | E |  | Map the exception | script |  | `orchestrator/task.py#halt_of` | - | exit 3 (stopped, work dir cleaned) |
@@ -134,7 +134,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | C01 | C |  | Every task but the story-PR task ticked | script |  | `orchestrator/organize.py#tip_stage` | - | - |
 | C02 | C |  | Story PR exists | script |  | `orchestrator/story_pr.py#close` | K73 | held `unexpected` |
 | C03 | C |  | Gates at the story tip | script |  | `orchestrator/operations.py#tip_gates`, `orchestrator/operations.py#tip_run` | K71, K72, K33, K83 | held `gates` (red or a conflict, no seat asked); held `infra` (container, Docker sidecar, JDK install or merge-tree error); held `docker` (env fault); held `gate-limit` (timeout, output cap); held `unexpected` (odd rc); held `tripwire` (not one Gates block, block not ready at the tip); held `decision` (bad Gates table or .sdkmanrc) |
-| C04 | C |  | Fill story PR sections 3, 4, 6, 8 | script |  | `orchestrator/story_pr.py#close` | K42 | - |
+| C04 | C |  | The story's follow-up issue; fill story PR sections 3, 4, 6 (naming it), 8 | script |  | `orchestrator/follow_up.py#Inspection`, `orchestrator/story_pr.py#close` | K42 | - (a failed follow-up is a line in section 6) |
 | C05 | C |  | Retro input comment | script |  | `orchestrator/story_pr.py#retro_input` | K42, K48 | exit 1 (platform error) |
 | C06 | C |  | FILLED marker, gh pr edit | script |  | `orchestrator/story_pr.py#close` | K48 | held `infra` (gh pr edit failed) |
 | C07 | C |  | Story end: cleanup and digest | script |  | `orchestrator/operations.py#story_end`, `orchestrator/operations.py#cleanup` | K48, K42 | - |

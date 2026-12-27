@@ -38,9 +38,16 @@ flowchart LR
    ```
 
    Its `reviewer:` is the Inspector's tier. No profile: security-sensitive paths (auth, crypto, input validation,
-   permissions) get the deep tier.
-4. **Only complete blockers go back to the Builder.** The lead files each advisory as a follow-up (a task in the
-   feature's `tasks.md`, or an issue); advisories never block. **A task gets at most 2 fix rounds.** A round is one
+   permissions) get the deep tier. `inspection.py` does the label and the brief in one command from the same copy:
+   `python3 /tmp/specter-base/.specs/kit/scripts/inspection.py brief --specs .specs --range <base>...<head> --feature
+   <feature> --out <dir>` prints the depth (`deep, adversarial` or `standard`) and writes `review.patch` and `brief.md`,
+   the prompt below filled and ending in the Review block to write: give the Inspector `brief.md` as its whole prompt.
+   A re-review after a fix round adds `--since <the reviewed sha> --prev <that review's file>`: it reads `fix.patch` and
+   the open blockers to close. `inspection.py gates-line --review <file> --gates <gate output>` then fills the gates line.
+4. **Only complete blockers go back to the Builder.** Advisories never block: they stay in the PR's `### Review` block
+   (advisory rows or `### Advisories`), and at story end `inspection.py follow-up` gathers every merged task PR's
+   advisories and the requirements' Out of scope into the story's one follow-up issue (a specter-run files it at story
+   close; by hand, file its output with `track.py file`). **A task gets at most 2 fix rounds.** A round is one
    attempt to fix a red gate or the complete blockers of a review: round 1 is the Builder's retry, round 2 the
    deep fix round with the spec, the diff and both outputs. A disputed finding goes to the Inspection manager. When
    round 2 ends with a red gate, the task goes to the Build manager; with a complete blocker, to the Inspection

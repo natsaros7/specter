@@ -105,7 +105,8 @@ class Assemble:
         on = f" on `{self.integration}`" if self.plat else ""
         you = (f"it merges into `{self.integration}` at the bar, and the maintainer reviews the story's final PR" if self.plat
                else "an offline run: the branch waits in the local remote")
-        adv = "the advisories, in the follow-up issue" if (self.runs / "advisories.md").exists() else "None"
+        adv = ("the advisories, in the Review table; they gather into the story's follow-up issue" if (self.runs / "advisories.md").exists()
+               else "None")
         words, hits = pr_text(self.words)  # flagged words fall back as the title does: a withheld line would empty the part
         one = f"task {self.n} of {self.feature}" if hits else f"{words} (task {self.n} of {self.feature})"
         return (f"**In one line:** {one}\n\n- **For you:** nothing to do now: {you}.\n\n"

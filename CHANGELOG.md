@@ -5,6 +5,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, one follow-up issue per story in the factory (v270 task 4, #650)
+
+- At story close, after the tip is gated, the organizer files the story's one follow-up issue (`specter:follow-up`) from the
+  merged task PRs' advisories and the requirements' Out of scope, with the orchestrator's own `inspection.py follow-up`.
+  Section 6 of the story PR names it. A rerun edits one bot comment on it, never the issue. A failure is a line in section 6
+  with the command to run by hand, never a hold.
+- Task runs no longer file a follow-up issue per PR or post its link comment: advisories stay in the PR's Review table.
+  Follow-up issues filed before this change stay as they are.
+- The Inspection manager's card, the roster, `review-loop.md` and `final-pr.md` say what the seat does in code and in the tool.
+- The factory's review patch and re-review fix patch are written with `--text --no-color`: a `-diff` attribute in the
+  change no longer hides its code from the Inspector (#883).
+
 ### Added, the factory on a Linux host (#892)
 
 - `orchestrator/app-token.sh` reads the GitHub App's key from `SPECTER_APP_KEY_FILE` (a PEM file), then a systemd

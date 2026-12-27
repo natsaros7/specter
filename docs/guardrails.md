@@ -172,7 +172,7 @@ worker-influenced code that `verify` only checks afterwards.
 | Escalation text: agent and gate text fenced, control characters stripped, capped; the Paths section stays local | terminal escapes or local paths reaching the issue | `orchestrator/escalation.py#clean`, `orchestrator/escalation.py#post_text` | G6 o4d (control character, fence line), G6 o17e f (no Paths) | tested | |
 | Reviewer inputs: each flagged line of the builder's report is masked; past 5 the whole report is withheld | the builder steering the reviewer | `orchestrator/review.py#screened` | G6 o11 (masked, withheld) | tested | an instruction no phrase matches still reaches the reviewer |
 | A scanner that does not load withholds the report and escalates | a broken scanner passing everything | `orchestrator/record.py#NOSCAN` | G6 o11 (missing scanner) | tested | |
-| Advisories become one follow-up issue, linked by a PR comment, so the PR body `ready.py` checked never changes | a body edit after the readiness check | `orchestrator/publish.py#follow_up` | G6 o15 | tested | |
+| A task run's advisories stay in its PR's Review table and the story files one follow-up issue at close, so the PR body `ready.py` checked never changes | a body edit after the readiness check | `orchestrator/follow_up.py#Inspection` | G6 o15 (`orchestrator/tests/inspection_test.py`) | tested | |
 | The orchestrator reads back labels, PR and event metadata, and only its own marked comments, by bot author | another login's comment steering the run | `orchestrator/platform_gh.py#_find`; `orchestrator/resume.py#ours` | G6 o16 b | tested | |
 
 ## 9. Resume and human release

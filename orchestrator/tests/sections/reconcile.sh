@@ -59,15 +59,16 @@ fx "$S/a2" 'test -f edited.txt'; mkremote "$S/a2"; ok17; touch "$HOME/git.killpu
   || fail "o17a2: the killed run wanted a pushed branch (rc=$rc): $out"
 rerun17 "$S/a2"; gone17 unexpected a2
 fi
-if c17 b; then clean17  # row 4: killed after the PR create: the rerun adopts the PR and finishes its follow-up
+if c17 b; then clean17  # row 4: killed after the PR create: the rerun adopts the PR and finishes its plan row, no follow-up issue
 fx "$S/b" 'test -f edited.txt'; mkremote "$S/b"; cfg6 "/bin/sh $F/leak.sh bullet" edit.sh "/bin/sh $F/rv.sh clean"; plat13;
   echo "pr create" > "$HOME/gh.killafter"; task14 "$S/b"
 [ "$rc" != 0 ] && [ "$rc" != 1 ] && [ "$(prs14)" = 1 ] && ! printf '%s\n' "$jr" | grep -q '"event": "pr_opened"' \
   || fail "o17b: the killed run wanted a PR and no pr_opened line (rc=$rc): $out"
 rm -f "$HOME/gh.killafter"; rerun17 "$S/b"
-[ "$rc" = 0 ] && nodisp17 && [ "$(prs14)" = 1 ] && printf '%s\n' "$jr" | grep -q '"event": "pr_adopted"' && [ "$(jq15 issues 'len(d)')" = 1 ] \
-  && [ "$(jq15 comments 'len([c for c in d if c["issue"]==1])')" = 1 ] && [ "$(jq15 comments 'len([c for c in d if c["issue"]==7])')" = 1 ] \
-  || fail "o17b: the rerun wanted PR adopted, one follow-up and its link, one plan comment, no dispatch (rc=$rc): $out $jr"
+[ "$rc" = 0 ] && nodisp17 && [ "$(prs14)" = 1 ] && printf '%s\n' "$jr" | grep -q '"event": "pr_adopted"' \
+  && [ ! -e "$HOME/gh.issues" -o "$(jq15 issues 'len(d)' 2>/dev/null)" = 0 ] \
+  && [ "$(jq15 comments 'len([c for c in d if c["issue"]==1])')" = 0 ] && [ "$(jq15 comments 'len([c for c in d if c["issue"]==7])')" = 1 ] \
+  || fail "o17b: the rerun wanted PR adopted, no follow-up, one plan comment, no dispatch (rc=$rc): $out $jr"
 fi
 if c17 c; then clean17  # killed after the escalation label: the rerun posts the missing comment once and exits 1
 fx "$S/c" 'test -f edited.txt';

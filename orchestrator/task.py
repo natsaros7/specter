@@ -54,7 +54,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
         self.batch = batch  # `task --batch <id>`: on task_start only (v090 task 15)
         self.ident = self.commit_ident()
-        self.pr_url = self.pr_number = self.follow = None
+        self.pr_url = self.pr_number = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
         self.reset_row = None  # the row of the reset resume wrote in this run (a maintainer's), which lifts the release bound (route.py)
         self.reset_note = ""  # resume's note on this run's plan row: the interrupted run it reset (row 12a, #785)

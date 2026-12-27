@@ -42,7 +42,8 @@ def hours(a, b):
 
 
 class StoryPR:
-    """Needs the organizer's plat, journal, human(), ours(), pr(), save(), tip(), journals(), cost(), tip_gates() and story_end()."""
+    """Needs the organizer's plat, journal, human(), ours(), pr(), save(), tip(), journals(), cost(), tip_gates(), follow_up() and
+    story_end()."""
 
     def screen(self, s, text):
         out = pr_text(text)  # agent text (titles, the spec's section 1) and anything edited on the platform since: screened before it posts
@@ -107,7 +108,8 @@ class StoryPR:
 
     def close(self, s, f):
         """[REQ-V210-10] Every task but the story-PR task ticked: the tip gated at its head (tip_gates, REQ-V260-07; not green holds,
-        nothing filled), sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the filled marker added, then the retro input.
+        nothing filled), the story's follow-up issue (follow_up, REQ-V270-08: its line goes in section 6, a failure is a line, never a
+        hold), sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the filled marker added, then the retro input.
         Sections 1, 2, 5 and 7, the review and `pr ready` stay with the session; the Gates block is the one tip_gates posted."""
         pr = s.m.get("story_pr") and self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body,createdAt")
         if not pr:
@@ -115,6 +117,7 @@ class StoryPR:
                        f"check where the tasks were merged, {RELEASE}")
         tip = self.tip(s, f)[1]
         self.tip_gates(s, f, pr["number"], tip)  # first: the fill below describes the tip that was gated
+        follow = self.follow_up(s, f, tip)  # before the fill, so section 6 can carry its link
         main, landed = self.plat.fetch("HEAD"), self.merged(f)
         rec = re.compile(rf"^<!-- specter:\w+ obj=(escalation (?:task={re.escape(f)}/\d+ run=\S+)|organize key={s.n}(?:-holds)?) -->$", re.M)
         link = lambda c: c.get("html_url") or f"#{s.n}, comment {c.get('id')}"
@@ -130,7 +133,7 @@ class StoryPR:
                 cut.append(f"- {line[line.index('shortcut:'):].strip()} ({file})")
         spent = sum(map(self.cost, self.journals(s, f)))
         new = {"3": [f"- Task {n}: {p.get('title') or ''} (#{p['number']})" for n, p in landed] or ["- None merged"],
-               "4": records or ["- None: no release or hold on the picked issue"], "6": cut or ["- None added"],
+               "4": records or ["- None: no release or hold on the picked issue"], "6": (cut or ["- None added"]) + [follow],
                "8": [f"- cost: {spent:.2f} USD (the local journals of this story's runs)",
                      f"- wall time: {hours(s.at, pr.get('createdAt'))} h from the pick to this PR"]}
         body = pr.get("body") or ""

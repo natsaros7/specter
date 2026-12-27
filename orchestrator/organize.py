@@ -20,6 +20,7 @@ from pathlib import Path
 
 import escalation
 import core
+from follow_up import Inspection
 import pick_order
 from halt import Halt
 from operations import Operations, Refuse, screened
@@ -46,7 +47,7 @@ class Story:
         self.review = None  # the spec PR review that sends the spec back (spec_review.sent_back)
 
 
-class Organizer(TaskLoop, StoryPR, Operations, SpecReview):
+class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
     def __init__(self, plat, journal, dry, cfg, sandbox=None):

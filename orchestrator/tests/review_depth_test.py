@@ -1,7 +1,9 @@
 """review.Review#pick_runner and #scope: the label picks the review's model (REQ-V270-06), a re-review reads the fix (REQ-V270-07),
 through the real dispatch_once around review_test's stubbed agent run (o5). No task run, no git. Run: python3 review_depth_test.py"""
 import json
+import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -135,6 +137,21 @@ class Scope(Line):
         return "diff --git a/edited.txt b/edited.txt\n+fixed\n"
 
 
+class PatchTest(unittest.TestCase):
+    """#883: a `-diff` attribute or a color setting in the change never hides its code from the review patch."""
+    def test_should_show_the_code_when_the_change_marks_its_file_minus_diff(self):
+        with tempfile.TemporaryDirectory() as d:
+            g = lambda *a: subprocess.run(["git", "-C", d, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)
+            g("init", "-q"); g("commit", "-q", "--allow-empty", "-m", "base")
+            Path(d, ".gitattributes").write_text("x.py -diff\n")
+            Path(d, "x.py").write_text("print('hidden')\n")
+            g("add", "-A"); g("config", "color.diff", "always"); g("commit", "-q", "-m", "plant")
+            r = SimpleNamespace(head="HEAD", git=lambda *a: review._git(Path(d), *a).stdout)
+            text = review.Review.patch(r, "HEAD~1")
+        self.assertIn("+print('hidden')", text)
+        self.assertNotIn("\x1b[", text)
+
+
 class ScopeTest(unittest.TestCase):
     """REQ-V270-07 (Q2 b): a re-review reads the fix since the last review, with its blockers quoted; advisories once."""
     def test_should_review_the_whole_patch_when_no_review_left_blockers_in_this_run(self):
@@ -150,7 +167,7 @@ class ScopeTest(unittest.TestCase):
         r.reviewed, r.round = "a" * 40, 1
         text = r.scope()
         fix = r.inputs / "review-1.fix.patch"
-        self.assertEqual(r.diffs, [("diff", "--no-renames", "--no-ext-diff", "--no-textconv", f"{'a' * 40}..{'h' * 40}")])
+        self.assertEqual(r.diffs, [("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--text", "--no-color", f"{'a' * 40}..{'h' * 40}")])
         self.assertIn("+fixed", fix.read_text())
         for want in (str(fix), ROW, "| advisory | b.py:1 | e | t | c | f |", "(outside the fix)", "- closed: "):
             self.assertIn(want, text)
