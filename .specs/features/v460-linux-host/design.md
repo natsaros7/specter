@@ -15,8 +15,8 @@ The `SPECTER_APP_KEY_FILE` file is checked before use: a regular file, not a sym
 mode reads `-r--------` or `-rw-------` (an `@` or `.` after it is an xattr or SELinux mark; GNU's `+`, an ACL, is refused;
 BSD `ls` shows `@` instead of `+` on a file with xattrs, so on Darwin `ls -led` must list no ACL entry). `ls` is used, not
 `stat`, because GNU and BSD `stat` take different flags. A systemd credential is checked only for being a regular file and
-not a symlink: systemd writes it root-owned, 0400, with an ACL that lets the unit's user read it, in a read-only, nosuid
-folder only that unit sees, so the owner and mode checks would refuse every system unit's credential. Its item name holds no
+not a symlink: systemd writes it root-owned, 0400, with an ACL that lets the unit's user read it, in systemd's own folder
+for the unit, so the owner and mode checks would refuse every system unit's credential. Its item name holds no
 `/` and no leading dot, so it never leaves the folder. openssl reads a file key by path (`-sign <file>`), the path on
 argv and never the key; the Keychain key still goes `security | openssl base64 -d | openssl -sign /dev/stdin`.
 

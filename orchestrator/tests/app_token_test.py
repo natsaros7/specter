@@ -81,7 +81,8 @@ class AppToken(unittest.TestCase):
         self.assertFalse((self.log / "hdr").exists(), "nothing reaches GitHub")
 
     def test_should_sign_with_a_600_file_named_by_the_env_variable(self):
-        self.assert_signed(self.run_it("Darwin", SPECTER_APP_KEY_FILE=str(self.key)))  # the file wins over the Keychain
+        ls = '#!/bin/sh\n[ "$1" = -led ] && { echo "-rw------- 1 u g 1 Dec 28 key.pem"; exit 0; }\nexec /bin/ls "$@"\n'  # BSD -e, any host
+        self.assert_signed(self.run_it("Darwin", stub={"ls": ls}, SPECTER_APP_KEY_FILE=str(self.key)))  # the file wins over the Keychain
 
     def test_should_sign_with_a_400_file(self):
         os.chmod(self.key, 0o400)
@@ -117,10 +118,14 @@ class AppToken(unittest.TestCase):
         ls = f"#!/bin/sh\necho '-rw-------+ 1 {os.getuid()} 0 1704 Dec 28 10:00 key.pem'\n"
         self.assert_refused(self.run_it(SPECTER_APP_KEY_FILE=str(self.key), stub={"ls": ls}), "no ACL")
 
+    def test_should_refuse_when_macos_cannot_list_the_acl(self):  # re-review MINOR: a GNU ls first on PATH has no -e
+        ls = '#!/bin/sh\n[ "$1" = -led ] && { echo "ls: invalid option -- e" >&2; exit 2; }\nexec /bin/ls "$@"\n'
+        self.assert_refused(self.run_it("Darwin", stub={"ls": ls}, SPECTER_APP_KEY_FILE=str(self.key)), "cannot list its ACL")
+
     @unittest.skipIf(platform.system() != "Darwin", "a macOS ACL needs BSD chmod +a")
     def test_should_refuse_a_file_with_an_acl_on_macos(self):  # review MINOR: BSD ls shows @, not +, on a file with xattrs
         subprocess.run(["chmod", "+a", "everyone allow read", str(self.key)], check=True, env={"PATH": "/bin:/usr/bin"})
-        self.assert_refused(self.run_it("Darwin", SPECTER_APP_KEY_FILE=str(self.key)), "has an ACL")
+        self.assert_refused(self.run_it("Darwin", SPECTER_APP_KEY_FILE=str(self.key)), "ACL")  # "has an ACL", or "no ACL" without an xattr
 
     def test_should_trust_systemds_mode_on_a_credential_but_refuse_a_symlink(self):  # review BLOCKER: root, 0400, an ACL
         creds = self.d / "creds"

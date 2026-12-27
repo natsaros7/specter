@@ -26,7 +26,9 @@ private() {  # a key file others cannot read: regular, the caller's, -rw------- 
   [ "$4" = "$(id -u)" ] || no "$1 is owned by uid $4, not $(id -u)"
   case $2 in -r[w-]-------|-r[w-]-------[@.]) ;; *) no "$1 is $2: chmod 600 it (no group or other bits, no ACL)";; esac
   # BSD ls shows @ for xattrs instead of + for an ACL, and almost every macOS file has xattrs: ls -le lists the ACL's entries
-  [ "$(uname -s)" != Darwin ] || [ -z "$(ls -led -- "$1" | sed 1d)" ] || no "$1 has an ACL: remove it (chmod -N)"
+  [ "$(uname -s)" = Darwin ] || return 0
+  acl=$(ls -led -- "$1") || no "$1: cannot list its ACL (ls -le)"  # fails closed: a GNU ls first on PATH has no -e
+  [ -z "$(printf '%s\n' "$acl" | sed 1d)" ] || no "$1 has an ACL: remove it (chmod -N)"
 }
 key=; kc=
 if [ -n "${SPECTER_APP_KEY_FILE:-}" ]; then key=$SPECTER_APP_KEY_FILE
