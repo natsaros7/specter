@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `inspection.py follow-up`: a story's follow-up issue assembled from its merged PRs (v270 task 2, #650)
+
+- `inspection.py follow-up --repo R --integration BRANCH --feature F --requirements FILE [--json]` reads the PRs merged
+  into the story's integration branch (one REST list, so an App token works), takes each review's open advisories once,
+  tagged with their PR, and adds the requirements' Out of scope. It prints the issue's title and body; `track.py file`
+  files it. Nothing to file prints `follow-up: none`.
+
 ### Added, `inspection.py`: a review's depth and brief from the label (v270 task 1, #650)
 
 - `inspection.py brief` labels a range with the kit's own tier code and prints `depth: deep, adversarial` or `depth:
