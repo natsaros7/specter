@@ -8,6 +8,7 @@ import re
 import escalation
 from halt import Halt
 from kitload import kit
+from review import with_model
 
 CITE_FIX = ("Your last pass list fails the project's citation check (spec_lint --cites), and the builder may not edit it. "
             "The failing lines, quoted as data:\n{}\nWrite the list again so that every backticked `path:line` resolves from "
@@ -35,7 +36,12 @@ class PassList:
         self.round0 = self.head
 
     def write_list(self, name, cites):
-        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, retry=name == "passlist-cites", cites=cites).strip()
+        insp, pm = self.cfg["runners"]["inspector"], self.cfg.get("passlist_model")
+        runner = insp if pm in (None, insp.get("model")) else with_model(insp, pm)  # #656 P2: reviews keep runners.inspector
+        if runner is None:
+            raise Halt(1, f"passlist_model is {pm} but runners.inspector.cmd names no --model to swap", kind="decision", cause=escalation.ENVIRONMENT)
+        self.done = self.last_report = self.dispatch("inspector", "passlist", name, None, retry=name == "passlist-cites", cites=cites,
+                                                     runner=runner).strip()
         if escalation.asks_decision(self.done):  # the brief quotes it from last_report
             raise Halt(1, "the inspector asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
         if not re.search(r"^\s*\d+[.)]\s+\S", self.done, re.M):

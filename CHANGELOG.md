@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `passlist_model`: the pass list's own model, for a trial (#656)
+
+- An optional run-config key. Set, the pass list runs on the inspector's command with its `--model` swapped, and a
+  command with no `--model` halts as a decision before the dispatch. Reviews keep `runners.inspector`. Unset, nothing
+  changes. The pass list cost $0.05 to $0.40 a task on the deep model; a five-task trial on the standard model is kept
+  only if rework does not rise from its baseline of 0 fix rounds in 5 tasks.
+
 ### Changed, a version-only dependency bump gets a standard review (#656)
 
 - A pom.xml diff that changes nothing but the `<version>` of dependencies already there no longer makes the review deep.

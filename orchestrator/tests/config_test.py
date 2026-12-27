@@ -149,6 +149,18 @@ class MaxAgents(unittest.TestCase):  # v090 task 14: tasks of one feature run at
         for bad in (0, 4, 2.0, "2", True):
             self.assertIn("max_agents", dies(max_agents=bad))
 
+
+class PasslistModel(unittest.TestCase):  # #656 P2: the pass list's own model, for a trial
+    def test_should_default_to_none_so_the_pass_list_runs_on_the_inspector(self):
+        self.assertIsNone(load()[0]["passlist_model"])
+
+    def test_should_take_a_full_model_id(self):
+        self.assertEqual(load(passlist_model="claude-sonnet-5-5")[0]["passlist_model"], "claude-sonnet-5-5")
+
+    def test_should_refuse_a_bad_id_or_the_builder_model(self):
+        for bad in ("sonnet", 5, HOST["runners"]["builder"]["model"]):
+            self.assertIn("passlist_model", dies(passlist_model=bad))
+
 if __name__ == "__main__":
     os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
     unittest.main(verbosity=0)
