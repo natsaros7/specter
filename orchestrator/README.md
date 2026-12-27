@@ -19,7 +19,7 @@ python3 orchestrator/specter_run.py settle <run-id> --note <why>
 
 Config is `~/.specter-run/config.json` unless `--config` names another file; start from `config.example.json` (host) or
 `config.container.example.json` (container and platform). The journal is in `~/.specter-run/journal/`, and a file
-`~/.specter-run/STOP` halts the run before the next dispatch. Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
+`~/.specter-run/STOP` halts the run before the next dispatch (and in the container runtime before a gate container). Exit codes: 0 done, 1 escalated, 2 bad input, 3 stopped.
 
 - **`plan <feature>`**, in the spec's repo, checks the preconditions at `HEAD` (`Status: In progress`, no unticked DECISION,
   the spec lints) and prints `preconditions: ok`, `ready: <task numbers>` and each ready task's design Touches (`none declared
@@ -40,6 +40,11 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   row with the same failure (`escalation.fingerprint`) halt as `gates-repeat` instead of reaching the Planner, unless the red
   gate is a spec check. A report in the wrong shape gets one `reformat` dispatch, a retry; a second slip halts `review-shape`
   or `unexpected`, and so does a reformatted table with fewer complete blockers than the report held.
+  In the container runtime one task's gate container runs at a time on the host, however many lines run: a run holds
+  `~/.specter-run/locks/gates.lock` around it (`gaterun.py#gate_lock`, v090 task 15), journals `gate_wait` (seconds waited),
+  and its `timeout_s` counts from when the lock is held. The story tip's gate run joins the lock in v090 task 16. STOP is read before the wait and again once the lock is held, so a STOP set during the wait
+  starts no gate. `gaterun.verdict` reads the finished run: a Docker fault, a capped output, an rc other than 0 or 1 and a
+  green run without exactly one Gates block each halt. `task ... --batch <id>` records the batch on `task_start`.
 
 `max_dispatches` (default 7, range 1 to 7) caps agent runs per task: the pass list, one build and two fix rounds, and three
 reviews. Retries do not count against it, only in the run's dispatches and cost: the pass list's one citation retry, and the
@@ -164,6 +169,9 @@ Every write checks STOP and the plan issue's `specter:stop` label first (exit 3)
   finding makes the PR a draft that says why. The task ticks its own line in `tasks.md`. The driver merges a ready PR with
   `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`; no code in `orchestrator/` approves, merges, closes a PR,
   deletes a branch or removes `specter:escalated` (G6 greps for it).
+- **Plan comment.** One comment per feature on the `--plan` issue: a `- task <n>:` row per task (`claimed`, then `in review:
+  <PR>`; an escalation or a release rewrites it) and an optional `- batch:` line, written by `record.py#plan_comment` under
+  `~/.specter-run/locks/plan-<feature>.lock` from its read to its write, so two runs of one feature keep both their rows.
 - **Escalation.** The draft PR is labelled `specter:escalated` and commented, or a bot issue is opened; the plan comment on the
   `--plan` issue is the claim. `advisories.md` becomes one `specter:follow-up` issue per PR. The label holds the task until a
   maintainer clears it, as [`docs/run-the-factory.md`](../docs/run-the-factory.md#after-a-run) says.

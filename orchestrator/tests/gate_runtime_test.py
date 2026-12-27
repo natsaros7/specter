@@ -30,6 +30,7 @@ def fake_docker(seen, out="miss\n"):
 
 class GateDockerTest(unittest.TestCase):
     tmp, stub = gates_test.ScopeTest.tmp, gates_test.ScopeTest.stub
+    setUp = gates_test.ScopeTest.setUp
 
     def test_should_keep_todays_argv_when_the_key_is_off(self):
         self.assertEqual(gatebox.argv(*ARGS, m2=False, jdk=None, docker=False), [

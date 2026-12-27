@@ -133,9 +133,10 @@ def repo_key(repo):
     return hashlib.sha256(str(Path(where).resolve()).encode()).hexdigest()[:16]
 
 
-def lock(name, what):
+def lock(name, what, wait=False):
     """(fd, None) once STATE/locks/<name> is held exclusively, until the fd closes or the process ends (the OS frees it, even
-    after kill -9); (None, why) when another process holds it or it cannot be taken: the caller refuses, never runs unlocked."""
+    after kill -9); (None, why) when another process holds it or it cannot be taken: the caller refuses, never runs unlocked.
+    wait: block until the holder lets go (v090 task 15: the gate lock and the plan comment's), so only a fault is a refusal."""
     path = STATE / "locks" / name
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -143,7 +144,7 @@ def lock(name, what):
     except OSError as e:
         return None, f"cannot lock {what} ({path}): {e.strerror or e}"
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fcntl.flock(fd, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
         return fd, None
     except OSError as e:
         os.close(fd)

@@ -2,15 +2,18 @@
 Named gaterun: kit/scripts/gates.py shares sys.path in tests/prop.py. Mixed into TaskRun."""
 import sys
 sys.dont_write_bytecode = True
+import os
 import re
 import shutil
 import signal
 import subprocess
+import time
 
 import escalation
 import gatebox
 from halt import Halt
-from core import _killpg
+from core import _killpg, stop_requested
+from workspace import lock
 
 ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker daemon", "docker: command not found", "docker: not found",
               "command not found: docker", "permission denied while trying to connect to the Docker daemon",
@@ -30,6 +33,26 @@ def one_block(text):
     return sum(l == "### Gates" for l in lines) == 1 and lines[-1].startswith("- verdict: ")
 
 
+def verdict(rc, out, container=True):
+    """rc (0 green, 1 red) when a finished gate run reads as the gates' own verdict; else the Halt for what ended it: a Docker
+    fault in red output is the host's (`docker`), a capped output (container only: a host run has no cap) is `gate-limit`, an rc
+    other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is a tripwire. The task's station asks;
+    the story's tip gates will (v090 task 16)."""
+    fault = rc and env_fault(out.read_text(errors="replace"))
+    if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
+        line = escalation.clean(fault, 200)
+        raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
+    capped = container and rc and out.stat().st_size >= gatebox.OUT_MAX
+    if rc == -signal.SIGXFSZ or capped:  # guard: ORCH_SELFTEST_ONLY=o6b
+        # the docker client is Go: it ignores SIGXFSZ, so a capped write is EFBIG and a plain rc 1 with the file at the cap
+        raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
+    if rc not in (0, 1):
+        raise Halt(1, f"gates exited {rc} (neither green nor red)", kind="unexpected")
+    if rc == 0 and not one_block(out.read_text(errors="replace")):
+        raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="tripwire")
+    return rc
+
+
 class Gates:
     """Hands the line the gate rc and its output file."""
     jdk = None  # the base's .sdkmanrc java id, once Prepare.jdk_prep installed it (container runtime)
@@ -46,19 +69,7 @@ class Gates:
             raise Halt(1, f"gates timed out after {self.cfg['timeout_s']}s", kind="gate-limit")
         self.verify("gates")  # gate commands run worker code: they may not touch the base, the sandbox or any ref either
         self.journal.write("gate", rc=rc, round=self.round, output=str(out))
-        fault = rc and env_fault(out.read_text(errors="replace"))
-        if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
-            line = escalation.clean(fault, 200)
-            raise Halt(1, f"environment (gate output, quoted): {line!r} ({out.name})", kind="docker")
-        capped = self.cfg["runtime"] == "container" and rc and out.stat().st_size >= gatebox.OUT_MAX  # the cap is container-only
-        if rc == -signal.SIGXFSZ or capped:  # guard: ORCH_SELFTEST_ONLY=o6b
-            # the docker client is Go: it ignores SIGXFSZ, so a capped write is EFBIG and a plain rc 1 with the file at the cap
-            raise Halt(1, f"gate output over {gatebox.OUT_MAX} bytes ({out.name})", kind="gate-limit")
-        if rc not in (0, 1):
-            raise Halt(1, f"gates exited {rc} (neither green nor red)", kind="unexpected")
-        if rc == 0 and not one_block(out.read_text(errors="replace")):
-            raise Halt(1, f"green gate output must end in exactly one Gates block ({out.name})", kind="tripwire")
-        return rc
+        return verdict(rc, out, self.cfg["runtime"] == "container")
 
     def gate_container(self, out, env):
         """The Gates in a throwaway container on a fresh export of the head (gatebox); None on timeout."""
@@ -71,8 +82,12 @@ class Gates:
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
                                m2=gatebox.runs_maven(self.base_wt), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
                                jdk=self.jdk, docker=bool(c.get("gate_docker")))
-            with gatebox.sidecar(name, c, env):
-                rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+            fd = self.gate_lock()
+            try:
+                with gatebox.sidecar(name, c, env):
+                    rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)  # timeout_s counts from here, after the wait
+            finally:
+                os.close(fd)
             used = gatebox.disk_use(dest)
             if used > gatebox.EXPORT_MAX:  # after the run: the export is read-only since v262, so only the fetch can make it this big
                 shutil.rmtree(dest, ignore_errors=True)
@@ -82,6 +97,26 @@ class Gates:
             if out.exists():
                 self.outputs.append(out)
             raise Halt(1, f"gate container: {e}", kind="gate-limit" if "export grew" in str(e) else "infra")
+
+    def gate_lock(self):
+        """The fd that holds STATE/locks/gates.lock: one task gate container at a time on this host (REQ-V090-07), however many
+        lines run; the story tip's gate run joins it in v090 task 16. STOP is read before the wait and again once the lock is
+        held, so a STOP set during the wait starts no gate.
+        gate_wait journals the seconds waited."""
+        if stop_requested():
+            raise Halt(3, "STOP file present")
+        t = time.monotonic()
+        fd, why = lock("gates.lock", "the gate lock", wait=True)
+        if why:
+            raise Halt(1, why, kind="infra")
+        try:
+            self.journal.write("gate_wait", seconds=round(time.monotonic() - t, 1))
+            if stop_requested():
+                raise Halt(3, "STOP file present")
+        except BaseException:  # a failed journal write or the STOP: the lock goes with it
+            os.close(fd)
+            raise
+        return fd
 
     def gates_host(self, out, env):
         """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""

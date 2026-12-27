@@ -82,6 +82,7 @@ def main(argv=None, state=STATE):
     t.add_argument("n", type=int)
     t.add_argument("--sandbox", type=Path, required=True)
     t.add_argument("--plan", type=int, help="plan issue number: turns platform mode on (needs config platform, runtime container)")
+    t.add_argument("--batch", help="the batch this run is one of: recorded on task_start")
     b = sub.add_parser("board", help="write ~/.specter-run/board.html")
     b.add_argument("--open", action="store_true")
     b.add_argument("--demo", action="store_true", help="write board-demo.html from a synthetic run instead")
@@ -127,7 +128,7 @@ def main(argv=None, state=STATE):
         if rc is not None:
             return rc
     try:
-        return run_task(cfg, Path.cwd(), args.feature, args.n, args.sandbox.resolve(), journal, plat)
+        return run_task(cfg, Path.cwd(), args.feature, args.n, args.sandbox.resolve(), journal, plat, batch=args.batch)
     finally:
         if plat:
             plat.close()
