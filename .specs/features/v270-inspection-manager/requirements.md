@@ -29,7 +29,7 @@ through `orchestrator/escalation.py`). Everything else on its card is done by th
   every note of every round to pick the open ones.
 - **Filing the story's follow-up issue.** #638 (v255, 29 items from 7 task PRs and the story PR) and #647 (v260, 15 items) were written by
   hand from the task PRs' review notes and the requirements' Out of scope. Factory runs instead file one issue per task
-  PR (`orchestrator/publish.py#follow_up`): N issues per story, none holding the story's Out of scope.
+  PR (`orchestrator/publish.py`'s `follow_up`, removed in task 4): N issues per story, none holding the story's Out of scope.
 
 What already exists and stays: the risk label (`kit/scripts/tiers.py`, run from a trusted copy at the base; a file no row
 matches, or a guarded one, takes the last row, deep); the verdict table and its parser (`orchestrator/review.py#parse_review`,

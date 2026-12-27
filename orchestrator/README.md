@@ -175,7 +175,8 @@ Every write checks STOP and the plan issue's `specter:stop` label first (exit 3)
   <PR>`; an escalation or a release rewrites it) and an optional `- batch:` line, written by `record.py#plan_comment` under
   `~/.specter-run/locks/plan-<feature>.lock` from its read to its write, so two runs of one feature keep both their rows.
 - **Escalation.** The draft PR is labelled `specter:escalated` and commented, or a bot issue is opened; the plan comment on the
-  `--plan` issue is the claim. `advisories.md` becomes one `specter:follow-up` issue per PR. The label holds the task until a
+  `--plan` issue is the claim. A task run files no follow-up issue: `advisories.md` stays in the PR's Review table, and the story
+  files one issue at close (below). The label holds the task until a
   maintainer clears it, as [`docs/run-the-factory.md`](../docs/run-the-factory.md#after-a-run) says.
 
 ### Onboard a repo (`onboard.py`)
@@ -286,7 +287,11 @@ a time unless one is held) to a draft story PR. One call reads the story's stage
 its pick order as `up_next` (each pick with its verdict from `pick_order.py`, those after the carried one `queued`) at no extra
 platform call; `--survey` journals every pick's verdict and takes no step (a dry run, exit 0). The spec station
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
-within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR. At story end `operations.py` removes the ended
+within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR. At close, after the tip is gated, `follow_up.py`
+runs the orchestrator's own `kit/scripts/inspection.py follow-up` as a child and files the story's one follow-up issue
+(`specter:follow-up`, marker `follow-up story=<feature>`; a rerun edits one bot comment on it in place) from the merged task PRs'
+advisories and the requirements' Out of scope; section 6 names it, and a failure is a line there with the command, never a
+hold. At story end `operations.py` removes the ended
 runs' containers, networks and work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
 registrations; a live run keeps everything, journals stay, remote branches are listed, never deleted, and a failure is a line
 in the one digest it posts (on `organize.status_issue` when set), never a hold. Exit: 0 waiting on a person or nothing picked, 1 held,

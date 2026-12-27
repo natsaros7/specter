@@ -273,8 +273,8 @@ class Reconcile:
         self.mark_start()  # right after the claim write, so any later escalation belongs to a run the reconciler sees
 
     def recover(self, d):
-        """Resume rows 3 and 4: the branch is pushed, so the PR is created from the kept pr.md (3) or the bot's own PR adopted (4); the follow-up
-        and the plan row finish; a draft (not ready) goes on to its escalation, as the first run would have. Exit 0, or the Halt."""
+        """Resume rows 3 and 4: the branch is pushed, so the PR is created from the kept pr.md (3) or the bot's own PR adopted (4); the plan row
+        finishes (a task run files no follow-up issue); a draft (not ready) goes on to its escalation, as the first run would have. Exit 0, or the Halt."""
         run_id, push = d["push"]
         self.runs, self.head = STATE / "runs" / run_id, push["head"]
         hold = push.get("kind") == escalation.HOLD  # [REQ-V450-03] a resumed hold stays one
