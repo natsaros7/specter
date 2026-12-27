@@ -67,10 +67,14 @@ managers answer routed halts only, the Board sits for retros only, and gate insp
 Next, for 0.17 (the [milestones](https://github.com/natsaros7/specter/milestones) hold the issues):
 
 - A whole code story: url-shortener's Redis cache story to its story PR, graded by the maintainer (#542).
-- Any default branch: the factory on a repository whose default branch is not `main` (#839).
 - The remaining seats: a Build manager, a Board on demand, gate inspection, an Organizer with no step-ins (#597).
 - Parallel builders: up to three agents on one story, each in its own box (#332).
-- PRs waiting for you: the control room lists them from a real refresh, not a hand-made snapshot (#845).
+- Offline gate caches: each project's dependencies cached once, so a gate never waits on the network (#861).
+
+Already on `main` for 0.17: the factory runs on a repository whose default branch is not `main` (#839). The control
+room lists the PRs waiting for you from a real refresh (#845). The gates are faster (#656): a docs-only change clears
+them in 12 s instead of 101 s, and a code change that touches guarded lines in 112 s instead of 199 s. The bar into the
+default branch is one command, so a move of the base costs one gate run instead of a rebase, a gate run and a new review.
 
 ## 1.0: any repository
 
