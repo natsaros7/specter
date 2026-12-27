@@ -5,12 +5,14 @@ import subprocess
 import sys
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
 sys.dont_write_bytecode = True
 from operations_test import BOX, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
 import follow_up  # noqa: E402
 import organize  # noqa: E402
+import publish  # noqa: E402
 from record import FOLLOW_UP  # noqa: E402
 
 FILL = "**In one line:** a task.\n\n<!-- pr_body:fill -->\n### Review\nVERDICT: CLEAN\n%s\n<!-- /pr_body:fill -->\n"
@@ -158,6 +160,19 @@ class FollowUpTest(Base):
         o.close(self.story, "f")
         section = edits[0].split("## 6. ")[1].split("\n\n")[0]
         self.assertIn("- follow-up: https://github.com/o/r/issues/90 (3 items)", section)
+
+
+class BarCheckTest(unittest.TestCase):
+    """#901: publish's pr_body child, like follow_up's, names its timeout when it runs past it, never its argv (local paths)."""
+    def test_should_name_the_timeout_not_the_argv_when_the_bar_check_child_runs_past_it(self):
+        logged = []
+        r = SimpleNamespace(base_wt=Path("/nowhere"), post_text=lambda: "body", head="h", stop=None,
+                            journal=SimpleNamespace(write=lambda event, **k: logged.append((event, k))))
+        late = subprocess.TimeoutExpired([sys.executable, "-I", "-B", "-c", "import json  # the child script"], 60)
+        with mock.patch.object(publish.subprocess, "run", side_effect=late):
+            publish.Publish.bar_check(r)
+        self.assertEqual(r.stop.reason, "pr_body: the check did not run: it ran past 60 s")
+        self.assertEqual(logged, [("pr_body", {"findings": ["the check did not run: it ran past 60 s"]})])
 
 
 if __name__ == "__main__":
