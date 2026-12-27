@@ -52,6 +52,9 @@ Read from the operator's shell, never from the config:
   dispatch no agent.
 - `SPECTER_EGRESS_WAIT_S`: seconds a container task waits for the egress relay's ready line (default 10, range above 0 up to
   300); a bad value halts `infra` before anything is made (`orchestrator/egress.py#start`).
+- `SPECTER_APP_KEY_FILE` and `CREDENTIALS_DIRECTORY`: where `orchestrator/app-token.sh` finds the GitHub App's key off the
+  Keychain, a chmod-600 PEM file or a systemd unit's credentials folder; `orchestrator/platform_gh.py#mint` hands both to
+  `token_cmd`, paths only, never the key.
 - `SPECTER_BOX_GONE_S`: seconds a killed box may take to stop before the run halts (default 5, range 0 to 300; any other
   value keeps 5). A shorter wait only halts sooner (`orchestrator/core.py#_box_kill`); the selftest sets 0.5.
 
@@ -69,9 +72,9 @@ The headless `claude` CLI as probed on 2026-11-29 (claude 2.1.332), the record b
   three flags to an existing config by hand; a runner that needs a new tool names it in both lists.
 - The runner's `model` key must equal the `--model` (or `--model=`) in its `cmd`, when `cmd` names one: the PR's
   `reviewer:` line and the inspector-differs-from-builder check read `model`.
-- Auth: the CLI reads its login from the macOS keychain, found through `HOME` plus **`USER`**. With only the default
+- Auth: on macOS the CLI reads its login from the Keychain, found through `HOME` plus **`USER`**. With only the default
   allowlist (no `USER`) it prints `Not logged in`; `LOGNAME` alone does not help. So `config.example.json` sets
-  `env_pass: ["USER"]`. No API key or token variable is needed or passed. Never print or log a credential.
+  `env_pass: ["USER"]`. On Linux it reads `~/.claude/.credentials.json` through `HOME`; `USER` does no harm there. No API key or token variable is needed or passed. Never print or log a credential.
 - Print mode denies, it does not prompt: `Bash` (even `ls`) is denied under that allowlist and listed in
   `permission_denials` of the JSON result. The agents get file tools only; the orchestrator runs the gates.
 - The result object reports tokens (`usage.input_tokens`, `cache_creation_input_tokens`, `cache_read_input_tokens`,

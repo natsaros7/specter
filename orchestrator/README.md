@@ -136,8 +136,9 @@ run in a second, network-less container (with `gate_docker` on, the gate reaches
    `docker run --rm -v <gate_cache>:/from:ro -v specter-box-m2:/to specter-box:0.2 sh -c 'cp -a /from/m2/. /to/'` (add
    `--user 0` if the volume is root-owned); both again when the dependencies change. shortcut: shared box cache, re-seed it per
    run when that matters.
-3. The agent sets the token for the run's command only, from the Keychain, never printed or in a file:
-   `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w) python3 ...`. It reaches the box by
+3. The agent sets the token for the run's command only, never printed: on macOS from the Keychain,
+   `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w) python3 ...`; on Linux from a file
+   only the factory's user reads, `CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/.specter-keys/claude-token) python3 ...`. It reaches the box by
    name only; `load_config` exits 2 when it is unset, except for `organize.py --survey` and `--dry-run`, which dispatch no
    agent.
 4. Use `config.container.example.json`: `container_allowed`, box and gate sizes, `egress_allow`, and runners with

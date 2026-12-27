@@ -221,7 +221,7 @@ grep -E '^[[:space:]]*if:' "$AM" | grep -qF -e 'github.event.pull_request.base.r
 for k in 'docker run --rm --memory 2g' 'Colima' 'only `$HOME`' 'SECURITY.md'; do grep -qF -e "$k" "$KIT/kit/playbooks/setup.md" || fail "14b: setup.md does not name $k"; done
 # an empty mount (gates.sh with no tests/ beside it) refuses with exit 2; needs Docker, which the gates container lacks
 if docker info >/dev/null 2>&1; then
-  mkdir -p "$TMP/t14m/x"; cp "$KIT/tests/gates.sh" "$TMP/t14m/x/"
+  mkdir -p "$TMP/t14m/x"; cp "$KIT/tests/gates.sh" "$TMP/t14m/x/"; git init -q "$TMP/t14m"  # a checkout, dirty: the mount path (#892)
   rc=0; out=$(sh "$TMP/t14m/x/gates.sh" --docker 2>&1) || rc=$?
   [ "$rc" = 2 ] && echo "$out" | grep -qF "gates: /src is empty (does your container runtime share this path?)" || fail "14b: empty mount gave rc=$rc: $out"
 else echo "14b: empty-mount row skipped, no Docker reachable"; fi

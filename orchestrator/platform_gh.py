@@ -28,11 +28,14 @@ class Stop(Exception):
     pass
 
 
+KEY_SOURCE = ("SPECTER_APP_KEY_FILE", "CREDENTIALS_DIRECTORY")  # where app-token.sh finds the App key off macOS: paths, never the key (#892)
+
+
 def mint(cmd, cwd):
     """token_cmd's one line, run from cwd (an empty directory, not the checkout, so the command's path is absolute), or
     PlatformError. Neither the output nor the exception text is ever quoted: either may hold the token."""
     try:
-        r = subprocess.run(cmd, env=core.child_env(), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, cwd=cwd)
+        r = subprocess.run(cmd, env=core.child_env(*KEY_SOURCE), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30, cwd=cwd)
     except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # never str(e): it may quote the output
         raise PlatformError(f"token_cmd failed to run ({type(e).__name__})")
     lines = r.stdout.splitlines()
