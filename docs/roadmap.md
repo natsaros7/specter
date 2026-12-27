@@ -5,34 +5,40 @@ sets the goal and approves the spec, the factory builds it task by task, and the
 says what has shipped, what comes next and where it is all going. It is the one roadmap: the
 [milestones](https://github.com/natsaros7/specter/milestones) hold the issues, and this page holds the story.
 
-![Specter roadmap: the shipped releases, 0.16.0 now, then next and 1.0, and where each of the eight vision points stands](img/roadmap-timeline.svg)
+![Specter roadmap: the shipped releases, 0.17.0 now, then next and 1.0, and where each of the eight vision points stands](img/roadmap-timeline.svg)
 
-![Burndown: open issues per milestone over time, for 0.14.0, 0.15.0 and v1](img/burndown.svg)
+![Burndown: open issues per milestone over time, for 0.14.0, 0.15.0, v1 and next](img/burndown.svg)
 
-## Where it stands: 0.16.0, watch the factory
+## Where it stands: 0.17.0, the factory on more repositories
 
-0.16.0 makes the factory something you can watch. The control room follows one task through it: a floor of twelve
-stations from the story's pick to its close, who ran each (agent and model), how long it took and what it cost, and under
-it a trace that puts every tool call of the task's agents on the run's real time. It works on a live run and on any past
-one that still has its journal, so a demo can replay a task the factory ran before.
+0.17.0 takes the factory to more repositories. It runs on a repository whose default branch is not `main`, its host
+may be Linux with plain Docker as well as a Mac, and a Maven or npm project's gates read its own dependency cache
+offline. In the container runtime, a task that names one of the project's gate scripts or toolchain pins now gets
+built, and its PR waits for the maintainer's review instead of the run refusing it.
 
 The proof from 0.15.0 stands: on [url-shortener](https://github.com/natsaros7/url-shortener) (Java 25, Spring Boot) the
 factory carried a whole card from the pick to the merged story PR on 2026-12-22, card #45: three task PRs merged at the
-bar with no fix round, 2.05 USD and about 20 minutes of factory time. The bugs its runs found are fixed, or tracked in
-the v1 milestone.
+bar with no fix round, 2.05 USD and about 20 minutes of factory time. Its Redis cache story (#542) is the next proof.
 
-What 0.16.0 ships:
+What 0.17.0 ships:
 
-- **Follow one task.** `orchestrator/specter_run.py serve --detach` serves the control room at `http://127.0.0.1:8765/`.
-  The floor shows where the task is, the trace replays its tool calls with a playhead, and on a live run the playhead
-  follows it. `?run=<id>` opens any run that has a journal.
-- **Up next.** The rail opens with the organizer's own pick order: the story it carries next, and a one-word reason why
-  each other pick waits.
-- **One theme picker.** Every page specter ships follows the system's light or dark setting, and one click switches it.
-- **One docs path.** The README gives one reading order, every stop names the next, and the overview has a run order
-  for a demo.
-- **Fewer surprises.** A task that must write a CI workflow stops before any spend, a killed run's containers
-  are removed at story end, and a brand-new repository installs and sets up as GO.md says.
+- **Any default branch.** The factory reads the default branch's name from the platform, and the auto-merge template
+  runs for a PR into it, whatever its name (#839).
+- **A Linux host.** The App key comes from a file only its owner can read, or a systemd credential, beside the macOS
+  Keychain. The runbook gives the Linux path, an SSH tunnel to the control room and a systemd timer for the chores.
+  A gate run on bare Linux proves it; no task has run there yet (#892).
+- **Offline gate caches.** `specter_run.py cache` fills a project's Maven and npm cache once and proves it offline, so a
+  missing dependency fails a gate in seconds instead of hanging on the network (#861).
+- **Gate scripts a task names.** In the container runtime a task that names `scripts/`, `mvnw` or a toolchain pin is
+  built, gated and reviewed, then its draft PR waits for the maintainer; a script a Gates row runs stays a hard stop (#888).
+- **Faster gates.** A docs-only change clears the gates in 12 s instead of 101 s, and `main_bar.py` runs the bar into the
+  default branch in one command, so a move of the base costs one gate run instead of a rebase and a new review (#656).
+- **One follow-up per story.** At a story's close the factory files one follow-up issue from its merged task PRs' open
+  advisories, and `inspection.py` gives a review its depth and brief from the risk label (v270).
+- **Waiting on you, true.** The control room lists the PRs that really wait for you, from a dated refresh (#845, #852).
+
+One limit stays: on an account whose managed settings ask before an agent edits a `.sh` file, the box can't write one, so
+such a task still lands by hand (#894).
 
 The factory never runs on specter itself. Specter is built by hand, and the factory's bugs come back as issues.
 
@@ -53,28 +59,26 @@ Dates are those of each release's note in the CHANGELOG; a release's git tag can
 | 0.13.0 | 2026-12-09 | The orchestrator's first slice, the container runtime and the board; the operating model in the kit |
 | 0.14.0 | 2026-12-14 | Card to story PR: task PRs into an integration branch, the organizer, one look for every page |
 | 0.15.0 | 2026-12-22 | The lean factory on a real repository: url-shortener, a whole card to a merged story PR |
-| 0.16.0 | 2026-12-25 | Watch the factory: the control room follows one task (above) |
+| 0.16.0 | 2026-12-25 | Watch the factory: the control room follows one task through the factory, live or replayed |
+| 0.17.0 | 2026-12-28 | The factory on more repositories: any default branch, a Linux host, offline gate caches (above) |
 
 The [changelog](../CHANGELOG.md) has every change.
 
-## Next: 0.17, a whole code story on a real repository
+## Next: 0.18, a whole code story on a real repository
 
 The factory is drawn as a small company ([org chart](../kit/docs/org-chart.html)). Today the Builder, the Inspector and
 Gates & tools hold their seats in full. The Planner mostly does: the spec station and the fix round are code, while the
-goal brainstorm is by hand. The Organizer and the Operations manager hold theirs in part. The Build and Inspection
-managers answer routed halts only, the Board sits for retros only, and gate inspection is not built.
+goal brainstorm is by hand. The Organizer and the Operations manager hold theirs in part. The Build manager answers
+routed halts only; the Inspection manager also sets each review's depth and, since 0.17, files a story's one follow-up
+issue. The Board sits for retros only, and gate inspection is not built.
 
-Next, for 0.17 (the [milestones](https://github.com/natsaros7/specter/milestones) hold the issues):
+Next, for 0.18 (the [milestones](https://github.com/natsaros7/specter/milestones) hold the issues):
 
 - A whole code story: url-shortener's Redis cache story to its story PR, graded by the maintainer (#542).
+- Account rules in the box: a task the account's settings would refuse stops before any spend (#894).
 - The remaining seats: a Build manager, a Board on demand, gate inspection, an Organizer with no step-ins (#597).
 - Parallel builders: up to three agents on one story, each in its own box (#332).
-- Offline gate caches: each project's dependencies cached once, so a gate never waits on the network (#861).
-
-Already on `main` for 0.17: the factory runs on a repository whose default branch is not `main` (#839). The control
-room lists the PRs waiting for you from a real refresh (#845). The gates are faster (#656): a docs-only change clears
-them in 12 s instead of 101 s, and a code change that touches guarded lines in 112 s instead of 199 s. The bar into the
-default branch is one command, so a move of the base costs one gate run instead of a rebase, a gate run and a new review.
+- A house rules view: the rules and limits the factory runs by, on one page of the control room (#844).
 
 ## 1.0: any repository
 
@@ -91,12 +95,12 @@ On GitHub, #542 sits in the milestone "v1 — lean factory in real use"; the mil
 ## The vision
 
 The maintainer set the operating model on 2026-12-04 (#343, picture in
-[factory-operating-model.html](design/factory-operating-model.html)). Eight points, and where each stands in 0.16.0:
+[factory-operating-model.html](design/factory-operating-model.html)). Eight points, and where each stands in 0.17.0:
 
 | # | The point | Today |
 |---|---|---|
 | 1 | **Goal first.** The maintainer and the Planner talk the goal through until the feature is clear. | By hand. The spec station turns the agreed goal into a spec in code. |
-| 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | In part: one story issue, its plan and its task PRs sit on GitHub; follow-ups still land as loose issues. |
+| 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | In part: one story issue, its plan, its task PRs and, since 0.17, its one follow-up issue sit on GitHub. |
 | 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR, and the control room shows its pick order. Waves and phases are by hand. |
 | 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats; most managers answer only those. |
 | 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | In part: the ladder and its rungs are code; the Board sits for retros only; the three-option brief is parked (#504). |
