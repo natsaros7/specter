@@ -88,6 +88,8 @@ python3 .specs/kit/scripts/pr_body.py check [FILE | - | --pr N --repo R]  # summ
 python3 .specs/kit/scripts/pr_body.py skeleton  # a body to start from: the labels the check reads, every slot a placeholder it flags
 python3 .specs/kit/scripts/pr_body.py fill --pr N --repo R --gates G --review V  # write the Gates block and review between the fill markers
 python3 .specs/kit/scripts/handover.py --pr N --repo R --task FEATURE/N [--shots DIR]  # tick, push, evidence links, hygiene, body check
+python3 .specs/kit/scripts/inspection.py brief --specs .specs --range B...H --feature F --out D [--since P --prev V]  # the review depth from the label, review.patch and brief.md (with --since: fix.patch and the old blockers to close)
+python3 .specs/kit/scripts/inspection.py gates-line --review V --gates G  # the review's gates line to rc 0 or 1 from the gate file, at the same sha
 python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S] [--config FILE] [--skip-track]  # merge a task PR at the bar (exit 3: merged, clear, audit)
 python3 .specs/kit/scripts/main_bar.py <pr> --repo R --review V [--specs S] [--out D] [--rounds N]  # a PR into the default branch: merge the base in, gate it, fill, check, provenance, the merge line
 python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--config FILE] [--skip-track]  # landing audit; --skip-track: no board

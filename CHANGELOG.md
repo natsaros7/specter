@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `inspection.py`: a review's depth and brief from the label (v270 task 1, #650)
+
+- `inspection.py brief` labels a range with the kit's own tier code and prints `depth: deep, adversarial` or `depth:
+  standard`, with the files that set it. It writes `review.patch` and `brief.md` (the Inspector prompt, filled). With
+  `--since PREV --prev FILE`, a re-review gets `fix.patch` and the old review's open blockers to close.
+- `inspection.py gates-line` sets the review's gates line to `rc 0` or `rc 1` from the gate file, only at the same sha.
+- The Inspector card and the review prompt ask for three parts: blockers, advisories and notes.
+
 ### Changed, shared state safe for parallel task lines (v090 task 15, #332)
 
 - In the container runtime one task's gate container runs at a time on the host: a run waits for

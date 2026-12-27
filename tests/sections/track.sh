@@ -94,4 +94,6 @@ fi; if sect 33c "handover.py: tick, evidence links, hygiene and the body check (
 python3 "$KIT/tests/handover_test.py" || fail "33c: a handover case failed (FAIL lines above)"
 fi; if sect 33d "main_bar.py: merge the base in, gate it, fill, check, provenance, the tip re-checked (tests/main_bar_test.py)"; then
 python3 "$KIT/tests/main_bar_test.py" || fail "33d: a main bar case failed (FAIL lines above)"
+fi; if sect 33e "inspection.py: the depth and brief from the label, the scoped re-review, the gates line, advisories (tests/inspection_test.py)"; then
+python3 "$KIT/tests/inspection_test.py" || fail "33e: an inspection case failed (FAIL lines above)"
 fi
