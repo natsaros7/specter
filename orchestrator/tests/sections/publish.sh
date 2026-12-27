@@ -89,7 +89,7 @@ jq15 issues 'd[0]["body"]' | grep -q 'Review at fix round' && ! jq15 issues 'd[0
   && jq15 comments '[c for c in d if c["issue"]==1][0]["body"]' | grep -qxF "<!-- specter:bot obj=follow-up task=f/1 head=$head -->" || fail "o15: the PR wants one comment linking the follow-up, marked"
 [ "$(jq15 comments 'len([c for c in d if c["issue"]==7])')" = 1 ] && jq15 comments '[c for c in d if c["issue"]==7][0]["body"]' | grep -qxF "<!-- specter:bot obj=plan task=f -->" \
   && jq15 comments '[c for c in d if c["issue"]==7][0]["body"]' | grep -q "^- task 1: .*pull/1" || fail "o15: one plan comment on the plan issue, its row naming the PR: $(cat "$HOME/gh.comments")"
-[ "$(grep -c -- '^--- api -X POST repos/o/r/issues/7/comments' "$GL")" = 1 ] && [ "$(grep -c -- '^--- api -X PATCH repos/o/r/issues/comments/' "$GL")" -ge 2 ] || fail "o15: the plan comment is created once and edited after: $(grep -- '^--- api' "$GL")"
+[ "$(grep -c -- '^--- api -X POST repos/o/r/issues/7/comments' "$GL")" = 1 ] && [ "$(grep -c -- '^--- api -X PATCH repos/o/r/issues/comments/' "$GL")" = 1 ] || fail "o15: the plan comment is created once (claimed) and edited once (in review, #656 P6): $(grep -- '^--- api' "$GL")"
 ! grep -qE -- '^--- (issue edit 7|api -X PATCH repos/o/r/issues/7( |$))' "$GL" || fail "o15: a call edits the plan issue"
 python3 -c '
 import json, sys
