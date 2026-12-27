@@ -7,7 +7,8 @@ Spec: `.specs/features/v160-run2-fixes/design.md`, Task 2 (#307). An agent runs 
 
 ```
 docker image inspect specter-box:0.2 >/dev/null     # built per orchestrator/README.md "Container runtime", step 1
-export CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w)
+export CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s specter-factory-claude -w)   # macOS
+export CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/.specter-keys/claude-token)                         # Linux: a 600 file
 sh tests/live/box/permissions.sh > ~/permissions-$(date -u +%Y%m%d).txt 2>&1; echo "rc=$?"
 ```
 

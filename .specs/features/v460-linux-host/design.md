@@ -37,6 +37,11 @@ The proof runs on the `factory` Colima VM: Ubuntu 24.04.4, Docker 29.5.2, user `
 the factory's state folder (`~/.specter-run`) and the two secrets sit on the VM's own disk; only the GitHub remote and the
 Claude API are shared with the Mac. Each finding and its fix is listed here as the run shows it.
 
+| Finding | Where | Fix |
+|---|---|---|
+| G3 14b, the empty-mount refusal, ran only where Docker answers without `--docker`, and its fixture was no git checkout, so `--docker needs a git checkout` fired first: red on a bare Linux run (and on a bare Mac with Docker) | `tests/sections/ready.sh` | the fixture folder is `git init`ed: the dirty-tree mount path, whose `/src is empty` refusal the case tests |
+| `token_cmd` ran with the child allow-list only (`PATH`, `HOME`, `LANG`, `TERM`), so `SPECTER_APP_KEY_FILE` and `CREDENTIALS_DIRECTORY` never reached `app-token.sh` | `orchestrator/platform_gh.py#mint` | `mint` adds the two names (`KEY_SOURCE`): paths, never the key |
+
 ## The docs ([REQ-V460-04])
 
 The run docs name both paths side by side; the chores page adds a systemd user timer and a cron line next to the launchd

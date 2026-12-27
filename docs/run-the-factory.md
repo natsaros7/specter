@@ -5,13 +5,15 @@ told "onboard <repo>" or "run <story> on <repo>". The maintainer does four thing
 escalations, and merge the story PR. The worked example is `natsaros7/url-shortener`. What the factory does inside a run is in
 [how it works](how-it-works.md); every config key is in [factory-config.md](factory-config.md).
 
-Today the factory runs on macOS only: it keeps its secrets in the macOS Keychain, and its steps below start Docker in Colima. Start it from a
-Claude Code session in a specter checkout with one line: *"Follow docs/run-the-factory.md: onboard <owner>/<repo>"*.
+The factory runs on macOS, with its secrets in the Keychain and Docker in Colima, and on Linux (Ubuntu 24.04, a VPS for
+instance), with plain Docker and its secrets in files only the factory's user can read. Where a step differs, it gives both.
+Start it from a Claude Code session in a specter checkout with one line: *"Follow docs/run-the-factory.md: onboard
+<owner>/<repo>"*.
 
 Four one-time steps need the maintainer's own login, and the agent asks for each when it gets there: create the factory's
-GitHub App (step 3 below), create the Claude token (`claude setup-token`) and put it in the Keychain, put the App's private
-key in the Keychain (`orchestrator/app-token.sh`'s header says how), and answer GitHub's password or 2FA prompt when the
-agent installs the App on a repository.
+GitHub App (step 3 below), create the Claude token (`claude setup-token`) and store it (step 4), store the App's private
+key (step 3; `orchestrator/app-token.sh`'s header says how), and answer GitHub's password or 2FA prompt when the agent
+installs the App on a repository.
 
 The agent works with the maintainer's `gh` login (an admin of the repository) and these placeholders: `<specter>` a specter
 checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `main`), `<owner>/<repo>` the repository,
@@ -19,7 +21,9 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 
 ## Before the first run (once per machine)
 
-1. Docker, or Colima on macOS; the agent starts the VM when it is down, outside its own process tree, so that a restart
+1. Docker. On Linux it is the system service: `sudo systemctl enable --now docker`, with the factory's user in the `docker`
+   group; the state folder (`~/.specter-run`) and the checkouts sit on the host's own disk, so nothing below about mounts
+   applies. On macOS it is Colima; the agent starts the VM when it is down, outside its own process tree, so that a restart
    ending the agent's session does not end the VM mid-run (#782): `python3 -c "import subprocess; subprocess.Popen(['colima',
    'start', '<profile>'], start_new_session=True, stdin=subprocess.DEVNULL, stdout=open('$HOME/.specter-run/colima-start.log',
    'w'), stderr=subprocess.STDOUT)"` (macOS has no `setsid`: `colima` gets its own session and launchd as parent). Then it
@@ -42,25 +46,30 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 3. The factory's GitHub App, the bot. The maintainer creates it once, in the browser: Settings, Developer settings,
    GitHub Apps, New. Repository permissions: Contents, Pull requests and Issues, each read and write (the three
    `orchestrator/app-token.sh` asks for). Uncheck Webhook. On the App's page, note the App ID (`<app id>` below) and
-   generate a private key (`.pem`); store it in the Keychain as `app-token.sh`'s header says, then delete the file. The
+   generate a private key (`.pem`). On macOS, store it in the Keychain as `app-token.sh`'s header says, then delete the file.
+   On Linux, keep it as a file only the factory's user reads, `install -m 600 <key>.pem ~/.specter-keys/factory-app.pem`,
+   and name it in the run's environment, `SPECTER_APP_KEY_FILE=~/.specter-keys/factory-app.pem` (under systemd,
+   `LoadCredential=<key item>:<path>` in the unit does the same; `app-token.sh` refuses a symlink, another owner's file or
+   any group or other permission). The
    App's bot login is `<app slug>[bot]`. Then it is installed on the repository. The maintainer's `gh` login can't add a repository to the
    App (the API wants a GitHub App user token), so the agent does it in the maintainer's browser with Claude in Chrome: it opens
    `https://github.com/apps/<app slug>/installations/new` (the Configure page when the App is already on the account), picks
    "Only select repositories", adds `<repo>` and saves; the maintainer answers a password or 2FA prompt if GitHub shows one.
    `onboard.py` (below) then checks that the App can read the repository. `orchestrator/app-token.sh` mints the bot's tokens
-   (contents, pull requests and issues write) from the App's private key in the macOS keychain, never from a file. The
+   (contents, pull requests and issues write) from that key; the key never goes on argv or into the output. The
    installation id (`<installation id>` below) is the number at the end of the installation's Configure page address.
-4. A Claude login for the box: the agent reads the token from the Keychain in the same command that starts a run, never
-   printing it or writing it to a file: `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s <item> -w) python3 ...`
-   (`orchestrator/core.py#load_config` exits 2 without it). The first read can raise macOS's Keychain dialog; the maintainer
-   allows it once.
+4. A Claude login for the box: the agent reads the token in the same command that starts a run, never printing it:
+   `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s <item> -w) python3 ...` on macOS (the first read can raise
+   the Keychain dialog; the maintainer allows it once), `CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/.specter-keys/claude-token) python3
+   ...` on Linux, the file made with `umask 077` (`orchestrator/core.py#load_config` exits 2 without it).
 
 ## Onboard a repository ("onboard <repo>")
 
 1. The agent writes `<run>/config.json` from `<specter>/orchestrator/config.container.example.json`:
    - `platform.repo`: `<owner>/<repo>`.
-   - `platform.token_cmd`: `["sh", "<specter>/orchestrator/app-token.sh", "<app id>", "<installation id>", "<keychain item>",
-     "<repo>"]`, absolute paths; the last argument is the repository's name without the owner.
+   - `platform.token_cmd`: `["sh", "<specter>/orchestrator/app-token.sh", "<app id>", "<installation id>", "<key item>",
+     "<repo>"]`, absolute paths; `<key item>` is the Keychain item or the systemd credential's name (with
+     `SPECTER_APP_KEY_FILE` set it is not read), and the last argument is the repository's name without the owner.
    - `platform.bot`: the App's bot login; `platform.bot_user_id`: its user id
      (`gh api 'users/<app slug>[bot]' --jq .id`), or the factory's commits are not attributed.
    - `platform.maintainers`: the logins whose approvals and hold releases count.
@@ -115,7 +124,8 @@ works, and `<clone>`, from which the merge bar runs; `<clone>` may be neither `<
 login in `platform.maintainers` counts (`orchestrator/organize.py#picked`).
 
 First open the control room, so the maintainer can watch the run: from `<specter>`, `python3 orchestrator/specter_run.py
-serve --detach`, then `http://127.0.0.1:8765/` in a browser. It follows one task: the floor shows its stations from the
+serve --detach`, then `http://127.0.0.1:8765/` in a browser. It listens on 127.0.0.1 only; on a remote host, open a tunnel
+from your own machine first, `ssh -N -L 8765:127.0.0.1:8765 <host>`, and use the same address. It follows one task: the floor shows its stations from the
 story's pick to its close, with who ran each, how long and at what cost, and the trace under it puts each agent's tool
 calls on a time axis. Drag the playhead to replay; `/?run=<run-id>` opens a finished run. Waiting on you lists what needs
 a person, and STOP halts the line. `serve --stop` ends it. Details: [control room](../orchestrator/README.md#control-room-serve).

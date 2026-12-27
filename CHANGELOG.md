@@ -5,6 +5,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the factory on a Linux host (#892)
+
+- `orchestrator/app-token.sh` reads the GitHub App's key from `SPECTER_APP_KEY_FILE` (a PEM file), then a systemd
+  credential (`$CREDENTIALS_DIRECTORY/<key item>`), then, on macOS only, the Keychain as before. A key file must be a regular
+  file, the caller's, with no group or other permission, and not a symlink; else it exits 2 and names why. An existing
+  `token_cmd` keeps working: its third argument is now the key's item name in any of these stores.
+- `token_cmd` gets those two variables in its environment, and nothing else beyond the child allow-list.
+- With no Docker answering, the run's preflight and `tests/gates.sh --docker` name `sudo systemctl start docker` off macOS,
+  `colima start factory` on it.
+- The run docs give the Linux path beside the macOS one: Docker as a system service, the Claude token and the App key in
+  600 files (or systemd credentials), a systemd timer for the chores, and an SSH tunnel to a remote host's control room.
+
 ### Added, `inspection.py follow-up`: a story's follow-up issue assembled from its merged PRs (v270 task 2, #650)
 
 - `inspection.py follow-up --repo R --integration BRANCH --feature F --requirements FILE [--json]` reads the PRs merged

@@ -55,6 +55,20 @@ class TokenTest(unittest.TestCase):
             self.assertNotIn("GH_TOKEN", os.environ)
 
 
+
+class MintEnvTest(unittest.TestCase):
+    def test_should_hand_token_cmd_the_key_source_names_and_nothing_else(self):  # #892: a key file or a systemd credential
+        seen = {}
+
+        def run(cmd, **kw):
+            seen.update(kw["env"])
+            return subprocess.CompletedProcess(cmd, 0, stdout="t\n", stderr="")
+        extra = {"SPECTER_APP_KEY_FILE": "/k.pem", "CREDENTIALS_DIRECTORY": "/run/credentials/x", "AWS_SECRET_ACCESS_KEY": "s"}
+        with mock.patch.dict(os.environ, extra), mock.patch.object(platform_gh.subprocess, "run", run):
+            self.assertEqual(platform_gh.mint(["mint"], "/"), "t")
+        self.assertEqual((seen["SPECTER_APP_KEY_FILE"], seen["CREDENTIALS_DIRECTORY"]), ("/k.pem", "/run/credentials/x"))
+        self.assertNotIn("AWS_SECRET_ACCESS_KEY", seen)
+
 def item(login, kind, marker="<!-- specter:bot obj=story key=5 -->"):
     return {"user": {"login": login, "type": kind}, "body": "text\n" + marker + "\n"}
 
