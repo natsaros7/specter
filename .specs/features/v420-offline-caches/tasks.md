@@ -12,11 +12,11 @@ become guarded.
   at `--network none`, from a per-project cache named in the run config, with the Node the project pins.
 - **How.** One branch `feat/861-gate-dep-caches` from `main`; serial. Every code task touches `orchestrator/*` (guarded) and
   the gate container (trust layer): built by hand on deep, one deep review. Docker only on the `factory` profile.
-- **Decisions.** Q1 to Q12 decided 2026-12-26 by the coordinating session on the recommendations (Q12 b), with four
-  conditions folded in; the maintainer may overturn any. Draft PR on #861; the spike's numbers go there as a comment.
+- **Decisions.** Q1 to Q12 decided on the recommendations (Q12 b), with four conditions folded in; Nikos approved them as
+  written 2026-12-27 (logged on #861). Draft PR #864; the spike's numbers are a comment there.
 - **Gates.** `python3 kit/scripts/gates.py --specs .specs --head <sha> --base origin/main`, rc captured.
 - **State.** Tasks 1 to 8 in on the branch, draft PR #864; the live proof is `docs/evals/2026-12-26-gate-dep-cache.md`, the
-  upgrade step is on #863; `gates.py --head 6098b98d`: ready (5 passed). Task 10's Status line waits for the maintainer's sign-off on Q1 to Q12.
+  upgrade step is on #863; `gates.py --head 6098b98d`: ready (5 passed). Task 10's Status line waits for the security re-review and the merge.
 
 - [x] 1 **Decision gate.** Q1 to Q12 recorded as `decided:` in design.md (the coordinating session, 2026-12-26), the conditions folded into the requirements — [REQ-V420-02] [REQ-V420-03] [REQ-V420-04] [REQ-V420-06] [REQ-V420-07]
 - [x] 2 **Spike the fill and the offline run on factory.** Live, by hand; numbers and miss wording into design.md · after: 1 — [REQ-V420-01]

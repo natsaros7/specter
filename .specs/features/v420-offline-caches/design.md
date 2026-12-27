@@ -249,21 +249,21 @@ maintenance on 2027-04-30, four months from now, so a shared image starts an end
 - b: Node 22 LTS copied into `specter-gate` (a pinned `node:22` image by digest, tag `specter-gate:0.3`) — no code, one Dockerfile stage; one Node for every project, and the image owns its end of life.
 - c: Each project builds its own `gate_image` `FROM specter-gate:0.2` with Node — no specter change; a hand-built image per project, and the docs carry the recipe.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q2 Where is a project's Node pin read? (with Q1 a)
 - a: The root `.nvmrc`, an exact `X.Y.Z` (an optional `v`) — as `.sdkmanrc`; a project with the pin elsewhere adds one file.
 - b: The root's, else the single `*/.nvmrc` one level down — follows a `frontend/` layout; a second pin is ambiguous and halts.
 - c: `engines.node` in `package.json` when it is an exact version — no new file; a range needs a resolver with network.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q3 What shape does the config key take?
 - a: One key, `gate_cache: "<volume>"`, one volume with `m2/` and `npm/` — one mount, one fill, one stamp; refreshing one ecosystem refills both.
 - b: One key per ecosystem (`gate_m2`, `gate_npm`) — refresh each alone; two mounts, two stamps, more keys to document.
 - c: An object, `gate_cache: {"volume": …, "fill": [command]}` — a project-declared fill; more to validate, and the fill command is project text run with network.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q4 Who runs the fill?
 - a: A new subcommand, `specter_run.py cache [--ref]`, run by the operator agent at onboarding and when asked — explicit, reuses the run's config and gate code; one more command in the docs.
@@ -271,7 +271,7 @@ maintenance on 2027-04-30, four months from now, so a shared image starts an end
 - c: Automatically, in `prepare` when the stamp is missing or stale — no operator step; runs project code with network inside a task run, on a base that may hold unreviewed story code.
 - d: A documented `docker run` only — no code; nothing verifies or stamps it.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q5 What does the fill run?
 Interlocks with Q12: with a, rows must not hard-code offline flags (`-o`, `--offline`), or the networked run cannot fetch.
@@ -279,7 +279,7 @@ Interlocks with Q12: with a, rows must not hard-code offline flags (`-o`, `--off
 - b: Per-ecosystem commands found in the tree (`./mvnw -B dependency:go-offline` beside each wrapper, `npm ci` beside each lock file) — faster; `go-offline` is known to miss what plugins resolve at run time, and the proof run still decides.
 - c: A command the project declares (Q3 c) — the project knows best; more project text run with network.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q6 Which commit may fill the cache, and how is the fill contained?
 The fill runs project code with network and writes what every later gate trusts.
@@ -287,39 +287,39 @@ The fill runs project code with network and writes what every later gate trusts.
 - b: Any run's base, integration branches included — refills mid-story; agent-written code that no human merged writes the cache.
 - c: The host, outside containers — no image needed; host-arch binaries (protoc, SWC) land in the cache and the host runs project code.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q7 What happens when the cache does not match the code?
 - a: The stamp's lock-file hashes against the base journal `stale`; a red gate with a cache-miss line halts `infra` naming the refill — no false stops, and a task that adds a dependency is held, not failed three times.
 - b: Halt whenever a lock file differs from the stamp — catches every drift early; stops every task after one that touched a `pom.xml`.
 - c: Nothing: a red gate is a red gate — no code; fix rounds an agent cannot win.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q8 When is the cache mounted?
 - a: Whenever `gate_cache` is set — the key says the project wants it; `runs_maven` goes; every round pays the copy.
 - b: Only when a row names `mvn`, `mvnw`, `npm` or `npx` (today's `runs_maven`, widened) — skips the copy for other rows; a word list to keep in step with tools.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q9 What is the key's default, and how does acme move?
 - a: No default (no cache); acme's factory eval names its own `gate_cache`, filled by the new command; G5 keeps `specter-acme-m2` — one path for every project; a config that relied on the old volume must add the key.
 - b: Default `specter-acme-m2` for one release, with a warning — nothing breaks at once; the shared name lives on, and its layout differs from the new one.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q10 What happens to the box's cache?
 - a: The box keeps `specter-box-m2`; the README seeds it from the project cache's `m2/`; a per-project box cache is a follow-up — no box change.
 - b: A per-project `box_cache` key now — no cross-project jars in the box; another key and seeding step.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q11 Are nested wrapper and Node pin files guarded?
 Today `mvnw`, `mvnw.cmd` and `.mvn/*` are guarded only at the root, and `entry_scripts` reads `cd backend && ./mvnw` as the root's `mvnw`.
 - a: Add `*/mvnw`, `*/mvnw.cmd`, `*/.mvn/*`, `.nvmrc`, `*/.nvmrc` to `GUARD_EXTRA` — a wrapper or Node change is a by-hand change wherever the wrapper lives; a task that bumps them is by hand.
 - b: Leave as is — no change; a task can swap the nested wrapper the gate runs, or its distribution the cache lacks.
 - recommended: a
-- decided: a 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: a 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ### Q12 How do npm and Maven run offline from the copied cache?
 npm needs a writable cache, so the cache is copied into `$HOME/.npm` as `~/.m2` is.
@@ -327,7 +327,7 @@ npm needs a writable cache, so the cache is copied into `$HOME/.npm` as `~/.m2` 
 - b: The gate sets `npm_config_offline=true` and `MAVEN_ARGS=--offline` when it has no network; rows stay plain (`npm ci`, `./mvnw`) — the same rows fill and gate; Maven before 3.9 ignores `MAVEN_ARGS` (harmless).
 - c: `--prefer-offline` and no Maven flag — tolerant; a miss tries the network and fails slowly with resolver errors.
 - recommended: b
-- decided: b 2026-12-26 by the coordinating session "Specter setup workflows" (chat relay, #861; not yet seen by the maintainer)
+- decided: b 2026-12-27 Nikos (chat, logged on #861): approved as written
 
 ## Tests
 

@@ -1,7 +1,7 @@
 # v420 Gate dependency caches: one read-only cache per project (Maven, npm) and a pinned Node — Requirements
 
-Status: In progress 2026-12-26 (Q1 to Q12 decided 2026-12-26 by the coordinating session "Specter setup workflows" on the
-recommendations, with four conditions folded in; the maintainer has not reviewed them yet; see design.md Decisions)
+Status: In progress 2026-12-27 (Q1 to Q12 decided on the recommendations, Q12 `b`, with the coordinator's four conditions
+folded in; Nikos approved them as written 2026-12-27, logged on #861; see design.md Decisions)
 Tracker: #861. Branch `feat/861-gate-dep-caches` from `main`. Size M: one config key, a module that fills and checks the
 cache (`orchestrator/depcache.py`), the gate's mount and copy, a Node pin read like `.sdkmanrc`, one subcommand, the
 selftest migration, four docs. Trust layer throughout (`orchestrator/*` is guarded, the gate container is layer 1): built
@@ -103,9 +103,9 @@ the story tip's).
 
 | Delta | Impact | Decision |
 |---|---|---|
-| A config without `gate_cache` mounts no Maven cache (today: the acme volume, whenever a row names Maven) | a run config that relied on the shared volume must name it; on `factory` it was empty anyway | decided by the coordinating session 2026-12-26 (Q9); the maintainer's sign-off pending |
-| The cache is mounted for every gate run when the key is set (today: only when a row names Maven) | a project that sets the key pays the copy on every round | decided by the coordinating session 2026-12-26 (Q8); the maintainer's sign-off pending |
-| A red offline gate with a cache-miss line halts `infra` (today: a fix round) | a task that adds a dependency is held for a refill instead of failing three rounds | decided by the coordinating session 2026-12-26 (Q7); the maintainer's sign-off pending |
+| A config without `gate_cache` mounts no Maven cache (today: the acme volume, whenever a row names Maven) | a run config that relied on the shared volume must name it; on `factory` it was empty anyway | decided 2026-12-27 Nikos (Q9, approved as written, #861) |
+| The cache is mounted for every gate run when the key is set (today: only when a row names Maven) | a project that sets the key pays the copy on every round | decided 2026-12-27 Nikos (Q8, approved as written, #861) |
+| A red offline gate with a cache-miss line halts `infra` (today: a fix round) | a task that adds a dependency is held for a refill instead of failing three rounds | decided 2026-12-27 Nikos (Q7, approved as written, #861) |
 
 ## Out of scope
 
@@ -120,4 +120,4 @@ the story tip's).
 
 ## Open decisions
 
-None open. Q1 to Q12 are decided (design.md); the maintainer may still overturn any of them.
+None open. Q1 to Q12 are decided (design.md), approved by Nikos as written 2026-12-27 (#861).
