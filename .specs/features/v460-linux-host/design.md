@@ -11,9 +11,13 @@ is now the key's item name in any store. It picks one source and signs the JWT w
 | 2 | `$CREDENTIALS_DIRECTORY/<item>` | PEM file | a systemd unit's `LoadCredential=<item>:<path>`; systemd sets the variable only for that unit |
 | 3 | Keychain item `<item>`, Darwin only | base64 PEM on one line | the macOS backend as before |
 
-A file source is checked before use: a regular file, not a symlink, owned by the caller, and `ls -ln`'s mode reads
-`-r--------` or `-rw-------` (an `@` or `.` after it is an xattr or SELinux mark; a `+`, an ACL, is refused). `ls` is used,
-not `stat`, because GNU and BSD `stat` take different flags. openssl reads a file key by path (`-sign <file>`), the path on
+The `SPECTER_APP_KEY_FILE` file is checked before use: a regular file, not a symlink, owned by the caller, and `ls -ldn`'s
+mode reads `-r--------` or `-rw-------` (an `@` or `.` after it is an xattr or SELinux mark; GNU's `+`, an ACL, is refused;
+BSD `ls` shows `@` instead of `+` on a file with xattrs, so on Darwin `ls -led` must list no ACL entry). `ls` is used, not
+`stat`, because GNU and BSD `stat` take different flags. A systemd credential is checked only for being a regular file and
+not a symlink: systemd writes it root-owned, 0400, with an ACL that lets the unit's user read it, in a read-only, nosuid
+folder only that unit sees, so the owner and mode checks would refuse every system unit's credential. Its item name holds no
+`/` and no leading dot, so it never leaves the folder. openssl reads a file key by path (`-sign <file>`), the path on
 argv and never the key; the Keychain key still goes `security | openssl base64 -d | openssl -sign /dev/stdin`.
 
 | Option | Cost | Ops impact | Verdict |

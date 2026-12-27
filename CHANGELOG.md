@@ -8,8 +8,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 ### Added, the factory on a Linux host (#892)
 
 - `orchestrator/app-token.sh` reads the GitHub App's key from `SPECTER_APP_KEY_FILE` (a PEM file), then a systemd
-  credential (`$CREDENTIALS_DIRECTORY/<key item>`), then, on macOS only, the Keychain as before. A key file must be a regular
-  file, the caller's, with no group or other permission, and not a symlink; else it exits 2 and names why. An existing
+  credential (`$CREDENTIALS_DIRECTORY/<key item>`), then, on macOS only, the Keychain as before. The key file must be a
+  regular file, the caller's, with no group or other permission and no ACL, and not a symlink (a credential: not a
+  symlink, its mode left to systemd); else it exits 2 and names why. An existing
   `token_cmd` keeps working: its third argument is now the key's item name in any of these stores.
 - `token_cmd` gets those two variables in its environment, and nothing else beyond the child allow-list.
 - With no Docker answering, the run's preflight and `tests/gates.sh --docker` name `sudo systemctl start docker` off macOS,

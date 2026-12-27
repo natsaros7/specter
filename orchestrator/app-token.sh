@@ -2,8 +2,9 @@
 # Example platform.token_cmd for a GitHub App: prints one installation token for one repository (contents, pull requests and
 # issues write). Usage: app-token.sh <app-id> <installation-id> <key-item> <repo-name>; the ids and the item name are the
 # operator's configuration, never the repository's. The App's private key (PEM) comes from the first source set (#892):
-# 1. SPECTER_APP_KEY_FILE: a PEM file, chmod 600, owned by the caller, not a symlink (a Linux host or VPS).
-# 2. $CREDENTIALS_DIRECTORY/<key-item>: a systemd credential (LoadCredential=<key-item>:<pem path> in the unit), same checks.
+# 1. SPECTER_APP_KEY_FILE: a PEM file, chmod 600 (or 400), owned by the caller, no ACL, not a symlink (a Linux host, any host).
+# 2. $CREDENTIALS_DIRECTORY/<key-item>: a systemd credential (LoadCredential=<key-item>:<pem path> in the unit), not a
+#    symlink; its owner and mode are systemd's (root, 0400, read for the unit's user through an ACL).
 # 3. macOS only: the Keychain item <key-item>, base64 on one line (`security` returns a multi-line secret as hex, and
 #    `security -i` reads one line), stored from stdin so it is never on argv:
 #    printf 'add-generic-password -U -s <item> -a %s -w %s\n' "$USER" "$(openssl base64 -A < key.pem)" | security -i
@@ -15,12 +16,17 @@ set -eu
 app=$1; inst=$2; item=$3; repo=$4
 b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
 no() { echo "app-token.sh: $*" >&2; exit 2; }
-private() {  # a key file others cannot read or swap: regular, no symlink, the caller's, -rw------- or -r-------- (ls, not stat: GNU and BSD differ)
+regular() {
   [ -L "$1" ] && no "$1 is a symlink: name the file itself"
   [ -f "$1" ] || no "$1 is not a regular file"
-  set -- "$1" $(ls -ldn "$1")
+}
+private() {  # a key file others cannot read: regular, the caller's, -rw------- or -r-------- (ls, not stat: GNU and BSD differ)
+  regular "$1"
+  set -- "$1" $(ls -ldn -- "$1")
   [ "$4" = "$(id -u)" ] || no "$1 is owned by uid $4, not $(id -u)"
   case $2 in -r[w-]-------|-r[w-]-------[@.]) ;; *) no "$1 is $2: chmod 600 it (no group or other bits, no ACL)";; esac
+  # BSD ls shows @ for xattrs instead of + for an ACL, and almost every macOS file has xattrs: ls -le lists the ACL's entries
+  [ "$(uname -s)" != Darwin ] || [ -z "$(ls -led -- "$1" | sed 1d)" ] || no "$1 has an ACL: remove it (chmod -N)"
 }
 key=; kc=
 if [ -n "${SPECTER_APP_KEY_FILE:-}" ]; then key=$SPECTER_APP_KEY_FILE
@@ -29,7 +35,9 @@ elif c=${CREDENTIALS_DIRECTORY:-}/$item; [ -n "${CREDENTIALS_DIRECTORY:-}" ] && 
 elif [ "$(uname -s)" = Darwin ]; then kc=1
 else no "no App key: set SPECTER_APP_KEY_FILE to a chmod-600 PEM, load it as the systemd credential $item, or (macOS) store it in the Keychain as $item"
 fi
-[ -z "$key" ] || private "$key"
+if [ -n "${SPECTER_APP_KEY_FILE:-}" ]; then private "$key"
+elif [ -n "$key" ]; then regular "$key"  # systemd writes a credential root-owned, 0400, with an ACL for the unit's user: trust its mode
+fi
 now=$(date +%s)
 unsigned=$(printf '{"alg":"RS256","typ":"JWT"}' | b64).$(printf '{"iat":%s,"exp":%s,"iss":"%s"}' $((now - 60)) $((now + 540)) "$app" | b64)
 data=$(mktemp); trap 'rm -f "$data"' EXIT  # the unsigned JWT is not a secret; openssl wants the data as a file when the key is on stdin

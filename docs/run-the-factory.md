@@ -47,10 +47,11 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    GitHub Apps, New. Repository permissions: Contents, Pull requests and Issues, each read and write (the three
    `orchestrator/app-token.sh` asks for). Uncheck Webhook. On the App's page, note the App ID (`<app id>` below) and
    generate a private key (`.pem`). On macOS, store it in the Keychain as `app-token.sh`'s header says, then delete the file.
-   On Linux, keep it as a file only the factory's user reads, `install -m 600 <key>.pem ~/.specter-keys/factory-app.pem`,
+   On Linux, keep it as a file only the factory's user reads, `install -d -m 700 ~/.specter-keys && install -m 600 <key>.pem
+   ~/.specter-keys/factory-app.pem`,
    and name it in the run's environment, `SPECTER_APP_KEY_FILE=~/.specter-keys/factory-app.pem` (under systemd,
-   `LoadCredential=<key item>:<path>` in the unit does the same; `app-token.sh` refuses a symlink, another owner's file or
-   any group or other permission). The
+   `LoadCredential=<key item>:<path>` in the unit does the same; `app-token.sh` refuses a key file that is a symlink, another
+   user's, or has any group or other permission or an ACL). The
    App's bot login is `<app slug>[bot]`. Then it is installed on the repository. The maintainer's `gh` login can't add a repository to the
    App (the API wants a GitHub App user token), so the agent does it in the maintainer's browser with Claude in Chrome: it opens
    `https://github.com/apps/<app slug>/installations/new` (the Configure page when the App is already on the account), picks
@@ -61,7 +62,9 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
 4. A Claude login for the box: the agent reads the token in the same command that starts a run, never printing it:
    `CLAUDE_CODE_OAUTH_TOKEN=$(security find-generic-password -s <item> -w) python3 ...` on macOS (the first read can raise
    the Keychain dialog; the maintainer allows it once), `CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/.specter-keys/claude-token) python3
-   ...` on Linux, the file made with `umask 077` (`orchestrator/core.py#load_config` exits 2 without it).
+   ...` on Linux, the file written once by the maintainer, who pastes the token `claude setup-token` printed into
+   `(umask 077; mkdir -p ~/.specter-keys; cat > ~/.specter-keys/claude-token)` and ends with Ctrl-D
+   (`orchestrator/core.py#load_config` exits 2 without it).
 
 ## Onboard a repository ("onboard <repo>")
 

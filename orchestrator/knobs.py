@@ -13,9 +13,9 @@ def seconds(name, default, top=300):
     return w if 0 <= w <= top else default
 
 
-def docker_fix(system=None):
+def docker_fix():
     """What starts Docker on this host (#892): the factory's Colima profile on macOS, the system's service elsewhere."""
-    if (system or platform.system()) == "Darwin":
+    if platform.system() == "Darwin":
         return ("colima start factory, detached as docs/run-the-factory.md (Before the first run, step 1) shows, outside the agent's "
                 "process tree (or set DOCKER_HOST to the profile's socket)")
     return "sudo systemctl start docker, as docs/run-the-factory.md (Before the first run, step 1) shows (or set DOCKER_HOST to a Docker that answers)"

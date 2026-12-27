@@ -2,6 +2,7 @@
 Runs the real script with real openssl; curl, uname and security are stubs on PATH. Python 3.8+, stdlib only."""
 import base64
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -44,10 +45,18 @@ class AppToken(unittest.TestCase):
             (self.bin / name).write_text(body)
             os.chmod(self.bin / name, 0o755)
 
-    def run_it(self, system="Linux", **env):
-        e = {"PATH": f"{self.bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "LOG": str(self.log), "FAKE_UNAME": system,
+    def run_it(self, system="Linux", item=ITEM, stub=None, **env):
+        """stub: {name: script} put first on PATH, for a tool the script asks about the file (id, ls)."""
+        first = self.d / "first"
+        shutil.rmtree(first, ignore_errors=True)
+        first.mkdir()
+        (self.log / "hdr").unlink() if (self.log / "hdr").exists() else None
+        for name, body in (stub or {}).items():
+            (first / name).write_text(body)
+            os.chmod(first / name, 0o755)
+        e = {"PATH": f"{first}:{self.bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "LOG": str(self.log), "FAKE_UNAME": system,
              "HOME": str(self.d), **env}
-        return subprocess.run(["sh", str(SCRIPT), "123", "456", ITEM, "repo"], env=e, capture_output=True, text=True)
+        return subprocess.run(["sh", str(SCRIPT), "123", "456", item, "repo"], env=e, capture_output=True, text=True)
 
     def assert_signed(self, r, keychain=False):
         self.assertEqual((r.returncode, r.stdout), (0, "ghs_stub\n"), r.stderr)
@@ -100,12 +109,36 @@ class AppToken(unittest.TestCase):
         os.chmod(creds / ITEM, 0o400)
         self.assert_signed(self.run_it(CREDENTIALS_DIRECTORY=str(creds)))
 
-    def test_should_refuse_a_credential_others_can_read(self):
+    def test_should_refuse_a_file_of_another_owner(self):  # review MAJOR: the owner check had no test
+        r = self.run_it(SPECTER_APP_KEY_FILE=str(self.key), stub={"id": "#!/bin/sh\necho 4242\n"})
+        self.assert_refused(r, "not 4242")
+
+    def test_should_refuse_a_file_with_an_acl_as_gnu_ls_shows_it(self):  # review MAJOR: + was untested
+        ls = f"#!/bin/sh\necho '-rw-------+ 1 {os.getuid()} 0 1704 Dec 28 10:00 key.pem'\n"
+        self.assert_refused(self.run_it(SPECTER_APP_KEY_FILE=str(self.key), stub={"ls": ls}), "no ACL")
+
+    @unittest.skipIf(platform.system() != "Darwin", "a macOS ACL needs BSD chmod +a")
+    def test_should_refuse_a_file_with_an_acl_on_macos(self):  # review MINOR: BSD ls shows @, not +, on a file with xattrs
+        subprocess.run(["chmod", "+a", "everyone allow read", str(self.key)], check=True, env={"PATH": "/bin:/usr/bin"})
+        self.assert_refused(self.run_it("Darwin", SPECTER_APP_KEY_FILE=str(self.key)), "has an ACL")
+
+    def test_should_trust_systemds_mode_on_a_credential_but_refuse_a_symlink(self):  # review BLOCKER: root, 0400, an ACL
         creds = self.d / "creds"
         creds.mkdir()
         shutil.copy(self.key, creds / ITEM)
         os.chmod(creds / ITEM, 0o644)
-        self.assert_refused(self.run_it(CREDENTIALS_DIRECTORY=str(creds)), "chmod 600")
+        self.assert_signed(self.run_it(CREDENTIALS_DIRECTORY=str(creds), stub={"id": "#!/bin/sh\necho 4242\n"}))
+        (creds / ITEM).unlink()
+        (creds / ITEM).symlink_to(self.key)
+        self.assert_refused(self.run_it(CREDENTIALS_DIRECTORY=str(creds)), "symlink")
+
+    def test_should_never_read_a_credential_outside_its_folder(self):  # review MAJOR: the item guard had no test
+        creds = self.d / "creds"
+        creds.mkdir()
+        shutil.copy(self.key, self.d / "evil")
+        shutil.copy(self.key, creds / ".hidden")
+        for item in ("../evil", ".hidden"):
+            self.assert_refused(self.run_it(item=item, CREDENTIALS_DIRECTORY=str(creds)), "no App key")
 
     def test_should_name_the_three_sources_when_none_is_set_off_darwin(self):
         self.assert_refused(self.run_it(CREDENTIALS_DIRECTORY=str(self.d / "empty")), "SPECTER_APP_KEY_FILE", "systemd credential",
