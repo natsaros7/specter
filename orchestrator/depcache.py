@@ -111,12 +111,12 @@ def resolve(sandbox, ref):
 
 
 def kept(out, runs):
-    """A red step's output, moved into the run's own folder before the work dir goes (#885); where it is now."""
+    """A red step's output, moved into the run's own folder before the work dir goes (#885): where it is now, or why it is lost."""
     try:
         runs.mkdir(parents=True, exist_ok=True)
         return Path(shutil.move(str(out), str(runs / out.name)))
-    except OSError:
-        return out
+    except OSError as e:
+        return f"lost, it could not be kept in {runs} ({e})"
 
 
 def fill(cfg, sandbox, ref, env, journal, state=core.STATE):

@@ -247,6 +247,13 @@ class FillTest(unittest.TestCase):
         self.assertEqual((rc, kept.exists()), (1, True))
         self.assertIn(f"its output: {kept}", self.said.getvalue())
 
+    def test_should_say_the_output_is_lost_when_it_cannot_be_kept(self):  # review MINOR: never print a path the cleanup removes
+        with mock.patch.object(depcache.shutil, "move", side_effect=OSError("disk full")):
+            rc, *_ = self.fill([None])
+        self.assertEqual(rc, 1)
+        self.assertIn("its output: lost, it could not be kept in", self.said.getvalue())
+        self.assertIn("disk full", self.said.getvalue())
+
     def test_should_keep_no_output_after_a_green_proof(self):
         rc, *_ = self.fill([1, 0])
         self.assertEqual(rc, 0)
