@@ -14,6 +14,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   it, was done by hand. Five hand steps remain, each named.
 - The Inspection manager's card and the roster name the tool's outputs once, in the card's Inputs and outputs.
 
+### Fixed, the 0.17.0 follow-ups (#901)
+
+- A task PR whose body check runs past its 60 s now says so; before, its journal line and the draft's "Not ready" reason
+  quoted the check's command line, local paths included. `follow_up.py` already did this.
+- The selftest's over-long review case (o16g) checks that the PR body is cut after a whole Review row, not after any `|`.
+- The runbook says that on Linux only the gates have run: no task run has yet read its secrets from the key files or a
+  systemd credential.
+- Specter's release recipe puts the release text last in the release PR's body, below the empty fill pair of
+  `pr_body.py skeleton`, so `main_bar.py` fills its Gates and Review block above it.
+
 ## [0.17.0] - 2026-12-28
 
 The factory on more repositories. It runs on a repository whose default branch is not `main` (#839), and its host may be

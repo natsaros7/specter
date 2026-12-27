@@ -127,8 +127,8 @@ class Publish:
             r = subprocess.run([sys.executable, "-I", "-B", "-c", PR_BODY_CHILD, str(scripts)], capture_output=True, text=True, cwd=scripts,
                                input=json.dumps({"body": self.post_text(), "head": self.head}), env=env, timeout=60)
             found = json.loads(r.stdout) if r.returncode == 0 else None
-        except (OSError, ValueError, subprocess.TimeoutExpired) as e:
-            found = [f"the check did not run: {e}"]
+        except (OSError, ValueError, subprocess.TimeoutExpired) as e:  # a timeout's str is the argv: local paths
+            found = [f"the check did not run: {f'it ran past {e.timeout:g} s' if isinstance(e, subprocess.TimeoutExpired) else e}"]
         if not (isinstance(found, list) and all(isinstance(f, str) for f in found)):
             found = [f"the check did not run: exit {r.returncode}: " + (r.stderr.strip().splitlines() or ["no output"])[-1][-200:]]
         self.journal.write("pr_body", findings=found[:5])
