@@ -5,6 +5,19 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the factory builds a gate script or toolchain pin its task names, then waits for review (#888, #882)
+
+- In the container runtime, a task that names one of the gate-runner and toolchain paths (`scripts/`, `mvnw`, `.mvn/`,
+  `.sdkmanrc`, `.nvmrc`) in its Touches or its own `tasks.md` line now gets built. Before, the builder changed nothing and
+  stopped with a decision. The run goes through the gates and the review as usual, then ends on a draft task PR that keeps
+  its ready text and waits for the maintainer (`maintainer-review`, the maintainer rung, never a seat). The maintainer marks
+  it ready and merges it, or closes it.
+- Hard stops stay as they were for the paths a run is judged by: the profile, steering, the kit, agent files, the
+  orchestrator, specs' requirements and tasks, each Gates row's entry script, the ratchet and the pass list. An unnamed edit
+  is still a tripwire, and host runtime holds nothing.
+- `plan`, the spec PR and the card guard say which tasks are held for review and which are by-hand. A path inside a
+  backticked command (`` `bash -n scripts/load.sh` ``) now counts as named when it is held (#882).
+
 ### Added, `inspection.py`: a review's depth and brief from the label (v270 task 1, #650)
 
 - `inspection.py brief` labels a range with the kit's own tier code and prints `depth: deep, adversarial` or `depth:

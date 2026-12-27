@@ -1,0 +1,30 @@
+# v450 Review at the end — Requirements
+
+Status: Done 2026-12-27 (branch `feat/450-guarded-build`)
+Tracker: #888, folding in #882. The maintainer's ask of 2026-12-27: "the factory was built in order to take up tasks and do
+them. i dont get the restriction here. just tell it to pick up taks and do them". Size M.
+
+## Why
+
+On the first project the factory runs on, story task 3 changes only the project's own `scripts/load.sh`. `GUARD_EXTRA` guards `scripts/*`
+in every project, because projects often keep their gate runners there, and since #754 the builder's brief says to change
+no guarded path. The builder wrote nothing and stopped with Decision needed after 71 s. In that story, tasks 3, 8 and 11
+and parts of 4, 5 and 15 touch a guarded path, so the factory could build almost none of it.
+
+Most of those paths are the project's own gate runners and toolchain pins, not the rules a run is judged by. They are
+guarded so that an edit never lands without a person reading it. That still holds if the person reads it at the end of
+the run, on a gated and reviewed PR, instead of the factory refusing to start.
+
+## Requirements
+
+| ID | Requirement | Acceptance |
+|---|---|---|
+| [REQ-V450-01] | The guarded paths SHALL split in two. Held: the gate-runner and toolchain homes `HELD` lists (`scripts/*`, `mvnw`, `mvnw.cmd`, `.mvn/*`, `.sdkmanrc`, `.nvmrc`, and the nested forms `GUARD_EXTRA` already has). Hard: every other guarded path, which is the base's `tiers.py` guarded globs (the profile, steering, the installed kit, Knowledge targets, agent files, `spec-kit.json`, `.gitattributes`, `.gitmodules`), the orchestrator, the driver, any feature's `requirements.md` and `tasks.md`, a linked kit's target, each base Gates row's entry script, and the pass list. A path that a hard rule matches SHALL be hard even when a held glob matches it too. In host runtime every guarded path SHALL be hard. | `orchestrator/tests/held_test.py` (G6 o7): in container runtime, `scripts/load.sh`, `.mvn/wrapper.properties` and `api/mvnw` are held; `orchestrator/x.py`, `AGENTS.md`, `.specs/spec-kit.json` and a `scripts/check.sh` that a Gates row runs are hard; in host runtime nothing is held. |
+| [REQ-V450-02] | A task's named paths SHALL be the backticked spans of its design Touches and of its own `tasks.md` line: each span whole, and each of its whitespace-separated words (#882). In container runtime the trust check SHALL pass a changed held path that the task names exactly. A held path the task does not name, and any hard path, SHALL halt as before (`tripwire`, or `guarded-task` for hard paths the Touches declare). The journal's `trust_check` line SHALL list the passed paths as `held`. | G6 o7: a container run whose task line says `` `bash -n scripts/load.sh` `` and whose builder edits `scripts/load.sh` runs its gates and its review; the same edit to `scripts/other.sh` halts as a trust path before any gate; the named edit in host runtime halts; a named edit to the row's entry script halts. Each case goes red with its check removed. |
+| [REQ-V450-03] | A run that passed the trust check with held paths SHALL go through the gates, the review and the PR text as usual, then end with exit 1 and the escalation kind `maintainer-review`, on the maintainer rung, never routed to a seat. In platform mode its PR SHALL open as a draft that keeps the ready text (the verdict and gates lines, no `Not ready` line), after the bar's body check, whose finding replaces the hold with its own decision. The escalation labels it `specter:escalated`, so the organizer holds the task and the line goes on. Offline, the run SHALL push the branch first. A resumed run SHALL keep the kind. | G6 o7 (offline): exit 1, branch pushed, escalation kind `maintainer-review`, rung maintainer, the gate and review events in the journal. `orchestrator/tests/publish_test.py` (G6 o17): the hold opens a draft whose body has the verdict line and no `Not ready`; a body finding wins over the hold; resume reads the kind back. |
+| [REQ-V450-04] | In container runtime the builder's and the fix planner's briefs SHALL name the held paths the task names as the only guarded paths it may change, and say that its PR then waits for the maintainer's review. With none, the line SHALL say so, and the rest of the brief SHALL stay as before. | `orchestrator/tests/dispatch_test.py` (G6 o3): a task naming `scripts/load.sh` gets it in the brief; a task naming none, or a host run, gets the "none" line; the guarded glob list is unchanged. |
+| [REQ-V450-05] | `by_hand` SHALL read the named paths of [REQ-V450-02]: a whole span that is guarded, or a word that is held. A word inside a command that is a hard path SHALL count for nothing, since a task often only runs its gate script (`` `sh scripts/check.sh` passes ``). A task whose guarded paths are all held SHALL get the line `Task <n> touches <paths>: the factory builds it, and its PR waits for the maintainer's review`; a task with a hard one SHALL keep the by-hand line. The spec guard SHALL send a spec back only when every buildable task is by-hand. | `orchestrator/tests/held_test.py` ByHand (G6 o7): `` `bash -n scripts/load.sh` `` in a task line gets the review line in container runtime; `` `sh scripts/check.sh` passes `` gets no line; a whole-span `orchestrator/x.py` keeps the by-hand line; a story whose tasks are all held raises no AllGuarded. |
+| [REQ-V450-06] | In container runtime the card guard SHALL skip a card at the pick only when every path it names is hard. | `orchestrator/tests/held_test.py` CardGuard (G6 o7): a card naming only `scripts/load.sh` is picked in container runtime and skipped in host runtime; a card naming only `orchestrator/x.py` is skipped in both. |
+| [REQ-V450-07] | The docs SHALL say it: the guardrails row and the lifecycle checks K29, K55 and K62, the glossary's guarded path, the escalation kinds, and the runbook's step for a held task PR. | `tests/docs_check.py` and the cite check (G4). |
+
+Out of scope: the hard paths. A run never changes its own judge or rules: those stay by-hand tasks.

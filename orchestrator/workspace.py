@@ -7,6 +7,7 @@ import fcntl
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -17,13 +18,17 @@ import escalation
 import gatebox
 from halt import Halt
 from stream import _open_regular, read_result
+import core
 from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 
 # shortcut: a task whose job is editing the feature's own spec always escalates in slice 1, upgrade when slice 2 lets the planner own spec edits
 # The scripts a Gates row runs are guarded: these usual homes (scripts/, mvnw, .mvn/), plus each row's own entry script at base
 # (Workspace.guarded). Host mode runs them on the host, and in container mode an edit could still fake a green gate.
+# [REQ-V450-01] Held: the gate-runner and toolchain homes. In container runtime a task may change one it names, and its PR then
+# waits for the maintainer (Workspace.held); every other guarded path is hard, and so is every path in host runtime.
+HELD = ["scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", "*/mvnw", "*/mvnw.cmd", "*/.mvn/*", ".sdkmanrc", "*/.sdkmanrc", ".nvmrc", "*/.nvmrc"]
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
-               "scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", "*/mvnw", "*/mvnw.cmd", "*/.mvn/*", ".sdkmanrc", "*/.sdkmanrc", ".nvmrc", "*/.nvmrc"]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
+               *HELD]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 # shortcut: CI workflows only, the one refusal seen on a real run (#830); add a glob when a box run refuses another path
 BOX_REFUSES = (".github/workflows", ".github/workflows/*")  # the box's agent asks a grant for these writes, which a headless run never gets
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
@@ -32,6 +37,14 @@ def box_refused(paths, rooted=False):
     """The BOX_REFUSES globs that paths hit: repo-relative Touches tokens, or with rooted the absolute paths of the box's denials."""
     rel = [p[2:] if p.startswith("./") else p for p in paths if isinstance(p, str)]  # `./.github/...` is the same Touches path
     return sorted({g for p in rel for g in BOX_REFUSES if fnmatchcase(p, ("*/" if rooted else "") + g)})
+
+
+def named(tasks_md, design_md, n, words=True):
+    """[REQ-V450-02] The paths task n names: each backticked span of its design Touches and of its own tasks.md line, whole and
+    (with words) word by word, so `bash -n scripts/load.sh` names scripts/load.sh (#882). Exact tokens: a glob names nothing."""
+    line = next((item for m, _, item in core.task_items(tasks_md) if m == n), "")
+    spans = re.findall(r"`([^`]+)`", (core.touches(design_md, n) or "") + " " + line)
+    return list(dict.fromkeys(w for s in spans for w in ([s, *s.split()] if words else [s])))
 
 
 def ident(name, email):
@@ -244,19 +257,19 @@ class Workspace:
         return [f for f in self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "--name-only", "-z",
                                     f"{since}..{self.head}").split("\0") if f]
 
-    def guarded(self, files, entry=True):
+    def guarded(self, files, entry=True, held=True):
         """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard (and, with entry, each Gates row's entry
         script), via an isolated child; Halt when it cannot run. check_gates passes entry=False: host mode trusts explicit guards only.
-        files None: every guarded glob instead (the writer prompts list them, #754)."""
+        files None: every guarded glob instead (the writer prompts list them, #754). held False: HELD's globs left out (the hard paths)."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
-        extra, link = GUARD_EXTRA, self.base_wt / ".specs/kit"
+        extra, link = GUARD_EXTRA if held else [g for g in GUARD_EXTRA if g not in HELD], self.base_wt / ".specs/kit"
         if link.is_symlink():  # a self-hosted kit (specter: `.specs/kit -> ../kit`): its target is the trusted kit too
             target = os.path.relpath(os.path.realpath(link), os.path.realpath(self.base_wt)).replace(os.sep, "/")
             if target in (".", "..") or target.startswith("../"):
                 raise Halt(1, f".specs/kit links outside the base ({target})", kind="decision", cause=escalation.ENVIRONMENT)
-            extra = GUARD_EXTRA + [target + "/*"]
+            extra = extra + [target + "/*"]
         try:  # each Gates row's entry script (tests/gates.sh on specter), only the base's table: a task may not edit its own judge
             # Entry scripts only, not the tests they run (tests/sections/*): guarding every test would make normal work a by-hand
             # task, and the Inspector reads a test edit; the script that decides what runs and what passes is what must not move.
@@ -283,6 +296,15 @@ class Workspace:
         if hits is None:
             raise Halt(1, "trust check failed to run: " + (r.stderr.strip().splitlines() or ["no output"])[-1] if r else "trust check failed to run", kind="infra")
         return hits
+
+    def held(self, files, runtime):
+        """[REQ-V450-01] The files only HELD guards, sorted: the base's tiers.py run with and without HELD, so a path an entry
+        script, a Knowledge link or a tiers.py glob also guards stays hard. [] in host runtime, where the gates run on the host."""
+        if runtime != "container":  # guard: ORCH_SELFTEST_ONLY=o7
+            return []
+        hits = Workspace.guarded(self, files)  # called on the class: the plan and the card guard pass a namespace
+        hard = set(Workspace.guarded(self, hits, held=False)) if hits else set()
+        return [f for f in hits if f not in hard]
 
     def kit(self, script, *args):
         """A kit script from the base worktree (never the task's copy) as an isolated child; None when the base lacks it."""

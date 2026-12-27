@@ -1,8 +1,7 @@
 """operations (v260 tasks 1 and 3): the operations manager's story start and story end, mixed into Organizer like StoryPR and
 TaskLoop. Story start: one floor preflight per invocation (Docker answers, the box image exists or is built, the gate image exists)
-and the card guard: a card that names only guarded paths is refused at the pick, for 0 USD. The spec guard's task check, `by_hand`,
-lives here too. Story end, once per integration tip: the tip gated at its exact head (before the fill), this story's ended runs leave nothing on
-the floor, then one digest comment."""
+and the card guard: a card that names only hard guarded paths is refused at the pick, for 0 USD. Story end, once per integration
+tip: the tip gated at its exact head (before the fill), this story's ended runs leave nothing on the floor, then one digest comment."""
 import sys
 sys.dont_write_bytecode = True
 import os
@@ -69,24 +68,6 @@ def screened(text):
     return tilde(out[0], os.environ.get("HOME", "")) if out else "(withheld: the injection scanner did not load)"
 
 
-def buildable(tasks_md):
-    """The numbers of the buildable tasks in tasks_md: neither the story-PR task nor a decision task."""
-    items = core.task_items(tasks_md)
-    last = story_task(items)
-    return [n for n, _, item in items if n != last and "DECISION" not in item]
-
-
-def by_hand(tasks_md, design_md, guarded):
-    """([one line per buildable task that touches a guarded path], buildable task count). A task's paths are the backticked tokens
-    of its design Touches and of its own line in tasks.md (#754: a task that only says so in its text); guarded(paths) is Workspace.guarded."""
-    text = {n: item for n, _, item in core.task_items(tasks_md)}
-    want = {n: re.findall(r"`([^`]+)`", (core.touches(design_md, n) or "") + " " + text[n])  # every token: a symbol is never a guard hit
-            for n in buildable(tasks_md)}
-    hits = set(guarded(sorted({p for ps in want.values() for p in ps}))) if any(want.values()) else set()
-    return ([f"Task {n} touches {', '.join(dict.fromkeys(h))}: a by-hand task (the factory halts it on those paths)"
-             for n, ps in sorted(want.items()) for h in [[p for p in ps if p in hits]] if h], len(want))
-
-
 def alive(pid):
     """False only when no process has this pid: a reused pid keeps more, never less."""
     try:
@@ -146,7 +127,7 @@ class Operations:
             core._git(owned, "worktree", "remove", "--force", str(wt))
 
     def card_guarded(self, issue):
-        """[REQ-V260-03] True when the card names at least one path and every named path is guarded: one bot comment, edited in
+        """[REQ-V260-03] True when the card names at least one path and every named path is hard ([REQ-V450-06]): one bot comment, edited in
         place, and the journal's organize_skip why=guarded; the caller moves on to the next pick. Trust check not runnable: False
         (the spec station's own guard catches the rest)."""
         n = issue["number"]
@@ -158,7 +139,9 @@ class Operations:
             with self.main_tree() as (wt, sha):
                 # `route.py` beside `x/route.py` names it, unless a root `route.py` exists (then the root file may be the target)
                 paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths) and not os.path.exists(wt / p)}
-                hits = Workspace.guarded(SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal), sorted(paths | ticked))
+                ns = SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal)
+                # [REQ-V450-06] in the container runtime a held path is built and its PR waits, so only hard paths count
+                hits = Workspace.guarded(ns, sorted(paths | ticked), held=self.cfg.get("runtime", "host") != "container")
         except (Halt, PlatformError) as e:
             self.journal.write("card_guard_error", issue=n, error=str(getattr(e, "reason", e)))
             return False

@@ -44,6 +44,7 @@ class Publish:
         """Branch orch/<feature>/task-<n> into <sandbox>.git, a local bare remote made here if absent. Only that ref goes."""
         if self.plat:
             return self.push_platform()
+        self.hold()  # offline: the branch is pushed, then run_task raises the hold
         branch, remote = self.branch, self.check_remote()
         self.verify("before push")
         if not remote.exists():
@@ -68,6 +69,7 @@ class Publish:
         self.tripwire()
         if not self.stop:  # before the push: the pushed journal line carries a draft's reason for a rerun
             self.bar_check()
+        self.hold()  # after the body check: a finding there keeps its own decision
         r = _git(self.sandbox, "branch", self.branch, self.head)
         try:
             # a refused push earlier left this branch local: it is reset to this head, but one the remote holds is never forced
@@ -81,7 +83,8 @@ class Publish:
             self.plat.push(self.sandbox, self.branch)
         except PlatformError as e:
             raise Halt(1, str(e), kind="infra")
-        self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head, draft=bool(self.stop), reason=self.stop and self.stop.reason)
+        self.journal.write("pushed", branch=self.branch, repo=self.plat.repo, head=self.head, draft=bool(self.stop), reason=self.stop and self.stop.reason,
+                           kind=self.stop and self.stop.kind)
         self.open_pr()
 
     def create_integration(self):
@@ -100,10 +103,17 @@ class Publish:
         """The exact text open_pr posts: the kept pr.md through body() (fill markers kept, cut at BODY_MAX), then the marker. A draft
         opens with its reason and loses the verdict and gates lines, so the bar refuses it twice."""
         text = (self.runs / "pr.md").read_text()
-        if self.stop:
+        if self.stop and self.stop.kind != escalation.HOLD:  # a hold keeps the ready text: marked ready, it passes the bar
             drop = {VERDICT_LINE, self.gates_line()}
             text = f"**Not ready:** {self.stop.reason}\n\n" + "\n".join(line for line in text.split("\n") if line not in drop)
         return self.body(text, marks=True) + f"\n<!-- specter:bot obj=pr task={self.feature}/{self.n} head={self.head} -->\n"
+
+    def hold(self):
+        """[REQ-V450-03] When the trust check passed held paths and nothing else stopped the run: the stop that ends it on the
+        maintainer's review, after the push (a draft PR in platform mode, which the organizer holds)."""
+        if self.held_paths and not self.stop:  # guard: ORCH_SELFTEST_ONLY=o7
+            self.stop = Halt(1, f"the task changed protected paths it names ({', '.join(self.held_paths)}): its PR waits for the "
+                                "maintainer's review", kind=escalation.HOLD, cause=escalation.CORRECT)
 
     def bar_check(self):
         """The base's pr_body.check(text, head) on the text a ready PR would post, as guarded() runs tiers.py. A finding, or a check

@@ -14,7 +14,7 @@ from platform_gh import Stop
 from route import SEATS
 from core import run_role, stop_requested, task_items, touches
 from stream import read_stdout
-from workspace import read_report, report_from_result, tail_text
+from workspace import named, read_report, report_from_result, tail_text
 
 # shortcut: tier from the claude-<family> id (core.MODEL, kit/docs/model-routing.md); add
 # runners.<role>.tier when MODEL admits non-Claude runners
@@ -87,6 +87,8 @@ class Dispatch:
         text = self.templates[template]
         if "{guarded}" in text:  # #754: the writer sees what the trust check halts on, so a guarded ask ends as a decision
             values["guarded"] = ", ".join(f"`{g}`" for g in self.guarded(None))
+        if "{held}" in text:
+            values["held"] = self.held_brief()
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1
@@ -152,6 +154,19 @@ class Dispatch:
     def touched_paths(self):
         """The backtick-quoted tokens of this task's Touches at the base."""
         return re.findall(r"`([^`]+)`", touches(self.at_base(f".specs/features/{self.feature}/design.md"), self.n) or "")
+
+    def held_brief(self):
+        """[REQ-V450-04] The brief's line on the held paths this task names: the only guarded paths it may change."""
+        mine = self.held(self.named_paths(), self.cfg["runtime"])
+        if not mine:
+            return "This task names no guarded path you may change."
+        return (f"This task names {', '.join(f'`{p}`' for p in mine)}: you may change exactly these guarded paths, and the "
+                "run's PR then waits for the maintainer's review.")
+
+    def named_paths(self):
+        """[REQ-V450-02] What this task names at the base: its Touches and its own tasks.md line, span and word (core.named)."""
+        spec = f".specs/features/{self.feature}"
+        return named(self.at_base(f"{spec}/tasks.md"), self.at_base(f"{spec}/design.md"), self.n)
 
     def hygiene_cfg(self):
         """`hygiene` of .specs/spec-kit.json at the base, or None when the file or object is missing or unreadable; never halts."""

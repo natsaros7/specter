@@ -23,7 +23,7 @@ The factory's terms, and the kit's few, in one line each. Look them up as you re
 | factory, the | The optional orchestrator, the ten roles and the rules that run a story from a picked card to a story PR | [how it works](how-it-works.md) |
 | fix round | One attempt to fix a red gate or a complete review blocker. A task gets two; round 1 is the Builder's retry, round 2 the Planner's | [review loop](../kit/docs/review-loop.md) |
 | G1 Yoda to G6 MAGI | Specter's own gates: G1 Yoda (shell syntax), G2 Sherlock (example specs), G3 Culling Game (selftest), G4 Black Mirror (own specs and docs), G5 Capsule Corp (example build), G6 MAGI (orchestrator selftest) | [AGENTS.md](../AGENTS.md) |
-| guarded path | A path whose change needs more care: the profile, the kit, agent files and the factory's own code. An unplanned edit is a tripwire | [reference](reference.md) |
+| guarded path | A path whose change needs more care: the profile, the kit, agent files and the factory's own code. An unplanned edit is a tripwire. Gate scripts and toolchain pins (`scripts/`, `mvnw`, `.sdkmanrc`) are held: in the container runtime a task that names one changes it, and its PR waits for the maintainer | [reference](reference.md) |
 | `guarded-task` | A halt kind: a task whose Touches name the factory's own code. The factory never delivers its own trust layer; a person does | [roles README](../kit/roles/README.md) |
 | halt | A task or story stopped by the orchestrator, with a kind, a cause and a rung | [lifecycle](lifecycle.md) |
 | held | A halted item waiting at its rung for that rung's answer. The label `specter:escalated` marks it | [orchestrator README](../orchestrator/README.md) |

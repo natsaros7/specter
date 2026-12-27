@@ -25,7 +25,7 @@ maintainer merges the story PR.
 | `orchestrator/dispatch.py#dispatch` and `#dispatch_once` | The retry, the cap, the containment check | tasks 3, 4 |
 | `orchestrator/review.py#parse_review` and `#review` | The verdict table and the blocker rows | task 4 |
 | `kit/scripts/ready.py#check_review` | The kit's reading of an incomplete blocker (advisory) | task 4 |
-| `orchestrator/operations.py#by_hand`, `orchestrator/core.py#touches`, `orchestrator/task_loop.py#story_task` | Buildable tasks and their design Touches | task 5 |
+| `orchestrator/spec_station.py#by_hand`, `orchestrator/core.py#touches`, `orchestrator/task_loop.py#story_task` | Buildable tasks and their design Touches | task 5 |
 
 ## Approach ([REQ-V280-01] to [REQ-V280-08])
 
