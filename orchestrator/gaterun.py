@@ -23,7 +23,7 @@ ENV_FAULTS = ("unable to resolve docker endpoint", "Cannot connect to the Docker
 # v420: the words Maven, the Maven wrapper (3.4, 3.3) and npm print when the gate cache lacks what a row needs (the spike's report,
 # docs/evals/2026-12-26-gate-dep-cache-spike.md): a hold for a refill, not a fix round an agent cannot win
 CACHE_MISS = (r"in offline mode and the artifact \S+ has not been downloaded from it before", r"^Failed to install the Maven distribution$",
-              r"^(curl|wget): Failed to fetch \S*apache-maven-", r"^npm error code ENOTCACHED$")
+              r"^(curl|wget): Failed to fetch \S*apache-maven-", r"^npm error code ENOTCACHED$", "^" + re.escape(gatebox.COPY_FAILED) + "$")
 REFILL = "fill it with `specter_run.py cache` from the default branch, or `--ref <sha>` once a commit you trust holds the dependency"
 
 

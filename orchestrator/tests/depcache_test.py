@@ -53,10 +53,25 @@ class CacheTest(unittest.TestCase):
                     home = a[a.index("--security-opt") + 3].split("=", 1)[1]
                     e = a.index(f"MAVEN_OPTS=-Duser.home={home}")
                     self.assertEqual(a[e - 1], "-e")
+                    j = a.index(f"JAVA_TOOL_OPTIONS=-Duser.home={home}")  # re-review A: a row's own MAVEN_OPTS replaces the gate's
+                    self.assertEqual(a[j - 1], "-e")
+
+    def test_should_hold_not_redden_when_the_cache_copy_fails(self):  # re-review B: a refill swapping the cache under a gate's copy
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(lambda: (subprocess.run(["chmod", "-R", "u+rwx", str(d)]), shutil.rmtree(d)))
+        (d / "cache/m2").mkdir(parents=True)
+        (d / "cache/m2/gone.jar").write_text("x")
+        (d / "cache/m2/gone.jar").chmod(0)  # stands in for a file the swap removed mid-copy
+        (d / "home").mkdir()
+        prep = gatebox.PREP.replace(gatebox.CACHE_AT, str(d / "cache"))
+        r = subprocess.run(["sh", "-c", prep, "sh", "sh", "-c", "echo rows ran"], cwd=str(d / "home"), capture_output=True, text=True,
+                           env={"HOME": str(d / "home"), "PATH": "/usr/bin:/bin"})
+        self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
+        self.assertNotIn("rows ran", r.stdout)
+        self.assertTrue(gaterun.cache_miss(r.stdout + r.stderr), "both gate callers hold infra on it, no fix round")
 
     def test_should_copy_each_part_of_the_cache_that_is_there_into_home(self):
-        self.assertIn(f'{{ [ ! -d {gatebox.CACHE_AT}/m2 ] || cp -R {gatebox.CACHE_AT}/m2/. "$HOME/.m2/"; }}', gatebox.PREP)
-        self.assertIn(f'{{ [ ! -d {gatebox.CACHE_AT}/npm ] || cp -R {gatebox.CACHE_AT}/npm/. "$HOME/.npm/"; }}', gatebox.PREP)
+        self.assertIn(f'for d in m2 npm; do [ ! -d {gatebox.CACHE_AT}/$d ] || cp -R {gatebox.CACHE_AT}/$d/. "$HOME/.$d/" || ', gatebox.PREP)
 
     def test_should_pass_the_configured_cache_from_a_task_round(self):
         st = ScopeTest()
@@ -140,7 +155,7 @@ class FillTest(unittest.TestCase):
                     "gate_cpus": 6, "timeout_s": 60, "gate_docker": False, "gate_cache": "shop-cache"}
         self.state = self.d / "state"
 
-    def fill(self, rcs, ref=None, proof_text="### Gates\n- 1 a: pass\n- verdict: ready (1 passed)\n", live="", old_stamp=None):
+    def fill(self, rcs, ref=None, proof_text="### Gates\n- 1 a: pass\n- verdict: ready (1 passed)\n", live="", old_stamp=None, sandbox=None):
         cmds, stamps, exports, self.said = [], [], [], io.StringIO()
         stamp = self.state / "caches/shop-cache.json"
 
@@ -157,7 +172,7 @@ class FillTest(unittest.TestCase):
                                   (dest / "backend").mkdir() or (dest / "backend/pom.xml").write_text("<project/>")), \
                 mock.patch.object(depcache, "_docker", lambda args, env: subprocess.CompletedProcess(args, 0, live, "")), \
                 mock.patch.object(gatebox, "sidecar", lambda *a: contextlib.nullcontext()), contextlib.redirect_stdout(self.said):
-            rc = depcache.fill(self.cfg, self.sandbox, ref, {}, mock.Mock(), self.state)
+            rc = depcache.fill(self.cfg, sandbox or self.sandbox, ref, {}, mock.Mock(), self.state)
         return rc, cmds, stamps, exports, stamp
 
     def test_should_fill_from_the_default_branch_tip_and_stamp_after_a_green_proof(self):
@@ -197,6 +212,13 @@ class FillTest(unittest.TestCase):
         self.assertFalse(json.loads(stamp.read_text())["offline"])
         self.assertNotIn("proven offline", self.said.getvalue())
         self.assertIn("gate_docker", self.said.getvalue())
+
+    def test_should_refuse_a_shallow_clone(self):  # re-review C: its root lookup returns the shallow boundary, not the root
+        shallow = self.d / "shallow"
+        git(self.d, "clone", "-q", "--depth", "1", "file://" + str(self.d / "remote.git"), str(shallow))
+        rc, cmds, _, _, _ = self.fill([0, 0], sandbox=shallow)
+        self.assertEqual((rc, cmds), (2, []))
+        self.assertIn("--unshallow", self.said.getvalue())
 
     def test_should_refill_over_this_repositorys_own_stamp(self):
         root = [git(self.sandbox, "rev-list", "--max-parents=0", self.tip)]
@@ -264,6 +286,11 @@ class CheckTest(unittest.TestCase):
                     self.check()
                 self.assertIn("gate_cache", str(e.exception))
                 self.assertIn("specter_run.py cache", str(e.exception))
+        for cmd in ("sh scripts/npm-audit-check.sh", "./ci/check-mvn.sh", "python3 mvnw_lint.py"):  # re-review E: command words only
+            with self.subTest(cmd=cmd):
+                self.rules(cmd)
+                self.assertEqual(self.check()[0], [])
+        self.rules("./mvnw -B verify")
         self.cfg = {"gate_cache": None, "gate_docker": True}  # its gate has network: no cache needed
         self.assertEqual(self.check()[0], [])
 

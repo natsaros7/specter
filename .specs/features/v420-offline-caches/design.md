@@ -62,7 +62,7 @@ name from the selftest config instead of the acme literal.
 
 `orchestrator/depcache.py#check(cfg, base, env, journal)`, called from `Prepare.prepare` after `jdk_prep` and from
 `tip_run` before its gate (container runtime only). Without `gate_cache` and without `gate_docker`, a Gates row at the base
-that runs `mvn`, `mvnw` or `npm` halts `infra` naming the key and the fill (`orchestrator/depcache.py#fetches`, #864 review:
+that runs `mvn`, `mvnw` or `npm` as a command word (not a script named after one, re-review E) halts `infra` naming the key and the fill (`orchestrator/depcache.py#fetches`, #864 review:
 the upgrade without the key would otherwise spend every fix round on an unreachable registry). With `gate_cache` set:
 
 1. `docker volume inspect <name>` fails: halt `infra`, "gate cache `<name>` does not exist: fill it with `specter_run.py
@@ -81,7 +81,8 @@ the upgrade without the key would otherwise spend every fix round on an unreacha
 The stamp: `{"volume": <name>, "commit": <sha>, "ref": <name>, "filled": <UTC ISO-8601>, "files": {<path>: <git blob id>},
 "root": [<root commit>], "offline": <true unless gate_docker>}`.
 
-Every gate and fill sets `MAVEN_OPTS=-Duser.home=<its HOME>` (`/tmp`, or `/gates-tree` with `gate_docker`): the JVM takes
+Every gate and fill sets `MAVEN_OPTS` and `JAVA_TOOL_OPTIONS` to `-Duser.home=<its HOME>` (`/tmp`, or `/gates-tree` with
+`gate_docker`; `JAVA_TOOL_OPTIONS` because a row's own `MAVEN_OPTS=-Xmx2g` replaces the gate's, re-review A): the JVM takes
 `user.home` from the passwd entry, not `$HOME`, so under uid 1000 (the images' `agent`, home `/home/agent`) Maven would use the
 mount point's root as its local repository, writing past `m2/` in the fill and reading the read-only mount in a gate. Probed
 2026-12-26 in `specter-gate:0.2` with `--user 1000:1000 -e HOME=/tmp`: Maven 3.9.9 logs `Using local repository at
@@ -101,8 +102,13 @@ The match runs on agent-written output: a forged line can only turn a red into a
 
 `specter_run.py [--config <c>] cache [--ref <sha>]`, run from the sandbox checkout like `plan`. `depcache.fill`:
 
-0. **Nothing mounts it.** `docker ps -q --filter volume=<name>` lists a container: exit 1 naming it. A live gate's `cp -R`
-   from the mount would lose files under the swap and turn into a red round (#864 review). A stamp there whose `root` is not
+0. **Nothing mounts it, and the checkout is whole.** `docker ps -q --filter volume=<name>` lists a container: exit 1 naming
+   it. That narrows the race with a live gate's copy, and does not close it: a run between gate rounds mounts nothing, and
+   its next round can copy while the swap runs. So PREP's copy of each part ends in `|| { echo "<gatebox.COPY_FAILED>"; exit
+   4; }`, and `CACHE_MISS` matches that line: both gate callers hold `infra`, no fix round (re-review B; the simpler of the
+   two fixes it offered, since a moved-aside directory still breaks a path-walking `cp -R` in flight). A shallow checkout
+   (`git rev-parse --is-shallow-repository`): exit 2, `git fetch --unshallow` first, since its root lookup returns the
+   shallow boundary and every tip gate in the full clone would hold (re-review C). A stamp there whose `root` is not
    the commit's own: exit 1, the volume and stamp untouched; the stamp binds the volume to one repository (the coordinator,
    2026-12-27), and `check()` halts on the same mismatch.
 1. **Which commit.** `--ref`, else the tip of origin's default branch (`git ls-remote --symref origin HEAD`, fetched with the
@@ -342,8 +348,9 @@ npm needs a writable cache, so the cache is copied into `$HOME/.npm` as `~/.m2` 
   exported as given, else the default branch's tip.
 - No task path to the fill (new `orchestrator/tests/fill_reach_test.py`, [REQ-V420-13]): `ast` over every
   `orchestrator/*.py` finds `depcache.fill` (attribute or `from depcache import fill`) only in `specter_run.py`'s `cache`
-  branch, and an `argv(..., fill=)` call or a `FILL_PREP` name nowhere outside `depcache.py` and `gatebox.py`; a planted
-  caller of each in a temp copy fails it.
+  branch, and an `argv(..., fill=)` call, a `FILL_PREP` name or a `from gatebox import FILL_PREP [as x]` nowhere outside
+  `gatebox.py` and the body of `depcache.fill` (re-review D: `depcache.check` runs on every task path); a planted caller of
+  each in a temp copy fails it.
 - Cache misses (`orchestrator/tests/gates_test.py`): each `CACHE_MISS` line from the spike halts `infra` quoting it; a red
   without one returns 1 as today; a green with one is still green.
 - Node (`orchestrator/tests/gate_runtime_test.py`): `.nvmrc` `22.22.1`, `v22.22.1`, a comment line first; `lts/*`, `22`, two

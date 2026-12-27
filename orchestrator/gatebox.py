@@ -30,7 +30,11 @@ from kitload import contract, kit
 # its mount point's mode, so the fill's host uid can write a new cache (elsewhere the volume is root's, 755: the spike). A gate's
 # own HOME is /tmp or the tree volume, and argv sets the JVM's user.home to it too: the JVM reads the passwd entry, not $HOME, so
 # under uid 1000 (the images' agent, home /home/agent) Maven would use this path's root as its local repository (#864 review).
+# JAVA_TOOL_OPTIONS as well as MAVEN_OPTS: a row's own MAVEN_OPTS (-Xmx2g) replaces the gate's (re-review A).
 CACHE_AT = "/home/agent/.m2"
+# A failed cache copy is no red: a refill may be swapping the cache under it (re-review B). PREP prints this and exits 4, and
+# gaterun.CACHE_MISS matches it, so both gate callers hold infra instead of starting a fix round the agent cannot win.
+COPY_FAILED = "specter: the gate cache copy failed (a refill swapping it?): rerun once no specter_run.py cache runs"
 OFFLINE = ("-e", "npm_config_offline=true", "-e", "MAVEN_ARGS=--offline")  # a miss fails at once (npm without it hangs, then crashes)
 OUT_MAX = 10_000_000  # the gate container's output, all the orchestrator reads from it
 # shortcut: checked after the run, so a gate can fill the disk before the halt, and a directory it made unreadable is neither
@@ -52,7 +56,7 @@ WAIT_S = 60  # the sidecar's daemon answered in 1 to 2 s in the spike
 # exec 2>&1 first: docker keeps no order between a container's stdout and stderr, so a green run's kept output (stderr, #770)
 # landed after or inside its Gates block and one_block halted it as tripwire (#773). One pipe keeps the order gates.py wrote.
 PREP = ('exec 2>&1 && mkdir -p "$HOME/.m2" "$HOME/.npm" && lim=$(ulimit -f) && ulimit -f unlimited '
-        f'&& {{ [ ! -d {CACHE_AT}/m2 ] || cp -R {CACHE_AT}/m2/. "$HOME/.m2/"; }} && {{ [ ! -d {CACHE_AT}/npm ] || cp -R {CACHE_AT}/npm/. "$HOME/.npm/"; }} '
+        f'&& for d in m2 npm; do [ ! -d {CACHE_AT}/$d ] || cp -R {CACHE_AT}/$d/. "$HOME/.$d/" || {{ echo "{COPY_FAILED}"; exit 4; }}; done '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 # The fill (v420, depcache.fill) runs the rows as a gate does, then, whatever they returned, swaps the run's ~/.m2 and ~/.npm in as
@@ -201,7 +205,7 @@ def argv(name, image, memory, cpus, base, export_dir, timeout_s, cache=None, sco
     return ["docker", "run", "--rm", "--init", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}", "--memory", memory, "--cpus", str(cpus),
             "--pids-limit", "1024", "--network", f"container:{name}-docker" if docker else "bridge" if fill else "none",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", f"HOME={home}", "-e", f"MAVEN_OPTS=-Duser.home={home}",
-            "-e", "GATES_PASS_OUTPUT=1",  # #770: a green run's output records what it ran (older kits ignore it)
+            "-e", f"JAVA_TOOL_OPTIONS=-Duser.home={home}", "-e", "GATES_PASS_OUTPUT=1",  # #770: a green run's output records what it ran (older kits ignore it)
             *(("-e", f"DOCKER_HOST={API}", "-e", "TESTCONTAINERS_RYUK_DISABLED=true", "-v", f"{name}-tree:/gates-tree") if docker else ()),
             *(OFFLINE if cache and not docker and not fill else ()),
             "-v", f"{base}:{base}:ro", "-v", f"{export_dir}:{export_dir}:ro", *(("-v", f"{cache}:{CACHE_AT}" + ("" if fill else ":ro")) if cache else ()),

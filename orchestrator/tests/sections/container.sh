@@ -97,15 +97,15 @@ assert name == f"specter-{re.search(r'/work/([^/]+)$', work).group(1)}-gates-0",
 base, exp = f"{work}/base", f"{work}/gates/0"
 prep = ('exec 2>&1 && '  # #773: one stream, so docker can't put the kept output after the Gates block
         'mkdir -p "$HOME/.m2" "$HOME/.npm" && lim=$(ulimit -f) && ulimit -f unlimited '
-        '&& { [ ! -d /home/agent/.m2/m2 ] || cp -R /home/agent/.m2/m2/. "$HOME/.m2/"; } '
-        '&& { [ ! -d /home/agent/.m2/npm ] || cp -R /home/agent/.m2/npm/. "$HOME/.npm/"; } '
+        '&& for d in m2 npm; do [ ! -d /home/agent/.m2/$d ] || cp -R /home/agent/.m2/$d/. "$HOME/.$d/" '
+        '|| { echo "specter: the gate cache copy failed (a refill swapping it?): rerun once no specter_run.py cache runs"; exit 4; }; done '
         '&& rm -rf "$HOME/gates-tree" && cp -R . "$HOME/gates-tree" && ulimit -f "$lim" && cd "$HOME/gates-tree" '
         '&& printf "[safe]\\n\\tdirectory = %s\\n" "$PWD" > "$HOME/.gitconfig" && exec "$@"')
 # v262 (#656): the export is read-only and the rows run on PREP's copy in the container, so --specs is relative to it
 # v263 (#664): gate_cpus (3 here, the boxes keep 2); v420: the configured gate_cache read-only, and npm and Maven told to stay offline
 expected = ["run", "--rm", "--init", "--name", name, "--user", user, "--memory", "4g", "--cpus", "3", "--pids-limit", "1024",
             "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "-e", "HOME=/tmp",
-            "-e", "MAVEN_OPTS=-Duser.home=/tmp", "-e", "GATES_PASS_OUTPUT=1",
+            "-e", "MAVEN_OPTS=-Duser.home=/tmp", "-e", "JAVA_TOOL_OPTIONS=-Duser.home=/tmp", "-e", "GATES_PASS_OUTPUT=1",
             "-e", "npm_config_offline=true", "-e", "MAVEN_ARGS=--offline",
             "-v", f"{base}:{base}:ro", "-v", f"{exp}:{exp}:ro", "-v", "specter-o6-cache:/home/agent/.m2:ro", "-w", exp, "specter-box:0.2",
             "timeout", "-k", "10", "2730", "sh", "-c", prep, "sh", "python3", "-I", "-B", f"{base}/.specs/kit/scripts/gates.py",

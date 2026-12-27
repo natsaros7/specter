@@ -17,14 +17,18 @@ def callers(root):
     found = {}
     for f in sorted(Path(root).glob("*.py")):
         tree = ast.parse(f.read_text(), str(f))
+        exempt = [(n.lineno, max(getattr(x, "lineno", n.lineno) for x in ast.walk(n))) for n in tree.body
+                  if f.name == "depcache.py" and isinstance(n, ast.FunctionDef) and n.name == "fill"]
         for node in ast.walk(tree):
             named = (isinstance(node, ast.Attribute) and node.attr == "fill" and isinstance(node.value, ast.Name) and node.value.id == "depcache") \
                 or (isinstance(node, ast.ImportFrom) and node.module == "depcache" and any(a.name in ("fill", "*") for a in node.names))
-            # the capability itself (#864 review): a networked argv with a writable cache, or its save tail, outside depcache and gatebox
-            named = named or f.name not in ("depcache.py", "gatebox.py") and (
+            # the capability itself (#864 review): a networked argv with a writable cache, or its save tail, anywhere but gatebox.py and
+            # the body of depcache.fill (re-review D: depcache.check runs on every task path), an aliased import included
+            named = named or f.name != "gatebox.py" and not any(a <= getattr(node, "lineno", 0) <= b for a, b in exempt) and (
                 (isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", None)) == "argv"
                  and any(k.arg == "fill" for k in node.keywords))
-                or (isinstance(node, ast.Attribute) and node.attr == "FILL_PREP") or (isinstance(node, ast.Name) and node.id == "FILL_PREP"))
+                or (isinstance(node, ast.Attribute) and node.attr == "FILL_PREP") or (isinstance(node, ast.Name) and node.id == "FILL_PREP")
+                or (isinstance(node, ast.ImportFrom) and node.module == "gatebox" and any(a.name in ("FILL_PREP", "*") for a in node.names)))
             if named:
                 found.setdefault(f.name, []).append(node.lineno)
     return found
@@ -63,6 +67,15 @@ class FillReach(unittest.TestCase):
         (d / "gaterun.py").write_text((d / "gaterun.py").read_text() + "\n\ndef sneak(c):\n    return gatebox.argv(1, 2, 3, 4, 5, 6, 7, fill=c.get('x'))\n")
         (d / "operations.py").write_text((d / "operations.py").read_text() + "\nSNEAK = gatebox.FILL_PREP\n")
         self.assertEqual(sorted(callers(d)), ["gaterun.py", "operations.py", "specter_run.py"])
+
+    def test_should_catch_a_fill_argv_in_depcache_outside_fill_and_an_aliased_import(self):  # re-review D
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d)
+        for f in ORCH.glob("*.py"):
+            shutil.copy(f, d / f.name)
+        (d / "depcache.py").write_text((d / "depcache.py").read_text() + "\n\ndef helper(c):\n    return gatebox.argv(1, 2, 3, 4, 5, 6, 7, fill=True)\n")
+        (d / "prepare.py").write_text((d / "prepare.py").read_text() + "\nfrom gatebox import FILL_PREP as P\n")
+        self.assertEqual(sorted(callers(d)), ["depcache.py", "prepare.py", "specter_run.py"])
 
 
 if __name__ == "__main__":

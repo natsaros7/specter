@@ -25,8 +25,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `"offline": false`. No task-run path reaches the fill or its networked argv (`fill_reach_test.py`). A run halts `infra` when
   the volume or its stamp is missing or the stamp is another repository's (root commit), and journals `dep_cache` with
   `stale` when a lock file changed since.
-- Gates and the fill set `MAVEN_OPTS=-Duser.home=<HOME>`, so Maven's local repository is the gate's own under any uid (under
-  uid 1000 the JVM took the images' `/home/agent` from passwd).
+- Gates and the fill set `MAVEN_OPTS` and `JAVA_TOOL_OPTIONS` to `-Duser.home=<HOME>`, so Maven's local repository is the
+  gate's own under any uid, even when a row sets its own `MAVEN_OPTS` (under uid 1000 the JVM took the images' `/home/agent`
+  from passwd). A failed cache copy (a refill swapping it) holds the run `infra` instead of reddening the round, and the fill
+  refuses a shallow checkout.
 - A root `.nvmrc` with one exact version gives the gate that Node, installed once into `specter-node`, checked against the
   release's SHASUMS256. `mvnw`, `.mvn/` and `.nvmrc` are guarded paths.
 - `examples/acme-shop/eval/sandbox.sh --container` leaves the Maven rows as `./mvnw ...`; the gate adds `--offline`.

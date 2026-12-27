@@ -87,10 +87,10 @@ def roots(repo, rev="HEAD"):
 
 
 def fetches(base):
-    """True when a Gates row of the base's spec-rules.md runs mvn, mvnw or npm; False when there is no readable table (the gate's own
-    check names that)."""
+    """True when a Gates row of the base's spec-rules.md runs mvn, mvnw or npm as a command word (not a script named after one);
+    False when there is no readable table (the gate's own check names that)."""
     try:
-        return any(re.search(r"\b(mvnw?|npm)\b", c) for c in gatebox.rows((Path(base) / ".specs/steering/spec-rules.md").read_text()))
+        return any(re.search(r"(?:^|[\s;&|(/])(mvnw?|npm)(?=\s|$)", c) for c in gatebox.rows((Path(base) / ".specs/steering/spec-rules.md").read_text()))
     except (OSError, ValueError):
         return False
 
@@ -121,6 +121,9 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
     name, docker = cfg.get("gate_cache"), bool(cfg.get("gate_docker"))
     if not name:
         print("cache: the config names no gate_cache: nothing to fill")
+        return 2
+    if core._git(sandbox, "rev-parse", "--is-shallow-repository").stdout.strip() == "true":  # its roots are the shallow boundary
+        print(f"cache: {sandbox} is a shallow clone, whose root commits the stamp cannot name: `git fetch --unshallow` first")
         return 2
     sha, label = resolve(sandbox, ref)
     if not sha:
