@@ -223,7 +223,7 @@ if c16 g; then clean16  # an over-long review: a draft, no follow-up issue, and 
 fx "$S/cut" 'test -f edited.txt'; mkremote "$S/cut"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh advbig"; plat13; task14 "$S/cut" keep
 fu='[x["body"] for x in d if x["title"].startswith("follow-up")]'; b='d[0]["body"]'
 [ "$rc" = 1 ] && [ ! -e "$HOME/gh.issues" -o "$(jq15 issues "len($fu)" 2>/dev/null)" = 0 ] \
-  && [ "$(jq15 prs "'[cut: over' in $b and $b.split('\n\n[cut')[0].splitlines()[-1].endswith('|')")" = True ] \
+  && [ "$(jq15 prs "'[cut: over' in $b and $b.split('\n\n[cut')[0].splitlines()[-1].endswith('| follow-up |')")" = True ] \
   || fail "o16g: an over-long review wants a draft, no follow-up issue, the PR body cut at a line end (rc=$rc): $(jq15 prs "$b[-300:]")"
 fi
 if c16 h; then clean16  # v450 (#888): a held path the task names, on the platform: a draft labelled specter:escalated, ready body kept

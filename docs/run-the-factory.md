@@ -7,6 +7,8 @@ escalations, and merge the story PR. The worked example is `natsaros7/url-shorte
 
 The factory runs on macOS, with its secrets in the Keychain and Docker in Colima, and on Linux (Ubuntu 24.04, a VPS for
 instance), with plain Docker and its secrets in files only the factory's user can read. Where a step differs, it gives both.
+On Linux only the gates have run so far (bare Ubuntu 24.04): no task run has yet read its secrets from the key files or a
+systemd credential end to end.
 Start it from a Claude Code session in a specter checkout with one line: *"Follow docs/run-the-factory.md: onboard
 <owner>/<repo>"*.
 
