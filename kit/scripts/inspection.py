@@ -1,10 +1,13 @@
 #!/usr/bin/env python3
 """The inspection manager's tool (v270): a review's depth and brief from the risk label, a re-review scoped to the fix, the
-review's gates line filled from the gate file, and a review's advisories. Python 3.8+, stdlib and git.
+review's gates line filled from the gate file, a review's advisories, and a story's follow-up issue assembled from its
+merged PRs. Python 3.8+, stdlib, git and (follow-up only) the gh CLI.
 
 Usage: python3 .specs/kit/scripts/inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT
                                                        [--since PREV --prev FILE] [--who WHO]
        python3 .specs/kit/scripts/inspection.py gates-line --review FILE --gates FILE
+       python3 .specs/kit/scripts/inspection.py follow-up --repo OWNER/NAME --integration BRANCH --feature F
+                                                       --requirements FILE [--json]
        Run brief from a trusted copy of the kit at the base: it labels with that copy's tiers.py and fills that copy's
        review-loop prompt, so a change cannot pick its own depth or brief. DIR is the .specs/ of the repo holding the range.
 
@@ -29,17 +32,25 @@ gates.py does not write, or any other case, exits 1 and leaves the file as it wa
 its line endings and mode, and a symlink keeps pointing at it (the new file goes through a temporary file in the target's
 folder and a rename). pr_body.py reads the result; it is not changed.
 
-advisories(text), also for the story follow-up (v270 task 2): the table rows of severity advisory, as `Location:
-Evidence; Fix`, and the list items under an `### Advisories` heading (not one that says none), in document order; never
-Notes, never Blockers.
-Exit 0 done, 1 refused, 2 bad input.
+advisories(text): the table rows of severity advisory, as `Location: Evidence; Fix`, and the list items under an
+`### Advisories` heading (not one that says none), in document order; never Notes, never Blockers.
+
+follow-up reads the PRs merged into BRANCH with one paged REST list (`gh api --paginate`, so an App token works; one JSON
+array per page or one merged array both read), in merge order. From each body's fill region (the whole body when it has
+no markers, or broken ones) it takes the advisories, drops a repeat (the same text with whitespace folded; the first PR
+keeps it) and tags each `[#N]`; then it adds the top-level bullets of FILE's Out of scope section. It prints the title, a
+blank line and the body (--json: {"title", "body", "count"}); with nothing to file, `follow-up: none`. The body is cut at
+a line end under 60,000 characters with a last line naming the items cut. It files nothing: `track.py file` does.
+Exit 0 done, 1 refused, 2 bad input or a gh failure.
 """
+import json
 import os
 import re
 import stat
 import subprocess
 import sys
 import tempfile
+import urllib.parse
 from pathlib import Path
 
 sys.dont_write_bytecode = True
@@ -47,12 +58,19 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gates  # noqa: E402
 import pr_body  # noqa: E402
+import ready  # noqa: E402
 import tiers  # noqa: E402
 
 USAGE = ("usage: inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT [--since PREV --prev FILE] [--who WHO]"
-         " | gates-line --review FILE --gates FILE")
+         " | gates-line --review FILE --gates FILE"
+         " | follow-up --repo OWNER/NAME --integration BRANCH --feature F --requirements FILE [--json]")
 FEATURE = re.compile(r"[a-z0-9][a-z0-9._-]{0,80}")
+SCOPE = re.compile(r"#{1,6}\s+Out of scope\b.*", re.I)
+SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")  # a code span: a backtick run, closed by the next run as long
 RANGE = re.compile(r"[^.\s][^\s]*?\.\.\.?[^.\s][^\s]*")  # tiers.main's own
+REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.\.?$)[A-Za-z0-9._-]{1,100}")
+BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,250}")
+CAP = 60000  # a follow-up body's limit, under the platform's 65,536
 DIFF = ("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--text", "--no-color")
 WHO = re.compile(r"[^()\r\n]{1,80}")  # it ends the gates line's (run by ...)
 FOUND = re.compile(r"review: line (\d+) (?:is a blocker row|names a blocker|lists a must-fix item): ")  # pr_body.review_rules
@@ -129,9 +147,10 @@ def tables(rows):
     return out
 
 
-def advisories(text):
-    """The open items a review asks to file: rows of severity advisory, and the list items under `### Advisories`."""
-    rows = pr_body.lines(text)
+def advisories(text, rows=None):
+    """The open items a review asks to file: rows of severity advisory, and the list items under `### Advisories`. rows:
+    pr_body.lines rows already read (a fill region), in place of text."""
+    rows = pr_body.lines(text) if rows is None else rows
     found = []
     for n, head, cells in tables(rows):
         cell = lambda name: bare(cells[head[name]]) if name in head and head[name] < len(cells) else ""
@@ -285,9 +304,123 @@ def gates_line(argv):
     return 0
 
 
+def pulls(repo, branch):
+    """The PRs merged into branch, in merge order, from one paged REST list."""
+    q = urllib.parse.urlencode({"state": "closed", "base": branch, "per_page": 100})
+    try:
+        r = subprocess.run(["gh", "api", "--paginate", "repos/%s/pulls?%s" % (repo, q)], capture_output=True, text=True, timeout=300)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise Refused(2, "gh api: %s" % e)
+    if r.returncode:
+        raise Refused(2, "gh api failed: %s" % (r.stderr.strip().splitlines() or ["rc %d" % r.returncode])[-1])
+    if not r.stdout.strip():
+        raise Refused(2, "gh api printed nothing")
+    out, at, got = r.stdout, 0, []
+    try:
+        while out[at:].strip():  # an older gh prints one array per page
+            page, at = json.JSONDecoder().raw_decode(out, len(out) - len(out[at:].lstrip()))
+            if not isinstance(page, list):
+                raise ValueError
+            got += page
+    except ValueError:
+        raise Refused(2, "gh api printed no JSON list")
+    ok = [p for p in got if isinstance(p, dict) and isinstance(p.get("number"), int) and isinstance(p.get("merged_at"), str)]
+    return sorted(ok, key=lambda p: p["merged_at"])
+
+
+def out_of_scope(text):
+    """The top-level bullets of the Out of scope section as a reader sees it (ready.walk: fences and comments skipped),
+    wrapped lines joined, a `None` dropped. One pointer item stands in when the section holds other lines and no bullet,
+    or when the walk ends at an ambiguous opener before the section is read."""
+    raw = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")  # walk's line numbers
+    items, used, spans, on, stop = [], set(), [], False, 0
+    for n, l in ready.walk(text):
+        if l == ready.AMBIGUOUS:
+            stop = n
+            break
+        if re.match(r"#{1,6}\s", l):
+            if on:
+                spans[-1] = (spans[-1][0], n)
+            on = SCOPE.fullmatch(l) is not None
+            if on:
+                spans.append((n, len(raw) + 1))
+        elif on and re.match(r"[-*+]\s+\S", l):
+            items.append(l[1:].strip())
+            used.add(n)
+        elif on and items and l[:1].isspace() and l.strip():
+            items[-1] += " " + l.strip()
+            used.add(n)
+    items = [t for t in items if not pr_body.NONE.fullmatch(t)]
+    if stop and (on or any(SCOPE.fullmatch(x) for x in raw[stop - 1:])):
+        return items + ["requirements.md reads as ambiguous HTML from line %d on: read its Out of scope there" % stop]
+    said = any(raw[i - 1].strip() and i not in used for a, b in spans for i in range(a + 1, b))
+    return items or (["the Out of scope section has no bullet list: read it in requirements.md"] if said else [])
+
+
+def unblock(t):
+    """t with every < outside a code span written &lt;: raw HTML in an item (a comment opener at a block start, an
+    unclosed <details> anywhere) would hide what follows it in the issue, and an entity never turns back into a tag. A
+    backslash before a backtick makes the spans unsure: then every <."""
+    if "\\`" in t:
+        return t.replace("<", "&lt;")
+    out, at = [], 0
+    for m in SPAN.finditer(t):
+        out += [t[at:m.start()].replace("<", "&lt;"), m.group(0)]
+        at = m.end()
+    return "".join(out + [t[at:].replace("<", "&lt;")])
+
+
+def cut(lines):
+    """The body, cut at a line end under CAP characters with a last line naming the items cut."""
+    text = "\n".join(lines).rstrip("\n")
+    if len(text) < CAP:
+        return text
+    keep, size = [], 100  # 100: room for the count line
+    for l in lines:
+        if size + len(l) + 1 >= CAP:
+            break
+        keep.append(l)
+        size += len(l) + 1
+    gone = sum(l.startswith("- ") for l in lines[len(keep):])
+    return "\n".join(keep + ["", "(%d more items cut at the issue's size limit: the merged PRs hold them)" % gone])
+
+
+def follow_up(argv):
+    as_json = "--json" in argv
+    a = opts([x for x in argv if x != "--json"], ("--repo", "--integration", "--feature", "--requirements"))
+    if len(a) != 4 or not (REPO.fullmatch(a["--repo"]) and BRANCH.fullmatch(a["--integration"]) and FEATURE.fullmatch(a["--feature"])):
+        raise Refused(2, USAGE)
+    try:
+        scope = out_of_scope(Path(a["--requirements"]).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError) as e:
+        raise Refused(2, "requirements: %s" % e)
+    prs, seen, parts = pulls(a["--repo"], a["--integration"]), set(), []
+    for p in prs:
+        rows = pr_body.lines(p.get("body") or "")
+        _, region, why = pr_body.split(rows)
+        items = []
+        for t in advisories("", rows if why else region):
+            k = " ".join(t.split())
+            if k not in seen:
+                seen.add(k)
+                items.append("- %s [#%d]" % (unblock(k), p["number"]))
+        if items:
+            parts += ["## %s (#%d)" % (unblock(" ".join(str(p.get("title")).split())), p["number"]), ""] + items + [""]
+    count = len(seen) + len(scope)
+    title = "%s follow-ups: what the story left out" % a["--feature"]
+    head = "Assembled by `inspection.py follow-up` from the %d merged PR%s into `%s`: their open advisories, then the requirements' Out of scope." % (
+        len(prs), "" if len(prs) == 1 else "s", a["--integration"])
+    body = cut([head, ""] + parts + (["## Out of scope (requirements.md)", ""] + ["- " + unblock(s) for s in scope] if scope else []))
+    if as_json:
+        print(json.dumps({"title": title, "body": body, "count": count}))
+    else:
+        print("%s\n\n%s" % (title, body) if count else "follow-up: none")
+    return 0
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
-    modes = {"brief": brief, "gates-line": gates_line}
+    modes = {"brief": brief, "gates-line": gates_line, "follow-up": follow_up}
     try:
         if not argv or argv[0] not in modes:
             raise Refused(2, USAGE)

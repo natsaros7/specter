@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `inspection.py follow-up`: a story's follow-up issue assembled from its merged PRs (v270 task 2, #650)
+
+- `inspection.py follow-up --repo R --integration BRANCH --feature F --requirements FILE [--json]` reads the PRs merged
+  into the story's integration branch (one REST list, so an App token works), takes each review's open advisories once,
+  tagged with their PR, and adds the requirements' Out of scope. It prints the issue's title and body; `track.py file`
+  files it. Nothing to file prints `follow-up: none`. Every `<` outside a code span is written `&lt;`, so no raw HTML
+  in a review's text can hide the items after it in the rendered issue.
+
 ### Changed, the factory builds a gate script or toolchain pin its task names, then waits for review (#888, #882)
 
 - In the container runtime, a task that names one of the gate-runner and toolchain paths (`scripts/`, `mvnw`, `.mvn/`,

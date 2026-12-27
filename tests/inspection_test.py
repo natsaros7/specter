@@ -1,6 +1,8 @@
-"""inspection.py's cases (v270 REQ-V270-01 to 04), run by G3 section 33e: brief on a temporary repo with a two-row autonomy
-profile, the re-review scope, gates-line and the advisories reader. One `ok <name>` or `FAIL <name>: <why>` line per case;
-exit 1 if any fails."""
+"""inspection.py's cases (v270 REQ-V270-01 to 05), run by G3 section 33e: brief on a temporary repo with a two-row autonomy
+profile, the re-review scope, gates-line, the advisories reader, and follow-up against a fake gh on PATH that logs its argv
+and prints the merged PRs two to a page, one JSON array per page as an older gh does. One `ok <name>` or `FAIL <name>:
+<why>` line per case; exit 1 if any fails."""
+import json
 import os
 import re
 import stat
@@ -87,8 +89,8 @@ def commit(path, text, msg):
     return git("rev-parse", "HEAD")
 
 
-def run(*args):
-    return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True)
+def run(*args, env=None):
+    return subprocess.run([sys.executable, "-B", str(SCRIPT), *args], capture_output=True, text=True, env=env)
 
 
 def brief(head, out, *extra, feature="v9-demo"):
@@ -420,6 +422,159 @@ def advisory_edges():
     return got != ["a.py:1: e; f", "b.py:2: kept"] and "advisories: %r" % got
 
 
+GH = r"""#!/usr/bin/env python3
+import json, os, sys
+open(os.environ["FAKE_LOG"], "a").write(json.dumps(sys.argv[1:]) + "\n")
+if os.environ.get("FAKE_FAIL"):
+    sys.exit("gh: HTTP 404: Not Found")
+if "FAKE_OUT" in os.environ:
+    sys.stdout.write(os.environ["FAKE_OUT"])
+    sys.exit(0)
+prs = json.load(open(os.environ["FAKE_PRS"]))
+sys.stdout.write("".join(json.dumps(prs[i:i + 2]) for i in range(0, len(prs), 2)) or "[]")
+"""
+(T / "bin").mkdir()
+(T / "bin/gh").write_text(GH)
+(T / "bin/gh").chmod(0o755)
+FILL = ("**In one line:** a task.\n\n### Advisories\n- outside.py: the author's own list, not a review item\n\n"
+        "<!-- pr_body:fill -->\n%s\n<!-- /pr_body:fill -->\n")
+TABLE = "| Severity | Location | Evidence | Fix |\n|---|---|---|---|\n"
+PRS = [{"number": 12, "title": "Task two, by hand", "merged_at": "2026-12-02T10:00:00Z",
+        "body": FILL % "### Review\n\n### Advisories\n- b.py:3: the hand item\n  wrapped on\n- dup.py:2:  twice;   fix d\n\n### Notes\n- n.py: a note"},
+       {"number": 14, "title": "Closed, not merged", "merged_at": None, "body": FILL % (TABLE + "| advisory | z.py:1 | never | |")},
+       {"number": 10, "title": "Task one", "merged_at": "2026-12-01T10:00:00Z",
+        "body": FILL % (TABLE + "| advisory | a.py:1 | one | fix a |\n| advisory | dup.py:2 | twice | fix d |\n| blocker | c.py:9 | closed | x |")},
+       {"number": 13, "title": "Task three", "merged_at": "2026-12-03T10:00:00Z", "body": FILL % "### Notes\n- only notes"}]
+REQS = "# R\n\n## Out of scope\n\n- **Colima**: the session starts it,\n  wrapped here.\n- **Branches**: stay.\n\n## Next\n- not this\n"
+
+
+def follow(prs, reqs=REQS, *extra, fail=False, out=None, args=None):
+    (T / "prs.json").write_text(json.dumps(prs))
+    (T / "req.md").write_bytes(reqs if isinstance(reqs, bytes) else reqs.encode())
+    (T / "log").write_text("")
+    env = dict(os.environ, PATH="%s%s%s" % (T / "bin", os.pathsep, os.environ["PATH"]), FAKE_PRS=str(T / "prs.json"), FAKE_LOG=str(T / "log"))
+    if fail:
+        env["FAKE_FAIL"] = "1"
+    if out is not None:
+        env["FAKE_OUT"] = out
+    a = dict({"--repo": "o/r", "--integration": "story/x/integration", "--feature": "v9-demo", "--requirements": str(T / "req.md")}, **(args or {}))
+    r = run("follow-up", *[x for kv in a.items() for x in kv], *extra, env=env)
+    return r, [json.loads(l) for l in (T / "log").read_text().splitlines()]
+
+
+def item_lines(r):
+    return json.loads(r.stdout)["body"].splitlines() if r.returncode == 0 else ["rc %d: %s" % (r.returncode, r.stderr)]
+
+
+def follow_html():
+    rows = ("| advisory | `<!-- x` | hides | |\n| advisory | `> <!-- y` | quoted | |\n| advisory | `1. <textarea` | listed | |\n"
+            "| advisory | e.py:1 | opens <details> mid-line | |\n")
+    hand = "### Advisories\n- <textarea a.py: rest\n- c.py: `a<b` stays\n- d.py: \\`<sub>` x\n- f.py: \\<details> x\n"
+    prs = [{"number": 21, "title": "Plants <details>", "merged_at": "2026-12-01T10:00:00Z", "body": FILL % (TABLE + rows + "\n" + hand)},
+           {"number": 22, "title": "After", "merged_at": "2026-12-02T10:00:00Z", "body": FILL % "### Advisories\n- z.py: after"}]
+    r, _ = follow(prs, "# R\n\n## Out of scope\n\n- <pre> kept\n- uses <details> inline\n", "--json")
+    lines = item_lines(r)
+    want = ["## Plants &lt;details> (#21)", "- &lt;!-- x: hides [#21]", "- > &lt;!-- y: quoted [#21]", "- 1. &lt;textarea: listed [#21]",
+            "- e.py:1: opens &lt;details> mid-line [#21]", "- &lt;textarea a.py: rest [#21]", "- c.py: `a<b` stays [#21]",
+            "- d.py: \\`&lt;sub>` x [#21]", "- f.py: \\&lt;details> x [#21]", "- z.py: after [#22]", "- &lt;pre> kept", "- uses &lt;details> inline"]
+    gone = [w for w in want if w not in lines]
+    return gone and "missing %r in %r" % (gone, lines)
+
+
+def follow_replies():
+    kept = {"number": 17, "title": "Kept", "merged_at": "2026-12-01T00:00:00Z", "body": FILL % "### Advisories\n- k.py: kept"}
+    broken = {"number": 18, "title": "Broken", "merged_at": "2026-12-02T00:00:00Z", "body": "### Advisories\n- w.py: whole body read\n<!-- pr_body:fill -->\n"}
+    odd = [1, {"number": "15", "merged_at": "x", "title": "S", "body": FILL % "### Advisories\n- s.py: a string number"},
+           {"number": 16, "title": "No merge time"}, kept, broken]
+    empty, _ = follow([], "# R\n", out="")
+    page, _ = follow([], "# R\n", out=json.dumps({"message": "Not Found"}))
+    shape, _ = follow([], "# R\n", "--json", out=json.dumps(odd))
+    lines = item_lines(shape)
+    return ((empty.returncode != 2 or "nothing" not in empty.stderr)
+            and "empty stdout: rc %d %r %r" % (empty.returncode, empty.stdout, empty.stderr)
+            or (page.returncode != 2 or "JSON list" not in page.stderr) and "a page not a list: rc %d %r" % (page.returncode, page.stderr)
+            or [l for l in lines if l.startswith("- ")] != ["- k.py: kept [#17]", "- w.py: whole body read [#18]"]
+            and "shape filter and broken markers: %r" % lines)
+
+
+def follow_refused():
+    bad = [{"--integration": "-x"}, {"--integration": "a b"}, {"--feature": "../x"}, {"--repo": "o/.."}, {"--repo": "o/."},
+           {"--requirements": str(T / "nope.md")}]
+    got = [(a, follow(PRS, REQS, args=a)) for a in bad] + [("latin-1", follow(PRS, b"## Out of scope\n- caf\xe9\n"))]
+    return [(a, r.returncode, r.stderr.strip()[-60:], calls) for a, (r, calls) in got if r.returncode != 2 or calls] and "not refused before gh: %r" % (
+        [(a, r.returncode, r.stderr.strip()[-60:], calls) for a, (r, calls) in got if r.returncode != 2 or calls])
+
+
+def follow_scope():
+    def got(reqs):
+        r = follow([], "# R\n\n" + reqs, "--json")[0]
+        return [l for l in item_lines(r) if l.startswith("- ") or l.startswith("rc ")]
+    cases = [("## Out of scope\n\nThe session owns Colima; branches stay.\n\n## Next\n- not this\n", ["pointer"]),
+             ("## Out of scope\n\n```\n# not a heading\n- not a bullet\n```\n- **After the fence**: kept\n- None\n", ["- **After the fence**: kept"]),
+             ("## Out of scope\n\n```sh``` is inline code, not a fence\n- **A**: kept\n", ["- **A**: kept"]),
+             ("## Out of scope\n\n```\n```text\n- not a bullet\n```\n- **B**: kept\n", ["- **B**: kept"]),
+             ("## Out of scope\n\n```\nonly code\n```\n", ["pointer"]),
+             ("## Out of scope\n<!--\n- hidden\n-->\n- **D**: kept\n", ["- **D**: kept"]),
+             ("Text <? odd\n\n## Out of scope\n- **C**: unread\n", ["line 3"]),
+             ("Text <? odd\n\n## Next\n- not this\n", []),
+             ("## Out of scope\n\n- None\n", []),
+             ("## Out of scope\n\n## Next\nprose of the next section\n", [])]
+    bad = []
+    for reqs, want in cases:
+        g = got(reqs)
+        ok = (len(g) == 1 and "requirements.md" in g[0] and (want[0] == "pointer" or want[0] in g[0])) if want and want[0] in ("pointer", "line 3") \
+            else g == want
+        bad += [] if ok else [(reqs, g)]
+    return bad and "Out of scope read wrong: %r" % bad
+
+
+def follow_up():
+    r, calls = follow(PRS, REQS, "--json")
+    got = json.loads(r.stdout) if r.returncode == 0 else {}
+    body = got.get("body", "")
+    want = ["## Task one (#10)", "", "- a.py:1: one; fix a [#10]", "- dup.py:2: twice; fix d [#10]", "", "## Task two, by hand (#12)", "",
+            "- b.py:3: the hand item wrapped on [#12]", "", "## Out of scope (requirements.md)", "",
+            "- **Colima**: the session starts it, wrapped here.", "- **Branches**: stay."]
+    lines = body.splitlines()
+    path = calls[0][-1] if calls else ""
+    return ((r.returncode != 0 and "rc %d: %s" % (r.returncode, r.stderr))
+            or (got.get("title") != "v9-demo follow-ups: what the story left out" and "title %r" % got.get("title"))
+            or (got.get("count") != 5 and "count %r" % got.get("count"))
+            or (lines[2:] != want and "body %r" % lines)
+            or ("story/x/integration" not in lines[0] or "3 merged" not in lines[0]) and "first line %r" % lines[:1]
+            or (len(calls) != 1 or calls[0][:2] != ["api", "--paginate"] or not path.startswith("repos/o/r/pulls?")
+                or "state=closed" not in path or "base=story%2Fx%2Fintegration" not in path) and "gh calls %r" % calls)
+
+
+def follow_none():
+    r, _ = follow([p for p in PRS if p["number"] in (13, 14)], "# R\n\n## Next\n- not out of scope\n")
+    return (r.returncode, r.stdout.strip()) != (0, "follow-up: none") and "rc %d: %r %r" % (r.returncode, r.stdout, r.stderr)
+
+
+def follow_cap():
+    rows = "".join("| advisory | big%d.py:1 | %s | fix it |\n" % (i, "e" * 90) for i in range(700))
+    r, _ = follow([{"number": 20, "title": "Big", "merged_at": "2026-12-01T10:00:00Z", "body": FILL % (TABLE + rows)}], "# R\n", "--json")
+    body = json.loads(r.stdout)["body"] if r.returncode == 0 else ""
+    lines = body.splitlines()
+    m = re.fullmatch(r"\(?(\d+) more items? cut.*", lines[-1]) if lines else None
+    kept = [l for l in lines if l.startswith("- big")]
+    return ((r.returncode != 0 and "rc %d: %s" % (r.returncode, r.stderr)) or (len(body) >= 60000 and "%d chars" % len(body))
+            or (not m and "last line %r" % lines[-1:]) or (m and len(kept) + int(m.group(1)) != 700 and "%d kept + %s cut" % (len(kept), m.group(1)))
+            or (any(not l.endswith("[#20]") for l in kept) and "an item cut mid-line"))
+
+
+def follow_fail():
+    r, _ = follow(PRS, REQS, fail=True)
+    bad = follow(PRS, REQS)[0]
+    (T / "log").write_text("")
+    r2 = run("follow-up", "--repo", "o/r/../x", "--integration", "b", "--feature", "v9-demo", "--requirements", str(T / "req.md"),
+             env=dict(os.environ, PATH="%s%s%s" % (T / "bin", os.pathsep, os.environ["PATH"]), FAKE_PRS=str(T / "prs.json"), FAKE_LOG=str(T / "log")))
+    calls = (T / "log").read_text()
+    return ((r.returncode != 2 or "gh" not in r.stderr) and "gh failure: rc %d %r" % (r.returncode, r.stderr)
+            or bad.returncode != 0 and "the good run: rc %d" % bad.returncode
+            or (r2.returncode != 2 or calls) and "bad repo: rc %d, gh calls %r" % (r2.returncode, calls))
+
+
 for name, fn in (("brief: docs only is standard, writes the patch and the brief", standard),
                  ("brief: a kit script is deep, adversarial and names the card section", deep),
                  ("brief: an unmatched path takes the last row, deep", unmatched),
@@ -446,7 +601,17 @@ for name, fn in (("brief: docs only is standard, writes the patch and the brief"
                  ("gates-line: a 7-char line sha matches a full commit, and a numeric rc is rewritten", line_short_sha),
                  ("gates-line: a verdict gates.py never writes exits 1; a changed tree gives rc 1", line_verdicts),
                  ("gates-line: only the line changes: CRLF, mode and a symlink kept", line_keeps_file),
-                 ("advisories: a `- none` item and a paragraph under the heading are not advisories", advisory_edges)):
+                 ("advisories: a `- none` item and a paragraph under the heading are not advisories", advisory_edges),
+                 ("follow-up: merged PRs in merge order, fill regions only, a repeat once, the Out of scope; one paged REST call", follow_up),
+                 ("follow-up: nothing to file prints follow-up: none, rc 0", follow_none),
+                 ("follow-up: a body over the cap is cut at a line end with the count line", follow_cap),
+                 ("follow-up: a failing gh exits 2; a bad repo exits 2 before any gh call", follow_fail),
+                 ("follow-up: every < outside a code span is escaped (items, bullets, titles), so no raw HTML hides the rest", follow_html),
+                 ("follow-up: an empty gh reply or a page not a list exits 2; odd PR shapes dropped; broken markers read the whole body",
+                  follow_replies),
+                 ("follow-up: a bad branch, feature, repo . or .., a missing or non-UTF-8 requirements exit 2 before any gh call", follow_refused),
+                 ("follow-up: Out of scope as a reader sees it: fences and comments skipped, a pointer for prose, code only or an ambiguous opener",
+                  follow_scope)):
     case(name, fn)
 TMP.cleanup()
 sys.exit(1 if failed else 0)

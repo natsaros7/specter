@@ -48,7 +48,7 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   amended). `orchestrator/review.py`'s patch has the same `-diff` gap: filed, not changed here. Round 3: the Review
   block puts a bare `none` under the blocker and Advisories headings (the bar reads an empty blocker heading as an open
   blocker), and the `--since` refusal covers any review not CLEAN; REQ-V270-01 to 03 amended to match the code.
-- [ ] 2 **Story follow-up body.** `inspection.py follow-up`: merged task PRs' advisories and the Out of scope, one body · after: 1 — [REQ-V270-05]
+- [x] 2 **Story follow-up body.** `inspection.py follow-up`: merged task PRs' advisories and the Out of scope, one body · after: 1 — [REQ-V270-05]
   Touches: `kit/scripts/inspection.py` (`follow_up`, `main`), `tests/inspection_test.py` (its fake gh), `docs/reference.md`
   (one line). No shell: section 33d runs the file.
   Goal: the story's follow-up issue is assembled from the PRs, in any repo, under an App token too (REST only)
@@ -58,6 +58,18 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   --integration story/operations-manager/integration --feature v260-operations-manager --requirements
   .specs/features/v260-operations-manager/requirements.md` run once by hand, compared with #647 in the PR (what it found,
   what #647 has that no review wrote under Advisories); then the full gates through `gates.py --head`
+  Built 2026-12-27 (#650): `kit/scripts/inspection.py` (`follow_up`, `pulls`, `out_of_scope`, `cut`; `advisories` takes
+  rows), `tests/inspection_test.py` (4 cases, a fake gh that prints one array per page), `docs/reference.md`. The Verify
+  run on v260 found its 8 merged PRs and the 5 Out of scope bullets, and no advisory: every v260 review kept its open
+  items in Notes ("Carried from ..., still open"), so all 12 review and environment items of #647 came from Notes or the
+  live proof, none from an `### Advisories` part. Deviation: `--json` prints JSON with `count` 0 when there is nothing
+  to file (the factory step reads the count), and the plain form prints `follow-up: none`.
+  Deep review round 1 (BLOCKED): an item starting with `<!--` or `<textarea` opened an HTML block that hid the rest of
+  the issue; now escaped (`unblock`). Also: an empty gh reply exits 2, a prose Out of scope gives a pointer item, a
+  fence's `#` line ends nothing, a `None` bullet is no item; 8 cases, 31 mutants red. Round 2 (BLOCKED): a `<` after a
+  list or quote marker still opened one, and an unclosed `<details>` mid-line would fold the rest; every `<` outside a
+  code span is now `&lt;`, titles too, and the Out of scope is read through `ready.walk` (fences as CommonMark has
+  them, comments skipped, a pointer when the walk stops first); checked with pandoc; 17 more mutants.
 - [x] 3 **Factory review depth and scope.** The label picks the runner; a fix round reviews the fix diff and the open blockers · after: 1 — [REQ-V270-06] [REQ-V270-07]
   Touches: `orchestrator/review.py` (`tier`, `review`), `orchestrator/dispatch.py` (`dispatch`, `dispatch_once`, `usage`:
   a runner override), `orchestrator/prompts/inspector.md` (`{depth}`, `{scope}`), `orchestrator/assemble.py` (`pr`: the
