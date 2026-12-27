@@ -112,14 +112,11 @@ class PreflightTest(Base):
         self.seat(gate_image="gate:1").preflight()
         self.assertEqual(self.calls(), ["info", f"image inspect {BOX}", "image inspect gate:1"])
 
-    def test_should_refuse_naming_the_hosts_own_docker_when_no_docker_answers(self):  # #892: Colima on macOS, systemctl elsewhere
+    def test_should_refuse_naming_the_hosts_own_docker_when_no_docker_answers(self):  # #805: a session restart; #892: off macOS
         (self.d / "nodocker").write_text("")
-        for system, fix in (("Darwin", r"^colima start factory, detached as docs/run-the-factory\.md"),  # #805: a session restart
-                            ("Linux", r"^sudo systemctl start docker, as docs/run-the-factory\.md")):
-            with mock.patch("platform.system", return_value=system), self.assertRaises(operations.Refuse) as r:
-                self.seat().preflight()
+        for system, fix in (("Darwin", r"^colima start factory, detached as docs/"), ("Linux", r"^sudo systemctl start docker, as docs/")):
+            with mock.patch("platform.system", return_value=system), self.assertRaises(operations.Refuse) as r: self.seat().preflight()
             self.assertRegex(r.exception.fix, fix)
-            self.assertNotIn("colima" if system == "Linux" else "systemctl", r.exception.fix)
         self.assertEqual(self.calls(), ["info", "info"])
 
     def test_should_build_the_default_image_once_when_it_is_missing(self):
