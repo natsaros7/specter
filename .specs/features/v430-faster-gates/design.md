@@ -118,3 +118,8 @@ gives a standard review. The label and its Human column stay, so a bump still ne
 One review in five spent a reformat dispatch because a cell held a backticked path with a `|` in it, and the row split
 into 7 cells. `review.cells` escapes a `|` inside a code span before it splits a row. GitHub would split the cell there
 too, so the rebuilt row carries the escape, and `ready.py`, which splits on unescaped pipes only, reads the same 6 cells.
+
+P2 ([REQ-V430-16]) is a trial, so it is a switch, not a new default. The pass list cost $0.05 to $0.40 a task on the deep
+model, with 0 fix rounds in 5 delivered tasks (the baseline on #656). `passlist_model` moves only the pass list: reviews
+keep `runners.inspector`, so the tier rule and P1 stay as they are. A new runner role would be wider than the trial. An
+environment variable would not reach the task children, because the line driver passes no `SPECTER_*` names.

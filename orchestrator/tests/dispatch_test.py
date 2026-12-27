@@ -253,5 +253,44 @@ class Built(build.Build):
         pass
 
 
+
+OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
+
+
+class PassListModel(unittest.TestCase):
+    """#656 P2: `passlist_model` moves only the pass list; reviews keep runners.inspector (REQ-V430-16)."""
+    def setUp(self):
+        mock.patch.object(dispatch, "stop_requested", lambda: False).start()
+        self.addCleanup(mock.patch.stopall)
+
+    def line(self, pm, cmd=("claude", "-p", "--model", OPUS)):
+        r = Line()
+        r.cfg["runners"]["inspector"] = {"cmd": list(cmd), "model": OPUS, "report": "file", "env_pass": []}
+        if pm:
+            r.cfg["passlist_model"] = pm
+        r.ran, run = [], r.run
+        mock.patch.object(dispatch, "run_role", lambda role, runner, *a, **k: r.ran.append(runner["cmd"]) or run(role, runner, *a, **k)).start()
+        return r
+
+    def test_should_write_the_pass_list_on_passlist_model_and_review_on_the_inspector(self):
+        r = self.line(SONNET)
+        r.write_list("passlist", "")
+        r.dispatch("inspector", "t", "review-1", None)
+        self.assertEqual(r.ran, [["claude", "-p", "--model", SONNET], ["claude", "-p", "--model", OPUS]])
+        self.assertEqual(r.cfg["runners"]["inspector"]["model"], OPUS)  # the config is not changed in place
+
+    def test_should_write_the_pass_list_on_the_inspector_when_passlist_model_is_its_model_or_unset(self):
+        for pm in (None, OPUS):
+            r = self.line(pm)
+            r.write_list("passlist", "")
+            self.assertEqual(r.ran, [["claude", "-p", "--model", OPUS]], pm)
+
+    def test_should_halt_as_a_decision_when_the_inspector_command_names_no_model_to_swap(self):
+        r = self.line(SONNET, cmd=("sh", "-c", "exec claude -p"))
+        with self.assertRaises(Halt) as h:
+            r.write_list("passlist", "")
+        self.assertEqual((h.exception.kind, h.exception.cause), ("decision", escalation.ENVIRONMENT))
+        self.assertEqual(r.ran, [])
+
 if __name__ == "__main__":
     unittest.main(verbosity=0)

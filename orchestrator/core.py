@@ -67,8 +67,8 @@ def load_config(path, token=True):
         die("file", f"bad JSON in {path}: {e}")
     if not isinstance(raw, dict):
         die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "max_agents", "runners", "gate_image", "preflight", "gate_cpus",
-                     "gate_docker", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))  # queue, organize: their modules
+    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "max_agents", "runners", "passlist_model", "gate_image",
+                     "preflight", "gate_cpus", "gate_docker", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow", "organize"))
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
         for old, new in ALIASES.items():
@@ -78,11 +78,10 @@ def load_config(path, token=True):
                 rs[new] = rs.pop(old)
         warn_unknown(rs, ROLES, "runners.")
     runners = {role: _runner(raw.get("runners"), role) for role in ROLES}
-    if runners["inspector"]["model"] == runners["builder"]["model"]:
-        die("runners.inspector.model", "must differ from runners.builder.model")
-    t = raw.get("timeout_s", 2700)
-    if type(t) is not int or not 60 <= t <= 14400:
-        die("timeout_s", "must be an integer from 60 to 14400")
+    runners["inspector"]["model"] != runners["builder"]["model"] or die("runners.inspector.model", "must differ from runners.builder.model")
+    pm = raw.get("passlist_model")  # #656 P2: only the pass list's model, for a trial; None: runners.inspector's
+    pm is None or isinstance(pm, str) and MODEL.fullmatch(pm) and pm != runners["builder"]["model"] or die("passlist_model", "a full id, not the builder's")
+    type(t := raw.get("timeout_s", 2700)) is int and 60 <= t <= 14400 or die("timeout_s", "must be an integer from 60 to 14400")
     runtime = raw.get("runtime", "host")
     if runtime not in ("host", "container"):
         die("runtime", "must be host or container")
@@ -133,8 +132,9 @@ def load_config(path, token=True):
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
             "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "max_agents": agents, "queue": board_queue.queue_of(queue),
-            "story_usd": story_usd, "runners": runners, "gate_image": images["gate_image"], "box_image": images["box_image"], "box_memory": box_memory,
-            "box_cpus": box_cpus, "gate_cpus": gate_cpus, "gate_docker": gate_docker, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
+            "story_usd": story_usd, "runners": runners, "passlist_model": pm, "gate_image": images["gate_image"], "box_image": images["box_image"],
+            "box_memory": box_memory, "box_cpus": box_cpus, "gate_cpus": gate_cpus, "gate_docker": gate_docker,
+            "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
 # step, so a new run and a running agent show at once, and the events that close a step
