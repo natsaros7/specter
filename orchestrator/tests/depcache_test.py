@@ -58,13 +58,13 @@ class CacheTest(unittest.TestCase):
 
     def test_should_hold_not_redden_when_the_cache_copy_fails(self):  # re-review B: a refill swapping the cache under a gate's copy
         d = Path(tempfile.mkdtemp())
-        self.addCleanup(lambda: (subprocess.run(["chmod", "-R", "u+rwx", str(d)]), shutil.rmtree(d)))
+        self.addCleanup(shutil.rmtree, d)
         (d / "cache/m2").mkdir(parents=True)
         (d / "cache/m2/gone.jar").write_text("x")
-        (d / "cache/m2/gone.jar").chmod(0)  # stands in for a file the swap removed mid-copy
-        (d / "home").mkdir()
+        (d / "home/.m2/gone.jar").mkdir(parents=True)  # a copy cp cannot make, as root too: stands in for a file the swap removed
+        (d / "src").mkdir()
         prep = gatebox.PREP.replace(gatebox.CACHE_AT, str(d / "cache"))
-        r = subprocess.run(["sh", "-c", prep, "sh", "sh", "-c", "echo rows ran"], cwd=str(d / "home"), capture_output=True, text=True,
+        r = subprocess.run(["sh", "-c", prep, "sh", "sh", "-c", "echo rows ran"], cwd=str(d / "src"), capture_output=True, text=True,
                            env={"HOME": str(d / "home"), "PATH": "/usr/bin:/bin"})
         self.assertEqual(r.returncode, 4, r.stdout + r.stderr)
         self.assertNotIn("rows ran", r.stdout)
