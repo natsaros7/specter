@@ -46,6 +46,7 @@ def ticked(raw, n):
 
 class Build:
     """Hands the line the new head and the author's report."""
+    held_paths = ()  # the trust check's passed held paths, for publish.hold
 
     def build(self):
         """One fix round's build: the round's role writes the change, the orchestrator commits it and checks it touched no trust path."""
@@ -85,7 +86,10 @@ class Build:
             hits.remove(ratchet.CFG)
         if self.tasks_md in hits and self.plat and self.tick_ok(dict(zip(raw[1::2], raw[::2]))):  # guard: ORCH_SELFTEST_ONLY=o25
             hits.remove(self.tasks_md)
-        self.journal.write("trust_check", files=len(files), guarded=hits)
+        named = set(self.named_paths()) if hits else set()  # [REQ-V450-02] a held path the task names passes; its PR waits (publish.hold)
+        self.held_paths = [f for f in self.held(hits, self.cfg["runtime"]) if f in named] if named else []  # guard: ORCH_SELFTEST_ONLY=o7
+        hits = [h for h in hits if h not in self.held_paths]
+        self.journal.write("trust_check", files=len(files), guarded=hits, held=self.held_paths)
         if hits:
             note = f" (ratchet: {self.ratchet_why})" if ratchet.CFG in hits else ""
             note += f" (tick: {self.tick_why})" if self.tasks_md in hits and self.plat else ""

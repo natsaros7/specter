@@ -26,7 +26,7 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   (runs alone)` without them), then `batch: <task numbers> (max_agents N; worst case M dispatches)` (`batch.py#form`, v090 task 14:
   ready tasks in number order whose Touches paths and checkbox lines do not overlap, at most `max_agents`; nothing runs a batch
   yet), then a `warning:` line for each ready task whose Touches or own text names a path the trust
-  check guards (a by-hand task, #754); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
+  check guards: a by-hand task (#754), or in the container runtime a held path whose PR waits for the maintainer (v450); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
 - **`task <feature> <n> --sandbox <dir>`** (`task.py`) runs the pass list, the build round and the gates in worktrees under
   `~/.specter-run/work/<run-id>/`, then the tier label, a review by the Inspector in a separate detached worktree of the head,
   readiness (`ready.py`) and the PR text. The label picks the review's model: `runners.inspector`'s when it reaches the
@@ -198,7 +198,7 @@ everything, that is 9 `ok` lines. Exit 0 all there, 1 a check or `gh` call faile
 A seat answers a halt of the three manager rungs (build, inspection, operations), and only when all of these hold: a specter-run with the
 platform on and the container runtime, the task is claimed, the worktrees are set up, nothing was pushed in this run, and the cause is not
 `factory defect`. Every other halt keeps today's behaviour: held, labelled, released only by a listed maintainer. That covers `decision`
-(board), `tripwire` and `guarded-task` (maintainer, no seat ever reads them), a halt before the claim, a halt after a push, a run with no
+(board), `tripwire`, `guarded-task` and `maintainer-review` (maintainer, no seat ever reads them), a halt before the claim, a halt after a push, a run with no
 platform and every offline run. Everywhere else the session still acts in the seat by its card. Every stop names its cause
 (`escalation.CAUSES`: factory defect, environment, spec, correct stop, impossible task), read from the code path that stopped, never from
 agent text: the kind's default in the table below, or the one a `decision` site names.
@@ -246,6 +246,7 @@ agent text: the kind's default in the table below, or the one a `decision` site 
 | `decision` | board | none: each site names it |
 | `tripwire` | maintainer | correct stop |
 | `guarded-task` | maintainer | impossible task |
+| `maintainer-review` | maintainer | correct stop |
 | `box-path` | maintainer | impossible task |
 
 ## What a run records

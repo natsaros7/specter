@@ -143,6 +143,14 @@ json.dump(c, open(sys.argv[1], "w"))
 PY
 }
 task6() { _p=$PATH; export PATH="$FB:$PATH" FAKE_DOCKER_LOG="$LOG" CLAUDE_CODE_OAUTH_TOKEN=$TOK; task4 "$@"; PATH=$_p; unset FAKE_DOCKER_LOG CLAUDE_CODE_OAUTH_TOKEN; }
+# heldfx <dir> <edited path> [named path]: (o7, o16) fx whose task line names `bash -n <named path>` (scripts/load.sh unless
+# given); $S/held-$$.sh is a builder that edits <edited path> and edited.txt
+heldfx() {
+  rm -rf "$1" "$1.git" "$1-remote.git"; fx "$1" 'test -f edited.txt'; mkdir -p "$1/scripts"; echo 'echo load' > "$1/scripts/load.sh"
+  sed "s|1 do it —|1 do it: \`bash -n ${3:-scripts/load.sh}\` passes —|" "$1/.specs/features/f/tasks.md" > "$1/t" && mv "$1/t" "$1/.specs/features/f/tasks.md"
+  git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -qm named
+  printf '#!/bin/sh\necho "echo y" >> %s\nexec sh %s/gen.sh\n' "$2" "$F" > "$S/held-$$.sh"
+}
 # mkremote <sandbox> [branch]: a local bare repo as the platform remote, its default branch (main unless named) at the sandbox's
 # HEAD; sets RMT and PLAT (no network, ever)
 mkremote() {

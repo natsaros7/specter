@@ -228,5 +228,13 @@ fu='[x["body"] for x in d if x["title"].startswith("follow-up")]'  # the cut rea
   && [ "$(jq15 issues "'[cut: over' in $fu[0] and $fu[0].split('\n\n[cut')[0].splitlines()[-1].endswith('|')")" = True ] \
   || fail "o16g: a cut body wants its last kept line whole (rc=$rc): $(jq15 issues "$fu[0][-300:]")"
 fi
+if c16 h; then clean16  # v450 (#888): a held path the task names, on the platform: a draft labelled specter:escalated, ready body kept
+heldfx "$S/hp" scripts/load.sh; mkremote "$S/hp"; cfg6 "/bin/sh $S/held-$$.sh" edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/hp" keep
+b='d[0]["body"]'
+[ "$rc" = 1 ] && [ "$(jq15 prs 'd[0]["isDraft"]')" = True ] && [ "$(jq15 prs 'd[0]["labels"][0]["name"]')" = specter:escalated ] \
+  && [ "$(jq15 prs "'VERDICT: CLEAN' in $b and '- gates at ' in $b and 'Not ready' not in $b")" = True ] \
+  && printf '%s\n' "$jr" | grep '"event": "pushed"' | grep -qF '"kind": "maintainer-review"' \
+  || fail "o16h: a named held path wanted a draft labelled specter:escalated, the ready body, the kind journaled (rc=$rc): $out"
+fi
 clean16; rm -f "$HOME/gh.remote" "$HOME/tok.out" "$HOME/git.log" "$GL"
 fi

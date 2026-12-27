@@ -117,6 +117,15 @@ def entry_scripts(cmds):
     return sorted(out)
 
 
+def row_names(cmds):
+    """[REQ-V450-01] The last path component of every word of every row, with quotes, `$(...)` and shell operators split off. A held
+    path whose name one of them matches, or that sits in a folder of that name, is the judge's, whatever form the row runs it in
+    (`"$PWD/x"`, `cd -P api && ./mvnw`, a loop over `scripts/test-*.sh`, `run-parts scripts/gates.d`). It over-matches on
+    purpose: a word that only looks like a name keeps a path hard, as before."""
+    words = (w.rstrip("/").rsplit("/", 1)[-1] for cmd in cmds for w in re.split(r"[\s()<>=,;|&`'\"]+", cmd))
+    return sorted({w for w in words if w not in ("", ".", "..")})
+
+
 def refusal(cmds, container, guarded, docker=False):
     """Why these Gates rows may not run, or None. Container: without gate_docker (docker) the gate container has no docker, so a
     row with a word (not a flag) naming docker is refused; with it, only an unparseable row is. Host: every segment must be

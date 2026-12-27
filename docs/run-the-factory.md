@@ -130,7 +130,9 @@ python3 tests/live/factory/line.py --config <run>/config.json --sandbox <src> --
 
 The driver runs until the story waits on a person or on a hold, and merges each task PR into `orch/<feature>/integration`
 (`orchestrator/prepare.py#integration`) at the bar. The agent starts it again at each wait point: after the pick, after the
-spec merge, after a released hold. Driver details: [the driver's README](../tests/live/factory/README.md).
+spec merge, after a released hold. A task that changed a gate script or toolchain pin it names (`scripts/`, `mvnw`,
+`.sdkmanrc`) ends on a draft task PR for the maintainer (`orchestrator/publish.py#hold`): the agent tells the maintainer,
+who reads the diff, marks the PR ready and merges it into the integration branch, and the next start goes on. Driver details: [the driver's README](../tests/live/factory/README.md).
 
 To rerun or debug one task, the agent uses any open issue as the plan issue `<N>` (the factory posts its plan and escalation
 comments there and reads its `specter:stop` label, `orchestrator/platform_gh.py#start`), detaches `<src>` at `origin/<default branch>` or

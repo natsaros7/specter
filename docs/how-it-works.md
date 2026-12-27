@@ -42,6 +42,7 @@ A halt has a kind, a cause and a rung; each kind maps to one rung in `orchestrat
 - **Two fix rounds spent.** A red gate after round 2 goes to the Build manager, and a complete review blocker to the Inspection manager, each with both rounds' outputs. No agent retries it until the manager acts. The same failure twice in a row skips the Planner's round (`gates-repeat`).
 - **A disputed finding.** It goes to the Inspection manager, and the Board settles it if it stays disputed.
 - **An unplanned edit to a guarded path.** A tripwire: a hard stop for that task, released only by the Maintainer. A factory defect asks no seat and is filed as its own issue.
+- **A gate script or toolchain pin the task names.** One (`scripts/`, `mvnw`, `.sdkmanrc`) that the task names, and no Gates row names, is built in the container runtime: gates and review as usual, then a draft PR that waits for the Maintainer (`maintainer-review`).
 - **A manager rung.** Only in a platform run in the container runtime does that manager's seat answer, with one call: release, Board or Maintainer. Anywhere else, or when the seat gives no valid answer, the item is held at its rung for a person.
 
 A task is released once; a second halt after a release goes to the Board. A held item stays held until a maintainer removes the `specter:escalated` label, and nothing in the code removes it.
