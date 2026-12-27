@@ -192,7 +192,8 @@ whether it shows that REQ's acceptance; one that does not is a blocker with the 
 Output the Review block below: one VERDICT line (CLEAN or BLOCKED), the gates line for the gate run your verdict
 relies on and who ran it, and the table. A blocker needs all four of Location (`path:line`), Evidence (a quote from that line),
 Trigger (the input or state that fails) and Consequence (what goes wrong). A blocker missing any of them is advisory.
-No style nits the linter already covers. Do not edit files.
+Sort the findings in three parts: blockers, advisories (open items worth filing) and `### Notes` (what you checked,
+never filed). No style nits the linter already covers. Do not edit files.
 ```
 
 The reviewer cites the gates line of whoever ran `gates.py` (`run by specter-run` in a factory run) and never re-runs G3 or G6; the head was gated with

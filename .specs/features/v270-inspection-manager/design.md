@@ -54,7 +54,7 @@ Writes into `--out`:
 
 | File | What |
 |---|---|
-| `review.patch` | `git diff --no-renames --no-ext-diff --no-textconv BASE..HEAD` |
+| `review.patch` | `git diff --no-renames --no-ext-diff --no-textconv --text --no-color BASE..HEAD` (`--text`: a `-diff` attribute in the change cannot hide its code; amended 2026-12-27) |
 | `fix.patch` | with `--since`: the same flags, `PREV..HEAD` |
 | `brief.md` | the Inspector prompt of `kit/docs/review-loop.md` (read from the trusted copy) with `<patch file>`, `<feature>` and `<base>` filled; then `Depth: deep, adversarial: follow the "On deep: adversarial" section of your card` or `Depth: standard`; then, with `--since`, the scope part; then the output shape (REQ-V270-04) with `- rules: <BASE>`, `- reviewed at: <HEAD>` and `- gates at <HEAD7>: rc PENDING (run by <who>)` (`--who`, default `the session`) |
 
@@ -70,9 +70,11 @@ this review's blockers; its advisories (REQ-V270-04 reader) listed as "already r
 3. A real defect outside the fix diff is still a blocker; its Fix cell starts `(outside the fix)`.
 
 **`gates-line`** ([REQ-V270-03]). Reads the review file's one line matching `- gates at <hex>: rc <PENDING or digits>
-(run by <who>)` and the gate file's last `### Gates` block. The rc is `0` for `- verdict: ready`, `1` for anything else.
-Refuses (exit 1, file untouched) on no line or two, no block, a `+dirty` commit, or shas that are not prefixes of each
-other. Writes through a temporary file in the same folder and a rename, so a crash leaves the old file.
+(run by <who>)` and the gate file's last `### Gates` block. The rc is `0` for `- verdict: ready (...)` with no `- tree
+changed during gates` line, `1` for a `not ready` verdict or a changed tree. Refuses (exit 1, file untouched) on no line or
+two, no block, a verdict line `gates.py` does not write, a `+dirty` commit, or shas that are not prefixes of each other.
+Writes through a temporary file in the target's folder and a rename, so a crash leaves the old file; only the line
+changes (line endings, mode and a symlink kept). Amended 2026-12-27 (deep review).
 
 **`follow-up`** ([REQ-V270-05], Q3 a). One REST list, `gh api --paginate repos/R/pulls?state=closed&base=BRANCH&per_page=100`
 (bodies included, no GraphQL), keeps those with `merged_at`, sorts by `merged_at`. For each body: the fill region
