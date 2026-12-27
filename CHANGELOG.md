@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `follow-up --pr` and the v270 proof (v270 task 5, #650)
+
+- `inspection.py follow-up --pr N,N` reads only the named PRs, for a story whose task PRs went straight to the default
+  branch, with no integration branch. A named PR that is not merged into the branch exits 2.
+- `docs/evals/2026-12-28-v270-inspection-proof.md`: the tool on its own story's PRs. Depth, scoped re-reviews, the
+  gates line and the follow-up issue (#902) all came from the tool; four hand steps remain, each named.
+- The Inspection manager's card and the roster name the tool's outputs once, in the card's Inputs and outputs.
+
 ## [0.17.0] - 2026-12-28
 
 The factory on more repositories. It runs on a repository whose default branch is not `main` (#839), and its host may be

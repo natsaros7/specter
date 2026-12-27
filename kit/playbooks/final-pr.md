@@ -12,7 +12,8 @@ the kit's auto-merge job never runs for a head ending in `/integration`.
    origin/<default>`. The story has one follow-up issue: a specter-run files it at close and names it in section 6; by
    hand, `python3 .specs/kit/scripts/inspection.py follow-up --repo <owner/name> --integration <branch> --feature <feature>
    --requirements .specs/features/<feature>/requirements.md` prints it (the merged task PRs' advisories and the Out of
-   scope) and `track.py file` files it.
+   scope; with no integration branch, `--integration <default> --pr <n>,<n>` names the task PRs) and `track.py file`
+   files it.
 2. **Start from the draft** of section 1 that [`goal.md`](goal.md) wrote first (or from `pr_body.py skeleton`), and
    update it to what was built. Section 1
    holds the five parts the merge bar's check reads: "In one line", "For you", a before and after table, "See it in
