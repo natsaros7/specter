@@ -14,6 +14,7 @@ from platform_gh import PlatformError
 from record import FOLLOW_UP
 
 INSPECTION = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "inspection.py"  # the orchestrator's own copy, never the project's
+TIMEOUT = 60  # seconds for the child: one paged REST list, a few hundred PRs
 
 
 class Inspection:
@@ -33,7 +34,7 @@ class Inspection:
             local = self.plat.dir / "follow-up-requirements.md"
             local.write_text(shown.stdout)
             r = subprocess.run([sys.executable, "-I", "-B", str(INSPECTION), *args, str(local), "--json"], cwd=self.plat.dir,
-                               env=self.plat._env(), capture_output=True, text=True, timeout=60)
+                               env=self.plat._env(), capture_output=True, text=True, timeout=TIMEOUT)
             if r.returncode:
                 raise ValueError(f"inspection.py exited {r.returncode}: {(r.stderr.strip().splitlines() or [''])[-1][:160]}")
             got = json.loads(r.stdout)
@@ -49,6 +50,8 @@ class Inspection:
                 url = self.plat.create_issue(self.screen(s, title), self.screen(s, body), FOLLOW_UP, "follow-up", key)
             return f"- follow-up: {url} ({count} items)"
         except (OSError, ValueError, KeyError, TypeError, UnicodeError, subprocess.TimeoutExpired, PlatformError) as e:
-            why = " ".join(str(e).split())[:200] or type(e).__name__
+            why = (f"inspection.py ran past {TIMEOUT} s" if isinstance(e, subprocess.TimeoutExpired)  # its str is the argv: local paths
+                   else " ".join(str(e).split())[:200] or type(e).__name__)
             self.journal.write("follow_up_failed", issue=s.n, feature=f, why=why)
-            return f"- follow-up: not filed ({why}); run python3 .specs/kit/scripts/inspection.py {' '.join(args)} {req}"
+            return (f"- follow-up: not filed ({why}); run python3 .specs/kit/scripts/inspection.py {' '.join(args)} {req}, "
+                    "then file its output with track.py file")

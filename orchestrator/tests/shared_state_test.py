@@ -232,7 +232,7 @@ class BatchStartTest(Case):
 
 class OneRowTest(Case):
     def test_should_write_no_plan_row_when_the_pr_opens(self):  # #656 P6: the finish row follows within seconds and names the PR
-        run = SimpleNamespace(pr_url="https://github.com/o/r/pull/9", soft_row=mock.Mock(), follow_up=lambda: None)
+        run = SimpleNamespace(pr_url="https://github.com/o/r/pull/9", soft_row=mock.Mock())
         publish.Publish.opened(run)
         self.assertEqual(run.pr_number, 9)
         run.soft_row.assert_not_called()

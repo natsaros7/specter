@@ -4,6 +4,8 @@ import json
 import subprocess
 import sys
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.dont_write_bytecode = True
 from operations_test import BOX, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
@@ -21,6 +23,8 @@ import json, os, sys
 open({log!r}, "a").write(json.dumps(sys.argv[1:]) + "\\n")
 if os.path.exists({fail!r}):
     sys.exit("gh: HTTP 502")
+if os.path.exists({slow!r}):
+    __import__("time").sleep(5)
 sys.stdout.write(open({prs!r}).read())
 """
 
@@ -52,8 +56,9 @@ class FollowUpTest(Base):
         (clone / ".specs/features/f/requirements.md").write_text(REQS)
         git("add", "-A")
         git("commit", "-q", "-m", "tip")
-        self.tip, self.log, self.fail, self.prs = git("rev-parse", "HEAD"), self.tmp / "gh.log", self.tmp / "gh.fail", self.tmp / "prs.json"
-        (self.d / "gh").write_text(GH.format(py=sys.executable, log=str(self.log), fail=str(self.fail), prs=str(self.prs)))
+        self.tip, self.log, self.failing, self.prs = git("rev-parse", "HEAD"), self.tmp / "gh.log", self.tmp / "gh.fail", self.tmp / "prs.json"
+        self.slow = self.tmp / "gh.slow"
+        (self.d / "gh").write_text(GH.format(py=sys.executable, log=str(self.log), fail=str(self.failing), prs=str(self.prs), slow=str(self.slow)))
         (self.d / "gh").chmod(0o755)
         self.plat = FPlat(self.tmp, clone=clone)
         self.org = organize.Organizer(self.plat, self.journal, False, {"box_image": BOX, "gate_image": None}, self.tmp)
@@ -104,13 +109,43 @@ class FollowUpTest(Base):
         self.assertEqual((line, self.plat.issues, self.plat.posts), ("- follow-up: none", [], []))
 
     def test_should_give_the_line_and_no_hold_when_the_child_fails(self):
-        self.fail.write_text("")
+        self.failing.write_text("")
         line = self.run_step()
         self.assertTrue(line.startswith("- follow-up: not filed (inspection.py exited 2: inspection: gh api failed: gh: HTTP 502)"), line)
         self.assertIn("; run python3 .specs/kit/scripts/inspection.py follow-up --repo o/r --integration orch/f/integration --feature f "
-                      "--requirements .specs/features/f/requirements.md", line)
+                      "--requirements .specs/features/f/requirements.md, then file its output with track.py file", line)
         self.assertEqual(self.plat.issues, [])
         self.assertIn('"event": "follow_up_failed"', self.events())
+
+    def test_should_give_the_line_and_call_no_gh_when_the_tip_has_no_requirements(self):
+        git = ["git", "-C", str(self.plat.clone), "-c", "user.name=t", "-c", "user.email=t@t"]
+        subprocess.run(git + ["rm", "-q", ".specs/features/f/requirements.md"], check=True)
+        subprocess.run(git + ["commit", "-qm", "gone"], check=True)
+        self.tip = subprocess.run(["git", "-C", str(self.plat.clone), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        line = self.run_step()
+        self.assertTrue(line.startswith(f"- follow-up: not filed (git show {self.tip[:12]}:.specs/features/f/requirements.md failed)"), line)
+        self.assertEqual((self.plat.issues, self.log.exists()), ([], False))
+
+    def test_should_give_the_line_when_the_child_runs_past_its_timeout(self):
+        self.slow.write_text("")
+        with mock.patch.object(follow_up, "TIMEOUT", 1):
+            line = self.run_step()
+        self.assertTrue(line.startswith("- follow-up: not filed (inspection.py ran past 1 s); run python3 .specs/kit/"), line)
+        self.assertNotIn(str(follow_up.INSPECTION), line)
+        self.assertEqual(self.plat.issues, [])
+
+    def test_should_run_the_child_isolated_so_a_user_site_hook_never_loads(self):
+        home, mark = self.tmp / "home", self.tmp / "hooked"
+        site = subprocess.run([sys.executable, "-c", "import site; print(site.getusersitepackages())"], env={"HOME": str(home)},
+                              capture_output=True, text=True).stdout.strip()
+        Path(site).mkdir(parents=True)
+        (Path(site) / "usercustomize.py").write_text(  # the fake gh is a Python script too: record who loaded it, at exit
+            f"import atexit, sys\natexit.register(lambda: open({str(mark)!r}, 'a').write(repr(sys.argv) + '\\n'))\n")
+        env = self.plat._env()
+        with mock.patch.object(self.plat, "_env", lambda: {**env, "HOME": str(home)}):
+            line = self.run_step()
+        self.assertTrue(line.startswith("- follow-up: https://"), line)
+        self.assertNotIn("inspection.py", mark.read_text() if mark.exists() else "", "the child loaded the user site's usercustomize")
 
     def test_should_name_the_follow_up_in_section_6_of_the_filled_story_pr(self):
         o, edits = self.org, []

@@ -87,7 +87,7 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   orchestrator/config.example.json` exits 0; `sh tests/gates.sh --docker --only G6` exits 0 with the controller's lines
   in; then the full gates through `gates.py --head`
 - [x] 4 **Story follow-up in the factory.** One issue per story at `close`; task runs file none; the seat on paper · after: 2, 3 — [REQ-V270-08] [REQ-V270-09]
-  Touches: new `orchestrator/inspection.py` (`Inspection.follow_up`), `orchestrator/organize.py` (the mixin in
+  Touches: new `orchestrator/follow_up.py` (`Inspection.follow_up`), `orchestrator/organize.py` (the mixin in
   `Organizer`'s bases), `orchestrator/story_pr.py` (`close`: one call, the section 6 line), `orchestrator/publish.py`
   (`follow_up` removed, `opened`, `finish`), `orchestrator/resume.py` (`recover` docstring), `orchestrator/assemble.py`
   (`summary`), new `orchestrator/tests/inspection_test.py`, `orchestrator/README.md`, `kit/roles/README.md`,
@@ -118,6 +118,10 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   `inspection_test.py`'s.
   Folded in #883: `review.py#Review.patch` writes the review and fix patches with `--text --no-color`, so a `-diff`
   attribute in the change never hides its code (`review_depth_test.py` PatchTest, against a real git).
+  Deep review round 1 (BLOCKED): o16g read the line-end cut from the per-task issue this task removes; it now reads
+  it from the PR body (`record.screened`, the same cut). Also: tests for a tip without requirements.md, the child's
+  timeout (its line no longer carries the argv's local paths) and `-I` (a user-site hook never loads); the hand line
+  says to file the output with `track.py file`; #898 holds two older diffs without `--text`.
 - [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
   Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`).
   Goal: the five hand steps of #650 go to 0 on a real story, shown with the commands and their output

@@ -219,10 +219,12 @@ fx "$S/row" 'test -f edited.txt'; mkremote "$S/row"; cfg6 gen.sh edit.sh "/bin/s
 [ "$rc" = 0 ] && [ "$(prs14)" = 1 ] && [ ! -e "$HOME/gh.issues" -o "$(jq15 issues 'len(d)' 2>/dev/null)" = 0 ] && printf '%s\n' "$jr" | grep -q '"event": "plan_row_failed"' && ! printf '%s\n' "$jr" | grep -q '"event": "escalated"' \
   || fail "o16f: a failing plan-row edit wanted exit 0, the PR and no follow-up issue, a plan_row_failed line (rc=$rc): $out"
 fi
-if c16 g; then clean16  # an over-long review: a draft and its escalation, no follow-up issue (the line-end cut is tests/inspection_test.py's)
+if c16 g; then clean16  # an over-long review: a draft, no follow-up issue, and the PR body (record.screened) cut at a line end
 fx "$S/cut" 'test -f edited.txt'; mkremote "$S/cut"; cfg6 gen.sh edit.sh "/bin/sh $F/rv.sh advbig"; plat13; task14 "$S/cut" keep
-fu='[x["body"] for x in d if x["title"].startswith("follow-up")]'
-[ "$rc" = 1 ] && [ ! -e "$HOME/gh.issues" -o "$(jq15 issues "len($fu)" 2>/dev/null)" = 0 ] || fail "o16g: an over-long review wants a draft and no follow-up issue (rc=$rc): $out"
+fu='[x["body"] for x in d if x["title"].startswith("follow-up")]'; b='d[0]["body"]'
+[ "$rc" = 1 ] && [ ! -e "$HOME/gh.issues" -o "$(jq15 issues "len($fu)" 2>/dev/null)" = 0 ] \
+  && [ "$(jq15 prs "'[cut: over' in $b and $b.split('\n\n[cut')[0].splitlines()[-1].endswith('|')")" = True ] \
+  || fail "o16g: an over-long review wants a draft, no follow-up issue, the PR body cut at a line end (rc=$rc): $(jq15 prs "$b[-300:]")"
 fi
 if c16 h; then clean16  # v450 (#888): a held path the task names, on the platform: a draft labelled specter:escalated, ready body kept
 heldfx "$S/hp" scripts/load.sh; mkremote "$S/hp"; cfg6 "/bin/sh $S/held-$$.sh" edit.sh "/bin/sh $F/rv.sh clean"; plat13; task14 "$S/hp" keep
