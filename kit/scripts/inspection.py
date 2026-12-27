@@ -58,12 +58,15 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import gates  # noqa: E402
 import pr_body  # noqa: E402
+import ready  # noqa: E402
 import tiers  # noqa: E402
 
 USAGE = ("usage: inspection.py brief --specs DIR --range BASE...HEAD --feature F --out OUT [--since PREV --prev FILE] [--who WHO]"
          " | gates-line --review FILE --gates FILE"
          " | follow-up --repo OWNER/NAME --integration BRANCH --feature F --requirements FILE [--json]")
 FEATURE = re.compile(r"[a-z0-9][a-z0-9._-]{0,80}")
+SCOPE = re.compile(r"#{1,6}\s+Out of scope\b.*", re.I)
+SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")  # a code span: a backtick run, closed by the next run as long
 RANGE = re.compile(r"[^.\s][^\s]*?\.\.\.?[^.\s][^\s]*")  # tiers.main's own
 REPO = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\.\.?$)[A-Za-z0-9._-]{1,100}")
 BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,250}")
@@ -326,29 +329,45 @@ def pulls(repo, branch):
 
 
 def out_of_scope(text):
-    """The top-level bullets of the Out of scope section, wrapped lines joined; a section with text and no bullet gives one
-    pointer item. A fenced block is skipped whole, so its `#` lines end nothing."""
-    items, on, said, fence = [], False, False, ""
-    for l in text.splitlines():
-        m = re.match(r" {0,3}(`{3,}|~{3,})", l)
-        if fence or m:
-            fence = "" if fence and m and m.group(1).startswith(fence) else fence or m.group(1)
-            said = said or on
-        elif re.match(r"#{1,6}\s", l):
-            on = re.fullmatch(r"#{1,6}\s+Out of scope\b.*", l, re.I) is not None
+    """The top-level bullets of the Out of scope section as a reader sees it (ready.walk: fences and comments skipped),
+    wrapped lines joined, a `None` dropped. One pointer item stands in when the section holds other lines and no bullet,
+    or when the walk ends at an ambiguous opener before the section is read."""
+    raw = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")  # walk's line numbers
+    items, used, spans, on, stop = [], set(), [], False, 0
+    for n, l in ready.walk(text):
+        if l == ready.AMBIGUOUS:
+            stop = n
+            break
+        if re.match(r"#{1,6}\s", l):
+            if on:
+                spans[-1] = (spans[-1][0], n)
+            on = SCOPE.fullmatch(l) is not None
+            if on:
+                spans.append((n, len(raw) + 1))
         elif on and re.match(r"[-*+]\s+\S", l):
             items.append(l[1:].strip())
+            used.add(n)
         elif on and items and l[:1].isspace() and l.strip():
             items[-1] += " " + l.strip()
-        else:
-            said = said or (on and bool(l.strip()))
+            used.add(n)
     items = [t for t in items if not pr_body.NONE.fullmatch(t)]
+    if stop and (on or any(SCOPE.fullmatch(x) for x in raw[stop - 1:])):
+        return items + ["requirements.md reads as ambiguous HTML from line %d on: read its Out of scope there" % stop]
+    said = any(raw[i - 1].strip() and i not in used for a, b in spans for i in range(a + 1, b))
     return items or (["the Out of scope section has no bullet list: read it in requirements.md"] if said else [])
 
 
 def unblock(t):
-    """t with a leading < escaped: at a list item's start it would open an HTML block that hides what follows."""
-    return "\\" + t if t.startswith("<") else t
+    """t with every < outside a code span written &lt;: raw HTML in an item (a comment opener at a block start, an
+    unclosed <details> anywhere) would hide what follows it in the issue, and an entity never turns back into a tag. A
+    backslash before a backtick makes the spans unsure: then every <."""
+    if "\\`" in t:
+        return t.replace("<", "&lt;")
+    out, at = [], 0
+    for m in SPAN.finditer(t):
+        out += [t[at:m.start()].replace("<", "&lt;"), m.group(0)]
+        at = m.end()
+    return "".join(out + [t[at:].replace("<", "&lt;")])
 
 
 def cut(lines):
@@ -386,7 +405,7 @@ def follow_up(argv):
                 seen.add(k)
                 items.append("- %s [#%d]" % (unblock(k), p["number"]))
         if items:
-            parts += ["## %s (#%d)" % (" ".join(str(p.get("title")).split()), p["number"]), ""] + items + [""]
+            parts += ["## %s (#%d)" % (unblock(" ".join(str(p.get("title")).split())), p["number"]), ""] + items + [""]
     count = len(seen) + len(scope)
     title = "%s follow-ups: what the story left out" % a["--feature"]
     head = "Assembled by `inspection.py follow-up` from the %d merged PR%s into `%s`: their open advisories, then the requirements' Out of scope." % (

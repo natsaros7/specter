@@ -467,14 +467,18 @@ def item_lines(r):
 
 
 def follow_html():
-    prs = [{"number": 21, "title": "Plants", "merged_at": "2026-12-01T10:00:00Z",
-            "body": FILL % (TABLE + "| advisory | `<!-- x` | hides | |\n\n### Advisories\n- <textarea a.py: rest\n")},
+    rows = ("| advisory | `<!-- x` | hides | |\n| advisory | `> <!-- y` | quoted | |\n| advisory | `1. <textarea` | listed | |\n"
+            "| advisory | e.py:1 | opens <details> mid-line | |\n")
+    hand = "### Advisories\n- <textarea a.py: rest\n- c.py: `a<b` stays\n- d.py: \\`<sub>` x\n- f.py: \\<details> x\n"
+    prs = [{"number": 21, "title": "Plants <details>", "merged_at": "2026-12-01T10:00:00Z", "body": FILL % (TABLE + rows + "\n" + hand)},
            {"number": 22, "title": "After", "merged_at": "2026-12-02T10:00:00Z", "body": FILL % "### Advisories\n- z.py: after"}]
-    r, _ = follow(prs, "# R\n\n## Out of scope\n\n- <pre> kept\n", "--json")
+    r, _ = follow(prs, "# R\n\n## Out of scope\n\n- <pre> kept\n- uses <details> inline\n", "--json")
     lines = item_lines(r)
-    want = ["- \\<!-- x: hides [#21]", "- \\<textarea a.py: rest [#21]", "- z.py: after [#22]", "- \\<pre> kept"]
-    return ([w for w in want if w not in lines] and "missing %r in %r" % ([w for w in want if w not in lines], lines)
-            or [l for l in lines if l.startswith("- <")] and "an item opens an HTML block: %r" % lines)
+    want = ["## Plants &lt;details> (#21)", "- &lt;!-- x: hides [#21]", "- > &lt;!-- y: quoted [#21]", "- 1. &lt;textarea: listed [#21]",
+            "- e.py:1: opens &lt;details> mid-line [#21]", "- &lt;textarea a.py: rest [#21]", "- c.py: `a<b` stays [#21]",
+            "- d.py: \\`&lt;sub>` x [#21]", "- f.py: \\&lt;details> x [#21]", "- z.py: after [#22]", "- &lt;pre> kept", "- uses &lt;details> inline"]
+    gone = [w for w in want if w not in lines]
+    return gone and "missing %r in %r" % (gone, lines)
 
 
 def follow_replies():
@@ -502,12 +506,26 @@ def follow_refused():
 
 
 def follow_scope():
-    prose, _ = follow([], "# R\n\n## Out of scope\n\nThe session owns Colima; branches stay.\n\n## Next\n- not this\n", "--json")
-    fenced, _ = follow([], "# R\n\n## Out of scope\n\n```\n# not a heading\n- not a bullet\n```\n- **After the fence**: kept\n- None\n", "--json")
-    p, f = item_lines(prose), item_lines(fenced)
-    return (not any(l.startswith("- ") and "requirements.md" in l for l in p) and "prose Out of scope wants a pointer item: %r" % p
-            or json.loads(prose.stdout or "{}").get("count") != 1 and "prose count %r" % prose.stdout
-            or [l for l in f if l.startswith("- ")] != ["- **After the fence**: kept"] and "fenced Out of scope: %r" % f)
+    def got(reqs):
+        r = follow([], "# R\n\n" + reqs, "--json")[0]
+        return [l for l in item_lines(r) if l.startswith("- ") or l.startswith("rc ")]
+    cases = [("## Out of scope\n\nThe session owns Colima; branches stay.\n\n## Next\n- not this\n", ["pointer"]),
+             ("## Out of scope\n\n```\n# not a heading\n- not a bullet\n```\n- **After the fence**: kept\n- None\n", ["- **After the fence**: kept"]),
+             ("## Out of scope\n\n```sh``` is inline code, not a fence\n- **A**: kept\n", ["- **A**: kept"]),
+             ("## Out of scope\n\n```\n```text\n- not a bullet\n```\n- **B**: kept\n", ["- **B**: kept"]),
+             ("## Out of scope\n\n```\nonly code\n```\n", ["pointer"]),
+             ("## Out of scope\n<!--\n- hidden\n-->\n- **D**: kept\n", ["- **D**: kept"]),
+             ("Text <? odd\n\n## Out of scope\n- **C**: unread\n", ["line 3"]),
+             ("Text <? odd\n\n## Next\n- not this\n", []),
+             ("## Out of scope\n\n- None\n", []),
+             ("## Out of scope\n\n## Next\nprose of the next section\n", [])]
+    bad = []
+    for reqs, want in cases:
+        g = got(reqs)
+        ok = (len(g) == 1 and "requirements.md" in g[0] and (want[0] == "pointer" or want[0] in g[0])) if want and want[0] in ("pointer", "line 3") \
+            else g == want
+        bad += [] if ok else [(reqs, g)]
+    return bad and "Out of scope read wrong: %r" % bad
 
 
 def follow_up():
@@ -588,11 +606,11 @@ for name, fn in (("brief: docs only is standard, writes the patch and the brief"
                  ("follow-up: nothing to file prints follow-up: none, rc 0", follow_none),
                  ("follow-up: a body over the cap is cut at a line end with the count line", follow_cap),
                  ("follow-up: a failing gh exits 2; a bad repo exits 2 before any gh call", follow_fail),
-                 ("follow-up: an item or bullet starting with < is escaped, so no HTML block hides the rest", follow_html),
+                 ("follow-up: every < outside a code span is escaped (items, bullets, titles), so no raw HTML hides the rest", follow_html),
                  ("follow-up: an empty gh reply or a page not a list exits 2; odd PR shapes dropped; broken markers read the whole body",
                   follow_replies),
                  ("follow-up: a bad branch, feature, repo . or .., a missing or non-UTF-8 requirements exit 2 before any gh call", follow_refused),
-                 ("follow-up: a prose Out of scope gives a pointer item; a fence's # line keeps the section; a None bullet is no item",
+                 ("follow-up: Out of scope as a reader sees it: fences and comments skipped, a pointer for prose, code only or an ambiguous opener",
                   follow_scope)):
     case(name, fn)
 TMP.cleanup()

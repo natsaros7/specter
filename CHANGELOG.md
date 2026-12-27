@@ -10,8 +10,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - `inspection.py follow-up --repo R --integration BRANCH --feature F --requirements FILE [--json]` reads the PRs merged
   into the story's integration branch (one REST list, so an App token works), takes each review's open advisories once,
   tagged with their PR, and adds the requirements' Out of scope. It prints the issue's title and body; `track.py file`
-  files it. Nothing to file prints `follow-up: none`. An item that starts with `<` is escaped, so the rendered issue
-  never hides what follows it.
+  files it. Nothing to file prints `follow-up: none`. Every `<` outside a code span is written `&lt;`, so no raw HTML
+  in a review's text can hide the items after it in the rendered issue.
 
 ### Fixed, a red cache fill keeps its output (#885)
 
