@@ -133,6 +133,9 @@ def git(cwd, *a):
     return subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@t", *a], capture_output=True, text=True, check=True).stdout.strip()
 
 
+RUN = "20261227-090000-4242"
+
+
 class FillTest(unittest.TestCase):
     """[REQ-V420-04] the fill: the default branch's tip or --ref only, a networked run, a proof run, the stamp only on a green proof."""
     def setUp(self):
@@ -172,7 +175,7 @@ class FillTest(unittest.TestCase):
                                   (dest / "backend").mkdir() or (dest / "backend/pom.xml").write_text("<project/>")), \
                 mock.patch.object(depcache, "_docker", lambda args, env: subprocess.CompletedProcess(args, 0, live, "")), \
                 mock.patch.object(gatebox, "sidecar", lambda *a: contextlib.nullcontext()), contextlib.redirect_stdout(self.said):
-            rc = depcache.fill(self.cfg, sandbox or self.sandbox, ref, {}, mock.Mock(), self.state)
+            rc = depcache.fill(self.cfg, sandbox or self.sandbox, ref, {}, mock.Mock(path=self.state / "journal" / f"{RUN}.jsonl"), self.state)
         return rc, cmds, stamps, exports, stamp
 
     def test_should_fill_from_the_default_branch_tip_and_stamp_after_a_green_proof(self):
@@ -229,6 +232,33 @@ class FillTest(unittest.TestCase):
         rc, cmds, stamps, _, stamp = self.fill([0, 1], proof_text="### Gates\n- verdict: not ready\n")
         self.assertEqual((rc, len(cmds)), (1, 2))
         self.assertFalse(stamp.exists())
+
+    def test_should_keep_a_red_proofs_output_in_the_runs_folder_and_print_it(self):  # #885: the finally removed it
+        rc, *_ = self.fill([0, 1], proof_text="### Gates\n- 1 a: fail\n- verdict: not ready (1 failed)\n")
+        kept = self.state / "runs" / RUN / "proof.out"
+        self.assertEqual(rc, 1)
+        self.assertIn("- 1 a: fail", kept.read_text())
+        self.assertIn(str(kept), self.said.getvalue())
+        self.assertFalse((self.state / "work" / f"cache-{RUN}").exists(), "the work dir still goes")
+
+    def test_should_keep_a_fill_that_did_not_finish(self):  # #885: it printed a path the finally had removed
+        rc, *_ = self.fill([None])
+        kept = self.state / "runs" / RUN / "fill.out"
+        self.assertEqual((rc, kept.exists()), (1, True))
+        self.assertIn(f"its output: {kept}", self.said.getvalue())
+
+    def test_should_say_the_output_is_lost_when_it_cannot_be_kept(self):  # review MINOR: never print a path the cleanup removes
+        with mock.patch.object(depcache.shutil, "move", side_effect=OSError("disk full")):
+            rc, *_ = self.fill([None])
+        self.assertEqual(rc, 1)
+        self.assertIn("its output: lost, it could not be kept in", self.said.getvalue())
+        self.assertIn("disk full", self.said.getvalue())
+
+    def test_should_keep_no_output_after_a_green_proof(self):
+        rc, *_ = self.fill([1, 0])
+        self.assertEqual(rc, 0)
+        self.assertFalse((self.state / "runs").exists())
+        self.assertFalse((self.state / "work" / f"cache-{RUN}").exists())
 
     def test_should_fill_from_the_ref_the_maintainer_names(self):
         rc, _, _, exports, stamp = self.fill([0, 0], ref=self.local)
