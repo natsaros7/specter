@@ -10,7 +10,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - `inspection.py follow-up --pr N,N` reads only the named PRs, for a story whose task PRs went straight to the default
   branch, with no integration branch. A named PR that is not merged into the branch exits 2.
 - `docs/evals/2026-12-28-v270-inspection-proof.md`: the tool on its own story's PRs. Depth, scoped re-reviews, the
-  gates line and the follow-up issue (#902) all came from the tool; four hand steps remain, each named.
+  gates line and the follow-up issue (#902) came from the tool on every PR reviewed after it landed; #762, built before
+  it, was done by hand. Five hand steps remain, each named.
 - The Inspection manager's card and the roster name the tool's outputs once, in the card's Inputs and outputs.
 
 ## [0.17.0] - 2026-12-28

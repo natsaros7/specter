@@ -137,6 +137,7 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   Built 2026-12-28 (#650): `docs/evals/2026-12-28-v270-inspection-proof.md`; the follow-up issue #902, assembled by
   `follow-up --pr 762,881,887,896` and filed by `track.py file`; `inspection.py` (`follow-up --pr`, 5 mutants red),
   `tests/inspection_test.py` (1 case), `docs/reference.md`, `kit/playbooks/final-pr.md`. The five hand steps are tool
-  steps from task 2 on; four named hand steps remain (the eval's table). Found on the way: an advisory written both as a
+  steps on #887 and #896; #762 (task 3) merged before the tool existed, so REQ-V270-10 is not met for it; five named
+  hand steps remain (the eval's table). Found on the way: an advisory written both as a
   row and under `### Advisories` is listed twice (#903).
 - [ ] 6 **The story PR to `main`, summary first.** The proof as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V270-11]

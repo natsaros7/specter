@@ -2,12 +2,15 @@
 
 REQ-V270-10 asks that from task 2 on, every task PR of this story is briefed with `inspection.py brief`, every re-review
 with `--since`, every gates line filled by `gates-line`, and the story's follow-up issue assembled by `follow-up` and
-filed with `track.py file`. Verdict: met.
+filed with `track.py file`. Verdict: met for every task PR reviewed after the tool landed (#887, #896), and for the
+follow-up issue. Not met for #762 (task 3): built out of order, it merged on 2026-12-21, six days before task 1's tool
+(#881, 2026-12-27), so its brief and gates line were written by hand. That is hand step (e) below.
 
-- Each of #650's five hand steps is now a tool step, on every PR from task 2 on: depth, scoped re-review, gates line,
-  follow-up issue, and sorting blockers from notes.
-- Four hand steps remain, each named below. Two come from merging main into a PR under review. One comes from a review
-  quoting the very HTML it found. One comes from specter having no integration branch.
+- Each of #650's five hand steps is now a tool step on #887 and #896: depth, scoped re-review, gates line, follow-up
+  issue, and sorting blockers from notes.
+- Five hand steps remain, each named below. Two come from merging main into a PR under review. One comes from a review
+  quoting the very HTML it found. One comes from specter having no integration branch. One comes from building task 3
+  before task 1.
 - The follow-up issue is #902. No one wrote it by hand.
 
 ## The task PRs
@@ -51,8 +54,8 @@ $ python3 kit/scripts/track.py file backlog --repo natsaros7/specter --title "$(
 
 #902 holds 17 items:
 
-- 12 advisories from #881, #887 and #896. #762's review predates the `### Advisories` part, and the tool skips Notes
-  by design.
+- 12 advisories from #881, #887 and #896. #762's review predates the `### Advisories` part, so its three nits "left for
+  a follow-up" were not read; they were added to #902 by hand, as a comment. The tool skips Notes by design.
 - The requirements' 5 Out of scope bullets, as written.
 
 5 of the 12 advisories repeat another item. The review shape asks for each advisory as a table row and again under
@@ -62,9 +65,9 @@ $ python3 kit/scripts/track.py file backlog --repo natsaros7/specter --title "$(
 
 | Step (#650) | v260, by hand | v270, by the tool | Left by hand |
 |---|---|---|---|
-| Review depth | the session picked a deep reviewer for guarded paths | `brief`'s depth line from `tiers.py`, run from main's copy | none |
+| Review depth | the session picked a deep reviewer for guarded paths | `brief`'s depth line from `tiers.py`, run from main's copy | (e) below |
 | Scoped re-review | the session wrote each re-review brief | `brief --since` writes fix.patch and quotes the open blockers | (a) and (b) below |
-| Gates line | each review's `rc PENDING` edited (#649) | `gates-line` from a `gates.py` run at the head | none |
+| Gates line | each review's `rc PENDING` edited (#649) | `gates-line` from a `gates.py` run at the head | (e) below |
 | Follow-up issue | #647 written by hand (15 items; 29 for v255) | `follow-up` plus `track.py file` (#902) | (c) below |
 | Blockers from notes | the session sorted them | the reviewer sorts them into the shape's three parts; the reader takes advisories, never Notes | none |
 
@@ -81,6 +84,9 @@ The hand steps left:
   and needs no list.
 - **(d) A CHANGELOG conflict on every move of main.** Each PR's entry conflicts with the next merge. #881 needed a
   re-stamp after its conflicted merge; later PRs merged main before their last round, so one review covered both.
+- **(e) A task PR built before the tool.** #762 (task 3) was built and merged first, on 2026-12-21; the tool landed
+  with task 1 on 2026-12-27. Its brief, depth and gates line were the session's, as in v260, and its three nits reached
+  #902 by hand. The wave order (1, then 2 and 3) would have avoided it.
 
 ## Not in this eval
 
