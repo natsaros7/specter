@@ -292,7 +292,7 @@ GUARD = lambda files: [f for f in files if f.startswith("orchestrator/")]  # noq
 
 class ByHandTest(unittest.TestCase):
     def test_should_name_each_guarded_task_and_skip_the_story_and_decision_tasks(self):
-        lines, buildable = operations.by_hand(TASKS, DESIGN, GUARD)
+        lines, buildable, _ = spec_station.by_hand(TASKS, DESIGN, GUARD)
         self.assertEqual(lines, ["Task 1 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
         self.assertEqual(buildable, 1)
 
@@ -300,12 +300,12 @@ class ByHandTest(unittest.TestCase):
         guard = lambda files: [f for f in files if f in (".gitattributes", "CODEOWNERS", "mvnw")]  # noqa: E731
         tasks = "- [ ] 1 a — [R-1]\n- [ ] 2 b — [R-2]\n- [ ] 3 the story PR · after: 1, 2 — [R-3]\n"
         design = "### Task 1\n- **Touches:** `CODEOWNERS`, `run`\n### Task 2\n- **Touches:** `.gitattributes`, `mvnw`\n"
-        lines, buildable = operations.by_hand(tasks, design, guard)
+        lines, buildable, _ = spec_station.by_hand(tasks, design, guard)
         self.assertEqual((lines[0].split(": ")[0], len(lines), buildable), ("Task 1 touches CODEOWNERS", 2, 2))
 
     def test_should_count_a_task_without_paths_as_buildable_and_not_guarded(self):
         tasks = "- [ ] 1 a — [R-1]\n- [ ] 2 b — [R-2]\n- [ ] 3 the story PR · after: 1, 2 — [R-3]\n"
-        lines, buildable = operations.by_hand(tasks, "### Task 1\n- **Touches:** `orchestrator/x.py`\n### Task 2\n- **Touches:** (none)\n", GUARD)
+        lines, buildable, _ = spec_station.by_hand(tasks, "### Task 1\n- **Touches:** `orchestrator/x.py`\n### Task 2\n- **Touches:** (none)\n", GUARD)
         self.assertEqual((len(lines), buildable), (1, 2))
 
     def test_should_raise_all_guarded_when_every_buildable_task_is_guarded_and_open_no_pr(self):
@@ -316,7 +316,7 @@ class ByHandTest(unittest.TestCase):
         (f / ".specs/features/g").mkdir(parents=True)
         (f / ".specs/features/g/tasks.md").write_text(tasks)
         (f / ".specs/features/g/design.md").write_text(design)
-        run = SimpleNamespace(task_wt=f, guarded=GUARD, journal=core.Journal("g", root=f / "state"))
+        run = SimpleNamespace(task_wt=f, guarded=GUARD, held=lambda p, rt: [], cfg={"runtime": "host"}, journal=core.Journal("g", root=f / "state"))
         with self.assertRaises(spec_station.AllGuarded) as r:
             spec_station.SpecRun.guard_check(run, "g")
         self.assertEqual(len(r.exception.lines), 2)

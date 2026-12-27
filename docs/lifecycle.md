@@ -47,7 +47,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | S05 | S |  | spec_lint on the draft | script |  | `orchestrator/spec_station.py#draft` | K61 | to S03 (first FAIL: one fix dispatch with the lint output); held `decision` (second FAIL) |
 | S06 | S |  | Commit the spec | script |  | `orchestrator/workspace.py#commit` | K27, K19 | held `tripwire` |
 | S07 | S |  | Leak tripwire | script |  | `orchestrator/publish.py#tripwire` | K45 | held `tripwire` |
-| S08 | S |  | Spec guard | script |  | `orchestrator/spec_station.py#guard_check` | K62 | exit 0 (every buildable task is guarded: story stopped, comment, nothing pushed) |
+| S08 | S |  | Spec guard | script |  | `orchestrator/spec_station.py#guard_check` | K62 | exit 0 (every buildable task is by-hand: story stopped, comment, nothing pushed) |
 | S09 | S |  | Push branches, open spec PR into integration | script |  | `orchestrator/spec_station.py#open_pr` | K48, K42 | held `infra` |
 | S10 | S |  | Maintainer answers the spec PR: merge approves, a Request changes review sends it back, closing stops | human |  | GitHub, `orchestrator/spec_review.py#approval`, `orchestrator/spec_review.py#sent_back` | K75, K57, K81 | to S11 (Request changes on the PR's head: stage spec-revise); held `spec-sent-back` (a third send-back, before any dispatch); exit 0 (closed unmerged: story stopped) |
 | S11 | S |  | Revise: egress, fetch the spec branch, worktrees at its head, invariants | script |  | `orchestrator/spec_review.py#revise_step`, `orchestrator/spec_station.py#revise`, `orchestrator/spec_station.py#setup` | K10, K13 | held `infra` (no spec branch on the remote, worktree) |
@@ -56,7 +56,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | S14 | S |  | spec_lint on the revision | script |  | `orchestrator/spec_station.py#draft` | K61 | to S12 (first FAIL: one fix dispatch with the lint output); held `decision` (second FAIL) |
 | S15 | S |  | Commit the revision on the spec branch's head | script |  | `orchestrator/workspace.py#commit` | K27, K19 | held `tripwire` |
 | S16 | S |  | Leak tripwire | script |  | `orchestrator/publish.py#tripwire` | K45 | held `tripwire` |
-| S17 | S |  | Spec guard on the revision | script |  | `orchestrator/spec_station.py#guard_check` | K62 | held `spec-sent-back` (every buildable task is guarded: nothing pushed) |
+| S17 | S |  | Spec guard on the revision | script |  | `orchestrator/spec_station.py#guard_check` | K62 | held `spec-sent-back` (every buildable task is by-hand: nothing pushed) |
 | S18 | S |  | Push the spec branch, no force | script |  | `orchestrator/spec_station.py#revise` | K48 | held `infra` (git branch or push failed, or the branch moved meanwhile) |
 | S19 | S |  | Count the revision in the story marker | script |  | `orchestrator/spec_review.py#revise_step`, `orchestrator/organize.py#save` | K48 | exit 1 (platform error) |
 | S20 | S |  | One comment on the spec PR, section 1 replaced; back to S10 | script |  | `orchestrator/spec_station.py#announce` | K42, K48 | held `infra` (a platform write or gh pr edit failed: the commit is already pushed) |
@@ -83,7 +83,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | T13 | T | build | Build dispatch (round r) | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/dispatch.py#dispatch` | K16, K17, K10, K18, K19, K21, K22, K23 | to T13 (network error: one retry after a wait, outside the cap); `budget-build` (cap reached); `infra` (timeout, rc, no report); `tripwire` (containment, report file); `decision` (the guarded list for the prompt cannot be read); `infra` (the guarded check fails to run); `box-path` (the box refused a write it never makes and the writer asks a decision); exit 3 (STOP file) |
 | T14 | T | build | Tick task n in tasks.md (platform) | script |  | `orchestrator/build.py#write_tick` | - | - |
 | T15 | T | build | Commit round r | script |  | `orchestrator/workspace.py#commit` | K27, K19 | `tripwire` |
-| T16 | T | build | Trust check | script |  | `orchestrator/build.py#trust_check` | K19, K28, K29, K30, K31 | `guarded-task` (every hit declared in Touches); `tripwire` (else); `decision` (tiers.py missing at base, or .specs/kit links outside the base); `infra` (the check fails to run) |
+| T16 | T | build | Trust check | script |  | `orchestrator/build.py#trust_check` | K19, K28, K29, K30, K31 | passes, in the container runtime, a held path the task names (journaled as held, for T34); `guarded-task` (every other hit declared in Touches); `tripwire` (else); `decision` (tiers.py missing at base, or .specs/kit links outside the base); `infra` (the check fails to run) |
 | T17 | T | build | Writer asks for a decision | script |  | `orchestrator/build.py#build` | K24 | `decision` |
 | T17a | T | build | One reformat when the writer report has no Behaviour bullets | agent | builder, planner | `orchestrator/build.py#build`, `orchestrator/assemble.py#behaviour` | K16, K17, K10, K18, K19, K21, K22, K23, K20, K77 | `unexpected` (still no Behaviour bullets after one reformat); `infra` (dispatch failed); `tripwire` (it edited the worktree) |
 | T18 | T | gates | Gates in the gate container | script |  | `orchestrator/gaterun.py#gates`, `orchestrator/gaterun.py#gate_container` | K32, K33, K19 | to T19 (rc 1, red); `gate-limit` (timeout, output cap, export size); `docker` (env fault); `unexpected` (rc not 0 or 1); `tripwire` (green without one Gates block); `infra` (the gate container or its Docker sidecar failed) |
@@ -104,7 +104,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | T31 | T | publish | Branch, integration branch if absent, push | script |  | `orchestrator/publish.py#push_platform`, `orchestrator/publish.py#create_integration` | K47, K48 | `infra` (push or branch failed) |
 | T32 | T | publish | Open task PR into integration (draft if stop) | script |  | `orchestrator/publish.py#open_pr` | K48, K42 | `infra` (gh pr create failed) |
 | T33 | T | publish | Plan row, follow-up issue for advisories | script |  | `orchestrator/publish.py#opened`, `orchestrator/publish.py#follow_up` | K48, K42 | `infra` (platform error) |
-| T34 | T | publish | Draft? escalate | script |  | `orchestrator/task.py#run_task` | - | `decision` (not ready, no Behaviour, a pr_body finding) |
+| T34 | T | publish | Draft? escalate | script |  | `orchestrator/task.py#run_task`, `orchestrator/publish.py#hold` | - | `decision` (not ready, no Behaviour, a pr_body finding); `maintainer-review` (held paths the task names: the draft keeps the ready text, offline the branch is pushed first) |
 | T35 | T | publish | Finish: plan row in review, keep evidence, clean up, exit 0 | script |  | `orchestrator/task.py#run_task`, `orchestrator/publish.py#finish` | K48 | - |
 | E01 | E |  | Map the exception | script |  | `orchestrator/task.py#halt_of` | - | exit 3 (stopped, work dir cleaned) |
 | E02 | E |  | escalated journal line and escalation.md | script |  | `orchestrator/escalate.py#escalate` | - | - |
@@ -175,7 +175,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | K26 | pass list citations | spec_lint --cites FAILs in done-<n>.md that no build can cure | script | `orchestrator/passlist.py#bad_cites` |
 | K27 | no nested repo | no .git entry below the worktree root before git add | script | `orchestrator/workspace.py#nested_repos` |
 | K28 | no symlink or gitlink | diff base..head adds or changes no 120000/160000 mode | script | `orchestrator/build.py#trust_check` |
-| K29 | guarded paths | no file matching tiers.GUARDED + GUARD_EXTRA (.sdkmanrc included), each base Gates row's entry script or a linked kit's target changed; pass list unchanged since round 0 | script | `orchestrator/build.py#trust_check`, `orchestrator/workspace.py#guarded` |
+| K29 | guarded paths | no file matching tiers.GUARDED + GUARD_EXTRA (.sdkmanrc included), each base Gates row's entry script or a linked kit's target changed, but for a held path the task names in the container runtime (v450); pass list unchanged since round 0 | script | `orchestrator/build.py#trust_check`, `orchestrator/workspace.py#guarded` |
 | K30 | ratchet | .specs/spec-kit.json changed only by tightening hygiene pins/long_lines/functions | script | `orchestrator/ratchet.py#check` |
 | K31 | tick only | tasks.md is the base's with only task n ticked, mode unchanged | script | `orchestrator/build.py#tick_ok` |
 | K32 | project gates | the base's Gates table, run by the base's gates.py in a gate container on a fresh export of head; a task round runs the rows its diff claims (`--scope`, v265) when the base's kit knows it; the base's .sdkmanrc JDK first, and with gate_docker a per-run rootless Docker sidecar | script | `orchestrator/gaterun.py#gates`, `kit/scripts/gates.py#main` |
@@ -201,14 +201,14 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | K52 | maintainer pick | newest labeled specter:pick event's actor is a listed maintainer, not a bot | script | `orchestrator/organize.py#picked` |
 | K53 | story not held | no specter:escalated, or removed by a maintainer | script | `orchestrator/organize.py#held` |
 | K54 | marker integrity | story marker fields well-formed; no bot PR without a marker | script | `orchestrator/organize.py#marker`, `orchestrator/organize.py#stage` |
-| K55 | card guard | a card naming only guarded paths is skipped | script | `orchestrator/operations.py#card_guarded` |
+| K55 | card guard | a card naming only hard guarded paths is skipped (held ones count as buildable in the container runtime) | script | `orchestrator/operations.py#card_guarded` |
 | K56 | Spec: line | author is a maintainer; preconditions hold at the default tip | script | `orchestrator/organize.py#feature` |
 | K57 | spec approval | spec PR merged by a maintainer, or a maintainer removed specter:escalated after another's merge; closed unmerged stops | script | `orchestrator/spec_review.py#approval` |
 | K58 | story budget | reported cost of this story's local journals stays under organize.story_usd | script | `orchestrator/task_loop.py#budget` |
 | K59 | child outcome | rc 0 leaves a non-draft, unlabelled task PR; rc 1 released -> rerun once | script | `orchestrator/task_loop.py#run_tasks` |
 | K60 | spec containment | exactly the 3 files of one new kebab feature folder, regular, absent at base, no orch/<f>/ branch | script | `orchestrator/spec_station.py#accept` |
 | K61 | spec lint | the base's spec_lint on the draft, and every buildable task has a Touches bullet naming more than tasks.md; one fix dispatch | script | `orchestrator/spec_station.py#draft` |
-| K62 | spec guard | not every buildable task touches a guarded path (its Touches and its own tasks.md line) | script | `orchestrator/spec_station.py#guard_check`, `orchestrator/operations.py#by_hand` |
+| K62 | spec guard | not every buildable task is by-hand (a hard guarded path as a whole span of its Touches or its own tasks.md line) | script | `orchestrator/spec_station.py#guard_check`, `orchestrator/spec_station.py#by_hand` |
 | K63 | bar PR state | open, not draft, base is not the default branch | script | `kit/scripts/merge_bar.py#merge` |
 | K64 | provenance | Gates block holds at head against base's table; reviewed at == head or only clean base merges after it | script | `kit/scripts/provenance.py#check` |
 | K65 | provenance head | provenance's printed head == REST head | script | `kit/scripts/merge_bar.py#merge` |

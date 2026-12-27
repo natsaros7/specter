@@ -14,15 +14,15 @@ import egress
 import escalation
 from dispatch import Dispatch
 from halt import Halt
-from operations import buildable, by_hand
 from platform_gh import PlatformError
 from prepare import run_setup
 from publish import Publish
 from record import Record, pr_text
 from route import NOTE_STAGE_ONCE, Route
-from core import FEATURE, STATE, _git, touches
+from core import FEATURE, STATE, _git, task_items, touches
 from task import TaskRun
-from workspace import Workspace, _cleanup, _manifest
+from task_loop import story_task
+from workspace import Workspace, _cleanup, _manifest, named
 
 FILES = ("design.md", "requirements.md", "tasks.md")  # in git's order
 FIX_HEAD = "## Fix: spec_lint failed"  # opens the fix dispatch's block; fakes/specwrite.py keys its second answer on it
@@ -31,7 +31,7 @@ SECTION = "<!-- story:section1 -->"  # around the section 1 draft in the spec PR
 
 
 def unbuildable(tasks_md, design_md, f):
-    """[REQ-V280-07] One line per buildable task (operations.buildable) the factory cannot run: its design.md has no Touches
+    """[REQ-V280-07] One line per buildable task (buildable) the factory cannot run: its design.md has no Touches
     bullet (#654), or the bullet names only tasks.md, which the orchestrator ticks (#661)."""
     lines = []
     for n in buildable(tasks_md):
@@ -42,6 +42,28 @@ def unbuildable(tasks_md, design_md, f):
             lines.append(f"task {n}: Touches name only tasks.md, which the orchestrator ticks")
     return lines
 
+
+def buildable(tasks_md):
+    """The numbers of the buildable tasks in tasks_md: neither the story-PR task nor a decision task."""
+    items = task_items(tasks_md)
+    last = story_task(items)
+    return [n for n, _, item in items if n != last and "DECISION" not in item]
+
+
+def by_hand(tasks_md, design_md, guarded, held=lambda paths: []):
+    """(lines, buildable task count, by-hand task count): one line per buildable task that names a guarded path, its paths those
+    workspace.named reads (#754, #882); guarded is Workspace.guarded, held Workspace.held. [REQ-V450-05] A word counts only when
+    it is held: a hard path inside a command is most often the gate script the task runs, so only a hard whole span is by-hand."""
+    want = {n: (named(tasks_md, design_md, n, words=False), named(tasks_md, design_md, n)) for n in buildable(tasks_md)}
+    every = sorted({p for _, ps in want.values() for p in ps})  # every token: a symbol is never a guard hit
+    hits = set(guarded(every)) if every else set()
+    soft, lines, hand = set(held(sorted(hits))) if hits else set(), [], 0
+    for n, (spans, ps) in sorted(want.items()):
+        mine, hard = [p for p in ps if p in soft or (p in hits and p in spans)], any(p in hits and p not in soft for p in spans)
+        hand += hard
+        lines += [f"Task {n} touches {', '.join(mine)}: " + ("a by-hand task (the factory halts it on those paths)" if hard or not set(mine) <= soft
+                                                              else "the factory builds it, and its PR waits for the maintainer's review")] if mine else []
+    return lines, len(want), hand
 
 class AllGuarded(Exception):
     """Every buildable task of the new spec edits a guarded path: nothing was pushed. `lines` name each task and its paths."""
@@ -90,10 +112,11 @@ class SpecRun(Workspace, Dispatch):
         return f, num
 
     def guard_check(self, f):
-        """[REQ-V260-04] The by-hand lines for the spec PR; AllGuarded when every buildable task touches a guarded path (before any push)."""
+        """[REQ-V260-04] The guarded-path lines for the spec PR; AllGuarded when every buildable task is by-hand ([REQ-V450-05]; before any push)."""
         dirp = self.task_wt / ".specs/features" / f
-        lines, buildable = by_hand((dirp / "tasks.md").read_text(), (dirp / "design.md").read_text(), self.guarded)
-        if lines and len(lines) == buildable:  # guard: ORCH_SELFTEST_ONLY=o31
+        lines, buildable, hand = by_hand((dirp / "tasks.md").read_text(), (dirp / "design.md").read_text(), self.guarded,
+                                         lambda paths: self.held(paths, self.cfg["runtime"]))
+        if hand and hand == buildable:  # guard: ORCH_SELFTEST_ONLY=o31
             self.journal.write("spec_guarded", feature=f, tasks=len(lines))
             raise AllGuarded(lines)
         return lines

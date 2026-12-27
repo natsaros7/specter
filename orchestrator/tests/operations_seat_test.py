@@ -158,10 +158,23 @@ class LinkedKitCardTest(Base):
     """v310: on a repo whose `.specs/kit` links to `../kit` (specter itself), a card that names only `kit/` paths is guarded:
     Workspace.guarded, called by card_guarded with a SimpleNamespace, adds the link's target."""
     def test_should_skip_a_card_when_it_names_only_kit_paths_under_a_linked_kit(self):
+        self.owned()
+        self.assertTrue(self.seat().card_guarded({"number": 7, "title": "a card", "body": "Change `kit/scripts/tiers.py`."}))
+
+    def test_should_pick_a_card_naming_only_a_held_path_in_container_runtime(self):  # [REQ-V450-06]
+        self.owned()
+        card = {"number": 7, "title": "a card", "body": "Make `scripts/load.sh` portable."}
+        self.assertFalse(self.seat(runtime="container").card_guarded(card))
+        self.assertTrue(self.seat(runtime="host").card_guarded(card))
+        self.assertTrue(self.seat(runtime="container").card_guarded({**card, "body": "Change `kit/scripts/tiers.py`."}))
+        self.assertTrue(self.seat(runtime="container").card_guarded({**card, "body": "Fix `scripts/check.sh`."}))  # a Gates row names it
+
+    def owned(self):
         import shutil
         repo = self.tmp / "owned"
         shutil.copytree(O.parent / "kit/scripts", repo / "kit/scripts", ignore=shutil.ignore_patterns("__pycache__"))
-        (repo / ".specs").mkdir()
+        (repo / ".specs/steering").mkdir(parents=True)  # held() reads the Gates table: with none, it holds nothing
+        (repo / ".specs/steering/spec-rules.md").write_text("| Gate | Command |\n|---|---|\n| G1 | `sh scripts/check.sh` |\n")
         (repo / ".specs/kit").symlink_to("../kit")
         git = lambda *a: subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *a],
                                         capture_output=True, text=True, check=True).stdout.strip()
@@ -169,14 +182,13 @@ class LinkedKitCardTest(Base):
         git("add", "-A")
         git("commit", "-q", "-m", "x")
         self.plat = Plat(self.tmp, repo, git("rev-parse", "HEAD"))
-        self.assertTrue(self.seat().card_guarded({"number": 7, "title": "a card", "body": "Change `kit/scripts/tiers.py`."}))
 
 
 class ByHandTextTest(unittest.TestCase):  # here for operations_test.py's line budget
     def test_should_name_a_task_whose_own_text_names_a_guarded_path_with_no_touches(self):  # #754
         tasks = "- [ ] 1 write `orchestrator/adr.md` and drop the settled rows — [R-1]\n- [ ] 2 b `docs/a.md` — [R-2]\n"
-        lines, buildable = operations.by_hand(tasks, "### Task 2\n- **Touches:** `docs/a.md`\n", GUARD)
-        self.assertEqual((lines, buildable), (["Task 1 touches orchestrator/adr.md: a by-hand task (the factory halts it on those paths)"], 2))
+        lines, buildable, hand = spec_station.by_hand(tasks, "### Task 2\n- **Touches:** `docs/a.md`\n", GUARD)
+        self.assertEqual((lines, buildable, hand), (["Task 1 touches orchestrator/adr.md: a by-hand task (the factory halts it on those paths)"], 2, 1))
 
 
 class SpecLimitsTest(unittest.TestCase):  # here for operations_test.py's line budget

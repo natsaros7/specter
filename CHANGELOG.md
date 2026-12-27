@@ -13,6 +13,21 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   files it. Nothing to file prints `follow-up: none`. Every `<` outside a code span is written `&lt;`, so no raw HTML
   in a review's text can hide the items after it in the rendered issue.
 
+### Changed, the factory builds a gate script or toolchain pin its task names, then waits for review (#888, #882)
+
+- In the container runtime, a task that names one of the gate-runner and toolchain paths (`scripts/`, `mvnw`, `.mvn/`,
+  `.sdkmanrc`, `.nvmrc`) in its Touches or its own `tasks.md` line now gets built. Before, the builder changed nothing and
+  stopped with a decision. The run goes through the gates and the review as usual, then ends on a draft task PR that keeps
+  its ready text and waits for the maintainer (`maintainer-review`, the maintainer rung, never a seat). Its reason says the
+  gates ran the task's own copy of those paths, so the review starts with their diff. The maintainer marks it ready and
+  merges it, or closes it.
+- Hard stops stay as they were for the paths a run is judged by: the profile, steering, the kit, agent files, the
+  orchestrator, specs' requirements and tasks, any script whose name or folder a Gates row's word ends in (whatever form
+  the row runs it in), the ratchet and the pass list. An unnamed edit
+  is still a tripwire, and host runtime holds nothing.
+- `plan`, the spec PR and the card guard say which tasks are held for review and which are by-hand. A path inside a
+  backticked command (`` `bash -n scripts/load.sh` ``) now counts as named when it is held (#882).
+
 ### Fixed, a red cache fill keeps its output (#885)
 
 - `specter_run.py cache` removed its work folder on every exit, so a red proof, or a fill that did not finish, left only

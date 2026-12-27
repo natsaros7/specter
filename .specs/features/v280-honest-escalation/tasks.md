@@ -63,7 +63,7 @@ spec station that refuses tasks the box cannot run. No kit script, installer, co
   controller's o5 and o14 lines in; then the full gates through `gates.py --head`
 - [x] 5 **Spec station writes buildable tasks.** Design Touches for every buildable task; no gates-only task · after: 2 — [REQ-V280-07]
   Goal: the factory never starts a task whose Touches it cannot read or whose work it cannot do
-  Read: design.md Tasks the factory can run, D10; `orchestrator/spec_station.py#write`; `orchestrator/operations.py#by_hand`;
+  Read: design.md Tasks the factory can run, D10; `orchestrator/spec_station.py#write`; `orchestrator/spec_station.py#by_hand`;
   `orchestrator/core.py#touches`; `orchestrator/task_loop.py#story_task`; #654 and #661 (the runs)
   Do: red first: the `unbuildable` cases in `operations_test.py` fail (no function); then the check, the prompt bullets
   and `fakes/specwrite.py`'s design Touches. Trust layer: built by hand on deep; deep review

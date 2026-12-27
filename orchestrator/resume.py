@@ -277,7 +277,9 @@ class Reconcile:
         and the plan row finish; a draft (not ready) goes on to its escalation, as the first run would have. Exit 0, or the Halt."""
         run_id, push = d["push"]
         self.runs, self.head = STATE / "runs" / run_id, push["head"]
-        self.stop = Halt(1, push["reason"], kind="decision", cause=escalation.FACTORY) if push.get("draft") and push.get("reason") else None
+        hold = push.get("kind") == escalation.HOLD  # [REQ-V450-03] a resumed hold stays one
+        self.stop = (Halt(1, push["reason"], kind="maintainer-review", cause=escalation.CORRECT) if hold else
+                     Halt(1, push["reason"], kind="decision", cause=escalation.FACTORY)) if push.get("draft") and push.get("reason") else None
         self.claim()
         if d["act"] == "create_pr":
             if not (self.runs / "pr.md").is_file():

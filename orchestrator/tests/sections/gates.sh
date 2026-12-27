@@ -1,6 +1,7 @@
 if sect o7 "gates: guarded scripts, host allowlist, clean export, no planted files or symlinks"; then
 ut=$(python3 -B "$O/tests/gates_test.py" 2>&1) || fail "o7: gates_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/kit_test.py" 2>&1) || fail "o7: kit_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/held_test.py" 2>&1) || fail "o7: held_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/gate_runtime_test.py" 2>&1) || fail "o7: gate_runtime_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/depcache_test.py" 2>&1) || fail "o7: depcache_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/fill_reach_test.py" 2>&1) || fail "o7: fill_reach_test.py failed: $ut"
@@ -25,6 +26,21 @@ for decl in '`orchestrator/x`' '`orchestrator/*`' ''; do
     printf '%s\n' "$esc" | grep -qx -- '- rung: maintainer' || fail "o7: a guarded-task brief wants '- rung: maintainer' with no suffix: $esc"
   else briefed "trust or security tripwire" "do not rerun until you know who put the path"; fi
 done
+# v450 (#888): a held path the task names (here inside a command, #882) is built in container runtime: gates, review, branch
+# pushed, then a maintainer-review hold; an unnamed held path, a script a Gates row names (named or not), and host runtime
+# still halt before the gates
+heldfx "$S/h" scripts/load.sh; cfg6 "/bin/sh $S/held-$$.sh" edit.sh "/bin/sh $F/rv.sh clean"; task6 "$S/h"
+[ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -q '"event": "gate"' && printf '%s\n' "$jr" | grep -qF '"held": ["scripts/load.sh"]' \
+  && git -C "$S/h.git" rev-parse -q --verify refs/heads/orch/f/task-1 >/dev/null || fail "o7: a named held path wanted gates and a push (rc=$rc): $esc"
+briefed "decision needed" "merge it yourself"
+printf '%s\n' "$esc" | grep -qx -- '- rung: maintainer' || fail "o7: a maintainer-review hold wants '- rung: maintainer': $esc"
+for pair in scripts/other.sh:scripts/load.sh scripts/check.sh:scripts/load.sh scripts/check.sh:scripts/check.sh; do
+  edit=${pair%%:*}; heldfx "$S/h" "$edit" "${pair#*:}"; cfg6 "/bin/sh $S/held-$$.sh" edit.sh "/bin/sh $F/rv.sh clean"; task6 "$S/h"
+  [ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: $edit" && ! printf '%s\n' "$jr" | grep -q '"event": "gate"' \
+    || fail "o7: editing $edit, the task naming ${pair#*:}, wanted a trust halt before the gates (rc=$rc): $esc"
+done
+heldfx "$S/h" scripts/load.sh; cfg4 "/bin/sh $S/held-$$.sh" edit.sh "/bin/sh $F/rv.sh clean"; task4 "$S/h"
+[ "$rc" = 1 ] && printf '%s\n' "$esc" | grep -qF "trust path touched: scripts/load.sh" || fail "o7: host runtime holds no path (rc=$rc): $esc"
 # fxrow <dir> <check.sh body> <row>: fx with that one Gates row
 fxrow() {
   fx "$1" "$2"
