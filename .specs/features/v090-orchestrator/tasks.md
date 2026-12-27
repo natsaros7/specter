@@ -219,7 +219,8 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
     `workspace.py#lock` (`wait`), `task --batch`, and `orchestrator/tests/shared_state_test.py` in section `batch`. Deviations:
     the race runs against a file-backed fake platform in the test, which pauses between its find and its post; that is
     the same race as a fake `gh` that sleeps, without a gh change. STOP is read before the wait and again once the lock
-    is held. `gate_wait` is journaled on every gate run (0.0 when the lock was free). `verdict` takes `container`, because
+    is held. `gate_wait` is journaled on every container gate run (0.0 when the lock was free). A row or batch value is
+    folded to one line, so a newline cannot forge another task's row. `verdict` takes `container`, because
     the output cap is the container's only. The gate lock covers the task's gate container; the story tip's gate run
     (`operations.py#tip_run`) joins it in task 16, and a host-runtime run takes none.
 - [ ] 16 Tip gates and the evidence pause as `batch.py` steps, offline-testable, no command yet (O14 (a); REQ-V090-06 as

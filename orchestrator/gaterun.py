@@ -36,8 +36,8 @@ def one_block(text):
 def verdict(rc, out, container=True):
     """rc (0 green, 1 red) when a finished gate run reads as the gates' own verdict; else the Halt for what ended it: a Docker
     fault in red output is the host's (`docker`), a capped output (container only: a host run has no cap) is `gate-limit`, an rc
-    other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is a tripwire. The task's station and the
-    story's tip gates both ask (v090 task 15)."""
+    other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is a tripwire. The task's station asks;
+    the story's tip gates will (v090 task 16)."""
     fault = rc and env_fault(out.read_text(errors="replace"))
     if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
         line = escalation.clean(fault, 200)
@@ -99,8 +99,9 @@ class Gates:
             raise Halt(1, f"gate container: {e}", kind="gate-limit" if "export grew" in str(e) else "infra")
 
     def gate_lock(self):
-        """The fd that holds STATE/locks/gates.lock: one gate container at a time on this host (REQ-V090-07), however many lines
-        run. STOP is read before the wait and again once the lock is held, so a STOP set during the wait starts no gate.
+        """The fd that holds STATE/locks/gates.lock: one task gate container at a time on this host (REQ-V090-07), however many
+        lines run; the story tip's gate run joins it in v090 task 16. STOP is read before the wait and again once the lock is
+        held, so a STOP set during the wait starts no gate.
         gate_wait journals the seconds waited."""
         if stop_requested():
             raise Halt(3, "STOP file present")
@@ -108,10 +109,13 @@ class Gates:
         fd, why = lock("gates.lock", "the gate lock", wait=True)
         if why:
             raise Halt(1, why, kind="infra")
-        self.journal.write("gate_wait", seconds=round(time.monotonic() - t, 1))
-        if stop_requested():
+        try:
+            self.journal.write("gate_wait", seconds=round(time.monotonic() - t, 1))
+            if stop_requested():
+                raise Halt(3, "STOP file present")
+        except BaseException:  # a failed journal write or the STOP: the lock goes with it
             os.close(fd)
-            raise Halt(3, "STOP file present")
+            raise
         return fd
 
     def gates_host(self, out, env):

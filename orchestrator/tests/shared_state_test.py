@@ -90,6 +90,11 @@ class PlanCommentTest(Case):
         record.Record.plan_row(self.row(plat, 2), "claimed")
         self.assertEqual(plat.body(), "### Plan: f\n\n- task 1: claimed (run a)\n- task 2: claimed (run run-1)\n- batch: 1, 2")
 
+    def test_should_keep_one_line_per_value_when_a_value_holds_a_newline(self):
+        plat = FakePlat(self.d / "comment.json", pause=0)
+        record.plan_comment(plat, "f", rows={1: "claimed (run a)"}, batch="1\n- task 9: forged")
+        self.assertEqual(plat.body(), "### Plan: f\n\n- task 1: claimed (run a)\n- batch: 1 - task 9: forged")
+
     def test_should_replace_only_its_own_row_when_the_task_writes_again(self):
         plat = FakePlat(self.d / "comment.json", pause=0)
         record.plan_comment(plat, "f", rows={1: "claimed (run a)", 2: "claimed (run b)"})
@@ -159,6 +164,15 @@ class GateLockTest(Case):
     def test_should_stop_without_waiting_when_STOP_is_present_before_the_lock(self):
         (self.state / "STOP").touch()
         self.assertEqual(self.gate_held(lambda: time.sleep(0.3)), (3, True))
+
+    def test_should_let_the_lock_go_when_the_wait_cannot_be_journaled(self):
+        run = self.gate_run("a")
+        run.journal.write.side_effect = OSError("disk full")
+        with mock.patch.object(gatebox, "export"), mock.patch.object(gatebox, "run"), self.assertRaises(Halt):
+            run.gate_container(self.d / "g.out", {})
+        fd, why = workspace.lock("gates.lock", "g")  # not waiting: a leaked fd would hold it
+        self.addCleanup(os.close, fd)
+        self.assertIsNone(why)
 
     def test_should_stop_once_the_lock_is_held_when_STOP_came_during_the_wait(self):
         def stop_later():

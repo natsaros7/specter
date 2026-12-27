@@ -68,8 +68,9 @@ def plan_comment(plat, feature, rows=None, batch=None):
                 tasks[int(m[1])] = m[2]
             else:
                 line = m[2]
-        tasks.update(rows or {})
-        line = line if batch is None else batch
+        one = lambda v: re.sub(r"\s*\n\s*", " ", str(v))  # one line each: a newline in a value cannot forge another task's row
+        tasks.update({n: one(v) for n, v in (rows or {}).items()})
+        line = line if batch is None else one(batch)
         text = "\n".join([f"- task {k}: {tasks[k]}" for k in sorted(tasks)] + ([f"- batch: {line}"] if line is not None else []))
         plat.post_comment(plat.issue, "plan", key, screened(f"### Plan: {feature}\n\n{text}"), found)
     finally:

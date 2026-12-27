@@ -13,6 +13,7 @@ import assemble  # noqa: E402
 import board_model  # noqa: E402
 import gatebox  # noqa: E402
 import gaterun  # noqa: E402
+import workspace  # noqa: E402
 import ratchet  # noqa: E402
 import prepare  # noqa: E402
 import workspace  # noqa: E402
@@ -223,6 +224,11 @@ class GateHarnessTest(unittest.TestCase):
 class ScopeTest(unittest.TestCase):
     """v265 (REQ-V265-06, REQ-V265-04): a task's gate runs pass --scope <run base>; the story tip's argv has none."""
     ARGS = ("n", "img", "4g", 6, "/base", "/exp", 60)
+
+    def setUp(self):  # v090 task 15: the gate lock under a temp STATE, STOP absent: a host run never waits on a live factory gate
+        for p in (mock.patch.object(workspace, "STATE", self.tmp()), mock.patch.object(gaterun, "stop_requested", lambda: False)):
+            p.start()
+            self.addCleanup(p.stop)
 
     def tmp(self):
         d = Path(tempfile.mkdtemp())

@@ -7,8 +7,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Changed, shared state safe for parallel task lines (v090 task 15, #332)
 
-- One gate container runs at a time on the host: a run waits for `~/.specter-run/locks/gates.lock`, journals `gate_wait`,
-  and its `timeout_s` counts from when the lock is held. STOP is read before the wait and again once the lock is held.
+- In the container runtime one task's gate container runs at a time on the host: a run waits for
+  `~/.specter-run/locks/gates.lock`, journals `gate_wait`, and its `timeout_s` counts from when the lock is held. STOP is read
+  before the wait and again once the lock is held. The story tip's gate run joins the lock in v090 task 16.
 - The feature's plan comment is written under its own lock from read to write, so two runs of one feature keep both rows,
   and a `- batch:` line survives a row write. A task now writes two plan rows (claimed, in review), not three (#656 P6).
 - `gaterun.verdict` reads a finished gate run in one place, and `task --batch <id>` records the batch on `task_start`.
