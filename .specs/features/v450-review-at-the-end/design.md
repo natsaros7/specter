@@ -6,11 +6,14 @@
 host-mode refusal and every other caller see the same globs as before. `Workspace.guarded(files, held=False)` leaves
 `HELD` out. `Workspace.held(files, runtime)` returns the files that `guarded` finds and `guarded(held=False)` does not.
 That is two runs of the base's `tiers.py` child, and the second runs only on the first's hits. So a path an entry script,
-a Knowledge link or a `tiers.py` glob also guards is hard by construction. One more rule keeps a gate runner hard when the
-entry parser misses its row's form (`timeout 900 sh scripts/gate.sh`, `cd api && ./mvnw -B verify`, `env CI=1 bash ...`):
-`orchestrator/gatebox.py#row_paths` reads every word of every base row, with each segment's `cd` directory joined on, and a
-held path any of them names, compared case-insensitively, stays hard. It over-matches on purpose: a word that only looks
-like a path makes a held path hard, which is the old behaviour. With no table to read, `held` holds nothing.
+a Knowledge link or a `tiers.py` glob also guards is hard by construction. One more rule keeps a gate runner hard in any
+form its row runs it (`timeout 900 sh scripts/gate.sh`, `cd -P api && ./mvnw`, `bash "$PWD/x"`, a loop over
+`scripts/test-*.sh`): `orchestrator/gatebox.py#row_names` takes the last path component of every word of every base row,
+and the second `tiers.py` run gets each as the globs `<name>` and `*/<name>`, so `tiers.hit` matches them under the tier
+label's own fold. It over-matches on purpose: a word that only looks like a name keeps a path hard, which is the old
+behaviour. A script a row runs only through another script (a `guards` command in `spec-kit.json`, a helper a gate script
+sources) is no row word: like the tests an entry script runs, it can be built, and the review reads it. With no table to
+read, `held` holds nothing.
 
 | Path kind | Why it is guarded | After v450 (container) |
 |---|---|---|

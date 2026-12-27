@@ -257,14 +257,15 @@ class Workspace:
         return [f for f in self.git("diff", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "--name-only", "-z",
                                     f"{since}..{self.head}").split("\0") if f]
 
-    def guarded(self, files, entry=True, held=True):
+    def guarded(self, files, entry=True, held=True, also=()):
         """The subset of files (repo-relative) that the base's tiers.py plus GUARD_EXTRA guard (and, with entry, each Gates row's entry
         script), via an isolated child; Halt when it cannot run. check_gates passes entry=False: host mode trusts explicit guards only.
-        files None: every guarded glob instead (the writer prompts list them, #754). held False: HELD's globs left out (the hard paths)."""
+        files None: every guarded glob instead (the writer prompts list them, #754). held False: HELD's globs left out (the hard paths).
+        also: more globs, matched under the base's own fold."""
         scripts = self.base_wt / ".specs/kit/scripts"
         if not (scripts / "tiers.py").is_file():
             raise Halt(1, ".specs/kit/scripts/tiers.py missing at base", kind="decision", cause=escalation.ENVIRONMENT)
-        extra, link = GUARD_EXTRA if held else [g for g in GUARD_EXTRA if g not in HELD], self.base_wt / ".specs/kit"
+        extra, link = (GUARD_EXTRA if held else [g for g in GUARD_EXTRA if g not in HELD]) + list(also), self.base_wt / ".specs/kit"
         if link.is_symlink():  # a self-hosted kit (specter: `.specs/kit -> ../kit`): its target is the trusted kit too
             target = os.path.relpath(os.path.realpath(link), os.path.realpath(self.base_wt)).replace(os.sep, "/")
             if target in (".", "..") or target.startswith("../"):
@@ -299,18 +300,17 @@ class Workspace:
 
     def held(self, files, runtime):
         """[REQ-V450-01] The files only HELD guards, sorted: the base's tiers.py run with and without HELD, so a path an entry
-        script, a Knowledge link or a tiers.py glob also guards stays hard, and so does one any Gates row names. [] in host runtime,
-        where the gates run on the host, and when the base's Gates table cannot be read."""
+        script, a Knowledge link or a tiers.py glob also guards stays hard, and so does one whose name a word of a Gates row ends
+        in. [] in host runtime, where the gates run on the host, and when the base's Gates table cannot be read."""
         if runtime != "container":  # guard: ORCH_SELFTEST_ONLY=o7
             return []
-        try:  # a held path any base Gates row names, in any form (`timeout 9 sh x`, `cd api && ./mvnw`), is the judge's: hard
-            rules = (self.base_wt / ".specs/steering/spec-rules.md").read_text(encoding="utf-8")
-            named = {p.casefold() for p in gatebox.row_paths(gatebox.rows(rules))}  # casefold: a folding checkout's spelling
+        try:  # a held path whose name a base row word ends in, any form (`timeout 9 sh x`, `cd -P api && ./mvnw`), is hard
+            names = gatebox.row_names(gatebox.rows((self.base_wt / ".specs/steering/spec-rules.md").read_text(encoding="utf-8")))
         except (OSError, ValueError):
             return []  # no table to read: hold nothing
-        hits = Workspace.guarded(self, files)  # called on the class: the plan and the card guard pass a namespace
-        hard = set(Workspace.guarded(self, hits, held=False)) if hits else set()
-        hard |= {f for f in hits if f.casefold() in named}  # guard: ORCH_SELFTEST_ONLY=o7
+        hits, row = Workspace.guarded(self, files), []  # called on the class: the plan and the card guard pass a namespace
+        row += [g for n in names for g in (n, "*/" + n)]  # guard: ORCH_SELFTEST_ONLY=o7
+        hard = set(Workspace.guarded(self, hits, held=False, also=row)) if hits else set()  # tiers.hit folds as the tier label does
         return [f for f in hits if f not in hard]
 
     def kit(self, script, *args):

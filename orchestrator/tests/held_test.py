@@ -41,10 +41,12 @@ class HeldTest(unittest.TestCase):
         self.assertEqual(held, sorted(["scripts/load.sh", ".mvn/wrapper.properties", "api/mvnw", ".sdkmanrc"]))
 
     def test_should_keep_hard_every_held_path_a_row_names_in_a_form_the_entry_parser_misses(self):
-        ws = base(self, "timeout 900 sh scripts/gate.sh", "cd api && ./mvnw -B verify", "env CI=1 bash scripts/ci.sh",
-                  'sh -c "cd web && ./mvnw -q test"')  # the review's three forms, and a cd inside sh -c
-        files = ["scripts/gate.sh", "api/mvnw", "scripts/ci.sh", "web/mvnw", "scripts/load.sh", "Scripts/Gate.sh"]
-        self.assertEqual(workspace.Workspace.held(ws, files, "container"), ["scripts/load.sh"])
+        ws = base(self, "timeout 900 sh scripts/gate.sh", "cd -P api && ./mvnw -B verify", "env CI=1 bash scripts/ci.sh",
+                  'bash "$(pwd)/scripts/run.sh"', 'bash "$PWD/scripts/pwd.sh"', 'for s in scripts/test-*.sh; do sh "$s"; done',
+                  "${ROOT:-.}/scripts/lint.sh")  # both reviews' forms
+        files = ["scripts/gate.sh", "api/mvnw", "web/mvnw", "scripts/ci.sh", "scripts/run.sh", "scripts/pwd.sh", "scripts/test-unit.sh",
+                 "scripts/lint.sh", "Scripts/Gate.sh", "scripts/load.sh", ".sdkmanrc"]
+        self.assertEqual(workspace.Workspace.held(ws, files, "container"), [".sdkmanrc", "scripts/load.sh"])
 
     def test_should_hold_nothing_when_the_gates_table_cannot_be_read(self):
         ws = base(self)

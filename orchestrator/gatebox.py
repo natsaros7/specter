@@ -117,19 +117,12 @@ def entry_scripts(cmds):
     return sorted(out)
 
 
-def row_paths(cmds):
-    """[REQ-V450-01] Every word of every row as a repo path (quotes and a leading ./ dropped, normalised), and each also under the
-    dir of a `cd <dir>` earlier in its row, even inside `sh -c "..."`: what a row names in any form, parsed or not, is the judge's."""
-    out = set()
-    for cmd in cmds:
-        here = ""
-        for seg in re.split(r"&&|\|\||[;|\n]", cmd):
-            words = [w.strip("'\"") for w in re.split(r"[\s()<>=,]+", seg) if w.strip("'\"")]
-            if "cd" in words[:-1]:
-                here = posixpath.join(here, words[words.index("cd") + 1])
-            for w in (re.sub(r"^(\./)+", "", w) for w in words):
-                out |= {posixpath.normpath(w), posixpath.normpath(posixpath.join(here, w))} if w else set()
-    return out
+def row_names(cmds):
+    """[REQ-V450-01] The last path component of every word of every row, with quotes, `$(...)` and shell operators split off. A held
+    path whose name one of them matches is the judge's, whatever form the row runs it in (`"$PWD/x"`, `cd -P api && ./mvnw`, a
+    loop over `scripts/test-*.sh`). It over-matches on purpose: a word that only looks like a name keeps a path hard, as before."""
+    words = (w.rstrip("/").rsplit("/", 1)[-1] for cmd in cmds for w in re.split(r"[\s()<>=,;|&`'\"]+", cmd))
+    return sorted({w for w in words if w not in ("", ".", "..")})
 
 
 def refusal(cmds, container, guarded, docker=False):
