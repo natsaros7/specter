@@ -45,7 +45,8 @@ if [ "$docker" = 1 ]; then
   # Docker before any gate: the caller's DOCKER_HOST wins, then the factory Colima profile (#438), then the current context.
   f=$HOME/.colima/factory/docker.sock
   if [ -z "${DOCKER_HOST:-}" ] && [ -S "$f" ] && docker -H "unix://$f" info >/dev/null 2>&1; then export DOCKER_HOST="unix://$f"; fi
-  docker info >/dev/null 2>&1 || { echo "gates: no Docker (colima start factory), or run the bare sh tests/gates.sh on the host" >&2; exit 2; }
+  fix="colima start factory"; [ "$(uname -s)" = Darwin ] || fix="sudo systemctl start docker"  # the host's own way (#892)
+  docker info >/dev/null 2>&1 || { echo "gates: no Docker ($fix), or run the bare sh tests/gates.sh on the host" >&2; exit 2; }
   # The gate image has no node, so G3 in it prints "SKIP node missing" for the page's logic cases: run them here first when node exists.
   # shortcut: no node in the python:3.12 image, so the logic cases run on the host only; add node to the image when it is pinned.
   if { [ -z "$only" ] || [ "$only" = G3 ]; } && command -v node >/dev/null 2>&1; then

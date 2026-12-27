@@ -117,5 +117,6 @@ nl=$(printf '\nx'); nl=${nl%x}; nlpaths() { find "$1" -name "*$nl*" -print; }
 [ -z "$(nlpaths "$O")" ] || fail "o13: a path in orchestrator/ holds a newline"
 if hits "$O" --include='*.py' --include='*.sh' --exclude-dir=tests; then fail "o13: a forbidden platform call is in orchestrator/"; fi
 grep -qF 'find-generic-password' "$O/app-token.sh" && grep -qF 'base64 -d -A' "$O/app-token.sh" && grep -qF -- '-H @-' "$O/app-token.sh" && ! grep -q 'Bearer.*curl\|curl.*Bearer' "$O/app-token.sh" || fail "o13: app-token.sh must read the keychain and pass the header on stdin"
+ut=$(python3 -B "$O/tests/app_token_test.py" 2>&1) || fail "o13: app_token_test.py failed (v460 key sources): $ut"
 rm -f "$HOME/tok.out" "$HOME/gh.log"
 fi
