@@ -75,7 +75,7 @@ issue. The Board sits for retros only, and gate inspection is not built.
 Next, for 0.18 (the [milestones](https://github.com/natsaros7/specter/milestones) hold the issues):
 
 - A whole code story: url-shortener's Redis cache story to its story PR, graded by the maintainer (#542).
-- A box that knows its account's rules: a task the account's settings would refuse stops before any spend (#894).
+- Account rules in the box: a task the account's settings would refuse stops before any spend (#894).
 - The remaining seats: a Build manager, a Board on demand, gate inspection, an Organizer with no step-ins (#597).
 - Parallel builders: up to three agents on one story, each in its own box (#332).
 - A house rules view: the rules and limits the factory runs by, on one page of the control room (#844).
