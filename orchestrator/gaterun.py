@@ -47,8 +47,9 @@ def one_block(text):
 
 def verdict(rc, out, container=True):
     """rc (0 green, 1 red) when a finished gate run reads as the gates' own verdict; else the Halt for what ended it: a Docker
-    fault in red output is the host's (`docker`), a gate cache miss in it `infra` (v420), a capped output (container only: a host run has no cap) is `gate-limit`, an rc
-    other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is a tripwire. The task's station asks;
+    fault in red output is the host's (`docker`), a gate cache miss in it `infra` (v420), a capped output (container only: a host
+    run has no cap) is `gate-limit`, an rc other than 0 or 1 is `unexpected`, a green run not ending in exactly one Gates block is
+    a tripwire. The task's station asks;
     the story's tip gates will (v090 task 16)."""
     fault = rc and env_fault(out.read_text(errors="replace"))
     if fault:  # agent-written output: quoted, stripped of control characters and capped, so it reads as evidence and not as our verdict
