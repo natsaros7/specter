@@ -114,7 +114,8 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
     """specter_run.py cache, the only caller (fill_reach_test.py): 0 when the cache is filled and proven, 1 when a step failed, 2 on
     bad input. The commit's own rows run once through gatebox.argv(fill=True), the gate's docker run with the network on and the cache
     writable, which saves the run's ~/.m2 and ~/.npm into it; then once as a plain gate (offline unless gate_docker). It refuses while a
-    container mounts the volume (a live gate's copy would lose files under the swap). The stamp goes first and comes back only after a
+    container mounts the volume (a live gate's copy would lose files under the swap) or its stamp names another repository's root
+    commits. The stamp goes first and comes back only after a
     green proof. shortcut: one fill at a time per volume, add a lock when two operators refill at once (the mount check narrows it).
     shortcut: the cache only grows across refills, add --clean when its size slows the per-run copy."""
     name, docker = cfg.get("gate_cache"), bool(cfg.get("gate_docker"))
@@ -130,6 +131,13 @@ def fill(cfg, sandbox, ref, env, journal, state=core.STATE):
         print(f"cache: {name} is mounted by running containers ({' '.join(live.stdout.split()) or live.stderr.strip()}): refill when they end")
         return 1
     run, stamp = journal.path.stem, stamp_path(state, name)
+    try:
+        theirs = json.loads(stamp.read_text()).get("root")
+    except (OSError, ValueError, AttributeError):
+        theirs = None
+    if theirs and theirs != roots(sandbox, sha):  # the volume is another repository's: refilling it would hand its gates this one's
+        print(f"cache: {name} is stamped for another repository (root {theirs}): name a volume of this project's own")
+        return 1
     work = Path(state) / "work" / f"cache-{run}"
     try:
         stamp.unlink()

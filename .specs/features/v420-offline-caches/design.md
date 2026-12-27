@@ -102,7 +102,9 @@ The match runs on agent-written output: a forged line can only turn a red into a
 `specter_run.py [--config <c>] cache [--ref <sha>]`, run from the sandbox checkout like `plan`. `depcache.fill`:
 
 0. **Nothing mounts it.** `docker ps -q --filter volume=<name>` lists a container: exit 1 naming it. A live gate's `cp -R`
-   from the mount would lose files under the swap and turn into a red round (#864 review).
+   from the mount would lose files under the swap and turn into a red round (#864 review). A stamp there whose `root` is not
+   the commit's own: exit 1, the volume and stamp untouched; the stamp binds the volume to one repository (the coordinator,
+   2026-12-27), and `check()` halts on the same mismatch.
 1. **Which commit.** `--ref`, else the tip of origin's default branch (`git ls-remote --symref origin HEAD`, fetched with the
    operator's own git: no platform token, `orchestrator/depcache.py#resolve`). A ref that names no commit exits 2.
 2. **Export** it twice with `gatebox.export` into `~/.specter-run/work/cache-<run id>/base` and `/tree`, the folder the VM

@@ -20,7 +20,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   seconds with a line the run quotes (`gate cache miss`, an `infra` hold) instead of hanging on a dead network.
 - `specter_run.py cache [--ref <sha>]` fills it: the default branch's tip (or the commit named), through the gate's own
   `docker run` with the network on, then a second, offline run of the same rows proves the cache before the host stamp
-  (`~/.specter-run/caches/<volume>.json`) is written. It refuses while a container mounts the volume. With `gate_docker` the
+  (`~/.specter-run/caches/<volume>.json`) is written. It refuses while a container mounts the volume, or when the volume is stamped for another repository. With `gate_docker` the
   proof and the gates have network, so the cache only speeds them up: the fill says so and the stamp records
   `"offline": false`. No task-run path reaches the fill or its networked argv (`fill_reach_test.py`). A run halts `infra` when
   the volume or its stamp is missing or the stamp is another repository's (root commit), and journals `dep_cache` with

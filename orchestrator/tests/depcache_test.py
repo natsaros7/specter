@@ -140,7 +140,7 @@ class FillTest(unittest.TestCase):
                     "gate_cpus": 6, "timeout_s": 60, "gate_docker": False, "gate_cache": "shop-cache"}
         self.state = self.d / "state"
 
-    def fill(self, rcs, ref=None, proof_text="### Gates\n- 1 a: pass\n- verdict: ready (1 passed)\n", live=""):
+    def fill(self, rcs, ref=None, proof_text="### Gates\n- 1 a: pass\n- verdict: ready (1 passed)\n", live="", old_stamp=None):
         cmds, stamps, exports, self.said = [], [], [], io.StringIO()
         stamp = self.state / "caches/shop-cache.json"
 
@@ -150,7 +150,7 @@ class FillTest(unittest.TestCase):
             Path(out).write_text(proof_text if len(cmds) == 2 else "### Gates\n- verdict: x\n")
             return rcs[len(cmds) - 1]
         stamp.parent.mkdir(parents=True, exist_ok=True)
-        stamp.write_text("{}")  # a stale stamp from an earlier fill
+        stamp.write_text(json.dumps(old_stamp or {}))  # a stale stamp from an earlier fill
         with mock.patch.object(gatebox, "run", run), mock.patch.object(depcache.toolchain, "prep", return_value=None), \
                 mock.patch.object(depcache.toolchain, "prep_node", return_value=None), \
                 mock.patch.object(gatebox, "export", side_effect=lambda sb, sha, dest, **k: exports.append(sha) or dest.mkdir() or
@@ -184,6 +184,12 @@ class FillTest(unittest.TestCase):
         self.assertTrue(stamp.exists(), "refused before the old stamp goes")
         self.assertIn("0123abcd", self.said.getvalue())
 
+    def test_should_refuse_a_volume_stamped_for_another_repository(self):  # coordinator: the stamp binds the volume to its repo
+        rc, cmds, stamps, _, stamp = self.fill([0, 0], old_stamp={"volume": "shop-cache", "commit": "c", "files": {}, "root": ["f" * 40]})
+        self.assertEqual((rc, cmds), (1, []))
+        self.assertEqual(json.loads(stamp.read_text())["root"], ["f" * 40], "the other repository's stamp is left as it was")
+        self.assertIn("another repository", self.said.getvalue())
+
     def test_should_say_the_proof_had_network_with_gate_docker(self):  # review MINOR: the stamp must not claim an offline proof
         self.cfg["gate_docker"] = True
         rc, _, _, _, stamp = self.fill([0, 0])
@@ -191,6 +197,11 @@ class FillTest(unittest.TestCase):
         self.assertFalse(json.loads(stamp.read_text())["offline"])
         self.assertNotIn("proven offline", self.said.getvalue())
         self.assertIn("gate_docker", self.said.getvalue())
+
+    def test_should_refill_over_this_repositorys_own_stamp(self):
+        root = [git(self.sandbox, "rev-list", "--max-parents=0", self.tip)]
+        rc, cmds, _, _, _ = self.fill([0, 0], old_stamp={"volume": "shop-cache", "commit": "c", "files": {}, "root": root})
+        self.assertEqual((rc, len(cmds)), (0, 2))
 
     def test_should_leave_no_stamp_when_the_proof_is_red(self):
         rc, cmds, stamps, _, stamp = self.fill([0, 1], proof_text="### Gates\n- verdict: not ready\n")
