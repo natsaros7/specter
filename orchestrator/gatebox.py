@@ -119,8 +119,9 @@ def entry_scripts(cmds):
 
 def row_names(cmds):
     """[REQ-V450-01] The last path component of every word of every row, with quotes, `$(...)` and shell operators split off. A held
-    path whose name one of them matches is the judge's, whatever form the row runs it in (`"$PWD/x"`, `cd -P api && ./mvnw`, a
-    loop over `scripts/test-*.sh`). It over-matches on purpose: a word that only looks like a name keeps a path hard, as before."""
+    path whose name one of them matches, or that sits in a folder of that name, is the judge's, whatever form the row runs it in
+    (`"$PWD/x"`, `cd -P api && ./mvnw`, a loop over `scripts/test-*.sh`, `run-parts scripts/gates.d`). It over-matches on
+    purpose: a word that only looks like a name keeps a path hard, as before."""
     words = (w.rstrip("/").rsplit("/", 1)[-1] for cmd in cmds for w in re.split(r"[\s()<>=,;|&`'\"]+", cmd))
     return sorted({w for w in words if w not in ("", ".", "..")})
 

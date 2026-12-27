@@ -9,8 +9,8 @@ That is two runs of the base's `tiers.py` child, and the second runs only on the
 a Knowledge link or a `tiers.py` glob also guards is hard by construction. One more rule keeps a gate runner hard in any
 form its row runs it (`timeout 900 sh scripts/gate.sh`, `cd -P api && ./mvnw`, `bash "$PWD/x"`, a loop over
 `scripts/test-*.sh`): `orchestrator/gatebox.py#row_names` takes the last path component of every word of every base row,
-and the second `tiers.py` run gets each as the globs `<name>` and `*/<name>`, so `tiers.hit` matches them under the tier
-label's own fold. It over-matches on purpose: a word that only looks like a name keeps a path hard, which is the old
+and the second `tiers.py` run gets each as the globs `<name>`, `*/<name>`, `<name>/*` and `*/<name>/*` (a file, or a
+folder a row runs such as `run-parts scripts/gates.d`), so `tiers.hit` matches them under the tier label's own fold. It over-matches on purpose: a word that only looks like a name keeps a path hard, which is the old
 behaviour. A script a row runs only through another script (a `guards` command in `spec-kit.json`, a helper a gate script
 sources) is no row word: like the tests an entry script runs, it can be built, and the review reads it. With no table to
 read, `held` holds nothing.

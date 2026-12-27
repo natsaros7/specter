@@ -43,9 +43,9 @@ class HeldTest(unittest.TestCase):
     def test_should_keep_hard_every_held_path_a_row_names_in_a_form_the_entry_parser_misses(self):
         ws = base(self, "timeout 900 sh scripts/gate.sh", "cd -P api && ./mvnw -B verify", "env CI=1 bash scripts/ci.sh",
                   'bash "$(pwd)/scripts/run.sh"', 'bash "$PWD/scripts/pwd.sh"', 'for s in scripts/test-*.sh; do sh "$s"; done',
-                  "${ROOT:-.}/scripts/lint.sh")  # both reviews' forms
+                  "${ROOT:-.}/scripts/lint.sh", "run-parts scripts/gates.d")  # the reviews' forms
         files = ["scripts/gate.sh", "api/mvnw", "web/mvnw", "scripts/ci.sh", "scripts/run.sh", "scripts/pwd.sh", "scripts/test-unit.sh",
-                 "scripts/lint.sh", "Scripts/Gate.sh", "scripts/load.sh", ".sdkmanrc"]
+                 "scripts/lint.sh", "Scripts/Gate.sh", "scripts/gates.d/10-unit.sh", "scripts/load.sh", ".sdkmanrc"]
         self.assertEqual(workspace.Workspace.held(ws, files, "container"), [".sdkmanrc", "scripts/load.sh"])
 
     def test_should_hold_nothing_when_the_gates_table_cannot_be_read(self):

@@ -11,10 +11,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `.sdkmanrc`, `.nvmrc`) in its Touches or its own `tasks.md` line now gets built. Before, the builder changed nothing and
   stopped with a decision. The run goes through the gates and the review as usual, then ends on a draft task PR that keeps
   its ready text and waits for the maintainer (`maintainer-review`, the maintainer rung, never a seat). Its reason says the
-  gates ran the task's own copy of those paths, so the review starts with their diff. The maintainer marks
-  it ready and merges it, or closes it.
+  gates ran the task's own copy of those paths, so the review starts with their diff. The maintainer marks it ready and
+  merges it, or closes it.
 - Hard stops stay as they were for the paths a run is judged by: the profile, steering, the kit, agent files, the
-  orchestrator, specs' requirements and tasks, any script a Gates row names, the ratchet and the pass list. An unnamed edit
+  orchestrator, specs' requirements and tasks, any script whose name or folder a Gates row's word ends in (whatever form
+  the row runs it in), the ratchet and the pass list. An unnamed edit
   is still a tripwire, and host runtime holds nothing.
 - `plan`, the spec PR and the card guard say which tasks are held for review and which are by-hand. A path inside a
   backticked command (`` `bash -n scripts/load.sh` ``) now counts as named when it is held (#882).

@@ -309,7 +309,7 @@ class Workspace:
         except (OSError, ValueError):
             return []  # no table to read: hold nothing
         hits, row = Workspace.guarded(self, files), []  # called on the class: the plan and the card guard pass a namespace
-        row += [g for n in names for g in (n, "*/" + n)]  # guard: ORCH_SELFTEST_ONLY=o7
+        row += [g for n in names for g in (n, "*/" + n, n + "/*", "*/" + n + "/*")]  # a file, or a folder a row runs  # guard: ORCH_SELFTEST_ONLY=o7
         hard = set(Workspace.guarded(self, hits, held=False, also=row)) if hits else set()  # tiers.hit folds as the tier label does
         return [f for f in hits if f not in hard]
 
