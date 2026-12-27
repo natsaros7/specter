@@ -122,6 +122,9 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   it from the PR body (`record.screened`, the same cut). Also: tests for a tip without requirements.md, the child's
   timeout (its line no longer carries the argv's local paths) and `-I` (a user-site hook never loads); the hand line
   says to file the output with `track.py file`; #898 holds two older diffs without `--text`.
+  Card pass 2026-12-28: the maintainer ran `/writing-for-agents`. The seat line and the roster's paragraph now point at
+  the card's Out list, the one place that names the tool's modes, and the seat drops its history notes; it lands with
+  task 5's PR.
 - [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
   Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`);
   `kit/scripts/inspection.py` and `tests/inspection_test.py` (`follow-up --pr`: this story's task PRs went to `main`, with
