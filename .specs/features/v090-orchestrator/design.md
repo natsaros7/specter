@@ -475,7 +475,7 @@ for the task exits 0, and any other branch or PR escalates. The rows apply in th
 | # | Found at the start | Meaning | Action |
 |---|---|---|---|
 | 1 | the STOP file, or `specter:stop` on the plan issue | stopped | exit 3, no write |
-| 2 | an open item labelled `specter:escalated` for this task | waiting for a human (decision 7) | exit 1, no dispatch, no write |
+| 2 | an open or a closed item labelled `specter:escalated` for this task | waiting for a human (decision 7); closing the item keeps it (#893) | exit 1, no dispatch, no write |
 | 3 | a branch at the head a journal `pushed` event names, no PR | the push worked, PR create failed | create the PR from the kept `runs/<run-id>/pr.md` (a draft when its kept verdict is not ready); no dispatch |
 | 4 | an open PR by the bot whose head and marker match a journaled push, no `pr_opened` event | PR created, the journal write lost | adopt it (journal `pr_adopted`), finish the escalation or follow-up writes |
 | 5 | an open PR by the bot whose head matches its marker, and no journal at all (another machine) | a branch with no journal entry (REQ-V090-05) | escalate `unexpected`, no write; rare, so fail closed |

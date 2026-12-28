@@ -69,10 +69,13 @@ sends `decision` halts to the build manager first. No config key. No installer c
   Read: design.md Spec and doc impact
   Do: edit; regenerate the chart (`python3 docs/design/docs_diagrams.py`)
   Verify: `sh tests/gates.sh --only G4` exits 0; `! grep -q "retros only" kit/roles/README.md kit/roles/board.md` exits 0
-- [ ] 5 **Proof.** The kit tool decides one real open question of this repo; the eval · after: 1 — [REQ-V480-08] [REQ-V480-09]
+- [x] 5 **Proof.** The kit tool decides one real open question of this repo; the eval · after: 1 — [REQ-V480-08] [REQ-V480-09]
   Touches: new `docs/evals/<date>-v480-board-proof.md`.
   Goal: a real question decided by five lenses and a count, posted on its issue, with its USD and seconds
   Read: design.md What each step costs and saves
   Do: pick an open trade-off on the board (the coordinator names it); write the question file; run `brief`; dispatch five
   fresh agents; run `call`; post the output on the issue; write the eval
   Verify: the eval's table; the posted record or escalation on the issue
+  Built 2026-12-28 (#371): `docs/evals/2026-12-28-v480-board-proof.md`. The coordinator named #893; five fresh
+  lens agents voted A (change the docs) 5 to 0, and the record is posted on #893. 1.86 USD and 364 s for the five
+  dispatches at list price; five hand steps remain, three of which the factory path removes.
