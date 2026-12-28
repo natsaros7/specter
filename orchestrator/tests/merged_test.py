@@ -91,16 +91,19 @@ class PrecheckTest(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
-    def check(self, plat):
+    def check(self, plat, n=2):
         err = io.StringIO()
         with contextlib.redirect_stderr(err), mock.patch.object(Plat, "default_branch", create=True, side_effect=platform_gh.PlatformError("past ready")):
-            return prepare.precheck(self.sb, "f", 2, plat), err.getvalue()
+            return prepare.precheck(self.sb, "f", n, plat), err.getvalue()
 
     def test_should_accept_a_task_whose_prerequisite_is_merged_but_unticked(self):
         self.assertEqual(self.check(Plat([row(1)])), (2, "task: past ready\n"))  # it got past the ready check to the platform reads
 
     def test_should_refuse_it_while_the_prerequisite_is_not_merged(self):
         self.assertIn("task 2 is not ready", self.check(Plat([row(1, "OPEN")]))[1])
+
+    def test_should_leave_the_tasks_own_merged_pr_to_resume(self):
+        self.assertEqual(self.check(Plat([row(1)]), n=1), (2, "task: past ready\n"))  # resume, past precheck, exits 0 on it
 
     def test_should_stop_on_a_failed_merged_read(self):
         self.assertEqual(self.check(Plat(fail="gh pr list failed")), (2, "task: gh pr list failed\n"))

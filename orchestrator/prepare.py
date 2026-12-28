@@ -38,7 +38,8 @@ def precheck(sandbox, feature, n, plat):
     if fails:
         return bad("preconditions failed: " + "; ".join(fails))
     try:
-        merged = [m for m, _ in merged_tasks(plat, feature)] if plat else ()  # v490: a merged prerequisite is done, ticked or not
+        # v490: a merged prerequisite is done, ticked or not; the task's own merged PR stays resume's (it exits 0, writing nothing)
+        merged = [m for m, _ in merged_tasks(plat, feature) if m != n] if plat else ()
     except PlatformError as e:
         return bad(str(e))
     if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md"), merged):

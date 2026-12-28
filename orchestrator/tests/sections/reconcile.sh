@@ -187,8 +187,10 @@ done
 # #407: closed unmerged (a ported task PR of a scratch copy) no longer blocks: resume_test.py
 clean17; sd17 pr '{"headRefOid":"'$(printf '0%.0s' $(seq 40))'","state":"MERGED"}'; task14 "$S/j" keep
 printf '%s\n' "$jr" | grep -q '"event": "dispatch"' || fail "o17j: a merged prerequisite wanted the run to go on (rc=$rc): $out"
-# a prerequisite's PR is looked up by its own head, one call each, never as a page of everything
-grep -qF -- 'pr list --state all --json state,number --head orch/f/task-1' "$GL" && ! grep -qF -- '--limit' "$GL" \
+# a prerequisite's PR is looked up by its own head, one call each, never as a page of everything; the one page is v490's merged
+# set, scoped to this story's integration branch (a row past its limit only leaves a task waiting)
+grep -qF -- 'pr list --state all --json state,number --head orch/f/task-1' "$GL" \
+  && ! grep -F -- '--limit' "$GL" | grep -vqF -- '--base orch/f/integration --limit 1000' \
   || fail "o17j: wanted one lookup by head per prerequisite: $(grep -- '^--- pr list' "$GL")"
 # a ticked prerequisite with no PR at all is a maintainer's tick (a DECISION task has no orch/ PR): it counts
 fx "$S/j2" 'test -f edited.txt';
