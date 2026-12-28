@@ -13,7 +13,7 @@ CONTRACTS = (1, 2)  # the base-kit contracts this orchestrator drives: the previ
 # upgrading.md block says so.
 KIT_SURFACE = ("scripts/spec_lint.py", "scripts/gates.py", "scripts/ready.py", "scripts/sort_diff.py", "scripts/tiers.py",
                "scripts/pr_body.py", "scripts/track.py", "scripts/merge_bar.py", "scripts/inspection.py", "roles/{role}.md", "playbooks/goal.md",
-               "playbooks/new-feature.md", "CONTRACT", "VERSION")
+               "playbooks/new-feature.md", "roles/board.md", "CONTRACT", "VERSION")
 
 
 def kit(name):

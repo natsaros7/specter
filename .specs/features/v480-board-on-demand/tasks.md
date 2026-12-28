@@ -44,9 +44,10 @@ sends `decision` halts to the build manager first. No config key. No installer c
   the seat comment), new `orchestrator/prompts/lens.md`,
   `orchestrator/prompts/manager.md` (the question, hand-off options), `orchestrator/tests/route_test.py`, new
   `orchestrator/tests/meeting_test.py`. Shell (the controller): o23.
-  Built also: `orchestrator/task.py` (the mixin), `orchestrator/fakes/manager.py` (a lens answer, `boardq`),
-  `orchestrator/tests/dispatch_test.py`, `orchestrator/tests/sections/escalate.sh` (o23 f); task 1's follow-ups in
-  `kit/scripts/convene.py` and `tests/convene_test.py`; task 5's review wording in the eval.
+  Built also: `orchestrator/task.py` (the mixin), `orchestrator/kitload.py` (`KIT_SURFACE` names the Board card),
+  `orchestrator/fakes/manager.py` (a lens answer, `boardq`), `orchestrator/tests/dispatch_test.py`,
+  `orchestrator/tests/sections/escalate.sh` (o23 f); task 1's follow-ups in `kit/scripts/convene.py` and
+  `tests/convene_test.py`; task 5's review wording in the eval.
   Goal: a Board-rung call from a seat is decided by the Board, and a split reaches the maintainer as ranked options
   Read: design.md Convene, Bounds, A split or a hand-off; `orchestrator/route.py`; `orchestrator/follow_up.py` (the child);
   `orchestrator/dispatch.py#dispatch_once`; `orchestrator/core.py#child_env`; `orchestrator/workspace.py#at_base`
