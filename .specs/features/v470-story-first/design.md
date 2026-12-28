@@ -4,6 +4,14 @@ Three levels, one idea each: the stories, one story, one run. The third exists (
 too: `board_story.build_stories` already joins the journals of an issue. What is missing is the stations of a story, who it
 waits for, and a page that starts from it.
 
+Settled while building, 2026-12-28:
+
+- A task PR that needs a human makes its story wait, so the PR is counted once, with its story.
+- A close pass that ended (`story_end`) reads as Your merge: nothing but the final review is left.
+- A story quiet for a day leaves the front page for Older stories, unless it is held or a refresh knows its PR is still open.
+- A stopped story ends under Finished today, with the `stopped` mark.
+- `floor_test.py` changes in one line: `/` no longer follows the newest run.
+
 Not on the trust layer: nothing here dispatches, merges or decides. `board_live.py` parses two new query values, so its review
 looks at that parsing first.
 
@@ -11,8 +19,9 @@ looks at that parsing first.
 
 | Where | What |
 |---|---|
-| `orchestrator/board_story.py` | `stations(story)` and `waits(story)`, pure, over the lane `build_story` returns; the lane gains its title (from `up_next`), its PR urls (`spec_pr_opened`, `story_pr_opened`) and its organizer costs with their times ([REQ-V470-01], [REQ-V470-02], [REQ-V470-05]) |
-| `orchestrator/board_model.py` | `collect` drops a `cache` journal, and hands the organizer's costs to `summarize`, which counts today's cost and the waits once for the whole page ([REQ-V470-05]) |
+| `orchestrator/board_stations.py` (new) | `stations(story)`, `waits(story)` and `section(story)`, pure, over the lane `build_story` returns ([REQ-V470-01], [REQ-V470-02]) |
+| `orchestrator/board_story.py` | the lane gains its title (from `up_next`), its PR urls (`spec_pr_opened`, `story_pr_opened`) and its organizer costs with their times ([REQ-V470-01], [REQ-V470-02], [REQ-V470-05]) |
+| `orchestrator/board_model.py` | `collect` drops a `cache` journal, and hands the organizer's costs to `summarize`, which counts today's cost; `board_stations.place` counts the waits once for the whole page ([REQ-V470-05]) |
 | `orchestrator/board_prs.py` | `refresh` keeps the state of the story and spec PRs beside the waiting list in `prs.json` ([REQ-V470-06]) |
 | `orchestrator/board_home.py` (new) | the front page: three sections of story cards, then the folds ([REQ-V470-02], [REQ-V470-08]) |
 | `orchestrator/board_lane.py` (new) | the story page: the stations, the open one, the tasks on their time bars ([REQ-V470-03]) |
@@ -43,7 +52,7 @@ waiting, turns the station the story is at `bad`.
 | Spec | Planner and its model | the planner's `dispatched` seconds | the organizer's `usage` before the first task |
 | Your OK | you | from the first `spec-review` stage to the spec PR's merge when a refresh knows it, else to the first later stage, labelled `waited` | none |
 | Build | the number of tasks | from the first task run's start to the last one's end | the task runs' |
-| Final checks | project checks | the gate time of the `close` pass, when its journal holds a `gate` | the organizer's `usage` after the last task |
+| Final checks | project checks | the gate time of the `close` pass, when its journal holds a `tip_gates` | the organizer's `usage` after the last task |
 | Your merge | you | the merge time, when a refresh knows it | none |
 
 Organizer `usage` between tasks counts under Build, so the five costs add up to the story's spend.
@@ -110,7 +119,7 @@ Buildkite cut repeated headers and shows a list beside one selected detail
 - `orchestrator/tests/story_view_test.py` (new, in G6 o8): stations per stage, dry passes, dead processes, one section per
   story, waits and counts, the story page, hostile titles and features, the 300 KB bound.
 - `control_room_test.py` for the query values and the counts; `waiting_prs_test.py` for the refresh, against the fake `gh`.
-- `floor_test.py` and `journey_test.py` pass unchanged: the run page is the same.
+- `floor_test.py` (but for the line above) and `journey_test.py` pass unchanged: the run page is the same.
 - The look check lays out both new pages. The browser proof is run by hand, and its pictures go in the PR.
 
 ## Rollout / rollback

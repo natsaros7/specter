@@ -8,6 +8,7 @@ import board_journey
 import board_model
 import board_next
 import board_queue
+import board_story
 import board_view
 
 
@@ -34,11 +35,22 @@ def followed(b, state_dir, run=None):
     return board_journey.follow({**r, "models": r["models"] or b["models"]}, state_dir, b["lanes"]) if r else None
 
 
-def model(state_dir, now=None, config=None, run=None):
-    """The board's data: the journals' runs and story lanes, the followed run, and the queue's parts when config.json has a queue."""
+def lane(b, story):
+    """REQ-V470-03: the lane (issue, repo) names, by comparison only; None when no journal does."""
+    return next((s for s in b["lanes"] if (s["issue"], s["repo"]) == story), None)
+
+
+def model(state_dir, now=None, config=None, run=None, story=None, served=False):
+    """The board's data: the journals' runs and story lanes, and the queue's parts when config.json has a queue; for one story
+    ((issue, repo)) its tasks' timelines without their tool calls; for a run asked for, or the static page, the followed run."""
     b = board_model.collect(state_dir, now or time.time())
-    return {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"])), "follow": followed(b, state_dir, run),
-            "next_rail": board_next.block(b["up_next"], b["now"]), "state": str(state_dir)}
+    b = {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"])), "next_rail": board_next.block(b["up_next"], b["now"]),
+         "state": str(state_dir), "run": run}
+    if story:
+        s = lane(b, story)
+        tasks = sorted(s["tasks"], key=lambda r: r["start"] or 0) if s else ()
+        return {**b, "lane": s, "timelines": [board_journey.follow({**r, "models": r["models"] or b["models"]}, state_dir, calls=False) for r in tasks]}
+    return {**b, "follow": followed(b, state_dir, run) if run or not served else None}
 
 
 def render(state_dir, now=None, config=None):
@@ -103,6 +115,26 @@ def _demo_runs(now):
     return [board_model.build_run(rid, _demo_events(t0, plan), now, gate_reader=gates, proc=lambda *_: None) for rid, t0, plan in plans]
 
 
+def _demo_stories(now, runs):
+    """Four stories round the demo's runs: one at Build, a task of one escalated, one whose spec waits, one merged."""
+    def lane(issue, title, feature, rows):
+        stage = lambda st: {"issue": issue, "repo": "example/shop", "stage": st, "step": st, "feature": feature}
+        out = [("up_next", 0, {"repo": "example/shop", "picks": [{"issue": issue, "title": title, "at": None, "why": "next"}]})]
+        for name, dt, f in rows:
+            out.append(("organize_stage", dt, stage(f)) if name == "stage" else (name, dt, f))
+        return _demo_events(0, out)
+    spec = lambda t, usd, pr: [("stage", t, "spec"), ("dispatch", t, {"role": "planner", "model": "claude-opus-5-5"}),
+                               ("dispatched", t + 92, {"role": "planner", "rc": 0, "seconds": 92}), ("usage", t + 92, {"role": "planner", "total_cost_usd": usd}),
+                               ("spec_pr_opened", t + 95, {"url": f"https://github.com/example/shop/pull/{pr}"}), ("stage", t + 96, "spec-review")]
+    org = [("20261129T141100-1", lane(204, "Refunds are idempotent per request id", "pay-204-refund-idempotency", spec(now - 1500, 0.41, 209) + [("stage", now - 385, "tasks")])),
+           ("20261129T140000-1", lane(207, "Partial captures settle before the daily cut-off", "pay-207-partial-captures", spec(now - 900, 0.38, 213))),
+           ("20261129T120400-1", lane(201, "Export the ledger as CSV", "pay-201-ledger-export", spec(now - 9000, 0.35, 203) + [
+               ("stage", now - 7230, "tasks"), ("story_pr_opened", now - 6700, {"issue": 201, "url": "https://github.com/example/shop/pull/212"}), ("stage", now - 6600, "close"),
+               ("tip_gates", now - 6470, {"rc": 0}), ("stage", now - 6460, "review"), ("organize_skip", now - 3600, {"issue": 201, "why": "done"})])),
+           ("20261129T092900-1", lane(198, "Currency rounding follows the minor-unit table", "pay-198-currency-rounding", spec(now - 19000, 0.33, 199) + [("stage", now - 18060, "tasks")]))]
+    return board_story.build_stories(org, runs, proc=lambda rid: rid.endswith("141100-1"))
+
+
 def _demo_queue(now):
     gh = "https://github.com/example/shop/"
     rows = [(204, "pay: refunds are idempotent per request id", "In progress", [gh + "pull/212"]),
@@ -119,13 +151,18 @@ def _demo_queue(now):
     return {"owner": "example", "project": 3, "fetched": now - 1500, "total": len(items), "items": items}
 
 
-def demo(state_dir, now=None):
-    """Write board-demo.html from synthetic runs; reads no state and writes nothing else."""
-    now = now or time.time()
+def demo_model(now):
+    """The demo page's data; look_check draws one of its stories from it too."""
     models = {"planner": "claude-opus-5-5", "builder": "claude-sonnet-5-5", "inspector": "claude-opus-5-5"}
     prs = [{"number": 117, "title": "feat(pay): export the ledger as CSV", "url": "https://example.invalid/pr/117", "author": "specter-factory"}]
-    b = board_model.summarize(_demo_runs(now), now, prs, escalated=lambda r: True)
-    b["follow"] = board_journey.follow(b["live"][0], None)
+    runs = _demo_runs(now)
+    lanes = _demo_stories(now, runs)
+    b = board_model.summarize(runs, now, prs, escalated=lambda r: True, stories=lanes, costs=[c for s in lanes for c in s["costs"]])
+    return {**b, "follow": board_journey.follow(b["live"][0], None, b["lanes"]), "models": models, "demo": True, **board_queue.parts(_demo_queue(now), True)}
+
+
+def demo(state_dir, now=None):
+    """Write board-demo.html from synthetic runs; reads no state and writes nothing else."""
     out = Path(state_dir) / "board-demo.html"
-    write_file(out, board_view.render({**b, "models": models, "demo": True, **board_queue.parts(_demo_queue(now), True)}))
+    write_file(out, board_view.render(demo_model(now or time.time())))
     return out

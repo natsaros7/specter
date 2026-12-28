@@ -1,6 +1,6 @@
 # v470 Control room: stories first, runs inside them — Requirements
 
-Status: Proposed 2026-12-28 (spec only; no code yet)
+Status: Approved 2026-12-28 (the maintainer, #908)
 Tracker: #908. Size L: the story lane grows stations, times and a wait; the page gets a front page of stories and a story
 page; the run page stays as it is, one level down. Closes #899 and #900.
 

@@ -35,3 +35,7 @@ health of the line, and a stop switch, so that I can watch a run and step in wit
 - Starting a task or a story from the page: the token stays in the keychain and the driver stays a command.
 - Starting at login (a LaunchAgent): `--detach` survives the app that started it; login start is a later step if needed.
 - Remote viewing: loopback only.
+
+## Later
+
+- 2026-12-28: v470 (#908) opens the page on the stories. REQ-V370-07's top line, explainer and folds stay; the page no longer leads with the run, and the rail is gone.

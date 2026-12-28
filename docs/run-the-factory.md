@@ -130,10 +130,10 @@ login in `platform.maintainers` counts (`orchestrator/organize.py#picked`).
 
 First open the control room, so the maintainer can watch the run: from `<specter>`, `python3 orchestrator/specter_run.py
 serve --detach`, then `http://127.0.0.1:8765/` in a browser. It listens on 127.0.0.1 only; on a remote host, open a tunnel
-from your own machine first, `ssh -N -L 8765:127.0.0.1:8765 <host>`, and use the same address. It follows one task: the floor shows its stations from the
-story's pick to its close, with who ran each, how long and at what cost, and the trace under it puts each agent's tool
-calls on a time axis. Drag the playhead to replay; `/?run=<run-id>` opens a finished run. Waiting on you lists what needs
-a person, and STOP halts the line. `serve --stop` ends it. Details: [control room](../orchestrator/README.md#control-room-serve).
+from your own machine first, `ssh -N -L 8765:127.0.0.1:8765 <host>`, and use the same address. It opens on the stories: what waits on
+you, what is worked on now, what finished today, each with its five stations, their times and costs. Open a story for its tasks, and
+a task's **Tool calls and replay** for its run: the floor of stations, and a trace that puts each agent's tool calls on a time axis. Drag
+the playhead to replay; `/?run=<run-id>` opens a finished run. **Stop the line** halts the line. `serve --stop` ends it. Details: [control room](../orchestrator/README.md#control-room-serve).
 
 ![The control room on synthetic runs: the floor of stations, a task at Build in fix round 1, and the trace with its playhead](overview/screenshots/08-control-room.png)
 

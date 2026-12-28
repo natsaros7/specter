@@ -6,6 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 import board_prs
+import board_stations
 import board_story
 from board_gates import gate_id, parse_gate_rows, read_gate_rows  # noqa: F401 - board_view and the tests import them from here
 from board_proc import alive, ts
@@ -22,6 +23,7 @@ FIX_ROLE, ROUNDS = {2: "planner"}, 3
 # shortcut: the board reads the newest 50 journals only, to keep each render fast, so the escalations still waiting and today's
 # totals see only those runs; upgrade to paging, or a cached summary, when a day runs more than 50 tasks
 MAX_RUNS = 50
+FILL = ("cache", "toolchain", "run_setup")  # all that `specter_run.py cache` journals (depcache.fill); a task's own goes on to preflight
 MAX_FILES = 4 * MAX_RUNS  # the organizer writes a small journal per pass (a skip, a stage): read past them to fill MAX_RUNS task runs
 
 
@@ -304,7 +306,8 @@ def build_run(run_id, ev, now, gate_reader=read_gate_rows, proc=alive):
             "released": bool(last) and any(e.get("event") in ("reset", "settled") for e in ev[ev.index(last):]),  # a release or a settle
             "category": str(last["category"]) if last and last.get("category") else None,
             "action": str(last["action"]) if last and last.get("action") else None,
-            "ask": board_prs.ask(ev)}  # REQ-V400-03: its PR, when it waits for a human
+            "ask": board_prs.ask(ev),  # REQ-V400-03: its PR, when it waits for a human
+            "pr_url": next((e["url"] for e in ev if e.get("event") == "pr_opened" and isinstance(e.get("url"), str)), None)}
 
 
 def unreadable_run(run_id, err):
@@ -330,8 +333,9 @@ def shown(runs):
     return [r for r in runs if r["live"] or not r["prestart"]]
 
 
-def summarize(runs, now, prs, escalated, stories=()):
-    """The board: runs newest first, what waits on the operator, and today's totals (local day). An escalation is settled
+def summarize(runs, now, prs, escalated, stories=(), costs=(), states=None):
+    """The board: runs newest first, the story lanes placed (place), what waits on the operator, and today's totals (local day): the
+    task runs' costs plus the organizer's own (costs: [(epoch, usd)]). An escalation is settled
     once a later run of the same task exists (REQ-V370-03): run ids start with their time."""
     day = datetime.fromtimestamp(now).date()
     today = lambda t: t is not None and datetime.fromtimestamp(t).date() == day
@@ -341,25 +345,27 @@ def summarize(runs, now, prs, escalated, stories=()):
     esc = [r for r in runs if r["outcome"] == "escalated" and not r["released"] and not rerun(r) and escalated(r)]  # guard: ORCH_SELFTEST_ONLY=o8
     waits = [r for r in esc if not r["hold"] or not any(o["id"] < r["id"] and same(o, r) for o in esc)]  # a row-2 hold repeats an older wait
     rail = shown(runs)
-    return {"now": now, "runs": rail, "live": [r for r in rail if r["live"]], "escalations": waits, "prs": prs, "stories": list(stories),
-            "cost_today": sum(c for r in runs for t, c in r["costs"] if today(t)), "runs_today": [r for r in rail if today(r["start"])]}
+    b = {"now": now, "runs": rail, "live": [r for r in rail if r["live"]], "escalations": waits, "prs": prs, "lanes": list(stories),
+         "cost_today": sum(c for t, c in [x for r in runs for x in r["costs"]] + list(costs) if today(t)),
+         "runs_today": [r for r in rail if today(r["start"])]}
+    return board_stations.place(b, states or {}, now)
 
 
 def collect(state, now):
     state, runs, org = Path(state), [], []
     for p in sorted((state / "journal").glob("*.jsonl"), reverse=True)[:MAX_FILES]:  # newest first: run ids start with their time
-        if len(runs) >= MAX_RUNS:
-            break
         try:
             ev = load_events(p)
             if not ev and p.read_text(errors="replace").strip():
                 raise ValueError("no line of it parses")  # a journal gone bad stays visible; an empty file has nothing to show
+            if ev and all(e.get("event") in FILL for e in ev):
+                continue  # REQ-V470-05: the cache command's own journal: no agent, no task
             if any(e.get("event") in board_story.ORG for e in ev) and not any(e.get("event") == "task_start" for e in ev):
                 org.append((p.stem, ev))  # REQ-V370-02: the organizer's, a story lane
-            elif ev:
+            elif ev and len(runs) < MAX_RUNS:  # past them, the organizer's journals still count: a story may wait longer than 50 runs
                 runs.append(brief_task(build_run(p.stem, ev, now), state))
         except Exception as err:  # noqa: BLE001 - journal text is untrusted; the other runs must still render
-            runs.append(unreadable_run(p.stem, err))
+            runs += [unreadable_run(p.stem, err)] if len(runs) < MAX_RUNS else []
     escalated = lambda r: bool(r["work"]) and (Path(r["work"]) / "escalation.md").is_file()
     try:
         stories = board_story.build_stories(org, shown(runs))
@@ -369,7 +375,7 @@ def collect(state, now):
         nexts = board_story.up_next(org)
     except Exception:  # noqa: BLE001 - and the pick order
         nexts = []
-    recent = [s for s in stories if s["live"] or s["held"] or (s["last"] or 0) > now - board_story.STORY_DAY_S]
+    costs = [(ts(e.get("ts")), c) for _, ev in org for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None]
     prs, fetched = board_prs.waiting(state, runs, now)
-    return {**summarize(runs, now, prs, escalated, recent), "prs_fetched": fetched, "models": load_models(state), "stories_older": len(stories) - len(recent),
-            "lanes": stories, "up_next": nexts}
+    return {**summarize(runs, now, prs, escalated, stories, costs, board_prs.states(state)), "prs_fetched": fetched, "models": load_models(state),
+            "up_next": nexts}

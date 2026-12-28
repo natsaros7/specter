@@ -243,11 +243,16 @@ def surfaces():
         import board  # noqa: PLC0415
         with contextlib.redirect_stdout(io.StringIO()):
             board.demo(d, now=DEMO_NOW)
+            b = board.demo_model(DEMO_NOW)  # and one story's page, its long state line included (v470)
+            s = next(s for s in b["lanes"] if s["esc"])
+            s = {**s, "held": "over budget, and then a reason long enough to wrap at any width: " + "orch/pay-198-currency-rounding/integration " * 4, "why": "held"}
+            tasks = [board.board_journey.follow(r, None, calls=False) for r in s["tasks"]]
+            (d / "board-story.html").write_text(board.board_view.render({**b, "lane": s, "timelines": tasks}))
             for cmd in (["spec_view.py", "--specs", ".specs", "v240-one-look", "--out", str(d / "spec.html")],
                         ["spec_report.py", "--specs", ".specs", "--out", str(d / "report.html")]):
                 subprocess.run([sys.executable, "-B", str(ROOT / "kit/scripts" / cmd[0])] + cmd[1:], cwd=str(ROOT), check=True,
                                capture_output=True)
-        SURFACES = {"board-demo.html": d / "board-demo.html", "spec.html": d / "spec.html", "report.html": d / "report.html"}
+        SURFACES = {"board-demo.html": d / "board-demo.html", "board-story.html": d / "board-story.html", "spec.html": d / "spec.html", "report.html": d / "report.html"}
     return SURFACES
 
 

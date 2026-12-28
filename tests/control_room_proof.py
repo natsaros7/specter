@@ -2,11 +2,12 @@
 """Browser proof for the control room's follow-a-task view (v380: REQ-V380-05, 06, 07). Run by hand, never by a gate, with a
 Playwright Python:  ~/.specter-run/venv-playwright/bin/python tests/control_room_proof.py [--out DIR]
 Builds a state dir in a temp HOME (a live run with its pid alive, a finished run, an escalated one), serves it with
-board_live on a free loopback port and drives the served page in Chromium: the live run followed with the ghost on its open
+board_live on a free loopback port and drives the served page in Chromium: the stories, one opened, a station clicked and kept
+through a swap, its task's run and the way back (v470); a live run's page with the ghost on its open
 station; a drag to mid-Build that opens Build with its tool calls; step and play; a journal line appended while the page is
-open, the dragged playhead kept through the swap, then Back to live; another run followed from the rail; no overflow at 1280
+open, the dragged playhead kept through the swap, then Back to live; another run opened from the fold; no overflow at 1280
 and 390, light and dark; no local path in the page's text or attributes; Up next (v390, REQ-V390-03): the organizer's journaled
-pick order on the rail above the runs, a hostile title shown as flagged text. Screenshots go to DIR.
+pick order in its fold, a hostile title shown as flagged text. Screenshots go to DIR.
 One `ok <step>` line per step; exit 1 on the first failure."""
 import argparse
 import json
@@ -61,12 +62,13 @@ def rid(t, pid):
 
 
 SHORT = rid(NOW - 1800, 1)  # the short run's id (#836: its axis ticks)
+STORY_RUN = rid(NOW - 2490, 1)  # story 44's task run
 ESC = rid(NOW - 3600, 1)  # the escalated run's id
 
 
-def run_events(t0, n, work, until=None, repo_="example/shop", **start):
+def run_events(t0, n, work, until=None, repo_="example/shop", feature="v2-cache", pr=66, **start):
     """A clean run shaped like a real one, offsets in seconds; until cuts it (a live run)."""
-    rows = [(0, "task_start", dict(feature="v2-cache", n=n, repo=repo_, work=str(work), **start)),
+    rows = [(0, "task_start", dict(feature=feature, n=n, repo=repo_, work=str(work), **start)),
             (5, "run_setup", dict(runners={})), (16, "preflight", dict(rc=0, cmd="['docker', 'info']")),
             (21, "dispatch", dict(role="inspector", model="claude-opus-5-5")),
             (91, "dispatched", dict(role="inspector", rc=0, seconds=69.6, timed_out=False, report_exists=True)),
@@ -79,7 +81,7 @@ def run_events(t0, n, work, until=None, repo_="example/shop", **start):
             (574, "dispatched", dict(role="inspector", rc=0, seconds=168.5, timed_out=False, report_exists=True)),
             (575, "usage", dict(role="inspector", total_cost_usd=1.0774)), (581, "review", dict(round=0, blockers=0, advisories=3)),
             (628, "pr", dict(ready_rc=0, withheld=0)), (634, "pushed", dict(branch=f"orch/v2-cache/task-{n}", head="ca2a764")),
-            (639, "pr_opened", dict(feature="v2-cache", n=n, url="https://github.com/example/shop/pull/66"))]
+            (639, "pr_opened", dict(feature=feature, n=n, url=f"https://github.com/example/shop/pull/{pr}"))]
     return [{**f, "ts": iso(t0 + s), "event": e} for s, e, f in rows if until is None or s <= until]
 
 
@@ -133,6 +135,14 @@ def fixture(home, pid):
             + [{"ts": iso(NOW - 3200), "event": "escalated", "reason": "gates red twice: LinkCacheIT"}])
     journal(state, SHORT, run_events(NOW - 1800, 5, state / "work" / SHORT, until=120)  # stopped after 2.5 minutes
             + [{"ts": iso(NOW - 1650), "event": "stopped", "reason": "STOP file", "round": 0}])
+    st = lambda t, stage: {"ts": iso(t), "event": "organize_stage", "issue": 44, "repo": "example/shop", "stage": stage, "step": stage, "feature": "v3-key"}
+    journal(state, rid(NOW - 2900, 1), [  # story 44: specced, approved, one task built; it waits for its merge
+        st(NOW - 2900, "spec"), {"ts": iso(NOW - 2899), "event": "dispatch", "role": "planner", "model": "claude-opus-5-5"},
+        {"ts": iso(NOW - 2800), "event": "dispatched", "role": "planner", "rc": 0, "seconds": 99}, {"ts": iso(NOW - 2800), "event": "usage", "role": "planner", "total_cost_usd": 0.35},
+        {"ts": iso(NOW - 2790), "event": "spec_pr_opened", "issue": 44, "url": "https://github.com/example/shop/pull/80"}, st(NOW - 2789, "spec-review")])
+    journal(state, rid(NOW - 2500, 1), [st(NOW - 2500, "tasks")])
+    journal(state, STORY_RUN, run_events(NOW - 2490, 1, state / "work" / STORY_RUN, feature="v3-key", pr=81))
+    journal(state, rid(NOW - 1500, 1), [st(NOW - 1500, "close"), {"ts": iso(NOW - 1360), "event": "tip_gates", "rc": 0}, st(NOW - 1350, "review")])
     a = lambda d: iso(NOW - d * 3600)  # picked d hours ago
     picks = [(38, "Retire the old link table", "done", 50), (40, "Expire links after 30 days", "held", 30),
              (42, "Cache the short links in Redis with a write-through policy for the hot set", "next", 26),
@@ -213,13 +223,14 @@ def main():
         base = f"http://127.0.0.1:{port}/"
         with sync_playwright() as p:
             b = p.chromium.launch()
+            stories(b, base, path, out)
             prove(b, base, home, live, old, path, out)
-            look(b, base, home, old, out)
+            look(b, base, home, live, old, out)
             up_next(b, base, out)
             polish(b, base, live, old, out)
             waiting_prs(b, base, out)
             page_clock(b, home, out)
-            quiet_live(b, base, out)
+            quiet_live(b, base + f"?run={live}", out)
             b.close()
     finally:
         server.terminate()
@@ -228,16 +239,45 @@ def main():
     print(f"control_room_proof: {steps} steps ok; screenshots in {out}")
 
 
-def prove(b, base, home, live, old, path, out):
+def stories(b, base, path, out):
+    """v470: the front page, a story, a station clicked, its task's run, and back."""
     pg = b.new_page(viewport={"width": 1280, "height": 900}, color_scheme="dark")
     pg.goto(base, wait_until="load")
+    card = pg.locator("#waiting article.card")
+    check(card.count() == 1 and "Rotate the signing key" in card.inner_text(), f"story 44 waits, by its title: {card.all_inner_texts()}")
+    check(card.locator("li.st").evaluate_all("els => els.map(e => e.classList[1])") == ["done"] * 4 + ["review"], "its stations: four done, Your merge waits")
+    n = pg.locator("#waiting .rh .c-now").first.inner_text()
+    check(pg.locator(".wl").inner_text() == f"Waiting on you · {n}", "the top bar and the section count the same")
+    pg.screenshot(path=str(out / "stories-1280-dark.png"), full_page=True)
+    card.locator("a.btn").click()
+    pg.wait_for_load_state("load")
+    shown = lambda: pg.locator(".pane:not([hidden])").evaluate_all("els => els.map(e => e.dataset.p)")
+    check(shown() == ["merge"], f"the story opens where it is: {shown()}")
+    pg.click('#lane [data-s="build"]')
+    check(shown() == ["build"] and pg.locator(".pane .bar").count() >= 5, "Build opens with its task's bars")
+    swap(pg, path)
+    check(shown() == ["build"] and pg.get_attribute('#lane [data-s="build"]', "aria-pressed") == "true", "the swap keeps the clicked station")
+    pg.screenshot(path=str(out / "story-1280-dark.png"), full_page=True)
+    pg.click(".task a.btn")
+    pg.wait_for_load_state("load")
+    check(tl(pg)["id"] == STORY_RUN, "Tool calls and replay opens the task's run")
+    pg.click(".back a")
+    pg.wait_for_load_state("load")
+    check("story=44" in pg.url and shown() == ["build"], "the run links back to its story, where you left it")
+    pg.close()
+    ok("0 the stories, story 44 opened, a station kept through a swap, its run and back")
+
+
+def prove(b, base, home, live, old, path, out):
+    pg = b.new_page(viewport={"width": 1280, "height": 900}, color_scheme="dark")
+    pg.goto(base + f"?run={live}", wait_until="load")
     T = tl(pg)
-    check(T["id"] == live and T["live"], f"the default view follows the live run: {T['id']}")
+    check(T["id"] == live and T["live"], f"the live run's page follows it: {T['id']}")
     check(pg.locator('li.st[aria-current="step"]').get_attribute("data-k") == "review", "the open station is Review")
     check(pg.evaluate(GHOSTS) == ["review"], f"one ghost, on Review: {pg.evaluate(GHOSTS)}")
     check(pg.locator("#at").inner_text().endswith("· live"), "the playhead is at live")
     pg.screenshot(path=str(out / "live-1280-dark.png"), full_page=True)
-    ok("1 the default view follows the live run, the ghost on its open station")
+    ok("1 a live run's page follows it, the ghost on its open station")
 
     bs = next(s for s in T["steps"] if s["k"] == "build")
     mid = bs["s"] + (bs["e"] - bs["s"]) / 2
@@ -280,28 +320,34 @@ def prove(b, base, home, live, old, path, out):
     check(pg.locator("#at").inner_text().endswith("· live"), "the playhead stays at live as time passes")
     ok("3 a live swap keeps a dragged playhead; Back to live resumes following")
 
-    link = pg.locator(f'#rail a.ri[href="?run={old}"]')
+    link = pg.locator(f'#loose a.ri[href="?run={old}"]')
     if not link.is_visible():  # before today: in the Older runs fold
         pg.click("#older-runs summary")
     link.click()
     pg.wait_for_load_state("load")
     T = tl(pg)
-    check(T["id"] == old and not T["live"] and pg.url.endswith(f"?run={old}"), f"the rail follows task 7: {T['id']}")
-    cur = pg.locator('#rail [aria-current="page"]')
-    check(cur.is_visible() and "task 7" in cur.inner_text(), "the rail shows and marks the followed run")
+    check(T["id"] == old and not T["live"] and pg.url.endswith(f"?run={old}"), f"the fold opens task 7: {T['id']}")
+    cur = pg.locator('#loose [aria-current="page"]')
+    check(cur.is_visible() and "task 7" in cur.inner_text(), "the fold shows and marks the open run")
     check(pg.evaluate(GHOSTS) == [] and pg.locator("#at").inner_text().endswith("· PR pushed"), "a finished run has no ghost and says its outcome")
     pg.goto(base + "?run=20261222T000000-1", wait_until="load")
     check("no such run" in pg.inner_text("body"), "an id with no journal is refused")
-    ok("4 choosing another run in the rail follows it")
+    ok("4 choosing another run in the fold opens it")
     pg.close()
 
 
-def look(b, base, home, old, out):
+def look(b, base, home, live, old, out):
     for theme in ("light", "dark"):
         for w, h in ((1280, 900), (390, 844)):
             page = b.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
-            page.goto(base, wait_until="load")
-            page.evaluate("document.fonts.ready")
+            for name, q in (("stories", ""), ("story", "?story=44&repo=example/shop")):
+                page.goto(base + q, wait_until="load")
+                page.evaluate("document.fonts.ready")
+                if q:
+                    page.click('#lane [data-s="build"]')
+                check(overflow(page) == 0 and not private(page, home), f"{w} {theme}: {name} fits and names no local path")
+                page.screenshot(path=str(out / f"{name}-{w}-{theme}.png"), full_page=True)
+            page.goto(base + f"?run={live}", wait_until="load")
             check(overflow(page) == 0, f"{w} {theme}: the page is {overflow(page)} px wider than the viewport")
             cut = page.evaluate("[...document.querySelectorAll('#floor .who')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
             check(not cut, f"{w} {theme}: who · model cut on the floor: {cut}")
@@ -320,20 +366,21 @@ def up_next(b, base, out):
     for theme, (w, h) in ((t, s) for t in ("light", "dark") for s in ((1280, 900), (390, 844))):
         pg = b.new_page(viewport={"width": w, "height": h}, color_scheme=theme)
         pg.goto(base, wait_until="load")
+        pg.click("#next > summary")
         box = pg.locator(".upnext")
-        check(box.count() == 1, "one Up next block on the rail")
+        check(box.count() == 1, "one Up next block in its fold")
         check("#42 Cache the short links" in box.locator(":scope > .nx").inner_text(), "the next story is #42, on its own line")
         why = box.locator(".waits .chip").all_inner_texts()
         check(why == ["done", "held", "queued", "queued"], f"each waiting story has its one-word reason, in pick order: {why}")
         check(box.locator("img").count() == 0 and box.locator(".flag").count() == 1 and "<img src=x" in box.inner_text(),
               "a hostile title is text, and flagged")
-        check(box.bounding_box()["y"] < pg.locator("#rail h3", has_text="Runs").bounding_box()["y"], "Up next sits above the runs")
+        check(box.bounding_box()["y"] < pg.locator("#loose").bounding_box()["y"], "Up next sits above the runs")
         check(pg.evaluate("[...document.querySelectorAll('.upnext *')].every(e => e.scrollWidth <= e.clientWidth + 1 || "
                           "getComputedStyle(e).overflowX === 'visible')") and overflow(pg) == 0, f"{w} {theme}: Up next fits")
         shot = str(out / f"up-next-{w}-{theme}.png")
-        pg.screenshot(path=shot, full_page=True) if w > 1100 else pg.locator("#rail").screenshot(path=shot)  # narrow: the rail sits low
+        pg.locator("#next").screenshot(path=shot)
         pg.close()
-    ok("7 Up next: the organizer's pick order on the rail above the runs, each waiting story with its reason, light and dark")
+    ok("7 Up next: the organizer's pick order in its fold above the runs, each waiting story with its reason, light and dark")
 
 
 

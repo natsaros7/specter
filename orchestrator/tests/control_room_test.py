@@ -178,10 +178,12 @@ class Story(Tmp):
     def test_should_list_the_story_with_its_stage_spend_and_task_runs_to_follow(self):
         snap = {"docker": None, "error": "x", "containers": [], "at": None}
         page, _ = board_live.page(self.state, self.now, snap, "tok")
-        story = page[page.index('<div class="story">'):]
-        self.assertIn("$1.55 of $2.50", story)
-        self.assertIn(f'href="?run={self.t1}"', story)  # REQ-V380-07: a story's task run is followed by its id
-        self.assertIn('<li class="st done" data-k="pick"', page)  # the followed run is the lane's: its story stations come from it
+        self.assertIn("$1.55 of $2.50", page)
+        self.assertIn('href="/?story=45&amp;repo=o/r"', page)
+        page, _ = board_live.page(self.state, self.now, snap, "tok", story=(45, "o/r"))
+        self.assertIn(f'href="/?run={self.t1}"', page)  # REQ-V470-04: a story's task run opens by its id
+        page, _ = board_live.page(self.state, self.now, snap, "tok", self.t2)
+        self.assertIn('<li class="st done" data-k="pick"', page)  # the run is the lane's: its story stations come from it
 
 
 class Waiting(Tmp):
