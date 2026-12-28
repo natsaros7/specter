@@ -143,29 +143,31 @@ class TaskLoop:
         todo = sorted({m for m, _ in self.merged(f)} - done)
         if not todo:
             return
-        new = text
+        branch, path = f"orch/{f}/integration", f".specs/features/{f}/tasks.md"
+        new = raw = build.blob(self.plat.owned(), sha, path)  # bytes: the text read turns CRLF into LF and a stray byte into U+FFFD
         for m in todo:
-            new = new and build.tick(new, m)
-        old_lines, new_lines = text.splitlines(), (new or "").splitlines()
+            new = build.ticked(new, m)
+        old_lines, new_lines = (raw or b"").splitlines(keepends=True), (new or b"").splitlines(keepends=True)
         diff = [(a, b) for a, b in zip(old_lines, new_lines) if a != b]
-        if not new or len(old_lines) != len(new_lines) or len(diff) != len(todo) or any(b != a.replace("[ ]", "[x]", 1) for a, b in diff):
+        if not new or len(old_lines) != len(new_lines) or len(diff) != len(todo) or any(b != a.replace(b"[ ]", b"[x]", 1) for a, b in diff):
             raise Held(s.n, f"the close tick of tasks {todo} would change more than their checkboxes", "unexpected", f"ask for a diagnosis, {RELEASE}")
         fd, why = lock(f"sandbox-{repo_key(self.sandbox)}", f"the sandbox {self.sandbox}")
         if why:
             raise Held(s.n, why, "infra", f"let that run end (or stop it), {RELEASE}")
-        branch, path = f"orch/{f}/integration", f".specs/features/{f}/tasks.md"
         try:
             for args in (("fetch", "-q", "--no-tags", str(self.plat.owned()), f"refs/specter/{ref}"), ("checkout", "-q", "--detach", sha)):
                 r = core._git(self.sandbox, *args)
                 if r.returncode:
                     raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
-            (self.sandbox / path).write_text(new)
+            (self.sandbox / path).write_bytes(new)
             msg = f"chore(specs): tick {f} tasks {', '.join(map(str, todo))}, merged into {branch}"
             for what, args in (("commit", (*(bot_ident(self.plat) or OFFLINE_IDENT), "commit", "-q", "-m", msg, "--", path)),
                                ("branch", ("branch", "-f", branch, "HEAD"))):
                 r = core._git(self.sandbox, *args)
                 if r.returncode:
                     raise Held(s.n, f"the close tick's git {what} failed: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
+            if build.blob(self.sandbox, "HEAD", path) != new:  # an eol or clean filter rewrote the checked bytes on commit
+                raise Held(s.n, f"the close tick's commit of {path} is not the checked bytes", "unexpected", f"ask for a diagnosis, {RELEASE}")
             try:
                 self.plat.push(self.sandbox, branch)
             except PlatformError as e:

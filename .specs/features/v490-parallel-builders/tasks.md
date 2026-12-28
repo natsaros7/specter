@@ -51,11 +51,12 @@ key. No installer change.
   Verify: `cd orchestrator && python3 tests/merged_test.py && python3 tests/batch_test.py` exits 0; the living-docs grep
   for "checkbox lines do not overlap" finds nothing; then the full gates
   Built 2026-12-28 (#332): `platform_gh.merged_tasks` (the one reader, behind `TaskLoop.merged`, which `story_pr` and
-  `organize.tip_stage` share), `core.ready_tasks(text, merged)`, precheck reads it before its ready check,
-  `build.may_tick` (no tick and no tick pass under `--batch`), `TaskLoop.close_tick` (called first in `story_pr.close`), a
-  `--batch <journal>-<n>` id for every child above one agent, `workspace.bot_ident` (shared with `task.commit_ident`), and
-  `batch.form` without `tasks_md`. merged_test 14 (in section `batch`); batch_test, route_test's run_tasks harness and the
-  unreadable-word cases of task 1's review (#332) updated. `core.py` stays at 400 lines.
+  `organize.tip_stage` share), `core.ready_tasks(text, merged)`, precheck reads it before its ready check (prerequisites
+  only: a task's own merged PR stays resume's), `build.may_tick` (no tick and no tick pass under `--batch`),
+  `TaskLoop.close_tick` (called first in `story_pr.close`; bytes end to end, the commit's blob checked before the push),
+  a `--batch <journal>-<n>` id for every child above one agent, `workspace.bot_ident` (shared with `task.commit_ident`),
+  and `batch.form` without `tasks_md`. merged_test 22 (in section `batch`); batch_test, route_test's run_tasks harness
+  and the unreadable-word cases of task 1's review (#332) updated. `core.py` stays at 400 lines.
 - [ ] 3 **The merge order gated before the bar.** `bar_merge`: ancestor check, merge-tree and commit-tree, `tip_run` under the gate lock, a held PR on conflict or red · after: 2 — [REQ-V490-03] [REQ-V490-06]
   Touches: `orchestrator/task_loop.py` (a new `bar_merge`), `orchestrator/organize.py` (the `bar-merge` branch),
   `orchestrator/operations.py` (`tip_run` under the gate lock; `Halt` to `Stop` or `Held`), `orchestrator/gaterun.py`

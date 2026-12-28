@@ -129,7 +129,7 @@ a story tip gate and every child's gate container run one at a time (pick (c)). 
 
 A waiting PR goes to `bar_merge` first. Then:
 
-- **Form.** `batch.form(ready, touches, text, cfg["max_agents"])`. Touches is `core.touches` on design.md at the tip
+- **Form.** `batch.form(ready, touches, cfg["max_agents"])`. Touches is `core.touches` on design.md at the tip
   (`git show <sha>:.specs/features/<f>/design.md`).
 - **Fit.** A batch of two or more is cut to the members that fit the Docker VM. The VM must hold
   `members × (box_memory + 128 MiB + 1 GiB)` (each box, its egress relay and a toolchain install on a cache miss, which

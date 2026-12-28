@@ -162,6 +162,22 @@ class LoopTest(unittest.TestCase):
         self.assertEqual(n, 1)
         self.assertTrue(bid and bid.startswith("org-1"), bid)
 
+    def test_should_pass_the_batch_id_to_the_child_only_when_given(self):
+        class Spawned(Exception):
+            pass
+        loop, seen = task_loop.TaskLoop(), []
+        loop.cfg, loop.sandbox = {"path": "c.json"}, Path("sb")
+
+        def popen(argv, **kw):
+            seen.append(argv)
+            raise Spawned
+        with mock.patch.object(task_loop.subprocess, "Popen", side_effect=popen):
+            for batch in ("org-1-2", None):
+                with self.assertRaises(Spawned):
+                    loop.child(SimpleNamespace(n=7), "f", 2, batch=batch)
+        self.assertEqual(seen[0][-2:], ["--batch", "org-1-2"])
+        self.assertNotIn("--batch", seen[1])
+
 
 class CloseTickTest(unittest.TestCase):
     """The organizer's close tick: one commit on the integration tip, pushed with no force, its diff checked first."""
@@ -212,6 +228,62 @@ class CloseTickTest(unittest.TestCase):
             with self.assertRaises(Held) as e:
                 self.loop.close_tick(SimpleNamespace(n=7), "f")
         self.assertEqual((e.exception.kind, self.remote()), ("unexpected", self.tip))
+
+    def retip(self, data):
+        (self.sb / ".specs/features/f/tasks.md").write_bytes(data)
+        git(self.sb, "-c", "core.autocrlf=false", "commit", "-q", "-am", "tip 2")  # a host's autocrlf=input would drop the CRs
+        git(self.sb, "push", "-q", str(self.bare), "HEAD:refs/heads/orch/f/integration")
+        self.tip = git(self.sb, "rev-parse", "HEAD").stdout.strip()
+
+    def test_should_flip_only_the_checkbox_bytes_of_a_crlf_tasks_md_that_is_not_utf8(self):
+        data = TASKS.replace("\n", "\r\n").encode().replace(b" c ", b" c \xff ")
+        self.retip(data)
+        blob = lambda rev: subprocess.run(["git", "-C", str(self.bare), "cat-file", "blob", f"{rev}:.specs/features/f/tasks.md"], capture_output=True).stdout
+        self.assertEqual(blob(self.tip), data)
+        self.loop.plat = Plat([row(1)], self.bare)
+        self.loop.close_tick(SimpleNamespace(n=7), "f")
+        self.assertEqual(blob(self.remote()), data.replace(b"- [ ] 1", b"- [x] 1"))
+
+    def test_should_hold_and_push_nothing_when_a_filter_rewrites_the_checked_bytes_on_commit(self):
+        data = TASKS.replace("\n", "\r\n").encode()
+        self.retip(data)
+        (self.sb / ".gitattributes").write_text("* text\n")  # the CRLF tasks.md is committed already: only a new add normalizes it
+        git(self.sb, "add", ".gitattributes")
+        git(self.sb, "commit", "-q", "-m", "attrs")
+        git(self.sb, "push", "-q", str(self.bare), "HEAD:refs/heads/orch/f/integration")
+        self.tip = git(self.sb, "rev-parse", "HEAD").stdout.strip()
+        tip = subprocess.run(["git", "-C", str(self.bare), "cat-file", "blob", f"{self.tip}:.specs/features/f/tasks.md"], capture_output=True).stdout
+        self.assertEqual(tip, data)
+        self.loop.plat = Plat([row(1)], self.bare)
+        with self.assertRaises(Held) as e:
+            self.loop.close_tick(SimpleNamespace(n=7), "f")
+        self.assertEqual((e.exception.kind, self.remote()), ("unexpected", self.tip))
+
+    def test_should_commit_on_the_tip_from_a_sandbox_left_at_an_older_commit(self):
+        self.retip(TASKS.encode())
+        git(self.sb, "reset", "-q", "--hard", "HEAD~1")
+        self.loop.plat = Plat([row(1)], self.bare)
+        self.loop.close_tick(SimpleNamespace(n=7), "f")
+        self.assertEqual(git(self.bare, "rev-parse", f"{self.remote()}^").stdout.strip(), self.tip)
+
+    def test_should_commit_as_the_bot(self):
+        self.loop.plat = Plat([row(1)], self.bare)
+        self.loop.plat.bot_user_id, self.loop.plat.bot = 42, "specter-bot"
+        self.loop.close_tick(SimpleNamespace(n=7), "f")
+        self.assertEqual(git(self.bare, "log", "-1", "--format=%ae", self.remote()).stdout.strip(), "42+specter-bot[bot]@users.noreply.github.com")
+
+    def test_should_hold_and_push_nothing_when_a_tick_adds_a_line_or_flips_another(self):
+        self.loop.plat = Plat([row(1)], self.bare)
+        for bad in (lambda t, n: t.replace("- [ ] 1", "- [x] 1") + "- [ ] 5 e\n", lambda t, n: t.replace("- [ ] ", "- [x] ")):
+            with mock.patch.object(task_loop.build, "tick", side_effect=bad), self.assertRaises(Held) as e:
+                self.loop.close_tick(SimpleNamespace(n=7), "f")
+            self.assertEqual((e.exception.kind, self.remote()), ("unexpected", self.tip))
+
+    def test_should_hold_and_push_nothing_while_the_sandbox_is_locked(self):
+        self.loop.plat = Plat([row(1)], self.bare)
+        with mock.patch.object(task_loop, "lock", return_value=(None, "the sandbox is held by run r")), self.assertRaises(Held) as e:
+            self.loop.close_tick(SimpleNamespace(n=7), "f")
+        self.assertEqual((e.exception.kind, self.remote()), ("infra", self.tip))
 
     def test_should_hold_with_both_ways_out_when_the_push_is_refused(self):
         self.loop.plat = Plat([row(1)], self.bare, fail="push")
