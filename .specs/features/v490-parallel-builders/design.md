@@ -156,6 +156,7 @@ A waiting PR goes to `bar_merge` first. Then:
 | Gate containers | memory, v090's safety requirement | the gate lock (v090 task 15); `tip_run` joins it here |
 | The owned clone (`Platform.owned`) | two fetches or pushes into one bare repository | the writes (`fetch` from the remote, `push`'s fetch from the sandbox and its push) hold a blocking `flock` on `STATE/locks/owned-<repo key>.lock` |
 | Egress relays | one relay's log attributes by offset | one relay per run already (`specter-<run>-egress`) |
+| The toolchain volumes (`specter-jdk`, `specter-node`) | each child's preflight installs on a miss, outside the gate lock (`prepare.py`); a miss removes any partial install first, so two at once can delete each other's | `toolchain.prep` and `prep_node` hold a blocking `flock` on `STATE/locks/toolchain.lock`; this retires the `shortcut:` in `toolchain.py` ("add a lock when runs go parallel") |
 | Journals, work dirs, `board.html` | names per PID and run id; the board is written atomically | unchanged |
 | The story budget | spent during a batch | checked before each pass; `shortcut: a batch can pass story_usd by its own spend (at most members × max_dispatches dispatches); check between dispatches when a batch overruns` |
 
@@ -213,7 +214,7 @@ A waiting PR goes to `bar_merge` first. Then:
   result each label, comment and print nothing; `tip_run` waits on a held gate lock.
 - **Task 4:** fake children that record start and end times overlap. Each runs on its own clone at the tip. One member's
   exit 1 leaves the other's PR. A memory cut to one runs serially with today's argv. A SIGTERM terminates every child.
-  Two pushes through the owned clone never overlap.
+  Two pushes through the owned clone never overlap, nor do two toolchain installs.
 - **Task 5:** one selftest case. A fixture story whose tasks 1 and 2 say `after: none` with disjoint Touches, and whose
   task 3 is the story PR. It runs with `max_agents: 2` through the organizer and a fake line driver. Expected: two
   children at once, one order gate, two merges, then the close tick commit.
@@ -244,4 +245,12 @@ requirements.md's Out of scope.
 - `kit/playbooks/organize.md`: waves run at once up to `max_agents`.
 - `kit/playbooks/new-feature.md`: `after: none`.
 - v090 `tasks.md`: tasks 16 to 21 carry "Superseded by v490" (the evidence pause stays on #332).
+- `README.md` (the orchestrator "runs one task at a time"): one task at a time by default, up to three of a story when
+  configured.
 - CHANGELOG.
+
+**Retired phrases.** A task that makes a sentence false greps the living docs (everything but `.specs/features/`,
+`CHANGELOG.md` and `docs/retro/`) for it in its Verify step, not only the files it edits. Each sentence is named in its
+task: the adjacent-line rule (task 2), "only `plan` reads it", "nothing runs a batch" and the toolchain `shortcut:`
+(task 4), and "runs one task at a time" about the orchestrator (task 5). The kit's own one-task-at-a-time rule for a
+session (`next-task.md`, `spec-rules.md`) is about a person's work and stays.

@@ -38,7 +38,8 @@ story's close. No new config key. No installer change.
   `orchestrator/task_loop.py#move`; `orchestrator/publish.py#create_integration`
   Do: red first: the merged ready set, precheck, a `--batch` round, the close tick and its refusals, and `form` on adjacent
   lines fail; then the code
-  Verify: `cd orchestrator && python3 tests/merged_test.py && python3 tests/batch_test.py` exits 0; then the full gates
+  Verify: `cd orchestrator && python3 tests/merged_test.py && python3 tests/batch_test.py` exits 0; `git grep -n -i <phrase> -- ':!.specs/features' ':!CHANGELOG.md' ':!docs/retro'`
+  finds no living doc that still states the adjacent-line rule ("checkbox lines do not overlap"); then the full gates
 - [ ] 3 **The merge order gated before the bar.** `bar_merge`: ancestor check, merge-tree and commit-tree, `tip_run` under the gate lock, a held PR on conflict or red · after: none — [REQ-V490-03] [REQ-V490-06]
   Touches: `orchestrator/task_loop.py` (a new `bar_merge`), `orchestrator/organize.py` (the `bar-merge` branch),
   `orchestrator/operations.py` (`tip_run` under the gate lock), `orchestrator/gaterun.py` (`gate_lock` callable with a
@@ -49,20 +50,23 @@ story's close. No new config key. No installer change.
   Do: red first: the ancestor case, a green moved tip, a conflict and a red merge, and the gate lock wait fail; then
   the code
   Verify: `cd orchestrator && python3 tests/order_gate_test.py` exits 0; then the full gates
-- [ ] 4 **The batch in the task loop.** Form, fit, clones, N children at once, collect, signals; the owned-clone lock · after: 2, 3 — [REQ-V490-04] [REQ-V490-06]
-  Touches: `orchestrator/task_loop.py` (`run_tasks`, `child`, a batch spawn and collect; split to a new module if it
+- [ ] 4 **The batch in the task loop.** Form, fit, clones, N children at once, collect, signals; the owned-clone and toolchain locks · after: 2, 3 — [REQ-V490-04] [REQ-V490-06]
+  Touches: `orchestrator/toolchain.py` (`prep`, `prep_node` under the toolchain lock),
+  `orchestrator/task_loop.py` (`run_tasks`, `child`, a batch spawn and collect; split to a new module if it
   passes 400 lines), `orchestrator/platform_gh.py` (the owned-clone lock), `orchestrator/workspace.py` (`lock`, if a
   helper is needed), a new `orchestrator/tests/batch_loop_test.py`, `orchestrator/README.md`, `docs/factory-config.md`.
   Goal: with `max_agents: 2`, two disjoint ready tasks run at once, each on its own clone, and with 1 the line is today's
   Read: design.md The batch in the task loop, Shared state; `orchestrator/task_loop.py#child`, `#move`;
   `orchestrator/platform_gh.py#push`, `#fetch`; `orchestrator/batch.py#form`
   Do: red first: the overlap, clone, sibling-halt, memory-cut, SIGTERM and owned-lock cases fail; then the code
-  Verify: `cd orchestrator && python3 tests/batch_loop_test.py` exits 0; then the full gates
+  Verify: `cd orchestrator && python3 tests/batch_loop_test.py` exits 0; `git grep -n -i <phrase> -- ':!.specs/features' ':!CHANGELOG.md' ':!docs/retro'` finds
+  none of "only `plan` reads it", "nothing runs a batch" and "add a lock when runs go parallel"; then the full gates
 - [ ] 5 **Docs and proof.** The docs, v090's superseded tasks, CHANGELOG, and one selftest case end to end · after: 4 — [REQ-V490-05]
-  Touches: `kit/playbooks/organize.md`, `.specs/features/v090-orchestrator/tasks.md` (tasks 16 to 21: a superseded
+  Touches: `kit/playbooks/organize.md`, `README.md` (the orchestrator's one-task line), `.specs/features/v090-orchestrator/tasks.md` (tasks 16 to 21: a superseded
   note), `CHANGELOG.md`, `orchestrator/tests/sections/batch.sh` (the end-to-end case), the fixture it needs under
   `orchestrator/tests/`.
   Goal: the docs say what runs, and one selftest proves a batch end to end with fakes
   Read: design.md Proof, Spec and doc impact; `orchestrator/tests/sections/batch.sh`; the organizer cases in G6 (o32)
   Do: red first: the selftest case fails before task 4's code is on the branch; then the docs
-  Verify: `sh tests/gates.sh --docker --only G6` and G4 exit 0
+  Verify: `sh tests/gates.sh --docker --only G6` and G4 exit 0; `git grep -n -i <phrase> -- ':!.specs/features' ':!CHANGELOG.md' ':!docs/retro'` finds
+  no doc saying the orchestrator "runs one task at a time" or "it runs one task at a time" without the default named
