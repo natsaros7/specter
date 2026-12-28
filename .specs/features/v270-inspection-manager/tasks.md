@@ -140,4 +140,9 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   steps on #887 and #896; #762 (task 3) merged before the tool existed, so REQ-V270-10 is not met for it; five named
   hand steps remain (the eval's table). Found on the way: an advisory written both as a
   row and under `### Advisories` is listed twice (#903).
-- [ ] 6 **The story PR to `main`, summary first.** The proof as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V270-11]
+- [x] 6 **The story PR to `main`, summary first.** The proof as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V270-11]
+  Built 2026-12-28 (#650): no story PR. Specter's task PRs go to `main` one by one, each through the bar, so the
+  story branch was never cut and the story is the sum of #762, #881, #887, #896 and #905. The proof sits in task 5's
+  eval and the follow-up issue #902. REQ-V270-11 held at every merge: `git diff --stat <merge>^1 <merge>` over the bar,
+  trust-check and gate-container files (and `orchestrator/route.py`) is empty for all five, and each merged with its
+  gates green at its head. This PR closes #650.
