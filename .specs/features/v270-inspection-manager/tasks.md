@@ -122,11 +122,22 @@ re-reviews and one follow-up issue per story; task runs stop filing per-task fol
   it from the PR body (`record.screened`, the same cut). Also: tests for a tip without requirements.md, the child's
   timeout (its line no longer carries the argv's local paths) and `-I` (a user-site hook never loads); the hand line
   says to file the output with `track.py file`; #898 holds two older diffs without `--text`.
-- [ ] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
-  Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`).
+  Card pass 2026-12-28: the maintainer ran `/writing-for-agents`. The seat line and the roster's paragraph now point at
+  the card's Out list, the one place that names the tool's modes, and the seat drops its history notes; it lands with
+  task 5's PR.
+- [x] 5 **Proof on this story's PRs.** Briefs, scoped re-reviews, gates lines and the follow-up issue by the tool; hand steps counted · after: 4 — [REQ-V270-10]
+  Touches: new `docs/evals/<date>-v270-inspection-proof.md`; the story's follow-up issue (filed with `track.py file`);
+  `kit/scripts/inspection.py` and `tests/inspection_test.py` (`follow-up --pr`: this story's task PRs went to `main`, with
+  no integration branch to read; added 2026-12-28).
   Goal: the five hand steps of #650 go to 0 on a real story, shown with the commands and their output
   Read: the task PRs of this story; #647 and #649 (the hand baseline); `docs/evals/2026-12-11-v210-organizer-live.md` (the eval layout)
   Do: per task PR, record the depth line, the rounds and per re-review the fix-diff and full-diff line counts; run
   `inspection.py follow-up` on the integration branch and file it; list each step still done by hand, with who and why
   Verify: the eval's table; the follow-up issue's link; no hand-written follow-up issue for this story
+  Built 2026-12-28 (#650): `docs/evals/2026-12-28-v270-inspection-proof.md`; the follow-up issue #902, assembled by
+  `follow-up --pr 762,881,887,896` and filed by `track.py file`; `inspection.py` (`follow-up --pr`, 5 mutants red),
+  `tests/inspection_test.py` (1 case), `docs/reference.md`, `kit/playbooks/final-pr.md`. The five hand steps are tool
+  steps on #887 and #896; #762 (task 3) merged before the tool existed, so REQ-V270-10 is not met for it; five named
+  hand steps remain (the eval's table). Found on the way: an advisory written both as a
+  row and under `### Advisories` is listed twice (#903).
 - [ ] 6 **The story PR to `main`, summary first.** The proof as Evidence; Q1 to Q3 as decided; the maintainer merges it · after: 1, 2, 3, 4, 5 — [REQ-V270-11]

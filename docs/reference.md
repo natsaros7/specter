@@ -90,7 +90,7 @@ python3 .specs/kit/scripts/pr_body.py fill --pr N --repo R --gates G --review V 
 python3 .specs/kit/scripts/handover.py --pr N --repo R --task FEATURE/N [--shots DIR]  # tick, push, evidence links, hygiene, body check
 python3 .specs/kit/scripts/inspection.py brief --specs .specs --range B...H --feature F --out D [--since P --prev V] [--who W]  # the review depth from the label, review.patch and brief.md ending in the Review block to fill (with --since: fix.patch and the old blockers to close)
 python3 .specs/kit/scripts/inspection.py gates-line --review V --gates G  # the review's gates line to rc 0 or 1 from the gate file, at the same sha
-python3 .specs/kit/scripts/inspection.py follow-up --repo O/N --integration B --feature F --requirements R [--json]  # the story's follow-up issue: merged PRs' advisories and the Out of scope (prints; track.py file files it)
+python3 .specs/kit/scripts/inspection.py follow-up --repo O/N --integration B --feature F --requirements R [--pr N,N] [--json]  # the story's follow-up issue: merged PRs' advisories and the Out of scope (prints; track.py file files it); --pr: only those PRs, for task PRs that went straight to the default branch
 python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S] [--config FILE] [--skip-track]  # merge a task PR at the bar (exit 3: merged, clear, audit)
 python3 .specs/kit/scripts/main_bar.py <pr> --repo R --review V [--specs S] [--out D] [--rounds N]  # a PR into the default branch: merge the base in, gate it, fill, check, provenance, the merge line
 python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--config FILE] [--skip-track]  # landing audit; --skip-track: no board
@@ -308,8 +308,8 @@ Run it first and read the report. It lists:
 
 A missing `steering/project-profile.md` is reported, not recreated: run setup to write it. Re-running an upgrade is a no-op.
 
-The installed version is in `.specs/kit/VERSION`: a release label (`0.16.0`), or on `main` between releases a dev label
-(`0.17.0-dev`). Installed from a git checkout it also names the commit (`0.17.0-dev+ae6bc26c0f1e`), so two installs of
+The installed version is in `.specs/kit/VERSION`: a release label (`0.17.0`), or on `main` between releases a dev label
+(`0.18.0-dev`). Installed from a git checkout it also names the commit (`0.18.0-dev+ae6bc26c0f1e`), so two installs of
 main differ, and an upgrade between them prints its line and file report. The `spec-kit.json` the installer creates records the first-install version in `kit_version`; it is never rewritten afterwards, and an existing config is never touched. Changes are listed in [`CHANGELOG.md`](../CHANGELOG.md).
 Self-test, run locally: `tests/selftest.sh`.
 

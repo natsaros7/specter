@@ -77,7 +77,8 @@ Writes through a temporary file in the target's folder and a rename, so a crash 
 changes (line endings, mode and a symlink kept). Amended 2026-12-27 (deep review).
 
 **`follow-up`** ([REQ-V270-05], Q3 a). One REST list, `gh api --paginate repos/R/pulls?state=closed&base=BRANCH&per_page=100`
-(bodies included, no GraphQL), keeps those with `merged_at`, sorts by `merged_at`. For each body: the fill region
+(bodies included, no GraphQL), keeps those with `merged_at`, sorts by `merged_at`. `--pr N,N` (task 5) keeps only the
+named PRs, for a story with no integration branch, and exits 2 on one not merged into BRANCH. For each body: the fill region
 (`pr_body.lines`, then `pr_body.split`), then `advisories()`. The title is `<F> follow-ups: what the story left out`. The body opens with one
 line naming the integration branch and the PR count, then one `## <title> (#<n>)` section per PR with advisories, each
 item `- <text> [#<n>]`, then `## Out of scope (requirements.md)` from `--requirements` (top-level bullets, wrapped lines
