@@ -1,0 +1,104 @@
+"""Station: the Board in the factory (v480 task 2, REQ-V480-03, -05), mixed into TaskRun before Route. A seat's valid `board` call
+with a question convenes five lenses: one read-only dispatch each on runners.planner, briefed and counted by the orchestrator's own
+kit/scripts/convene.py, run as isolated children without the platform token. Named meeting, not convene: kitload puts kit/scripts
+first on sys.path, where the kit's convene.py would shadow a module of that name (follow_up.py's reason).
+Bounds: one meeting per run (escalate runs once), one per task until a maintainer reset (route.Route.board_live), the five lenses one
+after another, so a meeting takes at most five times timeout_s."""
+import sys
+sys.dont_write_bytecode = True
+import json
+import subprocess
+import time
+from pathlib import Path
+
+import core
+import escalation
+from halt import Halt
+
+CONVENE = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "convene.py"  # the orchestrator's own copy, never the project's
+LENSES = ("planner", "build", "inspection", "operations", "maintainer")  # convene.py's order
+TIMEOUT = 60  # seconds for each child: it reads local files only
+WHO = "the factory, on a seat's board call"
+NOTE = "- board: {}, so the meeting did not count: it stays at the Board for a human"
+NOTES = {"lens": NOTE.format("a lens gave no answer"), "child": NOTE.format("convene.py failed"),
+         "timeout": NOTE.format(f"convene.py ran past {TIMEOUT} s"), "card": NOTE.format("the base's Board card has no Lenses table"),
+         "question": NOTE.format("the seat's question is not in the question-file shape"), "tier": NOTE.format("runners.planner is not deep")}
+NOTE_TRIP = "- board: a lens changed something outside its outbox, so it goes to the maintainer"
+NOTE_CALL = "- board: the Board made its call (below); until the factory carries a call into the next run, it waits here for a human"
+NOTE_HANDOFF = "- board: the Board's call is an option only a person can carry out, so it goes to the maintainer"
+NOTE_UP = "- board: the count sends it to the maintainer, with the options ranked"
+TITLE = "## The Board's {} (five lenses counted by convene.py, unverified)"
+INTRO = "The lenses' answers are in the kept work dir (outbox/lens-*/); agents wrote the why lines, check them before you act on them."
+
+
+def _child(args, cwd):
+    """convene.py as an isolated child: -I, the allow-listed environment (no token), a timeout; TimeoutExpired past it."""
+    return subprocess.run([sys.executable, "-I", "-B", str(CONVENE), *args], cwd=cwd, env=core.child_env(), capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=TIMEOUT)
+
+
+def _last(text):
+    return (text.strip().splitlines() or [""])[-1][:200]
+
+
+class Meeting:
+    """Needs TaskRun's cfg, journal, work, outbox, inv, cost, reported, at_base, dispatch_once and Route's tier_error."""
+
+    def convene(self, ans):
+        """(rung, note, the Board's brief lines) for a seat's valid board call with a question. A call holds at the Board (task 3
+        carries it); a split, a maintainer vote, too few answers or a hand-off option go to the maintainer; every failure stays at
+        the Board with the fixed note naming it, and a lens trip goes to the maintainer. Nothing escapes: escalate posts held."""
+        t0, cost0, rep0, d = time.monotonic(), self.cost, self.reported, self.work / "board"
+        try:
+            self.inv["work"] = sorted({*self.inv["work"], "board"})  # before the first lens: verify compares the work dir's names
+            err = self.tier_error()
+            if err:
+                return self.board_failed("tier", err)
+            d.mkdir()
+            q = d / "question.md"
+            q.write_text(ans["question"] + "\n", encoding="utf-8")
+            try:
+                (d / "board.md").write_text(self.at_base(".specs/kit/roles/board.md"), encoding="utf-8")
+            except Halt as e:
+                return self.board_failed("card", e.reason)
+            r = _child(["brief", "--question", str(q), "--out", str(d / "briefs"), "--card", str(d / "board.md"), "--who", WHO,
+                        "--answer-path", str(self.outbox / "lens-{lens}" / "report.md")], d)
+            if r.returncode:  # convene.py's own refusal line names the card; any other exit 2 is the question
+                why = "card" if "no Lenses table" in r.stderr else "question" if r.returncode == 2 else "child"
+                return self.board_failed(why, f"convene.py brief exited {r.returncode}: {_last(r.stderr)}")
+            (d / "answers").mkdir()
+            for lens in LENSES:  # one after another; dispatch_once reads each report as a regular, capped file
+                text = self.dispatch_once("board", "lens", f"lens-{lens}", None, brief=(d / "briefs" / f"lens-{lens}.md").read_text(encoding="utf-8"))
+                (d / "answers" / f"lens-{lens}.answer.md").write_text(text, encoding="utf-8")
+            r = _child(["call", "--question", str(q), "--answers", str(d / "answers"), "--json"], d)
+            if r.returncode:
+                return self.board_failed("child", f"convene.py call exited {r.returncode}: {_last(r.stderr)}")
+            got = json.loads(r.stdout)
+            call, handoff, text = str(got["call"]), bool(got["handoff"]), str(got["text"])
+        except Halt as e:  # a STOP (code 3) ends the meeting too: the held post's own check then exits 3
+            trip = e.kind == "tripwire"
+            return self.board_failed("trip" if trip else "lens", e.reason, escalation.MAINTAINER if trip else escalation.BOARD,
+                                     NOTE_TRIP if trip else NOTES["lens"])
+        except subprocess.TimeoutExpired:
+            return self.board_failed("timeout", f"convene.py ran past {TIMEOUT} s")
+        except Exception as e:  # noqa: BLE001 - a bad JSON line or a full disk must not lose the escalation: it is posted held
+            return self.board_failed("child", f"{type(e).__name__}: {e}")
+        usd, secs, k = round(self.cost - cost0, 4), round(time.monotonic() - t0), self.reported - rep0
+        try:
+            self.journal.write("board_convened", votes=got["votes"], invalid=len(got["invalid"]), call=call, usd=usd, seconds=secs)
+        except OSError:
+            pass  # the escalated line and escalation.md are on disk; the held post below still goes out
+        up = call == "maintainer" or handoff
+        at, note = (escalation.MAINTAINER, NOTE_HANDOFF if handoff else NOTE_UP) if up else (escalation.BOARD, NOTE_CALL)
+        sec = escalation.section("## Board\n" + text, "Board")  # quoted masked and capped, as a seat's record
+        body = [escalation._fence("\n".join(sec))] if sec else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the kept work dir."]
+        cost = f"- cost: {usd:.4f} USD, {secs} s" + ("" if k == len(LENSES) else f" ({k} of {len(LENSES)} lenses reported cost)")
+        return at, note, ["", TITLE.format("escalation" if call == "maintainer" else "decision"), "", INTRO, ""] + body + ["", cost]
+
+    def board_failed(self, kind, reason, at=escalation.BOARD, note=None):
+        """convene's (rung, note, no lines) for a meeting that did not finish, journaled as board_failed when the journal takes it."""
+        try:
+            self.journal.write("board_failed", kind=kind, reason=reason[:200])
+        except OSError:
+            pass
+        return at, note or NOTES[kind], []

@@ -42,6 +42,7 @@ ROUNDS = (("builder", "builder"), ("builder", "builder"), ("planner", "planner-f
 RETIRED_CARD = {"builder": "generator", "inspector": "reviewer"}  # a kit installed before v150 has only these cards
 # shortcut: seats share runners.planner (Q1 a), add per-seat runners when a seat needs its own model or tools
 SEAT_RUNNER = "planner"
+READ_ONLY = (*SEATS.values(), "board")  # a manager seat or a Board lens (meeting.py): runners.planner, outside the cap, no worktree change
 
 
 class Dispatch:
@@ -63,10 +64,10 @@ class Dispatch:
 
     def dispatch_once(self, role, template, name, cwd, retry=False, runner=None, **fields):
         """runner: the one to run in place of the role's configured one (the review's pick, review.Review#pick_runner)."""
-        runner = runner or self.cfg["runners"][SEAT_RUNNER if role in SEATS.values() else role]
+        runner = runner or self.cfg["runners"][SEAT_RUNNER if role in READ_ONLY else role]
         if stop_requested():
             raise Halt(3, "STOP file present")
-        seat = role in SEATS.values()  # a manager seat: at most one per run, outside the cap, on SEAT_RUNNER
+        seat = role in READ_ONLY  # per run at most one seat and five lenses (route.py): outside the cap, on SEAT_RUNNER
         if not (seat or retry) and self.dispatches - self.retries >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o3
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached before {role}", kind="budget-review" if role == "inspector"
                        else "budget-build")  # the step that ran out goes to its manager
@@ -198,7 +199,7 @@ class Dispatch:
         f, tools = read_stdout(report)
         self.journal.write("tools", role=role, dispatch=Path(report).stem, **tools)
         self.denied = [d["file"] for d in tools["denials"] if "file" in d]  # this dispatch's refused writes, for build (#830)
-        cmd, asked = self.cfg["runners"][SEAT_RUNNER if role in SEATS.values() else role]["cmd"], "default"
+        cmd, asked = self.cfg["runners"][SEAT_RUNNER if role in READ_ONLY else role]["cmd"], "default"
         for i, a in enumerate(cmd):
             if a == "--permission-mode" and i + 1 < len(cmd):
                 asked = cmd[i + 1]

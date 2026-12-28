@@ -327,5 +327,16 @@ git -C "$S/gt" -c user.name=t -c user.email=t@t commit -qam touches; mkremote "$
   && grep -qxF -- "- rung: maintainer" "$S/iss.md" || fail "o23e: a guarded-task wanted no seat and a held item at maintainer (rc=$rc): $out $jr"
 rerun17 "$S/gt"; [ "$rc" = 1 ] && ev23 reconciled '"row": 2' && [ "$(seats23)" = 0 ] || fail "o23e: the guarded-task's rerun wanted row 2 (rc=$rc): $out"
 fi
+if c23 f; then  # REQ-V480-03, -05: a board call with a question convenes five lenses past the cap; the call is held at board with its record and cost
+run23 "$S/bq" boardq
+NC=$(python3 -I -c 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import meeting; print(meeting.NOTE_CALL)' "$O" || true)
+[ "$rc" = 1 ] && [ "$(disp build-manager)" = 1 ] && [ "$(disp board)" = 5 ] && ev23 manager_call '"call": "board"' \
+  && ev23 board_convened '"call": "A"' '"invalid": 0' '"usd": 1.25' '"A": 5' && ! ev23 released && held23 && [ -n "$NC" ] \
+  && grep -qxF -- "- rung: board$SEAT23" "$S/iss.md" && grep -qxF -- "$NC" "$S/iss.md" && grep -qxF -- "$REC23" "$S/iss.md" \
+  && grep -qF "## The Board's decision (five lenses counted by convene.py, unverified)" "$S/iss.md" \
+  && grep -qxF 'The call: A. Rerun the task once, cheap.' "$S/iss.md" && grep -qE '^- cost: 1\.2500 USD, [0-9]+ s$' "$S/iss.md" \
+  && [ "$(ls -d "$W"/work/*/outbox/lens-* | wc -l | tr -d ' ')" = 5 ] \
+  || fail "o23f: a board call with a question wanted five lens dispatches and a held item at board with the Board's record (rc=$rc): $out $jr"
+fi
 for f in prs issues comments nolabels failcreate failpost events remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$GL"
 fi

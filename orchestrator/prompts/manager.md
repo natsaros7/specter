@@ -14,6 +14,10 @@ Make one call:
 - `release`: a two-way door. The task reruns once from a fresh start, with every gate, review and tripwire as before; a
   released story stage reruns that stage once. A second halt of the task or the stage goes to the board without you.
 - `board`: the decision needs the board, for example a verdict you cannot settle, a change across features or a one-way door.
+  Add a `## Question for the Board` section: a plain one-line title, one paragraph saying what must be decided, then
+  the 2 or 3 options you weighed as `A.`, `B.` and `C.` lines, each with its cost and risk, ending in `(one-way)` for a
+  one-way door and `(maintainer)` when only a person can carry it out, then `Recommended: <letter>`. Five lenses vote on
+  it in a task run; without the section, or in a story stage, it waits at the board for a human.
 - `maintainer`: a goal change or a reserved item only, with 1 to 3 numbered proposals and your recommendation.
 
 A release counts only when its record is shown in full: at most 30 lines, each at most 400 characters, and no line the text
@@ -22,7 +26,8 @@ comment). One flagged line or one cut leaves the task or the stage held, so keep
 change in other words.
 
 Write exactly this shape: one `## Call` holding one word, one `## Decision record` with each field on its own line once, and
-the third section only with `maintainer`. The orchestrator adds the `Decided by` line, so the record ends at `Door`.
+the third section only with `maintainer`, the question only with `board`. The orchestrator adds the `Decided by` line, so
+the record ends at `Door`.
 
 ```
 ## Call
@@ -44,6 +49,15 @@ Proposals:
 1. <proposal, cost, risk>
 2. <...>
 Recommendation: <which, and why>
+
+## Question for the Board
+<one-line title>
+
+<what must be decided, in one paragraph>
+
+A. <option, cost, risk>
+B. <option, cost, risk> (one-way)
+Recommended: A
 ```
 
 Task:

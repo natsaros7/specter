@@ -34,6 +34,7 @@ from publish import Publish
 from record import Record, _keep, _stopped
 from resume import Reconcile, resume
 from review import Review
+from meeting import Meeting
 from route import Route
 from core import STATE
 from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident, lock, repo_key
@@ -46,7 +47,7 @@ from stream import KEEP_MAX, STREAM_MAX, USAGE, read_stdout
 from workspace import tail_text
 
 
-class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, Gates, Review, Assemble, Publish, Escalate, Route):
+class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, Gates, Review, Assemble, Publish, Escalate, Meeting, Route):
     """One task's state and steps. to_green() leaves what the next step (tier, review, readiness, PR) continues from:
     base and head shas, base_wt and task_wt, round (fix rounds used), outputs (gate output files), journal."""
 

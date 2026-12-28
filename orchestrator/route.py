@@ -3,7 +3,9 @@ of its answer, the release by rung. Only the parsed tokens decide; the record is
 TaskRun; escalate calls it.
 Bounds on the seat: a run consults at most one (escalate runs once per run, and dispatch_once keeps a seat outside max_dispatches
 for that reason), and a task gets at most one release until a maintainer reset (Route.released_once): a rerun after a release
-dispatches no seat, so release-then-rerun cannot loop."""
+dispatches no seat, so release-then-rerun cannot loop. A seat's board call with a question convenes the Board (meeting.py, v480):
+per run one seat and five lenses, all outside max_dispatches, one after another, so at worst six times timeout_s; per task one
+meeting until a maintainer reset (Route.board_live)."""
 import sys
 sys.dont_write_bytecode = True
 import json
@@ -82,7 +84,9 @@ def parse_call(text):
                 return None
             reason = esc["Reason"]
         up = escalation.section(text, "Escalation to the maintainer") if call == "maintainer" else None  # quoted like the record
-        return {"call": call, "door": rec["Door"], "reason": reason, "proposals": proposals, "record": quoted, "up": up}
+        qs = _sections(lines, "Question for the Board")  # [REQ-V480-03]: the Board's question file; no part of validity
+        question = "\n".join(qs[0]).strip() or None if len(qs) == 1 else None
+        return {"call": call, "door": rec["Door"], "reason": reason, "proposals": proposals, "record": quoted, "up": up, "question": question}
     except Exception:  # noqa: BLE001 - an answer the parser cannot read is an invalid answer: the item stays held
         return None
 
@@ -90,6 +94,7 @@ def parse_call(text):
 class Route:
     """Hands escalate the brief's routing: the rung after the seat's answer, a fixed note, the quoted record."""
     once = NOTE_ONCE  # the note of a halt a seat released before: a story stage words it its own way
+    convene = None  # meeting.Meeting's, mixed in before Route by a task run; a story seat has none, so it ignores the question
 
     def routable(self, h):
         """[REQ-V180-02]: a manager rung, the platform (whose adapter refuses every runtime but container, so a seat never runs on
@@ -112,10 +117,9 @@ class Route:
         seat = SEATS[own]
         try:  # the journal writes too: an unwritable journal must not skip the held post (a failed manager_call write fails closed)
             self.inv["work"] = sorted({*self.inv["work"], "escalation.md"})  # guard: ORCH_SELFTEST_ONLY=o22
-            from dispatch import FAMILY_TIER
-            model = self.cfg["runners"]["planner"]["model"]
-            if FAMILY_TIER.get(model.split("-")[1]) != "deep":  # A14: the seat runs on runners.planner (Q1 a)
-                return self.seat_failed(seat, own, NOTE_FAILED, "tier", f"runners.planner is not deep: {model}")
+            err = self.tier_error()
+            if err:
+                return self.seat_failed(seat, own, NOTE_FAILED, "tier", err)
             ans = parse_call(self.dispatch_once(seat, "manager", seat, None, brief=brief))
             at = {"board": escalation.BOARD, "maintainer": escalation.MAINTAINER}.get(ans["call"], own) if ans else own
             self.journal.write("manager_call", seat=seat, call=ans and ans["call"], valid=bool(ans), rung=at)
@@ -125,6 +129,12 @@ class Route:
             return self.seat_failed(seat, escalation.MAINTAINER if trip else own, NOTE_TRIP if trip else NOTE_FAILED, e.kind or f"code {e.code}", e.reason)
         except Exception as e:  # noqa: BLE001 - a Stop or a bug here must not lose the escalation: it is posted held
             return self.seat_failed(seat, own, NOTE_FAILED, type(e).__name__, str(e))
+
+    def tier_error(self):
+        """None when runners.planner is a deep model, where a seat and the Board's lenses run (A14, Q1 a); else why not."""
+        from dispatch import FAMILY_TIER
+        model = self.cfg["runners"]["planner"]["model"]
+        return None if FAMILY_TIER.get(model.split("-")[1]) == "deep" else f"runners.planner is not deep: {model}"
 
     def seat_failed(self, seat, at, note, kind, reason):
         """consult's (None, rung, note) for a seat that gave no usable answer, journaled as manager_failed when the journal takes it."""
@@ -140,6 +150,11 @@ class Route:
         the plan issue's release comments when runs span machines"""
         return history(self.journal, self.feature, self.n, self.plat.repo)[3] == "release" and self.reset_row is None
 
+    def board_live(self):
+        """[REQ-V480-03]: a live Board release, the task's last reset row in earlier journals is `board` (task 3 writes it) and this
+        run wrote no reset of its own; a maintainer's reset ends it. One meeting per task until then."""
+        return history(self.journal, self.feature, self.n, self.plat.repo)[3] == "board" and self.reset_row is None
+
     def route(self, h, brief):
         """(the seat's valid call or None, the brief's keyword arguments) for a routed halt. A task a seat released once goes to the
         Board with no dispatch ([REQ-V180-07]); a maintainer call also quotes its proposals ([REQ-V180-08])."""
@@ -151,6 +166,11 @@ class Route:
         if not ans:
             return None, {"at": at, "note": note, "decision": []}
         dec = escalation.decision(ans["record"], f"Decided by: {SEATS[own]} (rung {own}), run {self.journal.path.stem}")
+        if ans["call"] == "board" and ans["question"] and self.convene:
+            if not self.board_live():
+                at, note, board = self.convene(ans)
+                return None, {"at": at, "note": note, "decision": dec + board}
+            self.journal.write("board_skipped", reason="a live Board release")
         if ans["call"] == "maintainer":
             dec += escalation.decision(ans["up"], title=escalation.UP)
         return ans["call"], {"at": at, "note": note, "decision": dec}
