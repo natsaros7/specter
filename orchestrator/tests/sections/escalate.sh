@@ -69,6 +69,7 @@ fi
 
 if sect o22 "escalation routing: a manager-rung halt dispatches its seat once, parsed strictly, record masked, held unless released"; then
 ut=$(python3 -B "$O/tests/route_test.py" 2>&1) || fail "o22: route_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/meeting_test.py" 2>&1) || fail "o22: meeting_test.py failed (v480 the Board): $ut"
 S="$TMP/o22"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o22 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # a: the parser, the dispatch conditions and the consult's failure paths, as unit calls (no run)
 python3 -I - "$O" <<'PY' || fail "o22a: parse_call, routable or consult"

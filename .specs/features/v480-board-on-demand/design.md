@@ -181,8 +181,9 @@ stands alone. Story holds and the Organizer can convene through the same `Conven
 - `tests/convene_test.py` (new, run by a G3 section line beside `inspection_test.py`): `brief` (valid, `--card`,
   `--answer-path`, each refusal, nothing written on refusal), `call` (each rule of [REQ-V480-02], invalid shapes, the
   tie, the hand-off, `--json`).
-- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the Board branch with a fake dispatch and a
-  fake child (five lenses, each failure note, the lens trip); the release under the `board` marker with the digest; the
+- `orchestrator/tests/meeting_test.py` (new, task 2): the Board branch with a fake dispatch and a fake child (five
+  lenses, each failure note, the lens trip).
+- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the release under the `board` marker with the digest; the
   next run's inline record and the digest refusal; the second halt to the maintainer; a maintainer reset in this run and
   in an earlier one; a hand-off and a split posted held at the maintainer with the cost line; `own(h)` for a task's and a
   story's `decision`; a build seat's release of a task `decision` halt.
