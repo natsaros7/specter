@@ -31,7 +31,8 @@ sends `decision` halts to the build manager first. No config key. No installer c
   through `gates.py --head`
 - [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V470-03] [REQ-V470-05]
   Touches: new `orchestrator/convene.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
-  bounds), `orchestrator/dispatch.py` (a read-only `board` role set, the seat comment), new `orchestrator/prompts/lens.md`,
+  bounds), `orchestrator/dispatch.py` (a read-only `board` role set at every seat check: runner, cap, worktree, usage;
+  the seat comment), new `orchestrator/prompts/lens.md`,
   `orchestrator/prompts/manager.md` (the question, hand-off options), `orchestrator/tests/route_test.py`. Shell (the
   controller): o23.
   Goal: a Board-rung call from a seat is decided by the Board, and a split reaches the maintainer as ranked options
@@ -40,13 +41,16 @@ sends `decision` halts to the build manager first. No config key. No installer c
   Do: red first: route_test's Board cases fail; then the mixin. Guarded: built by hand on deep; deep adversarial review
   Verify: `cd orchestrator && python3 tests/route_test.py` exits 0; o23 by the controller; then the full gates
 - [ ] 3 **The call carried forward.** The next run reads it; `decision` goes to the build manager · after: 2 — [REQ-V470-04] [REQ-V470-06]
-  Touches: `orchestrator/route.py` (`release` takes marker, key and note; `own(h)`; the second-halt note),
-  `orchestrator/escalate.py` (the release call), `orchestrator/spec_station.py` (`StorySeat.own`), the run start in
-  `orchestrator/task.py` (read `board-call.md`, check the digest, before any dispatch), `orchestrator/dispatch.py`
-  (`{board_call}`), `orchestrator/prompts/builder.md`, `planner-fix.md` and `inspector.md`,
+  Touches: `orchestrator/route.py` (`release` takes marker, key and note and reads `own(h)`; `own(h)`; the live Board
+  release check), `orchestrator/resume.py` (`history` returns the reset line with its run id and sha256),
+  `orchestrator/escalate.py` (the second-halt rule before `routable`; `own(h)` where it posts, journals and prints the
+  rung; the release call), `orchestrator/spec_station.py` (`StorySeat.own`), the run start in `orchestrator/task.py`
+  (after the claim: read `board-call.md`, check the digest, before any dispatch), `orchestrator/dispatch.py`
+  (`{board_call}`), `orchestrator/prompts/builder.md`, `planner-fix.md`, `passlist.md` and `inspector.md`,
   `orchestrator/tests/route_test.py`. Shell (the controller): o23.
   Goal: the next run reads the Board's call; a second halt goes to the maintainer; a `decision` halt has a convener
-  Read: design.md A call, The next run, `decision` halts, Q2, Q4; `orchestrator/resume.py#history`; `orchestrator/escalate.py`
+  Read: design.md A call, A live Board release, The next run, `decision` halts, Q2, Q4; `orchestrator/resume.py#history`;
+  `orchestrator/route.py#released_once`; `orchestrator/escalate.py`
   Do: red first; guarded: built by hand on deep; deep adversarial review
   Verify: `cd orchestrator && python3 tests/route_test.py` exits 0; o23; then the full gates
 - [ ] 4 **The seat on paper.** Roster, card, playbook, org chart · after: 3 — [REQ-V470-07]

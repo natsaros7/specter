@@ -20,8 +20,9 @@ and what the next run reads: built by hand on deep, reviewed deep and adversaria
   Board's children run the same way, but with `core.child_env()`: they read local files only and need no token.
 - `orchestrator/dispatch.py#dispatch_once`: a seat dispatch runs on `runners.planner`, outside `max_dispatches`, with a
   fresh outbox, and halts as a tripwire when it changes the task worktree.
-- `orchestrator/resume.py#history`: it already returns a task's last reset row that is not automatic, so a `board` row
-  needs no change there.
+- `orchestrator/resume.py#history`: it returns a task's last reset row that is not automatic, from the earlier runs'
+  journals only; this run's own reset (a maintainer's, rows 8 and 14) is `run.reset_row`, which is why `released_once`
+  checks both. A `board` row also needs its run id and sha256, so `history` returns the row's line, not only its name.
 
 ## Approach ([REQ-V470-01] to [REQ-V470-09])
 
@@ -48,13 +49,14 @@ to its first line and 200 characters; the full answers stay where they were writ
 
 **Convene** ([REQ-V470-03]). `parse_call` returns the seat's `## Question for the Board` section as `question` and
 leaves validity as it is; story seats (`StorySeat`, `organize.py`) ignore the key. `route.Route.route` gets one branch:
-in a task run, a valid `board` call with a question, and no Board release since the task's last maintainer reset, calls
+in a task run, a valid `board` call with a question, and no live Board release (below), calls
 `convene.Convene.convene` (a new mixin, `orchestrator/convene.py`, beside `route.py`). It writes the question to the run's
 work dir, runs `convene.py brief` (the base's `board.md`, read with `at_base`, as `--card`; each lens's outbox report as
 its answer path), dispatches the five lenses one after another (`dispatch_once("board", "lens", f"lens-{lens}", None,
 brief=...)`, a new template `orchestrator/prompts/lens.md`: read the brief, write the answer to the report path, change
 nothing else), then runs `convene.py call --json`. The role `board` joins a dispatch-side set of read-only roles in
-`dispatch.py` (runner `runners.planner`, outside the cap, the worktree check), not `route.SEATS`, and `convene` repeats
+`dispatch.py`, read at every seat check there (the runner `runners.planner`, outside the cap, the worktree check, the
+usage count), not `route.SEATS`, and `convene` repeats
 `consult`'s deep-tier check. The journal gets `board_convened` with the votes, the invalid count, the call, and the
 meeting's USD (the five lenses' usage) and seconds. Any failure returns no call and a fixed note naming it (a lens halt,
 a child exit, a timeout, a card with no Lenses table), and the task is posted held at the Board rung: a meeting that did
@@ -69,23 +71,33 @@ with a cost line (`- cost: <usd> USD, <seconds> s`), goes out through `route.Rou
 and note as arguments: the Board's are `board`, `task=<f>/<n> run=<id>` and "released by the Board: the next run gets
 its call". A masked or cut record is no call, as `parse_call` treats a seat's. The record is written to `board-call.md`
 in the run's kept work dir, and the reset row is `board`, with the run id and the file's sha256. `released_once` reads
-only `release` rows, so a seat's bound is unchanged.
+only `release` rows, so a seat's bound is unchanged. The record's Door is the chosen option's: an option line may end in
+`(one-way)`, else it is two-way. The Board decides one-way doors within its rights (the card), so the door is recorded,
+not checked. Until task 3 lands, task 2 posts an option call held at the Board with the record and the cost line, and
+releases nothing.
 
-**The next run.** Before its first dispatch, a run whose task's last reset row is `board` reads that run's
-`board-call.md`, checks the digest, and keeps the text. A missing file or a mismatch halts the run before any dispatch,
-held at the maintainer with a fixed note: the factory never hands a builder a call it cannot prove is the Board's. The
-text goes inline into the builder, planner-fix and inspector prompts as `{board_call}` (empty when there is none), since
-only the reviewer's box mounts the read-only inputs. The inspector's template adds that the Board's call cannot lower the
-bar (`board.md`, Rules that bind). A run whose task's last reset row is `board` and that halts again posts held at the
-maintainer with the fixed note "the Board called this task once since its last maintainer reset", with no seat and no
-Board. A newer maintainer reset is the last row, so it carries nothing.
+**A live Board release** is one where the task's last reset row in the earlier journals is `board` and this run wrote
+no reset of its own (`run.reset_row is None`), the check `released_once` makes for a seat. A maintainer's reset in this
+run, or a newer one in an earlier run, ends it. The carry, the second-halt rule and the meeting bound all read it.
+
+**The next run.** After the claim and before its first dispatch, a run with a live Board release reads that run's
+`board-call.md`, checks the digest, and keeps the text. A missing file or a mismatch halts the run before any dispatch
+(kind `tripwire`, so the kinds table is unchanged), held at the maintainer with a fixed note: the factory never hands a
+builder a call it cannot prove is the Board's. The text goes inline, fenced and labelled as the Board's call (agent
+text, the bar unchanged), into the builder, planner-fix, pass-list and inspector prompts as `{board_call}` (empty when
+there is none), since only the reviewer's box mounts the read-only inputs; the pass list is where many `decision` halts
+start. The inspector's template adds that the Board's call cannot lower the bar (`board.md`, Rules that bind). The
+second-halt rule sits in `escalate`, before `routable`, so it sees every halt: a run with a live Board release that
+halts again posts held at the maintainer with the fixed note "the Board called this task once since its last
+maintainer reset", with no seat and no Board.
 
 **A split or a hand-off** ([REQ-V470-05]). The escalation, or the hand-off's record, goes into the held post through the
 existing `decision` argument of `post_body`, quoted masked, with the cost line, at rung maintainer.
 
 **`decision` halts** ([REQ-V470-06]). The kinds table is unchanged. `Route` gets `own(h)`, the rung a halt starts at:
 for a task run, a `decision` halt whose cause is neither environment nor impossible task starts at the build manager;
-`StorySeat` keeps `escalation.rung(h.kind)`. `routable`, `consult` and `route` read `own(h)`. The seat prompt
+`StorySeat` keeps `escalation.rung(h.kind)`. Every place that reads a halt's starting rung reads `own(h)`: `routable`,
+`consult`, `route` and `release` in `route.py`, and the rung `escalate.py` posts, journals and prints. The seat prompt
 (`manager.md`) says that a `board` call carries `## Question for the Board` in the question-file shape, with the options
 the seat weighed, and that an option only a person can carry out ends in `(maintainer)`.
 
@@ -95,7 +107,7 @@ the seat weighed, and that an option only a person can carry out ends in `(maint
 |---|---|---|
 | `convene.py` in a session | five fresh agents on a short brief, read-only; the counting is free | five briefs written from memory; one agent deciding alone as "the controller" |
 | The Board in the factory | five deep dispatches per meeting, at most once per task; a meeting runs only after a seat chose `board` | a hold that waits for the maintainer on every Board-rung call |
-| The call carried forward | one comment read per run of a released task | a rerun meeting the same question again |
+| The call carried forward | one file read and digest check per run of a released task | a rerun meeting the same question again |
 | `decision` to the build manager | one seat dispatch per task `decision` halt a seat can act on | a `decision` hold with no convener |
 
 ## Decisions
@@ -166,8 +178,9 @@ stands alone. Story holds and the Organizer can convene through the same `Conven
   tie, the hand-off, `--json`).
 - `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the Board branch with a fake dispatch and a
   fake child (five lenses, each failure note, the lens trip); the release under the `board` marker with the digest; the
-  next run's inline record and the digest refusal; the second halt to the maintainer; a newer maintainer reset; a hand-off
-  and a split posted held at the maintainer with the cost line; `own(h)` for a task's and a story's `decision`.
+  next run's inline record and the digest refusal; the second halt to the maintainer; a maintainer reset in this run and
+  in an earlier one; a hand-off and a split posted held at the maintainer with the cost line; `own(h)` for a task's and a
+  story's `decision`; a build seat's release of a task `decision` halt.
 - Shell, the controller: o23 (a `board` call with a question convenes five lenses; without one, held at the Board).
   Each new `# guard:` line names its case.
 
@@ -187,6 +200,6 @@ dispatch: no factory runs on specter, and a real Board-rung halt elsewhere canno
 
 `kit/roles/README.md` (Seat today), `kit/roles/board.md` (seat line, Lenses table, Inputs and outputs),
 `kit/playbooks/escalate.md` (step 4, Until the code lands), `orchestrator/prompts/manager.md` (the question, hand-off
-options), `orchestrator/prompts/builder.md`, `planner-fix.md` and `inspector.md` (`{board_call}`),
+options), `orchestrator/prompts/builder.md`, `planner-fix.md`, `passlist.md` and `inspector.md` (`{board_call}`),
 `kit/docs/org-chart.html`, `docs/design/docs_diagrams.py` (ROSTER) and the chart it renders, `docs/reference.md` (the
 tool's modes), `orchestrator/README.md`, `CHANGELOG.md`.
