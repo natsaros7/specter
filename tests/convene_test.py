@@ -229,7 +229,6 @@ def call_invalid_shapes():
         "a Why with only the reason": "## Vote\nmaintainer\n\n## Why\nReason: goal change\n",
         "a maintainer vote without a reason": vote("maintainer", "not ours"),
         "an unlisted reason": vote("maintainer", "not ours", "cost"),
-        "two reasons": vote("maintainer", "not ours\nReason: goal change", "reserved item"),
         "two Vote sections": "## Vote\nA\n\n## Vote\nA\n\n## Why\nboth\n",
         "two Why sections": vote("A") + "\n## Why\nagain\n",
         "no Why": "## Vote\nA\n",
@@ -289,11 +288,51 @@ def call_reason_listed():
     return None
 
 
+def call_two_reasons():
+    """At least one listed reason carries the veto: two listed reasons, or one written twice, are recorded once each."""
+    got = call("two-reasons", [vote("A")] * 4 + [vote("maintainer", "not ours\nReason: reserved item", "goal change")])
+    if got["call"] != "maintainer" or got["reason"] != "goal change, reserved item" or got["invalid"]:
+        return "two listed reasons: %s" % got
+    got = call("same-reason", [vote("A")] * 4 + [vote("maintainer", "not ours\n`Reason: reserved item`", "reserved item")])
+    return None if got["call"] == "maintainer" and got["reason"] == "reserved item" else "one reason twice: %s" % got
+
+
+def call_cuts_at_words():
+    """The Question line and each why are cut at a word boundary, with a cut mark, within 300 and 200 characters."""
+    words = " ".join(["journal"] * 60)  # 479 characters, no word longer than 7
+    q = QUESTION.replace("The journals grow by 2 MB a run", words)
+    got = call("cut-words", [vote("B", words)] * 5, question=q)
+    lines = got["text"].splitlines()
+    ask = next(l for l in lines if l.startswith("Question: "))[len("Question: "):]
+    why = next(l for l in lines if l.startswith("- planner"))[len("- planner (B): "):]
+    for name, text, cap in (("Question", ask, 300), ("why", why, 200)):
+        if len(text) > cap or not text.endswith("...") or text[:-3].split(" ")[-1] != "journal":
+            return "%s not cut at a word within %d: %d %r" % (name, cap, len(text), text[-20:])
+    return None
+
+
+def call_ask_paragraph():
+    """The Question line is the whole first paragraph after the title, and a fence ends it; a title's own mark is kept."""
+    q = QUESTION.replace("The journals grow by 2 MB a run and the disk fills in a month. Decide where they live before the next release.",
+                         "The journals grow\nby 2 MB a run.\n```\nfenced output\n```\nafter the fence").replace(
+                         "Pick the store for run journals", "Where do journals live?")
+    got = call("ask-para", [vote("A"), vote("B"), vote("A"), vote("B"), vote("C")], question=q)
+    lines = got["text"].splitlines()
+    if "Question: The journals grow by 2 MB a run." not in lines:
+        return "the ask is not the first paragraph up to the fence: %r" % [l for l in lines if l.startswith("Question")]
+    if not lines[0].startswith("Context: Where do journals live? The Board"):
+        return "a title's mark doubled: %r" % lines[0]
+    tight = "Keep the journals?\n\nThey fill the disk.\nA. Keep them.\nB. Drop them.\nA note after the options.\nRecommended: A\n"
+    got = call("ask-tight", [vote("A"), vote("B")] * 2 + [vote("A")], question=tight)
+    asked = [l for l in got["text"].splitlines() if l.startswith("Question")]
+    return None if asked == ["Question: They fill the disk."] else "an option line did not end the paragraph: %r" % asked
+
+
 def call_why_cut():
     long = "x" * 250
     got = call("why-cut", [vote("A", long + "\nsecond line")] + [vote("A")] * 4)
     line = next(l for l in got["text"].splitlines() if l.startswith("- planner"))
-    if line != "- planner (A): " + "x" * 200:
+    if line != "- planner (A): " + "x" * 197 + "...":  # one word longer than the cap: cut inside it, marked
         return "the why is not its first line cut to 200: %r" % line[:60]
     return None
 
@@ -337,17 +376,17 @@ def brief_out_and_encoding():
     if r.returncode != 2 or "Traceback" in r.stderr:
         return "--out naming a file: rc %d %s" % (r.returncode, r.stderr[-80:])
     q, c, out = fresh("ascii", QUESTION.replace("journals", "journaux \u00e9t\u00e9"))
-    # an ASCII locale for real: no -I here (it ignores the two variables that stop Python from coercing C to UTF-8); the cwd
-    # is a fresh dir, so nothing there can shadow a module
+    # an ASCII locale for real: no -I or -E here (they ignore the two variables that stop Python from coercing C to UTF-8); -s
+    # keeps the user's site-packages out, and a script run by path puts only its own folder on sys.path, never the cwd
     env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "PYTHONCOERCECLOCALE": "0", "PYTHONUTF8": "0"}
-    r = subprocess.run([sys.executable, "-B", str(SCRIPT), "brief", "--question", str(q), "--out", str(out), "--card", str(c)],
+    r = subprocess.run([sys.executable, "-B", "-s", str(SCRIPT), "brief", "--question", str(q), "--out", str(out), "--card", str(c)],
                        capture_output=True, text=True, env=env, encoding="utf-8", cwd=str(q.parent))
     if r.returncode:
         return "brief under LANG=C: rc %d %s" % (r.returncode, r.stderr[-120:])
     d = out.parent / "ans"
     for lens in LENSES:
         write(d / ("lens-%s.answer.md" % lens), vote("A", "\u00e9t\u00e9"))
-    r = subprocess.run([sys.executable, "-B", str(SCRIPT), "call", "--question", str(q), "--answers", str(d)],
+    r = subprocess.run([sys.executable, "-B", "-s", str(SCRIPT), "call", "--question", str(q), "--answers", str(d)],
                        capture_output=True, text=True, env=env, encoding="utf-8", cwd=str(q.parent))
     return None if not r.returncode and "\u00e9t\u00e9" in r.stdout else "call under LANG=C: rc %d %s" % (r.returncode, r.stderr[-120:])
 
@@ -376,6 +415,9 @@ for name, fn in (("brief: five briefs quoting the question in a longer fence, th
                  ("call: the plain form; a missing dir or bad question exits 2; --answer-path reads those files", call_plain_and_refused),
                  ("call: a decorated Reason line keeps the maintainer veto; a fenced one is not read", call_reason_forms),
                  ("call: only a listed reason counts as the Reason line; a why labelled Reason is still a why", call_reason_listed),
+                 ("call: at least one listed reason carries the veto; two are recorded once each", call_two_reasons),
+                 ("call: the Question line and each why are cut at a word, with a mark", call_cuts_at_words),
+                 ("call: the Question line is the first paragraph, ended by a fence; a title keeps its own mark", call_ask_paragraph),
                  ("call: each why is its first line, cut to 200 characters", call_why_cut),
                  ("call: a fence closes only on its own character and length; `a.` votes A; an option may carry both marks", call_fences_and_tokens),
                  ("call: a tie the recommendation does not break does not claim it did", call_tie_wording),

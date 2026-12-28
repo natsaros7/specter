@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the Board in the factory (v480 task 2, #371)
+
+- A seat that calls `board` with a `## Question for the Board` convenes the five lenses through `convene.py`, outside
+  `max_dispatches`, once per task until a maintainer reset. A counted call holds the task at the Board with the call,
+  its reasons and the meeting's USD and seconds; a split, a maintainer vote or a hand-off goes to the maintainer with
+  the ranked options. A lens or count failure holds at the Board and says why.
+- `convene.py call` cuts the record at a word with `...`, and a `maintainer` vote needs at least one listed reason.
+
 ### Added, `convene.py`: the Board's tool (v480 task 1, #371)
 
 - `convene.py brief` writes one brief per lens (planner, build, inspection, operations, maintainer) from a question file

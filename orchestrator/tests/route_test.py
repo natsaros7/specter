@@ -97,6 +97,21 @@ def cause_of(node):
     return None
 
 
+class QuestionTest(unittest.TestCase):
+    """[REQ-V480-03] parse_call returns the seat's question for the Board; validity is as before."""
+    def test_should_return_the_question_section_when_a_board_call_carries_one(self):
+        got = route.parse_call(answer("board", extra="\n## Question for the Board\n\nKeep it?\n\nA. yes\nB. no\nRecommended: A\n"))
+        self.assertEqual(got["question"], "Keep it?\n\nA. yes\nB. no\nRecommended: A")
+
+    def test_should_return_no_question_when_there_is_none_or_two(self):
+        self.assertIsNone(route.parse_call(answer("board"))["question"])
+        two = "\n## Question for the Board\nA?\n\n## Question for the Board\nB?\n"
+        self.assertIsNone(route.parse_call(answer("board", extra=two))["question"])
+
+    def test_should_keep_the_call_valid_when_the_question_is_malformed(self):
+        self.assertEqual(route.parse_call(answer("board", extra="\n## Question for the Board\n\n"))["call"], "board")
+
+
 class CauseTest(unittest.TestCase):
     """[REQ-V280-02] The map's causes, the decision rule, and the brief's cause line."""
     def test_should_give_every_kind_a_cause_from_causes_and_decision_none(self):

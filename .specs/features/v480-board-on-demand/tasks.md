@@ -38,17 +38,29 @@ sends `decision` halts to the build manager first. No config key. No installer c
   counts now. Also: an `--answer-path` without `{lens}` exits 2 (one
   answer counted five times), an `--out` naming a file exits 2, briefs and output are UTF-8 under any locale, a tie the
   recommendation did not break no longer claims it did, and a hand-off call says so.
-- [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V480-03] [REQ-V480-05]
-  Touches: new `orchestrator/convene.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
+- [x] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V480-03] [REQ-V480-05]
+  Touches: new `orchestrator/meeting.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
   bounds), `orchestrator/dispatch.py` (a read-only `board` role set at every seat check: runner, cap, worktree, usage;
   the seat comment), new `orchestrator/prompts/lens.md`,
-  `orchestrator/prompts/manager.md` (the question, hand-off options), `orchestrator/tests/route_test.py`. Shell (the
-  controller): o23.
+  `orchestrator/prompts/manager.md` (the question, hand-off options), `orchestrator/tests/route_test.py`, new
+  `orchestrator/tests/meeting_test.py`. Shell (the controller): o23.
+  Built also: `orchestrator/task.py` (the mixin), `orchestrator/kitload.py` (`KIT_SURFACE` names the Board card),
+  `orchestrator/fakes/manager.py` (a lens answer, `boardq`), `orchestrator/tests/dispatch_test.py`,
+  `orchestrator/tests/sections/escalate.sh` (o23 f); task 1's follow-ups in `kit/scripts/convene.py` and
+  `tests/convene_test.py`; task 5's review wording in the eval.
   Goal: a Board-rung call from a seat is decided by the Board, and a split reaches the maintainer as ranked options
   Read: design.md Convene, Bounds, A split or a hand-off; `orchestrator/route.py`; `orchestrator/follow_up.py` (the child);
   `orchestrator/dispatch.py#dispatch_once`; `orchestrator/core.py#child_env`; `orchestrator/workspace.py#at_base`
   Do: red first: route_test's Board cases fail; then the mixin. Guarded: built by hand on deep; deep adversarial review
-  Verify: `cd orchestrator && python3 tests/route_test.py` exits 0; o23 by the controller; then the full gates
+  Verify: `cd orchestrator && python3 tests/route_test.py && python3 tests/meeting_test.py` exits 0; o23 by the
+  controller; then the full gates
+  Built 2026-12-28 (#371): `meeting.Meeting.convene` (named `meeting`, since a `convene` module would be shadowed by
+  the kit script on the path). route_test 3 new (the question); meeting_test 18 (the Board's hold, split, hand-off, a
+  live release, each failure note, a child in `-I`, partial cost; split from route_test for the 400-line budget),
+  dispatch_test 3 new (a lens on `runners.planner` at the cap, its worktree trip, its cost), convene_test 24, o23 f.
+  41 mutants red; Python 3.8 green. Task 1's follow-ups: the record cuts at a word with `...`, the ask ends at its
+  first paragraph, and a `maintainer` vote needs at least one listed reason (the round 3 reviewer's suggestion on
+  #915, the coordinator's OK).
 - [ ] 3 **The call carried forward.** The next run reads it; `decision` goes to the build manager · after: 2 — [REQ-V480-04] [REQ-V480-06]
   Touches: `orchestrator/route.py` (`release` takes marker, key and note and reads `own(h)`; `own(h)`; the live Board
   release check), `orchestrator/resume.py` (`history` returns the reset line with its run id and sha256),

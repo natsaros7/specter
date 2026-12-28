@@ -20,13 +20,14 @@ the answer shape and where the answer goes (P with {lens} replaced, default DIR/
 call reads the five answers from those paths (default DIR/lens-{lens}.answer.md, DIR being --answers). A valid answer
 has, outside fences, exactly one `## Vote` section holding exactly one token (a key of the question, or `maintainer`;
 backticks, stars and a trailing period aside), and exactly one `## Why` section with a line that is not its `Reason:`
-line; a `maintainer` vote has exactly one `Reason: goal change` or `Reason: reserved item` line (backticks, stars, a
-bullet, the case and a trailing period aside, so the veto is not lost to formatting). Anything else, or a
-missing or unreadable file, is invalid. The rule, in order: a valid maintainer vote, fewer than 4 valid answers, or no
-option with 4 votes goes to the maintainer; else the option with 4 or 5 votes is the call. It prints the escalate
-playbook's decision record or its escalation to the maintainer (options ranked by votes, Recommended breaking a tie),
-each lens's why cut to its first line and 200 characters; a hand-off call says so in a last line. --json prints {"call": key or "maintainer", "handoff",
-"votes", "invalid" (lens names), "reason", "door", "text"}. Exit 0 either way; 2 on bad input.
+line; a `maintainer` vote has at least one `Reason: goal change` or `Reason: reserved item` line (backticks, stars, a
+bullet, the case and a trailing period aside, so the veto is not lost to formatting; each listed reason is recorded
+once). Anything else, or a missing or unreadable file, is invalid. The rule, in order: a valid maintainer vote, fewer
+than 4 valid answers, or no option with 4 votes goes to the maintainer; else the option with 4 or 5 votes is the call.
+It prints the escalate playbook's decision record or its escalation to the maintainer (options ranked by votes,
+Recommended breaking a tie), each lens's why cut to its first line and 200 characters, the question to 300, at a word,
+with "..."; a hand-off call says so in a last line. --json prints {"call": key or "maintainer", "handoff", "votes",
+"invalid" (lens names), "reason", "door", "text"}. Exit 0 either way; 2 on bad input.
 """
 import json
 import re
@@ -116,9 +117,12 @@ def question(path):
             handoff, oneway = handoff or t.endswith(MARKS[0]), oneway or t.endswith(MARKS[1])
             t = t[:-len(MARKS[0] if t.endswith(MARKS[0]) else MARKS[1])].rstrip()
         parsed.append((k, t, handoff, oneway))
-    ask, seen = [], False  # the first paragraph after the title that is not an option or the Recommended line
-    for _, l in plain:
+    ask, seen, prev = [], False, None  # the first paragraph after the title that is not an option or the Recommended line
+    for i, l in plain:
         t = l.strip()
+        if ask and i != prev + 1:
+            break  # a fence ends the paragraph: unfenced() left a gap where its lines were
+        prev = i
         if not seen:
             seen = t == first.strip()
         elif t and not OPTION.match(t) and not t.startswith("Recommended:"):
@@ -126,7 +130,16 @@ def question(path):
         elif ask:
             break
     ask = " ".join(ask) or first.strip()
-    return {"title": first.strip(), "ask": ask[:300], "options": parsed, "recommended": recs[0], "text": text}
+    return {"title": first.strip(), "ask": cut(ask, 300), "options": parsed, "recommended": recs[0], "text": text}
+
+
+def cut(text, n):
+    """text, or the words of it that fit in n characters with "..." after them: a cut never splits a word."""
+    if len(text) <= n:
+        return text
+    head = text[:n - 2]
+    head = head[:head.rfind(" ")] if " " in head else head[:n - 3]
+    return head.rstrip(" ,;:") + "..."
 
 
 def cells(row):
@@ -240,11 +253,11 @@ def answer(path, keys):
     vote = token.upper() if token.upper() in keys else token.lower()
     if vote not in keys and vote != "maintainer":
         return None
-    reasons = [r for r in (reason_of(l) for _, l in unfenced(lines)) if r in REASONS]  # a note labelled Reason is prose
+    listed = {reason_of(l) for _, l in unfenced(lines)} & set(REASONS)  # a note labelled Reason is prose
     why = [l for l in whys[0] if reason_of(l) not in REASONS]
-    if not why or (vote == "maintainer" and len(reasons) != 1):
+    if not why or (vote == "maintainer" and not listed):
         return None
-    return {"vote": vote, "why": why[0][:200], "reason": reasons[0] if vote == "maintainer" else None}
+    return {"vote": vote, "why": cut(why[0], 200), "reason": ", ".join(r for r in REASONS if r in listed) if vote == "maintainer" else None}
 
 
 def plural(n):
@@ -299,7 +312,8 @@ def call(argv):
             if invalid else []
         best = "the most votes" if votes[ranked[0]] > votes[ranked[1]] else \
             "the convener's recommendation breaks the tie" if ranked[0] == q["recommended"] else "a tie, broken by key order"
-        text = "\n".join(["Context: %s. The Board did not reach a call: %s." % (q["title"], up), "Question: %s" % q["ask"]] + quorum
+        title = q["title"] if q["title"].endswith((".", "?", "!")) else q["title"] + "."
+        text = "\n".join(["Context: %s The Board did not reach a call: %s." % (title, up), "Question: %s" % q["ask"]] + quorum
                          + ["What was considered: the five lenses' votes (%s):" % tally] + lines + ["Proposals (up to 3):"]
                          + ["  %d. %s. %s (%s)" % (i + 1, k, opt[k][0], plural(votes[k])) for i, k in enumerate(ranked)]
                          + ["Recommendation: %s, %s" % (ranked[0], best)])

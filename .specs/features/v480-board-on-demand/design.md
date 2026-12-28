@@ -37,20 +37,25 @@ file is written.
 
 **`call`** ([REQ-V480-02]). Reads the five answers from the same answer paths. A valid answer has exactly one `## Vote`
 section holding exactly one token (a key of the question, or `maintainer`), a `## Why` section with at least one
-non-empty line, and for a `maintainer` vote exactly one `Reason:` line naming `goal change` or `reserved item`. The rule,
+non-empty line, and for a `maintainer` vote at least one `Reason:` line naming `goal change` or `reserved item`, each
+listed reason recorded once (amended in task 2: the round 3 reviewer's suggestion on #915, the coordinator's OK of
+2026-12-28; with exactly one, a vote naming both reasons was void and four votes decided a reserved item). The rule,
 in order: a valid `maintainer` vote sends it to the maintainer (one lens may hand a goal change or a reserved item to its
 owner); fewer than 4 valid answers sends it to the maintainer with a quorum line; one option with 4 or 5 valid votes is
 the call; anything else is a split. A call on an option marked `(maintainer)` is a hand-off: the record is written and
 `handoff` is true, so the convener sends it to the maintainer with the Board's reasoning instead of rerunning. The
 record and the escalation use the playbook's templates, so a session pastes the output as it is. Each lens's why is cut
-to its first line and 200 characters; the full answers stay where they were written.
+to its first line and 200 characters, and the question to 300, at a word boundary with `...` (task 2: a mid-word cut
+read as a mistake in the proof); the full answers stay where they were written.
 
 ### The factory ([REQ-V480-03] to [REQ-V480-06])
 
 **Convene** ([REQ-V480-03]). `parse_call` returns the seat's `## Question for the Board` section as `question` and
 leaves validity as it is; story seats (`StorySeat`, `organize.py`) ignore the key. `route.Route.route` gets one branch:
 in a task run, a valid `board` call with a question, and no live Board release (below), calls
-`convene.Convene.convene` (a new mixin, `orchestrator/convene.py`, beside `route.py`). It writes the question to the run's
+`meeting.Meeting.convene` (a new mixin, `orchestrator/meeting.py`, beside `route.py`; renamed in task 2 from
+`convene.py`, because kitload puts `kit/scripts/` first on `sys.path`, where the kit's `convene.py` would shadow a
+module of that name, as `follow_up.py` found). It writes the question to the run's
 work dir, runs `convene.py brief` (the base's `board.md`, read with `at_base`, as `--card`; each lens's outbox report as
 its answer path), dispatches the five lenses one after another (`dispatch_once("board", "lens", f"lens-{lens}", None,
 brief=...)`, a new template `orchestrator/prompts/lens.md`: read the brief, write the answer to the report path, change
@@ -150,7 +155,7 @@ the seat weighed, and that an option only a person can carry out ends in `(maint
 |---|---|
 | One kit script; the factory runs its `brief` and `call` as children | One brief writer and one counter for sessions and the factory, as v270 shares `inspection.py` |
 | The lens table lives in `board.md` | The card is what agents are briefed with; the script reads it, so the lenses cannot drift from the card |
-| `orchestrator/convene.py`, not a `board_*` module | `orchestrator/board*.py` is the control room's; the name keeps the two apart |
+| `orchestrator/meeting.py`, not a `board_*` module nor `convene.py` | `orchestrator/board*.py` is the control room's; `kit/scripts/convene.py` comes first on `sys.path` once kitload runs |
 | A new marker and reset row (`board`), not `release` | The next run must tell a Board call from a seat's release: only the Board's is carried, and only the Board's bound sends a second halt to the maintainer |
 | `board-call.md` from the kept work dir, checked by its sha256 on the reset row | Anyone with write access can edit a bot's comment; the local record and its digest are what the run wrote |
 | The record inline in the prompts, not a mounted file | Only the reviewer's box mounts the read-only inputs; a file the builder cannot open is no input |
@@ -176,8 +181,9 @@ stands alone. Story holds and the Organizer can convene through the same `Conven
 - `tests/convene_test.py` (new, run by a G3 section line beside `inspection_test.py`): `brief` (valid, `--card`,
   `--answer-path`, each refusal, nothing written on refusal), `call` (each rule of [REQ-V480-02], invalid shapes, the
   tie, the hand-off, `--json`).
-- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the Board branch with a fake dispatch and a
-  fake child (five lenses, each failure note, the lens trip); the release under the `board` marker with the digest; the
+- `orchestrator/tests/meeting_test.py` (new, task 2): the Board branch with a fake dispatch and a fake child (five
+  lenses, each failure note, the lens trip).
+- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the release under the `board` marker with the digest; the
   next run's inline record and the digest refusal; the second halt to the maintainer; a maintainer reset in this run and
   in an earlier one; a hand-off and a split posted held at the maintainer with the cost line; `own(h)` for a task's and a
   story's `decision`; a build seat's release of a task `decision` halt.
