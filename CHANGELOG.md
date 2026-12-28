@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `convene.py`: the Board's tool (v480 task 1, #371)
+
+- `convene.py brief` writes one brief per lens (planner, build, inspection, operations, maintainer) from a question file
+  with 2 or 3 options and the Board card's new Lenses table. `convene.py call` reads the five answers strictly and
+  counts them: 4 of 5 for one option is the call, with the dissent written down; anything less, or one lens naming a
+  goal change or a reserved item, prints the escalation to the maintainer with the options ranked by votes.
+
 ### Changed, the control room opens on the stories (v470, #908)
 
 - `/` lists the stories: Waiting on you, Working now, Finished today. Each shows five stations (Spec, Your OK, Build, Final

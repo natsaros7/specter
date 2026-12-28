@@ -1,4 +1,4 @@
-# v470 Board on demand — Tasks
+# v480 Board on demand — Tasks
 
 Deploy impact: kit and orchestrator. Projects get `kit/scripts/convene.py` (`brief`, `call`) and the Board card's Lenses
 table on upgrade. Specter's factory convenes the Board on a seat's `board` call, carries the call into the next run, and
@@ -18,7 +18,7 @@ sends `decision` halts to the build manager first. No config key. No installer c
   origin/main --scope origin/main`, rc captured, output under `$TMPDIR`; the gates line filled by `inspection.py
   gates-line`.
 
-- [ ] 1 **The kit tool.** `convene.py brief` and `call`, the card's Lenses table — [REQ-V470-01] [REQ-V470-02]
+- [x] 1 **The kit tool.** `convene.py brief` and `call`, the card's Lenses table — [REQ-V480-01] [REQ-V480-02]
   Touches: new `kit/scripts/convene.py` (`brief` with `--card` and `--answer-path`, `call` with the hand-off), new
   `tests/convene_test.py`, `kit/roles/board.md` (Lenses table),
   `tests/sections/track.sh` (one line running the test), `docs/reference.md` (one line).
@@ -29,7 +29,16 @@ sends `decision` halts to the build manager first. No config key. No installer c
   adversarial review. Python 3.8, at most 500 lines
   Verify: `python3 tests/convene_test.py` exits 0; the mutants the PR names each turn a case red; then the full gates
   through `gates.py --head`
-- [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V470-03] [REQ-V470-05]
+  Built 2026-12-28 (#371): `kit/scripts/convene.py`, `tests/convene_test.py` (21 cases, G3 section 33f, listed in
+  `tests/sections.order`), the Lenses table in `kit/roles/board.md`, `docs/reference.md`. 48 mutants red; green on
+  Python 3.8. The json also carries `door`, which tasks 2 and 3 read. Deep review round 1 (BLOCKED): a `Reason:` line in
+  backticks, as the brief itself showed it, was not read, so a maintainer lens's veto dropped and four votes became the
+  call; a Reason line is now read with its decoration aside. Round 2 (BLOCKED): that fix counted any line labelled
+  Reason, so a bulleted note beside the listed reason dropped the veto again; only a line naming a listed reason
+  counts now. Also: an `--answer-path` without `{lens}` exits 2 (one
+  answer counted five times), an `--out` naming a file exits 2, briefs and output are UTF-8 under any locale, a tie the
+  recommendation did not break no longer claims it did, and a hand-off call says so.
+- [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V480-03] [REQ-V480-05]
   Touches: new `orchestrator/convene.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
   bounds), `orchestrator/dispatch.py` (a read-only `board` role set at every seat check: runner, cap, worktree, usage;
   the seat comment), new `orchestrator/prompts/lens.md`,
@@ -40,7 +49,7 @@ sends `decision` halts to the build manager first. No config key. No installer c
   `orchestrator/dispatch.py#dispatch_once`; `orchestrator/core.py#child_env`; `orchestrator/workspace.py#at_base`
   Do: red first: route_test's Board cases fail; then the mixin. Guarded: built by hand on deep; deep adversarial review
   Verify: `cd orchestrator && python3 tests/route_test.py` exits 0; o23 by the controller; then the full gates
-- [ ] 3 **The call carried forward.** The next run reads it; `decision` goes to the build manager · after: 2 — [REQ-V470-04] [REQ-V470-06]
+- [ ] 3 **The call carried forward.** The next run reads it; `decision` goes to the build manager · after: 2 — [REQ-V480-04] [REQ-V480-06]
   Touches: `orchestrator/route.py` (`release` takes marker, key and note and reads `own(h)`; `own(h)`; the live Board
   release check), `orchestrator/resume.py` (`history` returns the reset line with its run id and sha256),
   `orchestrator/escalate.py` (the second-halt rule before `routable`; `own(h)` where it posts, journals and prints the
@@ -53,15 +62,15 @@ sends `decision` halts to the build manager first. No config key. No installer c
   `orchestrator/route.py#released_once`; `orchestrator/escalate.py`
   Do: red first; guarded: built by hand on deep; deep adversarial review
   Verify: `cd orchestrator && python3 tests/route_test.py` exits 0; o23; then the full gates
-- [ ] 4 **The seat on paper.** Roster, card, playbook, org chart · after: 3 — [REQ-V470-07]
+- [ ] 4 **The seat on paper.** Roster, card, playbook, org chart · after: 3 — [REQ-V480-07]
   Touches: `kit/roles/README.md`, `kit/roles/board.md`, `kit/playbooks/escalate.md`, `docs/design/docs_diagrams.py`
   (ROSTER), `kit/docs/org-chart.html`, `orchestrator/README.md`, `CHANGELOG.md`.
   Goal: the docs say where the Board runs, and nothing still says "retros only"
   Read: design.md Spec and doc impact
   Do: edit; regenerate the chart (`python3 docs/design/docs_diagrams.py`)
   Verify: `sh tests/gates.sh --only G4` exits 0; `! grep -q "retros only" kit/roles/README.md kit/roles/board.md` exits 0
-- [ ] 5 **Proof.** The kit tool decides one real open question of this repo; the eval · after: 1 — [REQ-V470-08] [REQ-V470-09]
-  Touches: new `docs/evals/<date>-v470-board-proof.md`.
+- [ ] 5 **Proof.** The kit tool decides one real open question of this repo; the eval · after: 1 — [REQ-V480-08] [REQ-V480-09]
+  Touches: new `docs/evals/<date>-v480-board-proof.md`.
   Goal: a real question decided by five lenses and a count, posted on its issue, with its USD and seconds
   Read: design.md What each step costs and saves
   Do: pick an open trade-off on the board (the coordinator names it); write the question file; run `brief`; dispatch five

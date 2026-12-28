@@ -91,6 +91,8 @@ python3 .specs/kit/scripts/handover.py --pr N --repo R --task FEATURE/N [--shots
 python3 .specs/kit/scripts/inspection.py brief --specs .specs --range B...H --feature F --out D [--since P --prev V] [--who W]  # the review depth from the label, review.patch and brief.md ending in the Review block to fill (with --since: fix.patch and the old blockers to close)
 python3 .specs/kit/scripts/inspection.py gates-line --review V --gates G  # the review's gates line to rc 0 or 1 from the gate file, at the same sha
 python3 .specs/kit/scripts/inspection.py follow-up --repo O/N --integration B --feature F --requirements R [--pr N,N] [--json]  # the story's follow-up issue: merged PRs' advisories and the Out of scope (prints; track.py file files it); --pr: only those PRs, for task PRs that went straight to the default branch
+python3 .specs/kit/scripts/convene.py brief --question Q --out D [--card C] [--answer-path P] [--who W]  # the Board: one brief per lens (planner, build, inspection, operations, maintainer) from a question file with 2 or 3 options
+python3 .specs/kit/scripts/convene.py call --question Q --answers D [--answer-path P] [--json]  # the Board's call counted from the five answers: 4 of 5 for one option, else up to 3 ranked options for the maintainer
 python3 .specs/kit/scripts/merge_bar.py <pr> --repo R [--specs S] [--config FILE] [--skip-track]  # merge a task PR at the bar (exit 3: merged, clear, audit)
 python3 .specs/kit/scripts/main_bar.py <pr> --repo R --review V [--specs S] [--out D] [--rounds N]  # a PR into the default branch: merge the base in, gate it, fill, check, provenance, the merge line
 python3 .specs/kit/scripts/merge_bar.py --audit --repo R [--config FILE] [--skip-track]  # landing audit; --skip-track: no board

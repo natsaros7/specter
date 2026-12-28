@@ -1,4 +1,4 @@
-# v470 Board on demand — Design
+# v480 Board on demand — Design
 
 The Board meets on a written question with 2 or 3 options. Five fresh agents, one per lens, each vote for one option or
 send it to the maintainer, with their evidence. A rule counts the votes: 4 of 5 for one option is the call, and the
@@ -24,18 +24,18 @@ and what the next run reads: built by hand on deep, reviewed deep and adversaria
   journals only; this run's own reset (a maintainer's, rows 8 and 14) is `run.reset_row`, which is why `released_once`
   checks both. A `board` row also needs its run id and sha256, so `history` returns the row's line, not only its name.
 
-## Approach ([REQ-V470-01] to [REQ-V470-09])
+## Approach ([REQ-V480-01] to [REQ-V480-09])
 
 ### The kit tool
 
-**`brief`** ([REQ-V470-01]). Reads the question file and checks it: a plain title line, 2 or 3 options keyed `A.` to
+**`brief`** ([REQ-V480-01]). Reads the question file and checks it: a plain title line, 2 or 3 options keyed `A.` to
 `C.` (each key once), one `Recommended:` naming an option. Reads the Lenses table (lens, what it weighs) from `--card`, so
 the card stays the one source; a session's default is the installed card, the factory passes the base's. Writes one brief
 per lens: who convened (`--who`), the lens's row, the question in a fence marked as data, the answer shape, and the
 answer path (`--answer-path`, `{lens}` replaced). A bad question or a card without the five lenses exits 2 before any
 file is written.
 
-**`call`** ([REQ-V470-02]). Reads the five answers from the same answer paths. A valid answer has exactly one `## Vote`
+**`call`** ([REQ-V480-02]). Reads the five answers from the same answer paths. A valid answer has exactly one `## Vote`
 section holding exactly one token (a key of the question, or `maintainer`), a `## Why` section with at least one
 non-empty line, and for a `maintainer` vote exactly one `Reason:` line naming `goal change` or `reserved item`. The rule,
 in order: a valid `maintainer` vote sends it to the maintainer (one lens may hand a goal change or a reserved item to its
@@ -45,9 +45,9 @@ the call; anything else is a split. A call on an option marked `(maintainer)` is
 record and the escalation use the playbook's templates, so a session pastes the output as it is. Each lens's why is cut
 to its first line and 200 characters; the full answers stay where they were written.
 
-### The factory ([REQ-V470-03] to [REQ-V470-06])
+### The factory ([REQ-V480-03] to [REQ-V480-06])
 
-**Convene** ([REQ-V470-03]). `parse_call` returns the seat's `## Question for the Board` section as `question` and
+**Convene** ([REQ-V480-03]). `parse_call` returns the seat's `## Question for the Board` section as `question` and
 leaves validity as it is; story seats (`StorySeat`, `organize.py`) ignore the key. `route.Route.route` gets one branch:
 in a task run, a valid `board` call with a question, and no live Board release (below), calls
 `convene.Convene.convene` (a new mixin, `orchestrator/convene.py`, beside `route.py`). It writes the question to the run's
@@ -66,7 +66,7 @@ not finish did not happen. A lens tripwire is posted held at the maintainer, as 
 times `timeout_s`. Per task: one meeting until a maintainer reset. `route.py`'s docstring and `dispatch.py`'s seat
 comment say so.
 
-**A call** ([REQ-V470-04]). The record section alone, quoted masked as a seat's (`escalation.section`, `review.MASK`),
+**A call** ([REQ-V480-04]). The record section alone, quoted masked as a seat's (`escalation.section`, `review.MASK`),
 with a cost line (`- cost: <usd> USD, <seconds> s`), goes out through `route.Route.release`, which takes the marker, key
 and note as arguments: the Board's are `board`, `task=<f>/<n> run=<id>` and "released by the Board: the next run gets
 its call". A masked or cut record is no call, as `parse_call` treats a seat's. The record is written to `board-call.md`
@@ -91,10 +91,10 @@ second-halt rule sits in `escalate`, before `routable`, so it sees every halt: a
 halts again posts held at the maintainer with the fixed note "the Board called this task once since its last
 maintainer reset", with no seat and no Board.
 
-**A split or a hand-off** ([REQ-V470-05]). The escalation, or the hand-off's record, goes into the held post through the
+**A split or a hand-off** ([REQ-V480-05]). The escalation, or the hand-off's record, goes into the held post through the
 existing `decision` argument of `post_body`, quoted masked, with the cost line, at rung maintainer.
 
-**`decision` halts** ([REQ-V470-06]). The kinds table is unchanged. `Route` gets `own(h)`, the rung a halt starts at:
+**`decision` halts** ([REQ-V480-06]). The kinds table is unchanged. `Route` gets `own(h)`, the rung a halt starts at:
 for a task run, a `decision` halt whose cause is neither environment nor impossible task starts at the build manager;
 `StorySeat` keeps `escalation.rung(h.kind)`. Every place that reads a halt's starting rung reads `own(h)`: `routable`,
 `consult`, `route` and `release` in `route.py`, and the rung `escalate.py` posts, journals and prints. The seat prompt
@@ -174,7 +174,7 @@ stands alone. Story holds and the Organizer can convene through the same `Conven
 ## Tests
 
 - `tests/convene_test.py` (new, run by a G3 section line beside `inspection_test.py`): `brief` (valid, `--card`,
-  `--answer-path`, each refusal, nothing written on refusal), `call` (each rule of [REQ-V470-02], invalid shapes, the
+  `--answer-path`, each refusal, nothing written on refusal), `call` (each rule of [REQ-V480-02], invalid shapes, the
   tie, the hand-off, `--json`).
 - `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the Board branch with a fake dispatch and a
   fake child (five lenses, each failure note, the lens trip); the release under the `board` marker with the digest; the
@@ -190,13 +190,13 @@ Projects get `convene.py` and the card's lens table on upgrade; nothing runs it 
 gets the Board on the next release. No config key. No installer change. Rollback: revert the task PR; the controller's
 shell lines go with it.
 
-## Proof ([REQ-V470-08])
+## Proof ([REQ-V480-08])
 
 The kit tool decides one real open question of this repo in a session, posted on its issue; the eval counts
 the five dispatches and names what the session still did by hand. The factory path is shown by G6 with a fake
 dispatch: no factory runs on specter, and a real Board-rung halt elsewhere cannot be planted.
 
-## Spec and doc impact ([REQ-V470-07])
+## Spec and doc impact ([REQ-V480-07])
 
 `kit/roles/README.md` (Seat today), `kit/roles/board.md` (seat line, Lenses table, Inputs and outputs),
 `kit/playbooks/escalate.md` (step 4, Until the code lands), `orchestrator/prompts/manager.md` (the question, hand-off

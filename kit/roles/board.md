@@ -26,6 +26,18 @@ Maintainer. Any manager or the Organizer convenes you with a written question; a
 - **Retro analysis.** Each lens judges the wave or story through its view, on standard; the Organizer synthesises.
 - Recording planned trust-layer changes, and tightening a gate after a retro or a gate inspection.
 
+## Lenses
+
+One fresh agent per lens weighs the question through its view only. `convene.py brief` reads this table.
+
+| Lens | Weighs |
+|---|---|
+| planner | The spec and the plan: does the option fit the approved design and scope, and what do the next tasks need |
+| build | Building it: the code it touches, the effort, what breaks, whether a builder can carry it out |
+| inspection | The bar: what review and the gates would catch or miss, and the risk to the trust layer |
+| operations | Running it: cost, wall time, infrastructure, cleanup, what fails when nobody is watching |
+| maintainer | The owner's view: the goal, the reserved list, one-way doors, what the maintainer needs to hear |
+
 ## Decides alone
 
 The Board rows of the decision rights in [README.md](README.md#decision-rights): a design change, going over the story
