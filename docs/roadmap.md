@@ -70,7 +70,8 @@ The factory is drawn as a small company ([org chart](../kit/docs/org-chart.html)
 Gates & tools hold their seats in full. The Planner mostly does: the spec station and the fix round are code, while the
 goal brainstorm is by hand. The Organizer and the Operations manager hold theirs in part. The Build manager answers
 routed halts only; the Inspection manager also sets each review's depth and, since 0.17, files a story's one follow-up
-issue. The Board sits for retros only, and gate inspection is not built.
+issue. The Board meets in code when a manager seat in a task run calls it with a written question, and through
+`convene.py` in a session; gate inspection is not built.
 
 Next, for 0.18 (the [milestones](https://github.com/natsaros7/specter/milestones) hold the issues):
 
@@ -103,7 +104,7 @@ The maintainer set the operating model on 2026-12-04 (#343, picture in
 | 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | In part: one story issue, its plan, its task PRs and, since 0.17, its one follow-up issue sit on GitHub. |
 | 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR, and the control room shows its pick order. Waves and phases are by hand. |
 | 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats; most managers answer only those. |
-| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | In part: the ladder and its rungs are code; the Board sits for retros only; the three-option brief is parked (#504). |
+| 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | In part: the ladder and its rungs are code; the Board meets on a seat's written question; the three-option brief is parked (#504). |
 | 6 | **A retro after every wave.** | By hand: [the retro ledger](retro/ledger.md). A retro gate is a parked follow-up (#508). |
 | 7 | **A recurring issue becomes a rule:** a scripted gate, so it can't happen again. | Yes, by hand: each bug the url-shortener runs found became a fix and a test, all four by 2026-12-22. |
 | 8 | **Self-improvement without rule bloat:** gate inspection keeps, loosens, merges or retires gates. | Not built: the gate inspection seat is empty. |

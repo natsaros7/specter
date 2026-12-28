@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the Board's seat on paper (v480 task 4, #371)
+
+- The roster, the Board card, the escalate playbook, the org chart, the ladder, the roadmap and the orchestrator README
+  say where the Board meets: on a manager seat's `board` call with a written question in a factory task run, and
+  through `convene.py` in a session (the playbook's step 4 now runs it). Other Board-rung holds wait for a person;
+  retros as before.
+
 ### Added, the Board in the factory (v480 task 2, #371)
 
 - A seat that calls `board` with a `## Question for the Board` convenes the five lenses through `convene.py`, outside
