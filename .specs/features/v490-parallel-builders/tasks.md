@@ -37,7 +37,7 @@ key. No installer change.
   mutants of the pattern (`nil`, any word) turn both suites red.
 - [x] 2 **Done on merge; the organizer ticks at close.** The merged set in the ready rule, precheck and stage; `--batch` above 1; the close tick commit; `form` without the adjacent-line rule · after: 1 — [REQ-V490-02] [REQ-V490-06]
   Touches: `orchestrator/core.py` (`ready_tasks`; at the 400-line budget), `orchestrator/platform_gh.py` (the merged
-  reader), `orchestrator/story_pr.py` (`merged`, `close`), `orchestrator/organize.py` (`tip_stage`; at 394 lines),
+  reader), `orchestrator/story_pr.py` (`close`; its `merged` moves to `task_loop.py`), `orchestrator/organize.py` (`tip_stage`; at 394 lines),
   `orchestrator/task_loop.py` (`run_tasks`, `child`'s `--batch` above 1), `orchestrator/prepare.py` (`precheck`),
   `orchestrator/build.py` (`write_tick` under `--batch`), `orchestrator/batch.py` (`form`, `checkbox_lines`),
   `orchestrator/publish.py` (the integration ruleset `shortcut:`), `orchestrator/tests/batch_test.py`, a new

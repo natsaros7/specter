@@ -48,9 +48,9 @@ The kit's new-feature playbook says the same in one line. `spec_graph.py` is a k
 ### Done on merge; the organizer ticks ([REQ-V490-02])
 
 **The merged set.** One reader returns the numbers of merged tasks for a feature: the bot's PRs from
-`orch/<f>/task-<n>` into `orch/<f>/integration` in state MERGED (`story_pr.py#merged` today, which the organizer uses).
-It moves to `Platform` (`platform_gh.py`), so the child's precheck can call it too. The bot check is
-`Platform.is_our_bot` on the author.
+`orch/<f>/task-<n>` into `orch/<f>/integration` in state MERGED. It was the organizer's own; it lives in
+`platform_gh.py#merged_tasks`, so the child's precheck can call it too, and the organizer reads it through
+`task_loop.py#merged`. The bot check is `Platform.is_our_bot` on the author.
 
 **The ready rule.** `core.ready_tasks(tasks_md, merged=())` counts a task in `merged` as done, and does not list it as
 open. `core.py` is at the 400-line budget, so the change replaces lines and adds none. Callers:
