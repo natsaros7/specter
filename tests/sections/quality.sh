@@ -188,6 +188,32 @@ grep -q '^unset .*GUARDS' "$KIT/.githooks/pre-push" || { echo "FAIL: 34d: pre-pu
   kill -TERM "$gp"; grc=0; wait "$gp" || grc=$?; b1=$(cat "$KT/beat"); sleep 0.5  # a run still going keeps counting
   [ "$grc" = 143 ] && [ -n "$b1" ] && [ "$b1" = "$(cat "$KT/beat")" ] && [ "$(ls "$KT")" = beat ] \
     || fail "34d: TERM kills the runs and removes the copies (rc=$grc, beat $b1 then $(cat "$KT/beat"), left: $(ls "$KT" | tr '\n' ' '))" ) || r=1
+# #907: the kernel may hand the TERM to a worker thread; Python runs the handler only in the main thread, so its wait must
+# wake on its own. Here the TERM goes to a worker on purpose; after 10 s a helper kills the runs and exits 99: a hang fails.
+( K="$TMP/gstop2"; KT="$TMP/gstop2-tmp"; mkdir -p "$K/.specs" "$KT"; cp "$TMP/gstop/.specs/spec-kit.json" "$K/.specs/"; cp "$TMP/gstop/t.sh" "$K/"
+  grc=0; (cd "$K" && HS="$KT" TMPDIR="$KT" GUARDS_JOBS=2 exec python3 -c '
+import os, signal, sys, threading, time
+sys.path.insert(0, sys.argv[1])
+import guards
+def term():
+    beat, t0 = os.path.join(sys.argv[3], "beat"), time.time()
+    try:
+        while not (os.path.exists(beat) and os.path.getsize(beat)) and time.time() - t0 < 10:
+            time.sleep(0.05)
+        signal.pthread_kill(next(t for t in threading.enumerate() if t.name.startswith("ThreadPoolExecutor")).ident, signal.SIGTERM)
+        time.sleep(10)
+    finally:
+        for p in list(guards.LIVE):
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except OSError:
+                pass
+        os._exit(99)
+threading.Thread(target=term, daemon=True).start()
+sys.exit(guards.main(["--specs", sys.argv[2], "--all"]))' "$KIT/kit/scripts" "$K/.specs" "$KT") > /dev/null 2>&1 || grc=$?
+  b1=$(cat "$KT/beat"); sleep 0.5
+  [ "$grc" = 143 ] && [ -n "$b1" ] && [ "$b1" = "$(cat "$KT/beat")" ] && [ "$(ls "$KT")" = beat ] \
+    || fail "34d: a TERM a worker thread takes still stops the runs at once (rc=$grc, 99 = hung; beat $b1 then $(cat "$KT/beat"))" ) || r=1
 ( printf 'echo z  #@ NOPE=1\n' | sed 's/#@/# guard:/' >> "$D/s.sh"; gd --all; sed -i.bak '$d' "$D/s.sh"
   [ "$rc" = 2 ] && saw "no guards command for NOPE" || fail "34d: a selector with no command wants exit 2 (rc=$rc): $out" ) || r=1
 # by default only guards on lines changed against the base run
