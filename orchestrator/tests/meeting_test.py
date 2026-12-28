@@ -44,7 +44,11 @@ class BoardTest(unittest.TestCase):
         b.work, b.cost, b.reported = t / "work", 2.0, 3  # the run's dispatches so far: the meeting counts only its own
         b.outbox = b.work / "outbox"
         b.outbox.mkdir(parents=True)
-        b.at_base = lambda path: card
+        def at_base(path):
+            if isinstance(card, Halt):
+                raise card
+            return card
+        b.at_base = at_base
         seat = answer(call, extra=("\n## Question for the Board\n" + "\n".join(question) + "\n") if question else "")
 
         def dispatch_once(role, template, name, cwd, retry=False, **fields):
@@ -82,8 +86,8 @@ class BoardTest(unittest.TestCase):
         self.assertRegex(text, r"\n- cost: 0\.5000 USD, \d+ s$")
         got = self.ev(b, "board_convened")
         self.assertEqual(len(got), 1)
-        self.assertEqual({k: got[0][k] for k in ("votes", "invalid", "call", "usd")}, {"votes": {"A": 5, "B": 0, "maintainer": 0}, "invalid": 0,
-                                                                                      "call": "A", "usd": 0.5})
+        self.assertEqual({k: got[0][k] for k in ("votes", "invalid", "call", "usd", "reported")},
+                         {"votes": {"A": 5, "B": 0, "maintainer": 0}, "invalid": 0, "call": "A", "usd": 0.5, "reported": 5})
         self.assertIsInstance(got[0]["seconds"], int)
         self.assertIn("board", b.inv["work"])  # the work dir's new entry, before the first lens's verify
 
@@ -152,6 +156,46 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((len(b.lenses), routed["at"], routed["note"]), (5, escalation.BOARD, meeting.NOTES["child"]))
         self.assertEqual(self.ev(b, "board_failed")[0]["reason"], "convene.py call exited 2: boom")
 
+    def test_should_hold_at_the_board_with_the_child_note_when_the_brief_fails_for_another_reason(self):  # #371 advisory, task 2 review
+        real = meeting._child
+        for rc, err in ((1, "Traceback: boom\n"), (2, "convene: cannot write the briefs into x: No space left\n"),
+                        (2, "convene: the question file q cannot be read: gone\n")):
+            fake = lambda args, cwd: subprocess.CompletedProcess(args, rc, "", err) if args[0] == "brief" else real(args, cwd)
+            with mock.patch.object(meeting, "_child", fake):
+                b, _, routed = self.board()
+            self.assertEqual((b.lenses, routed["note"]), ([], meeting.NOTES["child"]), err)
+
+    def test_should_hold_at_the_board_with_the_card_note_when_the_base_has_no_card(self):
+        b, _, routed = self.board(card=Halt(1, ".specs/kit/roles/board.md missing at base", kind="decision", cause=escalation.ENVIRONMENT))
+        self.assertEqual((b.lenses, routed["at"], routed["note"]), ([], escalation.BOARD, meeting.NOTES["card"]))
+
+    def test_should_hold_at_the_board_with_the_child_note_when_the_count_prints_no_json(self):  # the catch-all keeps the held post
+        real = meeting._child
+        fake = lambda args, cwd: subprocess.CompletedProcess(args, 0, "not json", "") if args[0] == "call" else real(args, cwd)
+        with mock.patch.object(meeting, "_child", fake):
+            b, call, routed = self.board()
+        self.assertEqual((call, routed["at"], routed["note"]), (None, escalation.BOARD, meeting.NOTES["child"]))
+        self.assertIn("JSONDecodeError", self.ev(b, "board_failed")[0]["reason"])
+
+    def test_should_still_post_the_call_when_the_journal_refuses_the_meeting_line(self):
+        b, _, _ = self.board(question=None)
+        write = b.journal.write
+        b.journal.write = lambda ev, **kw: (_ for _ in ()).throw(OSError("full")) if ev == "board_convened" else write(ev, **kw)
+        at, note, lines = b.convene({"question": "\n".join(QUESTION), "record": []})
+        self.assertEqual((at, note), (escalation.BOARD, meeting.NOTE_CALL))
+        self.assertIn("The call: A. Rerun the task once.", "\n".join(lines))
+
+    def test_should_hold_at_the_board_when_the_record_is_withheld_whole(self):
+        with mock.patch.object(meeting.escalation, "section", lambda text, heading: None):
+            b, call, routed = self.board()
+        self.assertEqual((call, routed["note"], b.board_record), (None, meeting.NOTE_MASKED, None))
+        self.assertIn("Withheld:", "\n".join(routed["decision"]))
+
+    def test_should_say_unknown_when_no_lens_reported_cost(self):  # escalate's word for it, so free and unknown differ
+        b, _, routed = self.board(report=0)
+        self.assertRegex("\n".join(routed["decision"]), r"\n- cost: unknown, \d+ s \(0 of 5 lenses reported cost\)$")
+        self.assertEqual({k: self.ev(b, "board_convened")[0][k] for k in ("usd", "reported")}, {"usd": None, "reported": 0})
+
     def test_should_say_how_many_lenses_reported_cost_when_one_did_not(self):
         b, _, routed = self.board(report=4)
         self.assertRegex("\n".join(routed["decision"]), r"\n- cost: 0\.4000 USD, \d+ s \(4 of 5 lenses reported cost\)$")
@@ -204,13 +248,14 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((ok, b.posts, self.ev(b, "reset")), (False, [], []))
         self.assertEqual(len(self.ev(b, "release_failed")), 1)
 
-    def carried(self, data=b"The call: A.\n", digest=None, run="r0", row="board", reset_row=None):
+    def carried(self, data=b"The call: A.\n", digest=None, run="r0", row="board", reset_row=None, place="work/r0"):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         b, t = Board(), Path(tmp.name)
-        (t / "r0").mkdir()
-        (t / "r0" / meeting.CALL_FILE).write_bytes(data)
-        b.events, b.work, b.plat, b.feature, b.n, b.reset_row = [], t / "r1", SimpleNamespace(repo="o/r"), "f", 1, reset_row
+        (t / place).mkdir(parents=True)
+        (t / "work").mkdir(exist_ok=True)  # so that work/../r0 resolves: the run id check alone refuses it
+        (t / place / meeting.CALL_FILE).write_bytes(data)
+        b.events, b.work, b.plat, b.feature, b.n, b.reset_row = [], t / "work" / "r1", SimpleNamespace(repo="o/r"), "f", 1, reset_row
         b.journal = SimpleNamespace(path=t / "r1.jsonl", write=lambda ev, **kw: b.events.append((ev, kw)))
         line = row and {"row": row, "run": run, "sha256": hashlib.sha256(data).hexdigest() if digest is None else digest}
         with mock.patch.object(route, "history", lambda *a: (None, None, None, line)):
@@ -224,7 +269,7 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(self.ev(b, "board_carried"), [{"run": "r0"}])
 
     def test_should_halt_as_a_tripwire_before_any_dispatch_when_the_call_file_is_edited_or_gone(self):
-        for kw in ({"digest": "0" * 64}, {"run": "r9"}, {"run": "../r0"}, {"digest": ""}):
+        for kw in ({"digest": "0" * 64}, {"run": "r9"}, {"run": "../r0", "place": "r0"}, {"digest": ""}, {"digest": None, "run": ""}):
             with self.assertRaises(Halt) as h:
                 self.carried(**kw)
             self.assertEqual(h.exception.kind, "tripwire", kw)
@@ -252,8 +297,9 @@ class BoardTest(unittest.TestCase):
         self.assertEqual((b.lenses, routed["at"], routed["note"]), ([], escalation.BOARD, meeting.NOTES["timeout"]))
 
     def test_should_refuse_the_meeting_when_runners_planner_is_not_deep(self):
-        b, _, _ = self.board(question=None)
+        b, _, _ = self.board()  # a call to release first: a refused meeting must not keep its record
         b.cfg["runners"]["planner"]["model"] = "claude-sonnet-5-5"
+        b.lenses = []
         at, note, lines = b.convene({"question": "\n".join(QUESTION), "record": []})
         self.assertEqual((b.lenses, at, note, lines, b.board_record), ([], escalation.BOARD, meeting.NOTES["tier"], [], None))
 

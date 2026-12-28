@@ -32,6 +32,7 @@ NOTE_CALL = "- board: the Board made its call (below), but its release did not g
 NOTE_MASKED = "- board: the Board's record is withheld, masked or cut, so its call does not count: it stays at the Board for a human"
 NOTE_RELEASED = "- board: released by the Board: the next run gets its call"
 NOTE_AGAIN = "- board: the Board called this task once since its last maintainer reset, so it goes to the maintainer"
+QUESTION_REFUSED = re.compile(r"^convene: the question file(?:'s first line| needs)", re.M)  # convene.py's refusals of the question's shape
 CALL_FILE = "board-call.md"  # in the run's kept work dir; its sha256 is in the reset row board
 CARRY = "The Board's call on this task (run {}, its digest checked; five lenses counted by convene.py, agents wrote its why lines):"
 NOTE_HANDOFF = "- board: the Board's call is an option only a person can carry out, so it goes to the maintainer"
@@ -75,8 +76,8 @@ class Meeting:
                 return self.board_failed("card", e.reason)
             r = _child(["brief", "--question", str(q), "--out", str(d / "briefs"), "--card", str(d / "board.md"), "--who", WHO,
                         "--answer-path", str(self.outbox / "lens-{lens}" / "report.md")], d)
-            if r.returncode:  # convene.py's own refusal line names the card; any other exit 2 is the question
-                why = "card" if "no Lenses table" in r.stderr else "question" if r.returncode == 2 else "child"
+            if r.returncode:  # convene.py's own refusal lines name the card or the question's shape; anything else is the child's
+                why = "card" if "no Lenses table" in r.stderr else "question" if r.returncode == 2 and QUESTION_REFUSED.search(r.stderr) else "child"
                 return self.board_failed(why, f"convene.py brief exited {r.returncode}: {_last(r.stderr)}")
             (d / "answers").mkdir()
             for lens in LENSES:  # one after another; dispatch_once reads each report as a regular, capped file
@@ -97,7 +98,8 @@ class Meeting:
             return self.board_failed("child", f"{type(e).__name__}: {e}")
         usd, secs, k = round(self.cost - cost0, 4), round(time.monotonic() - t0), self.reported - rep0
         try:
-            self.journal.write("board_convened", votes=got["votes"], invalid=len(got["invalid"]), call=call, usd=usd, seconds=secs)
+            self.journal.write("board_convened", votes=got["votes"], invalid=len(got["invalid"]), call=call, usd=usd if k else None, reported=k,
+                               seconds=secs)
         except OSError:
             pass  # the escalated line and escalation.md are on disk; the held post below still goes out
         from review import MASK  # here: review imports dispatch, which imports route
@@ -107,7 +109,8 @@ class Meeting:
         at, note = (escalation.MAINTAINER, NOTE_HANDOFF if handoff else NOTE_UP) if up else (escalation.BOARD, NOTE_CALL if whole else NOTE_MASKED)
         self.board_record = sec if whole and not up else None  # [REQ-V480-04]: a masked or cut record is no call, as parse_call says
         body = [escalation._fence("\n".join(sec))] if sec else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the kept work dir."]
-        cost = f"- cost: {usd:.4f} USD, {secs} s" + ("" if k == len(LENSES) else f" ({k} of {len(LENSES)} lenses reported cost)")
+        cost = (f"- cost: {usd:.4f} USD" if k else "- cost: unknown") + f", {secs} s"  # unknown as escalate says it: free and unknown differ
+        cost += "" if k == len(LENSES) else f" ({k} of {len(LENSES)} lenses reported cost)"
         return at, note, ["", TITLE.format("escalation" if call == "maintainer" else "decision"), "", INTRO, ""] + body + ["", cost]
 
     def board_failed(self, kind, reason, at=escalation.BOARD, note=None):
@@ -146,7 +149,7 @@ class Meeting:
             data = (self.work.parent / run / CALL_FILE).read_bytes() if re.fullmatch(r"[\w-]+", run) else None
         except OSError:
             data = None
-        if data is None or not want or hashlib.sha256(data).hexdigest() != want:
+        if data is None or hashlib.sha256(data).hexdigest() != want:
             raise Halt(1, f"{CALL_FILE} of run {run[:80]} is missing or does not match its digest in the reset row: the Board's call is "
                        "not proven, so no agent gets it", kind="tripwire")
         self.board_call = CARRY.format(run) + "\n" + escalation._fence(data.decode("utf-8", "replace").rstrip("\n"))
