@@ -10,6 +10,7 @@ Task:
 
 The feature's spec, read at the base commit:
 {spec}
+{board_call}
 
 Write a numbered list (1., 2., ...) of concrete acceptance checks that the finished task must satisfy: each one
 observable and testable, each traceable to a REQ in the spec. Every check must be decidable from the diff or the Gates the orchestrator runs; never ask for command output as evidence.

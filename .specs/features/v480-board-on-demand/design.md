@@ -72,18 +72,20 @@ times `timeout_s`. Per task: one meeting until a maintainer reset. `route.py`'s 
 comment say so.
 
 **A call** ([REQ-V480-04]). The record section alone, quoted masked as a seat's (`escalation.section`, `review.MASK`),
-with a cost line (`- cost: <usd> USD, <seconds> s`), goes out through `route.Route.release`, which takes the marker, key
-and note as arguments: the Board's are `board`, `task=<f>/<n> run=<id>` and "released by the Board: the next run gets
-its call". A masked or cut record is no call, as `parse_call` treats a seat's. The record is written to `board-call.md`
-in the run's kept work dir, and the reset row is `board`, with the run id and the file's sha256. `released_once` reads
-only `release` rows, so a seat's bound is unchanged. The record's Door is the chosen option's: an option line may end in
-`(one-way)`, else it is two-way. The Board decides one-way doors within its rights (the card), so the door is recorded,
-not checked. Until task 3 lands, task 2 posts an option call held at the Board with the record and the cost line, and
-releases nothing.
+with a cost line (`- cost: <usd> USD, <seconds> s`, or `unknown` when no lens reported cost), goes out through
+`meeting.Meeting.board_release` and `route.Route.release`, which takes the marker, the note, the rung and the reset row
+as arguments: the Board's are `board`, "released by the Board: the next run gets its call", `board`, and the row `board`
+with the run id and the file's sha256; the key is a seat's, `task=<f>/<n> run=<id>` (task 3 dropped the key argument:
+both write the same one). A masked, withheld or cut record is no call, as `parse_call` treats a seat's. The record is
+written to `board-call.md` in the run's kept work dir before the comment. `resume.history` returns the last reset line
+itself (row, run, sha256), and `released_once` reads only a line whose row is `release`, so a seat's bound is unchanged.
+The record's Door is the chosen option's: an option line may end in `(one-way)`, else it is two-way. The Board decides
+one-way doors within its rights (the card), so the door is recorded, not checked.
 
 **A live Board release** is one where the task's last reset row in the earlier journals is `board` and this run wrote
-no reset of its own (`run.reset_row is None`), the check `released_once` makes for a seat. A maintainer's reset in this
-run, or a newer one in an earlier run, ends it. The carry, the second-halt rule and the meeting bound all read it.
+no reset of its own (`run.reset_row is None`), the check `released_once` makes for a seat (`route.Route.board_line`
+returns that line). A maintainer's reset in this run, or a newer one in an earlier run, ends it. The carry and the
+meeting bound read it; the second-halt rule reads the carried call.
 
 **The next run.** After the claim and before its first dispatch, a run with a live Board release reads that run's
 `board-call.md`, checks the digest, and keeps the text. A missing file or a mismatch halts the run before any dispatch
@@ -92,17 +94,21 @@ builder a call it cannot prove is the Board's. The text goes inline, fenced and 
 text, the bar unchanged), into the builder, planner-fix, pass-list and inspector prompts as `{board_call}` (empty when
 there is none), since only the reviewer's box mounts the read-only inputs; the pass list is where many `decision` halts
 start. The inspector's template adds that the Board's call cannot lower the bar (`board.md`, Rules that bind). The
-second-halt rule sits in `escalate`, before `routable`, so it sees every halt: a run with a live Board release that
-halts again posts held at the maintainer with the fixed note "the Board called this task once since its last
-maintainer reset", with no seat and no Board.
+second-halt rule (`meeting.Meeting.second_halt`) sits in `escalate`, before `routable`, so it sees every halt after the
+carry: a run that carried the Board's call (never an offline run, which has no platform and carries nothing) and halts
+again posts held at the maintainer with the fixed note "the Board called this task once since its last maintainer
+reset", with no seat and no Board. A halt the maintainer already takes, such as the digest tripwire or a hold for the
+maintainer's review, keeps its own note.
 
 **A split or a hand-off** ([REQ-V480-05]). The escalation, or the hand-off's record, goes into the held post through the
 existing `decision` argument of `post_body`, quoted masked, with the cost line, at rung maintainer.
 
 **`decision` halts** ([REQ-V480-06]). The kinds table is unchanged. `Route` gets `own(h)`, the rung a halt starts at:
-for a task run, a `decision` halt whose cause is neither environment nor impossible task starts at the build manager;
-`StorySeat` keeps `escalation.rung(h.kind)`. Every place that reads a halt's starting rung reads `own(h)`: `routable`,
-`consult`, `route` and `release` in `route.py`, and the rung `escalate.py` posts, journals and prints. The seat prompt
+for a task run, a `decision` halt whose cause is none of environment, impossible task or factory defect starts at the
+build manager; `StorySeat` keeps `escalation.rung(h.kind)`. Every place where a seat acts reads `own(h)`: `routable`,
+`consult`, `route` and `release` in `route.py`, and the release line `escalate.py` prints. The rung `escalate.py` posts
+and journals stays the routed one, else the kinds table's, for halts no seat takes (a draft stop after a push, halts
+before the claim, offline runs). The seat prompt
 (`manager.md`) says that a `board` call carries `## Question for the Board` in the question-file shape, with the options
 the seat weighed, and that an option only a person can carry out ends in `(maintainer)`.
 
@@ -174,7 +180,7 @@ the seat weighed, and that an option only a person can carry out ends in `(maint
 maintainer's 2026-12-26 order: the empty seats first). Verdict: prio.
 
 **Reversibility and future look:** two-way doors. Reverting task 2 or 3 puts Board-rung holds back to held; the kit tool
-stands alone. Story holds and the Organizer can convene through the same `Convene` mixin later (Out of scope).
+stands alone. Story holds and the Organizer can convene through the same `Meeting` mixin later (Out of scope).
 
 ## Tests
 
@@ -182,12 +188,14 @@ stands alone. Story holds and the Organizer can convene through the same `Conven
   `--answer-path`, each refusal, nothing written on refusal), `call` (each rule of [REQ-V480-02], invalid shapes, the
   tie, the hand-off, `--json`).
 - `orchestrator/tests/meeting_test.py` (new, task 2): the Board branch with a fake dispatch and a fake child (five
-  lenses, each failure note, the lens trip).
-- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the release under the `board` marker with the digest; the
-  next run's inline record and the digest refusal; the second halt to the maintainer; a maintainer reset in this run and
-  in an earlier one; a hand-off and a split posted held at the maintainer with the cost line; `own(h)` for a task's and a
-  story's `decision`; a build seat's release of a task `decision` halt.
-- Shell, the controller: o23 (a `board` call with a question convenes five lenses; without one, held at the Board).
+  lenses, each failure note, the lens trip); task 3: the release under the `board` marker with the file and digest; a
+  masked, withheld or cut record held at the Board; the carry and the digest refusal; a maintainer reset in this run and
+  in an earlier one; the second halt to the maintainer; a build seat's dispatch on a task `decision` halt.
+- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; `own(h)` for a task's and a story's
+  `decision`; the release bound read from the reset line. `resume_test.py`: `history` returns the line with the Board's
+  run and digest. `dispatch_test.py`: the four task prompts get `{board_call}`.
+- Shell, the controller: o23 (f: a `board` call with a question convenes five lenses and is released; the rerun carries
+  the call and its halt goes to the maintainer; g: a task `decision` halt dispatches the build manager).
   Each new `# guard:` line names its case.
 
 ## Rollout / rollback

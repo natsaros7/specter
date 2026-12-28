@@ -9,11 +9,13 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import escalate  # noqa: E402
 import escalation  # noqa: E402
+import spec_station  # noqa: E402
 import review  # noqa: E402
 import route  # noqa: E402
 import task_loop  # noqa: E402
@@ -178,7 +180,7 @@ class CauseTest(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         t, lines, h = Path(tmp.name), [], Halt(1, "x", kind="decision", cause=escalation.SPEC)  # decision: no default cause to fall back on
         run = SimpleNamespace(work=t / "work", outputs=[], reports=t, round=0, task_wt=t, base_wt=t, runs=t, cost=0, reported=0, dispatches=1,
-                              last_report="", routable=lambda h: False, claimed=False)
+                              last_report="", second_halt=lambda h: {}, routable=lambda h: False, claimed=False)
         with contextlib.redirect_stdout(io.StringIO()):
             escalate.escalate(run, h, SimpleNamespace(write=lambda ev, **kw: lines.append((ev, kw)), path=t / "r1.jsonl"), "/sb", "f", 2, None)
         self.assertEqual([kw.get("cause") for ev, kw in lines if ev == "escalated"], ["spec"])
@@ -273,6 +275,28 @@ class FactoryDefectTest(unittest.TestCase):
         self.assertTrue(r.routable(Halt(1, "x", kind="infra")))
         self.assertFalse(r.routable(Halt(1, "x", kind="unexpected")))
         self.assertFalse(r.routable(Halt(1, "x", kind="infra", cause=escalation.FACTORY)))
+
+    def test_should_start_a_task_decision_halt_at_the_build_manager_when_a_seat_can_act(self):  # [REQ-V480-06]
+        r = self.route()
+        for cause in (escalation.SPEC, escalation.CORRECT):  # a decision halt always names its cause (halt.py)
+            self.assertEqual(r.own(Halt(1, "x", kind="decision", cause=cause)), escalation.BUILD, cause)
+            self.assertTrue(r.routable(Halt(1, "x", kind="decision", cause=cause)), cause)
+        for cause in (escalation.ENVIRONMENT, escalation.IMPOSSIBLE, escalation.FACTORY):
+            self.assertEqual(r.own(Halt(1, "x", kind="decision", cause=cause)), escalation.BOARD, cause)
+            self.assertFalse(r.routable(Halt(1, "x", kind="decision", cause=cause)), cause)
+        for kind in ("gates", "review", "tripwire", escalation.HOLD):  # every other kind starts where the kinds table says
+            self.assertEqual(r.own(Halt(1, "x", kind=kind, cause=escalation.SPEC)), escalation.rung(kind), kind)
+
+    def test_should_keep_a_story_decision_hold_at_its_rung(self):  # the build manager convenes a task's decision only
+        h = Halt(1, "x", kind="decision", cause=escalation.SPEC)
+        self.assertEqual(spec_station.StorySeat.own(None, h), escalation.BOARD)
+
+    def test_should_read_the_release_bound_from_the_reset_line(self):  # resume.history's element 3 is the line (v480)
+        r = self.route()
+        r.feature, r.n, r.reset_row, r.plat = "f", 1, None, SimpleNamespace(repo="o/r")
+        for line, want in (({"row": "release"}, True), ({"row": "board"}, False), ({"row": "14"}, False), (None, False)):
+            with mock.patch.object(route, "history", lambda *a: (None, None, None, line)):
+                self.assertEqual(r.released_once(), want, line)
 
     def esc(self, pr):
         e = escalate.Escalate()

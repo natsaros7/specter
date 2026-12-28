@@ -5,12 +5,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-### Added, the Board in the factory (v480 task 2, #371)
+### Added, the Board in the factory (v480 tasks 2 and 3, #371)
 
 - A seat that calls `board` with a `## Question for the Board` convenes the five lenses through `convene.py`, outside
-  `max_dispatches`, once per task until a maintainer reset. A counted call holds the task at the Board with the call,
-  its reasons and the meeting's USD and seconds; a split, a maintainer vote or a hand-off goes to the maintainer with
-  the ranked options. A lens or count failure holds at the Board and says why.
+  `max_dispatches`, once per task until a maintainer reset. A split, a maintainer vote or a hand-off goes to the
+  maintainer with the ranked options; a lens or count failure holds at the Board and says why. Every meeting shows its
+  USD (or `unknown`) and seconds.
+- A counted call is released like a seat's release, on the plan issue under the `board` marker. The record is kept as
+  `board-call.md`, with its sha256 in the reset row. The next run checks the digest before any dispatch (a mismatch is
+  a tripwire) and gives the call to the builder, planner-fix, pass-list and inspector prompts. The call cannot lower the
+  bar. A halt after it goes to the maintainer, with no seat and no Board.
+- A task's `decision` halt that a seat can act on (not environment, impossible task or a factory defect) now starts at
+  the build manager, which releases it, convenes the Board or sends it up. Story holds keep their rung.
 - `convene.py call` cuts the record at a word with `...`, and a `maintainer` vote needs at least one listed reason.
 
 ### Added, `convene.py`: the Board's tool (v480 task 1, #371)

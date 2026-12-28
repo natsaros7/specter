@@ -8,6 +8,7 @@ attributes it sets; the reads across stations are these (a rename or a new one i
   prepare.py          base and head (head is moved by build, workspace and resume.recover), inv: read by assemble, build, publish, review,
                       workspace, route
   resume.py           claimed (escalate, route), runs (assemble, escalate, publish, record, review), reset_row (route), reset_note (record)
+  meeting.py          board_record (route), board_call (dispatch)
   passlist.py         done (build, review), round0 (build)
   build.py            last_report (assemble, escalate, review)
   dispatch.py         dispatches, reported (escalate), review_model (assemble)
@@ -146,6 +147,7 @@ def run_task(cfg, repo, feature, n, sandbox, journal, plat=None, batch=None):
             if done is not None:
                 return done
             run.claim()  # the plan comment is the claim: before the first dispatch
+            run.carry()  # [REQ-V480-04] a live Board release's call, its digest checked, before the first dispatch
         run.to_green()
         run.pr()
         run.push()

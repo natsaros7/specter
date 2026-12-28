@@ -39,6 +39,7 @@ Task:
 
 The feature's spec, read at the base commit:
 {spec}
+{board_call}
 
 Pass list (every item must hold when you finish):
 {passlist}
