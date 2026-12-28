@@ -37,6 +37,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   it, was done by hand. Five hand steps remain, each named.
 - The Inspection manager's card and the roster name the tool's outputs once, in the card's Inputs and outputs.
 
+### Fixed, the docs said closing an escalation releases its hold (#893)
+
+- Only a listed maintainer removing `specter:escalated` releases a hold; a closed escalation issue or PR still holds its
+  task. `docs/factory-config.md` (`platform.maintainers`) and the v090 design's resume row 2 now say so, and the halt
+  reason says "even when closed". The code is unchanged: the Board's call, 5 votes to 0.
+
 ### Fixed, `guards.py` hung on a stop (#907)
 
 - A TERM, Ctrl-C or HUP the kernel handed to one of `guards.py`'s worker threads went unseen: Python runs the handler

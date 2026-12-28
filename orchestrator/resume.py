@@ -130,7 +130,7 @@ class Resume:
         missing (killed between the label and the comment), the rest is posted first: one escalation per run, never none."""
         if self.state == "escalated" and not self.own_item(pr):
             return self.post_row(pr)
-        return self.row(2, "halt", "waiting for a human: an item labelled specter:escalated holds this task (remove the label to clear it)",
+        return self.row(2, "halt", "waiting for a human: an item labelled specter:escalated holds this task even when closed (remove the label to clear it)",
                         kind="decision", cause=escalation.CORRECT)
 
     def decide(self):
