@@ -14,17 +14,18 @@ and risk; one `Recommended: <key>` line. Lines inside a fence are evidence, neve
 brief reads the Lenses table (Lens, Weighs) of the card (default .specs/kit/roles/board.md), which must hold the five
 lenses: planner, build, inspection, operations, maintainer. It writes DIR/lens-<lens>.md for each: who convened (WHO,
 default `the session`), the lens's row, the question file in a fence longer than any it holds (data, not instructions),
-the answer shape and where the answer goes (P with {lens} replaced, default DIR/lens-{lens}.answer.md). A bad question
-or card exits 2 with one line before anything is written.
+the answer shape and where the answer goes (P with {lens} replaced, default DIR/lens-{lens}.answer.md; a P without
+{lens} exits 2). A bad question or card exits 2 with one line before anything is written.
 
 call reads the five answers from those paths (default DIR/lens-{lens}.answer.md, DIR being --answers). A valid answer
 has, outside fences, exactly one `## Vote` section holding exactly one token (a key of the question, or `maintainer`;
 backticks, stars and a trailing period aside), and exactly one `## Why` section with a line that is not its `Reason:`
-line; a `maintainer` vote has exactly one `Reason: goal change` or `Reason: reserved item` line. Anything else, or a
+line; a `maintainer` vote has exactly one `Reason: goal change` or `Reason: reserved item` line (backticks, stars, a
+bullet, the case and a trailing period aside, so the veto is not lost to formatting). Anything else, or a
 missing or unreadable file, is invalid. The rule, in order: a valid maintainer vote, fewer than 4 valid answers, or no
 option with 4 votes goes to the maintainer; else the option with 4 or 5 votes is the call. It prints the escalate
 playbook's decision record or its escalation to the maintainer (options ranked by votes, Recommended breaking a tie),
-each lens's why cut to its first line and 200 characters. --json prints {"call": key or "maintainer", "handoff",
+each lens's why cut to its first line and 200 characters; a hand-off call says so in a last line. --json prints {"call": key or "maintainer", "handoff",
 "votes", "invalid" (lens names), "reason", "door", "text"}. Exit 0 either way; 2 on bad input.
 """
 import json
@@ -43,6 +44,7 @@ OPTION = re.compile(r"([A-Z])\.\s+(\S.*)$")
 FENCE = re.compile(r"\s{0,3}(`{3,}|~{3,})")
 HEAD = re.compile(r"#{1,6}\s+(\S.*?)\s*#*\s*$")
 MARKS = ("(maintainer)", "(one-way)")
+REASON = re.compile(r"(?:[-*+]\s+)?reason\s*:\s*(.*?)\.?\s*$", re.I)
 
 
 class Refused(Exception):
@@ -114,8 +116,16 @@ def question(path):
             handoff, oneway = handoff or t.endswith(MARKS[0]), oneway or t.endswith(MARKS[1])
             t = t[:-len(MARKS[0] if t.endswith(MARKS[0]) else MARKS[1])].rstrip()
         parsed.append((k, t, handoff, oneway))
-    body = [l.strip() for _, l in plain if l.strip()][1:]
-    ask = next((l for l in body if not OPTION.match(l) and not l.startswith("Recommended:")), first.strip())
+    ask, seen = [], False  # the first paragraph after the title that is not an option or the Recommended line
+    for _, l in plain:
+        t = l.strip()
+        if not seen:
+            seen = t == first.strip()
+        elif t and not OPTION.match(t) and not t.startswith("Recommended:"):
+            ask.append(t)
+        elif ask:
+            break
+    ask = " ".join(ask) or first.strip()
     return {"title": first.strip(), "ask": ask[:300], "options": parsed, "recommended": recs[0], "text": text}
 
 
@@ -144,6 +154,21 @@ def where(pattern, lens):
     return pattern.replace("{lens}", lens)
 
 
+def pattern_of(o, default):
+    """--answer-path, which must name {lens}: one path for all five would count one answer five times."""
+    p = o.get("--answer-path", default)
+    if "{lens}" not in p:
+        raise Refused(2, "--answer-path must contain {lens}: %s" % p)
+    return p
+
+
+def reason_of(line):
+    """The value of a `Reason:` line, its decoration aside (backticks, stars, underscores, a bullet, a trailing period), in
+    lower case; None for any other line."""
+    m = REASON.match(re.sub(r"[`*_]", "", line).strip())
+    return m.group(1).strip().lower() if m else None
+
+
 def fence_for(text):
     run = max((len(m) for m in re.findall(r"`+", text)), default=0)
     return "`" * max(4, run + 1)
@@ -156,7 +181,7 @@ def brief(argv):
     q = question(o["--question"])
     rows = lenses(o.get("--card", ".specs/kit/roles/board.md"))
     out = Path(o["--out"])
-    pattern, who, f = o.get("--answer-path", str(out / "lens-{lens}.answer.md")), o.get("--who", "the session"), fence_for(q["text"])
+    pattern, who, f = pattern_of(o, str(out / "lens-{lens}.answer.md")), o.get("--who", "the session"), fence_for(q["text"])
     keys = ", ".join(k for k, _, _, _ in q["options"])
     texts = {}
     for lens in LENSES:
@@ -173,14 +198,17 @@ def brief(argv):
             "## Your answer", "",
             "Write your answer to `%s`, in exactly this shape:" % where(pattern, lens), "",
             "```", "## Vote", "<one of %s, or maintainer>" % keys, "", "## Why", "<your reasons and evidence; the first line is the one the record quotes>",
-            "```", "",
+            "Reason: <goal change or reserved item: only with a maintainer vote>", "```", "",
             "Vote `maintainer` only when the question changes the goal or touches the reserved list (releases, tags, settings, "
             "the agent instruction files, the rules), and then add one line under Why: `Reason: goal change` or "
             "`Reason: reserved item`. Any other shape counts as no vote.", ""))
-    out.mkdir(parents=True, exist_ok=True)
-    for lens in LENSES:
-        (out / ("lens-%s.md" % lens)).write_text(texts[lens])
-        print("- wrote: %s" % (out / ("lens-%s.md" % lens)))
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        for lens in LENSES:
+            (out / ("lens-%s.md" % lens)).write_text(texts[lens], encoding="utf-8")
+            print("- wrote: %s" % (out / ("lens-%s.md" % lens)))
+    except OSError as e:
+        raise Refused(2, "cannot write the briefs into %s: %s" % (out, e.strerror or e))
     return 0
 
 
@@ -212,8 +240,8 @@ def answer(path, keys):
     vote = token.upper() if token.upper() in keys else token.lower()
     if vote not in keys and vote != "maintainer":
         return None
-    reasons = [l[len("Reason:"):].strip() for _, l in unfenced(lines) if l.strip().startswith("Reason:")]
-    why = [l for l in whys[0] if not l.startswith("Reason:")]
+    reasons = [r for r in (reason_of(l) for _, l in unfenced(lines)) if r is not None]
+    why = [l for l in whys[0] if reason_of(l) is None]
     if not why or (vote == "maintainer" and (len(reasons) != 1 or reasons[0] not in REASONS)):
         return None
     return {"vote": vote, "why": why[0][:200], "reason": reasons[0] if vote == "maintainer" else None}
@@ -249,7 +277,7 @@ def call(argv):
     if not d.is_dir():
         raise Refused(2, "the answers dir %s does not exist" % d)
     keys = [k for k, _, _, _ in q["options"]]
-    pattern = o.get("--answer-path", str(d / "lens-{lens}.answer.md"))
+    pattern = pattern_of(o, str(d / "lens-{lens}.answer.md"))
     got = {lens: answer(where(pattern, lens), keys) for lens in LENSES}
     invalid = [lens for lens in LENSES if not got[lens]]
     key, reason, up, votes, ranked = count(q, got)
@@ -263,12 +291,14 @@ def call(argv):
         text = "\n".join(["Decision: %s" % q["title"], "Decided by: the Board, five lenses (votes: %s; invalid %d)" % (tally, len(invalid)),
                           "Question: %s" % q["ask"], "Options weighed:"]
                          + ["- %s. %s (%s)" % (k, opt[k][0], plural(votes[k])) for k in keys]
-                         + ["The call: %s. %s" % (key, opt[key][0]), "Why:"] + lines + ["Door: %s" % door])
+                         + ["The call: %s. %s" % (key, opt[key][0]), "Why:"] + lines + ["Door: %s" % door]
+                         + (["Hand-off: the call goes to the maintainer with this record"] if opt[key][1] else []))
     else:
         door = None
         quorum = ["Quorum: %d of %d answers invalid (%s); the Board needs %d valid answers" % (len(invalid), len(LENSES), ", ".join(invalid), QUORUM)] \
             if invalid else []
-        best = "the most votes" if votes[ranked[0]] > votes[ranked[1]] else "the convener's recommendation breaks the tie"
+        best = "the most votes" if votes[ranked[0]] > votes[ranked[1]] else \
+            "the convener's recommendation breaks the tie" if ranked[0] == q["recommended"] else "a tie, broken by key order"
         text = "\n".join(["Context: %s. The Board did not reach a call: %s." % (q["title"], up), "Question: %s" % q["ask"]] + quorum
                          + ["What was considered: the five lenses' votes (%s):" % tally] + lines + ["Proposals (up to 3):"]
                          + ["  %d. %s. %s (%s)" % (i + 1, k, opt[k][0], plural(votes[k])) for i, k in enumerate(ranked)]
@@ -283,6 +313,9 @@ def call(argv):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    for stream in (sys.stdout, sys.stderr):  # the record quotes agent text: never a traceback for a locale that cannot hold it
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     modes = {"brief": brief, "call": call}
     try:
         if not argv or argv[0] not in modes:

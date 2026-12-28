@@ -29,9 +29,13 @@ sends `decision` halts to the build manager first. No config key. No installer c
   adversarial review. Python 3.8, at most 500 lines
   Verify: `python3 tests/convene_test.py` exits 0; the mutants the PR names each turn a case red; then the full gates
   through `gates.py --head`
-  Built 2026-12-28 (#371): `kit/scripts/convene.py` (297 lines), `tests/convene_test.py` (14 cases, G3 section 33f),
-  the Lenses table in `kit/roles/board.md`, `docs/reference.md`. 27 mutants red; green on Python 3.8. The json also
-  carries `door`, which tasks 2 and 3 read. The brief quotes WHO as given, not capitalised.
+  Built 2026-12-28 (#371): `kit/scripts/convene.py`, `tests/convene_test.py` (20 cases, G3 section 33f, listed in
+  `tests/sections.order`), the Lenses table in `kit/roles/board.md`, `docs/reference.md`. 44 mutants red; green on
+  Python 3.8. The json also carries `door`, which tasks 2 and 3 read. Deep review round 1 (BLOCKED): a `Reason:` line in
+  backticks, as the brief itself showed it, was not read, so a maintainer lens's veto dropped and four votes became the
+  call; a Reason line is now read with its decoration aside. Also: an `--answer-path` without `{lens}` exits 2 (one
+  answer counted five times), an `--out` naming a file exits 2, briefs and output are UTF-8 under any locale, a tie the
+  recommendation did not break no longer claims it did, and a hand-off call says so.
 - [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V470-03] [REQ-V470-05]
   Touches: new `orchestrator/convene.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
   bounds), `orchestrator/dispatch.py` (a read-only `board` role set at every seat check: runner, cap, worktree, usage;

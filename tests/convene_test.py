@@ -212,7 +212,7 @@ def call_tie():
 
 def call_handoff_door():
     got = call("handoff", [vote("C")] * 4 + [vote("A")])
-    if got["call"] != "C" or got["handoff"] is not True:
+    if got["call"] != "C" or got["handoff"] is not True or "Hand-off: the call goes to the maintainer" not in got["text"]:
         return "4 votes for a (maintainer) option: %s handoff %s" % (got["call"], got["handoff"])
     got = call("one-way", [vote("B")] * 5)
     if got["call"] != "B" or got["handoff"] or "Door: one-way" not in got["text"] or "(one-way)" in got["text"].split("The call:")[1]:
@@ -262,8 +262,85 @@ def call_plain_and_refused():
     return None if not r.returncode and json.loads(r.stdout)["call"] == "B" else "--answer-path: rc %d %s" % (r.returncode, r.stdout)
 
 
+def call_reason_forms():
+    """A decorated Reason line still carries the veto: the brief's own backticks, bold, a bullet, a capital, a period."""
+    for form in ("`Reason: reserved item`", "**Reason:** reserved item", "- Reason: reserved item", "Reason: Reserved item.",
+                 "* `Reason: reserved item`"):
+        text = "## Vote\n`maintainer`\n\n## Why\nit edits AGENTS.md\n%s\n" % form
+        got = call("reason-" + str(abs(hash(form))), [vote("A")] * 4 + [text])
+        if got["call"] != "maintainer" or got["reason"] != "reserved item" or got["invalid"]:
+            return "%r: call %s, reason %s, invalid %s" % (form, got["call"], got["reason"], got["invalid"])
+    fenced = "## Vote\nmaintainer\n\n## Why\nnot ours\n```\nReason: goal change\n```\n"
+    got = call("reason-fenced", [vote("A")] * 4 + [fenced])
+    return None if got["invalid"] == ["maintainer"] and got["call"] == "A" else "a fenced Reason counted: %s" % got
+
+
+def call_why_cut():
+    long = "x" * 250
+    got = call("why-cut", [vote("A", long + "\nsecond line")] + [vote("A")] * 4)
+    line = next(l for l in got["text"].splitlines() if l.startswith("- planner"))
+    if line != "- planner (A): " + "x" * 200:
+        return "the why is not its first line cut to 200: %r" % line[:60]
+    return None
+
+
+def call_fences_and_tokens():
+    tilde = "~~~\n```\n## Vote\nB\n```\n~~~\n" + vote("a.")
+    longer = "````\n```\n## Vote\nB\n````\n" + vote("A")
+    got = call("fence-close", [tilde, longer] + [vote("A")] * 3)
+    if got["invalid"] or got["votes"].get("A") != 5:
+        return "a short or other-character fence closed a block, or `a.` is not A: %s" % got
+    q = QUESTION.replace("(one-way)", "(one-way) (maintainer)")
+    got = call("both-marks", [vote("B")] * 5, question=q)
+    if got["call"] != "B" or not got["handoff"] or got["door"] != "one-way":
+        return "an option with both marks: %s" % got
+    return None
+
+
+def call_tie_wording():
+    q = QUESTION.replace("Recommended: A", "Recommended: C")
+    got = call("tie-other", [vote("A"), vote("B"), vote("A"), vote("B"), None], question=q)
+    t = got["text"]
+    if "Recommendation: A" not in t or "recommendation breaks the tie" in t:
+        return "a tie the recommendation does not break claims it does:\n" + t
+    return None
+
+
+def answer_path_needs_lens():
+    q, d = answers("no-lens", [vote("A")] * 5)
+    r = run("call", "--question", q, "--answers", d, "--answer-path", str(d / "lens-planner.answer.md"))
+    if r.returncode != 2:
+        return "call --answer-path without {lens}: rc %d (one answer counted five times)" % r.returncode
+    q, c, out = fresh("no-lens-brief")
+    r = run("brief", "--question", q, "--out", out, "--card", c, "--answer-path", "/x/answer.md")
+    return None if r.returncode == 2 and not out.exists() else "brief --answer-path without {lens}: rc %d" % r.returncode
+
+
+def brief_out_and_encoding():
+    q, c, out = fresh("out-file")
+    write(out, "a file\n")
+    r = run("brief", "--question", q, "--out", out, "--card", c)
+    if r.returncode != 2 or "Traceback" in r.stderr:
+        return "--out naming a file: rc %d %s" % (r.returncode, r.stderr[-80:])
+    q, c, out = fresh("ascii", QUESTION.replace("journals", "journaux \u00e9t\u00e9"))
+    # an ASCII locale for real: no -I here (it ignores the two variables that stop Python from coercing C to UTF-8); the cwd
+    # is a fresh dir, so nothing there can shadow a module
+    env = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "PYTHONCOERCECLOCALE": "0", "PYTHONUTF8": "0"}
+    r = subprocess.run([sys.executable, "-B", str(SCRIPT), "brief", "--question", str(q), "--out", str(out), "--card", str(c)],
+                       capture_output=True, text=True, env=env, encoding="utf-8", cwd=str(q.parent))
+    if r.returncode:
+        return "brief under LANG=C: rc %d %s" % (r.returncode, r.stderr[-120:])
+    d = out.parent / "ans"
+    for lens in LENSES:
+        write(d / ("lens-%s.answer.md" % lens), vote("A", "\u00e9t\u00e9"))
+    r = subprocess.run([sys.executable, "-B", str(SCRIPT), "call", "--question", str(q), "--answers", str(d)],
+                       capture_output=True, text=True, env=env, encoding="utf-8", cwd=str(q.parent))
+    return None if not r.returncode and "\u00e9t\u00e9" in r.stdout else "call under LANG=C: rc %d %s" % (r.returncode, r.stderr[-120:])
+
+
 def usage():
-    for args in ((), ("brief",), ("call", "--question"), ("vote", "--question", "q")):
+    for args in ((), ("brief",), ("call", "--question"), ("vote", "--question", "q"), ("brief", "--question", "a", "--question", "b"),
+                 ("call", "--json", "--json")):
         r = run(*args)
         if r.returncode != 2:
             return "%s: rc %d" % (args, r.returncode)
@@ -283,6 +360,12 @@ for name, fn in (("brief: five briefs quoting the question in a longer fence, th
                  ("call: a (maintainer) option is a hand-off; a (one-way) option sets the door", call_handoff_door),
                  ("call: each bad answer shape counts as invalid; a fenced Vote is not read", call_invalid_shapes),
                  ("call: the plain form; a missing dir or bad question exits 2; --answer-path reads those files", call_plain_and_refused),
+                 ("call: a decorated Reason line keeps the maintainer veto; a fenced one is not read", call_reason_forms),
+                 ("call: each why is its first line, cut to 200 characters", call_why_cut),
+                 ("call: a fence closes only on its own character and length; `a.` votes A; an option may carry both marks", call_fences_and_tokens),
+                 ("call: a tie the recommendation does not break does not claim it did", call_tie_wording),
+                 ("--answer-path without {lens} exits 2 in both modes", answer_path_needs_lens),
+                 ("brief: --out naming a file exits 2; both modes write UTF-8 under an ASCII locale", brief_out_and_encoding),
                  ("usage errors exit 2", usage)):
     case(name, fn)
 TMP.cleanup()
