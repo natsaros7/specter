@@ -29,6 +29,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   gone: Up next, the runs without a story and the older stories are folds under the stories.
 - `board --refresh-prs` also keeps whether, and when, a story's spec PR and story PR merged: at most one more read-only call.
 
+### Fixed, evidence images in a private repo
+
+- `handover.py --shots` links each image through `github.com/<repo>/blob/evidence/...?raw=true`, so it also shows in a
+  private repo's PR, to readers who are signed in and have access. The raw.githubusercontent.com links it wrote before don't.
+
 ### Fixed, the control room's counts and layout (#899, #900)
 
 - A spec to approve and a story to merge count as waiting; today's cost includes the organizer's agents; the cache command
