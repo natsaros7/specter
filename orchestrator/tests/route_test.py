@@ -245,12 +245,13 @@ class PostedHoldTest(unittest.TestCase):
     def test_should_name_the_journaled_issue_in_the_holds_comment(self):  # run_tasks hands the child's journal to hold_line
         loop, posts, text = task_loop.TaskLoop(), [], "- [ ] 1 do it — [REQ-F-01]\n- [ ] 2 open the story PR · after: 1 — [REQ-F-01]\n"
         loop.plat = SimpleNamespace(check=lambda: None, find_issue=lambda *a: None, find_comment=lambda *a: None,
-                                    post_comment=lambda *a: posts.append(a[3]))
+                                    post_comment=lambda *a: posts.append(a[3]), prs=lambda *a: [])  # prs: no task PR merged (v490)
         loop.budget, loop.tip, loop.task_prs, loop.move = (lambda s, f: None), (lambda s, f: ("r", "sha", text)), (lambda f: {}), (lambda *a: None)
+        loop.cfg = {}
         with tempfile.TemporaryDirectory() as d:
             run = Path(d) / "r1.jsonl"
             run.write_text(json.dumps(self.POSTED) + "\n")
-            loop.child = lambda s, f, n: (1, run, "escalated")
+            loop.child = lambda s, f, n, batch=None: (1, run, "escalated")
             with contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(loop.run_tasks(SimpleNamespace(n=7), "f"), 1)
         self.assertIn("- task 1: https://x/issues/5 (rung board)", posts[0])

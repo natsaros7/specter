@@ -377,17 +377,17 @@ def preconditions(repo, feature):
     return fails + _lint(repo)
 
 
-def ready_tasks(tasks_md):
-    """Open tasks whose `after:` tasks are ticked; one without `after:` also waits for every lower-numbered open task
-    (next-task.md: the first unchecked task whose prerequisites are done). An unparseable `after:` is never ready."""
+def ready_tasks(tasks_md, merged=()):
+    """Open tasks whose `after:` tasks are done: ticked, or merged (v490: their task PR merged into the integration branch); one
+    without `after:` also waits for every lower-numbered open task (next-task.md). An unparseable `after:` is never ready."""
     items = task_items(tasks_md)
-    done = {n for n, ticked, _ in items if ticked}
+    done = {n for n, ticked, _ in items if ticked} | set(merged)
     ready = []
     for n, ticked, item in items:
-        if ticked:
+        if n in done:
             continue
         a = after(item)
-        blocked = not all(int(i) in done for i in re.findall(r"\d+", a.group(1))) if a else "after:" in item or any(m < n and not t for m, t, _ in items)
+        blocked = not all(int(i) in done for i in re.findall(r"\d+", a.group(1))) if a else "after:" in item or any(m < n and m not in done for m, *_ in items)
         if not blocked:
             ready.append(n)
     return ready

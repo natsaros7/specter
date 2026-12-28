@@ -58,7 +58,7 @@ class Build:
             diff = raw[:DIFF_MAX].decode(errors="ignore") + f"\n[diff cut at {DIFF_MAX} bytes]"
         outputs = "\n\n".join([tail_text(p, GATE_OUT_MAX) for p in self.outputs[-1:]] + [self.feedback] * bool(self.feedback)) or "(none)"
         self.last_report = self.dispatch(role, template, f"{template}-{self.round}", self.task_wt, outputs=outputs, passlist=self.done, diff=diff)
-        if self.plat:  # v200: the task PR carries its own tick; offline runs have no PR to carry it
+        if self.may_tick():
             self.write_tick()
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
@@ -84,7 +84,7 @@ class Build:
         hits += [f for f in self.changed(self.round0) if f == self.passlist]
         if ratchet.CFG in hits and self.ratchet_ok():  # guard: ORCH_SELFTEST_ONLY=o20
             hits.remove(ratchet.CFG)
-        if self.tasks_md in hits and self.plat and self.tick_ok(dict(zip(raw[1::2], raw[::2]))):  # guard: ORCH_SELFTEST_ONLY=o25
+        if self.tasks_md in hits and self.may_tick() and self.tick_ok(dict(zip(raw[1::2], raw[::2]))):  # guard: ORCH_SELFTEST_ONLY=o25
             hits.remove(self.tasks_md)
         named = set(self.named_paths()) if hits else set()  # [REQ-V450-02] a held path the task names passes; its PR waits (publish.hold)
         self.held_paths = [f for f in self.held(hits, self.cfg["runtime"]) if f in named] if named else []  # guard: ORCH_SELFTEST_ONLY=o7
@@ -92,9 +92,14 @@ class Build:
         self.journal.write("trust_check", files=len(files), guarded=hits, held=self.held_paths)
         if hits:
             note = f" (ratchet: {self.ratchet_why})" if ratchet.CFG in hits else ""
-            note += f" (tick: {self.tick_why})" if self.tasks_md in hits and self.plat else ""
+            note += f" (tick: {self.tick_why})" if self.tasks_md in hits and self.may_tick() else ""
             declared = set(hits) <= set(self.touched_paths()) and not {ratchet.CFG, self.passlist} & set(hits)  # exact tokens, no globs
             raise Halt(1, "trust path touched: " + ", ".join(sorted(hits)) + note, kind="guarded-task" if declared else "tripwire")
+
+    def may_tick(self):
+        """v200: a platform run's PR carries its own tick (offline runs have no PR). v490: a `--batch` run's carries none, so no two
+        open PRs tick, and any tasks.md change it makes is a trust hit; the organizer ticks merged tasks at the story's close."""
+        return self.plat and self.batch is None
 
     @property
     def tasks_md(self):

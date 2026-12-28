@@ -35,9 +35,9 @@ key. No installer change.
   Built 2026-12-28 (#332): `spec_graph.AFTER` takes `none`; `core.ready_tasks`, `resume.unmerged`, `spec_lint` and
   `spec_view` ("no prerequisite") needed no change. spec_view_test 1 new, ready_test 4 (in section `batch`), t27 n; two
   mutants of the pattern (`nil`, any word) turn both suites red.
-- [ ] 2 **Done on merge; the organizer ticks at close.** The merged set in the ready rule, precheck and stage; `--batch` above 1; the close tick commit; `form` without the adjacent-line rule · after: 1 — [REQ-V490-02] [REQ-V490-06]
+- [x] 2 **Done on merge; the organizer ticks at close.** The merged set in the ready rule, precheck and stage; `--batch` above 1; the close tick commit; `form` without the adjacent-line rule · after: 1 — [REQ-V490-02] [REQ-V490-06]
   Touches: `orchestrator/core.py` (`ready_tasks`; at the 400-line budget), `orchestrator/platform_gh.py` (the merged
-  reader), `orchestrator/story_pr.py` (`merged`, `close`), `orchestrator/organize.py` (`tip_stage`; at 394 lines),
+  reader), `orchestrator/story_pr.py` (`close`; its `merged` moves to `task_loop.py`), `orchestrator/organize.py` (`tip_stage`; at 394 lines),
   `orchestrator/task_loop.py` (`run_tasks`, `child`'s `--batch` above 1), `orchestrator/prepare.py` (`precheck`),
   `orchestrator/build.py` (`write_tick` under `--batch`), `orchestrator/batch.py` (`form`, `checkbox_lines`),
   `orchestrator/publish.py` (the integration ruleset `shortcut:`), `orchestrator/tests/batch_test.py`, a new
@@ -50,6 +50,13 @@ key. No installer change.
   refused push with both ways out), and `form` on adjacent lines fail; then the code
   Verify: `cd orchestrator && python3 tests/merged_test.py && python3 tests/batch_test.py` exits 0; the living-docs grep
   for "checkbox lines do not overlap" finds nothing; then the full gates
+  Built 2026-12-28 (#332): `platform_gh.merged_tasks` (the one reader, behind `TaskLoop.merged`, which `story_pr` and
+  `organize.tip_stage` share), `core.ready_tasks(text, merged)`, precheck reads it before its ready check (prerequisites
+  only: a task's own merged PR stays resume's), `build.may_tick` (no tick and no tick pass under `--batch`),
+  `TaskLoop.close_tick` (called first in `story_pr.close`; bytes end to end, the commit's blob checked before the push),
+  a `--batch <journal>-<n>` id for every child above one agent, `workspace.bot_ident` (shared with `task.commit_ident`),
+  and `batch.form` without `tasks_md`. merged_test 22 (in section `batch`); batch_test, route_test's run_tasks harness
+  and the unreadable-word cases of task 1's review (#332) updated. `core.py` stays at 400 lines.
 - [ ] 3 **The merge order gated before the bar.** `bar_merge`: ancestor check, merge-tree and commit-tree, `tip_run` under the gate lock, a held PR on conflict or red · after: 2 — [REQ-V490-03] [REQ-V490-06]
   Touches: `orchestrator/task_loop.py` (a new `bar_merge`), `orchestrator/organize.py` (the `bar-merge` branch),
   `orchestrator/operations.py` (`tip_run` under the gate lock; `Halt` to `Stop` or `Held`), `orchestrator/gaterun.py`

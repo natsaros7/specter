@@ -127,6 +127,7 @@ class Plat:
     def post_comment(self, n, obj, key, text, found=None): self.posted.append((key, text))
     def _list(self, path): return []
     def find_issue(self, *a): return None
+    def prs(self, *a): return []  # v490: no task PR merged into the integration branch
 class Journal:
     def __init__(self): self.root = root
     def write(self, *a, **k): pass
@@ -136,7 +137,7 @@ class Line(organize.Organizer):
     def tip(self, s, f): return "HEAD", "0" * 40, TASKS
     def task_prs(self, f): return {}
     def move(self, s, ref, sha): pass
-    def child(self, s, f, n):
+    def child(self, s, f, n, batch=None):
         self.ran.append(n)
         rc, rel, err = self.plan.pop(0)
         run = root / "journal" / f"run-{len(self.ran)}.jsonl"

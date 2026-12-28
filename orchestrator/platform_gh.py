@@ -291,6 +291,18 @@ class Platform:
             raise Stop("specter:stop label on the plan issue")
 
 
+def merged_tasks(plat, feature):
+    """[(n, PR)]: the bot's merged task PRs from orch/<feature>/task-<n> into orch/<feature>/integration, in task order: the one
+    reader of "merged" (v490: a merged task counts as done), for the organizer and for a task's precheck. Raises PlatformError."""
+    head, out = re.compile(rf"orch/{re.escape(feature)}/task-(\d+)"), []
+    # shortcut: one page of 1000 PRs into one story's branch; a row past it only leaves its task waiting, page it if a story nears that
+    for p in plat.prs("number,state,title,headRefName,author", "--base", f"orch/{feature}/integration", "--limit", "1000"):
+        m = head.fullmatch(p.get("headRefName") or "")
+        if m and p.get("state") == "MERGED" and plat.is_our_bot(p.get("author")):
+            out.append((int(m[1]), p))
+    return sorted(out, key=lambda x: (x[0], x[1]["number"]))
+
+
 def start(cfg, issue, journal):
     """(Platform, None), or (None, exit code) after printing why: 2 bad input or token failure, 3 stopped."""
     try:

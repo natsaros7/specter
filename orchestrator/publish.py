@@ -91,8 +91,10 @@ class Publish:
         """The story's integration branch at this run's base (precheck found the sandbox at the default branch's tip), when the remote has none."""
         if self.plat.remote_sha(f"refs/heads/{self.integration}") is not None:  # guard: ORCH_SELFTEST_ONLY=o24
             return
-        # shortcut: integration branches are as open as orch/**; add a ruleset that allows updates only through a merged PR before the
-        # factory's first repo beyond specter, or when a direct push to one is found
+        # shortcut: integration branches are as open as orch/**; add a ruleset that allows updates only through a merged PR, with the
+        # factory bot as its one bypass actor, before the factory's first repo beyond specter or when a direct push by anyone else is
+        # found. The code makes two kinds of direct update: creation (here and spec_station.open_pr) and the close tick
+        # (task_loop.close_tick, checked to flip only merged tasks' checkboxes before its push).
         r = _git(self.sandbox, "branch", "-f", self.integration, self.base)  # -f: one an earlier run left local; the remote has none
         if r.returncode:
             raise Halt(1, f"git branch {self.integration} failed: {r.stderr.strip()}", kind="infra")

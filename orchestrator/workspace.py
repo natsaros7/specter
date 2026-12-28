@@ -52,6 +52,14 @@ def ident(name, email):
 
 
 OFFLINE_IDENT = ident("specter-run", "specter-run@localhost")
+
+
+def bot_ident(plat):
+    """The bot's commit identity, so GitHub attributes a commit to it; None offline or without platform.bot_user_id."""
+    if not plat or not plat.bot_user_id:
+        return None
+    bot = f"{plat.bot}[bot]"
+    return ident(bot, f"{plat.bot_user_id}+{bot}@users.noreply.github.com")
 # Run in an isolated child: the base's tiers.py says which of the changed files (JSON on stdin) are guarded.
 TIERS_CHILD = """
 import json, sys
