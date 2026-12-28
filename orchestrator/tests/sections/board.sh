@@ -5,6 +5,7 @@ ut=$(python3 -B "$O/tests/journey_test.py" 2>&1) || fail "o8: journey_test.py fa
 ut=$(python3 -B "$O/tests/floor_test.py" 2>&1) || fail "o8: floor_test.py failed (v380 follow a task, the view): $ut"
 ut=$(python3 -B "$O/tests/up_next_test.py" 2>&1) || fail "o8: up_next_test.py failed (v390 up next): $ut"
 ut=$(python3 -B "$O/tests/waiting_prs_test.py" 2>&1) || fail "o8: waiting_prs_test.py failed (v400 waiting PRs): $ut"
+ut=$(python3 -B "$O/tests/story_view_test.py" 2>&1) || fail "o8: story_view_test.py failed (v470 stories first): $ut"
 # tl: the followed run's timeline JSON on stdin, then a Python expression over it as t
 tl() { python3 -c 'import json, re, sys
 t = json.loads(re.search(r"<script type=.application/json. id=.tl.>(.*?)</script>", sys.stdin.read(), re.S)[1]); print(eval(sys.argv[1]))' "$1"; }
@@ -139,7 +140,7 @@ printf '%s\n' "$pl" | grep -qF '<p class="loop hot" id="loop"><span>a red check 
   || fail "o8: a red gate loops back to Build, counted"
 [ "$(printf '%s\n' "$pl" | tl 't["id"]')" = 20261129T140000-1 ] \
   && printf '%s\n' "$pl" | grep -qF '<div class="ri" aria-current="page"><div class="rn">f · task 3' \
-  || fail "o8: the live run is followed by default, and marked in the rail"
+  || fail "o8: the live run is followed by default, and marked in its list"
 printf '%s\n' "$pl" | grep -qF 'id="det"' && printf '%s\n' "$pl" | grep -qF 'class="pd"' || fail "o8: the station details, opened under the playhead"
 printf '%s\n' "$pl" | grep -qF '<use href="#i-done"/></svg><span class="mono">G1</span><span>Shell syntax</span>' \
   && printf '%s\n' "$pl" | grep -qF '<use href="#i-bad"/></svg><span class="mono">G2</span>' \
@@ -158,7 +159,7 @@ printf '%s\n' "$pl" | python3 -c 'import re, sys
 csp = re.search(r"Content-Security-Policy. content=.([^\"]*)", sys.stdin.read()).group(1)
 assert "font-src data:;" in csp and not re.search(r"https?:", csp), csp' || fail "o8: the CSP allows font-src data: and names no http(s) URL"
 printf '%s\n' "$pl" | grep -qE 'class="du" data-start="[0-9]+"' && [ "$(printf '%s\n' "$pl" | tl 't["live"] and t["steps"][4]["e"] is None')" = True ] \
-  || fail "o8: a live run's rail time carries data-start, and its open step no end, for the client-side clock"
+  || fail "o8: a live run's run-list time carries data-start, and its open step no end, for the client-side clock"
 printf '%s\n' "$pl" | python3 -c 'import base64, hashlib, re, sys
 h = sys.stdin.read(); got = re.search(r"script-src ([^\"]*)", h).group(1).split()
 want = ["\x27sha256-" + base64.b64encode(hashlib.sha256(m.encode()).digest()).decode() + "\x27" for m in re.findall(r"<script>(.*?)</script>", h, re.S)]
@@ -202,7 +203,7 @@ cp "$JQ/queue.json" "$JQ/queue.good"
 rc=0; (GH_FAIL=1; export GH_FAIL; bq --refresh-queue >/dev/null 2>&1) || rc=$?  # a subshell: sh keeps a prefix assignment after a function call
 [ "$rc" = 1 ] && cmp -s "$JQ/queue.json" "$JQ/queue.good" || fail "o8: a failed gh must exit 1 and keep the old queue.json (rc=$rc)"
 pq=$(bq >/dev/null && cat "$JQ/board.html")
-printf '%s\n' "$pq" | grep -qF 'id="queue"' && printf '%s\n' "$pq" | grep -qF 'href="#queue"' && printf '%s\n' "$pq" | grep -qF 'queue as of' || fail "o8: the queue pane and its rail entry"
+printf '%s\n' "$pq" | grep -qF 'id="queue"' && printf '%s\n' "$pq" | grep -qF '<summary>Project board (' && printf '%s\n' "$pq" | grep -qF 'queue as of' || fail "o8: the queue pane and its fold"
 printf '%s\n' "$pq" | grep -qF 'data-status="In progress"' && printf '%s\n' "$pq" | grep -qF 'href="https://github.com/o/r/issues/120"' \
   && printf '%s\n' "$pq" | grep -qF 'href="https://github.com/o/r/pull/121"' || fail "o8: an In progress item with its github links"
 printf '%s\n' "$pq" | grep -qF '<use href="#i-done"/></svg>Done <span class="count">2</span></p>' && ! printf '%s\n' "$pq" | grep -qF 'old one' || fail "o8: Done collapses to a count"

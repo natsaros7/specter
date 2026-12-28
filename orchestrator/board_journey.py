@@ -184,14 +184,14 @@ def _excerpt(path, run):
     return [clip(fold(ln, run.get("work")), 160) for ln in lines]
 
 
-def _step(s, start, run, dirs):
+def _step(s, start, run, dirs, calls_too=True):
     """One step as the page draws it, and its end (epoch, None while it runs)."""
     k, rel = s["kind"], lambda t: None if t is None or run["start"] is None else round(t - run["start"], 1)
     end = None if s["state"] in ("live", "todo") else (s["start"] + s["seconds"] if k in AGENTS and s["seconds"] is not None
                                                         and s["start"] is not None else _end(s))
     names = list(dict.fromkeys(e["dispatch"] for e in s["events"] if e.get("event") == "tools" and isinstance(e.get("dispatch"), str)))
     names = names or ([STREAM[k].format(r=s["round"] or 0)] if k in STREAM and s["state"] != "todo" else [])
-    outs = [p for p in (_find(dirs, f"{n}.md.stdout") for n in names) if p]
+    outs = [p for p in (_find(dirs, f"{n}.md.stdout") for n in names) if p] if calls_too else []
     live, calls, toks, warn = s["state"] == "live" and k in AGENTS, [], 0, []
     for p in outs:  # REQ-V390-04: a stream too big or broken is named on its step; the rest of the run still draws
         ev = _stream(p, None)
@@ -247,24 +247,25 @@ def _story(run, lanes):
             {"k": "close", "f": st["close"], "note": ""}]
 
 
-def follow(run, state, lanes=(), events=None):
+def follow(run, state, lanes=(), events=None, calls=True):
     """The followed run for the page; an unreadable stub when its files break the timeline: agent output is untrusted, and
     one poisoned stream must never take the page down."""
     try:
-        return _follow(run, state, lanes, events)
+        return _follow(run, state, lanes, events, calls)
     except Exception as err:  # noqa: BLE001 - as board_model.collect: the page always renders
         return _follow(board_model.unreadable_run(str(run.get("id")), err), None)
 
 
-def _follow(run, state, lanes=(), events=None):
+def _follow(run, state, lanes=(), events=None, calls=True):
     """The followed run for the page: its steps on its own clock (seconds after its start), the story around it, its task's
-    title. events: its journal, for the PR number; without them the steps' own events are read."""
+    title. events: its journal, for the PR number; without them the steps' own events are read.
+    calls=False (a story's page, v470) reads no agent stream: every stream of a story on each render would cost seconds."""
     dirs = _dirs(run, state)
     run = {**run, "pr": pr_of(events if events is not None else [e for s in run["steps"] for e in s["events"]])}
     steps, prev = [], run["start"]
     for s in run["steps"]:
         if s["kind"] in STATION:
-            entry, end = _step(s, prev, run, dirs)
+            entry, end = _step(s, prev, run, dirs, calls)
             steps.append(entry)
             prev = end if end is not None else prev
     t0 = run["start"]

@@ -1,145 +1,19 @@
-"""The control room's page in the specter look (v380): a one-line top bar, a rail of runs and stories, the followed task (its
-floor and its trace, board_floor's), then Waiting on you, line health and the folds. board_model's dicts in, one
-self-contained page out. Every journal, report and gate value is untrusted: it reaches the page only through esc(), links
-only as http(s), and a CSP allows no script but ours; the timeline rides along as JSON, which no CSP runs."""
+"""The control room's page in the specter look: a one-line top bar and one of three pages under it (v470): the stories
+(board_home), one story (board_lane), or one run (its floor and its trace, board_floor's); then line health and the folds.
+The static board.html shows the stories and the followed run. board_model's dicts in, one self-contained page
+out. Every journal, report and gate value is untrusted: it reaches the page only through esc(), links only as http(s), and
+a CSP allows no script but ours; the timeline rides along as JSON, which no CSP runs."""
 import base64
 import hashlib
 
+import board_home
 import board_journey
-import board_prs
-from board_floor import STATUS, clock, context, dur, esc, icon, money, n_of, tick, view  # noqa: F401 - board_queue imports clock, esc, icon from here
-from board_model import MAX_RUNS, gate_id
-from board_story import STAGES
+import board_lane
+from board_floor import clock, context, esc, icon, money, n_of, view
 from board_style import CSS, ICONS, S
 
 chip = S.chip
 LEGEND = ("done", "bad", "now", "todo", "dest")
-
-
-def where(r):
-    """The step a live run is on, or an escalated or stopped run fell at: `Review, round 1`; None when it has none."""
-    want = "live" if r["live"] else "bad"  # the run's own end marker (Escalated, Stopped) is not where it fell
-    s = next((s for s in reversed(r["steps"]) if s["state"] == want and s["kind"] not in ("escalated", "stopped")), None)
-    return None if s is None else s["label"] + ("" if s["round"] is None else f', round {s["round"]}')
-
-
-def run_chip(r):
-    key = STATUS.get(r["outcome"], "bad")
-    at = where(r) if key in ("now", "bad", "stopped") else None
-    return chip(key, None if at is None else at if key == "now" else f"at {at}")
-
-
-def todo(r):
-    """The brief's category and next action, when the journal carries them (orchestrator escalations since #125)."""
-    return (f'<div class="do"><span class="hand">Do this</span><p><b>{esc(r["category"])}.</b> {esc(r["action"])}</p></div>'
-            if r.get("category") and r.get("action") else "")
-
-
-def gate_cell(name, st):
-    key = {"ok": "done", "bad": "bad", "live": "now"}.get(st, "todo")
-    return f'<span class="g" title="{esc(name)}">{icon(key)}<span class="mono">{esc(gate_id(name))}</span></span>'
-
-
-# --- the rail: runs (live first, today, older folded) and stories; a click follows one (REQ-V380-07) --------------------------
-
-def follow_link(rid, served, inner, cur=False):
-    """A served page follows a run by ?run=<id>; the static board.html shows the newest run only, so its rail does not link."""
-    attr = ' aria-current="page"' if cur else ""
-    return (f'<a class="ri" href="?run={esc(rid)}"{attr}>{inner}</a>' if served else f'<div class="ri"{attr}>{inner}</div>')
-
-
-def rail_item(r, served, cur):
-    inner = (f'<div class="rn">{esc(r["feature"])} · task {esc(r["n"])}</div>'
-             f'<div class="rm">{run_chip(r)}<span class="du"{tick(r["live"], r["start"])}>{esc(dur(r["wall"]))}</span></div>')
-    return f'<li>{follow_link(r["id"], served, inner, cur)}</li>'
-
-
-def story_item(s, served):
-    """One story: its stage, its spend against the cap, its task runs to follow."""
-    keys = [k for k, _ in STAGES]
-    stage = dict(STAGES).get(s["stage"], s["stage"])
-    state = (chip("bad", "held") if s["held"] else chip("dest", "merged") if s["stage"] == "done" else chip("now", stage) if s["live"]
-             else chip("review", stage) if s["stage"] in keys else chip("stopped"))
-    tasks = "".join((f'<a href="?run={esc(r["id"])}">task {esc(r["n"])}</a>' if served else f'<span>task {esc(r["n"])}</span>')
-                    for r in s["tasks"])
-    over = ' <span class="c-bad">over the cap</span>' if s["spent"] > s["cap"] else ""
-    return (f'<div class="story"><div class="rn">{esc(s["feature"])} <span class="du">#{esc(s["issue"])}</span></div>'
-            f'<div class="rm">{state}<span class="du">{esc(money(s["spent"]))} of {esc(money(s["cap"]))}{over}</span></div>'
-            f'<div class="tks">{tasks}</div></div>')
-
-
-def rail(b, runs, tl, served):
-    ids = {r["id"] for r in b["runs_today"]}
-    recent, older = [r for r in runs if r["live"] or r["id"] in ids], [r for r in runs if not (r["live"] or r["id"] in ids)]
-    cur = tl["id"] if tl else None
-    items = lambda rs: "".join(rail_item(r, served, r["id"] == cur) for r in rs)
-    hidden = len(b["runs"]) - len(runs)
-    opened = " open" if any(r["id"] == cur for r in older) else ""  # the followed run stays in sight
-    old = b.get("stories_older") or 0
-    return (f'<nav class="rail" id="rail" aria-label="Up next, runs and stories">{b.get("next_rail", "")}<h3>Runs</h3>'
-            f'<span class="mono">{esc(n_of(len(b["runs_today"]), "run"))} · {esc(money(b["cost_today"]))} today</span>'
-            + (f'<ul>{items(recent)}</ul>' if recent else '<p class="more">No run today.</p>' if runs else '<p class="more">No runs yet.</p>')
-            + (f'<details id="older-runs"{opened}><summary>Older runs ({len(older)})</summary><ul>{items(older)}</ul></details>' if older else "")
-            + (f'<p class="more">{hidden} older runs not shown</p>' if hidden > 0 else "")
-            + (f'<h3>Stories</h3>{"".join(story_item(s, served) for s in b.get("stories") or ())}' if b.get("stories") else "")
-            + (f'<p class="more">{old} older {"story" if old == 1 else "stories"} not shown</p>' if old else "")
-            + b.get("queue_rail", "") + "</nav>")
-
-
-# --- Waiting on you and line health, under the followed task --------------------------------------------------------------
-
-def pr_item(p):
-    title = f'#{esc(p["number"])} {esc(p["title"])}'
-    url = p["url"]
-    link = f'<a href="{esc(url)}" rel="noopener noreferrer">{title}</a>' if url.startswith("https://") else title
-    old = p.get("stale") and ("as of " + clock(p["fetched"], "%d %b") if p.get("fetched") else "of unknown age")
-    said = " · ".join(esc(x) for x in (p["author"], p.get("why"), old) if x)
-    return f'<div class="pr{" stale" if p.get("stale") else ""}"><span>{link} <span class="muted">{said}</span></span>{chip("review")}</div>'
-
-
-def prs_asof(fetched, now):
-    """REQ-V400-02: how old the PR list is, and the command that refreshes it."""
-    f = list(fetched.values())
-    o = min(f) if f and None not in f else None
-    when = ("PRs never fetched" if not f else "PRs of unknown age" if o is None
-            else f'PRs as of {clock(o, "%H:%M" if now - o < 43200 else "%d %b %H:%M")}' + (" (over a day old)" if now - o > board_prs.STALE_S else ""))
-    return f'<p class="mono faint">{when} · refresh with <code>board --refresh-prs</code></p>'
-
-
-def trail(r):
-    """One row per round that ran gates: what the round did and each gate's mark."""
-    rows = []
-    for s in r["steps"]:
-        if s["kind"] == "gates" and s["gates"]:
-            said = f'<div>{esc(s["note"])}</div>' if s["note"] else ""
-            rows.append(f'<div class="trail"><div><div class="mono faint">round {esc(s["round"] or 0)} · Gates</div>{said}</div>'
-                        f'<div class="gates">{"".join(gate_cell(n, st) for n, st in s["gates"])}</div></div>')
-    return "".join(rows)
-
-
-def where_work(work, state):
-    """The work dir as the page shows it: home read as ~, else from the state dir; never the machine's own path."""
-    p, root = board_journey.fold(str(work)), (state or "").rstrip("/") + "/"
-    return p[len(root):] if len(root) > 1 and p.startswith(root) else p
-
-
-def esc_item(r, served, state=None):
-    when = clock(r.get("ended"), "%d %b %H:%M")  # the escalated line's own time: a seat may write lines after it (REQ-V370-08)
-    held = " · before the task started" if r.get("prestart") else ""  # REQ-V370-10: resume held it, or it failed first
-    name = f'{esc(r["feature"])} · task {esc(r["n"])}{held}'
-    name = f'<a href="?run={esc(r["id"])}">{name}</a>' if served and not r.get("prestart") else name
-    mark = chip("review", when or None) if held else chip("bad", ("escalated " + when).strip())
-    return (f'<article class="esc"><div class="rh"><div><div class="mono faint">{name}</div>'
-            f'<h3>{esc(board_journey.fold(str(r["reason"])))}</h3></div>{mark}'
-            f'</div>{todo(r)}{trail(r)}<code>{esc(where_work(r["work"], state))}/escalation.md</code></article>')
-
-
-def waiting(b, served):
-    body = "".join(esc_item(r, served, b.get("state")) for r in b["escalations"]) + "".join(map(pr_item, b["prs"])) \
-        or '<p class="muted">Nothing is waiting on you.</p>'
-    return (f'<section id="waiting" class="panel waiting"><div class="rh"><h2>Waiting on you</h2>'
-            f'<span class="mono c-now">{len(b["escalations"]) + len(b["prs"])}</span></div>{body}'
-            f'{prs_asof(b.get("prs_fetched") or {}, b["now"])}</section>')
 
 
 def hrow(key, text, more=""):
@@ -164,41 +38,55 @@ def health(sv):
             f'<p class="more">{esc(at)}</p></details>')
 
 
+def place(b, tl):
+    """The top bar's words for the page: the story, the run, or the repositories the stories are of."""
+    if b.get("lane"):
+        s = b["lane"]
+        repo = esc(s["repo"].split("/")[-1]) + " · " if s["repo"] else ""
+        return f'{repo}story <b>#{esc(s["issue"])}</b>'
+    if tl:
+        return context(tl)
+    return esc(" · ".join(sorted({s["repo"].split("/")[-1] for s in b["stories"] if s["repo"]}))) or ("" if b["runs"] or b["lanes"] else "no run yet")
+
+
 def top(b, tl):
-    """One line: what this is, which task it follows, the line's health, what waits on you, and STOP."""
-    sv, waits = b.get("serve"), len(b["escalations"]) + len(b["prs"])
-    ctx = context(tl) if tl else "no run yet"
-    hb = [f'<span class="asof">{"live" if b["live"] else "idle"} · as of {esc(clock(b["now"], "%H:%M:%S"))}'
-          + (" · demo data" if b.get("demo") else "") + "</span>"]
+    """One line: what this page is of, the day's cost, the line's health, what waits on you, and STOP."""
+    sv, waits = b.get("serve"), b["waits"]
+    hb = [f'<span class="asof">{"live" if b["live"] or any(s["live"] for s in b["lanes"]) else "idle"} · as of {esc(clock(b["now"], "%H:%M:%S"))}'
+          f' · {esc(money(b["cost_today"]))} today' + (" · demo data" if b.get("demo") else "") + "</span>"]
     if sv:
         h, cs = sv["health"], len(sv["health"].get("containers") or [])
         ok = h.get("docker") and not h.get("error")
-        hb.append(f'<a href="#health"><i class="dot{"" if ok else " bad"}"></i>Docker{"" if h.get("docker") else " unreachable"} · '
+        hb.append(f'<a href="/#health"><i class="dot{"" if ok else " bad"}"></i>Docker{"" if h.get("docker") else " unreachable"} · '
                   f'{n_of(cs, "container")}</a><span>STOP {"on" if sv["stop"] else "off"}</span>')
-    hb.append('<a class="rj" href="#rail">Runs</a>')  # the rail drops under the floor below 1100 px
     hb.append('<button type="button" class="btn specter-theme">theme</button>')  # S.THEME_JS labels it, and again after a swap
-    hb.append(f'<a class="wl" href="#waiting">Waiting on you · {waits}</a>' if waits else '<span>Nothing waits on you</span>')
+    hb.append(f'<a class="wl" href="{"/" if sv else ""}#waiting">Waiting on you · {waits}</a>' if waits else '<span>Nothing waits on you</span>')
     if sv:
         act, label = ("go", "Clear STOP") if sv["stop"] else ("stop", "Stop the line")
         hb.append(f'<form method="post" action="/{act}"><input type="hidden" name="token" value="{esc(sv["token"])}">'
                   f'<button type="submit" class="btn{"" if sv["stop"] else " danger"}">{label}</button></form>')
-    return f'<header class="top"><h1>Control room</h1><p class="ctx">{ctx}</p><div class="hb">{"".join(hb)}</div></header>'
+    name = '<a href="/">Control room</a>' if sv and (b.get("lane") or tl) else "Control room"
+    return f'<header class="top"><h1>{name}</h1><p class="ctx">{place(b, tl)}</p><div class="hb">{"".join(hb)}</div></header>'
 
 
 EXPLAIN = ('<details class="panel fold explain" id="explain"><summary>How to read this page</summary><dl>'
+           '<dt>The stories</dt><dd>A story is one issue on its way to your merge: the Planner writes its spec, you approve it, its tasks are '
+           'built one by one, the checks run on all of them, and you merge it. The ghost sits on the station working now. '
+           'Open a story for the time and the cost of each station, and its tasks.</dd>'
+           "<dt>A task's bars</dt><dd>Its steps on its own clock. A second Build bar is a fix round after a red check. "
+           '<b>Tool calls and replay</b> opens the run.</dd>'
            '<dt>The floor</dt><dd>One task, left to right: the story picks it and specs it, the run builds it, then it merges into '
            'the story. The ghost sits on the station working now. A red check sends the work back to Build; the loop counts those '
            'fix rounds. A story station reads <b>not organizer-driven</b> when no story lane started the task.</dd>'
            "<dt>The trace</dt><dd>The run's stations on its real clock: a bar is the time a station took, a tick is one tool "
            'call. Drag the line or press play to replay the run; the station under the line opens with its calls and what it made. '
            'While the run is live the line follows it, until you drag it.</dd>'
-           "<dt>The rail</dt><dd>Today's runs and the stories; click one to follow it.</dd>"
            '{queue}<dt>Marks</dt><dd class="marks">{marks}</dd>'
-           '<dt>When you act</dt><dd>Only on <a href="#waiting">Waiting on you</a>: a run that stopped and asks you, or a pull '
-           'request to review. <b>Stop the line</b> halts every run at its next step; <b>Clear STOP</b> lets them go on.</dd>'
+           '<dt>When you act</dt><dd>Only on <b>Waiting on you</b>: a spec to approve, a story to merge, a task that stopped and asks '
+           'you, or a pull request to review. <b>Stop the line</b> halts every run at its next step; <b>Clear STOP</b> lets them go on.</dd>'
            '</dl></details>')
 
-QUEUE = ('<dt>Project board</dt><dd>The line at the rail\'s foot: the GitHub Project that <code>queue</code> in config.json names, '
+QUEUE = ('<dt>Project board</dt><dd>The GitHub Project that <code>queue</code> in config.json names, '
          'your plan. Its number counts the items not Done, as of the last <code>board --refresh-queue</code>. '
          'The factory takes no work from it: the organizer picks only issues labelled <code>specter:pick</code>.</dd>')  # REQ-V370-09
 
@@ -286,13 +174,18 @@ d.addEventListener('pointerdown',function(e){if(T&&e.target.closest('#trace .tr'
 d.addEventListener('pointermove',function(e){if(drag)fromX(e.clientX);});
 addEventListener('pointerup',function(){drag=false;});
 addEventListener('pagehide',save);
-sync(d.body);det();init();tick();if(st.y)scrollTo(0,st.y);
+function lane(){var f=d.getElementById('lane');if(!f)return;var k=st.stn||f.getAttribute('data-at');
+// a story's open station: the one clicked, kept through a swap
+f.querySelectorAll('[data-s]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-s')===k);});
+d.querySelectorAll('.pane').forEach(function(p){p.hidden=p.getAttribute('data-p')!==k;});}
+d.addEventListener('click',function(e){var b=e.target.closest('#lane [data-s]');if(b){st.stn=b.getAttribute('data-s');lane();save();}});
+sync(d.body);det();lane();init();tick();if(st.y)scrollTo(0,st.y);
 var F=0;function fin(){F=0;}// a live run past its drawn span: fetch the page now, its scale grows with the run (#857)
 setInterval(function(){tick();if(T&&T.live){if(V&&!F&&!drag&&E()>T.D-2){F=1;load().then(fin,fin);}
 if(st.follow!==false&&!P&&!drag)t=E();draw();}},1000);
 var V=d.body.getAttribute('data-v');
 function swap(h){var n=new DOMParser().parseFromString(h,'text/html'),w=n.querySelector('.wrap'),o=d.querySelector('.wrap');if(!w||!o)return;
-V=n.body.getAttribute('data-v');sync(n.body);d.title=n.title;var y=scrollY;o.replaceWith(d.adoptNode(w));det();init();scrollTo(0,y);tick();}
+V=n.body.getAttribute('data-v');sync(n.body);d.title=n.title;var y=scrollY;o.replaceWith(d.adoptNode(w));det();lane();init();scrollTo(0,y);tick();}
 function load(){return fetch(location.pathname+location.search,{cache:'no-store'})
 .then(function(r){return r.ok?r.text():'';}).then(function(h){if(h)swap(h);});}
 function poll(){fetch('/v',{cache:'no-store'}).then(function(r){if(!r.ok)throw r;return r.text();}).then(function(v){d.body.classList.remove('off');
@@ -316,29 +209,57 @@ def followed(b, runs):
     return board_journey.follow({**r, "models": r["models"] or b.get("models") or {}}, None, b.get("lanes") or b.get("stories") or ()) if r else None
 
 
+def run_block(b, tl, quiet):
+    return (f'<div class="followed" data-outcome="{esc(tl["outcome"])}" data-rounds="{esc(tl["rounds"])}" data-cost="{tl["cost"]:.2f}">'
+            f'{view(tl)}</div>' + ('<p class="oc c-bad">quiet: no journal line or agent output for 10 minutes</p>' if tl["id"] in quiet else ""))
+
+
+def back(b, tl):
+    """REQ-V470-04: the way from a run back to its story, and to the story's other tasks; to the stories when it has none."""
+    s = next((s for s in b["lanes"] if any(r["id"] == tl["id"] for r in s["tasks"])), None)
+    if s is None:
+        return '<p class="back"><a href="/">All stories</a></p>'
+    to = board_lane.href(s)
+    name = f'Story #{esc(s["issue"])}: {board_lane.title(s)}'
+    more = "".join(f' <a href="/?run={esc(r["id"])}">task {esc(r["n"])}</a>' for r in reversed(s["tasks"]) if r["id"] != tl["id"])
+    name = f'<a href="{esc(to)}">{name}</a>' if to else name
+    more = f'<span class="muted">its other tasks:{more}</span>' if more else ""
+    return f'<p class="back">{name}{more}</p>'
+
+
+HINT = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
+        '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
+
+
+def body(b, tl):
+    """The page under the top bar: b["lane"] is one story, b["run"] a run asked for; else the stories, and on the static page the
+    followed run under them."""
+    sv, queue = b.get("serve"), b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
+    quiet = {w["id"] for w in (sv["watch"] if sv else ()) if w["quiet"]}
+    if b.get("lane"):
+        return board_lane.page(b["lane"], b.get("timelines") or (), b["now"], bool(sv), lambda r: board_home.esc_item(r, bool(sv), b.get("state")))
+    if sv and tl:
+        loose = any(r["id"] == tl["id"] for r in b["loose"])
+        return back(b, tl) + run_block(b, tl, quiet) + (board_home.runs(b, tl["id"], True) if loose else "")
+    b = {**b, "repos": len({s["repo"] for s in b["stories"]})}
+    explain = EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)).replace("{queue}", QUEUE if queue else "")
+    return ((board_home.stories(b, bool(sv), quiet) if b["runs"] or b["lanes"] or b["waits"] else HINT + board_home.stories(b, bool(sv)))
+            + (run_block(b, tl, quiet) if tl else "") + board_home.folds(b, tl["id"] if tl else None, bool(sv), quiet) + (health(sv) if sv else "")
+            + (f'<details class="panel fold" id="queue-fold"><summary>'
+               f'Project board ({n_of(b.get("queue_open") or 0, "open item")})</summary>{queue}</details>' if queue else "")
+            + explain)
+
+
 def render(b):
     live, sv = bool(b["live"]), b.get("serve")
-    runs = ([r for r in b["runs"] if r["live"]] + [r for r in b["runs"] if not r["live"]])[:MAX_RUNS]
-    tl = followed(b, runs)
-    quiet = {w["id"] for w in (sv["watch"] if sv else ()) if w["quiet"]}
-    if tl:
-        main = (f'<div class="followed" data-outcome="{esc(tl["outcome"])}" data-rounds="{esc(tl["rounds"])}" data-cost="{tl["cost"]:.2f}">'
-                f'{view(tl)}</div>' + ('<p class="oc c-bad">quiet: no journal line or agent output for 10 minutes</p>' if tl["id"] in quiet else ""))
-    else:
-        main = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
-                '--sandbox &lt;dir&gt;</code>; it shows here as it runs.</div>')
-    queue = b.get("queue_pane", "")  # board_queue.parts(): empty without a queue key in config.json
+    tl = None if b.get("lane") or sv and not b.get("run") else followed(b, [r for r in b["runs"] if r["live"]] + [r for r in b["runs"] if not r["live"]])
     note = ("Synthetic runs for reviewing the design; your journals are untouched." if b.get("demo") else
             f"Cost per agent is exact once it ends; a running agent shows its tokens. Run {esc(tl['id'])}." if tl else "")
     data_v = (f' data-v="{esc(sv["v"])}"' if sv else "") + f' data-now="{b["now"]:.0f}"'  # SCRIPT polls only a versioned page; data-now: #853
-    explain = EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)).replace("{queue}", QUEUE if b.get("queue_rail") else "")
     return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
             "<meta name=viewport content='width=device-width,initial-scale=1'><meta name=color-scheme content='dark light'>"
             f'<meta http-equiv="Content-Security-Policy" content="{csp(bool(sv))}">'
             + ("" if sv else f'<meta http-equiv="refresh" content="{5 if live else 15}">')  # the served page swaps itself in place
             + f"<title>{'Control room · live' if live else 'Control room'}</title><style>{CSS}</style>"
             f'<script>{HEAD_JS}</script>{S.theme_script()}</head><body{data_v}>{ICONS}'
-            f'<div class="wrap">{top(b, tl)}<div class="cr">{rail(b, runs, tl, bool(sv))}'
-            f'<main class="stack">{main}{waiting(b, bool(sv))}{health(sv) if sv else ""}'
-            + (f'<details class="panel fold" id="queue-fold"><summary>Project board</summary>{queue}</details>' if queue else "")
-            + f'{explain}<p class="more">{note}</p></main></div></div><script>{SCRIPT}</script></body></html>')
+            f'<div class="wrap">{top(b, tl)}<main class="stack">{body(b, tl)}<p class="more">{note}</p></main></div><script>{SCRIPT}</script></body></html>')

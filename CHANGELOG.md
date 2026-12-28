@@ -12,6 +12,22 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   counts them: 4 of 5 for one option is the call, with the dissent written down; anything less, or one lens naming a
   goal change or a reserved item, prints the escalation to the maintainer with the options ranked by votes.
 
+### Changed, the control room opens on the stories (v470, #908)
+
+- `/` lists the stories: Waiting on you, Working now, Finished today. Each shows five stations (Spec, Your OK, Build, Final
+  checks, Your merge) with their time and cost, and its spend against the cap.
+- `/?story=<issue>&repo=<owner/name>` opens one story: its stations, and its tasks with their steps as bars on their own clock.
+- `/?run=<id>` keeps the floor, the trace and the replay, now opened from its task, with a link back to its story. The rail is
+  gone: Up next, the runs without a story and the older stories are folds under the stories.
+- `board --refresh-prs` also keeps whether, and when, a story's spec PR and story PR merged: at most one more read-only call.
+
+### Fixed, the control room's counts and layout (#899, #900)
+
+- A spec to approve and a story to merge count as waiting; today's cost includes the organizer's agents; the cache command
+  no longer shows as a run with the Inspector at work; "No runs yet" needs no run and no story.
+- A story's journals still count when more than 50 task runs are newer.
+- A long state line wraps, and the lists' headings have their spacing back.
+
 ### Added, `follow-up --pr` and the v270 proof (v270 task 5, #650)
 
 - `inspection.py follow-up --pr N,N` reads only the named PRs, for a story whose task PRs went straight to the default

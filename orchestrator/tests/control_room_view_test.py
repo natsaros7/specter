@@ -29,13 +29,16 @@ from core import Journal  # noqa: E402
 class Readable(crt.Tmp):
     """REQ-V370-07: a first look says what runs now, explains the page, and keeps history folded."""
 
-    def test_should_lead_with_the_followed_run_in_plain_words_then_waiting_and_health(self):
+    def test_should_lead_with_what_waits_then_the_stories_then_the_folds(self):  # REQ-V470-02 and -08
         crt.Health.live_run(self, 30)
         journal(self.state, "20261222T090000-1", [("organize_stage", self.now - 99, {"issue": 9, "repo": "o/r", "stage": "spec", "feature": "s"})])
-        page, _ = board_live.page(self.state, self.now, board_live.health(crt.Health.fake_docker(self)), "tok")
-        self.assertIn("Build: the Builder is working", page)
-        order = [page.index(k) for k in ('<header class="top">', 'class="story"', 'class="followed"', 'id="waiting"', 'id="health"')]
-        self.assertEqual(order, sorted(order))  # the rail (stories) beside the followed run, then what waits and the health fold
+        snap = board_live.health(crt.Health.fake_docker(self))
+        page, _ = board_live.page(self.state, self.now, snap, "tok")
+        order = [page.index(k) for k in ('<header class="top">', 'id="waiting"', 'id="working"', 'id="finished"', 'id="next"', 'id="loose"',
+                                         'id="health"', 'id="explain"')]
+        self.assertEqual(order, sorted(order))
+        self.assertNotIn('class="followed"', page)  # a run opens from its story, or from the fold
+        self.assertIn("Build: the Builder is working", board_live.page(self.state, self.now, snap, "tok", self.me)[0])
 
     def test_should_explain_the_page_and_fold_runs_before_today(self):
         old = self.now - 3 * 86400
@@ -43,7 +46,7 @@ class Readable(crt.Tmp):
         journal(self.state, f"{stamp(self.now - 60)}-1", [("task_start", self.now - 60, {"feature": "today-f", "n": 2}), ("pushed", self.now - 9, {})])
         page = board_view.render(board_model.collect(self.state, self.now))
         self.assertIn('<details class="panel fold explain" id="explain"><summary>How to read this page', page)
-        rail = page[page.index('id="rail"'):]
+        rail = page[page.index('id="loose"'):]
         self.assertLess(rail.index("today-f"), rail.index('<details id="older-runs"><summary>Older runs (1)'))
         self.assertLess(rail.index('id="older-runs"'), rail.index("old-f"))
         self.assertIn("idle · as of", page)
@@ -89,7 +92,7 @@ class Readable(crt.Tmp):
         page, _ = board_live.page(self.state, self.now, snap, "tok", self.me)
         self.assertIn("Build: the Builder is working", page)
         self.assertIn("quiet: no journal line or agent output for 10 minutes", page)
-        rail = page[page.index('id="rail"'):page.index("</nav>")]
+        rail = page[page.index('id="loose"'):]
         self.assertIn("now · Pass list", rail)  # the other live run, one click away
         self.assertNotIn("quiet:", board_live.page(self.state, self.now, snap, "tok", other)[0])
 
@@ -147,12 +150,12 @@ class Settled(crt.Tmp):
         self.settle(self.RID)  # a day later, say: the run still lasted to its end line
         b = board_model.collect(self.state, self.now)
         self.assertEqual(b["runs"][0]["wall"], 5)
-        b["escalations"] = b["runs"]  # draw the chip, settled or not
+        b["loose_esc"] = b["runs"]  # draw the chip, settled or not
         self.assertIn("escalated " + time.strftime("%d %b %H:%M", time.localtime(self.now - 3595)), board_view.render(b))
 
 
 class ProjectBoard(crt.Tmp):
-    """REQ-V370-09: the rail's project board entry says what it is, and the explainer says it only when a queue is configured."""
+    """REQ-V370-09: the project board's fold says what it is, and the explainer says it only when a queue is configured."""
 
     def page(self, queue):
         b = board_model.collect(self.state, self.now)
@@ -169,11 +172,8 @@ class ProjectBoard(crt.Tmp):
         for words in ("not Done", "specter:pick", "board --refresh-queue"):
             self.assertIn(words, dd)
 
-    def test_should_name_the_rail_entry_the_project_board_with_its_open_items(self):
-        rail = self.page(True).split('class="ri qlink"')[1].split("</a>")[0]
-        self.assertIn("Project board", rail)
-        self.assertIn('open items</span><span class="count">2</span>', rail)
-        self.assertNotIn("Queue", rail)
+    def test_should_name_the_fold_the_project_board_with_its_open_items(self):
+        self.assertIn("<summary>Project board (2 open items)</summary>", self.page(True))
 
 
 class PreStart(crt.Tmp):

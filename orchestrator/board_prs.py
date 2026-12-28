@@ -1,6 +1,6 @@
 """The pull requests that wait for the maintainer (v400, #845): `board --refresh-prs` writes them per repository into prs.json
 (REQ-V400-01); the board reads that file back with its age (REQ-V400-02) and adds a delivered run's own PR at a human tier
-from its journal, before any refresh (REQ-V400-03). Only refresh() touches the network (one read-only `gh pr list`); PR text
+from its journal, before any refresh (REQ-V400-03). Only refresh() touches the network (one or two read-only `gh pr list` calls); PR text
 is untrusted: bodies are read for the Risk tier line and never kept, titles are escaped by the view. Stdlib only."""
 import json
 import re
@@ -20,6 +20,8 @@ HUMAN = ("spot", "required")
 STALE_S = 86400  # a list older than a day is greyed
 FRESH_S = 7 * 86400  # a run's own PR shows from its journal this long after it opened; older, only a refreshed list shows it (#852)
 MAX_PRS, MAX_TEXT, MAX_FILE = 200, 300, 5_000_000
+MAX_OWN = 100  # a repository's newest story and spec PRs whose state a refresh keeps
+OPENED = ("spec_pr_opened", "story_pr_opened")
 FIELDS = "number,title,url,author,baseRefName,headRefName,isDraft,body"
 
 
@@ -56,29 +58,71 @@ def repo_of(path):
     return r if isinstance(r, str) and REPO.fullmatch(r) else None
 
 
+def own(state, repo):
+    """The urls of repo's spec and story PRs the organizer's journals opened, newest first, MAX_OWN at most."""
+    out, at = [], f"https://github.com/{repo}/pull/"
+    for p in sorted((Path(state) / "journal").glob("*.jsonl"), reverse=True):
+        try:
+            lines = [ln for ln in p.read_text(errors="replace").splitlines() if "_pr_opened" in ln]
+        except OSError:
+            continue
+        for ln in lines:
+            try:
+                e = json.loads(ln)
+            except (ValueError, RecursionError):
+                continue
+            url = e.get("url") if isinstance(e, dict) and e.get("event") in OPENED else None
+            if isinstance(url, str) and url.startswith(at) and url[len(at):].isdigit() and url not in out:
+                out.append(url)
+        if len(out) >= MAX_OWN:
+            break
+    return out[:MAX_OWN]
+
+
+def _gh(args):
+    """The JSON list a read-only gh call prints; None, said on stderr, when it fails."""
+    try:
+        r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)  # noqa: env - the user's own gh login
+        raw = json.loads(r.stdout) if r.returncode == 0 else None
+    except (OSError, subprocess.TimeoutExpired, ValueError, RecursionError) as e:
+        print(f"prs: gh failed: {e}", file=sys.stderr)
+        return None
+    if isinstance(raw, list):
+        return raw
+    print(f"prs: gh exited {r.returncode}: {r.stderr.strip()[-300:]}", file=sys.stderr)
+    return None
+
+
+def _own_states(state, repo, raw, known):
+    """REQ-V470-06: {url: {"state", "merged"}} of the repo's story and spec PRs: the open list answers most; one more read-only call
+    answers those that left it since. A merged one stays merged and is never asked again; one gh cannot answer keeps what was known."""
+    urls = own(state, repo)
+    draft = {p.get("url"): bool(p.get("isDraft")) for p in raw if isinstance(p, dict)}
+    out = {u: {"state": "draft" if draft[u] else "open", "merged": None} if u in draft else known[u] for u in urls if u in draft or u in known}
+    left = [u for u in urls if u not in draft and (known.get(u) or {}).get("state") not in ("merged", "closed")]
+    if left:
+        for p in _gh(["pr", "list", "--repo", repo, "--state", "closed", "--json", "url,state,mergedAt", "--limit", str(MAX_PRS)]) or ():
+            if isinstance(p, dict) and p.get("url") in left:
+                out[p["url"]] = {"state": "merged" if p.get("state") == "MERGED" else "closed", "merged": ts(p.get("mergedAt"))}
+    return {u: out[u] for u in urls if u in out}
+
+
 def refresh(state, write_file, path=None):
-    """One gh call for the config's platform.repo; its entry in prs.json rewritten (atomic), the others kept. 0 ok, 1 gh failed
-    (the file stays), 2 no repository."""
+    """At most two read-only gh calls for the config's platform.repo; its entry in prs.json rewritten (atomic), the others kept. 0 ok,
+    1 gh failed (the file stays), 2 no repository."""
     repo = repo_of(path or Path(state) / "config.json")
     if repo is None:
         print('prs: the config names no platform.repo ("owner/name")', file=sys.stderr)
         return 2
     # shortcut: the first MAX_PRS open PRs only, with no sign of a cut; upgrade when a repository passes it
-    cmd = ["gh", "pr", "list", "--repo", repo, "--state", "open", "--json", FIELDS, "--limit", str(MAX_PRS)]
     t0 = time.time()  # before the call: a PR that opens while gh runs is not read as merged
-    try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)  # noqa: env - the user's own gh login
-        raw = json.loads(r.stdout) if r.returncode == 0 else None
-    except (OSError, subprocess.TimeoutExpired, ValueError, RecursionError) as e:
-        r, raw = None, None
-        print(f"prs: gh failed: {e}", file=sys.stderr)
-    if not isinstance(raw, list):
-        if r is not None:
-            print(f"prs: gh exited {r.returncode}: {r.stderr.strip()[-300:]}", file=sys.stderr)
+    raw = _gh(["pr", "list", "--repo", repo, "--state", "open", "--json", FIELDS, "--limit", str(MAX_PRS)])
+    if raw is None:
         return 1
     keep = [_item(p, why) for p in raw if isinstance(p, dict) and not p.get("isDraft") and (why := needs(p))]
-    repos = {k: v for k, v in _repos(state).items() if k and k != repo}  # "": the old hand-made list goes on the first refresh
-    repos[repo] = {"fetched": t0, "prs": keep}
+    was = _repos(state)
+    repos = {k: v for k, v in was.items() if k and k != repo}  # "": the old hand-made list goes on the first refresh
+    repos[repo] = {"fetched": t0, "prs": keep, "own": _own_states(state, repo, raw, (was.get(repo) or {}).get("own", {}))}
     write_file(Path(state) / "prs.json", json.dumps({"repos": repos}, indent=1) + "\n")
     print(f"prs: {len(keep)} waiting for a human in {repo}")
     return 0
@@ -96,11 +140,25 @@ def _repos(state):
     out = {}
     for repo, e in (data.get("repos") or {}).items() if isinstance(data, dict) and isinstance(data.get("repos"), dict) else ():
         if isinstance(e, dict) and isinstance(repo, str):
-            f = e.get("fetched")
             prs = e.get("prs") if isinstance(e.get("prs"), list) else []
-            out[repo] = {"fetched": f if isinstance(f, (int, float)) and not isinstance(f, bool) and 9e8 < f < 4e9 else None,
-                         "prs": [_item(p) for p in prs[:MAX_PRS] if isinstance(p, dict)]}
+            out[repo] = {"fetched": _epoch(e.get("fetched")),
+                         "prs": [_item(p) for p in prs[:MAX_PRS] if isinstance(p, dict)], "own": _known(e.get("own"))}
     return out
+
+
+def _epoch(v):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) and 9e8 < v < 4e9 else None
+
+
+def _known(own_):
+    """The kept states, checked again on read: prs.json is plain JSON anyone could have written."""
+    return {u: {"state": x["state"], "merged": _epoch(x.get("merged"))} for u, x in list(own_.items())[:MAX_OWN]
+            if isinstance(x, dict) and x.get("state") in ("open", "draft", "merged", "closed")} if isinstance(own_, dict) else {}
+
+
+def states(state):
+    """{url: {"state", "merged", "fetched"}} of every story and spec PR the last refreshes kept (REQ-V470-06)."""
+    return {u: {**x, "fetched": e["fetched"]} for e in _repos(state).values() for u, x in e["own"].items()}
 
 
 def ask(ev):

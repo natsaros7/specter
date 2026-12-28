@@ -68,17 +68,31 @@ container runtime removes both. Selftest (G6): `sh orchestrator/selftest.sh`; `O
 ## Factory board
 
 `specter_run.py board [--open]` writes `~/.specter-run/board.html` from the newest 50 journals, the escalation briefs, the
-gate outputs and each run's models. It follows one task through the factory ([REQ-V380-05]): the live run, else the
-newest. The floor draws its twelve stations in three zones (the story: Pick, Spec, Approval; the run: Preflight, Pass list,
+gate outputs and each run's models. It opens on the stories ([REQ-V470-02]), in three sections: **Waiting on you**, **Working
+now** and **Finished today**. A story is one issue; its journals (one per organizer pass, one per task run) are joined, and it
+shows five stations, each with who works it, how long it took and what it cost ([REQ-V470-01]):
+
+| Station | Organizer stages | Its time |
+|---|---|---|
+| Spec | `spec`, `spec-revise` | the Planner's dispatch |
+| Your OK | `spec-review` | from the question to the spec PR's merge when a refresh knows it, else to the organizer's next pass |
+| Build | `tasks`, `bar-merge`, `decision` | from the first task run's start to the last one's end |
+| Final checks | `close` | the gates on all tasks together |
+| Your merge | `review`, then done | the merge time, when a refresh knows it |
+
+A story waits on you at `spec-review`, `decision` and `review`, when it is held, when one of its tasks escalated, or when a
+task's PR needs a human. A dry pass counts for nothing, and a time no journal holds is left out. The static page then follows
+one task through the factory ([REQ-V380-05]): the live run, else the newest. The floor draws its twelve stations in three zones (the story: Pick, Spec, Approval; the run: Preflight, Pass list,
 Build, Verify, Gates, Review, PR; into the story: Merge at the bar, Close), each with who ran it, how long and its cost; a
 ghost sits on the open station and a red check's loop back to Build counts the fix rounds. Under it the trace puts each
 run station on the run's time axis with a tick per tool call; drag the playhead, play or step to replay the run, and the
-station under it opens with its tool calls, gate rows and report lines ([REQ-V380-06]). Then **Waiting on you**
-(escalations with their next action, and the PRs that wait for a human, [REQ-V400-01]: a delivered run's own PR at a
-human tier straight from its journal, and the lists `board --refresh-prs` writes into `~/.specter-run/prs.json`, one read-only
-`gh pr list` per config's `platform.repo`; the pane says how old they are and greys a list over a day old). An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
+station under it opens with its tool calls, gate rows and report lines ([REQ-V380-06]). **Waiting on you** also lists what
+belongs to no story (escalations with their next action, and the PRs that wait for a human, [REQ-V400-01]: a delivered run's own PR at a
+human tier straight from its journal, and the lists `board --refresh-prs` writes into `~/.specter-run/prs.json`, from the open
+PRs of the config's `platform.repo`; a second read-only `gh pr list`, made only when a story's spec or story PR left the open ones, keeps
+whether and when it merged, [REQ-V470-06]; the pane says how old they are and greys a list over a day old). An escalation leaves it when a later run of its task exists, or when a seat's release (`reset`) or `settle <run-id> --note <why>`
 (`settled`, for a task the maintainer finished by hand; resume never reads it) follows its `escalated` line (#808).
-With a `queue` in the config the left rail shows the GitHub Project from `~/.specter-run/queue.json`, which
+With a `queue` in the config a fold shows the GitHub Project from `~/.specter-run/queue.json`, which
 `board --refresh-queue` fetches read-only. The page never runs `gh`, escapes every value, keeps only http(s) links, blocks any
 script but its own and refreshes every 5 s while a run is live. `board --demo` writes `board-demo.html` from synthetic runs.
 
@@ -91,9 +105,9 @@ The floor, the task-run picture and the lifecycle name one task's stages at thre
 | into the story | Merge at the bar, Close | after the run (`docs/img/story-journey.svg`) | B, C |
 
 A run reads live only while its process runs (the pid at the end of its run id, started by the id's time); a run with no end
-event whose process is gone reads `interrupted`. The organizer's journals are not task runs: each story is one lane (Spec, Spec
-approval, Tasks, Close, Final review, Merged) with its task runs and its spend against `organize.story_usd`. A rerun of a task
-settles its earlier escalation. The rail opens with **Up next** ([REQ-V390-03]): the organizer's own pick order as its newest
+event whose process is gone reads `interrupted`. The organizer's journals are not task runs: they make the
+stories, whose spend is shown against `organize.story_usd` and counts in today's cost. A rerun of a task
+settles its earlier escalation. A fold holds **Up next** ([REQ-V390-03]): the organizer's own pick order as its newest
 pass journaled it (`up_next`), the story it carries next and each waiting one with its reason (held, stopped, done, guarded,
 queued) and pick time; `organize.py --survey` journals one when the organizer is idle. A step whose agent stream is over the
 read cap or unreadable says so in its opened station, and the rest of the run still draws ([REQ-V390-04]).
@@ -103,10 +117,16 @@ read cap or unreadable says so in its opened station, and the rest of the run st
 `specter_run.py serve --detach` serves the board at `http://127.0.0.1:8765/` from its own session (pid in
 `~/.specter-run/serve.pid`, log in `serve.log`; a second `--detach` prints the URL, `--stop` ends it). Each request renders
 the journals afresh; the page polls `/v` every 2 s and swaps itself in place, keeping scroll, the playhead and the open
-station; while the run is live the playhead follows it until you move it, and **Back to live** returns to it. The rail lists today's runs (older ones
-folded) and the stories; a click follows that run at `/?run=<id>`, an id that must match a run id and an existing journal
-([REQ-V380-07]). The top line names the followed task (repo, story, task and its title), Docker and its containers, STOP
-and what waits on you; **Line health** folds the details (the docker its environment names, so start it with the runs'
+station. It has three levels:
+
+1. `/`, the stories, with **Up next**, the runs that belong to no story, the older stories and **Line health** folded under them.
+2. `/?story=<issue>&repo=<owner/name>`, one story ([REQ-V470-03]): click a station to open it. Build lists the tasks, each with
+   its steps as bars on its own clock, a red check and its fix round included. Both values are only compared with the
+   stories the journals name.
+3. `/?run=<id>`, one run ([REQ-V380-07]), opened by a task's **Tool calls and replay**: the floor and the trace, with a link back
+   to its story. While the run is live the playhead follows it until you move it, and **Back to live** returns to it.
+
+The top line names the page's story or task, today's cost, Docker and its containers, STOP and what waits on you; **Line health** folds the details (the docker its environment names, so start it with the runs'
 `DOCKER_HOST`). A running agent shows its input and cache tokens and its tool calls so far (targets relative to the run's
 work dir, never results); its dollar cost lands when it ends. **Stop the line** writes
 `~/.specter-run/STOP`; **Clear STOP** removes it. Both need the page's per-start token, a loopback `Host` and a same-origin

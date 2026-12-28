@@ -915,8 +915,8 @@ integration branch and the story PR ahead.">
 # ---------------------------------------------------------------------------------------------------------------
 # index
 # ---------------------------------------------------------------------------------------------------------------
-SURFACES = [("board", "Control room", "The board as of v390: the floor, the trace with its playhead, Up next on the rail, "
-             "Waiting on you."),
+SURFACES = [("board", "Control room", "One run's page as of v390: the floor, the trace with its playhead, Up next on the rail, "
+             "Waiting on you. Since v470 the board opens on the stories, in this same look."),
             ("spec", "Spec page", "What v230's spec_view.py renders: picture, option cards, task graph, requirements."),
             ("status", "Status report", "Burndown drawn with the pen, story cards as star rows, the next list. Sample, 2026-12-11."),
             ("org", "Org chart", "The org chart, framed with its rules."),
