@@ -1,4 +1,4 @@
-"""convene.py's cases (v470 REQ-V470-01 and 02), run by G3 section 33f: `brief` writes one brief per lens from a question
+"""convene.py's cases (v480 REQ-V480-01 and 02), run by G3 section 33f: `brief` writes one brief per lens from a question
 file and the card's Lenses table, and refuses a bad question or card before writing anything; `call` reads the five
 answers strictly and counts them by rule into the decision record or the escalation to the maintainer. One `ok <name>` or
 `FAIL <name>: <why>` line per case; exit 1 if any fails."""

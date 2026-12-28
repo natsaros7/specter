@@ -5,7 +5,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
-### Added, `convene.py`: the Board's tool (v470 task 1, #371)
+### Added, `convene.py`: the Board's tool (v480 task 1, #371)
 
 - `convene.py brief` writes one brief per lens (planner, build, inspection, operations, maintainer) from a question file
   with 2 or 3 options and the Board card's new Lenses table. `convene.py call` reads the five answers strictly and

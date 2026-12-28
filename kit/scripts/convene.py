@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Board's tool (v470): a brief per lens from a written question, and the call counted from the five answers.
+"""The Board's tool (v480): a brief per lens from a written question, and the call counted from the five answers.
 Python 3.8+, stdlib only; it reads local files and calls nothing.
 
 Usage: python3 .specs/kit/scripts/convene.py brief --question FILE --out DIR [--card PATH] [--answer-path P] [--who WHO]
