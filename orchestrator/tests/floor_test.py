@@ -164,7 +164,7 @@ class Follow(Tmp):  # REQ-V380-07
         code, page = self.get("/?run=20261222T190000-1")
         self.assertEqual((code, timeline(page)["id"]), (200, "20261222T190000-1"))
         self.assertIn('href="?run=20261222T202732-1"', page)  # the rail follows another run by its id
-        self.assertEqual(timeline(self.get("/")[1])["id"], "20261222T202732-1")
+        self.assertIsNone(timeline(self.get("/")[1]))  # v470: the front page is the stories; a run opens from its task
 
     def test_should_open_the_older_runs_fold_when_it_holds_the_followed_run(self):
         write(self.state, "20261201T202732-1", [dict(e, ts=e["ts"].replace("2026-12-22", "2026-12-01")) for e in self.ev])

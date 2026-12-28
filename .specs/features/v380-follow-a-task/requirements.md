@@ -39,3 +39,7 @@ it stalls without reading journals.
   `organize.py`, whose guarded lines carry mutation markers; moved with the view it would widen this change into the
   organizer's trust. A follow-up on #814.
 - Output tokens for a running agent (REQ-V380-03).
+
+## Later
+
+- 2026-12-28: v470 (#908) opens the page on the stories. REQ-V380-05's floor and REQ-V380-07's `/?run=<id>` are the run's own page, opened from its task; `/` follows no run, and the rail is gone. The static page still follows the live run, else the newest.

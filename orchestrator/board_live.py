@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import signal
 import socket
@@ -20,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 import board
 import board_model
 import board_proc
+import board_prs
 import board_view
 import core
 from board_journey import clip
@@ -74,9 +76,9 @@ def watch(state, r, now):
     return {"id": r["id"], "pid": m[2] if m else None, "last": last, "quiet": last is not None and now - last > QUIET_S}
 
 
-def model(state, now, run=None):
+def model(state, now, run=None, story=None):
     """board.model plus what only the served page shows; organizer lanes need no watch: their task runs carry it."""
-    b = board.model(state, now, run=run)
+    b = board.model(state, now, run=run, story=story, served=True)
     return b, [watch(state, r, now) for r in b["live"]]
 
 
@@ -98,9 +100,12 @@ def version(state, snap, token):
     return h.hexdigest()[:16]
 
 
-def page(state, now, snap, token, run=None):
+def page(state, now, snap, token, run=None, story=None):
+    """(the html, its version); None for the html when story names no lane."""
     v = version(state, snap, token)  # first: a line written during the render moves /v past this page, so it swaps again
-    b, watches = model(state, now, run)
+    b, watches = model(state, now, run, story)
+    if story and not b["lane"]:
+        return None, v
     serve = {"token": token, "v": v, "health": snap, "watch": watches, "stop": (Path(state) / "STOP").exists()}
     return board_view.render({**b, "serve": serve}), v
 
@@ -140,12 +145,21 @@ class Handler(BaseHTTPRequestHandler):
         url, srv = urlsplit(self.path), self.server
         path = url.path
         if path == "/":
-            run = parse_qs(url.query).get("run", [None])[0]  # REQ-V380-07: which run the page follows
+            query = parse_qs(url.query, keep_blank_values=True)
+            run = query.get("run", [None])[0]  # REQ-V380-07: which run the page follows
             if run is not None and not board_proc.RUN_ID.fullmatch(run):
                 return self._send(400, b"bad run id\n")
             if run is not None and not any(p.stem == run for p in (srv.state / "journal").glob("*.jsonl")):
                 return self._send(404, b"no such run\n")
-            html = page(srv.state, time.time(), srv.snap(), srv.token, run)[0]
+            story = None
+            if run is None and "story" in query:  # REQ-V470-03: compared with the lanes the journals name, never a path
+                n, repo = query["story"][0], query.get("repo", [""])[0]
+                if not re.fullmatch(r"[0-9]{1,9}", n) or ("repo" in query and not board_prs.REPO.fullmatch(repo)):
+                    return self._send(400, b"bad story\n")
+                story = (int(n), repo)
+            html = page(srv.state, time.time(), srv.snap(), srv.token, run, story)[0]
+            if html is None:
+                return self._send(404, b"no such story\n")
             return self._send(200, html.encode(), "text/html; charset=utf-8", [("Content-Security-Policy", board_view.csp(True) + "; frame-ancestors 'none'")])
         if path == "/v":
             return self._send(200, version(srv.state, srv.snap(), srv.token).encode())

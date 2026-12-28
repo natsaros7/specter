@@ -3,7 +3,7 @@ picks work only from specter:pick issues (organize.py), never from this board.
 Only refresh() touches the network (one read-only `gh project item-list`, run by `board --refresh-queue`); the board reads
 queue.json, which holds the items without their bodies. Project text is untrusted: titles are escaped, links are kept
 only for https://github.com/, and a title kit/scripts/scan_text.py flags is marked.
-board.py asks parts() for the rail entry and pane, and hands them to board_view.render; the look is board_style's."""
+board.py asks parts() for the pane and its open count, and hands them to board_view.render; the look is board_style's."""
 import json
 import re
 import subprocess
@@ -15,7 +15,7 @@ from pathlib import Path
 import scan
 
 try:  # the view needs kit/scripts/specter_style.py; without the kit the queue still loads and flags fail open (REQ-V110-04)
-    from board_view import clock, esc, icon
+    from board_floor import clock, esc, icon
 except (ImportError, OSError):  # rendering then raises, and Journal.write swallows board errors
     clock = esc = icon = None
 
@@ -171,13 +171,6 @@ def _item(it):
             f'<span class="qmeta">{ms}{pr}</span></li>')
 
 
-def rail_entry(q, selected):
-    cur = ' aria-current="page"' if selected else ""
-    n = sum(it["status"] != "Done" for it in q["items"] or [])
-    return (f'<a href="#queue"{cur} class="ri qlink"><div class="rn">{icon("list")} Project board</div>'
-            f'<div class="rm"><span class="mono faint">open items</span><span class="count">{n}</span></div></a>')
-
-
 def pane(q, default):
     f = q["fetched"]
     when = clock(f, "%H:%M" if f and datetime.fromtimestamp(f).date() == datetime.now().date() else "%d %b %H:%M")
@@ -202,9 +195,9 @@ def pane(q, default):
 
 
 def parts(q, has_runs):
-    """What board_view.render adds for the queue: the rail entry and the pane. Empty strings without config. The queue is
+    """What board_view adds for the queue: the pane, and how many of its items are not Done. Empty without config. The queue is
     the default view only when there are no runs."""
     if q is None:
-        return {"queue_rail": "", "queue_pane": ""}
-    return {"queue_rail": rail_entry(q, not has_runs), "queue_pane": pane(q, not has_runs)}
+        return {"queue_open": 0, "queue_pane": ""}
+    return {"queue_open": sum(it["status"] != "Done" for it in q["items"] or []), "queue_pane": pane(q, not has_runs)}
 

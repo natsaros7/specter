@@ -89,7 +89,7 @@ class UpNext(crt.Tmp):
         b = board.model(self.state, self.now)
         self.assertEqual(b["runs"], [])
         page = board.render(self.state, self.now)
-        self.assertLess(page.index("Up next"), page.index("<h3>Runs</h3>"))
+        self.assertLess(page.index("Up next"), page.index("Runs without a story"))
 
     def test_should_read_the_organizers_journal_as_an_org_journal(self):
         self.assertIn("up_next", board_model.board_story.ORG)
