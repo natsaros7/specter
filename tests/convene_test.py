@@ -265,7 +265,7 @@ def call_plain_and_refused():
 def call_reason_forms():
     """A decorated Reason line still carries the veto: the brief's own backticks, bold, a bullet, a capital, a period."""
     for form in ("`Reason: reserved item`", "**Reason:** reserved item", "- Reason: reserved item", "Reason: Reserved item.",
-                 "* `Reason: reserved item`"):
+                 "* `Reason: reserved item`", "reason: reserved item", "_Reason:_ reserved item"):
         text = "## Vote\n`maintainer`\n\n## Why\nit edits AGENTS.md\n%s\n" % form
         got = call("reason-" + str(abs(hash(form))), [vote("A")] * 4 + [text])
         if got["call"] != "maintainer" or got["reason"] != "reserved item" or got["invalid"]:
@@ -273,6 +273,20 @@ def call_reason_forms():
     fenced = "## Vote\nmaintainer\n\n## Why\nnot ours\n```\nReason: goal change\n```\n"
     got = call("reason-fenced", [vote("A")] * 4 + [fenced])
     return None if got["invalid"] == ["maintainer"] and got["call"] == "A" else "a fenced Reason counted: %s" % got
+
+
+def call_reason_listed():
+    """Only a Reason line naming a listed reason counts: a bulleted note beside it keeps the veto, and a vote whose why
+    is a line labelled Reason with no listed reason is still a vote."""
+    note = "## Vote\nmaintainer\n\n## Why\nit edits AGENTS.md\n- Reason: AGENTS.md is reserved\nReason: reserved item\n"
+    got = call("reason-note", [vote("A")] * 4 + [note])
+    if got["call"] != "maintainer" or got["reason"] != "reserved item" or got["invalid"]:
+        return "a note beside the listed reason: call %s, reason %s, invalid %s" % (got["call"], got["reason"], got["invalid"])
+    labelled = "## Vote\nB\n\n## Why\n**Reason:** B keeps full history\n"
+    got = call("reason-label", [vote("A")] * 4 + [labelled])
+    if got["invalid"] or got["votes"].get("B") != 1 or "B keeps full history" not in got["text"]:
+        return "a why labelled Reason lost the vote: %s" % got
+    return None
 
 
 def call_why_cut():
@@ -361,6 +375,7 @@ for name, fn in (("brief: five briefs quoting the question in a longer fence, th
                  ("call: each bad answer shape counts as invalid; a fenced Vote is not read", call_invalid_shapes),
                  ("call: the plain form; a missing dir or bad question exits 2; --answer-path reads those files", call_plain_and_refused),
                  ("call: a decorated Reason line keeps the maintainer veto; a fenced one is not read", call_reason_forms),
+                 ("call: only a listed reason counts as the Reason line; a why labelled Reason is still a why", call_reason_listed),
                  ("call: each why is its first line, cut to 200 characters", call_why_cut),
                  ("call: a fence closes only on its own character and length; `a.` votes A; an option may carry both marks", call_fences_and_tokens),
                  ("call: a tie the recommendation does not break does not claim it did", call_tie_wording),

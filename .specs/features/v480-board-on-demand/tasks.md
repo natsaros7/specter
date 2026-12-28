@@ -29,11 +29,13 @@ sends `decision` halts to the build manager first. No config key. No installer c
   adversarial review. Python 3.8, at most 500 lines
   Verify: `python3 tests/convene_test.py` exits 0; the mutants the PR names each turn a case red; then the full gates
   through `gates.py --head`
-  Built 2026-12-28 (#371): `kit/scripts/convene.py`, `tests/convene_test.py` (20 cases, G3 section 33f, listed in
-  `tests/sections.order`), the Lenses table in `kit/roles/board.md`, `docs/reference.md`. 44 mutants red; green on
+  Built 2026-12-28 (#371): `kit/scripts/convene.py`, `tests/convene_test.py` (21 cases, G3 section 33f, listed in
+  `tests/sections.order`), the Lenses table in `kit/roles/board.md`, `docs/reference.md`. 48 mutants red; green on
   Python 3.8. The json also carries `door`, which tasks 2 and 3 read. Deep review round 1 (BLOCKED): a `Reason:` line in
   backticks, as the brief itself showed it, was not read, so a maintainer lens's veto dropped and four votes became the
-  call; a Reason line is now read with its decoration aside. Also: an `--answer-path` without `{lens}` exits 2 (one
+  call; a Reason line is now read with its decoration aside. Round 2 (BLOCKED): that fix counted any line labelled
+  Reason, so a bulleted note beside the listed reason dropped the veto again; only a line naming a listed reason
+  counts now. Also: an `--answer-path` without `{lens}` exits 2 (one
   answer counted five times), an `--out` naming a file exits 2, briefs and output are UTF-8 under any locale, a tie the
   recommendation did not break no longer claims it did, and a hand-off call says so.
 - [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V480-03] [REQ-V480-05]

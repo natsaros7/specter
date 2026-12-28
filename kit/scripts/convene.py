@@ -240,9 +240,9 @@ def answer(path, keys):
     vote = token.upper() if token.upper() in keys else token.lower()
     if vote not in keys and vote != "maintainer":
         return None
-    reasons = [r for r in (reason_of(l) for _, l in unfenced(lines)) if r is not None]
-    why = [l for l in whys[0] if reason_of(l) is None]
-    if not why or (vote == "maintainer" and (len(reasons) != 1 or reasons[0] not in REASONS)):
+    reasons = [r for r in (reason_of(l) for _, l in unfenced(lines)) if r in REASONS]  # a note labelled Reason is prose
+    why = [l for l in whys[0] if reason_of(l) not in REASONS]
+    if not why or (vote == "maintainer" and len(reasons) != 1):
         return None
     return {"vote": vote, "why": why[0][:200], "reason": reasons[0] if vote == "maintainer" else None}
 
