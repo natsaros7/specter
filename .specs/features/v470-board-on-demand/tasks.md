@@ -18,7 +18,7 @@ sends `decision` halts to the build manager first. No config key. No installer c
   origin/main --scope origin/main`, rc captured, output under `$TMPDIR`; the gates line filled by `inspection.py
   gates-line`.
 
-- [ ] 1 **The kit tool.** `convene.py brief` and `call`, the card's Lenses table — [REQ-V470-01] [REQ-V470-02]
+- [x] 1 **The kit tool.** `convene.py brief` and `call`, the card's Lenses table — [REQ-V470-01] [REQ-V470-02]
   Touches: new `kit/scripts/convene.py` (`brief` with `--card` and `--answer-path`, `call` with the hand-off), new
   `tests/convene_test.py`, `kit/roles/board.md` (Lenses table),
   `tests/sections/track.sh` (one line running the test), `docs/reference.md` (one line).
@@ -29,6 +29,9 @@ sends `decision` halts to the build manager first. No config key. No installer c
   adversarial review. Python 3.8, at most 500 lines
   Verify: `python3 tests/convene_test.py` exits 0; the mutants the PR names each turn a case red; then the full gates
   through `gates.py --head`
+  Built 2026-12-28 (#371): `kit/scripts/convene.py` (297 lines), `tests/convene_test.py` (14 cases, G3 section 33f),
+  the Lenses table in `kit/roles/board.md`, `docs/reference.md`. 27 mutants red; green on Python 3.8. The json also
+  carries `door`, which tasks 2 and 3 read. The brief quotes WHO as given, not capitalised.
 - [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V470-03] [REQ-V470-05]
   Touches: new `orchestrator/convene.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
   bounds), `orchestrator/dispatch.py` (a read-only `board` role set at every seat check: runner, cap, worktree, usage;

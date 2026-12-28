@@ -96,4 +96,6 @@ fi; if sect 33d "main_bar.py: merge the base in, gate it, fill, check, provenanc
 python3 "$KIT/tests/main_bar_test.py" || fail "33d: a main bar case failed (FAIL lines above)"
 fi; if sect 33e "inspection.py: the depth and brief from the label, the scoped re-review, the gates line, advisories (tests/inspection_test.py)"; then
 python3 "$KIT/tests/inspection_test.py" || fail "33e: an inspection case failed (FAIL lines above)"
+fi; if sect 33f "convene.py: the Board's lens briefs from a question and the card, the call counted from five answers (tests/convene_test.py)"; then
+python3 "$KIT/tests/convene_test.py" || fail "33f: a convene case failed (FAIL lines above)"
 fi

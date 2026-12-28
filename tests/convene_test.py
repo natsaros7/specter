@@ -1,0 +1,289 @@
+"""convene.py's cases (v470 REQ-V470-01 and 02), run by G3 section 33f: `brief` writes one brief per lens from a question
+file and the card's Lenses table, and refuses a bad question or card before writing anything; `call` reads the five
+answers strictly and counts them by rule into the decision record or the escalation to the maintainer. One `ok <name>` or
+`FAIL <name>: <why>` line per case; exit 1 if any fails."""
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPT = ROOT / "kit/scripts/convene.py"
+LENSES = ("planner", "build", "inspection", "operations", "maintainer")
+TMP = tempfile.TemporaryDirectory()
+T = Path(TMP.name)
+failed = []
+
+CARD = """# Role: Board
+
+## Lenses
+
+| Lens | Weighs |
+|---|---|
+| planner | the spec and the plan |
+| build | building it |
+| inspection | the bar |
+| operations | running it |
+| maintainer | the owner's view |
+
+## Never
+"""
+QUESTION = """Pick the store for run journals
+
+The journals grow by 2 MB a run and the disk fills in a month. Decide where they live before the next release.
+
+Evidence: `du -sh ~/.specter-run/journal` printed 1.9G.
+
+```
+A. not an option: inside a fence
+```
+
+A. Keep them local and rotate weekly: no new service; a week of history only.
+B. Ship them to the object store: full history; one more credential to keep. (one-way)
+C. Ask the maintainer to pick a retention policy (maintainer)
+
+Recommended: A
+"""
+
+
+def run(*args, cwd=None):
+    return subprocess.run([sys.executable, "-I", "-B", str(SCRIPT), *map(str, args)], capture_output=True, text=True, cwd=cwd)
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    return path
+
+
+def case(name, fn):
+    try:
+        why = fn()
+    except Exception as e:  # noqa: BLE001 - a crashing case is a failed case, with its error
+        why = "%s: %s" % (type(e).__name__, e)
+    print("ok " + name if not why else "FAIL %s: %s" % (name, why))
+    if why:
+        failed.append(name)
+
+
+def fresh(name, question=QUESTION, card=CARD):
+    d = T / name
+    return write(d / "q.md", question), write(d / "board.md", card), d / "out"
+
+
+def vote(key, why="the cheapest option that holds", reason=None):
+    return "## Vote\n%s\n\n## Why\n%s\n%s" % (key, why, "Reason: %s\n" % reason if reason else "")
+
+
+def answers(name, votes, question=QUESTION):
+    """The question file and an answers dir holding one answer per lens; None leaves that lens's file out."""
+    q, _, d = fresh(name, question)
+    d.mkdir()
+    for lens, text in zip(LENSES, votes):
+        if text is not None:
+            write(d / ("lens-%s.answer.md" % lens), text)
+    return q, d
+
+
+def call(name, votes, *extra, question=QUESTION):
+    q, d = answers(name, votes, question)
+    r = run("call", "--question", q, "--answers", d, "--json", *extra)
+    if r.returncode:
+        raise AssertionError("call exited %d: %s" % (r.returncode, r.stderr.strip()))
+    return json.loads(r.stdout)
+
+
+def brief_valid():
+    q, c, out = fresh("brief")
+    r = run("brief", "--question", q, "--out", out, "--card", c, "--who", "the build manager")
+    if r.returncode:
+        return "rc %d: %s" % (r.returncode, r.stderr)
+    names = sorted(p.name for p in out.iterdir())
+    if names != sorted("lens-%s.md" % lens for lens in LENSES):
+        return "wrote %s" % names
+    for lens, weighs in zip(LENSES, ("the spec and the plan", "building it", "the bar", "running it", "the owner's view")):
+        b = (out / ("lens-%s.md" % lens)).read_text()
+        for want in (weighs, "Pick the store for run journals", "Recommended: A", "the build manager", "## Vote", "## Why",
+                     "Reason: goal change", str(out / ("lens-%s.answer.md" % lens))):
+            if want not in b:
+                return "%s's brief lacks %r" % (lens, want)
+        fence = b.split("Pick the store for run journals")[0].rstrip().splitlines()[-1]
+        if not fence.startswith("````"):
+            return "the question is not fenced longer than its own fence: %r" % fence
+    return None
+
+
+def brief_answer_path():
+    q, c, out = fresh("brief-path")
+    r = run("brief", "--question", q, "--out", out, "--card", c, "--answer-path", "/box/outbox/lens-{lens}/report.md")
+    b = (out / "lens-inspection.md").read_text() if not r.returncode else ""
+    if "/box/outbox/lens-inspection/report.md" not in b or "lens-inspection.answer.md" in b:
+        return "rc %d, the brief does not name the given path" % r.returncode
+    return None
+
+
+def brief_real_card():
+    q, _, out = fresh("brief-card")
+    r = run("brief", "--question", q, "--out", out, "--card", ROOT / "kit/roles/board.md")
+    return None if not r.returncode and len(list(out.iterdir())) == 5 else "kit/roles/board.md: rc %d %s" % (r.returncode, r.stderr)
+
+
+def brief_refused():
+    opts = QUESTION.split("A. Keep")[0]
+    bad = {
+        "one option": opts + "A. Keep them.\n\nRecommended: A\n",
+        "four options": QUESTION.replace("Recommended: A", "D. A fourth one.\n\nRecommended: A"),
+        "a repeated key": QUESTION.replace("B. Ship", "A. Ship"),
+        "keys out of order": QUESTION.replace("B. Ship", "C. Ship").replace("C. Ask", "B. Ask"),
+        "a heading title": "# " + QUESTION,
+        "no Recommended": QUESTION.replace("Recommended: A\n", ""),
+        "an unknown Recommended": QUESTION.replace("Recommended: A", "Recommended: D"),
+        "two Recommended": QUESTION + "Recommended: B\n",
+    }
+    for why, text in bad.items():
+        q, c, out = fresh("refused-" + why.replace(" ", "-"), text)
+        r = run("brief", "--question", q, "--out", out, "--card", c)
+        if r.returncode != 2 or (out.exists() and any(out.iterdir())) or len(r.stderr.strip().splitlines()) != 1:
+            return "%s: rc %d, wrote %s, stderr %r" % (why, r.returncode, out.exists() and list(out.iterdir()), r.stderr)
+    for why, card in (("no Lenses table", "# Role: Board\n"), ("four lenses", CARD.replace("| maintainer | the owner's view |\n", ""))):
+        q, c, out = fresh("card-" + why.replace(" ", "-"), card=card)
+        r = run("brief", "--question", q, "--out", out, "--card", c)
+        if r.returncode != 2 or (out.exists() and any(out.iterdir())):
+            return "card with %s: rc %d" % (why, r.returncode)
+    return None
+
+
+def call_unanimous():
+    got = call("five-a", [vote("A")] * 5)
+    t = got["text"]
+    if got["call"] != "A" or got["handoff"] or got["invalid"] or got["votes"].get("A") != 5:
+        return "got %s" % {k: got[k] for k in ("call", "handoff", "votes", "invalid")}
+    for want in ("Decision: Pick the store for run journals", "Decided by: the Board", "The call: A.", "Door: two-way",
+                 "Options weighed:", "planner (A): the cheapest option that holds"):
+        if want not in t:
+            return "the record lacks %r:\n%s" % (want, t)
+    return None
+
+
+def call_dissent():
+    got = call("four-one", [vote("A")] * 3 + [vote("B", "history matters more")] + [vote("A")])
+    t = got["text"]
+    if got["call"] != "A" or "operations (B, dissent): history matters more" not in t or "The call: A." not in t:
+        return "got %s:\n%s" % (got["call"], t)
+    return None
+
+
+def call_split():
+    got = call("three-two", [vote("A"), vote("B", "b1"), vote("A"), vote("B", "b2"), vote("A")])
+    t = got["text"]
+    if got["call"] != "maintainer" or "Proposals (up to 3):" not in t or "Recommendation: A" not in t:
+        return "got %s:\n%s" % (got["call"], t)
+    if t.index("1. A.") > t.index("2. B.") or "split" not in t:
+        return "A (3 votes) is not ranked first, or no split reason:\n" + t
+    return None
+
+
+def call_maintainer_vote():
+    got = call("reserved", [vote("A")] * 4 + [vote("maintainer", "it touches AGENTS.md", "reserved item")])
+    if got["call"] != "maintainer" or got["reason"] != "reserved item" or "reserved item" not in got["text"]:
+        return "got %s, reason %s" % (got["call"], got["reason"])
+    return None
+
+
+def call_quorum():
+    got = call("quorum", [vote("A"), None, vote("A"), "## Vote\nA\n", vote("A")])
+    t = got["text"]
+    if got["call"] != "maintainer" or sorted(got["invalid"]) != ["build", "operations"] or "Quorum:" not in t \
+            or "fewer than 4 valid answers" not in t:
+        return "got %s, invalid %s:\n%s" % (got["call"], got["invalid"], t)
+    return None
+
+
+def call_tie():
+    q = QUESTION.replace("Recommended: A", "Recommended: B")
+    got = call("tie", [vote("A"), vote("B"), vote("A"), vote("B"), vote("C")], question=q)
+    t = got["text"]
+    if got["call"] != "maintainer" or not t.index("1. B.") < t.index("2. A.") or "Recommendation: B" not in t:
+        return "the recommended option does not break the tie:\n" + t
+    return None
+
+
+def call_handoff_door():
+    got = call("handoff", [vote("C")] * 4 + [vote("A")])
+    if got["call"] != "C" or got["handoff"] is not True:
+        return "4 votes for a (maintainer) option: %s handoff %s" % (got["call"], got["handoff"])
+    got = call("one-way", [vote("B")] * 5)
+    if got["call"] != "B" or got["handoff"] or "Door: one-way" not in got["text"] or "(one-way)" in got["text"].split("The call:")[1]:
+        return "a (one-way) option: %s\n%s" % (got["call"], got["text"])
+    return None
+
+
+def call_invalid_shapes():
+    shapes = {
+        "two keys": "## Vote\nA B\n\n## Why\nboth\n",
+        "two vote lines": "## Vote\nA\nB\n\n## Why\nboth\n",
+        "an unknown key": "## Vote\nD\n\n## Why\nnone of these\n",
+        "an empty Why": "## Vote\nA\n\n## Why\n\n",
+        "a Why with only the reason": "## Vote\nmaintainer\n\n## Why\nReason: goal change\n",
+        "a maintainer vote without a reason": vote("maintainer", "not ours"),
+        "an unlisted reason": vote("maintainer", "not ours", "cost"),
+        "two reasons": vote("maintainer", "not ours\nReason: goal change", "reserved item"),
+        "two Vote sections": "## Vote\nA\n\n## Vote\nA\n\n## Why\nboth\n",
+        "two Why sections": vote("A") + "\n## Why\nagain\n",
+        "no Why": "## Vote\nA\n",
+        "a vote only in a fence": "```\n## Vote\nA\n```\n\n## Why\nfenced\n",
+    }
+    for why, text in shapes.items():
+        got = call("shape-" + why.replace(" ", "-"), [vote("A")] * 4 + [text])
+        if got["invalid"] != ["maintainer"] or got["call"] != "A":
+            return "%s: invalid %s, call %s" % (why, got["invalid"], got["call"])
+    got = call("shape-fenced-extra", [vote("A")] * 4 + ["```\n## Vote\nB\n```\n" + vote("**A**")])
+    return None if got["invalid"] == [] and got["votes"].get("A") == 5 else "a fenced Vote beside a real one: %s" % got
+
+
+def call_plain_and_refused():
+    q, d = answers("plain", [vote("A")] * 5)
+    r = run("call", "--question", q, "--answers", d)
+    if r.returncode or not r.stdout.startswith("Decision: Pick the store"):
+        return "plain form: rc %d %r" % (r.returncode, r.stdout[:80])
+    r = run("call", "--question", q, "--answers", d.parent / "missing")
+    if r.returncode != 2:
+        return "a missing answers dir: rc %d" % r.returncode
+    bad = write(d.parent / "bad.md", "# heading\n")
+    r = run("call", "--question", bad, "--answers", d)
+    if r.returncode != 2:
+        return "a bad question: rc %d" % r.returncode
+    path = write(d.parent / "box/lens-planner/report.md", vote("B"))
+    for lens in LENSES[1:]:
+        write(d.parent / ("box/lens-%s/report.md" % lens), vote("B"))
+    r = run("call", "--question", q, "--answers", d, "--answer-path", str(path).replace("planner", "{lens}"), "--json")
+    return None if not r.returncode and json.loads(r.stdout)["call"] == "B" else "--answer-path: rc %d %s" % (r.returncode, r.stdout)
+
+
+def usage():
+    for args in ((), ("brief",), ("call", "--question"), ("vote", "--question", "q")):
+        r = run(*args)
+        if r.returncode != 2:
+            return "%s: rc %d" % (args, r.returncode)
+    return None
+
+
+for name, fn in (("brief: five briefs quoting the question in a longer fence, the lens row, the answer shape and path", brief_valid),
+                 ("brief: --answer-path replaces each lens's answer path", brief_answer_path),
+                 ("brief: kit/roles/board.md has the Lenses table", brief_real_card),
+                 ("brief: a bad question or card exits 2 with one line and writes nothing", brief_refused),
+                 ("call: 5 votes for A give the record, call A, door two-way", call_unanimous),
+                 ("call: 4 to 1 is the call with the dissent marked by its lens", call_dissent),
+                 ("call: 3 to 2 is a split: the escalation, A ranked first", call_split),
+                 ("call: one maintainer vote with a listed reason goes to the maintainer whatever the rest", call_maintainer_vote),
+                 ("call: two invalid answers give the escalation with the quorum line", call_quorum),
+                 ("call: the recommended option breaks a tie", call_tie),
+                 ("call: a (maintainer) option is a hand-off; a (one-way) option sets the door", call_handoff_door),
+                 ("call: each bad answer shape counts as invalid; a fenced Vote is not read", call_invalid_shapes),
+                 ("call: the plain form; a missing dir or bad question exits 2; --answer-path reads those files", call_plain_and_refused),
+                 ("usage errors exit 2", usage)):
+    case(name, fn)
+TMP.cleanup()
+sys.exit(1 if failed else 0)

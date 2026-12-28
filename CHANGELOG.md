@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, `convene.py`: the Board's tool (v470 task 1, #371)
+
+- `convene.py brief` writes one brief per lens (planner, build, inspection, operations, maintainer) from a question file
+  with 2 or 3 options and the Board card's new Lenses table. `convene.py call` reads the five answers strictly and
+  counts them: 4 of 5 for one option is the call, with the dissent written down; anything less, or one lens naming a
+  goal change or a reserved item, prints the escalation to the maintainer with the options ranked by votes.
+
 ### Added, `follow-up --pr` and the v270 proof (v270 task 5, #650)
 
 - `inspection.py follow-up --pr N,N` reads only the named PRs, for a story whose task PRs went straight to the default
