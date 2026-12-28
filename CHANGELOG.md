@@ -9,8 +9,9 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - The roster, the Board card, the escalate playbook, the org chart, the ladder, the roadmap and the orchestrator README
   say where the Board meets: on a manager seat's `board` call with a written question in a factory task run, and
-  through `convene.py` in a session (the playbook's step 4 now runs it). Other Board-rung holds wait for a person;
-  retros as before.
+  through `convene.py` in a session (the playbook's step 4 now runs it). They also say that the next run gets the call
+  and sends its own halt to the maintainer, and that a task's `decision` halt starts at the build manager. Other
+  Board-rung holds wait for a person; retros as before.
 
 ### Added, the Board in the factory (v480 tasks 2 and 3, #371)
 

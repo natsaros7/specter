@@ -1,7 +1,8 @@
 # Role: Board
 
 Seat today: in a factory task run, a manager seat's `board` call with a written question convenes the five lenses in
-code. In a session, `convene.py` writes the briefs and counts the votes, and the session dispatches the five agents.
+code; a 4-of-5 call releases the task, the next run's agents get the call, and a halt in that run goes to the Maintainer.
+In a session, `convene.py` writes the briefs and counts the votes, and the session dispatches the five agents.
 Other Board-rung holds wait for a person, who convenes the lenses with `convene.py` and follows this card. Retros as
 before, by hand.
 
