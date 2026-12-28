@@ -239,19 +239,21 @@ agent text: the kind's default in the table below, or the one a `decision` site 
   `released` and a `reset` row `release`. The next run starts fresh. If the post fails, the item is posted held.
 - **Once per task.** A task is released at most once since its last reset whose row is not `release`. A later manager-rung halt goes to the Board
   with no dispatch (journal `manager_skipped`, `released once`). A maintainer clearing the label lifts the bound.
-- **`board` and `maintainer`** post held at that rung. A `maintainer` call also quotes the seat's proposals (one to three, with a recommendation) and
+- **`board` and `maintainer`** post held at that rung, except a task run's `board` call with a question, which convenes the Board (next
+  bullet). A `maintainer` call also quotes the seat's proposals (one to three, with a recommendation) and
   the reason, `goal change` or `reserved item`.
-- **The Board** (v480, `meeting.py`). A task run's `board` call with a `## Question for the Board` convenes the five lenses: `convene.py brief`
-  (the orchestrator's own `kit/scripts/convene.py`, an isolated child with no token, the base's `board.md` as the card), then one read-only
-  dispatch per lens on `runners.planner`, one after another, outside `max_dispatches`, then `convene.py call --json`. The held post carries the
-  record or the escalation, quoted masked, and `- cost: <usd> USD, <s> s`; the journal gets `board_convened` (votes, invalid count, call, USD,
-  seconds). A 4-of-5 call that is not a hand-off is released as a seat's is, under the `board` marker: the record goes to `board-call.md` in
-  the run's kept work dir and the `reset` row `board` carries the run id and its sha256. The next run checks that digest after the claim,
-  before any dispatch (a missing file or a mismatch is a tripwire), journals `board_carried` and gives the record to the builder,
-  planner-fix, pass-list and inspector prompts as `{board_call}`; a halt in that run goes to the maintainer with no seat and no Board,
-  unless it is already the maintainer's. A split, a `maintainer` vote or a `(maintainer)` option holds at the maintainer. A
-  meeting that does not finish (a lens with no answer, a child exit or timeout, a card with no Lenses table, a question not in the
-  question-file shape, a planner runner that is not deep) journals `board_failed` and holds at the Board with a fixed note; a lens that
+- **The Board** (v480, `meeting.py`). A task run's `board` call with a `## Question for the Board` convenes the five lenses: `convene.py
+  brief` (the orchestrator's own `kit/scripts/convene.py`, an isolated child with no token, the base's `board.md` as the card), then one
+  read-only dispatch per lens on `runners.planner`, one after another, outside `max_dispatches`, then `convene.py call --json`. The post
+  (the release comment, or the held item) carries the record or the escalation, quoted masked, and `- cost: <usd> USD, <s> s`; the journal
+  gets `board_convened` (votes, invalid count, call, USD, seconds). A 4-of-5 call that is not a hand-off, with a record that is not masked,
+  withheld or cut, is released as a seat's is (else, or if the release does not go out, it holds at the Board), under the `board` marker:
+  the record goes to `board-call.md` in the run's kept work dir and the `reset` row `board` carries the run id and its sha256. The next run
+  checks that digest after the claim, before any dispatch (a missing file or a mismatch is a tripwire), journals `board_carried` and gives
+  the record to the builder, planner-fix, pass-list and inspector prompts as `{board_call}`; a halt in that run goes to the maintainer with
+  no seat and no Board, unless it is already the maintainer's. A split, a `maintainer` vote or a `(maintainer)` option holds at the
+  maintainer. A meeting that does not finish (a lens with no answer, a child exit or timeout, a card with no Lenses table, a question not in
+  the question-file shape, a planner runner that is not deep) journals `board_failed` and holds at the Board with a fixed note; a lens that
   changes something outside its outbox holds at the maintainer. One meeting per task until a maintainer reset (`board_skipped`). Worst case
   per run: one seat and five lenses, six times `timeout_s`.
 - The board leaves a run with `escalated` then `released` out of "Waiting on you".
