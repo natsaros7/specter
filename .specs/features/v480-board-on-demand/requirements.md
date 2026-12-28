@@ -1,6 +1,7 @@
 # v480 Board on demand: a written question, five lenses, one call or up to three options — Requirements
 
-Status: Approved 2026-12-28 (Q1 a, Q2 b, Q3 b and Q4 b by the coordinator on the maintainer's delegation, #76; see design.md Decisions)
+Status: Done 2026-12-28 (task PRs #915, #917, #921, #923 and #922 to main; Q1 a, Q2 b, Q3 b and Q4 b by the coordinator
+on the maintainer's delegation, #76; see design.md Decisions)
 Renumbered 2026-12-28 from v470: `v470-story-first` (#908) took that number in parallel.
 Tracker: #371 (the on-demand board), seat 4 of #597 (fill the org chart's seats); part of #343, milestone 0.15.0.
 Related, not folded in: #504 (escalation follow-ups: the analyst brief for every maintainer escalation), #332 (slice 2).

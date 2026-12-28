@@ -193,7 +193,7 @@ def org_chart():
     legend = [(f'<circle cx="0" cy="0" r="6" fill="{T["now"]}"/>', "the human who holds the last word"),
               (f'<circle cx="0" cy="0" r="6" fill="{T["done"]}"/>', "filled: an agent, script or person holds it"),
               (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{rev}" stroke-width="1.5" stroke-dasharray="3 3"/>'
-               f'<circle cx="0" cy="0" r="2.5" fill="{rev}"/>', "partly in code, by hand or retros only"),
+               f'<circle cx="0" cy="0" r="2.5" fill="{rev}"/>', "partly in code or by hand"),
               (f'<circle cx="0" cy="0" r="6" fill="none" stroke="{faint}" stroke-width="1.5" stroke-dasharray="3 3"/>',
                "empty: a session acts in it today")]
     for i, (mark, text) in enumerate(legend):

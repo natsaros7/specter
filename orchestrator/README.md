@@ -219,8 +219,9 @@ everything, that is 9 `ok` lines. Exit 0 all there, 1 a check or `gh` call faile
 
 A seat answers a halt of the three manager rungs (build, inspection, operations), and only when all of these hold: a specter-run with the
 platform on and the container runtime, the task is claimed, the worktrees are set up, nothing was pushed in this run, and the cause is not
-`factory defect`. Every other halt keeps today's behaviour: held, labelled, released only by a listed maintainer. That covers `decision`
-(board), `tripwire`, `guarded-task` and `maintainer-review` (maintainer, no seat ever reads them), a halt before the claim, a halt after a push, a run with no
+`factory defect`. Every other halt keeps today's behaviour: held, labelled, released only by a listed maintainer. That covers a story's
+`decision` and a task's from environment or an impossible task (board), `tripwire`, `guarded-task` and `maintainer-review` (maintainer,
+no seat ever reads them), a halt before the claim, a halt after a push, a run with no
 platform and every offline run. Everywhere else the session still acts in the seat by its card. Every stop names its cause
 (`escalation.CAUSES`: factory defect, environment, spec, correct stop, impossible task), read from the code path that stopped, never from
 agent text: the kind's default in the table below, or the one a `decision` site names.
@@ -238,8 +239,23 @@ agent text: the kind's default in the table below, or the one a `decision` site 
   `released` and a `reset` row `release`. The next run starts fresh. If the post fails, the item is posted held.
 - **Once per task.** A task is released at most once since its last reset whose row is not `release`. A later manager-rung halt goes to the Board
   with no dispatch (journal `manager_skipped`, `released once`). A maintainer clearing the label lifts the bound.
-- **`board` and `maintainer`** post held at that rung. A `maintainer` call also quotes the seat's proposals (one to three, with a recommendation) and
+- **`board` and `maintainer`** post held at that rung, except a task run's `board` call with a question, which convenes the Board (next
+  bullet). A `maintainer` call also quotes the seat's proposals (one to three, with a recommendation) and
   the reason, `goal change` or `reserved item`.
+- **The Board** (v480, `meeting.py`). A task run's `board` call with a `## Question for the Board` convenes the five lenses: `convene.py
+  brief` (the orchestrator's own `kit/scripts/convene.py`, an isolated child with no token, the base's `board.md` as the card), then one
+  read-only dispatch per lens on `runners.planner`, one after another, outside `max_dispatches`, then `convene.py call --json`. The post
+  (the release comment, or the held item) carries the record or the escalation, quoted masked, and `- cost: <usd> USD, <s> s`; the journal
+  gets `board_convened` (votes, invalid count, call, USD, seconds). A 4-of-5 call that is not a hand-off, with a record that is not masked,
+  withheld or cut, is released as a seat's is (else, or if the release does not go out, it holds at the Board), under the `board` marker:
+  the record goes to `board-call.md` in the run's kept work dir and the `reset` row `board` carries the run id and its sha256. The next run
+  checks that digest after the claim, before any dispatch (a missing file or a mismatch is a tripwire), journals `board_carried` and gives
+  the record to the builder, planner-fix, pass-list and inspector prompts as `{board_call}`; a halt in that run goes to the maintainer with
+  no seat and no Board, unless it is already the maintainer's. A split, a `maintainer` vote or a `(maintainer)` option holds at the
+  maintainer. A meeting that does not finish (a lens with no answer, a child exit or timeout, a card with no Lenses table, a question not in
+  the question-file shape, a planner runner that is not deep) journals `board_failed` and holds at the Board with a fixed note; a lens that
+  changes something outside its outbox holds at the maintainer. One meeting per task until a maintainer reset (`board_skipped`). Worst case
+  per run: one seat and five lenses, six times `timeout_s`.
 - The board leaves a run with `escalated` then `released` out of "Waiting on you".
 - **A factory defect** reaches no seat: no seat can fix the factory. With no task PR its held issue is titled `factory defect: <feature> task <n>`;
   with one, the PR is labelled and commented as above and the defect is also filed as a bot issue under its own `defect` marker, labelled
@@ -265,7 +281,7 @@ agent text: the kind's default in the table below, or the one a `decision` site 
 | `review` | inspection manager | correct stop |
 | `budget-review` | inspection manager | correct stop |
 | `review-shape` | inspection manager | factory defect |
-| `decision` | board | none: each site names it |
+| `decision` | board (a task's: build manager, unless environment, impossible task or factory defect; v480) | none: each site names it |
 | `tripwire` | maintainer | correct stop |
 | `guarded-task` | maintainer | impossible task |
 | `maintainer-review` | maintainer | correct stop |
