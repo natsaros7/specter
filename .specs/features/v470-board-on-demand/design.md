@@ -17,56 +17,77 @@ and what the next run reads: built by hand on deep, reviewed deep and adversaria
   prompt `orchestrator/prompts/manager.md`, the decision record and the escalation to the maintainer of
   `kit/playbooks/escalate.md`.
 - v270: `orchestrator/follow_up.py` runs a kit script as an isolated child (`-I`, a timeout, a fixed failure line); the
-  Board's child runs the same way.
+  Board's children run the same way, but with `core.child_env()`: they read local files only and need no token.
 - `orchestrator/dispatch.py#dispatch_once`: a seat dispatch runs on `runners.planner`, outside `max_dispatches`, with a
   fresh outbox, and halts as a tripwire when it changes the task worktree.
+- `orchestrator/resume.py#history`: it already returns a task's last reset row that is not automatic, so a `board` row
+  needs no change there.
 
 ## Approach ([REQ-V470-01] to [REQ-V470-09])
 
 ### The kit tool
 
-**`brief`** ([REQ-V470-01]). Reads the question file and checks it: one title line, 2 or 3 options keyed `A.` to `C.`
-(each key once), one `Recommended:` naming an option. Reads the lens table from the installed card
-(`.specs/kit/roles/board.md`, a new "Lenses" table: lens, what it weighs) so the card stays the one source. Writes one
-brief per lens: who convened (`--who`), the lens's row, the question in a fence marked as data, the answer shape, and
-the answer path. A bad question exits 2 before any file is written.
+**`brief`** ([REQ-V470-01]). Reads the question file and checks it: a plain title line, 2 or 3 options keyed `A.` to
+`C.` (each key once), one `Recommended:` naming an option. Reads the Lenses table (lens, what it weighs) from `--card`, so
+the card stays the one source; a session's default is the installed card, the factory passes the base's. Writes one brief
+per lens: who convened (`--who`), the lens's row, the question in a fence marked as data, the answer shape, and the
+answer path (`--answer-path`, `{lens}` replaced). A bad question or a card without the five lenses exits 2 before any
+file is written.
 
-**`call`** ([REQ-V470-02]). Reads `lens-<lens>.answer.md` for the five lenses. A valid answer has exactly one `## Vote`
+**`call`** ([REQ-V470-02]). Reads the five answers from the same answer paths. A valid answer has exactly one `## Vote`
 section holding exactly one token (a key of the question, or `maintainer`), a `## Why` section with at least one
-non-empty line, and for a `maintainer` vote exactly one `Reason:` line naming `goal change` or `reserved item`. A
-missing file is invalid. The rule, in order: a valid `maintainer` vote sends it to the maintainer (one lens may hand a
-goal change or a reserved item to its owner); fewer than 4 valid answers sends it to the maintainer with a quorum
-line; one option with 4 or 5 valid votes is the call; anything else is a split. The record and the escalation use the
-playbook's templates, so a session pastes the output as it is. Each lens's why is cut to its first line and 200
-characters; the full answers stay in DIR.
+non-empty line, and for a `maintainer` vote exactly one `Reason:` line naming `goal change` or `reserved item`. The rule,
+in order: a valid `maintainer` vote sends it to the maintainer (one lens may hand a goal change or a reserved item to its
+owner); fewer than 4 valid answers sends it to the maintainer with a quorum line; one option with 4 or 5 valid votes is
+the call; anything else is a split. A call on an option marked `(maintainer)` is a hand-off: the record is written and
+`handoff` is true, so the convener sends it to the maintainer with the Board's reasoning instead of rerunning. The
+record and the escalation use the playbook's templates, so a session pastes the output as it is. Each lens's why is cut
+to its first line and 200 characters; the full answers stay where they were written.
 
 ### The factory ([REQ-V470-03] to [REQ-V470-06])
 
-**Convene.** `route.Route.route` gets one branch: when the seat's call is `board` and its answer has a valid
-`## Question for the Board`, and the task has no Board release since its last maintainer reset, it calls
-`convene.Convene.convene` (a new mixin, `orchestrator/convene.py`, beside `route.py`). That writes the question to the
-run's work dir, runs the orchestrator's own `kit/scripts/convene.py brief` as a child, dispatches the five lenses one
-after another (`dispatch_once("board", "lens", f"lens-{lens}", None, brief=...)`, a new template
-`orchestrator/prompts/lens.md`: read the brief, write the answer to the report path, change nothing else), copies each
-outbox report to the answers dir, and runs `convene.py call --json` as a child. The role `board` joins the seats in
-`dispatch.py` (`runners.planner`, outside the cap, the worktree check). The journal gets `board_convened` with the
-votes, the invalid count and the call. Any failure (a lens halt, a child exit not 0, a timeout) returns no call and a
-fixed note, and the task is posted held at the Board rung as today: a meeting that did not finish did not happen.
+**Convene** ([REQ-V470-03]). `parse_call` returns the seat's `## Question for the Board` section as `question` and
+leaves validity as it is; story seats (`StorySeat`, `organize.py`) ignore the key. `route.Route.route` gets one branch:
+in a task run, a valid `board` call with a question, and no Board release since the task's last maintainer reset, calls
+`convene.Convene.convene` (a new mixin, `orchestrator/convene.py`, beside `route.py`). It writes the question to the run's
+work dir, runs `convene.py brief` (the base's `board.md`, read with `at_base`, as `--card`; each lens's outbox report as
+its answer path), dispatches the five lenses one after another (`dispatch_once("board", "lens", f"lens-{lens}", None,
+brief=...)`, a new template `orchestrator/prompts/lens.md`: read the brief, write the answer to the report path, change
+nothing else), then runs `convene.py call --json`. The role `board` joins a dispatch-side set of read-only roles in
+`dispatch.py` (runner `runners.planner`, outside the cap, the worktree check), not `route.SEATS`, and `convene` repeats
+`consult`'s deep-tier check. The journal gets `board_convened` with the votes, the invalid count, the call, and the
+meeting's USD (the five lenses' usage) and seconds. Any failure returns no call and a fixed note naming it (a lens halt,
+a child exit, a timeout, a card with no Lenses table), and the task is posted held at the Board rung: a meeting that did
+not finish did not happen. A lens tripwire is posted held at the maintainer, as a seat's trip is (v180's containment rule).
 
-**A call** ([REQ-V470-04]). The record, quoted masked as a seat's (`escalation.section`, `review.MASK`), goes out through
-`route.Route.release` under a new marker `board` keyed `task=<f>/<n>`, and the reset row is `board`, not `release`.
-`resume.history` reads both. On the next run, before the first dispatch, the run reads the newest `board` comment on the
-plan issue for its task, by the bot's login only, and writes it to `board-call.md` in the run's read-only inputs; every
-prompt template that lists inputs names it (builder, planner-fix, inspector). A run whose last reset row is `board`
-and that halts again posts held at the maintainer with the fixed note "the Board called this task once since its last
-maintainer reset", with no seat and no Board.
+**Bounds.** Per run: one seat and five lenses, all outside `max_dispatches`, one after another, so the worst case is six
+times `timeout_s`. Per task: one meeting until a maintainer reset. `route.py`'s docstring and `dispatch.py`'s seat
+comment say so.
 
-**A split** ([REQ-V470-05]). The escalation goes into the held post through the existing `decision` argument of
-`post_body`, quoted masked, at rung maintainer.
+**A call** ([REQ-V470-04]). The record section alone, quoted masked as a seat's (`escalation.section`, `review.MASK`),
+with a cost line (`- cost: <usd> USD, <seconds> s`), goes out through `route.Route.release`, which takes the marker, key
+and note as arguments: the Board's are `board`, `task=<f>/<n> run=<id>` and "released by the Board: the next run gets
+its call". A masked or cut record is no call, as `parse_call` treats a seat's. The record is written to `board-call.md`
+in the run's kept work dir, and the reset row is `board`, with the run id and the file's sha256. `released_once` reads
+only `release` rows, so a seat's bound is unchanged.
 
-**`decision` halts** ([REQ-V470-06]). `escalation.py` RUNGS moves `decision` from the Board to the build manager. The
-seat prompt (`manager.md`) says that a `board` call carries `## Question for the Board` in the question-file shape, with
-the options the seat weighed.
+**The next run.** Before its first dispatch, a run whose task's last reset row is `board` reads that run's
+`board-call.md`, checks the digest, and keeps the text. A missing file or a mismatch halts the run before any dispatch,
+held at the maintainer with a fixed note: the factory never hands a builder a call it cannot prove is the Board's. The
+text goes inline into the builder, planner-fix and inspector prompts as `{board_call}` (empty when there is none), since
+only the reviewer's box mounts the read-only inputs. The inspector's template adds that the Board's call cannot lower the
+bar (`board.md`, Rules that bind). A run whose task's last reset row is `board` and that halts again posts held at the
+maintainer with the fixed note "the Board called this task once since its last maintainer reset", with no seat and no
+Board. A newer maintainer reset is the last row, so it carries nothing.
+
+**A split or a hand-off** ([REQ-V470-05]). The escalation, or the hand-off's record, goes into the held post through the
+existing `decision` argument of `post_body`, quoted masked, with the cost line, at rung maintainer.
+
+**`decision` halts** ([REQ-V470-06]). The kinds table is unchanged. `Route` gets `own(h)`, the rung a halt starts at:
+for a task run, a `decision` halt whose cause is neither environment nor impossible task starts at the build manager;
+`StorySeat` keeps `escalation.rung(h.kind)`. `routable`, `consult` and `route` read `own(h)`. The seat prompt
+(`manager.md`) says that a `board` call carries `## Question for the Board` in the question-file shape, with the options
+the seat weighed, and that an option only a person can carry out ends in `(maintainer)`.
 
 ## What each step costs and saves
 
@@ -75,7 +96,7 @@ the options the seat weighed.
 | `convene.py` in a session | five fresh agents on a short brief, read-only; the counting is free | five briefs written from memory; one agent deciding alone as "the controller" |
 | The Board in the factory | five deep dispatches per meeting, at most once per task; a meeting runs only after a seat chose `board` | a hold that waits for the maintainer on every Board-rung call |
 | The call carried forward | one comment read per run of a released task | a rerun meeting the same question again |
-| `decision` to the build manager | one seat dispatch per `decision` halt | a `decision` hold with no convener |
+| `decision` to the build manager | one seat dispatch per task `decision` halt a seat can act on | a `decision` hold with no convener |
 
 ## Decisions
 
@@ -84,24 +105,32 @@ the options the seat weighed.
 - b: Five lenses and a chair who writes the call from their answers — the chair takes the Organizer's view; a chair can merge partial agreement into one option; six dispatches, and the chair's text is a claim the code has to check against the votes.
 - c: One deep agent writes all five views and the call — one dispatch; the views are not independent, which is the blind spot the card exists to avoid.
 - recommended: a
+- decided: a 2026-12-28 coordinator (the maintainer's delegation, #76); the coordinator's condition: every meeting's record shows its USD and seconds, and the proof
+  reports them; a meeting that costs more than the hold it saves goes on #597, not into this story
 
 ### Q2 What does a Board call do in the factory?
 - a: A release like a seat's; the next run starts fresh — the record sits on the plan issue only; no new reader; the next run does not see the call, so a question about spec wording or a path is met again.
 - b: A release whose record the next run reads as `board-call.md` — read from the bot's comment, once per task; a halt after it goes to the maintainer; the call reaches the builder; one comment read per run; the once-per-task bound stops a loop.
 - c: The factory applies the call itself (edits the spec or the config) — no rerun needed; the factory would write its own inputs, which no station does today and the trust layer forbids.
 - recommended: b
+- decided: b 2026-12-28 coordinator (the maintainer's delegation, #76); amended at the spec review: the record is read from the local work dir with
+  its digest, not from the comment (any writer can edit a comment), and a call only a person can carry out is a
+  hand-off, sent to the maintainer with no rerun
 
 ### Q3 When is the Board split?
 - a: No option has a majority of the valid votes (3 of 5) — the fewest escalations; a 3 to 2 call goes ahead over a real disagreement.
 - b: No option has 4 votes, so at most one dissent — the card's "disagree and commit" for one dissent; a 3 to 2 reaches the maintainer as ranked options.
 - c: Not unanimous — the maintainer sees every disagreement; the Board rarely decides, so the seat stays the maintainer under another name.
 - recommended: b
+- decided: b 2026-12-28 coordinator (the maintainer's delegation, #76)
 
 ### Q4 Who convenes the Board on a `decision` halt?
 - a: Nobody; `decision` stays held at the Board rung — as today, for a person; no routing change; the one Board-rung halt real runs hit never reaches the Board.
 - b: The build manager's seat first — it releases, writes the question and calls `board`, or sends it to the maintainer; every Board meeting has a written question from a convener, as the card says; one seat dispatch per `decision` halt.
 - c: The Board directly, with the halt reason as the question and no options — no seat dispatch; lenses vote on a question without options, so the rule cannot count them.
 - recommended: b
+- decided: b 2026-12-28 coordinator (the maintainer's delegation, #76); amended at the spec review: task runs only (story holds keep their rung), and
+  only a cause a seat can act on (not environment, not impossible task)
 
 ## Choices made here
 
@@ -111,14 +140,16 @@ the options the seat weighed.
 | The lens table lives in `board.md` | The card is what agents are briefed with; the script reads it, so the lenses cannot drift from the card |
 | `orchestrator/convene.py`, not a `board_*` module | `orchestrator/board*.py` is the control room's; the name keeps the two apart |
 | A new marker and reset row (`board`), not `release` | The next run must tell a Board call from a seat's release: only the Board's is carried, and only the Board's bound sends a second halt to the maintainer |
-| The bot's login only for `board-call.md` | A comment anyone can write must not become a builder input |
+| `board-call.md` from the kept work dir, checked by its sha256 on the reset row | Anyone with write access can edit a bot's comment; the local record and its digest are what the run wrote |
+| The record inline in the prompts, not a mounted file | Only the reviewer's box mounts the read-only inputs; a file the builder cannot open is no input |
+| Hand-off options | A call that needs a spec, config or sandbox change cannot be carried out by a rerun; sending it on saves one wasted run |
 | A lens's why cut to one line in the posted text | The maintainer decides from the post in a minute (#504's goal); the answers stay in the work dir |
 
 ## Trade-offs
 
 | Option | Gains | Costs | Ops impact (monitoring, debugging, rollback) | Why not |
 |---|---|---|---|---|
-| **A kit tool, the Board in routing, the call carried forward** | Board-rung holds decided without the maintainer when 4 of 5 agree; a split arrives as ranked options; sessions get the same tool | One kit script, ~120 orchestrator lines, one prompt, five deep dispatches per meeting | `board_convened` journal line; the record on the plan issue; each task reverts alone | — |
+| **A kit tool, the Board in routing, the call carried forward** | Board-rung holds decided without the maintainer when 4 of 5 agree; a split arrives as ranked options; sessions get the same tool | One kit script, ~180 orchestrator lines, one prompt, five deep dispatches per meeting | `board_convened` journal line; the record on the plan issue; each task reverts alone | — |
 | Do nothing | No cost | Every Board-rung hold waits for the maintainer; sessions keep deciding alone | — | Seat 4 of #597 stays empty |
 | Sessions only (the kit tool, no factory change) | Half the work; no guarded code | The factory's Board rung stays a hold | — | #371's done-when is a scripted convene on the factory's escalations too |
 
@@ -130,11 +161,13 @@ stands alone. Story holds and the Organizer can convene through the same `Conven
 
 ## Tests
 
-- `tests/convene_test.py` (new, run by a G3 section line beside `inspection_test.py`): `brief` (valid, each refusal,
-  nothing written on refusal), `call` (each rule of [REQ-V470-02], invalid shapes, the tie, `--json`).
-- `orchestrator/tests/route_test.py` (existing): the Board branch with a fake dispatch and a fake child; the release
-  under the `board` marker; the carried `board-call.md`; the second halt to the maintainer; `decision` to the build
-  manager.
+- `tests/convene_test.py` (new, run by a G3 section line beside `inspection_test.py`): `brief` (valid, `--card`,
+  `--answer-path`, each refusal, nothing written on refusal), `call` (each rule of [REQ-V470-02], invalid shapes, the
+  tie, the hand-off, `--json`).
+- `orchestrator/tests/route_test.py` (existing): `parse_call`'s `question`; the Board branch with a fake dispatch and a
+  fake child (five lenses, each failure note, the lens trip); the release under the `board` marker with the digest; the
+  next run's inline record and the digest refusal; the second halt to the maintainer; a newer maintainer reset; a hand-off
+  and a split posted held at the maintainer with the cost line; `own(h)` for a task's and a story's `decision`.
 - Shell, the controller: o23 (a `board` call with a question convenes five lenses; without one, held at the Board).
   Each new `# guard:` line names its case.
 
@@ -153,6 +186,7 @@ dispatch: no factory runs on specter, and a real Board-rung halt elsewhere canno
 ## Spec and doc impact ([REQ-V470-07])
 
 `kit/roles/README.md` (Seat today), `kit/roles/board.md` (seat line, Lenses table, Inputs and outputs),
-`kit/playbooks/escalate.md` (step 4, Until the code lands), `orchestrator/prompts/manager.md` (the question),
+`kit/playbooks/escalate.md` (step 4, Until the code lands), `orchestrator/prompts/manager.md` (the question, hand-off
+options), `orchestrator/prompts/builder.md`, `planner-fix.md` and `inspector.md` (`{board_call}`),
 `kit/docs/org-chart.html`, `docs/design/docs_diagrams.py` (ROSTER) and the chart it renders, `docs/reference.md` (the
 tool's modes), `orchestrator/README.md`, `CHANGELOG.md`.
