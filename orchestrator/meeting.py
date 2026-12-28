@@ -1,12 +1,16 @@
-"""Station: the Board in the factory (v480 task 2, REQ-V480-03, -05), mixed into TaskRun before Route. A seat's valid `board` call
+"""Station: the Board in the factory (v480, REQ-V480-03 to -05), mixed into TaskRun before Route. A seat's valid `board` call
 with a question convenes five lenses: one read-only dispatch each on runners.planner, briefed and counted by the orchestrator's own
 kit/scripts/convene.py, run as isolated children without the platform token. Named meeting, not convene: kitload puts kit/scripts
 first on sys.path, where the kit's convene.py would shadow a module of that name (follow_up.py's reason).
-Bounds: one meeting per run (escalate runs once), one per task until a maintainer reset (route.Route.board_live), the five lenses one
+A call to release goes out as a seat's release does, with board-call.md and its digest; the next run carries it into the prompts,
+and a halt after it goes to the maintainer (task 3).
+Bounds: one meeting per run (escalate runs once), one per task until a maintainer reset (route.Route.board_line), the five lenses one
 after another, so a meeting takes at most five times timeout_s."""
 import sys
 sys.dont_write_bytecode = True
+import hashlib
 import json
+import re
 import subprocess
 import time
 from pathlib import Path
@@ -24,7 +28,12 @@ NOTES = {"lens": NOTE.format("a lens gave no answer"), "child": NOTE.format("con
          "timeout": NOTE.format(f"convene.py ran past {TIMEOUT} s"), "card": NOTE.format("the base's Board card has no Lenses table"),
          "question": NOTE.format("the seat's question is not in the question-file shape"), "tier": NOTE.format("runners.planner is not deep")}
 NOTE_TRIP = "- board: a lens changed something outside its outbox, so it goes to the maintainer"
-NOTE_CALL = "- board: the Board made its call (below); until the factory carries a call into the next run, it waits here for a human"
+NOTE_CALL = "- board: the Board made its call (below), but its release did not go out, so it waits here for a human"  # release failed
+NOTE_MASKED = "- board: the Board's record is withheld, masked or cut, so its call does not count: it stays at the Board for a human"
+NOTE_RELEASED = "- board: released by the Board: the next run gets its call"
+NOTE_AGAIN = "- board: the Board called this task once since its last maintainer reset, so it goes to the maintainer"
+CALL_FILE = "board-call.md"  # in the run's kept work dir; its sha256 is in the reset row board
+CARRY = "The Board's call on this task (run {}, its digest checked; five lenses counted by convene.py, agents wrote its why lines):"
 NOTE_HANDOFF = "- board: the Board's call is an option only a person can carry out, so it goes to the maintainer"
 NOTE_UP = "- board: the count sends it to the maintainer, with the options ranked"
 TITLE = "## The Board's {} (five lenses counted by convene.py, unverified)"
@@ -42,13 +51,16 @@ def _last(text):
 
 
 class Meeting:
-    """Needs TaskRun's cfg, journal, work, outbox, inv, cost, reported, at_base, dispatch_once and Route's tier_error."""
+    """Needs TaskRun's cfg, journal, work, outbox, inv, cost, reported, plat, at_base, dispatch_once and Route's tier_error, board_line
+    and release."""
+    board_call = ""  # the carried call, as the four task prompts get it ({board_call}); empty when there is none
 
     def convene(self, ans):
         """(rung, note, the Board's brief lines) for a seat's valid board call with a question. A call holds at the Board (task 3
         carries it); a split, a maintainer vote, too few answers or a hand-off option go to the maintainer; every failure stays at
         the Board with the fixed note naming it, and a lens trip goes to the maintainer. Nothing escapes: escalate posts held."""
         t0, cost0, rep0, d = time.monotonic(), self.cost, self.reported, self.work / "board"
+        self.board_record = None
         try:
             self.inv["work"] = sorted({*self.inv["work"], "board"})  # before the first lens: verify compares the work dir's names
             err = self.tier_error()
@@ -88,9 +100,12 @@ class Meeting:
             self.journal.write("board_convened", votes=got["votes"], invalid=len(got["invalid"]), call=call, usd=usd, seconds=secs)
         except OSError:
             pass  # the escalated line and escalation.md are on disk; the held post below still goes out
+        from review import MASK  # here: review imports dispatch, which imports route
         up = call == "maintainer" or handoff
-        at, note = (escalation.MAINTAINER, NOTE_HANDOFF if handoff else NOTE_UP) if up else (escalation.BOARD, NOTE_CALL)
         sec = escalation.section("## Board\n" + text, "Board")  # quoted masked and capped, as a seat's record
+        whole = bool(sec) and not any(MASK in l or escalation.SECTION_CUT in l or l.endswith(escalation.LINE_CUT) for l in sec)
+        at, note = (escalation.MAINTAINER, NOTE_HANDOFF if handoff else NOTE_UP) if up else (escalation.BOARD, NOTE_CALL if whole else NOTE_MASKED)
+        self.board_record = sec if whole and not up else None  # [REQ-V480-04]: a masked or cut record is no call, as parse_call says
         body = [escalation._fence("\n".join(sec))] if sec else ["Withheld: kit/scripts/scan_text.py flags it or did not load. Read it in the kept work dir."]
         cost = f"- cost: {usd:.4f} USD, {secs} s" + ("" if k == len(LENSES) else f" ({k} of {len(LENSES)} lenses reported cost)")
         return at, note, ["", TITLE.format("escalation" if call == "maintainer" else "decision"), "", INTRO, ""] + body + ["", cost]
@@ -102,3 +117,48 @@ class Meeting:
         except OSError:
             pass
         return at, note or NOTES[kind], []
+
+    def board_release(self, h, cost, src, category, **routed):
+        """[REQ-V480-04] The Board's call released as a seat's is: the quoted record as board-call.md in the kept work dir, then
+        route.Route.release under the marker `board`, with the reset row `board` naming this run and the file's sha256. False, so the
+        caller posts it held, when the file cannot be written or the comment fails."""
+        data = ("\n".join(self.board_record) + "\n").encode("utf-8")
+        try:
+            (self.work / CALL_FILE).write_bytes(data)
+        except OSError as e:
+            try:
+                self.journal.write("release_failed", error=f"{CALL_FILE}: {e.strerror or type(e).__name__}")
+            except OSError:
+                pass
+            return False
+        reset = {"row": "board", "run": self.journal.path.stem, "sha256": hashlib.sha256(data).hexdigest()}
+        return self.release(h, cost, src, category, marker="board", said=NOTE_RELEASED, by=escalation.BOARD, reset=reset, **routed)
+
+    def carry(self):
+        """[REQ-V480-04] After the claim, before any dispatch: a live Board release's board-call.md, its digest checked, kept as the
+        prompts' {board_call}. A missing file, a bad run id or a mismatch halts (tripwire): the factory never hands a builder a call
+        it cannot prove is the Board's."""
+        line = self.board_line()
+        if not line:
+            return
+        run, want = str(line.get("run") or ""), line.get("sha256")
+        try:
+            data = (self.work.parent / run / CALL_FILE).read_bytes() if re.fullmatch(r"[\w-]+", run) else None
+        except OSError:
+            data = None
+        if data is None or not want or hashlib.sha256(data).hexdigest() != want:
+            raise Halt(1, f"{CALL_FILE} of run {run[:80]} is missing or does not match its digest in the reset row: the Board's call is "
+                       "not proven, so no agent gets it", kind="tripwire")
+        self.board_call = CARRY.format(run) + "\n" + escalation._fence(data.decode("utf-8", "replace").rstrip("\n"))
+        self.journal.write("board_carried", run=run)
+
+    def second_halt(self, h):
+        """[REQ-V480-04] The routed rung and note of a halt in a run that carried the Board's call: the maintainer, with no seat and no
+        Board; {} when the run carried none (offline runs carry none) or the halt is already the maintainer's, with its own note."""
+        if not (self.plat and self.board_call) or escalation.rung(h.kind) == escalation.MAINTAINER:
+            return {}
+        try:
+            self.journal.write("board_skipped", reason="the Board called this task once")
+        except OSError:
+            pass
+        return {"at": escalation.MAINTAINER, "note": NOTE_AGAIN}

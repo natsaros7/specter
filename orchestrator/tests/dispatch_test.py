@@ -142,6 +142,17 @@ class Budget(unittest.TestCase):
         dispatch.Dispatch.usage(r, "board", logs)
         self.assertEqual((r.cost, r.reported), (0.25, 1))
 
+    def test_should_give_the_boards_call_to_the_four_task_prompts(self):  # [REQ-V480-04]: inline, empty when there is none
+        r = self.line(cap=20)
+        r.templates = {t: (Path(dispatch.__file__).parent / "prompts" / f"{t}.md").read_text() for t in ("builder", "planner-fix", "passlist", "inspector")}
+        r.cfg["runners"]["builder"], r.guarded, r.held_brief = {"model": "m"}, lambda *a: [], lambda: ""
+        for call in ("THE-BOARD-CALL", ""):
+            r.board_call = call
+            for t in r.templates:
+                r.dispatch_once("builder", t, f"{t}-{len(call)}", None)
+                text = (r.reports / f"{t}-{len(call)}.prompt.md").read_text()
+                self.assertEqual((call in text, "{board_call}" in text), (True, False), t)
+
     def test_should_sleep_the_default_when_the_wait_is_not_a_number(self):
         for bad in ("abc", "-1", "301", "nan"):
             self.sleep.reset_mock()

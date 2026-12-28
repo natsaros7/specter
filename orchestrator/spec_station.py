@@ -307,6 +307,10 @@ class StorySeat(SpecRun, Route):
     def task_line(self):
         return f"story #{self.n}, stage {self.stage}"
 
+    def own(self, h):
+        """[REQ-V480-06] A story hold keeps its rung: the build manager convenes a task run's decision halt only."""
+        return escalation.rung(h.kind)
+
     def spec(self):
         """The feature's spec files at the integration tip after the spec stage: the seat's authority is the approved design."""
         sha = self.story and self.stage != "spec" and self.plat.fetch(f"refs/heads/orch/{self.story}/integration")

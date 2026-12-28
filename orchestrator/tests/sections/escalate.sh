@@ -228,10 +228,7 @@ run22 "$S/plantig" 'echo "ERROR boom $N"; exit 1' plantignored
 [ "$rc" = 1 ] && [ -f "$(ls -d "$W"/work/* 2>/dev/null | head -n 1)/task/__pycache__/planted.pyc" ] \
   && ev22 manager_failed '"kind": "tripwire"' 'task worktree)' && ! ev22 manager_call && held22 && both22 "- rung: maintainer" \
   || fail "o22f2: a seat planting an ignored file wanted a tripwire (rc=$rc): $esc"
-# g: no seat for a decision halt (rung board), a tripwire (rung maintainer), a halt before the claim, or a run without a platform config
-fx "$S/dec" 'echo "ERROR boom $N"; exit 1'; mkremote "$S/dec"; cfg6 decide.sh "$MG release" passlist.sh; plat13; task14 "$S/dec"
-[ "$rc" = 1 ] && [ "$(seats22)" = 0 ] && ev22 escalated '"kind": "decision"' '"rung": "board"' && held22 \
-  || fail "o22g: a decision halt wanted no seat (rc=$rc): $jr"
+# g: no seat for a tripwire (rung maintainer), a halt before the claim, or a run without a platform config (a decision halt: o23g, v480)
 fx "$S/trip" 'echo "ERROR boom $N"; exit 1'; mkremote "$S/trip"; cfg6 "/bin/sh $F/decide.sh plant" "$MG release" passlist.sh; plat13; task14 "$S/trip"
 [ "$rc" = 1 ] && [ "$(seats22)" = 0 ] && ev22 escalated '"kind": "tripwire"' '"rung": "maintainer"' && held22 \
   || fail "o22g: a tripwire wanted no seat, rung maintainer (rc=$rc): $jr"
@@ -328,16 +325,36 @@ git -C "$S/gt" -c user.name=t -c user.email=t@t commit -qam touches; mkremote "$
   && grep -qxF -- "- rung: maintainer" "$S/iss.md" || fail "o23e: a guarded-task wanted no seat and a held item at maintainer (rc=$rc): $out $jr"
 rerun17 "$S/gt"; [ "$rc" = 1 ] && ev23 reconciled '"row": 2' && [ "$(seats23)" = 0 ] || fail "o23e: the guarded-task's rerun wanted row 2 (rc=$rc): $out"
 fi
-if c23 f; then  # REQ-V480-03, -05: a board call with a question convenes five lenses past the cap; the call is held at board with its record and cost
+if c23 f; then  # REQ-V480-03, -04: a board call with a question convenes five lenses past the cap, and the call is released with its file
+# and digest; the next run carries it into the prompts, and its halt goes to the maintainer with no seat and no Board
 run23 "$S/bq" boardq
-NC=$(python3 -I -c 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import meeting; print(meeting.NOTE_CALL)' "$O" || true)
-[ "$rc" = 1 ] && [ "$(disp build-manager)" = 1 ] && [ "$(disp board)" = 5 ] && ev23 manager_call '"call": "board"' \
-  && ev23 board_convened '"call": "A"' '"invalid": 0' '"usd": 1.25' '"A": 5' && ! ev23 released && held23 && [ -n "$NC" ] \
-  && grep -qxF -- "- rung: board$SEAT23" "$S/iss.md" && grep -qxF -- "$NC" "$S/iss.md" && grep -qxF -- "$REC23" "$S/iss.md" \
-  && grep -qF "## The Board's decision (five lenses counted by convene.py, unverified)" "$S/iss.md" \
-  && grep -qxF 'The call: A. Rerun the task once, cheap.' "$S/iss.md" && grep -qE '^- cost: 1\.2500 USD, [0-9]+ s$' "$S/iss.md" \
+mn23() {  # a fixed note, read from meeting.py
+  python3 -I -c 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import meeting; print(getattr(meeting, sys.argv[2]))' "$O" "$1"
+}
+brd23() { jq15 comments '[c["body"] for c in d if c["issue"] == 7 and "obj=board" in c["body"]]'; }
+NB=$(mn23 NOTE_RELEASED || true); NA=$(mn23 NOTE_AGAIN || true); CALL23='The call: A. Rerun the task once, cheap.'
+[ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF 'released by the Board: the next run gets its call' && [ "$(disp build-manager)" = 1 ] \
+  && [ "$(disp board)" = 5 ] && ev23 manager_call '"call": "board"' && ev23 board_convened '"call": "A"' '"invalid": 0' '"usd": 1.25' '"A": 5' \
+  && ev23 released '"seat": "board"' '"rung": "board"' && ev23 reset '"row": "board"' '"sha256": "' && [ ! -e "$HOME/gh.issues" ] && nohold23 \
+  && [ "$(escs23)" = 0 ] && [ "$(brd23 | python3 -c 'import json,sys; print(len(json.load(sys.stdin)))')" = 1 ] \
+  && jq15 comments '[c["body"] for c in d if c["issue"] == 7 and "obj=board" in c["body"]][-1]' > "$S/brd.md" && [ -n "$NB" ] \
+  && grep -qxF -- "$NB" "$S/brd.md" && grep -qxF -- "$CALL23" "$S/brd.md" && grep -qE '^- cost: 1\.2500 USD, [0-9]+ s$' "$S/brd.md" \
+  && ! grep -qxF -- "$REC23" "$S/brd.md" && ! grep -q '^## Paths' "$S/brd.md" && [ "$(ls "$W"/work/*/board-call.md | wc -l | tr -d ' ')" = 1 ] \
   && [ "$(ls -d "$W"/work/*/outbox/lens-* | wc -l | tr -d ' ')" = 5 ] \
-  || fail "o23f: a board call with a question wanted five lens dispatches and a held item at board with the Board's record (rc=$rc): $out $jr"
+  || fail "o23f: a board call with a question wanted five lenses, then the call released under the board marker with its digest (rc=$rc): $out $jr"
+rerun17 "$S/bq"; RID23=$(ls "$W"/journal | grep -vxFf "$TMP/jr.before" | tail -n 1); P23="$W/work/${RID23%.jsonl}/reports"
+[ "$rc" = 1 ] && ev23 reconciled '"row": 15' && ev23 board_carried && [ "$(seats23)" = 0 ] && [ "$(disp board)" = 0 ] && ev23 board_skipped \
+  && held23 && grep -qxF -- "- rung: maintainer" "$S/iss.md" && [ -n "$NA" ] && grep -qxF -- "$NA" "$S/iss.md" \
+  && grep -qF "The Board's call on this task (run " "$P23/builder-0.prompt.md" && grep -qxF -- "$CALL23" "$P23/builder-0.prompt.md" \
+  && grep -qxF -- "$CALL23" "$P23/passlist.prompt.md" \
+  || fail "o23f: the rerun wanted the call in the builder and pass-list prompts, then its halt held at maintainer with no seat (rc=$rc): $out $jr"
+fi
+if c23 g; then  # REQ-V480-06: a task's decision halt a seat can act on (the writer asks: cause spec) goes to the build manager, which releases it
+run23 "$S/dec" release decide.sh
+[ "$rc" = 1 ] && [ "$(disp build-manager)" = 1 ] && ev23 escalated '"kind": "decision"' && ev23 manager_call '"call": "release"' '"valid": true' \
+  && ev23 released '"seat": "build-manager"' '"rung": "build manager"' && ev23 reset '"row": "release"' && [ "$(escs23)" = 1 ] && nohold23 \
+  && printf '%s\n' "$out" | grep -qF 'released by build manager: the next run starts fresh' \
+  || fail "o23g: a decision halt with cause spec wanted the build manager dispatched once and its release (rc=$rc): $out $jr"
 fi
 for f in prs issues comments nolabels failcreate failpost events remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$GL"
 fi
