@@ -124,14 +124,18 @@ def _demo_stories(now, runs):
             out.append(("organize_stage", dt, stage(f)) if name == "stage" else (name, dt, f))
         return _demo_events(0, out)
     spec = lambda t, usd, pr: [("stage", t, "spec"), ("dispatch", t, {"role": "planner", "model": "claude-opus-5-5"}),
-                               ("dispatched", t + 92, {"role": "planner", "rc": 0, "seconds": 92}), ("usage", t + 92, {"role": "planner", "total_cost_usd": usd}),
+                               ("dispatched", t + 92, {"role": "planner", "rc": 0, "seconds": 92}),
+                              ("usage", t + 92, {"role": "planner", "total_cost_usd": usd}),
                                ("spec_pr_opened", t + 95, {"url": f"https://github.com/example/shop/pull/{pr}"}), ("stage", t + 96, "spec-review")]
-    org = [("20261129T141100-1", lane(204, "Refunds are idempotent per request id", "pay-204-refund-idempotency", spec(now - 1500, 0.41, 209) + [("stage", now - 385, "tasks")])),
+    org = [("20261129T141100-1", lane(204, "Refunds are idempotent per request id", "pay-204-refund-idempotency",
+                                         spec(now - 1500, 0.41, 209) + [("stage", now - 385, "tasks")])),
            ("20261129T140000-1", lane(207, "Partial captures settle before the daily cut-off", "pay-207-partial-captures", spec(now - 900, 0.38, 213))),
            ("20261129T120400-1", lane(201, "Export the ledger as CSV", "pay-201-ledger-export", spec(now - 9000, 0.35, 203) + [
-               ("stage", now - 7230, "tasks"), ("story_pr_opened", now - 6700, {"issue": 201, "url": "https://github.com/example/shop/pull/212"}), ("stage", now - 6600, "close"),
+               ("stage", now - 7230, "tasks"), ("story_pr_opened", now - 6700, {"issue": 201, "url": "https://github.com/example/shop/pull/212"}),
+               ("stage", now - 6600, "close"),
                ("tip_gates", now - 6470, {"rc": 0}), ("stage", now - 6460, "review"), ("organize_skip", now - 3600, {"issue": 201, "why": "done"})])),
-           ("20261129T092900-1", lane(198, "Currency rounding follows the minor-unit table", "pay-198-currency-rounding", spec(now - 19000, 0.33, 199) + [("stage", now - 18060, "tasks")]))]
+           ("20261129T092900-1", lane(198, "Currency rounding follows the minor-unit table", "pay-198-currency-rounding",
+                                         spec(now - 19000, 0.33, 199) + [("stage", now - 18060, "tasks")]))]
     return board_story.build_stories(org, runs, proc=lambda rid: rid.endswith("141100-1"))
 
 

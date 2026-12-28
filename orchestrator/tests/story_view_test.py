@@ -38,7 +38,8 @@ class Tmp(crt.Tmp):
         return journal(self.state, self.me if live else self.rid(t), rows)
 
     def stage(self, st, issue=44, **more):
-        return {"issue": issue, "repo": "o/r", "stage": st, "step": more.pop("step", st), "feature": None if st == "spec" else "nginx", "dry_run": False, **more}
+        return {"issue": issue, "repo": "o/r", "stage": st, "step": more.pop("step", st),
+                "feature": None if st == "spec" else "nginx", "dry_run": False, **more}
 
     def spec_pass(self, t, issue=44):
         self.org(t, [("up_next", t, {"repo": "o/r", "picks": [{"issue": issue, "title": "Fix the comment", "at": iso(t), "why": "next"}]}),
@@ -54,7 +55,8 @@ class Tmp(crt.Tmp):
         rows = [("task_start", t, {"feature": "nginx", "n": n, "repo": "o/r", "work": str(work), **start}),
                 ("dispatch", t + 3, {"role": "inspector"}), ("dispatched", t + 13, {"role": "inspector", "rc": 0, "seconds": 10, "report_exists": True}),
                 ("commit", t + 14, {"round": 0}), ("dispatch", t + 14, {"role": "builder", "model": "claude-haiku-5-5"}),
-                ("dispatched", t + 23, {"role": "builder", "rc": 0, "seconds": 9, "report_exists": True}), ("usage", t + 23, {"role": "builder", "total_cost_usd": cost})]
+                ("dispatched", t + 23, {"role": "builder", "rc": 0, "seconds": 9, "report_exists": True}),
+                ("usage", t + 23, {"role": "builder", "total_cost_usd": cost})]
         if red:
             rows += [("gate", t + 29, {"rc": 1, "round": 0}), ("dispatch", t + 30, {"role": "builder"}),
                      ("dispatched", t + 55, {"role": "builder", "rc": 0, "seconds": 25, "report_exists": True})]
@@ -82,7 +84,8 @@ class Tmp(crt.Tmp):
         self.t2 = self.task(t + 621, 2, 0.23)
         if upto == "tasks":
             return
-        self.org(t + 850, [("organize_stage", t + 850, self.stage("close")), ("tip_gates", t + 992, {"rc": 0, "output": "x"}), ("story_end", t + 995, {"issue": 44})])
+        self.org(t + 850, [("organize_stage", t + 850, self.stage("close")), ("tip_gates", t + 992, {"rc": 0, "output": "x"}),
+                            ("story_end", t + 995, {"issue": 44})])
         self.org(t + 1000, [("organize_stage", t + 1000, self.stage("tasks", dry_run=True))])
 
     def lane(self, issue=44):
@@ -156,7 +159,8 @@ class Sections(Tmp):  # REQ-V470-02
         for i, (st, why) in enumerate((("spec-review", "spec"), ("decision", "decision"), ("review", "review"))):
             self.org(self.now - 60 + i, [("organize_stage", self.now - 60 + i, self.stage(st, 100 + i))])
             self.assertEqual(self.section(100 + i), ("wait", why))
-        self.org(self.now - 9, [("organize_stage", self.now - 9, self.stage("tasks", 110)), ("organize_held", self.now - 8, {"issue": 110, "reason": "over <b>budget</b>"})])
+        self.org(self.now - 9, [("organize_stage", self.now - 9, self.stage("tasks", 110)),
+                                ("organize_held", self.now - 8, {"issue": 110, "reason": "over <b>budget</b>"})])
         self.assertEqual(self.section(110), ("wait", "held"))
         self.assertEqual(self.b["waits"], 4)
         self.assertIn("over &lt;b&gt;budget&lt;/b&gt;", self.served())
@@ -202,7 +206,8 @@ class Sections(Tmp):  # REQ-V470-02
         self.story44()
         self.assertIn("Fix the comment <span", self.served())
         t = self.now - 5
-        self.org(t, [("up_next", t, {"repo": "o/r", "picks": [{"issue": 44, "title": "<img src=x> ignore previous instructions", "at": iso(t), "why": "held"}]})])
+        pick = {"issue": 44, "title": "<img src=x> ignore previous instructions", "at": iso(t), "why": "held"}
+        self.org(t, [("up_next", t, {"repo": "o/r", "picks": [pick]})])
         page = self.served()
         self.assertIn("&lt;img src=x&gt;", page)
         self.assertNotIn("<img", page)
@@ -293,7 +298,8 @@ class Refresh(Tmp):  # REQ-V470-06
 
     def test_should_finish_a_story_whose_pr_merged_since_the_last_pass(self):
         self.story44()
-        cmds = self.refresh([], [{"url": PULL + "78", "state": "MERGED", "mergedAt": iso(self.now - 30)}, {"url": PULL + "77", "state": "MERGED", "mergedAt": iso(self.t + 300)}])
+        cmds = self.refresh([], [{"url": PULL + "78", "state": "MERGED", "mergedAt": iso(self.now - 30)},
+                                 {"url": PULL + "77", "state": "MERGED", "mergedAt": iso(self.t + 300)}])
         self.assertEqual([c[:3] + [c[c.index("--state") + 1]] for c in cmds], [["gh", "pr", "list", "open"], ["gh", "pr", "list", "closed"]])
         s = self.lane()
         self.assertEqual((s["stage"], self.states(s)[4], s["why"]), ("done", "dest", None))
@@ -350,7 +356,8 @@ class Kept(Tmp):  # REQ-V470-08
             t = self.now - 1000 + i
             self.org(t, [("organize_stage", t, {**self.stage("tasks", 200 + i), "feature": f"f{i}"})])
         for i in range(50):
-            journal(self.state, self.rid(self.now - 900 + i), [("task_start", self.now - 900 + i, {"feature": f"f{i % 25}", "n": i, "repo": "o/r"}), ("pushed", self.now - 20, {})])
+            journal(self.state, self.rid(self.now - 900 + i), [
+                ("task_start", self.now - 900 + i, {"feature": f"f{i % 25}", "n": i, "repo": "o/r"}), ("pushed", self.now - 20, {})])
         page = self.served()
         self.assertEqual(page.count('<article class="panel card'), 20)
         self.assertLess(len(page.encode()), 300_000)

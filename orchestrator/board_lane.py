@@ -63,7 +63,8 @@ def live_words(s):
     r = next((r for r in s["tasks"] if r["live"]), None)
     step = next((x for x in reversed(r["steps"]) if x["state"] == "live"), None) if r else None
     if step is None:
-        return {"spec": "Spec: the Planner is writing it", "build": "Build: the next task is starting", "final": "Final checks are running"}.get(at(s), "working")
+        return {"spec": "Spec: the Planner is writing it", "build": "Build: the next task is starting",
+                "final": "Final checks are running"}.get(at(s), "working")
     doing = {"passlist": "the Inspector writes the pass list", "build": "the Builder is working", "fix": "the Planner is fixing it",
              "gates": "the checks are running", "review": "the Inspector reviews it"}.get(step["kind"], step["label"])
     return f"Build, task {r['n']}: {doing}"
@@ -77,7 +78,8 @@ def state_line(s, now):
         return S.chip("bad", f"task {n} stopped and asks you")
     if why:
         num = number(s["prs"][0]["url"]) if s["prs"] else None
-        return S.chip("review", {"spec": "Spec approval", "review": "the final review and your merge", "decision": s["step"].removeprefix("waiting: ") or "a decision",
+        return S.chip("review", {"spec": "Spec approval", "review": "the final review and your merge",
+                                 "decision": s["step"].removeprefix("waiting: ") or "a decision",
                                  "pr": f"a task's PR, #{num}" if num else "a task's PR"}[why])
     if s["stage"] == "done":
         n = number(s["story_pr"])
@@ -142,12 +144,14 @@ def said(tl, k, steps):
     last, t_end = steps[-1], span(tl)[0]
     cost = [s["cost"] for s in steps if s["cost"] is not None]
     fixes = sum(1 for s in steps if s["r"])
-    word = {"passlist": "written" if last["f"] == "done" else last["note"], "build": n_of(fixes, "fix round") if fixes else "" if last["f"] == "done" else last["note"],
+    word = {"passlist": "written" if last["f"] == "done" else last["note"],
+            "build": n_of(fixes, "fix round") if fixes else "" if last["f"] == "done" else last["note"],
             "pr": last["note"]}.get(k, last["note"])
     word = "running" if last["f"] == "now" else word
     if k == "pr" and tl["pr"]:
         word = f"PR #{tl['pr']}"
-    return " · ".join(x for x in (dur(sum(took(s, t_end) for s in steps)) + (" so far" if last["f"] == "now" else ""), money(sum(cost)) if cost else "", word) if x)
+    return " · ".join(x for x in (dur(sum(took(s, t_end) for s in steps)) + (" so far" if last["f"] == "now" else ""),
+                                  money(sum(cost)) if cost else "", word) if x)
 
 
 def bars(tl):
@@ -160,7 +164,8 @@ def bars(tl):
         f = steps[-1]["f"] if steps else "todo"
         who = steps[-1]["who"] + (f' · {short(steps[-1]["model"])}' if steps[-1]["model"] else "") if steps else ""
         marks = "".join(f'<span class="bar {s["f"]}" style="left:{pct(s["s"], d)};width:{pct(took(s, span(tl)[0]), d)}"></span>' for s in steps)
-        rows.append(f'<div class="row {f}" data-k="{k}"><div class="rl">{icon(f)}<span><b class="hand">{esc(LABEL[k])}</b><span class="who">{esc(who)}</span></span></div>'
+        rows.append(f'<div class="row {f}" data-k="{k}"><div class="rl">{icon(f)}<span>'
+                    f'<b class="hand">{esc(LABEL[k])}</b><span class="who">{esc(who)}</span></span></div>'
                     f'<div class="tr">{marks}</div><div class="rs">{esc(said(tl, k, steps)) if steps else ""}</div></div>')
     return f'<div class="trace"><div class="axis">{axis(tl, d)}</div><div class="rows">{"".join(rows)}</div></div>'
 
@@ -178,7 +183,8 @@ def task(tl, opened, served):
     run = f'<p><a class="btn" href="/?run={esc(tl["id"])}">Tool calls and replay</a></p>' if served else ""
     name = f': {esc(tl["title"])}' if tl["title"] else ""
     return (f'<details class="task" id="t-{esc(tl["id"])}"{" open" if opened else ""}><summary><b class="hand">Task {esc(tl["n"])}{name}</b>'
-            f'<span class="rm">{task_chip(tl)}<span class="du">{esc(dur((tl["t1"] or 0) - (tl["t0"] or 0)))} · {esc(money(tl["cost"]))}</span></span></summary>'
+            f'<span class="rm">{task_chip(tl)}'
+            f'<span class="du">{esc(dur((tl["t1"] or 0) - (tl["t0"] or 0)))} · {esc(money(tl["cost"]))}</span></span></summary>'
             f'{why}{bars(tl) if tl["t0"] is not None else ""}{loop}{run}</details>')
 
 
@@ -189,7 +195,8 @@ def default(s):
     return "build" if s["stage"] == "done" else at(s)
 
 
-SAY = {("spec", "done"): "The Planner wrote the spec.", ("spec", "now"): "The Planner is writing the spec.", ("ok", "todo"): "Asks you once the spec is written.",
+SAY = {("spec", "done"): "The Planner wrote the spec.", ("spec", "now"): "The Planner is writing the spec.",
+       ("ok", "todo"): "Asks you once the spec is written.",
        ("ok", "done"): "You approved the spec.", ("ok", "review"): "The spec is ready for you. No agent works while it waits.",
        ("build", "todo"): "Starts after your OK. Each task shows here as it runs.", ("final", "todo"): "The repository's own checks, on all tasks together.",
        ("final", "now"): "The repository's own checks run on all tasks together.", ("merge", "todo"): "Nothing reaches the default branch without you.",
@@ -208,7 +215,8 @@ def pane(s, x, opened, timelines, now, served, esc_item):
         body.append(f'<p class="muted">{esc(text)}</p>')
     if x["f"] in ("bad", "stopped") and s["held"]:
         body.append(f'<p class="c-bad">{esc(board_journey.fold(s["held"]))}</p>')
-    body.append({"spec": pr_link(s["spec_pr"], "Open the spec"), "ok": pr_link(s["spec_pr"], "Open the spec"), "merge": pr_link(s["story_pr"], "Open the story")}.get(k, ""))
+    body.append({"spec": pr_link(s["spec_pr"], "Open the spec"), "ok": pr_link(s["spec_pr"], "Open the spec"),
+                 "merge": pr_link(s["story_pr"], "Open the story")}.get(k, ""))
     if k == "build":
         body += [esc_item(r) for r in s["esc"]]
         red = lambda tl: any(z["k"] == "gates" and z["f"] == "bad" for z in tl["steps"])
@@ -225,5 +233,6 @@ def page(s, timelines, now, served, esc_item):
     head = (f'<div class="shead"><p class="mono faint">story #{esc(s["issue"])} · {spend(s)}{picked}</p><h2>{title(s)}</h2>'
             f'<p class="sl">{state_line(s, now)}</p>{do(s) if s["why"] != "task" else ""}<p>{ask_link(s)}</p></div>')
     panes = "".join(pane(s, x, opened, timelines, now, served, esc_item) for x in s["stations"])
-    return (f'<p class="back"><a href="/">All stories</a></p>{head}<section class="panel lane" id="lane" data-at="{opened}" aria-label="The story, station by station">'
+    return (f'<p class="back"><a href="/">All stories</a></p>{head}'
+            f'<section class="panel lane" id="lane" data-at="{opened}" aria-label="The story, station by station">'
             f'<div class="zl hand">the story</div>{row(s, now, opened)}</section>{panes}')

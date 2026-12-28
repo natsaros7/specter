@@ -1,7 +1,8 @@
 """The control room's page in the specter look: a one-line top bar and one of three pages under it (v470): the stories
 (board_home), one story (board_lane), or one run (its floor and its trace, board_floor's); then line health and the folds.
-The static board.html shows the stories and the followed run. board_model's dicts in, one self-contained page out. Every journal, report and gate value is untrusted: it reaches the page only through esc(), links
-only as http(s), and a CSP allows no script but ours; the timeline rides along as JSON, which no CSP runs."""
+The static board.html shows the stories and the followed run. board_model's dicts in, one self-contained page
+out. Every journal, report and gate value is untrusted: it reaches the page only through esc(), links only as http(s), and
+a CSP allows no script but ours; the timeline rides along as JSON, which no CSP runs."""
 import base64
 import hashlib
 
@@ -173,7 +174,8 @@ d.addEventListener('pointerdown',function(e){if(T&&e.target.closest('#trace .tr'
 d.addEventListener('pointermove',function(e){if(drag)fromX(e.clientX);});
 addEventListener('pointerup',function(){drag=false;});
 addEventListener('pagehide',save);
-function lane(){var f=d.getElementById('lane');if(!f)return;var k=st.stn||f.getAttribute('data-at');// a story's open station: the one clicked, kept through a swap
+function lane(){var f=d.getElementById('lane');if(!f)return;var k=st.stn||f.getAttribute('data-at');
+// a story's open station: the one clicked, kept through a swap
 f.querySelectorAll('[data-s]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-s')===k);});
 d.querySelectorAll('.pane').forEach(function(p){p.hidden=p.getAttribute('data-p')!==k;});}
 d.addEventListener('click',function(e){var b=e.target.closest('#lane [data-s]');if(b){st.stn=b.getAttribute('data-s');lane();save();}});
@@ -220,7 +222,9 @@ def back(b, tl):
     to = board_lane.href(s)
     name = f'Story #{esc(s["issue"])}: {board_lane.title(s)}'
     more = "".join(f' <a href="/?run={esc(r["id"])}">task {esc(r["n"])}</a>' for r in reversed(s["tasks"]) if r["id"] != tl["id"])
-    return f'<p class="back">{f"""<a href="{esc(to)}">{name}</a>""" if to else name}{f"""<span class="muted">its other tasks:{more}</span>""" if more else ""}</p>'
+    name = f'<a href="{esc(to)}">{name}</a>' if to else name
+    more = f'<span class="muted">its other tasks:{more}</span>' if more else ""
+    return f'<p class="back">{name}{more}</p>'
 
 
 HINT = ('<div class="empty">No runs yet. Start one with <code>python3 orchestrator/specter_run.py task &lt;feature&gt; &lt;n&gt; '
@@ -241,7 +245,8 @@ def body(b, tl):
     explain = EXPLAIN.replace("{marks}", "".join(chip(k) for k in LEGEND)).replace("{queue}", QUEUE if queue else "")
     return ((board_home.stories(b, bool(sv), quiet) if b["runs"] or b["lanes"] or b["waits"] else HINT + board_home.stories(b, bool(sv)))
             + (run_block(b, tl, quiet) if tl else "") + board_home.folds(b, tl["id"] if tl else None, bool(sv), quiet) + (health(sv) if sv else "")
-            + (f'<details class="panel fold" id="queue-fold"><summary>Project board ({n_of(b.get("queue_open") or 0, "open item")})</summary>{queue}</details>' if queue else "")
+            + (f'<details class="panel fold" id="queue-fold"><summary>'
+               f'Project board ({n_of(b.get("queue_open") or 0, "open item")})</summary>{queue}</details>' if queue else "")
             + explain)
 
 

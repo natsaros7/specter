@@ -138,7 +138,8 @@ def fixture(home, pid):
     st = lambda t, stage: {"ts": iso(t), "event": "organize_stage", "issue": 44, "repo": "example/shop", "stage": stage, "step": stage, "feature": "v3-key"}
     journal(state, rid(NOW - 2900, 1), [  # story 44: specced, approved, one task built; it waits for its merge
         st(NOW - 2900, "spec"), {"ts": iso(NOW - 2899), "event": "dispatch", "role": "planner", "model": "claude-opus-5-5"},
-        {"ts": iso(NOW - 2800), "event": "dispatched", "role": "planner", "rc": 0, "seconds": 99}, {"ts": iso(NOW - 2800), "event": "usage", "role": "planner", "total_cost_usd": 0.35},
+        {"ts": iso(NOW - 2800), "event": "dispatched", "role": "planner", "rc": 0, "seconds": 99},
+        {"ts": iso(NOW - 2800), "event": "usage", "role": "planner", "total_cost_usd": 0.35},
         {"ts": iso(NOW - 2790), "event": "spec_pr_opened", "issue": 44, "url": "https://github.com/example/shop/pull/80"}, st(NOW - 2789, "spec-review")])
     journal(state, rid(NOW - 2500, 1), [st(NOW - 2500, "tasks")])
     journal(state, STORY_RUN, run_events(NOW - 2490, 1, state / "work" / STORY_RUN, feature="v3-key", pr=81))

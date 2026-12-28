@@ -149,8 +149,10 @@ def older_stories(b, served):
     for s in (s for s in b["lanes"] if s["section"] == "older"):
         to = board_lane.href(s) if served else None
         name = f'{board_lane.title(s)} <span class="du">#{esc(s["issue"])}</span>'
-        out.append(f'<li class="ri">{f"""<a href="{esc(to)}">{name}</a>""" if to else name} <span class="du">{esc(clock(s["last"], "%d %b"))} · {board_lane.spend(s)}</span></li>')
-    return (f'<details class="panel fold" id="older-stories"><summary>Older stories ({len(out)})</summary><div class="rail"><ul>{"".join(out)}</ul></div></details>'
+        name = f'<a href="{esc(to)}">{name}</a>' if to else name
+        out.append(f'<li class="ri">{name} <span class="du">{esc(clock(s["last"], "%d %b"))} · {board_lane.spend(s)}</span></li>')
+    return (f'<details class="panel fold" id="older-stories"><summary>Older stories ({len(out)})</summary>'
+            f'<div class="rail"><ul>{"".join(out)}</ul></div></details>'
             if out else "")
 
 
