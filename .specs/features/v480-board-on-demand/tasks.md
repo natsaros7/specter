@@ -39,7 +39,7 @@ sends `decision` halts to the build manager first. No config key. No installer c
   answer counted five times), an `--out` naming a file exits 2, briefs and output are UTF-8 under any locale, a tie the
   recommendation did not break no longer claims it did, and a hand-off call says so.
 - [ ] 2 **The Board in the factory.** A seat's `board` call with a question convenes five lenses; the counted call or split · after: 1 — [REQ-V480-03] [REQ-V480-05]
-  Touches: new `orchestrator/convene.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
+  Touches: new `orchestrator/meeting.py`, `orchestrator/route.py` (`route`, `parse_call`'s `question`, the docstring's
   bounds), `orchestrator/dispatch.py` (a read-only `board` role set at every seat check: runner, cap, worktree, usage;
   the seat comment), new `orchestrator/prompts/lens.md`,
   `orchestrator/prompts/manager.md` (the question, hand-off options), `orchestrator/tests/route_test.py`. Shell (the

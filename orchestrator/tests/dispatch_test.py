@@ -34,6 +34,7 @@ class Line(passlist.PassList, dispatch.Dispatch):
 
     def run(self, role, runner, prompt, cwd, report, timeout, journal, box=None, logbase=None):
         self.names.append(Path(report).parent.name)
+        self.runners = getattr(self, "runners", []) + [runner]
         if self.names[-1] in self.net:
             Path(f"{logbase}.stdout").write_text("ECONNRESET\n")
             return {"rc": 1, "timed_out": False, "report_exists": False}
@@ -117,6 +118,29 @@ class Budget(unittest.TestCase):
         r.dispatch("builder", "t", "b1", None)
         self.assertEqual(r.dispatch(seat, "t", "s", None), "1. ok\n")
         self.assertEqual(r.names, ["b1", "s", "s-retry"])
+
+    def test_should_run_a_board_lens_at_the_cap_on_runners_planner(self):  # [REQ-V480-03]: read-only, outside the cap, as a seat
+        r = self.line(cap=1)
+        r.cfg["runners"]["planner"] = {"cmd": ["planner"]}
+        r.dispatch("builder", "t", "b1", None)
+        self.assertEqual(r.dispatch_once("board", "t", "lens-planner", None), "1. ok\n")
+        self.assertEqual((r.names, r.runners[-1]), (["b1", "lens-planner"], {"cmd": ["planner"]}))
+
+    def test_should_halt_a_board_lens_that_changes_the_task_worktree(self):
+        r = self.line()
+        r.verify = lambda who: {"task": 1}  # the task worktree differs after the run
+        with self.assertRaises(Halt) as h:
+            r.dispatch_once("board", "t", "lens-build", None)
+        self.assertEqual((h.exception.kind, h.exception.reason), ("tripwire", "worker changed something outside its worktree (board: task worktree)"))
+        self.assertEqual(r.dispatch_once("builder", "t", "b1", None), "1. ok\n")  # a writer may change it
+
+    def test_should_count_a_board_lens_cost_on_runners_planner(self):
+        r = self.line()
+        r.cfg["runners"]["planner"], r.cost, r.reported = {"cmd": ["claude", "--permission-mode", "default"]}, 0.0, 0
+        logs = r.reports / "lens-ops.md"
+        Path(f"{logs}.stdout").write_text('{"type":"result","total_cost_usd":0.25,"usage":{"input_tokens":1,"output_tokens":2}}\n')
+        dispatch.Dispatch.usage(r, "board", logs)
+        self.assertEqual((r.cost, r.reported), (0.25, 1))
 
     def test_should_sleep_the_default_when_the_wait_is_not_a_number(self):
         for bad in ("abc", "-1", "301", "nan"):
