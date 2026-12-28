@@ -4,7 +4,7 @@ REQ-V270-10 asks that from task 2 on, every task PR of this story is briefed wit
 with `--since`, every gates line filled by `gates-line`, and the story's follow-up issue assembled by `follow-up` and
 filed with `track.py file`. Verdict: met for every task PR reviewed after the tool landed (#887, #896), and for the
 follow-up issue. Not met for #762 (task 3): built out of order, it merged on 2026-12-21, six days before task 1's tool
-(#881, 2026-12-27), so its brief and gates line were written by hand. That is hand step (e) below.
+(#881, 2026-12-27), so its briefs, its depth and its gates line were written by hand. That is hand step (e) below.
 
 - Each of #650's five hand steps is now a tool step on #887 and #896: depth, scoped re-review, gates line, follow-up
   issue, and sorting blockers from notes.
@@ -66,10 +66,10 @@ $ python3 kit/scripts/track.py file backlog --repo natsaros7/specter --title "$(
 | Step (#650) | v260, by hand | v270, by the tool | Left by hand |
 |---|---|---|---|
 | Review depth | the session picked a deep reviewer for guarded paths | `brief`'s depth line from `tiers.py`, run from main's copy | (e) below |
-| Scoped re-review | the session wrote each re-review brief | `brief --since` writes fix.patch and quotes the open blockers | (a) and (b) below |
+| Scoped re-review | the session wrote each re-review brief | `brief --since` writes fix.patch and quotes the open blockers | (a), (b) and (e) below |
 | Gates line | each review's `rc PENDING` edited (#649) | `gates-line` from a `gates.py` run at the head | (e) below |
 | Follow-up issue | #647 written by hand (15 items; 29 for v255) | `follow-up` plus `track.py file` (#902) | (c) below |
-| Blockers from notes | the session sorted them | the reviewer sorts them into the shape's three parts; the reader takes advisories, never Notes | none |
+| Blockers from notes | the session sorted them | the reviewer sorts them into the shape's three parts; the reader takes advisories, never Notes | (e) below |
 
 The hand steps left:
 
@@ -85,8 +85,9 @@ The hand steps left:
 - **(d) A CHANGELOG conflict on every move of main.** Each PR's entry conflicts with the next merge. #881 needed a
   re-stamp after its conflicted merge; later PRs merged main before their last round, so one review covered both.
 - **(e) A task PR built before the tool.** #762 (task 3) was built and merged first, on 2026-12-21; the tool landed
-  with task 1 on 2026-12-27. Its brief, depth and gates line were the session's, as in v260, and its three nits reached
-  #902 by hand. The wave order (1, then 2 and 3) would have avoided it.
+  with task 1 on 2026-12-27. Its first brief, its two re-review briefs, its depth and its gates line were the session's,
+  as in v260; the session sorted its findings, and its three nits reached #902 by hand. The wave order (1, then 2 and
+  3) would have avoided it.
 
 ## Not in this eval
 
