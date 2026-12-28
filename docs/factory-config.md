@@ -36,7 +36,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `platform.repo` | required | `owner/name` | The repository the bot pushes to and posts on. |
 | `platform.token_cmd` | required | a non-empty list of strings | A command (no shell, 30 s, run from an empty directory) that prints one installation token. |
 | `platform.bot` | required | a login | The bot's login. |
-| `platform.maintainers` | required | a list of logins | Who may release a hold: only their label removals, closes and deletes count. |
+| `platform.maintainers` | required | a list of logins | Who may release a hold: only their removal of the `specter:escalated` label counts; closing the labelled issue or PR keeps the hold. A bot PR closed without merge starts afresh only when one of them closed it and deleted its branch. |
 | `platform.remote` | - | a URL or path, no leading dash | Where to push instead of `https://github.com/<repo>.git`. |
 | `platform.bot_user_id` | - | a positive integer | The bot's GitHub user id, so commits are attributed to `<bot>[bot]`; without it they are `specter-run@localhost`. |
 | `organize` | - | an object | Settings of `orchestrator/organize.py`. |
