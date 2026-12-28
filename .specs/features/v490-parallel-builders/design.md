@@ -38,13 +38,12 @@ reads digits out of its group, so `none` yields an empty set everywhere:
 | `spec_graph.parse` / states | an `after:` that does not match is unreadable: waiting, no edges | `after = []`: no edge, no implicit edge; ready while open |
 | `core.ready_tasks` (via `core.after`) | no `after:`: waits for every lower open task | `re.findall(r"\d+", "none")` is empty, so it is never blocked: no code change |
 | `resume.unmerged` | `pre` = the named tasks, else every lower task | `pre` is empty: no prerequisite to check (no code change) |
-| `spec_lint` platform task lines (its own `after:` pattern) | digits only | `none` accepted; anything else still fails as "after: names existing tasks" |
+| `spec_lint` platform task lines (its own `after:` pattern) | digits only; text with no digits names no task and passes | `after: none` names no task and passes the same way: no change (`spec_lint.py` is pinned at 991 lines) |
 | `task_loop.story_task` | the story-PR task's `after:` names every other task | unchanged: `none` names none, so a story-PR task cannot use it |
 
 The spec station prompt (`orchestrator/prompts/spec.md`) gains one rule: every task line but the story-PR task's carries
 `· after: none` or `· after: N, N` before its ` — [REQ…]` tail, and a task names only the tasks whose change it builds on.
-The kit's new-feature playbook says the same in one line. `spec_graph.py` and `spec_lint.py` are kit scripts: Python 3.8
-clean, as now.
+The kit's new-feature playbook says the same in one line. `spec_graph.py` is a kit script: Python 3.8 clean, as now.
 
 ### Done on merge; the organizer ticks ([REQ-V490-02])
 
@@ -76,13 +75,17 @@ the tip, before `tip_gates`, so the gated and filled tip carries the ticks:
 4. Write the feature's tasks.md, and commit it with the identity and safe config the task line commits with
    (`workspace.py`).
 5. Point `orch/<f>/integration` at the new commit, and push it with `Platform.push`: no force, so a tip that moved is
-   refused. A refusal holds the story at `infra`, and the next run ticks again.
+   refused. The sandbox lock is held from step 1 to here. A refusal holds the story at `infra`, with the action "let the
+   factory bot update `orch/<f>/integration`, or tick these lines by a commit or PR into it, then remove the label".
 
-The commit is journaled as `close_ticked` (tasks, head). The integration branch has no ruleset (`publish.py`'s
-`shortcut:`); a maintainer ticks a DECISION task the same way.
+The commit is journaled as `close_ticked` (tasks, head). It is the bot's second direct update of the integration
+branch, after its creation (`publish.py#create_integration`); a maintainer ticks a DECISION task the same way. Task 2
+rewrites the `shortcut:` there: a ruleset that allows updates only through a merged PR must let the factory bot through
+for exactly these two updates, and the close tick's check (step 3) is what keeps the second one a tick.
 
 **`batch.form`.** `form` drops the adjacent-checkbox rule (`checkbox_lines` and its check), since members no longer
-tick. Its docstring and `orchestrator/README.md` say why.
+tick. Its docstring and `orchestrator/README.md` say why. When `max_agents` is above 1, every child gets `--batch`, a batch of
+one included, so no two open PRs carry ticks; at 1 no child gets it and each PR ticks its own line, as today.
 
 ### The merge order gated before the bar ([REQ-V490-03])
 
@@ -91,14 +94,18 @@ stage and from `run_tasks` after children exit. For each waiting PR (open, not a
 
 1. Fetch its head into the owned clone (`Platform.fetch` of `refs/heads/orch/<f>/task-<n>`) and read the tip.
 2. When the tip is an ancestor of the head (`git merge-base --is-ancestor`), the merge is the head's own tree. Its PR's
-   Gates block ran on that tree, and the bar checks it: print `bar-merge: #<pr> feature=<f>`, return 4. A task run
-   alone always takes this branch.
-3. Otherwise, inside `main_tree` (the trusted default tip, as `tip_gates` uses it), run
-   `git merge-tree --write-tree <tip> <head>`. Exit 1 is a conflict, once both commits resolve. Then
-   `git commit-tree <tree> -p <tip> -p <head>` builds a local merge commit. It is never pushed; a ref under
+   Gates block ran on that tree, and the bar checks it: print `bar-merge: #<pr> feature=<f>`, return 4. A PR built on
+   the current tip takes this branch, as every PR does today. A held PR released after another task merged does not, at
+   any `max_agents`: it is gated here, where today it reaches the bar ungated.
+3. Otherwise, inside `main_tree(journal.root / "work" / <run> / "base")` (the trusted default tip, at the place
+   `tip_gates` uses, so the gate output outlives the platform's temp dir), run `git merge-tree --write-tree <tip> <head>`.
+   Exit 1 is a conflict, once both commits resolve. Then `git commit-tree <tree> -p <tip> -p <head>`, with the factory's
+   identity (`workspace.ident`, as `-c` options), builds a local merge commit. It is never pushed; a ref under
    `refs/specter/order/` keeps it during the run. `tip_run(s, commit, base)` gates it.
-4. Green (rc 0): print the line, return 4. Nothing moves the tip between this gate and the bar's merge. The organizer
-   holds the story's lock, and the line driver merges only the PR the organizer printed.
+4. Green (rc 0): print the line, return 4. The line driver runs organize and then the bar one after the other, and merges
+   only the PR organize printed, so the factory moves no tip in between. `shortcut: a push to the integration branch from
+   outside the line between the order gate and the bar's merge lands an ungated tree, which the story tip gate at close
+   catches; print the gated tip on the bar-merge line and have line.py refuse a moved base when such a push is found.`
 5. A conflict or red (rc 1): label the PR `specter:escalated` and post one escalation comment on it. The comment's marker
    is `escalation`, key `task=<f>/<n> run=<organizer run>`, so `hold_line` finds it. It gives the reason (the conflict,
    or the first gate error lines), `- rung:` from kind `decision` with cause `spec`, and the action: "close this PR,
@@ -106,7 +113,8 @@ stage and from `run_tasks` after children exit. For each waiting PR (open, not a
 6. No waiting PR passed: return None. The caller goes on with `run_tasks`, which lists the labelled PR among the holds.
 
 A Docker fault or a refused gate inside `tip_run` holds the story, as it does at close. `tip_run` takes the gate lock
-(`gaterun.gate_lock`, made callable with the organizer's journal), as v090 task 15 left for this step. So an order gate,
+(`gaterun.gate_lock`, made callable with the organizer's journal), as v090 task 15 left for this step. Its `Halt` maps to
+the organizer's own exits: `Halt(3)` (STOP) to `Stop`, any other to `Held` (`infra`). So an order gate,
 a story tip gate and every child's gate container run one at a time (pick (c)). `organize.py` is at 394 lines: its
 `bar-merge` branch changes from two lines to two lines.
 
@@ -124,14 +132,15 @@ A waiting PR goes to `bar_merge` first. Then:
 - **Form.** `batch.form(ready, touches, text, cfg["max_agents"])`. Touches is `core.touches` on design.md at the tip
   (`git show <sha>:.specs/features/<f>/design.md`).
 - **Fit.** A batch of two or more is cut to the members that fit the Docker VM. The VM must hold
-  `members × (box_memory + 128 MiB)` (each box and its egress relay) plus `2 × box_memory` (a gate round: the gate
-  container and its docker sidecar). `MemTotal` comes from one `docker info` read per pass, in the factory's Docker
+  `members × (box_memory + 128 MiB + 1 GiB)` (each box, its egress relay and a toolchain install on a cache miss, which
+  runs at `--memory 1g`) plus `2 × box_memory` (a gate round: the gate container and its docker sidecar). `MemTotal` comes from one `docker info` read per pass, in the factory's Docker
   environment. A failed read leaves one member. The cut is journaled as `batch_cut` (members, MemTotal).
-- **One member.** It runs as today: `move`, then `child(s, f, n)` with no `--batch`.
+- **One member.** It runs as today: `move`, then `child(s, f, n)` on the sandbox, with `--batch` when `max_agents` is above 1.
 - **Two or more.** Journal `batch_start` (feature, members, tip, worst case = members × `max_dispatches`). Under the sandbox
   lock, `move` to the tip, then make one clone per member at `STATE/work/batch-<id>/<n>/`. Each is a
-  `git clone --local --no-checkout` of the sandbox, detached at the tip sha, made with git's safe config (no hook,
-  template or filter of the operator's). Release the lock. Each clone has its own git common dir, so each child takes its
+  `git clone --local --no-checkout` of the sandbox, then `git checkout -q --detach <tip>` in it (without that step every
+  file reads as deleted and precheck refuses the tree), both with git's safe config (no hook, template or filter of the
+  operator's). Release the lock. Each clone has its own git common dir, so each child takes its
   own sandbox lock (`workspace.repo_key`).
 - **Spawn.** Start every child at once: the argv `child()` builds, with `--sandbox <clone> --batch <id>` and the clone as cwd.
   Each child's stdout goes to our stderr, as now, and its stderr to `batch-<id>/<n>.err`. A file, not a pipe, so no child
@@ -143,7 +152,8 @@ A waiting PR goes to `bar_merge` first. Then:
   - Each 1 is held, or rerun once in a later batch when its run says released (today's `again` rule, per task).
   - Each 0 expects its PR. One or more 0 exits go to `bar_merge`; if none of their PRs is open, hold `unexpected` as today.
 - **Clones.** A clone whose child exited 0 is removed. Its PR is pushed and its work dir is the child's own. Any other
-  clone is kept, like an escalated run's work dir.
+  clone and every `.err` file are kept for the maintainer until the story ends: story-end cleanup
+  (`operations.py`, which removes ended runs' work dirs) also removes the `batch-*` dirs its journals name.
 - **Signals.** As `child()` does for one child: on any exception or signal, terminate every child started, wait up to 30 s
   each, then kill, then re-raise. A child's escalation ends only its own line. Its siblings have their own clones, boxes
   and relays.
@@ -154,10 +164,11 @@ A waiting PR goes to `bar_merge` first. Then:
 |---|---|---|
 | The plan comment | two rows at once | `record.plan_comment`'s lock (v090 task 15) |
 | Gate containers | memory, v090's safety requirement | the gate lock (v090 task 15); `tip_run` joins it here |
-| The owned clone (`Platform.owned`) | two fetches or pushes into one bare repository | the writes (`fetch` from the remote, `push`'s fetch from the sandbox and its push) hold a blocking `flock` on `STATE/locks/owned-<repo key>.lock` |
+| The owned clone (`Platform.owned`) | none | per process: each child's `Platform` makes its own under a `mkdtemp` (`platform_gh.py`) |
 | Egress relays | one relay's log attributes by offset | one relay per run already (`specter-<run>-egress`) |
 | The toolchain volumes (`specter-jdk`, `specter-node`) | each child's preflight installs on a miss, outside the gate lock (`prepare.py`); a miss removes any partial install first, so two at once can delete each other's | `toolchain.prep` and `prep_node` hold a blocking `flock` on `STATE/locks/toolchain.lock`; this retires the `shortcut:` in `toolchain.py` ("add a lock when runs go parallel") |
-| Journals, work dirs, `board.html` | names per PID and run id; the board is written atomically | unchanged |
+| The box's Maven cache (`specter-box-m2`, mounted read-write in every box, `core.py#box_cmd`) | Maven's local repository has no lock across processes: one member's box can read a sibling's installed SNAPSHOT or a half-written file | `shortcut: members' boxes share specter-box-m2, as v090's accepted design chose; the gate container never mounts it, so a sibling's artifact can cost a fix round, never a verdict; give each member a copy of the volume when a batch shows it` |
+| Journals, work dirs, container and network names, `board.html` | names per PID and run id; the board is written atomically | unchanged |
 | The story budget | spent during a batch | checked before each pass; `shortcut: a batch can pass story_usd by its own spend (at most members × max_dispatches dispatches); check between dispatches when a batch overruns` |
 
 ## Decisions
@@ -205,16 +216,19 @@ A waiting PR goes to `bar_merge` first. Then:
 
 ## Tests
 
-- **Task 1:** a `spec_graph` test (a task with `after: none` is ready while a lower task is open; no edge). `spec_lint` tests
-  (a platform line with `after: none` passes, `after: nothing` fails). `core.ready_tasks` and `resume.unmerged` cases.
+- **Task 1:** a `spec_graph` test (a task with `after: none` is ready while a lower task is open; no edge; `after: nothing`
+  stays unreadable). A platform line with `after: none` passes `spec_lint` (t27). `core.ready_tasks` and `resume.unmerged`
+  cases.
 - **Task 2:** `ready_tasks` with a merged, unticked prerequisite. Precheck with a fake platform that reports it merged. A
   `--batch` build round writes no tick. The close tick: exactly the merged lines flipped, and a refusal when the
   result differs elsewhere or the push is refused. `form` puts adjacent lines in one batch.
 - **Task 3:** a PR built on the tip runs no gate; a PR on a moved tip, green, prints `bar-merge`; a conflict and a red
-  result each label, comment and print nothing; `tip_run` waits on a held gate lock.
+  result each label, comment and print nothing; at `max_agents: 1` a held PR released after another task merged is gated;
+  `tip_run` waits on a held gate lock, and a STOP during that wait exits as `Stop`.
 - **Task 4:** fake children that record start and end times overlap. Each runs on its own clone at the tip. One member's
-  exit 1 leaves the other's PR. A memory cut to one runs serially with today's argv. A SIGTERM terminates every child.
-  Two pushes through the owned clone never overlap, nor do two toolchain installs.
+  exit 1 leaves the other's PR. A memory cut to one runs one child on the sandbox. A SIGTERM terminates every child. Two
+  toolchain installs never overlap. At `max_agents: 1` the child's argv and sandbox are today's. Story-end cleanup removes
+  the story's kept clones.
 - **Task 5:** one selftest case. A fixture story whose tasks 1 and 2 say `after: none` with disjoint Touches, and whose
   task 3 is the story PR. It runs with `max_agents: 2` through the organizer and a fake line driver. Expected: two
   children at once, one order gate, two merges, then the close tick commit.
@@ -223,14 +237,15 @@ A waiting PR goes to `bar_merge` first. Then:
 ## Everything else stays ([REQ-V490-06])
 
 With `max_agents: 1` no clone is made, no child gets `--batch`, a task PR carries its own tick, and `bar_merge` takes its
-ancestor branch, which runs no gate. The bar, the trust check's tick rule for a task run alone, the gate container and
+ancestor branch for every PR built on the current tip, which runs no gate. The one new behaviour at 1 is a gate on a held
+PR released after another task merged (step 2 above). The bar, the trust check's tick rule for a task run alone, the gate container and
 the plan comment lock are called, not changed. No dependency is added; kit scripts stay Python 3.8 clean; `core.py` and
 `organize.py` stay within 400 lines (task 2 replaces lines there), and `task_loop.py` splits before it passes 400.
 
 ## Rollout / rollback
 
-Two-way. `max_agents` stays 1 unless a run config sets it; with 1, only `after: none` and the merged-set read are live, and
-both are no-ops on a story whose tasks run one at a time. Rollback: revert the task's PR; ticks written at close are plain
+Two-way. `max_agents` stays 1 unless a run config sets it; with 1, `after: none`, the merged-set read and the order gate on
+a released PR over a moved tip are live; the first two are no-ops on a story whose tasks run one at a time. Rollback: revert the task's PR; ticks written at close are plain
 commits on an integration branch.
 
 ## Proof ([REQ-V490-05])
@@ -241,6 +256,8 @@ requirements.md's Out of scope.
 ## Spec and doc impact ([REQ-V490-05])
 
 - `docs/factory-config.md`: `max_agents` runs batches; the memory cut.
+- `docs/run-the-factory.md` ("A task is ready when its `after:` tasks are ticked"): ticked, or merged; `after: none`.
+- `docs/reference.md` (the platform task grammar `after: N`): `after: none`.
 - `orchestrator/README.md`: the batch, the order gate, the close tick; `form` without the adjacent-line rule.
 - `kit/playbooks/organize.md`: waves run at once up to `max_agents`.
 - `kit/playbooks/new-feature.md`: `after: none`.
@@ -252,5 +269,5 @@ requirements.md's Out of scope.
 **Retired phrases.** A task that makes a sentence false greps the living docs (everything but `.specs/features/`,
 `CHANGELOG.md` and `docs/retro/`) for it in its Verify step, not only the files it edits. Each sentence is named in its
 task: the adjacent-line rule (task 2), "only `plan` reads it", "nothing runs a batch" and the toolchain `shortcut:`
-(task 4), and "runs one task at a time" about the orchestrator (task 5). The kit's own one-task-at-a-time rule for a
+(task 4), and "runs one task at a time" about the orchestrator and "ready when its `after:` tasks are ticked" (task 5). The kit's own one-task-at-a-time rule for a
 session (`next-task.md`, `spec-rules.md`) is about a person's work and stays.
