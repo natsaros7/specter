@@ -90,6 +90,8 @@ class Dispatch:
             values["guarded"] = ", ".join(f"`{g}`" for g in self.guarded(None))
         if "{held}" in text:
             values["held"] = self.held_brief()
+        if "{board_call}" in text:  # [REQ-V480-04] the Board's call meeting.carry proved, inline; empty when there is none
+            values["board_call"] = self.board_call
         prompt.write_text(re.sub(r"\{(\w+)\}", lambda m: values.get(m.group(1), m.group(0)), text))  # one pass: no re-expansion
         before = self.snapshot()
         self.dispatches += 1

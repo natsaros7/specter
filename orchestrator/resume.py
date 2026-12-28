@@ -34,9 +34,10 @@ def proc_start(pid):
 
 
 def history(journal, feature, n, repo):
-    """(events, since, seen, row): [(run id, event)] of this task's earlier runs since the last `reset`; since: that reset's ts ("" when
-    none); seen: some earlier journal names the task; row: the row of the last reset that is not in AUTO (None when none; "release"
-    for a seat's release, v180), so an interrupted run's reset never lifts the release bound.
+    """(events, since, seen, line): [(run id, event)] of this task's earlier runs since the last `reset`; since: that reset's ts ("" when
+    none); seen: some earlier journal names the task; line: the last reset line whose row is not in AUTO (None when none; its row is
+    "release" for a seat's release, v180, "board" for the Board's, with its run and sha256, v480), so an interrupted run's reset never
+    lifts the release bound.
     A journal counts when a line names this feature, task and platform repo (task_start, reset, pr_opened, pr_adopted); the current
     run's own file is not read, and a torn line is skipped."""
     out, seen = [], False
@@ -58,8 +59,8 @@ def history(journal, feature, n, repo):
         if any(e.get("feature") == feature and e.get("n") == n and e.get("repo") == repo for e in evs):
             seen, out = True, out + [(p.stem, e) for e in evs]
     cut = max((i for i, (_, e) in enumerate(out) if e["event"] == "reset"), default=-1)
-    row = next((e.get("row") for _, e in reversed(out[:cut + 1]) if e["event"] == "reset" and e.get("row") not in AUTO), None)
-    return out[cut + 1:], out[cut][1].get("ts") or "" if cut >= 0 else "", seen, row
+    line = next((e for _, e in reversed(out[:cut + 1]) if e["event"] == "reset" and e.get("row") not in AUTO), None)
+    return out[cut + 1:], out[cut][1].get("ts") or "" if cut >= 0 else "", seen, line
 
 
 def last_run(evs):

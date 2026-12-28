@@ -140,7 +140,7 @@ def evidence_fork():
     head = lambda *a: sh("git", "--git-dir", str(bare), *a)[1].strip()
     if rc != 0 or head("show", "evidence:7/run.png") != "PNG fork" or "evidence" in f.remote("branch"):
         return "rc %s, fork has %r, origin branches %r: %s" % (rc, head("branch"), f.remote("branch"), out)
-    if "raw.githubusercontent.com/f/r/evidence/7/run.png" not in f.body() or "/o/r/evidence" in f.body():
+    if "github.com/f/r/blob/evidence/7/run.png?raw=true" not in f.body() or "/o/r/blob/evidence" in f.body():
         return "the link does not name the head repo: " + f.body()
 
 
@@ -149,7 +149,7 @@ def evidence():
     (f.shots / "run.png").write_bytes(b"PNG one")
     (f.shots / "notes.txt").write_text("not an image")
     rc, out = f.run()
-    link = "![run.png](https://raw.githubusercontent.com/o/r/evidence/7/run.png)"
+    link = "![run.png](https://github.com/o/r/blob/evidence/7/run.png?raw=true)"
     if rc != 0 or f.remote("show", "evidence:7/run.png") != "PNG one" or f.remote("ls-tree", "-r", "--name-only", "evidence") != "7/run.png":
         return "rc %s, evidence tree %r: %s" % (rc, f.remote("ls-tree", "-r", "--name-only", "evidence"), out)
     rc, out = f.run()
@@ -163,7 +163,7 @@ def no_heading():
     (f.shots / "a.gif").write_bytes(b"GIF89a")
     rc, out = f.run()
     b = f.body()
-    if rc != 0 or b.index("### Evidence") > b.index(OPEN) or b.count("](https://raw.githubusercontent.com/o/r/evidence/7/a.gif)") != 1:
+    if rc != 0 or b.index("### Evidence") > b.index(OPEN) or b.count("](https://github.com/o/r/blob/evidence/7/a.gif?raw=true)") != 1:
         return "rc %s, body %r: %s" % (rc, b, out)
 
 

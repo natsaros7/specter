@@ -9,6 +9,7 @@ from halt import Halt
 from platform_gh import Stop
 from record import FOLLOW_UP, _keep, _stopped
 from resume import ESCALATED
+from route import BOARD_CALL
 from core import STATE
 
 
@@ -33,13 +34,15 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
         return escalation.safe_brief(feature, n, h.reason, h.kind, run.round, run.dispatches, cost(), sandbox, src, tail, report=run.last_report,
                                      plan=plat and plat.issue, cause=h.cause, **routed)
     (run.work / "escalation.md").write_text(brief(tail))
-    call, routed, released = None, {}, False
-    if run.routable(h):  # after escalation.md and the escalated line: the original escalation is on disk before the seat runs
+    call, routed, released = None, run.second_halt(h), False  # [REQ-V480-04] after the Board's call: the maintainer, no seat  # guard: ORCH_SELFTEST_ONLY=o23
+    if not routed and run.routable(h):  # after escalation.md and the escalated line: the original escalation is on disk before the seat runs
         call, routed = run.route(h, brief([]))  # the seat never sees the Paths section
+    if routed:
         (run.work / "escalation.md").write_text(brief(tail, **routed))
     if plat and run.claimed:  # before the claim nothing was written, so nothing is posted (task 9 owns those starts)
         try:
             released = call == "release" and run.release(h, cost(), src, category, **routed)  # guard: ORCH_SELFTEST_ONLY=o23
+            released = released or call == BOARD_CALL and run.board_release(h, cost(), src, category, **routed)
             if not released:  # a failed release is posted held, as today
                 run.post_escalation(h, cost(), src, category, **routed)
         except Stop as s:
@@ -50,7 +53,8 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
         board.write(journal.root)
     except Exception:  # noqa: BLE001 - the board must never change the exit
         pass
-    print((f"released by {escalation.rung(h.kind)}: the next run starts fresh" if released else f"escalated: {h.reason}")
+    by = released and ("the Board: the next run gets its call" if call == BOARD_CALL else f"{run.own(h)}: the next run starts fresh")
+    print((f"released by {by}" if released else f"escalated: {h.reason}")
           + f"\nevidence kept in {run.work} (escalation.md)")
     return 1
 

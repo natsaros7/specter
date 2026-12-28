@@ -12,12 +12,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   through `convene.py` in a session (the playbook's step 4 now runs it). Other Board-rung holds wait for a person;
   retros as before.
 
-### Added, the Board in the factory (v480 task 2, #371)
+### Added, the Board in the factory (v480 tasks 2 and 3, #371)
 
 - A seat that calls `board` with a `## Question for the Board` convenes the five lenses through `convene.py`, outside
-  `max_dispatches`, once per task until a maintainer reset. A counted call holds the task at the Board with the call,
-  its reasons and the meeting's USD and seconds; a split, a maintainer vote or a hand-off goes to the maintainer with
-  the ranked options. A lens or count failure holds at the Board and says why.
+  `max_dispatches`, once per task until a maintainer reset. A split, a maintainer vote or a hand-off goes to the
+  maintainer with the ranked options; a lens or count failure holds at the Board and says why. Every meeting shows its
+  USD (or `unknown`) and seconds.
+- A counted call is released like a seat's release, on the plan issue under the `board` marker. The record is kept as
+  `board-call.md`, with its sha256 in the reset row. The next run checks the digest before any dispatch (a mismatch is
+  a tripwire) and gives the call to the builder, planner-fix, pass-list and inspector prompts. The call cannot lower the
+  bar. A halt after it goes to the maintainer, with no seat and no Board.
+- A task's `decision` halt that a seat can act on (not environment, impossible task or a factory defect) now starts at
+  the build manager, which releases it, convenes the Board or sends it up. Story holds keep their rung.
 - `convene.py call` cuts the record at a word with `...`, and a `maintainer` vote needs at least one listed reason.
 
 ### Added, `convene.py`: the Board's tool (v480 task 1, #371)
@@ -35,6 +41,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - `/?run=<id>` keeps the floor, the trace and the replay, now opened from its task, with a link back to its story. The rail is
   gone: Up next, the runs without a story and the older stories are folds under the stories.
 - `board --refresh-prs` also keeps whether, and when, a story's spec PR and story PR merged: at most one more read-only call.
+
+### Fixed, evidence images in a private repo
+
+- `handover.py --shots` links each image through `github.com/<repo>/blob/evidence/...?raw=true`, so it also shows in a
+  private repo's PR, to readers who are signed in and have access. The raw.githubusercontent.com links it wrote before don't.
 
 ### Fixed, the control room's counts and layout (#899, #900)
 

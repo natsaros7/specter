@@ -316,8 +316,8 @@ class AutoResetTest(Case):
         self.journal(("task_start", {}), ("reset", {"row": "release", "ts": "T1"}), name="a")
         self.journal(("task_start", {"pid": 1, "lstart": "x"}), name="b")
         self.journal(("reset", {"row": "12a", "ts": "T2"}), name="c")
-        evs, since, _, row = resume.history(Journal(self.root), "f", 1, "o/r")
-        self.assertEqual((evs, since, row), ([], "T2", "release"))
+        evs, since, _, line = resume.history(Journal(self.root), "f", 1, "o/r")
+        self.assertEqual((evs, since, line["row"]), ([], "T2", "release"))
 
 
 class HumanTest(Case):
@@ -352,9 +352,9 @@ class HumanTest(Case):
 
 class HistoryTest(Case):
     def test_should_read_events_since_the_last_reset_when_journals_name_the_task(self):
-        self.journal(("task_start", {}), ("reset", {"row": "release", "ts": "T1"}), ("task_start", {}), name="a")
-        evs, since, seen, row = resume.history(Journal(self.root), "f", 1, "o/r")
-        self.assertEqual(([e["event"] for _, e in evs], since, seen, row), (["task_start"], "T1", True, "release"))
+        self.journal(("task_start", {}), ("reset", {"row": "board", "run": "a", "sha256": "d", "ts": "T1"}), ("task_start", {}), name="a")
+        evs, since, seen, line = resume.history(Journal(self.root), "f", 1, "o/r")  # the line, with the Board's run and digest (v480)
+        self.assertEqual(([e["event"] for _, e in evs], since, seen, line["row"], line["run"], line["sha256"]), (["task_start"], "T1", True, "board", "a", "d"))
 
     def test_should_skip_the_current_run_and_other_tasks_and_torn_lines(self):
         self.journal(("task_start", {}), name="now")
