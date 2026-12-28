@@ -14,6 +14,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   it, was done by hand. Five hand steps remain, each named.
 - The Inspection manager's card and the roster name the tool's outputs once, in the card's Inputs and outputs.
 
+### Fixed, `guards.py` hung on a stop (#907)
+
+- A TERM, Ctrl-C or HUP the kernel handed to one of `guards.py`'s worker threads went unseen: Python runs the handler
+  in the main thread only, and that thread sat in an untimed wait on the results, so the runs and the script stayed
+  alive. With `GUARDS_JOBS` above 1 it hung about one stop in a hundred under load, and once held a gate run for 9
+  minutes. The main thread now waits in 0.1 s steps, so the stop lands within 0.1 s.
+
 ### Fixed, the 0.17.0 follow-ups (#901)
 
 - A task PR whose body check runs past its 60 s now says so; before, its journal line and the draft's "Not ready" reason
