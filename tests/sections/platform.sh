@@ -133,6 +133,7 @@ t27 1 '2s#→ [^ ]*#→ billing\#2#' '' "task 2: child is not an orders feature 
 t27 1 '2s#features/f#features/nope#' '' "task 2: child orders/.specs/features/nope/ not found" d1
 mv "$P/orders" "$P/orders.off"; t27 0 '2s#features/f#features/nope#' '' 'OK   cross-b' d2; mv "$P/orders.off" "$P/orders"
 t27 1 's/after: 4/after: 9/' '' "task 5: after 9: no such task" e
+t27 0 '2s/after: 1/after: none/' '' 'OK   cross-b' n  # v490: after: none names no task
 t27 1 '2s/after: 1/after: 3/;3s/after: 2/after: 2/' '' "after: cycle 2 → 3 → 2" f1
 [ "$(echo "$out" | grep -c 'cycle')" = 1 ] || fail "27d(f): cycle reported once: $out"
 t27 1 '4s/after: 1, 3/after: 4/' '' "after: cycle 4 → 4" f2
