@@ -594,6 +594,16 @@ def should_drop_an_edge_reachable_through_a_chain_of_prerequisites():
 
 
 @case
+def should_read_after_none_as_no_prerequisite_and_any_other_word_as_unreadable():  # v490 task 1
+    m = model({1: (False, None), 2: (False, "none"), 3: (False, None), 4: (False, "nothing")})
+    state, after = ({n["n"]: n[k] for n in m["nodes"]} for k in ("state", "after"))
+    assert state[1] == state[2] == "ready" and after[2] == [], (state, after)
+    assert not any(e["dst"] == 2 for e in m["edges"]), pairs(m)
+    assert state[3] == "waiting" and state[4] == "waiting" and after[4] is None, state
+    assert any(n.startswith("task 4: unreadable after:") for n in m["notes"]) and not any(n.startswith("task 2:") for n in m["notes"])
+
+
+@case
 def should_chain_tasks_without_after_with_dashed_implicit_edges():
     m = model(CHAIN)
     assert pairs(m) == [(1, 2), (2, 3), (3, 4), (4, 5)] and all(e["implicit"] for e in m["edges"])

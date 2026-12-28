@@ -17,12 +17,10 @@ key. No installer change.
   `task_loop.py`, `organize.py`).
 - **Order constraint.** Task 4 (the spawn) lands only after task 3 (the order gate), so no merged state runs a batch
   whose merge order is not gated.
-- **Task 1's own line.** Its text names `after:` without a number, so today's graph reads it as unreadable (waiting)
-  until task 1 lands and `after: none` reads as ready.
 - **Retired phrases.** `git grep -n -i <phrase> -- ':!.specs/features' ':!CHANGELOG.md' ':!docs/retro'` is the
   living-docs grep each Verify step below names.
 
-- [ ] 1 **`after: none` in the ready rule.** The kit's `AFTER` pattern, the graph states, the spec prompt, the ready-rule tests · after: none — [REQ-V490-01] [REQ-V490-06]
+- [x] 1 **`after: none` in the ready rule.** The kit's `AFTER` pattern, the graph states, the spec prompt, the ready-rule tests · after: none — [REQ-V490-01] [REQ-V490-06]
   Touches: `kit/scripts/spec_graph.py` (`AFTER`), `orchestrator/prompts/spec.md` (the `after:` rule),
   `kit/playbooks/new-feature.md` (one line), `tests/spec_view_test.py` (the graph's states), `tests/sections/platform.sh`
   (t27: a platform line with `after: none` passes), a new `orchestrator/tests/ready_test.py` (`core.ready_tasks` and
@@ -34,6 +32,9 @@ key. No installer change.
   Do: red first: the graph, ready-set and unmerged cases fail; then the pattern. Kit scripts: Python 3.8 clean
   Verify: `python3 tests/spec_view_test.py && (cd orchestrator && python3 tests/ready_test.py)` exits 0; then the full
   gates (t27 runs in G3)
+  Built 2026-12-28 (#332): `spec_graph.AFTER` takes `none`; `core.ready_tasks`, `resume.unmerged`, `spec_lint` and
+  `spec_view` ("no prerequisite") needed no change. spec_view_test 1 new, ready_test 4 (in section `batch`), t27 n; two
+  mutants of the pattern (`nil`, any word) turn both suites red.
 - [ ] 2 **Done on merge; the organizer ticks at close.** The merged set in the ready rule, precheck and stage; `--batch` above 1; the close tick commit; `form` without the adjacent-line rule · after: 1 — [REQ-V490-02] [REQ-V490-06]
   Touches: `orchestrator/core.py` (`ready_tasks`; at the 400-line budget), `orchestrator/platform_gh.py` (the merged
   reader), `orchestrator/story_pr.py` (`merged`, `close`), `orchestrator/organize.py` (`tip_stage`; at 394 lines),

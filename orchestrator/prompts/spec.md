@@ -14,6 +14,9 @@ Rules for the spec. They override the playbooks below where they differ, because
   holds the word DECISION, with the options, their trade-offs and your recommendation. That line holds the story for the
   maintainer.
 - The last task is only the story PR: its line names the story PR, and its `after:` names every other task.
+- Every other task line carries `· after: none` or `· after: N, N` before its ` — [REQ…]` tail: `none` when the task
+  builds on no other task's change, else exactly the tasks it builds on. The orchestrator runs ready tasks whose Touches
+  are disjoint at once, so an `after:` that names more than the task needs only slows the story.
 - Each other task that is not a DECISION names the files it edits on a `- **Touches:**` bullet under `### Task N` in
   `design.md`: the one place the orchestrator reads Touches. Never put Touches only in `tasks.md`, and never name only
   `tasks.md`, which the orchestrator ticks. A spec that breaks this counts as a spec_lint FAIL.
