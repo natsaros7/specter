@@ -234,7 +234,7 @@ commits on an integration branch.
 
 ## Proof ([REQ-V490-05])
 
-The selftest case of task 5, in G6. The live run with `max_agents: 2` on the dogfood project is the follow-up named in
+The selftest case of task 5, in G6. The live run with `max_agents: 2` on the pilot repository is the follow-up named in
 requirements.md's Out of scope.
 
 ## Spec and doc impact ([REQ-V490-05])

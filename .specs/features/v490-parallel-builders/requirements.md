@@ -18,7 +18,7 @@ reads it, and on today's specs it would batch nothing:
 
 - **No task can say "no prerequisites".** A task with no `after:` waits for every lower-numbered open task
   (`orchestrator/core.py#ready_tasks`), and `after:` takes only numbers (`kit/scripts/spec_graph.py` `AFTER`). On the
-  dogfood project's 4-task property-test story, tasks 1 and 2 touch disjoint files, yet the ready set is {1}.
+  pilot repository's 4-task property-test story, tasks 1 and 2 touch disjoint files, yet the ready set is {1}.
 - **Adjacent ticks conflict.** Each task PR ticks its own line (v200), git conflicts on changed lines that touch, so
   `batch.form` keeps adjacent checkbox lines apart, and in factory specs every task is one line.
 - **Nothing runs a batch, and nothing gates the merge order.** The bar checks gates at a PR's head, not at its merge
@@ -41,7 +41,7 @@ a task is **merged** when its `orch/<feature>/task-<n>` PR by the bot has merged
 
 ## Out of scope
 
-- **A live batch on a real repository.** The first run with `max_agents: 2` on the dogfood project is the follow-up
+- **A live batch on a real repository.** The first run with `max_agents: 2` on the pilot repository is the follow-up
   that proves the gain (#332); the factory does not run on specter.
 - **Gate runs side by side.** One gate container at a time stays (pick (c), v090's safety requirement). Allowing two on the 18 GiB VM
   is a later choice, after a live batch shows the gate wait.
