@@ -24,8 +24,8 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
 - **`plan <feature>`**, in the spec's repo, checks the preconditions at `HEAD` (`Status: In progress`, no unticked DECISION,
   the spec lints) and prints `preconditions: ok`, `ready: <task numbers>` and each ready task's design Touches (`none declared
   (runs alone)` without them), then `batch: <task numbers> (max_agents N; worst case M dispatches)` (`batch.py#form`, v090 task 14:
-  ready tasks in number order whose Touches paths and checkbox lines do not overlap, at most `max_agents`; nothing runs a batch
-  yet), then a `warning:` line for each ready task whose Touches or own text names a path the trust
+  ready tasks in number order whose Touches paths do not overlap, at most `max_agents`; adjacent checkbox lines may share one,
+  since a batch's PRs carry no tick (v490); nothing runs a batch yet), then a `warning:` line for each ready task whose Touches or own text names a path the trust
   check guards: a by-hand task (#754), or in the container runtime a held path whose PR waits for the maintainer (v450); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
 - **`task <feature> <n> --sandbox <dir>`** (`task.py`) runs the pass list, the build round and the gates in worktrees under
   `~/.specter-run/work/<run-id>/`, then the tier label, a review by the Inspector in a separate detached worktree of the head,
@@ -189,7 +189,9 @@ Every write checks STOP and the plan issue's `specter:stop` label first (exit 3)
 - **Push.** Every pushed commit's patch is scanned first for the tokens' and `env_pass` values, key shapes and `$HOME`; a hit
   halts as `tripwire` and pushes nothing. One refspec, never forced, from an orchestrator-owned clone.
 - **PR.** `pr.md` opens summary first (the parts the merge bar reads); the base's `pr_body.check` runs on the exact text, and a
-  finding makes the PR a draft that says why. The task ticks its own line in `tasks.md`. The driver merges a ready PR with
+  finding makes the PR a draft that says why. The task ticks its own line in `tasks.md`, unless the run has `--batch` (every run
+  when `max_agents` is above 1, v490): then its PR carries no tick, a merged task counts as done, and the organizer's story close
+  ticks every merged task still unticked in one commit on the integration tip, pushed with no force. The driver merges a ready PR with
   `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner/name>`; no code in `orchestrator/` approves, merges, closes a PR,
   deletes a branch or removes `specter:escalated` (G6 greps for it).
 - **Plan comment.** One comment per feature on the `--plan` issue: a `- task <n>:` row per task (`claimed`, then `in review:
@@ -309,7 +311,8 @@ with no write. A close, a branch delete or a label removal clears a task (a `res
 newest such event is by a login in `platform.maintainers` that is not the bot. A run whose process is provably gone (its
 recorded start time no longer matches `ps`) and that pushed no task branch starts fresh after one `reset` line (row 12a,
 #785), and its plan row names the dead run. With no recorded start time, or no answer from `ps`, it escalates `unexpected`:
-check that nothing was pushed, then delete that run's `journal/<run>.jsonl` and rerun. A ticked
+check that nothing was pushed, then delete that run's `journal/<run>.jsonl` and rerun. A prerequisite whose task PR merged
+into the integration branch counts as done, ticked or not (v490). A ticked
 prerequisite refuses the run (exit 2) only while one of its `orch/` PRs is open and none is merged. A DECISION task has no
 PR: the maintainer ticks it by a commit or PR into `orch/<feature>/integration`, which has no ruleset yet
 ([Q3 of the v200 design](../.specs/features/v200-integration-publishing/design.md#open-questions)), and its dependants wait.

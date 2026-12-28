@@ -13,7 +13,7 @@ import gatebox
 import escalation
 import toolchain
 from halt import Halt
-from platform_gh import STOP, PlatformError
+from platform_gh import STOP, PlatformError, merged_tasks
 from record import FOLLOW_UP
 from resume import ESCALATED, unmerged
 from core import BOX_TOKEN, _git, _killpg, _show, preconditions, ready_tasks
@@ -37,7 +37,11 @@ def precheck(sandbox, feature, n, plat):
     fails = preconditions(sandbox, feature)
     if fails:
         return bad("preconditions failed: " + "; ".join(fails))
-    if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md")):
+    try:
+        merged = [m for m, _ in merged_tasks(plat, feature)] if plat else ()  # v490: a merged prerequisite is done, ticked or not
+    except PlatformError as e:
+        return bad(str(e))
+    if n not in ready_tasks(_show(sandbox, f".specs/features/{feature}/tasks.md"), merged):
         return bad(f"task {n} is not ready (ticked, blocked by after:, or missing)")
     if plat:
         branch = integration(feature)

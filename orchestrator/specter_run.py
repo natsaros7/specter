@@ -29,7 +29,7 @@ def plan(repo, feature, cfg):
     design, tasks_md = _show(repo, f"{base}/design.md"), _show(repo, f"{base}/tasks.md")
     for n in ready:
         print(f"  task {n}: touches: {touches(design, n) or 'none declared (runs alone)'}")
-    first = batch.form(ready, lambda n: touches(design, n), tasks_md, cfg["max_agents"])  # v090 task 14: offline, nothing runs it yet
+    first = batch.form(ready, lambda n: touches(design, n), cfg["max_agents"])  # v090 task 14: offline, nothing runs it yet
     print(f"batch: {', '.join(map(str, first)) or 'none'} (max_agents {cfg['max_agents']}; worst case {len(first) * cfg['max_dispatches']} dispatches)")
     # #754: say which ready tasks name a guarded path (by-hand, or held for review: v450) before any dispatch. The run's own
     # guard (Workspace.guarded) on this checkout (tiers.py and the Gates rows as checked out, autonomy.md at HEAD), so plan and

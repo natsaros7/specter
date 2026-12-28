@@ -9,14 +9,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import batch  # noqa: E402
 
 
-def tasks(*ns, gap=True):
-    """tasks.md with an open checkbox line per n; gap: a wrapped continuation line under each, so no two are adjacent."""
-    return "\n".join(f"- [ ] {n} task {n} · after: 1 — [REQ-F-01]" + ("\n  wrapped" if gap else "") for n in ns) + "\n"
-
-
-def form(lines, max_agents=3, md=None):
+def form(lines, max_agents=3):
     """The batch of ready tasks lines' keys (number order) with Touches lines' values (None: no bullet)."""
-    return batch.form(sorted(lines), lines.get, md or tasks(*sorted(lines)), max_agents)
+    return batch.form(sorted(lines), lines.get, max_agents)
 
 
 class Overlap(unittest.TestCase):
@@ -67,13 +62,11 @@ class Formation(unittest.TestCase):
     def test_should_skip_an_overlapping_task_and_take_a_later_disjoint_one(self):
         self.assertEqual(form({1: "`a.py`", 2: "`a.py`", 3: "`c.py`"}), [1, 3])
 
-    def test_should_never_batch_tasks_whose_checkbox_lines_are_adjacent(self):  # each PR ticks its own line: git conflicts
-        lines = {1: "`a.py`", 2: "`b.py`", 3: "`c.py`"}
-        self.assertEqual(form(lines, md=tasks(1, 2, 3, gap=False)), [1, 3])
-        self.assertEqual(form(lines, md=tasks(1, 2, 3)), [1, 2, 3])
+    def test_should_batch_disjoint_tasks_whatever_their_lines(self):  # v490: a batch's PRs carry no tick, so adjacent lines never conflict
+        self.assertEqual(form({1: "`a.py`", 2: "`b.py`", 3: "`c.py`"}), [1, 2, 3])
 
     def test_should_form_nothing_from_an_empty_ready_set(self):
-        self.assertEqual(batch.form([], {}.get, "", 3), [])
+        self.assertEqual(batch.form([], {}.get, 3), [])
 
 
 if __name__ == "__main__":

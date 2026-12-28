@@ -38,7 +38,7 @@ from review import Review
 from meeting import Meeting
 from route import Route
 from core import STATE
-from workspace import OFFLINE_IDENT, Workspace, _cleanup, ident, lock, repo_key
+from workspace import OFFLINE_IDENT, Workspace, _cleanup, bot_ident, lock, repo_key
 # re-exported for the selftest (o4, o8, o10, o11) and tests/prop.py, which import them from here
 from assemble import gates_text
 from gaterun import env_fault
@@ -54,7 +54,7 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
 
     def __init__(self, cfg, sandbox, feature, n, journal, plat=None, batch=None):
         self.cfg, self.sandbox, self.feature, self.n, self.journal, self.plat = cfg, sandbox, feature, n, journal, plat
-        self.batch = batch  # `task --batch <id>`: on task_start only (v090 task 15)
+        self.batch = batch  # `task --batch <id>`: on task_start (v090 task 15); its PR carries no tick (v490, build.may_tick)
         self.ident = self.commit_ident()
         self.pr_url = self.pr_number = None
         self.claimed = False  # the plan comment is written, so an escalation may be posted
@@ -79,13 +79,9 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
 
     def commit_ident(self):
         """Platform mode commits as the bot, so GitHub attributes them; offline, or without platform.bot_user_id, as specter-run."""
-        if not self.plat:
-            return OFFLINE_IDENT
-        if not self.plat.bot_user_id:
+        if self.plat and not self.plat.bot_user_id:
             self.journal.write("warning", message="platform.bot_user_id is not set: commits stay specter-run@localhost and GitHub shows them unattributed")
-            return OFFLINE_IDENT
-        bot = f"{self.plat.bot}[bot]"
-        return ident(bot, f"{self.plat.bot_user_id}+{bot}@users.noreply.github.com")
+        return bot_ident(self.plat) or OFFLINE_IDENT
 
     def to_green(self):
         """Setup, pass list, then rounds of one counter until the gates are green and the review leaves no complete blocker."""

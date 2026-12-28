@@ -175,9 +175,9 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
 
     def tip_stage(self, s, f):
         """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip."""
-        items = core.task_items(self.tip(s, f)[2])
+        items, merged = core.task_items(self.tip(s, f)[2]), {n for n, _ in self.merged(f)}  # v490: merged counts as done
         last = story_task(items)
-        if items and all(t for n, t, _ in items if n != last):
+        if items and all(t or n in merged for n, t, _ in items if n != last):
             done = s.m.get("story_pr") and FILLED in ((self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body") or {}).get("body") or "")
             return ("review", "waiting: final review") if done else ("close", "fill the story PR and post the retro input")
         dec = next((n for n, t, item in items if not t and "DECISION" in item), None)

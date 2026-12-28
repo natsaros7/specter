@@ -29,6 +29,8 @@ class ReadyTest(unittest.TestCase):
 
     def test_should_keep_a_ticked_after_none_task_out_and_an_unreadable_word_never_ready(self):
         self.assertEqual(core.ready_tasks(TASKS.replace("- [ ] 2", "- [x] 2").replace("- [ ] 1", "- [x] 1")), [3])
+        for word in ("nothing", "nonesuch", "None"):  # no open lower task: only the unreadable word can keep it back (#925 review)
+            self.assertEqual(core.ready_tasks(f"- [x] 1 a — [REQ-F-01]\n- [ ] 2 b · after: {word} — [REQ-F-01]\n"), [], word)
 
     def test_should_check_no_prerequisite_of_an_after_none_task(self):
         p = Plat()

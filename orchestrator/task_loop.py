@@ -10,12 +10,13 @@ import subprocess
 import time
 from pathlib import Path
 
+import build
 import escalation
 import core
 from board_model import load_events
-from platform_gh import Stop
+from platform_gh import PlatformError, Stop, merged_tasks
 from resume import ESCALATED
-from workspace import lock, repo_key
+from workspace import OFFLINE_IDENT, bot_ident, lock, repo_key
 
 BOARD = escalation.BOARD
 RELEASE = "then remove specter:escalated from this issue (a maintainer's removal releases the story)"
@@ -69,6 +70,10 @@ class TaskLoop:
                 out[int(m[1])] = p
         return out
 
+    def merged(self, f):
+        """[(n, PR)]: the bot's merged task PRs into orch/<f>/integration, in task order (platform_gh.merged_tasks)."""
+        return merged_tasks(self.plat, f)
+
     def waiting(self, f):
         """The first open task PR that is neither a draft nor labelled: the bar's next merge (None: none)."""
         return next((p for _, p in sorted(self.task_prs(f).items()) if not p.get("isDraft") and ESCALATED not in names(p)), None)
@@ -83,8 +88,8 @@ class TaskLoop:
             self.budget(s, f)
             ref, sha, text = self.tip(s, f)
             held.update((n, p) for n, p in self.task_prs(f).items() if p.get("isDraft") or ESCALATED in names(p))
-            last = story_task(core.task_items(text))
-            ready = [n for n in core.ready_tasks(text) if n not in held and n != last]
+            last, merged = story_task(core.task_items(text)), [m for m, _ in self.merged(f)]  # v490: merged counts as done
+            ready = [n for n in core.ready_tasks(text, merged) if n not in held and n != last]
             if not ready:
                 if not held:
                     print(f"story #{s.n}: waiting: no task is ready (each waits on its after: tasks)")
@@ -97,7 +102,8 @@ class TaskLoop:
                 return 1
             n = ready[0]
             self.move(s, ref, sha)
-            rc, run, err = self.child(s, f, n)
+            # v490: above one agent every child is in a batch, a batch of one included, so its PR carries no tick (build.may_tick)
+            rc, run, err = self.child(s, f, n, batch=f"{self.journal.path.stem}-{n}" if self.cfg.get("max_agents", 1) > 1 else None)
             if rc == 0:
                 p = self.waiting(f)
                 if not p:
@@ -128,10 +134,54 @@ class TaskLoop:
         finally:
             os.close(fd)
 
-    def child(self, s, f, n):
-        """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr."""
+    def close_tick(self, s, f):
+        """[REQ-V490-02] Every merged task still unticked at the tip, ticked in one commit on it and pushed with no force, before the
+        story's close fills the story PR: a `--batch` run's PR carries no tick. Its diff is checked first (only those checkbox lines);
+        the sandbox lock is held from the move to the push."""
+        ref, sha, text = self.tip(s, f)
+        done = {n for n, ticked, _ in core.task_items(text) if ticked}
+        todo = sorted({m for m, _ in self.merged(f)} - done)
+        if not todo:
+            return
+        new = text
+        for m in todo:
+            new = new and build.tick(new, m)
+        old_lines, new_lines = text.splitlines(), (new or "").splitlines()
+        diff = [(a, b) for a, b in zip(old_lines, new_lines) if a != b]
+        if not new or len(old_lines) != len(new_lines) or len(diff) != len(todo) or any(b != a.replace("[ ]", "[x]", 1) for a, b in diff):
+            raise Held(s.n, f"the close tick of tasks {todo} would change more than their checkboxes", "unexpected", f"ask for a diagnosis, {RELEASE}")
+        fd, why = lock(f"sandbox-{repo_key(self.sandbox)}", f"the sandbox {self.sandbox}")
+        if why:
+            raise Held(s.n, why, "infra", f"let that run end (or stop it), {RELEASE}")
+        branch, path = f"orch/{f}/integration", f".specs/features/{f}/tasks.md"
+        try:
+            for args in (("fetch", "-q", "--no-tags", str(self.plat.owned()), f"refs/specter/{ref}"), ("checkout", "-q", "--detach", sha)):
+                r = core._git(self.sandbox, *args)
+                if r.returncode:
+                    raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
+            (self.sandbox / path).write_text(new)
+            msg = f"chore(specs): tick {f} tasks {', '.join(map(str, todo))}, merged into {branch}"
+            for what, args in (("commit", (*(bot_ident(self.plat) or OFFLINE_IDENT), "commit", "-q", "-m", msg, "--", path)),
+                               ("branch", ("branch", "-f", branch, "HEAD"))):
+                r = core._git(self.sandbox, *args)
+                if r.returncode:
+                    raise Held(s.n, f"the close tick's git {what} failed: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
+            try:
+                self.plat.push(self.sandbox, branch)
+            except PlatformError as e:
+                raise Held(s.n, f"the close tick of tasks {todo} was refused: {e}", "infra", f"let the factory bot update {branch}, or tick "
+                           f"these lines by a commit or PR into it, {RELEASE}")
+            head = core._git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
+        finally:
+            os.close(fd)
+        self.journal.write("close_ticked", tasks=todo, head=head)
+
+    def child(self, s, f, n, batch=None):
+        """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr.
+        batch: the id passed as `--batch` (v490: every child above one agent)."""
         cli = Path(__file__).with_name("specter_run.py").resolve()
-        argv = [sys.executable, str(cli), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox), "--plan", str(s.n)]
+        argv = [sys.executable, str(cli), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox), "--plan", str(s.n),
+                *(("--batch", batch) if batch else ())]
         t0 = time.monotonic()
         p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists
                              errors="replace")

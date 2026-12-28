@@ -97,24 +97,16 @@ class StoryPR:
                             f"## 7. Evidence, gates and review\n### Evidence\n{SESSION}"])
         return f"{self.screen(s, text)}\n\n{fill()[0]}\n### Gates\n{SESSION}\n{fill()[1]}\n\n## 8. {TITLES['8']}\n{LATER}"
 
-    def merged(self, f):
-        """[(n, PR)]: the bot's merged task PRs into orch/<f>/integration, in task order."""
-        head, out = re.compile(rf"orch/{re.escape(f)}/task-(\d+)"), []
-        for p in self.plat.prs("number,state,title,headRefName,author", "--base", f"orch/{f}/integration", "--limit", "1000"):
-            m = head.fullmatch(p.get("headRefName") or "")
-            if m and p.get("state") == "MERGED" and self.ours(p):
-                out.append((int(m[1]), p))
-        return sorted(out, key=lambda x: (x[0], x[1]["number"]))
-
     def close(self, s, f):
-        """[REQ-V210-10] Every task but the story-PR task ticked: the tip gated at its head (tip_gates, REQ-V260-07; not green holds,
-        nothing filled), the story's follow-up issue (follow_up, REQ-V270-08: its line goes in section 6, a failure is a line, never a
-        hold), sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the filled marker added, then the retro input.
-        Sections 1, 2, 5 and 7, the review and `pr ready` stay with the session; the Gates block is the one tip_gates posted."""
+        """[REQ-V210-10] Every task but the story-PR task ticked or merged (v490: close_tick ticks the merged ones first): the tip gated at its head
+        (tip_gates, REQ-V260-07; not green holds, nothing filled), the story's follow-up issue (follow_up, REQ-V270-08: its line goes in section 6, a
+        failure is a line, never a hold), sections 3, 4, 6 and 8 of the story PR rewritten (gh pr edit), the filled marker added, then the retro
+        input. Sections 1, 2, 5 and 7, the review and `pr ready` stay with the session; the Gates block is the one tip_gates posted."""
         pr = s.m.get("story_pr") and self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body,createdAt")
         if not pr:
             raise Held(s.n, f"every task is ticked but there is no story PR: orch/{f}/integration is not ahead of the default branch", "unexpected",
                        f"check where the tasks were merged, {RELEASE}")
+        self.close_tick(s, f)  # v490: merged tasks still unticked get their tick first, so the gated and filled tip carries it
         tip = self.tip(s, f)[1]
         self.tip_gates(s, f, pr["number"], tip)  # first: the fill below describes the tip that was gated
         follow = self.follow_up(s, f, tip)  # before the fill, so section 6 can carry its link
