@@ -154,6 +154,7 @@ class Line(review.Review, build.Build, dispatch.Dispatch):
     card = task_line = spec = hygiene_note = lambda self, *a: ""
     guarded = lambda self, files, entry=True: ["orchestrator/*"]  # the writer prompts list them (#754)
     held, named_paths = lambda self, files, runtime: [], lambda self: []  # the brief's held line (v450): none here
+    board_call = ""  # the Board's carried call (v480): none here
     hygiene_cfg = usage = box = lambda self, *a: None
     snapshot = verify = lambda self, *a: {"task": sorted(p.name for p in self.task_wt.iterdir())}
 
