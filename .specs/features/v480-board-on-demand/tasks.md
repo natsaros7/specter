@@ -85,13 +85,17 @@ sends `decision` halts to the build manager first. No config key. No installer c
   halt. `release` takes no key argument (both write the same key) and names its note `said`, since a routed `note` would
   bind to it. The task 2 review's five advisories (#371) are in: the question note only on convene.py's own refusal of
   its shape, `unknown` cost with the reported count, and the guards' cases.
-- [ ] 4 **The seat on paper.** Roster, card, playbook, org chart · after: 3 — [REQ-V480-07]
+- [x] 4 **The seat on paper.** Roster, card, playbook, org chart · after: 3 — [REQ-V480-07]
   Touches: `kit/roles/README.md`, `kit/roles/board.md`, `kit/playbooks/escalate.md`, `docs/design/docs_diagrams.py`
   (ROSTER), `kit/docs/org-chart.html`, `orchestrator/README.md`, `CHANGELOG.md`.
   Goal: the docs say where the Board runs, and nothing still says "retros only"
   Read: design.md Spec and doc impact
   Do: edit; regenerate the chart (`python3 docs/design/docs_diagrams.py`)
   Verify: `sh tests/gates.sh --only G4` exits 0; `! grep -q "retros only" kit/roles/README.md kit/roles/board.md` exits 0
+  Built 2026-12-28 (#371): the roster, the Board card's seat line and Inputs and outputs, the escalate playbook's step 4
+  (`convene.py brief`, five fresh agents, `convene.py call`) and Until the code lands (the meeting, the carried call, a
+  task's `decision` at the build manager), the org chart, the ladder, the roadmap, the operating model and the
+  orchestrator README. The overview deck and `docs/overview/factory.html` follow at the 0.18 release refresh.
 - [x] 5 **Proof.** The kit tool decides one real open question of this repo; the eval · after: 1 — [REQ-V480-08] [REQ-V480-09]
   Touches: new `docs/evals/<date>-v480-board-proof.md`.
   Goal: a real question decided by five lenses and a count, posted on its issue, with its USD and seconds
