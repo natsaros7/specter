@@ -42,8 +42,8 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   or `unexpected`, and so does a reformatted table with fewer complete blockers than the report held.
   In the container runtime one task's gate container runs at a time on the host, however many lines run: a run holds
   `~/.specter-run/locks/gates.lock` around it (`gaterun.py#gate_lock`, v090 task 15), journals `gate_wait` (seconds waited),
-  and its `timeout_s` counts from when the lock is held. The story tip's gate run joins the lock in v090 task 16. STOP is read before the wait and again once the lock is held, so a STOP set during the wait
-  starts no gate. `gaterun.verdict` reads the finished run: a Docker fault, a capped output, an rc other than 0 or 1 and a
+  and its `timeout_s` counts from when the lock is held. The story tip's and the order gate's runs (`operations.py#tip_run`, v490)
+  take the same lock. STOP is read before the wait and again once the lock is held, so a STOP set during the wait starts no gate. `gaterun.verdict` reads the finished run: a Docker fault, a capped output, an rc other than 0 or 1 and a
   green run without exactly one Gates block each halt. `task ... --batch <id>` records the batch on `task_start`.
 
 `max_dispatches` (default 7, range 1 to 7) caps agent runs per task: the pass list, one build and two fix rounds, and three
@@ -335,5 +335,8 @@ hold. At story end `operations.py` removes the ended
 runs' containers, networks and work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
 registrations; a live run keeps everything, journals stay, remote branches are listed, never deleted, and a failure is a line
 in the one digest it posts (on `organize.status_issue` when set), never a hold. Exit: 0 waiting on a person or nothing picked, 1 held,
-2 bad input, 3 stopped, 4 a task PR waits for the bar. It merges nothing: `tests/live/factory/line.py` runs it and, on exit 4,
+2 bad input, 3 stopped, 4 a task PR waits for the bar. Exit 4 comes from the order gate (`task_loop.py#bar_merge`, v490): a PR
+built on the integration tip passes as it is; one over a moved tip passes once its merge, a local commit never pushed, is green
+in the gate container; a conflict or red labels the PR with one escalation comment (close it, delete its branch, remove the
+label: the task reruns on the new tip). It merges nothing: `tests/live/factory/line.py` runs it and, on exit 4,
 runs `merge_bar.py`. Every stage and what stays manual: [`kit/playbooks/organize.md`](../kit/playbooks/organize.md).
