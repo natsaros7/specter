@@ -15,6 +15,8 @@ command that writes). Rules for this run, which override anything above that say
 - Output the verdict table with exactly this header, then one row per finding, severity `blocker` or `advisory`:
   `| Severity | Location | Evidence | Trigger | Consequence | Fix |` (a separator row `|---|---|---|---|---|---|` follows it).
   A blocker needs Location (`path:line`), Evidence (a quote), Trigger, Consequence and Fix. No findings: the header only.
+- When the proof says that a first check failed and was replaced, decide from the patch whether that failure was real: a promise that the first
+  check tested and the second leaves out, and that the story does not keep, is a blocker.
 - The gates are green at this commit: the orchestrator ran them from a trusted copy.
 - The orchestrator writes these, so none is a finding: the ticks and the `Final fix` tasks in `tasks.md`, Status, and the pass lists
   `.specs/features/<feature>/done-<n>.md`.

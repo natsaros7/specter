@@ -141,14 +141,14 @@ class Platform:
     def api(self, method, path, *fields, write=True):
         """gh api METHOD repos/<repo>/<path>: the repo is pinned here and only the routes this code uses are open: GET, POST and PATCH
         on issue lists, issue comments and the label list, and GET alone on an item's events, a PR's reviews, a review's line comments and a
-        commit's check runs. No DELETE or PUT,
+        commit's check runs with their annotations. No DELETE or PUT,
         no PATCH of an issue itself (its body is never edited), and an encoded `..` matches no route. Task 5's source grep cannot see a
         method held in a variable, so this is the guard."""
         route = path.split("?")[0]
         ok = r"issues(/\d+/(comments|events)|/comments/\d+)?|labels|pulls/\d+/reviews(/\d+/comments)?"
-        ok += r"|commits/[0-9a-f]{40,64}/check-runs"  # a line of its own: o13's source check allows the one above as it is
+        ok += r"|commits/[0-9a-f]{40,64}/check-runs|check-runs/\d+/annotations"  # a line of its own: o13's source check allows the one above as it is
         if method not in ("GET", "POST", "PATCH") or not re.fullmatch(ok, route) or method == "PATCH" and not route.startswith("issues/comments/") \
-                or method != "GET" and (route.endswith("/events") or route.startswith(("pulls/", "commits/"))):
+                or method != "GET" and (route.endswith("/events") or route.startswith(("pulls/", "commits/", "check-runs/"))):
             raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")  # guard: ORCH_SELFTEST_ONLY=o16 O16_CASE=a
         full = f"repos/{self.repo}/{path}"
         return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())
@@ -220,6 +220,13 @@ class Platform:
             return [x for page in json.loads(r.stdout) for x in page["check_runs"]]
         except (ValueError, TypeError, KeyError):
             raise PlatformError(f"cannot read the check runs of {sha[:12]} (exit {r.returncode}): the App needs Checks: read")
+
+    def never_started(self, run):
+        """GitHub ended this failed check run without starting it (a used-up Actions budget, a failed payment): its one annotation says so."""
+        # shortcut: GitHub's sentence, there is no field for it; without it the check reads as failed, as before
+        if not (run.get("output") or {}).get("annotations_count"):
+            return False
+        return any(str(a.get("message")).startswith("The job was not started") for a in self._list(f"check-runs/{int(run['id'])}/annotations?per_page=100"))
 
     def set_ready(self, number, ready):
         """The PR marked ready, or turned back into a draft: never a merge, never an approval."""

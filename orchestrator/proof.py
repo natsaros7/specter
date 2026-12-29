@@ -51,13 +51,17 @@ def answer(report):
 
 
 def prove(cfg, plat, home, main, tip, feature, ask):
-    """(result, text, output file): proven, failed, unclear or invisible. ask(i, last): the author's answer, last being the output of a
-    check that already passed on the default branch: it gets one more try. A check on disk is not asked for again."""
-    why = out = None
+    """(result, text, output file): proven, failed, unclear or invisible. ask(i, last): the author's answer. A check that proves nothing gets
+    one more try, last being its (result, output, check): "before" when it already passed on the default branch, "failed" when it failed at the
+    tip, where the check may be wrong and not the story. A proven story's text is what such a failed first check said, for the reviewer.
+    A check on disk is not asked for again."""
+    last = out = None
     for i in (1, 2):
         file = home / f"check-{i}"
         if not file.is_file():
-            kind, text = ask(i, why)
+            kind, text = ask(i, last)
+            if kind == "invisible" and last and last[0] == "failed":  # guard: ORCH_SELFTEST_ONLY=o34
+                return "failed", last[1], out  # no answer to a check that failed
             if kind == "invisible":
                 return "invisible", text, None
             tmp = home / "check.tmp"
@@ -70,10 +74,10 @@ def prove(cfg, plat, home, main, tip, feature, ask):
         rc = run([*cfg["final"]["proof"], str(home / "repo"), main, tip, str(file), str(home / "out")], out, home, cfg["timeout_s"])
         if rc not in RESULT:  # guard: ORCH_SELFTEST_ONLY=o34
             raise Broken("it timed out" if rc is None else f"it exited {rc}", out)
-        why = tail_text(out, 3000)
-        if RESULT[rc] != "before":  # guard: ORCH_SELFTEST_ONLY=o34
-            return RESULT[rc], "" if rc == 0 else why, out
-    return "unclear", why, out
+        if RESULT[rc] == "proven":
+            return "proven", last[1] if last and last[0] == "failed" else "", out
+        last = RESULT[rc], tail_text(out, 3000), file.read_text()
+    return "failed" if last[0] == "failed" else "unclear", last[1], out
 
 
 def clone(plat, dest, main, tip, feature):

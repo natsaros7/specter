@@ -27,6 +27,7 @@ from task_loop import FIX, RELEASE, Held
 KEYS = ("proof", "proof_guide", "checks", "checks_wait_min")
 GOOD = {"checks": ("green",), "proof": ("proven", "invisible"), "review": ("clean",)}  # the parts in order, and the results that go on
 WHAT = {"checks": "the GitHub checks that failed", "proof": "the story does not do this on the running app", "review": "the final review's blockers"}
+RAN = ("failure", "timed_out")  # the conclusions of a check that ran and did not succeed
 MAX_FIXES = 2
 PROVENANCE = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "provenance.py"  # the orchestrator's own copy, never the project's
 
@@ -62,15 +63,17 @@ def minutes_since(at, now=None):
 
 
 def read_checks(names, runs, tip):
-    """(failed names with their conclusion, names not finished) of the check runs at tip ([REQ-V510-05])."""
+    """(failed names with their conclusion, names with no result yet) of the check runs at tip ([REQ-V510-05]). Only a check that ran can fail:
+    one that GitHub skipped, cancelled or never started says nothing about the story, so it is waited for like a missing one."""
     bad, late = [], []
     for name in names:
         mine = [r for r in runs if r.get("name") == name and r.get("head_sha") == tip]  # guard: ORCH_SELFTEST_ONLY=o34
-        over = [r.get("conclusion") for r in mine if r.get("status") == "completed"]
-        if any(c != "success" for c in over):  # guard: ORCH_SELFTEST_ONLY=o34
-            bad.append((name, next(str(c) for c in over if c != "success")))
-        elif not mine or len(over) < len(mine):  # guard: ORCH_SELFTEST_ONLY=o34
-            late.append(name)
+        over = [str(r.get("conclusion")) for r in mine if r.get("status") == "completed"]
+        failed, idle = [c for c in over if c in RAN], [c for c in over if c not in (*RAN, "success")]
+        if failed:  # guard: ORCH_SELFTEST_ONLY=o34
+            bad.append((name, failed[0]))
+        elif not mine or len(over) < len(mine) or idle:  # guard: ORCH_SELFTEST_ONLY=o34
+            late.append(name + (f" ({idle[0]})" if idle else ""))
     return bad, late
 
 
@@ -151,7 +154,11 @@ class Final:
     def checks_part(self, s, f, pr, tip, got):
         """[REQ-V510-05] The named check runs at the tip: green, failed, or missing once the wait since the tip's own gates is over."""
         want = self.cfg["final"]
-        bad, late = read_checks(want["checks"], self.plat.check_runs(tip), tip)
+        runs = self.plat.check_runs(tip)
+        for r in runs:
+            if r.get("name") in want["checks"] and r.get("conclusion") == "failure" and self.plat.never_started(r):  # guard: ORCH_SELFTEST_ONLY=o34
+                r["conclusion"] = "not started"
+        bad, late = read_checks(want["checks"], runs, tip)
         if bad:
             return self.record(s, pr["number"], tip, "checks", "failed", "GitHub checks failed at the story's tip:\n\n"
                                + "\n".join(f"- `{n}`: {c}" for n, c in bad))
@@ -163,8 +170,8 @@ class Final:
         if minutes_since(gated.get("created_at")) < want["checks_wait_min"]:  # guard: ORCH_SELFTEST_ONLY=o34
             print(f"waiting: GitHub checks {', '.join(late)}")
             return None
-        return self.record(s, pr["number"], tip, "checks", "missing", f"GitHub checks not finished {want['checks_wait_min']} minutes after the story's "
-                           "own gates:\n\n" + "\n".join(f"- `{n}`" for n in late))
+        return self.record(s, pr["number"], tip, "checks", "missing", f"GitHub checks without a result {want['checks_wait_min']} minutes after the "
+                           "story's own gates:\n\n" + "\n".join(f"- `{n}`" for n in late))
 
     def station(self, s, f, tip, act):
         """act(run) on one FinalRun, a Halt as the organizer's hold or stop."""
@@ -197,8 +204,10 @@ class Final:
         text = {"proven": f"Proven on the running app: one check fails on the default branch ({main[:12]}) and passes at the story's tip ({tip[:12]}).",
                 "invisible": "Not proven on the app, because nothing is visible there: ",
                 "failed": f"The check of this story fails at its tip ({tip[:12]}):",
-                "unclear": "No proof: two checks in a row already pass on the default branch, so they show nothing new. The last one said:"}[result]
+                "unclear": "No proof: neither of two checks fails on the default branch and passes at the story's tip. The last one said:"}[result]
         said = why if result == "invisible" else ("\n\n" + escalation._fence(why) if why else "")
+        if result == "proven" and why:
+            said = "\n\nThe first check of this story failed at its tip, and its author replaced it. The first one said:" + said
         body = text + said + "".join(f"\n\n{shot}" for shot in shots)
         self.record(s, pr["number"], tip, "proof", result, body)
 
