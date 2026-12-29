@@ -84,6 +84,12 @@ def build_story(issue, js, runs, proc=alive):
             "close_at": closes[-1] if closes else None, "gated": gated and (ts(gated.get("ts")), gated.get("rc"))}
 
 
+def of_repo(ev, repo):
+    """REQ-V530-05: whether a journal is of repo alone. One that names no repository, or two, is of none: showing less is a nuisance,
+    another project's text is a leak."""
+    return {e.get("repo") for e in ev if e.get("repo")} == {repo}
+
+
 def build_stories(org, runs, proc=alive):
     """org: [(run id, events)] of organizer journals, newest first. One lane per repo and issue (#45 of one repo is not #45 of
     another). A journal that names no repo (organize_skip) joins the newest lane with its issue: the organizer works one repo

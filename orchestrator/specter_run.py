@@ -93,6 +93,7 @@ def main(argv=None, state=STATE):
     v.add_argument("--port", type=int, default=8765)
     v.add_argument("--detach", action="store_true", help="start it in its own session (pid file and log in ~/.specter-run); once only")
     v.add_argument("--stop", action="store_true", help="stop the one --detach started")
+    v.add_argument("--repo", help="owner/name: a page of that repository only; it runs beside the page of them all, on a port of its own")
     k = sub.add_parser("cache", help="fill the config's gate_cache from the default branch's tip (or --ref), proven by an offline gate run")
     k.add_argument("--ref", help="a commit the maintainer trusts, instead of the tip of origin/<default branch>")
     s = sub.add_parser("settle", help="a task the maintainer finished by hand: its escalated run leaves Waiting on you")
@@ -103,7 +104,12 @@ def main(argv=None, state=STATE):
         return settle(args.run_id, args.note, state)
     if args.cmd == "serve":
         import board_live
-        return board_live.stop(STATE) if args.stop else board_live.detach(STATE, args.port) if args.detach else board_live.serve(STATE, args.port)
+        import board_prs
+        if args.repo is not None and not board_prs.REPO.fullmatch(args.repo):
+            print("serve: --repo takes owner/name", file=sys.stderr)
+            return 2
+        return (board_live.stop(STATE, args.repo) if args.stop else board_live.detach(STATE, args.port, args.repo) if args.detach
+                else board_live.serve(STATE, args.port, args.repo))
     _term_to_exit()
     if args.cmd == "board":
         import board, board_prs, board_queue

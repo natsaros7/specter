@@ -27,8 +27,10 @@ def health(sv):
     rows.append(hrow("done", f'Docker {esc(h["docker"])} answers{at}') if h.get("docker")
                 else hrow("bad", f'Docker unreachable{at}: {esc(h.get("error") or "no answer")}'))
     cs = h.get("containers") or []
+    named = h.get("containers") is not None  # None: a page of one repository can't say whose a container is
     boxes = "".join(f'<li><code>{esc(c[0])}</code> <span class="faint">{esc(c[1])} · {esc(c[2])}</span></li>' for c in cs)
-    rows.append(hrow("now" if cs else "todo", f'{n_of(len(cs), "container")} running', f"<ul>{boxes}</ul>" if cs else ""))
+    if named:
+        rows.append(hrow("now" if cs else "todo", f'{n_of(len(cs), "container")} running', f"<ul>{boxes}</ul>" if cs else ""))
     if h.get("docker") and h.get("error"):  # docker answered, docker ps did not: the count above may be short
         rows.append(hrow("bad", f'docker ps failed: {esc(h["error"])}'))
     rows.append(hrow("bad", "STOP is on: every run halts at its next agent call or platform write.") if sv["stop"]
@@ -55,10 +57,10 @@ def top(b, tl):
     hb = [f'<span class="asof">{"live" if b["live"] or any(s["live"] for s in b["lanes"]) else "idle"} · as of {esc(clock(b["now"], "%H:%M:%S"))}'
           f' · {esc(money(b["cost_today"]))} today' + (" · demo data" if b.get("demo") else "") + "</span>"]
     if sv:
-        h, cs = sv["health"], len(sv["health"].get("containers") or [])
+        h, cs = sv["health"], sv["health"].get("containers")
         ok = h.get("docker") and not h.get("error")
-        hb.append(f'<a href="/#health"><i class="dot{"" if ok else " bad"}"></i>Docker{"" if h.get("docker") else " unreachable"} · '
-                  f'{n_of(cs, "container")}</a><span>STOP {"on" if sv["stop"] else "off"}</span>')
+        hb.append(f'<a href="/#health"><i class="dot{"" if ok else " bad"}"></i>Docker{"" if h.get("docker") else " unreachable"}'
+                  f'{"" if cs is None else " · " + n_of(len(cs), "container")}</a><span>STOP {"on" if sv["stop"] else "off"}</span>')
     hb.append('<button type="button" class="btn specter-theme">theme</button>')  # S.THEME_JS labels it, and again after a swap
     hb.append(f'<a class="wl" href="{"/" if sv else ""}#waiting">Waiting on you · {waits}</a>' if waits else '<span>Nothing waits on you</span>')
     if sv:

@@ -171,10 +171,10 @@ def ask(ev):
     return human, opened["url"], ts(opened.get("ts"))
 
 
-def waiting(state, runs, now):
+def waiting(state, runs, now, only=None):
     """(the PRs for Waiting on you, {repo: fetched}): the refreshed lists, then each delivered run's own PR at a human tier that
-    no newer refresh of its repository has dropped (merged or closed) and no refreshed entry already shows."""
-    repos = _repos(state)
+    no newer refresh of its repository has dropped (merged or closed) and no refreshed entry already shows. only: that repository's."""
+    repos = {r: e for r, e in _repos(state).items() if only in (None, r)}
     out = [{**p, "stale": f is None or now - f > STALE_S, "fetched": f, "source": "refresh"}
            for r, e in repos.items() for f in (e["fetched"],) for p in e["prs"]]
     seen = {p["url"] for p in out}

@@ -12,15 +12,15 @@ import board_story
 import board_view
 
 
-def _asked(p, now, state_dir):
+def _asked(p, now, state_dir, repo=None):
     """A journal the query names: its run; None for an organizer's (no task_start), so the page follows the default."""
     try:
         ev = board_model.load_events(p)
-        if not any(e.get("event") == "task_start" for e in ev):
+        if not any(e.get("event") == "task_start" for e in ev) or repo and not board_story.of_repo(ev, repo):
             return None
         return board_model.brief_task(board_model.build_run(p.stem, ev, now), state_dir)
     except Exception as err:  # noqa: BLE001 - journal text is untrusted; as collect, a stub instead of a dead page
-        return board_model.unreadable_run(p.stem, err)
+        return None if repo else board_model.unreadable_run(p.stem, err)
 
 
 def followed(b, state_dir, run=None):
@@ -29,7 +29,7 @@ def followed(b, state_dir, run=None):
     r = next((x for x in b["runs"] if x["id"] == run), None) if run else None
     if r is None and run:
         p = next((p for p in (Path(state_dir) / "journal").glob("*.jsonl") if p.stem == run), None)  # never a path from the id
-        r = _asked(p, b["now"], state_dir) if p else None
+        r = _asked(p, b["now"], state_dir, b.get("only")) if p else None
     r = r or next((x for x in b["runs"] if x["live"]), None) or (b["runs"][0] if b["runs"] else None)
     # a journal from before run_setup names no models: config.json fills them in
     return board_journey.follow({**r, "models": r["models"] or b["models"]}, state_dir, b["lanes"]) if r else None
@@ -40,11 +40,12 @@ def lane(b, story):
     return next((s for s in b["lanes"] if (s["issue"], s["repo"]) == story), None)
 
 
-def model(state_dir, now=None, config=None, run=None, story=None, served=False):
+def model(state_dir, now=None, config=None, run=None, story=None, served=False, repo=None):
     """The board's data: the journals' runs and story lanes, and the queue's parts when config.json has a queue; for one story
-    ((issue, repo)) its tasks' timelines without their tool calls; for a run asked for, or the static page, the followed run."""
-    b = board_model.collect(state_dir, now or time.time())
-    b = {**b, **board_queue.parts(board_queue.load(state_dir, config), bool(b["runs"])), "next_rail": board_next.block(b["up_next"], b["now"]),
+    ((issue, repo)) its tasks' timelines without their tool calls; for a run asked for, or the static page, the followed run.
+    repo: that repository's only, without the queue: a project board may hold any repository's items (REQ-V530-05)."""
+    b = board_model.collect(state_dir, now or time.time(), repo)
+    b = {**b, **board_queue.parts(None if repo else board_queue.load(state_dir, config), bool(b["runs"])), "only": repo, "next_rail": board_next.block(b["up_next"], b["now"]),
          "state": str(state_dir), "run": run}
     if story:
         s = lane(b, story)
