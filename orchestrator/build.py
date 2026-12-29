@@ -63,7 +63,8 @@ class Build:
         self.commit(f"round {self.round}: {role}", self.ident)
         self.trust_check()
         if escalation.asks_decision(self.last_report):  # after the trust check: a planted path still trips first
-            if refused := box_refused(getattr(self, "denied", []), rooted=True):  # the CLI's own denial list, not the report: the box guard's cause
+            # the CLI's own denial list, not the report: the box guard's cause
+            if refused := box_refused(getattr(self, "denied", []), rooted=True, extra=self.cfg.get("box_refuses", ())):
                 raise Halt(1, f"the box refused the {role}'s write under {', '.join(f'`{g}`' for g in refused)} and the {role} asks "
                               "for a decision: a human lands this file", kind="box-path")
             raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
