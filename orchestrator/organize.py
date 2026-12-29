@@ -20,6 +20,7 @@ from pathlib import Path
 
 import escalation
 import core
+import spend
 from follow_up import Inspection
 import pick_order
 from halt import Halt
@@ -34,7 +35,7 @@ from story_pr import FILLED, StoryPR
 from task_loop import BOARD, RELEASE, Held, TaskLoop, names, story_task
 from workspace import lock, repo_key
 
-PICK = "specter:pick"
+PICK = spend.PICK
 LABELS = (PICK, ESCALATED, FOLLOW_UP, STOP)
 FIELD = re.compile(r"^- (feature|spec_pr|story_pr|stopped|cleaned|revisions): (\S+)$", re.M)
 NAMES = re.compile(r"^<!-- specter:\w+ obj=(spec|story-pr) key=(\S+) issue=(\d+)(?: \S+)* -->$", re.M)  # a spec or story PR's marker
@@ -55,12 +56,15 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
 
     def picked(self):
         """[(pick time, issue, events)]: open issues labelled specter:pick whose newest `labeled` event for it is a maintainer's, oldest first."""
-        out = []
-        for i in self.plat._list(f"issues?state=open&labels={PICK}&per_page=100"):
-            if "pull_request" in i or PICK not in names(i):
+        out, pick = [], self.cfg.get("pick_label", PICK)
+        for i in self.plat._list(f"issues?state=open&labels={pick}&per_page=100"):
+            if "pull_request" in i or pick not in names(i):
+                continue
+            if any((n or "").startswith(PICK) for n in names(i) - {pick}):  # guard: ORCH_SELFTEST_ONLY=o30
+                self.journal.write("pick_ignored", issue=i["number"], why="a second pick label: another factory may carry it")
                 continue
             ev = self.plat.events(i["number"])
-            e = latest(ev, "labeled", PICK)
+            e = latest(ev, "labeled", pick)
             if not self.human(e):  # guard: ORCH_SELFTEST_ONLY=o30
                 self.journal.write("pick_ignored", issue=i["number"], actor=((e or {}).get("actor") or {}).get("login"))
                 continue
@@ -214,6 +218,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
             return "stopped", "pick the issue again after changing the card"
         except Halt as h:
             if h.code == 3:
+                self.budget(s, "")  # stopped at a limit: say so on the issue
                 raise Stop(h.reason)
             raise Held(s.n, f"spec station: {h.reason}", h.kind, f"read the planner's dispatch files in the run's evidence, {RELEASE}", cause=h.cause)
         s.m.update(feature=f, spec_pr=str(num))
@@ -295,7 +300,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
         return 0
 
     def run(self):
-        miss = self.plat.missing_labels(LABELS)
+        miss = self.plat.missing_labels((self.cfg.get("pick_label", PICK), *LABELS[1:]))
         if miss:
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
             return 2
@@ -314,6 +319,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
                 print("organize: no story to carry (nothing picked, or every pick is held, stopped or done)")
                 return 0
             self.plat.issue = s.n  # the stop label is read on the picked issue
+            self.cfg["story_usd"] = self.cfg.get("story_usd", 15) + spend.more(s.ev, s.at, self.human) * self.cfg.get("more_usd", 3)
             self.plat.check()
             st, step = self.stage(s)
             self.save(s)

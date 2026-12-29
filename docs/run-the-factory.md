@@ -79,7 +79,8 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
      (`gh api 'users/<app slug>[bot]' --jq .id`), or the factory's commits are not attributed.
    - `platform.maintainers`: the logins whose approvals and hold releases count.
    - `container_allowed`: the date and who approved running agents in containers.
-   - `organize.story_usd`: the cost cap of one story's task runs.
+   - `organize.story_usd`: the cost cap of one story. For a factory nobody watches also `organize.day_usd`, `organize.month_usd` and
+     `organize.control_issue` (below, An unattended factory).
 2. From `<specter>`: `python3 orchestrator/onboard.py <owner>/<repo> --config <run>/config.json` (`--dry-run` first to see
    what it would create). It checks that the App can read the repository and prints the install link when it cannot (the agent
    then installs the App, step 3 above, and runs it again), then creates any missing `specter:*` label and any of the four
@@ -182,11 +183,26 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
   released as under Holds (#808).
 - **Stop.** `~/.specter-run/STOP`, or the `specter:stop` label on the plan issue (the card, for the organizer), halts before
   the next dispatch and the next write. Removing it lets the next run go on.
+- **A limit.** At the story's budget, the day's or the month's limit no agent starts: the run exits 3 and says so in one comment on
+  the card, with no hold to release. The next start of the driver goes on once there is budget. To give one story more, a maintainer
+  adds the label `specter:more-budget` to its card (each time adds `organize.more_usd`). When the Claude allowance is used up, no agent
+  starts for 30 minutes, then 60, then 120, until one succeeds. The amounts are Claude Code's own estimates, not a bill, and a limit
+  can be passed by the one run that crosses it.
 - **The board.** The control room (above) replays any run whose journal is in `~/.specter-run/journal/`, at `/?run=<run-id>`. `python3
   orchestrator/specter_run.py board --open` writes the same page as a file.
 - **What a green run ran.** Each run keeps its agents' files and gate output in `~/.specter-run/runs/<run-id>/dispatch/`. In
   `gate-<n>.out`, each passing row's output (the build's test counts, skipped tests included) sits indented under
   `== <gate>: output ==`, above the `### Gates` block (#770).
+
+## An unattended factory
+
+Set `organize.day_usd`, `organize.month_usd` (both need `--max-budget-usd` on every runner) and `organize.control_issue`, an open issue
+nobody works on. Then run `python3 <specter>/orchestrator/control.py --config <run>/config.json` every minute from a timer. While that
+issue carries `specter:stop`, no agent starts and nothing is written to the platform, and the timer's next pass ends the running
+organizer with its agent. Anyone who can label can stop; only a maintainer's removal of the label lifts it. `control.py` keeps one
+comment there: the last check, running, waiting or stopped, and today's and this month's spend. A last check older than about 15
+minutes means the host or the timer is down. It ends only runs of the organizer: a task started by hand stops at its next agent run.
+Two factories on one repository each need their own `organize.pick_label`.
 
 ## When something goes wrong
 

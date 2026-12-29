@@ -19,6 +19,13 @@ org32() { [ -n "${keepj:-}" ] || rm -rf "$W/journal" "$W/runs" "$W/work"
   PLAT=$2; cfg6 "/usr/bin/env python3 $F/taskgen.py" edit.sh "/bin/sh $F/rv.sh clean"; plat13
   [ -z "${si32:-}" ] || python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c.setdefault("organize", {})["status_issue"]=int(sys.argv[2])
 json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$si32"
+  [ -z "${ctl:-}" ] || python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c.setdefault("organize", {})["control_issue"]=int(sys.argv[2])
+json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$ctl"
+  [ -z "${cap32:-}${day32:-}" ] || python3 -c 'import json,sys; c=json.load(open(sys.argv[1]))
+for r in c["runners"].values(): r["cmd"] += ["--max-budget-usd", sys.argv[2] or "1"]
+for k, v in (("day_usd", sys.argv[3]), ("more_usd", sys.argv[4])):
+    if v: c.setdefault("organize", {})[k]=int(v)
+json.dump(c,open(sys.argv[1],"w"))' "$C.4" "${cap32:-}" "${day32:-}" "${more_usd:-}"
   _p=$PATH; export PATH="$FB:$PATH" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret FAKE_DOCKER_LOG="$LOG"
   rc=0; out=$(runpy "$O/organize.py" --config "$C.4" --sandbox "$1" 2> "$S/err") || rc=$?; PATH=$_p; unset CLAUDE_CODE_OAUTH_TOKEN FAKE_DOCKER_LOG
   err=$(cat "$S/err"); last=$(printf '%s\n' "$out" | tail -n 1); kids=$(cat "$W"/journal/*.jsonl 2>/dev/null | grep -c '"event": "organize_task"' || true); }
@@ -66,13 +73,61 @@ clean32 "$RD"; org32 "$S/d" "$PD"; org32 "$S/d" "$PD"
 clean32 "$RC"; org32 "$S/c" "$PC"
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q '^story #100: stage close; ' && [ "$kids" = 0 ] && printf '%s\n' "$out" | grep -q 'no story PR' \
   || fail "o32f: wanted close and no child (rc=$rc): $out"
-# g: journals of this feature at the budget (15.0 of the default 15 USD) hold the story at board and start no child
-clean32 "$RT"; mkdir -p "$W/journal"; python3 "$F/seed.py" journal 20260101T000000-1 '[{"event":"task_start"},{"event":"usage","total_cost_usd":10.5}]'
+# g: [REQ-V500-04] journals of this feature at the budget (15.0 of the default 15 USD) make the story wait: exit 3, no child, no label, no
+#    seat, one comment after three passes; a maintainer's specter:more-budget lets the next pass go on by itself
+clean32 "$RT"; mkdir -p "$W/journal"; python3 "$F/seed.py" journal 20260101T000000-1 \
+  '[{"event":"task_start"},{"event":"usage","total_cost_usd":10.5},{"event":"stopped","round":1}]'
 python3 "$F/seed.py" journal 20260101T000000-2 '[{"event":"organize_stage","issue":100},{"event":"usage","total_cost_usd":4.5}]'
 python3 "$F/seed.py" journal 20260101T000000-3 '[{"event":"task_start","feature":"other"},{"event":"usage","total_cost_usd":99}]'
 keepj=1; org32 "$S/t" "$PT"; keepj=
-[ "$rc" = 1 ] && [ "$kids" = 0 ] && body32 organize 100 | grep -q 'over budget: 15.00 of 15 USD' && body32 organize 100 | grep -q -- '^- rung: board' \
-  || fail "o32g: a spent budget wanted a hold at board and no child (rc=$rc kids=$kids): $out $(body32 organize 100)"
+[ "$rc" = 3 ] && [ "$kids" = 0 ] && body32 organize 100-budget | grep -q 'story budget: 15.00 of 15 USD spent' && [ -z "$(body32 organize 100)" ] \
+  || fail "o32g: a spent budget wanted a wait, no hold and no child (rc=$rc kids=$kids): $out $(body32 organize 100)"
+keepj=1; org32 "$S/t" "$PT"; org32 "$S/t" "$PT"; keepj=
+[ "$rc" = 3 ] && [ "$(grep -c -- '^--- api -X POST repos/o/r/issues/100/comments' "$GL")" = 1 ] && ! grep -q 'issues/comments/.*PATCH\|-X PATCH' "$GL" \
+  && ! grep -q -- '--add-label' "$GL" && [ "$(jq15 comments 'sum("key=100-budget -->" in c["body"] for c in d)')" = 1 ] \
+  || fail "o32g: three waiting passes wanted one comment and no label (rc=$rc): $out $(grep '^---' "$GL")"
+more32() { python3 "$F/seed.py" events 100 '[[{"event":"labeled","label":{"name":"specter:pick"},
+  "created_at":"2026-01-02T00:00:00Z","actor":{"login":"nik","type":"User"}},
+  {"event":"labeled","label":{"name":"specter:more-budget"},"created_at":"2026-01-03T00:00:00Z","actor":'"$1"'}]]'; }
+more32 '{"login":"mallory","type":"User"}'; keepj=1; org32 "$S/t" "$PT"; keepj=
+[ "$rc" = 3 ] && [ "$kids" = 0 ] || fail "o32g: another login's specter:more-budget wanted no budget (rc=$rc kids=$kids): $out"
+more32 '{"login":"nik","type":"User"}'; keepj=1; org32 "$S/t" "$PT"; keepj=
+[ "$rc" = 4 ] && [ "$kids" = 1 ] || fail "o32g: a maintainer's specter:more-budget wanted task 1 run (rc=$rc kids=$kids): $out $err"
+# g: [REQ-V500-01] the budget is crossed inside the task: its second agent run never starts, the story waits with the comment. taskgen.py
+#    reports no cost, so the planner's --max-budget-usd counts for it ([REQ-V500-02])
+clean32 "$RT"; cap32=20; org32 "$S/t" "$PT"; cap32=
+[ "$rc" = 3 ] && [ "$kids" = 1 ] && [ "$(cat "$W"/journal/*.jsonl | grep -c '"event": "dispatch"')" = 1 ] \
+  && body32 organize 100-budget | grep -q 'story budget: 20.00 of 15 USD spent' && ! grep -q -- '--add-label' "$GL" \
+  || fail "o32g: a budget crossed in the task wanted one agent run and the comment (rc=$rc kids=$kids): $out $err $(body32 organize 100-budget)"
+more32 '{"login":"nik","type":"User"}'; keepj=1; cap32=1; more_usd=30; org32 "$S/t" "$PT"; keepj=; cap32=; more_usd=
+[ "$rc" = 4 ] && [ "$kids" = 2 ] || fail "o32g: the stopped task wanted a fresh start once there is budget (rc=$rc kids=$kids): $out $err"
+# g: [REQ-V500-03] the day's limit over another repository's journal waits too, and its comment asks for nothing
+clean32 "$RT"; day32=2; org32 "$S/t" "$PT"; python3 "$F/seed.py" journal 20260101T000000-4 \
+  '[{"event":"task_start","repo":"o/x","feature":"z"},{"event":"usage","total_cost_usd":2,"ts":"'"$(date -u +%Y-%m-%d)"'T00:00:00Z"}]'
+rm -f "$HOME/gh.prs"; keepj=1; org32 "$S/t" "$PT"; keepj=; day32=
+[ "$rc" = 3 ] && body32 organize 100-budget | grep -q 'day limit: .* of 2 USD spent on this host' && body32 organize 100-budget | grep -q 'goes on by itself' \
+  || fail "o32g: a day limit wanted a wait with its comment (rc=$rc): $out $(body32 organize 100-budget)"
+# g: [REQ-V500-08] specter:stop on the control issue: control.py ends the running organizer, its task and the hanging agent's box, exit 3;
+#    the next pass starts nothing until a maintainer lifts it, and a STOP file made by hand stays
+ctl32() { _p=$PATH; export PATH="$FB:$PATH"; crc=0; cout=$(runpy "$O/control.py" --config "$C.4" 2>&1) || crc=$?; PATH=$_p; }
+stop32() { python3 "$F/seed.py" events 109 "$(python3 -c 'import json,sys
+e = lambda k, at, who: {"event": k, "label": {"name": "specter:stop"}, "created_at": at, "actor": who}
+off = [e("unlabeled", "2026-01-03T00:00:00Z", {"login": w, "type": "User"}) for w in sys.argv[1:]]
+print(json.dumps([[e("labeled", "2026-01-02T00:00:00Z", None)] + off]))' "$@")"; }
+clean32 "$RT"; ctl=109; rm -f "$LOG"; export FAKE_DOCKER_HANG=1; org32 "$S/t" "$PT" & bg=$!
+i=0; while ! cat "$W"/journal/*.jsonl 2>/dev/null | grep -q '"event": "dispatch"' && [ "$i" -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+ctl=; unset FAKE_DOCKER_HANG; ctl32
+[ "$crc" = 0 ] && body32 control status | grep -qx -- '- state: running' || fail "o32g: control.py wanted a running line (rc=$crc): $cout"
+stop32; ctl32; wait "$bg" || true
+[ "$crc" = 3 ] && body32 control status | grep -q -- '^- state: stopped (the label specter:stop' && grep -qx -- '--- kill' "$LOG" \
+  || fail "o32g: specter:stop wanted exit 3, the status and the box killed (rc=$crc): $cout $(body32 control status)"
+i=0; while ps -A -o args | grep -v grep | grep -q "organize.py --config $C.4" && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
+[ "$i" -lt 100 ] || fail "o32g: the organizer outlived specter:stop"
+ctl=109; org32 "$S/t" "$PT"; [ "$rc" = 3 ] && [ "$kids" = 0 ] || fail "o32g: a stopped line wanted no child (rc=$rc kids=$kids): $out"
+stop32 mallory; org32 "$S/t" "$PT"; [ "$rc" = 3 ] && [ "$kids" = 0 ] || fail "o32g: another login lifted the stop (rc=$rc): $out"
+stop32 nik; touch "$W/STOP"; ctl32; [ "$crc" = 3 ] && [ -e "$W/STOP" ] || fail "o32g: the STOP file must stay and stop (rc=$crc): $cout"
+rm -f "$W/STOP"; org32 "$S/t" "$PT"; ctl=
+[ "$rc" = 4 ] && [ "$kids" = 1 ] || fail "o32g: a maintainer's removal wanted task 1 run (rc=$rc kids=$kids): $out $err"
 # j: [REQ-V255-12] a spec that fails spec_lint at the tip the child runs at: the child exits 2 naming the failed precondition, and
 #    the story is held at board with that line
 fx32 "$S/j" '- [ ] 1 do it — [REQ-F-99]\n'; clean32 "$RMT"; org32 "$S/j" "$PLAT"

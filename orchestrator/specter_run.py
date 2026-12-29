@@ -83,6 +83,7 @@ def main(argv=None, state=STATE):
     t.add_argument("--sandbox", type=Path, required=True)
     t.add_argument("--plan", type=int, help="plan issue number: turns platform mode on (needs config platform, runtime container)")
     t.add_argument("--batch", help="the batch this run is one of: recorded on task_start")
+    t.add_argument("--budget", type=float, help="the story's USD budget for this run, in place of organize.story_usd (the organizer passes it)")
     b = sub.add_parser("board", help="write ~/.specter-run/board.html")
     b.add_argument("--open", action="store_true")
     b.add_argument("--demo", action="store_true", help="write board-demo.html from a synthetic run instead")
@@ -121,6 +122,8 @@ def main(argv=None, state=STATE):
     cfg = load_config(args.config, token=args.cmd != "cache")  # the fill dispatches no agent
     if args.cmd == "plan":
         return plan(Path.cwd(), args.feature, cfg)
+    if getattr(args, "budget", None) is not None:
+        cfg["story_usd"] = args.budget
     journal = Journal(datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S") + f"-{os.getpid()}")
     if args.cmd == "cache":  # the maintainer's own command: the only path to the fill (fill_reach_test.py)
         import core, depcache

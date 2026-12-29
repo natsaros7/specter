@@ -76,6 +76,7 @@ class SpecReview:
                        escalation.action("spec-sent-back")[1])
         except Halt as h:
             if h.code == 3:
+                self.budget(s, f)  # stopped at a limit: say so on the issue
                 raise Stop(h.reason)
             raise Held(s.n, f"spec station: {h.reason}", h.kind, f"read the planner's dispatch files in the run's evidence, {RELEASE}", cause=h.cause)
         return "spec-review", "waiting: spec approval"

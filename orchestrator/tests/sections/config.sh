@@ -210,6 +210,8 @@ rc=0; out=$(cd "$R/ok" && run --config "$C" plan ../x 2>&1) || rc=$?
 fi
 if sect o3 "runners: env, timeout, process groups"; then
 ut=$(python3 -B "$O/tests/dispatch_test.py" 2>&1) || fail "o3: dispatch_test.py failed: $ut"
+ut=$(python3 -B "$O/tests/limits_test.py" 2>&1) || fail "o3: limits_test.py failed (v500 the limits before a run): $ut"
+ut=$(python3 -B "$O/tests/spend_test.py" 2>&1) || fail "o3: spend_test.py failed (v500 the money limits): $ut"
 F="$O/fakes"; D="$TMP/o3"; mkdir -p "$D/cwd"; echo "REPORT: $D/report.md" > "$D/prompt"
 # drive <fake> <timeout_s> [env_pass]: runs run_role, prints the result dict as JSON
 drive() {

@@ -188,6 +188,32 @@ class PasslistModel(unittest.TestCase):  # #656 P2: the pass list's own model, f
         for bad in ("sonnet", 5, HOST["runners"]["builder"]["model"]):
             self.assertIn("passlist_model", dies(passlist_model=bad))
 
+class Limits(unittest.TestCase):  # v500
+    def test_should_keep_the_old_behaviour_when_no_new_key_is_set(self):
+        cfg = load()[0]
+        self.assertEqual({k: cfg[k] for k in ("story_usd", "day_usd", "month_usd", "more_usd", "pick_label", "control_issue")},
+                         {"story_usd": 15, "day_usd": None, "month_usd": None, "more_usd": 3, "pick_label": "specter:pick", "control_issue": None})
+
+    def test_should_refuse_a_bad_limit_label_or_issue_naming_the_key(self):
+        for k, bad in (("story_usd", (0, 201, "5", True, None)), ("day_usd", (0, 1001, "5", False)), ("month_usd", (0, 10001)), ("more_usd", (0, 201, None)),
+                       ("pick_label", ("pick", "specter:stop", "specter:pick x", "specter:pick&x", 3)), ("control_issue", (0, "7", True))):
+            for v in bad:
+                self.assertIn(f"organize.{k}", dies(organize={k: v}), v)
+
+    def test_should_refuse_an_organize_that_is_no_object(self):
+        self.assertIn("config: organize", dies(organize=5))
+
+    def test_should_refuse_a_day_or_month_limit_when_a_runner_has_no_cap(self):  # [REQ-V500-02]
+        rs = json.loads(json.dumps(HOST["runners"]))
+        for r in rs.values():
+            r["cmd"] = [a for i, a in enumerate(r["cmd"]) if "--max-budget-usd" not in (a, r["cmd"][i - 1])] + ["--max-budget-usd", "2"]
+        for k in ("day_usd", "month_usd"):
+            self.assertEqual(load(organize={k: 10}, runners=rs)[0][k], 10)
+        rs["inspector"]["cmd"] = rs["inspector"]["cmd"][:-2]
+        for k in ("day_usd", "month_usd"):
+            self.assertIn("runners.inspector.cmd", dies(organize={k: 10}, runners=rs))
+
+
 if __name__ == "__main__":
     os.environ.pop("CLAUDE_CODE_OAUTH_TOKEN", None)
     unittest.main(verbosity=0)

@@ -1,6 +1,6 @@
 # v500 Limits for an unattended factory — Requirements
 
-Status: Proposed
+Status: Done 2026-12-29 (one PR to main; spec approved by the maintainer in #928)
 
 Tracker: none yet (story issue after approval). Size M: the spend ledger, day and month limits, the wait when the Claude
 allowance is used up, the pick label as a setting, the stop for the whole factory.

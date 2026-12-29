@@ -81,6 +81,7 @@ class Platform:
         self.repo, self.cmd, self.issue, self.journal = pl["repo"], pl["token_cmd"], issue, journal
         self.bot, self.maintainers = self.login(pl["bot"]), pl["maintainers"]
         self.bot_user_id = pl.get("bot_user_id")
+        self.control = cfg.get("control_issue")  # v500: the issue whose specter:stop label stops every run on every host
         m = re.match(r"https?://[^/]+", pl.get("remote") or "")
         self.host = m.group(0) if m else "https://github.com"  # the one host the bot's helper answers
         self.url = pl.get("remote") or f"{self.host}/{self.repo}.git"  # every push and lookup names it: no remote of any checkout is trusted
@@ -289,6 +290,19 @@ class Platform:
             raise Stop("STOP file")
         if self.stopped():
             raise Stop("specter:stop label on the plan issue")
+        if self.line_stopped():  # guard: ORCH_SELFTEST_ONLY=o13
+            raise Stop("specter:stop label on the control issue")
+
+    def line_stopped(self):
+        """[REQ-V500-08] The control issue's newest specter:stop event: a label stops, whoever set it; only a maintainer's removal lifts it."""
+        if not self.control:
+            return False
+        e = next((e for e in reversed(self.events(self.control)) if e.get("event") in ("labeled", "unlabeled")
+                  and (e.get("label") or {}).get("name") == STOP), None)
+        a = (e or {}).get("actor") or {}
+        lifted = e and e["event"] == "unlabeled" and a.get("login") in self.maintainers and a.get("type") != "Bot" \
+            and not self.is_our_bot({**a, "type": "Bot"})
+        return bool(e and not lifted)  # guard: ORCH_SELFTEST_ONLY=o13
 
 
 def merged_tasks(plat, feature):
@@ -311,7 +325,8 @@ def start(cfg, issue, journal):
         print(f"platform: {e}", file=sys.stderr)
         return None, 2
     try:
-        why = "specter:stop label on the plan issue" if plat.stopped() else None
+        why = "specter:stop label on the plan issue" if plat.stopped() else \
+            "specter:stop label on the control issue" if plat.line_stopped() else None
     except PlatformError as e:
         plat.close()
         print(f"platform: {e}", file=sys.stderr)

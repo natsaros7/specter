@@ -54,6 +54,12 @@ def _stream(path):
         return [], None, False
 
 
+def last_result(report):
+    """The runner's closing result object (the final non-empty line, which the CLI writes itself), or None."""
+    last = _stream(f"{report}.stdout")[1]
+    return last if last is not None and last.get("type") == "result" else None
+
+
 def read_result(report):
     """The final `result` text of the runner's stdout next to the report: only the final non-empty line counts, as for usage
     (a line forged earlier never does). "" when there is none. Never raises."""
