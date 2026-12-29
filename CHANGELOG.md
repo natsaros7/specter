@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a builder's shell cannot slip in a CI workflow
+
+- `.github/workflows/*` and `.github/actions/*` are guarded paths. The box already refused its Write and Edit tools there, but a
+  file made with a shell command went unseen, and a pushed task branch would run it on GitHub with the repository's secrets. The
+  trust check now stops the task before the push. A task that names such a file is a by-hand task on the spec PR, as before.
+
 ### Added, the control room from any browser (v530)
 
 - `orchestrator/remote/`: one env file and two scripts give the control room a web address, behind a GitHub sign-in for the logins you

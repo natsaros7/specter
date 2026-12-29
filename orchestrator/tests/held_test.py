@@ -59,6 +59,12 @@ class HeldTest(unittest.TestCase):
     def test_should_keep_every_held_glob_in_guard_extra(self):
         self.assertTrue(set(workspace.HELD) < set(workspace.GUARD_EXTRA))  # the host refusal and the brief see the same globs
 
+    def test_should_guard_ci_workflow_and_action_files_when_a_shell_wrote_them(self):  # the box refuses only its Write and Edit tools
+        ws = base(self)
+        files = [".github/workflows/ci.yml", ".github/actions/setup/action.yml", "docs/workflows/ci.md", ".github/dependabot.yml"]
+        self.assertEqual(workspace.Workspace.guarded(ws, files), sorted(files[:2]))
+        self.assertEqual(workspace.Workspace.held(ws, files[:2], "container"), [])  # hard: naming one in a task does not let it through
+
     def test_should_leave_held_globs_out_when_asked(self):
         ws = base(self)
         self.assertEqual(workspace.Workspace.guarded(ws, self.FILES, held=False),

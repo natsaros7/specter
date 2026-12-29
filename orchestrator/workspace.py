@@ -27,8 +27,10 @@ from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 # [REQ-V450-01] Held: the gate-runner and toolchain homes. In container runtime a task may change one it names, and its PR then
 # waits for the maintainer (Workspace.held); every other guarded path is hard, and so is every path in host runtime.
 HELD = ["scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", "*/mvnw", "*/mvnw.cmd", "*/.mvn/*", ".sdkmanrc", "*/.sdkmanrc", ".nvmrc", "*/.nvmrc"]
+# CI workflows and actions: a pushed task branch runs them on GitHub with the repository's secrets. The box refuses its Write and
+# Edit tools there (BOX_REFUSES), but a builder with a shell can still create one, so the trust check must see it.
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
-               *HELD]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
+               ".github/workflows/*", ".github/actions/*", *HELD]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 # shortcut: CI workflows only, the one refusal seen on a real run (#830); add a glob when a box run refuses another path
 BOX_REFUSES = (".github/workflows", ".github/workflows/*")  # the box's agent asks a grant for these writes, which a headless run never gets
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
