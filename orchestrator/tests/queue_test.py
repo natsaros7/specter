@@ -57,6 +57,15 @@ class Line(organize.Organizer):
     def story_pr(self, s, f):
         self.did.append(("story_pr", s.n))
 
+    def budget(self, s, f):
+        pass
+
+    def spec_step(self, s):
+        self.did.append(("spec", s.n))
+        return self.after_spec
+
+    after_spec = ("spec-review", "waiting: spec approval")
+
     def story_end(self, s, f):
         self.did.append(("story_end", s.n))
 
@@ -90,6 +99,18 @@ class QueueTest(unittest.TestCase):
             self.assertEqual((rc, line.did, out[-1]), (0, did, "next-pick: --past 1"), st)
             self.assertEqual(line.picks(), [(1, "next"), (2, "queued")], st)  # this pass carried story 1: its journal is story 1's alone
 
+    def test_should_name_a_story_whose_spec_this_pass_just_wrote(self):  # two fresh picks: the second must not wait for a restart
+        line = Line({1: "spec", 2: "spec"})
+        rc, out = line.go()
+        self.assertEqual((rc, line.did, out[-1]), (0, [("spec", 1)], "next-pick: --past 1"))
+        line = Line({1: "spec"})
+        line.after_spec = ("spec", "the spec station writes the spec")
+        self.assertFalse([l for l in line.go()[1] if l.startswith("next-pick")])
+
+    def test_should_read_past_as_issue_numbers_only(self):
+        self.assertEqual(pick_order.past_of("1,22, 3"), (1, 22))
+        self.assertEqual(pick_order.past_of("²,x,,-4"), ())
+
     def test_should_carry_the_pick_after_the_ones_the_driver_names(self):
         line = Line({1: "spec-review", 2: "review", 3: "tasks", 4: "tasks"})
         rc, out = line.go(1)
@@ -102,7 +123,7 @@ class QueueTest(unittest.TestCase):
     def test_should_exit_0_with_no_next_pick_line_when_every_pick_waits(self):
         line = Line({1: "spec-review", 2: "review"})
         rc, out = line.go(1, 2)
-        self.assertEqual((rc, out, line.did), (0, ["organize: no story to carry (the rest waits on you)"], []))
+        self.assertEqual((rc, out, line.did), (0, ["organize: no story to carry (nothing picked, or every pick is passed by, held, stopped or done)"], []))
 
     def test_should_name_the_story_and_write_nothing_when_dry_run(self):
         line = Line({1: "decision", 2: "tasks"}, dry=True)

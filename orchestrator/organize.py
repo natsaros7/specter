@@ -311,11 +311,11 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 self.journal.write("preflight_refused", what=r.what, fix=r.fix)
                 print(f"preflight: {r.what}; fix: {r.fix}")
                 return 2
-        s = st = more = None
+        s = st = step = None
         try:
             s = self.choose(past=past) if past else self.choose()  # the stubs of older tests take no argument
             if s is None:
-                print(f"organize: no story to carry ({'the rest waits on you' if past else 'nothing picked, or every pick is held, stopped or done'})")
+                print(f"organize: no story to carry (nothing picked, or every pick is {'passed by, ' * bool(past)}held, stopped or done)")
                 return 0
             self.plat.issue = s.n  # the stop label is read on the picked issue
             self.cfg["story_usd"] = self.cfg.get("story_usd", 15) + spend.more(s.ev, s.at, self.human) * self.cfg.get("more_usd", 3)
@@ -324,9 +324,8 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
             self.save(s)
             self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
             print(f"story #{s.n}: stage {st}; next: {step}")
-            more = pick_order.waits(st, step) and f"next-pick: --past {','.join(map(str, (*past, s.n)))}"  # the driver takes the next pick
             if self.dry:
-                return print(more) or 0 if more else 0
+                return pick_order.onward(past, s.n, st, step)
             if st in ("tasks", "bar-merge", "decision", "close"):
                 self.story_pr(s, s.m["feature"])
             if st == "stopped":
@@ -353,7 +352,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
             return self.hold(h, st, s and s.m.get("feature"))
-        return print(more) or 0 if more else 0
+        return pick_order.onward(past, s.n, st, step)
 
 
 def main(argv=None):
@@ -384,7 +383,7 @@ def main(argv=None):
         return 2
     try:
         org = Organizer(plat, journal, args.dry_run or args.survey, cfg, sandbox)
-        return org.survey() if args.survey else org.run(tuple(int(n) for n in args.past.split(",") if n.isdigit()))
+        return org.survey() if args.survey else org.run(pick_order.past_of(args.past))
     except Stop as e:
         journal.write("stopped", reason=str(e), round=0)
         print(f"stopped: {e}")

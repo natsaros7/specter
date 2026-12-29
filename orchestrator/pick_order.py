@@ -31,6 +31,18 @@ def waits(stage, step):
     return stage == "stopped" or stage in ("spec-review", "decision", "review") and step.startswith("waiting:")
 
 
+def onward(past, issue, stage, step):
+    """organize's exit 0: before it, the last line that sends the driver past this story when only the maintainer moves it."""
+    if waits(stage, step):
+        print(f"next-pick: --past {','.join(map(str, (*past, issue)))}")
+    return 0
+
+
+def past_of(text):
+    """--past's issue numbers; anything else in it is dropped."""
+    return tuple(int(n) for n in text.split(",") if n.isascii() and n.isdigit())
+
+
 def row(at, issue, why):
     """One pick as the up_next journal line carries it (REQ-V390-02)."""
     title = issue.get("title")

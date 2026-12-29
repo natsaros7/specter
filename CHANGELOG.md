@@ -11,6 +11,7 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   longer keeps every later pick queued. Its organizer pass ends with a last line `next-pick: --past <issues>`, and the driver
   (`tests/live/factory/line.py`) starts the organizer again with `--past`: that pass carries the next pick. Up next shows a
   passed-by story as `waiting`. After each merge the driver reads the waiting stories again, so an approval is picked up.
+  That costs one more organizer start per waiting story after each merge (its preflight and pick reads, no agent).
 - Run by hand without the driver, `organize.py` behaves as before, plus that last line.
 - Mind the order of dependent stories: a later story is now specified and built from the default branch while an earlier one
   still waits for its merge, so it does not see the earlier story's code. Pick a story that builds on another after that one merged.
