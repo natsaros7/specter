@@ -146,6 +146,11 @@ class CarryTest(unittest.TestCase):
         self.assertIn("the build manager's carried release", text)
         self.assertIn("settles only the two-way door it names inside the spec. It cannot lower the bar", text)
 
+    def test_should_tell_the_seat_that_only_the_build_managers_record_reaches_the_rerun(self):  # task 1 review advisory
+        text = " ".join((PROMPTS / "manager.md").read_text().split())
+        self.assertIn("When you are the build manager, the rerun's builder, fix, pass-list and inspector agents get your decision record", text)
+        self.assertIn("Other seats' reruns start fresh.", text)
+
 
 if __name__ == "__main__":
     unittest.main()

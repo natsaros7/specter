@@ -163,6 +163,8 @@ class StoryPR:
             esc = Counter(str(e.get("rung")) for ev in evs for e in ev if e.get("event") == "escalated")
             rows.append(f"| {n} | {len(evs)} | {', '.join(codes)} | {rounds} | {sum(map(self.cost, evs)):.2f} | "
                         f"{', '.join(f'{r}: {c}' for r, c in sorted(esc.items())) or 'none'} | {sum(e.get('event') == 'released' for ev in evs for e in ev)} |")
+        under = [str(n) for n in sorted(runs, key=str)  # [REQ-V520-03] the Planner's fix round ran: a seat or a lens has its own role
+                 if any(e.get("event") == "dispatch" and e.get("role") == "planner" for ev in runs[n] for e in ev)]
         spec = s.m.get("spec_pr") and self.pr(f"orch/{f}/spec", s.m["spec_pr"], "number,mergedBy")
         merges = int(bool(spec and self.human({"actor": spec.get("mergedBy")})))
         removed = lambda ev: sum(e.get("event") == "unlabeled" and (e.get("label") or {}).get("name") == ESCALATED and self.human(e) for e in ev)
@@ -170,7 +172,8 @@ class StoryPR:
         text = ("Retro input: numbers read from the journals and the platform, for the session's retro.md; it decides nothing.\n\n"
                 "| Task | Runs | Exit codes | Fix rounds | Cost (USD) | Escalations by rung | Releases |\n|---|---|---|---|---|---|---|\n"
                 + ("\n".join(rows) or "| none | 0 | | 0 | 0.00 | none | 0 |")
-                + f"\n\n- lead time, pick to story PR: {hours(s.at, pr.get('createdAt'))} h\n"
+                + f"\n\n- under-specified (needed the Planner's fix round): {('tasks ' + ', '.join(under)) if under else 'none'}"
+                + f"\n- lead time, pick to story PR: {hours(s.at, pr.get('createdAt'))} h\n"
                 f"- maintainer touches: {1 + merges + rel} (the pick, {merges} spec merge, {rel} removals of specter:escalated)\n"
                 f"- total cost: {spent:.2f} USD (local journals only)")
         key = f"key={s.n}-retro"

@@ -152,10 +152,13 @@ class OrderGateTest(unittest.TestCase):
         (n, obj, key, text), = self.o.plat.posted
         self.assertEqual((n, obj, key), (102, "escalation", "task=f/2 run=org-1"))
         self.assertIn("conflicts", text)
-        self.assertIn("- rung: board", text)
+        self.assertIn("- rung: build manager (until the seat exists: the session acting in it)", text)  # [REQ-V520-02]
+        self.assertNotIn("rung: board", text)
         self.assertIn("close this PR, delete its branch and remove the label; the next run reruns the task on the new tip", text)
         self.assertIn("CONFLICT (content): Merge conflict in shared.txt", text)
         self.assertEqual(self.o.plat.order, ["comment", "label"])  # a failed post leaves the PR unlabelled, so the next pass posts again
+        self.o.plat._list, self.o.plat._find = (lambda path: [{"body": text, "html_url": "https://x/102#c"}]), (lambda items, *a: items[0])
+        self.assertEqual(self.o.hold_line("f", 2, {"number": 102}), "- task 2: https://x/102#c (rung build manager)")  # the holds comment
 
     def test_should_cap_the_conflict_lines_of_the_comment(self):
         git(self.w, "checkout", "-q", "t2")
@@ -189,6 +192,7 @@ class OrderGateTest(unittest.TestCase):
         self.assertEqual((out, len(runs), self.printed.getvalue()), (None, 1, ""))
         self.assertEqual(self.o.plat.labels, [(102, "specter:escalated")])
         self.assertIn("FAIL: test_x broke", self.o.plat.posted[0][3])
+        self.assertIn("\n- rung: build manager (until the seat exists: the session acting in it)\n", self.o.plat.posted[0][3])
 
     def test_should_try_the_next_waiting_pr_after_a_held_one(self):
         git(self.w, "checkout", "-q", "t2")

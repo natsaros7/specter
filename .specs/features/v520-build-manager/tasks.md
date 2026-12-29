@@ -39,7 +39,7 @@ No config key. No installer change.
   now shares, posts `NOTE_CARRIED` and puts run and sha256 on the reset row; `Route.release_line` finds a live one;
   `meeting.Meeting.carry` proves either carry (`CARRIES`) and `second_halt` acts on the Board's only; `escalate.released_by`
   prints the line. `release_test.py` (9 tests) runs from o22; o23a's rerun now carries the record; 15 mutants, each red.
-- [ ] 2 **The order gate's hold names the build manager; the retro lists under-specified tasks.** One rung line; one retro line · after: 1 — [REQ-V520-02] [REQ-V520-03] [REQ-V520-05]
+- [x] 2 **The order gate's hold names the build manager; the retro lists under-specified tasks.** One rung line; one retro line · after: 1 — [REQ-V520-02] [REQ-V520-03] [REQ-V520-05]
   Touches: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input class),
   `orchestrator/README.md` (the order gate's hold and the retro input).
@@ -50,6 +50,10 @@ No config key. No installer change.
   code. Guarded: built by hand on deep; deep adversarial review
   Verify: `cd orchestrator && python3 -B tests/order_gate_test.py && python3 -B tests/inspection_test.py` exits 0; then
   the full gates through `gates.py --head`
+  Built 2026-12-29 (#597): `task_loop.py#order_gate` writes `escalation.RUNG.format(escalation.BUILD, escalation.SEAT)`;
+  `story_pr.py#retro_input` adds the under-specified line below its table (a `dispatch` with role `planner` in any of the
+  task's runs). order_gate_test checks both holds' rung and `hold_line`; inspection_test gains `RetroInputTest` (2 tests,
+  the first of `retro_input`); 6 mutants, each red. Task 1's review advisory folded in: release_test checks manager.md.
 - [ ] 3 **Docs and proof.** The seat's line in the roster and the card, the playbooks, the org chart, the operating model page, CHANGELOG · after: 1, 2 — [REQ-V520-04]
   Touches: `kit/roles/README.md` (Seat today), `kit/roles/build-manager.md` (seat line; shell blocks per Q3, marked as the coordinator's reading),
   `kit/playbooks/parallel.md`, `kit/playbooks/next-task.md` (the "Until the code for that seat lands" line),
