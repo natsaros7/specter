@@ -29,7 +29,7 @@ from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 HELD = ["scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", "*/mvnw", "*/mvnw.cmd", "*/.mvn/*", ".sdkmanrc", "*/.sdkmanrc", ".nvmrc", "*/.nvmrc"]
 # CI workflows and actions: a pushed task branch runs them on GitHub with the repository's secrets. The box refuses its Write and
 # Edit tools there (BOX_REFUSES), but a builder with a shell can still create one, so the trust check must see it.
-# shortcut: an existing push-triggered workflow still runs the branch's build files; check Actions at onboarding before a repo has them on.
+# A workflow the repo already has still runs the branch's build files: onboard.actions sees that such a run holds nothing to steal.
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                ".github/workflows/*", ".github/actions/*", *HELD]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
 # CI workflows: refused on every account seen (#830). What one account's managed settings refuse besides (#894: `*.sh`) is the
