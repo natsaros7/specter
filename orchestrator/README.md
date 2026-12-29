@@ -25,7 +25,7 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   the spec lints) and prints `preconditions: ok`, `ready: <task numbers>` and each ready task's design Touches (`none declared
   (runs alone)` without them), then `batch: <task numbers> (max_agents N; worst case M dispatches)` (`batch.py#form`, v090 task 14:
   ready tasks in number order whose Touches paths do not overlap, at most `max_agents`; adjacent checkbox lines may share one,
-  since a batch's PRs carry no tick (v490); nothing runs a batch yet), then a `warning:` line for each ready task whose Touches or own text names a path the trust
+  since a batch's PRs carry no tick (v490); the organizer's task loop runs it, below), then a `warning:` line for each ready task whose Touches or own text names a path the trust
   check guards: a by-hand task (#754), or in the container runtime a held path whose PR waits for the maintainer (v450); a failed precondition prints `preconditions: FAIL`, one line each, and exits 1.
 - **`task <feature> <n> --sandbox <dir>`** (`task.py`) runs the pass list, the build round and the gates in worktrees under
   `~/.specter-run/work/<run-id>/`, then the tier label, a review by the Inspector in a separate detached worktree of the head,
@@ -147,7 +147,8 @@ run in a second, network-less container (with `gate_docker` on, the gate reaches
    that pins its JDK in a root `.sdkmanrc`, or with `gate_docker`, also build the toolchain and gate images, after the box:
    `docker build -f orchestrator/container/gate.Dockerfile --target toolchain -t specter-toolchain:0.2 orchestrator/container`
    and `docker build -f orchestrator/container/gate.Dockerfile --target gate -t specter-gate:0.2 orchestrator/container`, then set
-   `"gate_image": "specter-gate:0.2"`. The run installs the pinned JDK once into the `specter-jdk` volume; with `gate_docker`,
+   `"gate_image": "specter-gate:0.2"`. The run installs the pinned JDK once into the `specter-jdk` volume (one install at a
+   time: the toolchain lock); with `gate_docker`,
    stack gates (compose) run against the gate run's own daemon, whose fixed ports live in its sidecar's network namespace, so
    two runs never clash.
 2. Fill the project's gate cache (`gate_cache`, v420) from the default branch: `python3 <specter>/orchestrator/specter_run.py
@@ -334,12 +335,14 @@ a time unless one is held) to a draft story PR. One call reads the story's stage
 its pick order as `up_next` (each pick with its verdict from `pick_order.py`, those after the carried one `queued`) at no extra
 platform call; `--survey` journals every pick's verdict and takes no step (a dry run, exit 0). The spec station
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
-within `organize.story_usd`; `story_pr.py` opens and fills the draft story PR. At close, after the tip is gated, `follow_up.py`
+within `organize.story_usd`, or above `max_agents: 1` the pass's batch at once (`batch_run.py`, v490: `plan`'s batch, cut to what the Docker
+VM's memory holds, each member a child on its own clone of the sandbox at the tip under `<state>/work/batch-<id>/`; every exit is
+collected before the loop acts on any, and a clone whose child failed stays for the maintainer until story end); `story_pr.py` opens and fills the draft story PR. At close, after the tip is gated, `follow_up.py`
 runs the orchestrator's own `kit/scripts/inspection.py follow-up` as a child and files the story's one follow-up issue
 (`specter:follow-up`, marker `follow-up story=<feature>`; a rerun edits one bot comment on it in place) from the merged task PRs'
 advisories and the requirements' Out of scope; section 6 names it, and a failure is a line there with the command, never a
 hold. At story end `operations.py` removes the ended
-runs' containers, networks and work dirs, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
+runs' containers, networks, work dirs and kept batch clones, the sandbox's local `orch/<feature>/*` branches but `integration`, and stale worktree
 registrations; a live run keeps everything, journals stay, remote branches are listed, never deleted, and a failure is a line
 in the one digest it posts (on `organize.status_issue` when set), never a hold. Exit: 0 waiting on a person or nothing picked, 1 held,
 2 bad input, 3 stopped, 4 a task PR waits for the bar. Exit 4 comes from the order gate (`task_loop.py#bar_merge`, v490): a PR

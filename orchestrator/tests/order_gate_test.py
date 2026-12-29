@@ -166,6 +166,17 @@ class OrderGateTest(unittest.TestCase):
         self.bar()
         self.assertEqual(self.o.plat.posted[0][3].count("CONFLICT ("), 15)
 
+    def test_should_cut_a_conflict_line_over_a_long_file_name(self):
+        name = "d" * 230 + ".txt"  # a path an agent chose: its CONFLICT line runs past 200 characters
+        git(self.w, "checkout", "-q", "t2")
+        self.commit("task 2 edits a long name", {name: "two\n"})
+        self.push("orch/f/task-2")
+        git(self.w, "checkout", "-q", "integration")
+        self.move_tip({name: "three\n"})
+        self.bar()
+        lines = [l for l in self.o.plat.posted[0][3].splitlines() if l.startswith("CONFLICT")]
+        self.assertEqual([len(l) for l in lines], [200])
+
     def test_should_hold_infra_and_print_nothing_when_the_head_branch_is_gone(self):
         self.o.plat.rows = [pr(6, 106)]  # no orch/f/task-6 on the remote
         with self.assertRaises(Held) as e:
