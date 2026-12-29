@@ -72,4 +72,5 @@ No config key. No installer change.
   Built 2026-12-29 (#597): the roster, the card (seat line; the shell-blocks line marked as the coordinator's reading),
   `next-task.md`, `escalate.md`, the guardrails prompt row, the operating model page, the deck sentence and CHANGELOG; the
   org chart regenerated. The `parallel.md` line is the Board's record (5 of 5 for A, on #597). Task 2's review advisory
-  folded in: `RetroInputTest` puts task 4's planner run first, so a mutant reading only a task's last run goes red.
+  folded in: `RetroInputTest` puts task 4's planner run between two builder runs, so a mutant reading only a task's
+  first or last run goes red. Review r1's blocker fixed: the card and design.md Q3 a say what the code does with a shell write.
