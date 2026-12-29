@@ -49,6 +49,17 @@ print(" ".join("%s:%s" % (p["issue"], p["why"]) for p in u[-1]["picks"]) if u el
 [ "$(up30)" = "101:next 100:queued" ] || fail "o30c: the pass journals its pick order, the rest queued: $(up30)"
 rm -rf "$W/journal"; tok30=; org30 --survey; unset tok30; [ "$rc" = 0 ] && [ "$(up30)" = "101:next 100:queued" ] \
   || fail "o30c: a survey, with no agents' token (#835), reads valid picks behind the first as queued (rc=$rc): $(up30) $out"
+# c: [REQ-V500-07] with pick_label specter:pick-vps only that label picks; an issue with a second pick label is skipped and journaled
+python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); c["organize"]={"pick_label":"specter:pick-vps"}
+json.dump(c,open(sys.argv[2],"w"))' "$S/a.json" "$S/v.json"
+vps30() { pk30 "$NIK" | sed 's/specter:pick/specter:pick-vps/'; }; cfg30="$S/v.json"
+clean30; echo specter:pick-vps >> "$HOME/gh.nolabels"; sd30 issue '{"labels":["specter:pick"]}'; sd30 issue '{"labels":["specter:pick","specter:pick-vps"]}'
+sd30 events 100 "[[$(pk30 "$NIK")]]"; sd30 events 101 "[[$(pk30 "$NIK"),$(vps30)]]"; org30 --dry-run
+[ "$rc" = 0 ] && ! said30 '^story #' && [ "$(printf '%s\n' "$jr" | grep '"event": "pick_ignored"' | grep -c '"issue": 101')" = 1 ] \
+  || fail "o30c: another label's pick and a two-label issue wanted no story (rc=$rc): $out $jr"
+sd30 issue '{"labels":["specter:pick-vps"]}'; sd30 events 102 "[[$(vps30)]]"; org30 --dry-run
+said30 '^story #102: stage spec; ' || fail "o30c: the issue with specter:pick-vps alone wanted (rc=$rc): $out"
+cfg30=
 # d: a deleted marker while an open bot spec PR names the issue holds the story at maintainer; a dry run of it writes nothing
 clean30; picked30 100; sd30 pr '{"headRefName":"orch/g/spec","headRefOid":"x","body":"s\n\n<!-- specter:bot obj=spec key=g issue=100 head=x -->\n"}'
 org30 --dry-run; [ "$rc" = 1 ] && said30 'stage held' && ! wrote30 || fail "o30d: a dry run of a hold wanted exit 1 and no write (rc=$rc): $out"

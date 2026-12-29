@@ -13,6 +13,7 @@ from pathlib import Path
 import build
 import escalation
 import core
+import spend
 from board_model import load_events
 from platform_gh import PlatformError, Stop, merged_tasks
 from resume import ESCALATED
@@ -111,6 +112,7 @@ class TaskLoop:
                 print(f"bar-merge: #{p['number']} feature={f}")
                 return 4
             if rc == 3:
+                self.budget(s, f)  # stopped at a limit: say so on the issue
                 raise Stop(f"task {n} stopped")
             if rc != 1:
                 raise Held(s.n, f"task {n} exited {rc}: {err}", "decision", f"read the run's journal and fix the input, {RELEASE}",
@@ -183,7 +185,7 @@ class TaskLoop:
         batch: the id passed as `--batch` (v490: every child above one agent)."""
         cli = Path(__file__).with_name("specter_run.py").resolve()
         argv = [sys.executable, str(cli), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox), "--plan", str(s.n),
-                *(("--batch", batch) if batch else ())]
+                "--budget", str(self.cfg.get("story_usd", 15)), *(("--batch", batch) if batch else ())]
         t0 = time.monotonic()
         p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists
                              errors="replace")
@@ -209,34 +211,28 @@ class TaskLoop:
         return [ev for _, ev in self.story_journals(s, f)]
 
     def story_journals(self, s, f):
-        """(journal path, events) of each journal journals() reads: the one story filter; a path's stem is its run id. ~/.specter-run is
-        shared by every repo on the machine, so the event must name this platform repo: one that names none counts for no story."""
-        repo = self.plat.repo
-        out = []
-        for j in sorted((self.journal.root / "journal").glob("*.jsonl")):
-            ev = []
-            for line in j.read_text(errors="replace").splitlines():
-                try:
-                    ev.append(json.loads(line))
-                except ValueError:
-                    continue
-            ev = [e for e in ev if isinstance(e, dict)]
-            if any(e.get("repo") == repo and (e.get("event") == "task_start" and e.get("feature") == f
-                                              or e.get("event") == "organize_stage" and e.get("issue") == s.n) for e in ev):
-                out.append((j, ev))
-        return out
+        """(journal path, events) of each journal journals() reads (spend.story_journals); a path's stem is its run id."""
+        return spend.story_journals(self.journal.root, self.plat.repo, f, s.n)
 
-    @staticmethod
-    def cost(ev):
-        return sum(c for e in ev if e.get("event") == "usage" and type(c := e.get("total_cost_usd")) in (int, float))
+    cost = staticmethod(spend.cost)
 
     def budget(self, s, f):
-        """[REQ-V210-09] Hold at board when the journals of this feature's runs and of this story's organizer runs cost the cap or more.
-        shortcut: the story budget reads local journals only, read the plan comment's cost lines when runs span machines"""
-        spent, cap = sum(map(self.cost, self.journals(s, f))), self.cfg.get("story_usd", 15)
-        if spent >= cap:  # guard: ORCH_SELFTEST_ONLY=o32
-            raise Held(s.n, f"over budget: {spent:.2f} of {cap} USD", "decision", f"raise organize.story_usd in the run config or close the story, {RELEASE}",
-                       cause=escalation.CORRECT)
+        """[REQ-V500-04] At a money limit (REQ-V210-09's story budget, the day's, the month's): one comment on the issue, then Stop, so the
+        story waits unlabelled and a later pass goes on. While the Claude allowance is used up: Stop.
+        shortcut: the limits read local journals only, read the plan comment's cost lines when runs span machines"""
+        why = spend.refuse(self.cfg, self.journal.root, (self.plat.repo, f, s.n))
+        if why:  # guard: ORCH_SELFTEST_ONLY=o32
+            more = self.cfg.get("more_usd", 3)
+            wait = "nothing to do: the factory goes on by itself once the day or the month is over"
+            go = (f"a maintainer adds the label `{spend.MORE}` to this issue: each time gives this story {more} USD more (remove it first when it is "
+                  "already there)") if why.startswith("story") else "a look at the journal folder on the host" if "cannot be read" in why else wait
+            text, key = f"The factory waits. {why}.\n\nTo go on: {go}.", f"key={s.n}-budget"
+            found = self.plat.find_comment(s.n, "organize", key)
+            if not (found and found["body"].startswith(text + "\n\n<!--")):  # guard: ORCH_SELFTEST_ONLY=o32
+                self.plat.post_comment(s.n, "organize", key, text, found)
+        why = why or spend.waiting(self.journal.root)
+        if why:
+            raise Stop(why)
 
     def hold_line(self, f, n, pr, run=None):
         """One line of the holds comment: the task, its escalated item (a comment on its PR, else an issue) and that item's rung. A task

@@ -40,7 +40,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | O11 | O |  | Open draft story PR when integration is ahead of main | script |  | `orchestrator/story_pr.py#story_pr` | K42, K48 | held `infra` (gh pr create failed, the scanner did not load) |
 | O12 | O |  | Act on stage | script |  | `orchestrator/organize.py#run` | - | - |
 | O13 | O |  | DECISION task: a human ticks it in the integration branch | human |  | GitHub, `orchestrator/organize.py#run` | - | - |
-| S01 | S |  | Story budget | script |  | `orchestrator/organize.py#run` | K58 | held `decision` (over budget) |
+| S01 | S |  | Story budget | script |  | `orchestrator/organize.py#run` | K58 | exit 3 (waits, one comment on the card) |
 | S02 | S |  | Egress, worktrees at default tip, invariants | script |  | `orchestrator/spec_station.py#run`, `orchestrator/spec_station.py#setup` | K10, K13 | held `infra` |
 | S03 | S |  | Planner writes the spec (spec-1) | agent | planner | `orchestrator/spec_station.py#write`, `orchestrator/spec_station.py#draft` | K16, K17, K10, K18, K19, K21, K22, K23 | held at the dispatch halt's kind: `budget-build`, `infra`, `tripwire`, `decision` |
 | S04 | S |  | Accept: containment | script |  | `orchestrator/spec_station.py#accept`, `orchestrator/spec_station.py#changes` | K27, K19, K60 | held `tripwire` |
@@ -61,7 +61,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | S19 | S |  | Count the revision in the story marker | script |  | `orchestrator/spec_review.py#revise_step`, `orchestrator/organize.py#save` | K48 | exit 1 (platform error) |
 | S20 | S |  | One comment on the spec PR, section 1 replaced; back to S10 | script |  | `orchestrator/spec_station.py#announce` | K42, K48 | held `infra` (a platform write or gh pr edit failed: the commit is already pushed) |
 | L01 | L |  | STOP/label | script |  | `orchestrator/task_loop.py#run_tasks` | K48 | exit 3 (stop) |
-| L02 | L |  | Story budget | script |  | `orchestrator/task_loop.py#budget` | K58 | held `decision` (over budget) |
+| L02 | L |  | Story budget | script |  | `orchestrator/task_loop.py#budget` | K58 | exit 3 (waits, one comment on the card) |
 | L03 | L |  | Pick the lowest ready task at the integration tip | script |  | `orchestrator/task_loop.py#run_tasks` | K05 | exit 0 (nothing ready); exit 1 (only holds: holds comment) |
 | L04 | L |  | Move the sandbox to the tip | script |  | `orchestrator/task_loop.py#move` | K09 | held `infra` (lock held, git failed) |
 | L05 | L |  | Run child specter_run.py task <f> <n> --plan <issue> | script |  | `orchestrator/task_loop.py#child` | - | - |
@@ -204,7 +204,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | K55 | card guard | a card naming only hard guarded paths is skipped (held ones count as buildable in the container runtime) | script | `orchestrator/operations.py#card_guarded` |
 | K56 | Spec: line | author is a maintainer; preconditions hold at the default tip | script | `orchestrator/organize.py#feature` |
 | K57 | spec approval | spec PR merged by a maintainer, or a maintainer removed specter:escalated after another's merge; closed unmerged stops | script | `orchestrator/spec_review.py#approval` |
-| K58 | story budget | reported cost of this story's local journals stays under organize.story_usd | script | `orchestrator/task_loop.py#budget` |
+| K58 | story budget | before every agent run: the cost of this story's local journals stays under organize.story_usd, the host's under day_usd and month_usd; a run with no cost counts at its cap | script | `orchestrator/spend.py#refuse` |
 | K59 | child outcome | rc 0 leaves a non-draft, unlabelled task PR; rc 1 released -> rerun once | script | `orchestrator/task_loop.py#run_tasks` |
 | K60 | spec containment | exactly the 3 files of one new kebab feature folder, regular, absent at base, no orch/<f>/ branch | script | `orchestrator/spec_station.py#accept` |
 | K61 | spec lint | the base's spec_lint on the draft, and every buildable task has a Touches bullet naming more than tasks.md; one fix dispatch | script | `orchestrator/spec_station.py#draft` |
