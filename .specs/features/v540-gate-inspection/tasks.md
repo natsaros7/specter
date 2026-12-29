@@ -45,7 +45,8 @@ Deploy impact: kit. Projects get `kit/scripts/gate_report.py` and the wording of
   Do: run `python3 kit/scripts/gate_report.py --public` with one `--as OWNER/NAME=LABEL` per repository (aliases only in
   public text), then once with `--repo` for the scratch copy of specter, `--specs .specs`, its `--as` and `--public`; read each held
   red's escalation; write the recommendation; convene the Board with `convene.py` as design.md Q5 says; paste the tables,
-  the recommendation and the call into the ledger; check the ledger entry and each issue body against the local list of
-  private repository names; file one issue per proposed change
-  Verify: `grep -q "^## Gate inspection 1" docs/retro/ledger.md` exits 0; the Board's record is linked on #372; G1 and
+  the recommendation and the call into the ledger; check the ledger entry, each issue body, each Board record and the PR body
+  against `$SPECTER_PRIVATE_NAMES` (`test -s` on it, then `grep -qiF -f` must exit exactly 1); file one issue per proposed change
+  Verify: `grep -q "^## Gate inspection 1" docs/retro/ledger.md` exits 0; `test -s "$SPECTER_PRIVATE_NAMES"` exits 0 and
+  `grep -qiF -f "$SPECTER_PRIVATE_NAMES" docs/retro/ledger.md` exits 1; the Board's record is linked on #372; G1 and
   G4 through `gates.py --head --scope origin/main`

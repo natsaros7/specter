@@ -58,7 +58,7 @@ call. Nothing about a gate changes here.
 |---|---|---|
 | `too few runs` | under 10 runs | Nothing to judge; say so |
 | `look: flaky` | a flake | Read the two rounds; a flake is a Loosen or fix candidate |
-| `look: held` | 2 or more held reds, no catch | Read the escalations: a false positive is a Loosen candidate, a real defect a keep |
+| `look: held` | 2 or more tasks in the held column, no catch | Read the escalations: a false positive is a Loosen candidate, a real defect a keep |
 | `keep` | a catch | It earned its time at least once |
 | `never fired` | no red | A Retire candidate only if its problem is gone; preventive value is unknown |
 | `no signal` | otherwise | Nothing the data can say |
@@ -80,7 +80,8 @@ specter's current Gates table gives the rows. It writes a recommendation per gat
 numbers and from reading each held red's escalation. The Board
 meets once on that table (Q5) with `convene.py`; its call, the numbers and the recommendation go into `docs/retro/ledger.md`
 as `## Gate inspection 1`, and every proposed change becomes an issue. Before the push and before each issue is filed,
-the text is checked against the private repository names, a local list kept outside the repository. A loosening or retirement is a later PR the
+the text is checked against the private repository names in the file `$SPECTER_PRIVATE_NAMES` names (outside the
+repository): `test -s` on the list, then `grep -qiF -f` must exit exactly 1, so a missing or empty list fails closed. A loosening or retirement is a later PR the
 maintainer merges.
 
 ### Everything else stays ([REQ-V540-06])
@@ -181,7 +182,7 @@ post stay open for later inspections.
   folder, on `--specs` without `--repo`, and on a Gates table that does not parse.
 - Mutants, each run on a copy: a catch counted at the same commit; a held red counted on an environment halt; an
   environment round read as red; an `infra` stop after a green round taken as an environment round; the cache-miss reason not taken as an environment
-  round; a red classified by any later `pass` instead of the first; the earlier reds of a held streak counted as other; a catch dropped because the run later stopped for a decision; an older
+  round; a red classified by any later `pass` instead of the first; the earlier reds of a held streak counted as other; the `look: held` hint counting red rounds instead of held tasks; a catch dropped because the run later stopped for a decision; an older
   journal's gate-cap halt ignored; local runs merged into one task; a catch
   counted twice for one task; the run threshold off by one; a `not run` row counted as a run; the label split at the
   first `: `; `|` printed unescaped; `--as` ignored; `--public` printing an unaliased group; the last `<<` line per label taken instead of the first. Each turns a
