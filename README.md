@@ -162,7 +162,7 @@ The installer wires the agents your project already uses (`.claude/`, `.codex/`,
 - **The factory is not in the kit.** The kit has no orchestrator, queue or scheduler. Only two things run without you:
   the pre-commit spec-sync hook, which a fresh install in a git repo adds (adopting an existing project skips it unless you
   pass `--hook`), and the auto-merge workflow, if you copy its template; `merge_bar.py` runs when the driver calls it. The orchestrator lives in
-  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox, and on a real repository it has carried one whole card to a merged story PR so far ([explainer](docs/overview/factory.html)).
+  [`orchestrator/`](orchestrator/README.md), runs one task at a time in a sandbox by default (up to three of a story at once when configured, each on its own copy), and on a real repository it has carried one whole card to a merged story PR so far ([explainer](docs/overview/factory.html)).
 - **The trust layer is not a security boundary.** It guards the profile (read at the base commit) and the evidence
   (read from merged history). It does not stop an agent with push rights, a repo that disables the hook, or tiers
   you set wrong.

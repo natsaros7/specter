@@ -783,7 +783,7 @@ def explainer():
          "Look and click, then paste one line.", '<span class="b code">code</span> REQ-V230-07, v230 spec_view.py'),
         ("The factory builds each task", "The Builder writes the code in a box. Your project's own gates run, then the Inspector reviews. "
          "A red check gets up to two fix rounds: the Builder's, then the Planner's.",
-         "One task at a time, in a box.", '<span class="b code">code</span> orchestrator/specter_run.py'),
+         "One task at a time by default, in a box.", '<span class="b code">code</span> orchestrator/specter_run.py'),
         ("Task PRs merge at the bar", "A green task PR merges into the integration branch. A PR the bar refuses is held for a person.",
          "Green merges. Refused waits.", '<span class="b code">code</span> kit/scripts/merge_bar.py · #368 v200'),
         ("You merge one story PR", "The last task merges. The factory opens the story PR. You read one PR and merge it to main.",

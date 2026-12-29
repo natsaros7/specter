@@ -73,8 +73,8 @@ key. No installer change.
   a ref under `refs/specter/order/`, `tip_run`); `gaterun.gate_lock(journal)` as a module function, taken by `tip_run`
   (`Halt(3)` to `Stop`, any other to `Held` infra; `TipGatesTest` takes it under a temp STATE). order_gate_test 13 (in
   section `batch`); task 2's two re-review advisories folded in (the close tick checks its blob before `branch -f`; a
-  red test for `keepends`). `organize.py` 393 lines, `operations.py` 391.
-- [ ] 4 **The batch in the task loop.** Form, fit, clones, N children at once, collect, signals; the toolchain lock; kept clones cleaned at story end · after: 3 — [REQ-V490-04] [REQ-V490-06]
+  red test for `keepends`). `organize.py` 398 lines and `operations.py` 397 after main's v500 and v510.
+- [x] 4 **The batch in the task loop.** Form, fit, clones, N children at once, collect, signals; the toolchain lock; kept clones cleaned at story end · after: 3 — [REQ-V490-04] [REQ-V490-06]
   Touches: `orchestrator/task_loop.py` (`run_tasks`, `child`, a batch spawn and collect; split to a new module if it
   passes 400 lines), `orchestrator/toolchain.py` (`prep`, `prep_node` under the toolchain lock; its `shortcut:`),
   `orchestrator/operations.py` (story-end cleanup of the story's `batch-*` dirs), a new
@@ -87,7 +87,13 @@ key. No installer change.
   the code
   Verify: `cd orchestrator && python3 tests/batch_loop_test.py` exits 0; the living-docs grep finds none of "only `plan`
   reads it", "nothing runs a batch" and "add a lock when runs go parallel"; then the full gates
-- [ ] 5 **Docs and proof.** The docs, v090's superseded tasks, CHANGELOG, and one selftest case end to end · after: 1, 4 — [REQ-V490-05]
+  Built 2026-12-29 (#332): a new `orchestrator/batch_run.py` (`BatchRun`, mixed into `TaskLoop`: `batch_of`, `fit`,
+  `run_batch`, `batch_dirs`); `TaskLoop.child_argv` and `run_of` shared by `child` and the batch; `run_tasks` acts on every
+  exit of a pass together. Fit counts one 1 GiB install, since the toolchain lock (`toolchain._install`,
+  `STATE/locks/toolchain.lock`) runs one at a time (#332 advisory; design.md's Fit says so). batch_loop_test 14 (in section
+  `batch`); 26 mutants, each red. Task 3's re-review advisories folded in: the conflict-line cap's red test, its two
+  `shortcut:` comments, the line count above. `task_loop.py` 328 lines, `operations.py` 398, after the review's advisories.
+- [x] 5 **Docs and proof.** The docs, v090's superseded tasks, CHANGELOG, and one selftest case end to end · after: 1, 4 — [REQ-V490-05]
   Touches: `kit/playbooks/organize.md`, `README.md` (the orchestrator's one-task line), `docs/run-the-factory.md` (the
   ready rule), `docs/reference.md` (the platform `after:` grammar), `.specs/features/v090-orchestrator/tasks.md` (tasks
   16 to 21: a superseded note), `CHANGELOG.md`, `orchestrator/tests/sections/batch.sh` (the end-to-end case), the
@@ -98,3 +104,9 @@ key. No installer change.
   Verify: `sh tests/gates.sh --docker --only G6` and G4 exit 0; the living-docs grep finds no doc saying the
   orchestrator "runs one task at a time" without the default named, and none saying a task is ready only when its
   `after:` tasks are ticked
+  Built 2026-12-29 (#332): G6 section `batchrun` (in `sections/batch.sh`): one organize pass runs tasks 1 and 2 as one batch
+  and names task 1's PR, a second pass order-gates task 2's PR over the moved tip, a third ticks both at close; red on
+  task 3's tree (no batch). The fakes take two children at once: the fake docker keeps one file per egress relay and
+  answers `docker info` from `$FAKE_DOCKER_LOG.mem`, the fake gh locks each call. Docs: the root README, `organize.md`,
+  `run-the-factory.md` (the ready rule), `reference.md` (`after: none`), the operating model's status row; v090 tasks
+  16 to 21 carry their superseded note; CHANGELOG. The deck and roadmap wait for the release refresh.

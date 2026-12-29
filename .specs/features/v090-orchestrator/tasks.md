@@ -244,6 +244,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (orchestrator code).
   - Amended (v200-integration-publishing): the tip gated is the integration branch's tip, not main's (Slice 3's
     amendment block).
+  Superseded by v490 (#332): the story tip is gated at close (v260) and each merge order before the bar; the evidence pause stays unbuilt, on #332.
 - [ ] 17 The batch line (O16, O18, O19): `specter_run.py batch <feature> --sandbox <dir> --plan <issue>`; without
   `--plan` or with `runtime: host` exit 2; STOP or the stop label exit 3; the repository lock
   `~/.specter-run/locks/repo-<owner>-<name>.lock` taken without blocking (held: exit 0), and taken by `task --plan` too
@@ -294,6 +295,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (orchestrator code).
   - Amended (v200-integration-publishing): the repository lock is one lock per integration branch, and the open-PR guard
     counts bot PRs into the same integration branch (Slice 3's amendment block).
+  Superseded by v490 (#332): the organizer's task loop runs the batch (`orchestrator/batch_run.py`); no `batch` command.
 - [ ] 18 The merge order gated before any merge, and the queue (O15, O17, O20): at collect, the members with a PR in
   task-number order A, B, C; their heads fetched from the members' clones (each equal to the child's journaled `pushed`
   head, else `unexpected`); local merge commits tip+A, tip+A+B, tip+A+B+C in a detached worktree of the parent's clone
@@ -337,6 +339,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (orchestrator code).
   - Amended (v200-integration-publishing): the tip is the integration branch's tip and the queue keeps one ready bot PR
     per integration branch; the driver merges at the bar (Slice 3's amendment block).
+  Superseded by v490 (#332): the order gate (`task_loop.py#bar_merge`) gates each task PR's merge onto the tip before the bar; no queue.
 - [ ] 19 The tick PR per batch (O3, O13): when every member is merged or escalated, or with no open batch when a task of
   the feature has a merged `orch/<feature>/task-<n>` PR and an unticked line (and no tick PR of the feature is open,
   found by its marker), one PR on `orch/<feature>/ticks-<a>-<b>-<c>` (the ticked numbers; marker `obj=ticks
@@ -357,6 +360,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (orchestrator code).
   - Amended (v200-integration-publishing): dropped. Each member's PR ticks its own line (v200 task 2); the next batch
     forms when every member is merged or escalated (Slice 3's amendment block).
+  Superseded by v490 (#332): a batch's PRs carry no tick; the organizer ticks the merged tasks in one commit at close.
 - [ ] 20 The fixture for a live batch (O21): one eval spec in `examples/acme-shop/eval/specs/` whose task 1 is ticked
   and tasks 2 to 4 name `after: 1` with disjoint design.md `### Task N` Touches, two of them a planted R2-style pair (task 2
   changes a constructor in main code, task 3 adds a test that calls the old one), so the live run proves both batching
@@ -365,6 +369,7 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Gate: G2 (the eval specs lint), G5 (the diff touches `examples/acme-shop/` outside `.specs/`), G6 (a `plan` row on the
     fixture in section `batch`).
   - Merged by: controller (eval spec); the maintainer approves it as an eval goal.
+  Superseded by v490 (#332): a batch is proven end to end with fakes (G6 section `batchrun`); a live batch on the pilot repository is the follow-up.
 - [ ] 21 A live batch on the sandbox: the fixture's batch through the platform: three PRs, the
   planted member escalated by the merge-order gate before any merge, the others merged by the maintainer one at a time
   with `batch` run after each, then the tick PR; the report scores it as design.md "Earning trust" does, plus wall time
@@ -376,3 +381,4 @@ Every gate is G6 with fake runners, a fake `gh` and a fake `docker`, red rows fi
   - Merged by: controller (docs); the maintainer merges the sandbox PRs.
   - Amended (v200-integration-publishing): the members are merged at the bar by the driver, one at a time, with `batch`
     run after each, and there is no tick PR (Slice 3's amendment block).
+  Superseded by v490 (#332): as task 20; a live batch on the pilot repository is the follow-up, and the factory does not run on specter.

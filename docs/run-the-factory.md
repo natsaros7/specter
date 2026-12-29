@@ -112,8 +112,9 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    writes the spec as a PR. Either way the maintainer approves the spec: by merging the spec PR, or by the PR that brought
    the spec to the default branch. A spec PR has three answers: merge it to approve, submit a "Request changes" review to send it back
    (the factory revises the spec on the same PR, at most twice; a third request holds the story for you), or close it to stop.
-3. No task issues: the factory reads `tasks.md` at its base. A task is ready when its `after:` tasks are ticked; a task
-   without `after:` waits for every lower-numbered open task (`orchestrator/core.py#ready_tasks`). A last task whose line
+3. No task issues: the factory reads `tasks.md` at its base. A task is ready when each of its `after:` tasks is ticked or
+   its task PR merged, and at once with `after: none`; a task without `after:` waits for every lower-numbered open task
+   (`orchestrator/core.py#ready_tasks`). With `max_agents` above 1, ready tasks whose design Touches do not overlap run at once. A last task whose line
    names the story PR and whose `after:` lists every other task is not run (`orchestrator/task_loop.py#story_task`).
 4. Before the run the agent checks the spec from the sandbox (below), `cd <src> && python3
    <specter>/orchestrator/specter_run.py --config <run>/config.json plan <feature>`, which prints `preconditions: ok` and

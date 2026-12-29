@@ -37,8 +37,10 @@ case "$1 $2" in "pr list"|"pr create"|"pr edit"|"pr ready"|"pr view"|"issue crea
 # $HOME/gh.reviews: {"<pr number>": [REST review]}, $HOME/gh.reviewcomments: {"<review id>": [{"path", "line", "body"}]}: GET pulls/<n>/reviews[/<id>/comments] (v350)
 # $HOME/gh.checks: [check run] for GET commits/<sha>/check-runs, whatever the sha; $HOME/gh.live: an integration PR's headRefOid is the remote's (v510)
 # $HOME/gh.failpost: a comment POST whose body holds obj=escalation fails (the release comment, v180 o23); the plan comment still works
-import json, os, re, subprocess, sys
+import fcntl, json, os, re, subprocess, sys
 a, home = sys.argv[1:], os.environ["HOME"]
+lock = open(home + "/gh.lock", "w")  # named: an unnamed file closes at once and its flock goes with it
+fcntl.flock(lock, fcntl.LOCK_EX)  # one call at a time, held until exit: a batch's children read and write gh.prs at once (v490)
 db = home + "/gh.prs"
 prs = json.load(open(db)) if os.path.exists(db) else []
 opt = lambda n: a[a.index(n) + 1] if n in a else None

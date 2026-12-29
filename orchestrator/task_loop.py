@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import build
+from batch_run import BatchRun
 import escalation
 import core
 import spend
@@ -51,7 +52,7 @@ def story_task(items):
     return n if "story PR" in item and a and {int(i) for i in re.findall(r"\d+", a.group(1))} >= {m for m, _, _ in items} - {n} else None
 
 
-class TaskLoop:
+class TaskLoop(BatchRun):
     """Needs the organizer's plat, journal, cfg, sandbox and ours()."""
 
     def tip(self, s, f):
@@ -84,8 +85,9 @@ class TaskLoop:
 
     def run_tasks(self, s, f):
         """[REQ-V210-07] to [REQ-V210-09]: the lowest ready task at the integration tip that is neither held nor the story-PR task, one
-        child at a time, STOP and the budget checked before each. Exit 4 once a task PR waits for the bar; a halted task is held (rerun
-        once at once when its run's seat released it) and the line goes on; nothing left but holds posts one comment and exits 1."""
+        child at a time, or above one agent the batch that fits at once (batch_run.py, v490), STOP and the budget checked before each. Exit 4
+        once a task PR waits for the bar; a halted task is held (rerun once at once when its run's seat released it) and the line goes on;
+        nothing left but holds posts one comment and exits 1."""
         held, again, ran = {}, set(), {}
         while True:
             self.plat.check()
@@ -104,26 +106,31 @@ class TaskLoop:
                                        self.plat.find_comment(s.n, "organize", key))
                 print("waiting: holds")
                 return 1
-            n = ready[0]
-            self.move(s, ref, sha)
-            # v490: above one agent every child is in a batch, a batch of one included, so its PR carries no tick (build.may_tick)
-            rc, run, err = self.child(s, f, n, batch=f"{self.journal.path.stem}-{n}" if self.cfg.get("max_agents", 1) > 1 else None)
-            if rc == 0:
+            members = self.batch_of(s, f, ready, sha)  # v490: one at a time at one agent, else a batch that fits
+            if len(members) > 1:
+                exits = self.run_batch(s, f, members, ref, sha)
+            else:
+                self.move(s, ref, sha)
+                # v490: above one agent every child is in a batch, a batch of one included, so its PR carries no tick (build.may_tick)
+                n = members[0]
+                exits = {n: self.child(s, f, n, batch=f"{self.journal.path.stem}-{n}" if self.cfg.get("max_agents", 1) > 1 else None)}
+            if any(rc == 3 for rc, _, _ in exits.values()):  # after every child was reaped
+                self.budget(s, f)  # stopped at a limit: say so on the issue
+                raise Stop(f"task {min(n for n, (rc, _, _) in exits.items() if rc == 3)} stopped")
+            for n, (rc, run, err) in sorted(exits.items()):
+                if rc not in (0, 1):
+                    raise Held(s.n, f"task {n} exited {rc}: {err}", "decision", f"read the run's journal and fix the input, {RELEASE}",
+                               cause=escalation.SPEC)
+                if rc == 1 and n not in again and run and '"event": "released"' in run.read_text(errors="replace"):  # guard: ORCH_SELFTEST_ONLY=o32
+                    again.add(n)
+                elif rc == 1:
+                    held[n], ran[n] = None, run
+            if any(rc == 0 for rc, _, _ in exits.values()):
                 if not self.waiting(f):
-                    raise Held(s.n, f"task {n} exited 0 but no open task PR waits for the bar", "unexpected", f"ask for a diagnosis, {RELEASE}")
+                    raise Held(s.n, f"task {min(n for n, (rc, _, _) in exits.items() if rc == 0)} exited 0 but no open task PR waits for the bar",
+                               "unexpected", f"ask for a diagnosis, {RELEASE}")
                 if self.bar_merge(s, f):  # v490: the merge order gated before the bar; a held PR is listed by the next pass
                     return 4
-                continue
-            if rc == 3:
-                self.budget(s, f)  # stopped at a limit: say so on the issue
-                raise Stop(f"task {n} stopped")
-            if rc != 1:
-                raise Held(s.n, f"task {n} exited {rc}: {err}", "decision", f"read the run's journal and fix the input, {RELEASE}",
-                           cause=escalation.SPEC)
-            if n not in again and run and '"event": "released"' in run.read_text(errors="replace"):  # guard: ORCH_SELFTEST_ONLY=o32
-                again.add(n)
-                continue
-            held[n], ran[n] = None, run
 
     def bar_merge(self, s, f):
         """[REQ-V490-03] 4 once a waiting task PR (open, no draft, no label), in task order, merges green onto the integration tip:
@@ -141,6 +148,7 @@ class TaskLoop:
             if not why:
                 # shortcut: a push to the integration branch from outside the line between this gate and the bar's merge lands an
                 # ungated tree, which the story tip gate at close catches; print the gated tip here and have line.py refuse a moved base
+                # when such a push is found
                 print(f"bar-merge: #{p['number']} feature={f}")
                 return 4
             key = f"task={f}/{n} run={self.journal.path.stem}"  # hold_line's key: the holds comment names this comment
@@ -153,7 +161,8 @@ class TaskLoop:
     def order_gate(self, s, f, n, tip, head):
         """None when the merge of head onto tip is green, else the escalation text. The merge is a local commit (merge-tree, then
         commit-tree with the factory's identity) kept under refs/specter/order/ and never pushed, gated as the story tip is: tip_run
-        at the trusted default tip, under the gate lock. A conflict runs no gate."""
+        at the trusted default tip, under the gate lock. A conflict runs no gate.
+        shortcut: no order-gate cache; add one keyed by tree sha when a rerun's gate shows in wall time"""
         owned = self.plat.owned()
         with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, _):
             m = core._git(owned, "merge-tree", "--write-tree", tip, head)  # both resolve (the ancestor check read them): 1 is a conflict
@@ -242,10 +251,8 @@ class TaskLoop:
     def child(self, s, f, n, batch=None):
         """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr.
         batch: the id passed as `--batch` (v490: every child above one agent)."""
-        cli = Path(__file__).with_name("specter_run.py").resolve()
-        argv = [sys.executable, str(cli), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox), "--plan", str(s.n),
-                "--budget", str(self.cfg.get("story_usd", 15)), *(("--batch", batch) if batch else ())]
         t0 = time.monotonic()
+        argv = self.child_argv(s, f, n, self.sandbox, batch)
         p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists
                              errors="replace")
         try:
@@ -258,12 +265,23 @@ class TaskLoop:
                 pass
             finally:
                 p.kill()  # a no-op once it exited
+                p.wait()  # reaped either way: none left behind as a zombie
             raise
         sys.stderr.write(err)
-        runs = sorted((self.journal.root / "journal").glob(f"*-{p.pid}.jsonl"))
-        run = runs[-1] if runs else None
+        run = self.run_of(p.pid)
         self.journal.write("organize_task", issue=s.n, n=n, rc=p.returncode, wall_s=round(time.monotonic() - t0), run=run and run.stem)
         return p.returncode, run, (err.strip().splitlines() or [""])[-1]
+
+    def child_argv(self, s, f, n, sandbox, batch=None):
+        """The `specter_run.py task` argv of task n on sandbox (the story's sandbox, or a batch member's clone)."""
+        cli = Path(__file__).with_name("specter_run.py").resolve()
+        return [sys.executable, str(cli), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(sandbox), "--plan", str(s.n),
+                "--budget", str(self.cfg.get("story_usd", 15)), *(("--batch", batch) if batch else ())]
+
+    def run_of(self, pid):
+        """The journal a child with this pid wrote, or None."""
+        runs = sorted((self.journal.root / "journal").glob(f"*-{pid}.jsonl"))
+        return runs[-1] if runs else None
 
     def journals(self, s, f):
         """The events of each local journal of a task run of feature f or of an organizer run of this story (bad lines skipped)."""
