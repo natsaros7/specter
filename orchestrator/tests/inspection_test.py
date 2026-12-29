@@ -13,6 +13,7 @@ from operations_test import BOX, Base, Plat  # noqa: E402  (it puts the orchestr
 import follow_up  # noqa: E402
 import organize  # noqa: E402
 import publish  # noqa: E402
+import story_pr  # noqa: E402
 from record import FOLLOW_UP  # noqa: E402
 
 FILL = "**In one line:** a task.\n\n<!-- pr_body:fill -->\n### Review\nVERDICT: CLEAN\n%s\n<!-- /pr_body:fill -->\n"
@@ -173,6 +174,31 @@ class BarCheckTest(unittest.TestCase):
             publish.Publish.bar_check(r)
         self.assertEqual(r.stop.reason, "pr_body: the check did not run: it ran past 60 s")
         self.assertEqual(logged, [("pr_body", {"findings": ["the check did not run: it ran past 60 s"]})])
+
+
+
+class RetroInputTest(unittest.TestCase):
+    """[REQ-V520-03] The retro input lists the tasks whose runs dispatched the Planner's fix round, under its table."""
+    def text(self, *runs):
+        posted = []
+        o = SimpleNamespace(journals=lambda s, f: list(runs), cost=lambda ev: 0.0, pr=lambda *a: None, human=lambda e: False,
+                            screen=lambda s, text: text)
+        o.plat = SimpleNamespace(events=lambda n: [], find_comment=lambda *a: None, post_comment=lambda n, obj, key, body, old: posted.append(body))
+        s = SimpleNamespace(m={}, ev=[], at="2026-12-29T00:00:00Z", n=5)
+        story_pr.StoryPR.retro_input(o, s, "f", {"createdAt": "2026-12-29T02:00:00Z"}, [], 1.0)
+        return posted[0]
+
+    def run_of(self, n, *roles):
+        return [{"event": "task_start", "feature": "f", "n": n}] + [{"event": "dispatch", "role": r} for r in roles] + [{"event": "pushed"}]
+
+    def test_should_list_a_task_whose_run_reached_the_planners_fix_round(self):
+        text = self.text(self.run_of(1, "builder", "inspector", "builder", "planner"), self.run_of(2, "builder", "builder"),
+                         self.run_of(3, "builder", "build-manager", "board"), self.run_of(4, "builder"), self.run_of(4, "planner"))
+        self.assertIn("|\n\n- under-specified (needed the Planner's fix round): tasks 1, 4\n- lead time", text)
+
+    def test_should_say_none_when_no_task_reached_it(self):  # a seat's or a lens's dispatch on runners.planner is not the fix round
+        text = self.text(self.run_of(1, "builder", "builder"), self.run_of(2, "build-manager", "board"))
+        self.assertIn("\n- under-specified (needed the Planner's fix round): none\n", text)
 
 
 if __name__ == "__main__":

@@ -180,7 +180,8 @@ class TaskLoop(BatchRun):
                 what, lines = "is red (the default branch's Gates)", escalation.evidence(text)
         return (f"The merge of this PR onto orch/{f}/integration at {tip} {what}. v490's order gate runs before the bar, so this PR "
                 f"does not merge.\n\n" + escalation._fence("\n".join(lines) or "(no detail)") + "\n\n"
-                + escalation.RUNG.format(escalation.rung("decision"), "") + "\n\nTo do: close this PR, delete its branch and remove the label; "
+                + escalation.RUNG.format(escalation.BUILD, escalation.SEAT)  # [REQ-V520-02] a rerun on the new tip: a two-way door
+                + "\n\nTo do: close this PR, delete its branch and remove the label; "
                 "the next run reruns the task on the new tip.")
 
     def move(self, s, ref, sha):

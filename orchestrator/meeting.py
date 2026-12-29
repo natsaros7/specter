@@ -56,8 +56,8 @@ def _last(text):
 
 
 class Meeting:
-    """Needs TaskRun's cfg, journal, work, outbox, inv, cost, reported, plat, at_base, dispatch_once and Route's tier_error, board_line
-    and release."""
+    """Needs TaskRun's cfg, journal, work, outbox, inv, cost, reported, plat, at_base, dispatch_once and Route's tier_error, board_line,
+    release_line, keep_record and release."""
     board_call = ""  # the carried call, as the four task prompts get it ({board_call}); empty when there is none
     carried = ""  # which carry board_call holds: "board" or "release" (CARRIES); second_halt reads it
 

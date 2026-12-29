@@ -350,7 +350,8 @@ platform call; `--survey` journals every pick's verdict and takes no step (a dry
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
 within `organize.story_usd`, or above `max_agents: 1` the pass's batch at once (`batch_run.py`, v490: `plan`'s batch, cut to what the Docker
 VM's memory holds, each member a child on its own clone of the sandbox at the tip under `<state>/work/batch-<id>/`; every exit is
-collected before the loop acts on any, and a clone whose child failed stays for the maintainer until story end); `story_pr.py` opens and fills the draft story PR. At close, after the tip is gated, `follow_up.py`
+collected before the loop acts on any, and a clone whose child failed stays for the maintainer until story end); `story_pr.py` opens and fills the draft story PR, and its retro input lists the tasks whose runs needed the Planner's fix round
+(under-specified, v520). At close, after the tip is gated, `follow_up.py`
 runs the orchestrator's own `kit/scripts/inspection.py follow-up` as a child and files the story's one follow-up issue
 (`specter:follow-up`, marker `follow-up story=<feature>`; a rerun edits one bot comment on it in place) from the merged task PRs'
 advisories and the requirements' Out of scope; section 6 names it, and a failure is a line there with the command, never a
@@ -360,6 +361,7 @@ registrations; a live run keeps everything, journals stay, remote branches are l
 in the one digest it posts (on `organize.status_issue` when set), never a hold. Exit: 0 waiting on a person or nothing picked, 1 held,
 2 bad input, 3 stopped, 4 a task PR waits for the bar. Exit 4 comes from the order gate (`task_loop.py#bar_merge`, v490): a PR
 built on the integration tip passes as it is; one over a moved tip passes once its merge, a local commit never pushed, is green
-in the gate container; a conflict or red labels the PR with one escalation comment (close it, delete its branch, remove the
-label: the task reruns on the new tip). It merges nothing: `tests/live/factory/line.py` runs it and, on exit 4,
+in the gate container; a conflict or red labels the PR with one escalation comment at the build manager's rung (v520: a rerun on
+the new tip is its two-way door; a person, from a listed maintainer's login, closes it, deletes its branch and removes the
+label, and the task reruns on the new tip). It merges nothing: `tests/live/factory/line.py` runs it and, on exit 4,
 runs `merge_bar.py`. Every stage and what stays manual: [`kit/playbooks/organize.md`](../kit/playbooks/organize.md).
