@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, G6 fails when a test file is run by no section
+
+- A `*_test.py` runs only because a selftest section names it, or a test that one names imports it. A new test file that nobody
+  named ran nowhere and every gate stayed green. The orchestrator's lint section now fails and prints the file's name. All 55 test
+  files of today are named; this changes nothing for them.
+
 ### Added, onboarding refuses a repo whose CI could leak to a factory branch
 
 - `onboard.py` reads the repo's Actions settings before it creates anything. It passes when Actions are off, or when a CI run of
