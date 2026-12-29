@@ -27,7 +27,7 @@ offer GO.
 | `tests/selftest.sh` | Lints the examples and dry-runs the installer |
 | `tests/gates.sh` | Runs G1 to G4 and G6, `--docker` inside a container (use it where scanners slow the host), `--only G3` for one |
 | `tests/acme-build.sh` | Optional G5: builds acme-shop with JDK 21 (`--docker`: Maven in a container) |
-| `tests/live/` | Sandbox kit for the live GitHub recipes (`github/sandbox.sh`); run by hand, not by a gate |
+| `tests/live/` | Sandbox kit for the live GitHub recipes (`github/sandbox.sh`) and other live tests, such as the control room's web address (`remote/run.sh`); run by hand, not by a gate |
 | `.specs/` | Specter's own development specs, written with specter |
 
 ## Working on specter itself

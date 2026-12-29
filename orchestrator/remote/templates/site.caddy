@@ -1,0 +1,8 @@
+# Specter's control room, behind its own login (orchestrator/remote/README.md).
+$ADDRESS {
+	header {
+		X-Robots-Tag "noindex, nofollow"
+		Strict-Transport-Security "max-age=31536000"
+	}
+	reverse_proxy unix/$SITES_MOUNT/$NAME/login.sock
+}

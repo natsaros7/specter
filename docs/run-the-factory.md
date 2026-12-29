@@ -139,6 +139,8 @@ the playhead to replay; `/?run=<run-id>` opens a finished run. **Stop the line**
 
 ![The control room on synthetic runs: the floor of stations, a task at Build in fix round 1, and the trace with its playhead](overview/screenshots/08-control-room.png)
 
+To watch from a phone or any browser without a tunnel of your own, give the control room [a web address](#watch-from-any-browser) once.
+
 Then start the driver, from `<specter>`:
 
 ```sh
@@ -157,6 +159,42 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
 `python3 orchestrator/specter_run.py --config <run>/config.json task <feature> <n> --sandbox <src> --plan <N>` from
 `<specter>`. After exit 0 it merges the task PR at the bar from a clone of the PR's base:
 `python3 .specs/kit/scripts/merge_bar.py <pr> --repo <owner>/<repo> --specs .specs --skip-track`.
+
+## Watch from any browser
+
+The control room answers on the factory host only. With a small web server and a name of your own, it gets an address such as
+`https://factory.example.com` that opens after a GitHub sign-in, for the logins you name and nobody else. You can look, not steer:
+**Stop the line** is refused there. The factory host opens no port. It keeps an SSH tunnel to the web server, and that tunnel's key can do
+nothing else there.
+
+You need a Linux web server with systemd, SSH, Docker with its compose plugin, Python 3 and ports 80 and 443. It may run other sites
+already. The factory host needs Linux with systemd and Docker, and a control room that runs (`serve`) unless the address shows one repository.
+
+1. **Name.** Point an `A` record at the web server.
+2. **Sign-in.** On GitHub, Settings, Developer settings, OAuth Apps, register an app with the callback `https://<address>/oauth2/callback`.
+3. **Settings.** Copy `orchestrator/remote/remote.env.example`, fill it in, and put the same copy on both servers. It holds no secret. Copy
+   the folder `orchestrator/remote/` to the web server too.
+4. **Key.** Factory host: `sudo ./factory.sh key <env file>` prints the tunnel's public key. Save it in a file on the web server.
+5. **Web server.** `sudo ./web.sh setup <env file> <key file>`. If a Caddy container already runs there, name it in `PROXY_CONTAINER`, mount
+   `SITES_DIR` in it and add `import /etc/caddy/sites/*.caddy` to its Caddyfile first. Otherwise `setup` starts one.
+6. **Secret.** `sudo ./web.sh login <env file>` asks for the app's client ID and secret. Type the secret there yourself and nowhere else.
+7. **Tunnel.** Factory host: `sudo ./factory.sh start <env file>`.
+8. **Check.** Open the address signed out, then signed in, then with a GitHub account that isn't on the list: only the second may show stories.
+
+**More projects.** An address without `REPO` shows every repository of the factory. To give one project its own address and its own logins, make a
+second file with another `NAME`, `ADDRESS`, `ROOM_PORT` and `VIEW_PORT`, and with `REPO`. Each address needs its own OAuth app.
+
+What lands on each server, why, and the upkeep: [the web address](../orchestrator/remote/README.md).
+
+**Changes.** Each script is safe to repeat. After an edit to the file, run `setup` and `start` again. A sign-in lasts 7 days, and it can
+outlive a login's removal from `GITHUB_USERS`: run `login` again to end every session. `remove` on both hosts takes the address away and leaves the others.
+
+| You see | Look at |
+|---|---|
+| 502 after signing in | on the factory host, `systemctl status control-room-<NAME>-tunnel control-room-<NAME>-view`, then whether `serve` answers |
+| 500 after GitHub | `docker logs control-room-<NAME>-login` on the web server; "missing github user" means a login that isn't on the list |
+| a certificate error | the DNS record, then the Caddy container's log |
+| the tunnel's key is refused | `FACTORY_IP`, and an `AllowGroups` rule in the web server's sshd settings, which the scripts don't change |
 
 ## After a run
 

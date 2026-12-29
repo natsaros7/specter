@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the control room from any browser (v530)
+
+- `orchestrator/remote/`: one env file and two scripts give the control room a web address, behind a GitHub sign-in for the logins you
+  name and to look at only. `web.sh` runs on a web server, `factory.sh` on the factory host, which opens no port. Off until you set it up:
+  `docs/run-the-factory.md`, "Watch from any browser". Linux hosts with systemd and Docker.
+- `serve --repo owner/name` shows one repository only. Several addresses run side by side, each with its own logins.
+
 ### Fixed, the App token can read checks (v510)
 
 - `app-token.sh <app-id> <installation-id> <key-item> <repo-name> checks` also asks for Checks: read, which `organize.final.checks` needs.

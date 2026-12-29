@@ -22,6 +22,7 @@ import board
 import board_model
 import board_proc
 import board_prs
+import board_story
 import board_view
 import core
 from board_journey import clip
@@ -76,9 +77,9 @@ def watch(state, r, now):
     return {"id": r["id"], "pid": m[2] if m else None, "last": last, "quiet": last is not None and now - last > QUIET_S}
 
 
-def model(state, now, run=None, story=None):
+def model(state, now, run=None, story=None, repo=None):
     """board.model plus what only the served page shows; organizer lanes need no watch: their task runs carry it."""
-    b = board.model(state, now, run=run, story=story, served=True)
+    b = board.model(state, now, run=run, story=story, served=True, repo=repo)
     return b, [watch(state, r, now) for r in b["live"]]
 
 
@@ -100,10 +101,11 @@ def version(state, snap, token):
     return h.hexdigest()[:16]
 
 
-def page(state, now, snap, token, run=None, story=None):
+def page(state, now, snap, token, run=None, story=None, repo=None):
     """(the html, its version); None for the html when story names no lane."""
     v = version(state, snap, token)  # first: a line written during the render moves /v past this page, so it swaps again
-    b, watches = model(state, now, run, story)
+    b, watches = model(state, now, run, story, repo)
+    snap = {**snap, "containers": None} if repo else snap  # their names say whose they are only to someone who knows
     if story and not b["lane"]:
         return None, v
     serve = {"token": token, "v": v, "health": snap, "watch": watches, "stop": (Path(state) / "STOP").exists()}
@@ -139,6 +141,15 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _known(self, run):
+        """Whether a journal of that name exists, and on a page of one repository, is of it."""
+        srv = self.server
+        p = next((p for p in (srv.state / "journal").glob("*.jsonl") if p.stem == run), None)
+        try:
+            return p is not None and (srv.repo is None or board_story.of_repo(board_model.load_events(p), srv.repo))
+        except Exception:  # noqa: BLE001 - journal text is untrusted: one that can't be read is of no repository
+            return False
+
     def do_GET(self):
         if self._foreign():
             return self._send(403, b"forbidden\n")
@@ -149,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
             run = query.get("run", [None])[0]  # REQ-V380-07: which run the page follows
             if run is not None and not board_proc.RUN_ID.fullmatch(run):
                 return self._send(400, b"bad run id\n")
-            if run is not None and not any(p.stem == run for p in (srv.state / "journal").glob("*.jsonl")):
+            if run is not None and not self._known(run):
                 return self._send(404, b"no such run\n")
             story = None
             if run is None and "story" in query:  # REQ-V470-03: compared with the lanes the journals name, never a path
@@ -157,7 +168,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not re.fullmatch(r"[0-9]{1,9}", n) or ("repo" in query and not board_prs.REPO.fullmatch(repo)):
                     return self._send(400, b"bad story\n")
                 story = (int(n), repo)
-            html = page(srv.state, time.time(), srv.snap(), srv.token, run, story)[0]
+            html = page(srv.state, time.time(), srv.snap(), srv.token, run, story, srv.repo)[0]
             if html is None:
                 return self._send(404, b"no such story\n")
             return self._send(200, html.encode(), "text/html; charset=utf-8", [("Content-Security-Policy", board_view.csp(True) + "; frame-ancestors 'none'")])
@@ -189,15 +200,21 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(303, b"", headers=[("Location", "/")])
 
 
-def make_server(state, port, snap):
-    """Bound to the loopback address only; snap() returns the latest health snapshot."""
+def make_server(state, port, snap, repo=None):
+    """Bound to the loopback address only; snap() returns the latest health snapshot; repo: a page of that repository only."""
     srv = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     srv.daemon_threads = True
-    srv.state, srv.snap, srv.token = Path(state), snap, secrets.token_urlsafe(32)
+    srv.state, srv.snap, srv.token, srv.repo = Path(state), snap, secrets.token_urlsafe(32), repo
     return srv
 
 
-def serve(state, port):
+def files(state, repo=None):
+    """(pid file, log) of the server for every repository, or of the one for repo: they run side by side."""
+    name = "serve" + ("-" + repo.replace("/", "__") if repo else "")
+    return Path(state) / f"{name}.pid", Path(state) / f"{name}.log"
+
+
+def serve(state, port, repo=None):
     """Foreground: health in a thread, the pid file while serving. SIGTERM unwinds through the finally."""
     core._term_to_exit()
     state = Path(state)
@@ -211,16 +228,16 @@ def serve(state, port):
                 snap["value"] = {"docker": None, "error": clip(f"health check failed: {e}", 200), "containers": [], "at": time.time()}
             time.sleep(HEALTH_S)
 
-    srv = make_server(state, port, lambda: snap["value"])
+    srv = make_server(state, port, lambda: snap["value"], repo)
     threading.Thread(target=loop, daemon=True).start()
-    pidfile = state / "serve.pid"
+    pidfile = files(state, repo)[0]
     board.write_file(pidfile, f"{os.getpid()} {srv.server_address[1]}\n")
     print(f"control room: http://127.0.0.1:{srv.server_address[1]}/ (pid {os.getpid()})", flush=True)
     try:
         srv.serve_forever()
     finally:
         srv.server_close()
-        if running(state, check_port=False) == (os.getpid(), srv.server_address[1]):
+        if running(state, check_port=False, repo=repo) == (os.getpid(), srv.server_address[1]):
             pidfile.unlink(missing_ok=True)
     return 0
 
@@ -234,10 +251,10 @@ def ours(pid):
     return "specter_run.py" in cmd and " serve" in cmd
 
 
-def running(state, check_port=True):
+def running(state, check_port=True, repo=None):
     """(pid, port) of the server the pid file names, when that pid runs `serve` and (check_port) its port answers; else None."""
     try:
-        pid, port = (int(x) for x in (Path(state) / "serve.pid").read_text().split()[:2])
+        pid, port = (int(x) for x in files(state, repo)[0].read_text().split()[:2])
     except (OSError, ValueError):
         return None
     if not board_proc.pid_alive(pid) or ours(pid) is False:
@@ -250,33 +267,33 @@ def running(state, check_port=True):
     return pid, port
 
 
-def detach(state, port):
+def detach(state, port, repo=None):
     """Start `serve` in its own session (it outlives the shell or app that started it), log to serve.log; once only."""
-    state = Path(state)
-    up = running(state)
+    state, log_file = Path(state), files(state, repo)[1]
+    up = running(state, repo=repo)
     if up:
         print(f"control room: http://127.0.0.1:{up[1]}/ (pid {up[0]}, already serving)")
         return 0
     state.mkdir(parents=True, exist_ok=True)
-    with open(state / "serve.log", "ab") as log:
-        cmd = [sys.executable, str(Path(__file__).with_name("specter_run.py")), "serve", "--port", str(port)]
+    with open(log_file, "ab") as log:
+        cmd = [sys.executable, str(Path(__file__).with_name("specter_run.py")), "serve", "--port", str(port), *(["--repo", repo] if repo else [])]
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)  # noqa: env - the user's own server
     for _ in range(100):
-        up = running(state)
+        up = running(state, repo=repo)
         if up and up[0] == p.pid:
-            print(f"control room: http://127.0.0.1:{up[1]}/ (pid {up[0]}; log {state / 'serve.log'})")
+            print(f"control room: http://127.0.0.1:{up[1]}/ (pid {up[0]}; log {log_file})")
             return 0
         if p.poll() is not None:
             break
         time.sleep(0.1)
-    print(f"control room did not start; the end of {state / 'serve.log'}:", file=sys.stderr)
-    print((state / "serve.log").read_text(errors="replace")[-1500:], file=sys.stderr)
+    print(f"control room did not start; the end of {log_file}:", file=sys.stderr)
+    print(log_file.read_text(errors="replace")[-1500:], file=sys.stderr)
     return 1
 
 
-def stop(state):
+def stop(state, repo=None):
     """SIGTERM to the server the pid file names, only when ps shows it is ours: never a stranger holding a reused pid."""
-    up = running(state, check_port=False)
+    up = running(state, check_port=False, repo=repo)
     if not up:
         print("control room: not running")
         return 0

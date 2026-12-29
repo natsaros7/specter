@@ -22,11 +22,12 @@ flowchart LR
 | `orchestrator/remote/templates/` (new) | The site file, the filter, the compose file, the SSH rule, the units | [REQ-V530-01] |
 | `orchestrator/board_live.py`, `orchestrator/specter_run.py` | `serve --repo owner/name`: the model is cut to one repository before it is rendered, with its own pid file | [REQ-V530-05] |
 
-**Settings.** `NAME`, `ADDRESS`, `GITHUB_USERS`, `WEB_HOST`, `FACTORY_IP`, `ROOM_PORT`, `VIEW_PORT`, `SITES_DIR`, `SITES_MOUNT`, `PROXY_CONTAINER`
-(empty: run an own Caddy), `REPO` (empty: every repository). `NAME` prefixes every user, unit, socket, cookie and container, so two
+**Settings.** `NAME`, `ADDRESS`, `GITHUB_USERS`, `WEB_HOST`, `WEB_HOST_KEY`, `FACTORY_IP`, `ROOM_PORT`, `VIEW_PORT`, `SITES_DIR`, `SITES_MOUNT`, `PROXY_CONTAINER`
+(empty: run an own Caddy), `REPO` (empty: every repository; with one also `FACTORY_USER` and `SPECTER_DIR`, for its service). `NAME` prefixes every user, unit, socket, cookie and container, so two
 installations never share one. The same file is copied to both hosts.
 
 **The login.** oauth2-proxy with its image pinned by digest. It decides by GitHub login, never by email address, and keeps no GitHub token in its cookie.
+It runs as a user of its own in the tunnel user's group, so the tunnel's key can't put another socket in the login's place.
 
 **The tunnel's SSH rule.** `restrict,port-forwarding` on the key with the factory host's address, and for its user no sessions, stream sockets in
 the remote direction only, `PermitListen none` and `PermitOpen none`. `AllowTcpForwarding no` can't be used: OpenSSH 9.6 then refuses the socket too.
@@ -42,7 +43,7 @@ showing too little is a nuisance, showing another project's text is a leak.
 ## Tests
 
 - `orchestrator/tests/remote_test.py` (new, G6): settings, rendering, refusals.
-- `orchestrator/tests/control_room_test.py`: `--repo`.
+- `orchestrator/tests/one_repo_test.py` (new, G6): `--repo`.
 - `tests/live/remote/` (new, by hand, not a gate): both scripts on a throwaway Ubuntu container with a stand-in for GitHub, for every line above that says "live test".
 
 ## Rollout / rollback
