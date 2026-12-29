@@ -9,7 +9,8 @@ Deploy impact: kit. Projects get `kit/scripts/gate_report.py` and the wording of
   the ledger. The seat on #597: "Per release: each gate's time against what it caught; flags a gate that costs more than it saves."
 - **How.** One PR per task to `main`, through the bar (`main_bar.py`), as specter builds now. Task 1 touches `kit/scripts/*`
   and `tests/*` (the trust tier): built by hand on deep, reviewed deep and adversarially, briefed by `inspection.py brief`.
-- **Decisions.** Q1 to Q5 in design.md Decisions, open until picked.
+- **Decisions.** Q1 a, Q2 a, Q3 b, Q4 b and Q5 b, the coordinator's picks of 2026-12-29 (not the maintainer's words; design.md
+  Decisions). Q4 b's condition: text that leaves the machine comes from a `--public` run and passes the private-name check.
 - **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
   origin/main --scope origin/main`, rc captured, output under `$TMPDIR`; the gates line filled by `inspection.py
   gates-line`.
@@ -41,9 +42,10 @@ Deploy impact: kit. Projects get `kit/scripts/gate_report.py` and the wording of
   Touches: `docs/retro/ledger.md` (`## Gate inspection 1`); issues on GitHub for each proposed change.
   Goal: the first inspection is on record, with the numbers it rested on and the Board's call
   Read: design.md The first inspection, Q4, Q5; `kit/playbooks/gate-inspection.md`; `kit/playbooks/escalate.md` step 4
-  Do: run `python3 kit/scripts/gate_report.py` with one `--as OWNER/NAME=LABEL` per private repository (aliases only in
-  public text), then once with `--repo` for the scratch copy of specter, `--specs .specs` and its `--as`; read each held
+  Do: run `python3 kit/scripts/gate_report.py --public` with one `--as OWNER/NAME=LABEL` per repository (aliases only in
+  public text), then once with `--repo` for the scratch copy of specter, `--specs .specs`, its `--as` and `--public`; read each held
   red's escalation; write the recommendation; convene the Board with `convene.py` as design.md Q5 says; paste the tables,
-  the recommendation and the call into the ledger; file one issue per proposed change
+  the recommendation and the call into the ledger; check the ledger entry and each issue body against the local list of
+  private repository names; file one issue per proposed change
   Verify: `grep -q "^## Gate inspection 1" docs/retro/ledger.md` exits 0; the Board's record is linked on #372; G1 and
   G4 through `gates.py --head --scope origin/main`
