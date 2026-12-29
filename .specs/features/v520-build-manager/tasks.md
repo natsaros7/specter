@@ -22,16 +22,18 @@ No config key. No installer change.
 - [ ] 1 **A seat's release reaches the rerun.** The record file and its digest row, the carry, the second-halt rule kept, the prompts' words · after: none — [REQ-V520-01] [REQ-V520-05]
   Touches: `orchestrator/route.py` (`release`, `NOTE_RELEASED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
   label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md` (the `release` line),
-  `orchestrator/prompts/inspector.md` (a carried release cannot lower the bar), `orchestrator/tests/meeting_test.py`,
-  `orchestrator/tests/dispatch_test.py`, `orchestrator/tests/sections/escalate.sh` (o23g's release line; o22's line if
-  meeting_test.py is split), `orchestrator/tests/release_test.py` (only if split), `orchestrator/README.md` (the `release` bullet).
+  `orchestrator/prompts/inspector.md` (a carried release settles only a two-way door inside the spec, cannot lower the bar),
+  `orchestrator/tests/meeting_test.py`,
+  `orchestrator/tests/dispatch_test.py`, `orchestrator/tests/sections/escalate.sh` (o22 runs release_test.py; o23a's and
+  o23g's release lines), `orchestrator/tests/release_test.py` (new: meeting_test.py has no room), `orchestrator/README.md` (the `release` bullet).
   Goal: a rerun after the build manager's release gives its builder, fix, pass-list and inspector agents the seat's record
   Read: design.md A seat's release reaches the rerun, Q2; `orchestrator/route.py#release`, `#route`, `#released_once`;
   `orchestrator/meeting.py#board_release`, `#carry`, `#second_halt`; `orchestrator/resume.py#history`
   Do: red first: the release file and row, the carry and its label, the digest refusal, the pre-change row, both resets,
-  and both second-halt cases fail; then the code. Guarded: built by hand on deep; deep adversarial review
-  Verify: `cd orchestrator && python3 -B tests/meeting_test.py && python3 -B tests/dispatch_test.py && python3 -B
-  tests/route_test.py` exits 0; `meeting_test.py` stays within 400 lines; then the full gates through `gates.py --head`
+  both second-halt cases, an inspection seat's release (no file, `NOTE_RELEASED`) and the inspector's bar line fail; then
+  the code; the build manager's note and release line only, the other seats keep "starts fresh". Guarded: built by hand on deep; deep adversarial review
+  Verify: `cd orchestrator && python3 -B tests/release_test.py && python3 -B tests/meeting_test.py && python3 -B
+  tests/dispatch_test.py && python3 -B tests/route_test.py` exits 0; then the full gates through `gates.py --head`
 - [ ] 2 **The order gate's hold names the build manager; the retro lists under-specified tasks.** One rung line; one retro line · after: 1 — [REQ-V520-02] [REQ-V520-03] [REQ-V520-05]
   Touches: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input class),
@@ -55,5 +57,6 @@ No config key. No installer change.
   Do: docs only, from the code tasks 1 and 2 merged; trust-layer file `parallel.md`: built by hand on deep, deep review, recorded by the Board,
   first under "Where to look"; the final PR quotes one carried record from task 1's fixture and #597's seat row is
   updated by the coordinator after the merge
-  Verify: `sh tests/gates.sh --only G4` exits 0; `! grep -q "routed halts only" kit/roles/README.md
+  Verify: `sh tests/gates.sh --only G4` exits 0; `grep -q "open to the maintainer's correction" kit/roles/build-manager.md`
+  exits 0; `! grep -q "routed halts only" kit/roles/README.md
   kit/roles/build-manager.md` exits 0; then the full gates through `gates.py --head`

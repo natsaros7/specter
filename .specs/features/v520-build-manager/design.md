@@ -26,7 +26,7 @@ hand on deep, reviewed deep, recorded by the Board, named first under "Where to 
 | The merge order of a batch | Each PR's merge onto a moved tip is gated before the bar | `orchestrator/task_loop.py#bar_merge`, `orchestrator/task_loop.py#order_gate` (v490) |
 
 Missing, and specced here: the release's reach ([REQ-V520-01]), the order gate's rung ([REQ-V520-02]), the
-under-specified flag ([REQ-V520-03]). Unclear, left as questions: shell anchors (Q3) and a tier picked per task (Q4).
+under-specified flag ([REQ-V520-03]). Decided by the coordinator, open to reopening: shell anchors (Q3 a) and a tier picked per task (Q4 a).
 
 ## Depends on (by name, not re-specified)
 
@@ -60,10 +60,15 @@ A Board call and a seat release are never live together: `orchestrator/resume.py
 It must read which carry it was, not only that the prompt field is set: after a seat's release the bound stays
 `route.Route.route`'s, the Board with no seat (`NOTE_ONCE`).
 
-**The words.** `orchestrator/prompts/manager.md`'s `release` line says that in a task run the rerun's builder, fix,
-pass-list and inspector agents get the record, so the seat writes the answer for them; a story stage's release reruns
-the stage as before. `orchestrator/prompts/inspector.md` says a carried release, like the Board's call, settles only a two-way
-door inside the spec and cannot lower the bar. `route.py`'s `NOTE_RELEASED` and the release line `escalate.py` prints say the next run gets the record.
+**The words.** They are shared by the three task seats, so each change is the build manager's only (Q2 b).
+`orchestrator/prompts/manager.md` is one template for all three seats: its `release` line says that when the seat is the
+build manager, the rerun's builder, fix, pass-list and inspector agents get its record, so it writes the answer for them,
+and that other seats' reruns start fresh; a story stage's release reruns the stage as before. The build manager's release
+posts its own note, `route.py`'s `NOTE_CARRIED` (the next run gets its record), and `escalate.py`'s release line says the
+same when the release wrote the record; an inspection or operations seat's release keeps `NOTE_RELEASED` and "the next
+run starts fresh". `orchestrator/prompts/inspector.md` says a carried release, like the Board's call, settles only the
+two-way door it names inside the spec and cannot lower the bar; it is the one prompt that judges the bar, so the pass-list
+prompt gets the record with no bar line of its own.
 
 ### The order gate's hold names the build manager ([REQ-V520-02])
 
@@ -90,11 +95,11 @@ are. The Board's carry and second-halt rule act on a Board call as before; task 
 
 ## Files each task touches
 
-- Task 1: `orchestrator/route.py` (`release`, `NOTE_RELEASED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
+- Task 1: `orchestrator/route.py` (`release`, `NOTE_CARRIED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
   label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md`,
   `orchestrator/prompts/inspector.md`, `orchestrator/tests/meeting_test.py`, `orchestrator/tests/dispatch_test.py`,
-  `orchestrator/tests/sections/escalate.sh` (o23g's release line; o22's line if meeting_test.py is split),
-  `orchestrator/tests/release_test.py` (only if split), `orchestrator/README.md` (the `release` bullet).
+  `orchestrator/tests/sections/escalate.sh` (o22 runs release_test.py; o23a's and o23g's release lines),
+  `orchestrator/tests/release_test.py`, `orchestrator/README.md` (the `release` bullet).
 - Task 2: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input case; o15 already runs
   the file), `orchestrator/README.md` (the order gate and the retro input).
@@ -125,16 +130,14 @@ are. The Board's carry and second-halt rule act on a Board call as before; task 
 - a: Every task seat's (build, inspection, operations) — one rule, no condition; an inspection seat's release on a disputed blocker would reach the inspector, a trust question v270's seat never weighed.
 - b: The build manager's only — the seat this spec fills; one condition; the other two seats keep "the next run starts fresh" until their own need shows.
 - recommended: b
-- decided: b 2026-12-29 coordinator (its pick, not the maintainer's words, #597); an inspection seat's release reaching the inspector is unweighed trust. The inspector and pass list get the build
-  manager's record so they judge the rerun against its answer; their line keeps the bar (REQ-V520-01)
+- decided: b 2026-12-29 coordinator (its pick, not the maintainer's words, #597); an inspection seat's release reaching the inspector is unweighed trust. The inspector and pass list get the build manager's record so they judge the rerun against its answer; the inspector's line keeps the bar (REQ-V520-01)
 
 ### Q3 What does "handles shell anchors" mean, and does the seat own it?
 - a: The session-era practice: builders who cannot write `*.sh` write exact blocks (old line, new line, why), and the dispatching session pastes them (v240 task 4's ANCHOR blocks; "Shell is the controller's" in v255 to v480). The card says a session acting in the seat pastes them; in the factory a `.sh` write stays a `box-path` stop to the maintainer, and #894 moves it before any spend — no code here; the factory keeps no shell path of its own.
 - b: The orchestrator applies a builder's exact block outside the box, then gates and review run as usual — the factory builds shell tasks; it writes past the box account's managed ask rule, which the maintainer chose to honour (#894, cause known since #307): only the maintainer can pick it.
 - c: Ask the maintainer what the bar meant before any spec of it — no guess in the card; the seat's docs say nothing about shell until then.
 - recommended: a
-- decided: a 2026-12-29 coordinator (its pick, not the maintainer's words, #597); the card marks it as the coordinator's reading, open to the maintainer's correction; the factory side stays
-  with #894; the coordinator tells the maintainer so he can override
+- decided: a 2026-12-29 coordinator (its pick, not the maintainer's words, #597); the card marks it as the coordinator's reading, open to the maintainer's correction; the factory side stays with #894; the coordinator tells the maintainer so he can override
 
 ### Q4 Does the seat pick a tier per task?
 - a: No: the ladder stays fixed by role, and REQ-V520-03's list collects the evidence; reopen when a story's retro lists most of its tasks as needing the Planner's round — no code; a hard task still spends two light rounds before the deep one.
@@ -167,11 +170,13 @@ wrote are ignored. Q1 b and Q4 b stay open for the first live batch.
 
 ## Tests
 
-- `orchestrator/tests/meeting_test.py` (task 1): the seat release's file and digest row, the carry and its label, the
-  digest refusal, a pre-change row, the maintainer reset in this run and an earlier one, the second halt to the Board
-  after a carried release and to the maintainer after a carried Board call. Kept under 400 lines; split into a new
-  `release_test.py`, run from o22's line in `orchestrator/tests/sections/escalate.sh`, if it passes them (the
-  G1 budget `orchestrator/*.py: 400` covers tests).
+- `orchestrator/tests/release_test.py` (task 1; `meeting_test.py` is at 318 of its 400 lines, the G1 budget
+  `orchestrator/*.py: 400` covers tests), run from o22's line in `orchestrator/tests/sections/escalate.sh`: the seat
+  release's file and digest row, the carry and its label, the digest refusal, a pre-change row, the maintainer reset in
+  this run and an earlier one, the second halt to the Board after a carried release and to the maintainer after a carried
+  Board call; an inspection seat's release writes no file, keeps `NOTE_RELEASED` and has `escalate.py` print "starts
+  fresh"; the inspector template's bar line names the build manager's carried release. `meeting_test.py` changes one
+  case: a release row with no digest carries nothing.
 - `orchestrator/tests/dispatch_test.py` (task 1): the four task prompts hold the carried release.
 - `orchestrator/tests/order_gate_test.py` (task 2): the rung line of a conflict and of a red merge; `hold_line` reads it.
 - `orchestrator/tests/inspection_test.py` (task 2): `retro_input` with fake journals, each case of [REQ-V520-03].
