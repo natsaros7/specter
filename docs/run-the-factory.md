@@ -247,7 +247,8 @@ Two factories on one repository each need their own `organize.pick_label`.
 **The final step.** With `organize.final` the organizer goes on after the story PR is filled, one part per start: the named GitHub checks,
 the proof, the review of the whole story by another model than the builder's, then it marks the PR ready and posts one comment on the card that
 mentions the maintainers. The maintainer still merges. A finding the factory can fix becomes a task on the story, at most two; after that, and for
-a finding in guarded files or a check that never started, the PR stays a draft and the comment says why. A commit after ready makes it a
+a finding in guarded files or a check that never started, the PR stays a draft and the comment says why. A proof that fails goes back to its
+author once before it counts as a finding. A commit after ready makes it a
 draft again and the step starts over. Each part leaves one comment on the story PR, so a reboot or a limit loses nothing.
 
 The proof command is yours: `organize.final.proof` in [the config reference](factory-config.md). It gets a clone without a remote, and an

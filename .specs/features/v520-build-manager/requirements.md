@@ -1,6 +1,6 @@
 # v520 Build manager: the seat's answer reaches the builder, the batch's holds name it, the retro hears from it — Requirements
 
-Status: Approved 2026-12-29 (Q1 a, Q2 b, Q3 a and Q4 a: the coordinator's picks, not the maintainer's words, #597; see
+Status: Done 2026-12-29 (task PRs #937, #939 and #941 to main; Q1 a, Q2 b, Q3 a and Q4 a: the coordinator's picks, not the maintainer's words, #597; see
 design.md Decisions)
 Tracker: #597 seat 3 (fill the org chart's seats), #332 (parallel builders); part of #343, milestone 0.15.0.
 Related, not folded in: #894 (a box account that asks before a `.sh` edit), the pilot repository's first batch run (#332).

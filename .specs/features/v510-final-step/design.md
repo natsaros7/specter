@@ -20,7 +20,7 @@ continues where it stopped, and a new tip makes every result stale by itself.
 **Order.** Gates (today's), checks, proof, review, text, ready. The free parts come first; the review, the dearest, reads a story whose proof is known.
 
 **The proof command.** `<command> <repo dir> <base sha> <head sha> <check file> <out dir>`; exit 0 is failed before and passed after, 1 is failed
-after, 3 is passed before (the author writes one more check), anything else is a broken runner, which holds the story at the operations manager and uses no fix attempt. The clone it gets has no remote
+after, 3 is passed before (either way the author gets one more try, with the first check and its output), anything else is a broken runner, which holds the story at the operations manager and uses no fix attempt. The clone it gets has no remote
 and no credentials. The check file is agent text: the command must run it in a container without the host's home folder. Specter can clear the
 environment, but it cannot see inside the command, so the docs state this as the command's contract.
 

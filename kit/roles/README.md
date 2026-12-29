@@ -16,7 +16,7 @@ not typing**: light builds, standard inspects, deep plans and decides, and scrip
 | Planner | [planner.md](planner.md) | deep | - | Maintainer | goal brainstorm, trade-offs, design, epic | builds what it designed | spec station and fix round in code; brainstorm by hand |
 | Organizer | [organizer.md](organizer.md) | deep | - | Maintainer | picked card to story PR, order, waves, retros, gate inspection, scoreboard | edits code; changes the goal | `organize.py` carries one card to a story PR; the rest by hand |
 | Board | [board.md](board.md) | deep | standard | Maintainer (2) | a trade-off: one call, or 3 options | meets with no written question | a seat's `board` call in a task run; `convene.py` in a session; retros by hand |
-| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | routed halts only |
+| Build manager | [build-manager.md](build-manager.md) | deep | - | Organizer | assigns, unblocks, build decisions | writes code | batches, the fix-round cap and routed halts in code; its release reaches the rerun; unblocking by hand |
 | Inspection manager | [inspection-manager.md](inspection-manager.md) | deep | - | Organizer | review depth, disputed verdicts, the bar | reviews its own station's output | review depth, scoped re-reviews and the story's follow-up in code and in the tool; routed halts |
 | Operations manager | [operations-manager.md](operations-manager.md) | deep | - | Organizer | boxes, cost caps, tracker, infra | relaxes a gate | story start and story end in code, routed halts as before |
 | Builder | [builder.md](builder.md) | light | deep | Build manager | one task, test first, gate run, Evidence (1) | approves; commits off branch | filled (1) |

@@ -17,6 +17,16 @@ from workspace import _cleanup
 PROMPTS = ("proof", "final-review", "reformat")
 SECTIONS = {"1": "Final PR section 1", "2": "Final PR section 2", "5": "Final PR section 5"}
 
+AGAIN = {
+    "before": "Your check before this one already passed on the default branch, so it shows nothing new. Write another one that can only pass with this "
+              "story's change.",
+    "failed": "Your check before this one failed at the story's last commit. Find out from the code which of the two is wrong, the check or the story. When "
+              "the output says the same without and with the story, the check most likely looked in the wrong place, or too early or too late.\n"
+              "- The check is wrong: write it again. It must still test every promise the first one tested. Leave none out.\n"
+              "- The story does not keep the promise: give the same check again, so that it fails again.\n"
+              "`### Nothing visible` is no answer here.",
+}
+
 
 class FinalRun(SpecRun, Review):
     review_prompt = "final-review"
@@ -69,10 +79,10 @@ class FinalRun(SpecRun, Review):
                        cause=escalation.ENVIRONMENT)
 
     def author(self, i, guide, last):
-        """[REQ-V510-02] proof.answer of the check's author. last: the output of its first check, which showed nothing new."""
+        """[REQ-V510-02] proof.answer of the check's author. last: proof.prove's (result, output, check) of its first check, which proved nothing."""
         adm = self.fresh_wt()
-        again = "" if last is None else ("Your check before this one already passed on the default branch, so it shows nothing new. Write another one that "
-                                         "can only pass with this story's change. The last run said:\n" + escalation._fence(escalation.clean(last)))
+        again = "" if last is None else (AGAIN[last[0]] + "\n\nIts output:\n" + escalation._fence(escalation.clean(last[1]))
+                                         + "\n\nThe check itself:\n" + escalation._fence(escalation.clean(last[2])))
         guide = guide or "(none: write a Playwright test file in TypeScript that reads the app's address from the environment variable BASE_URL)"
         report = self.dispatch("inspector", "proof", f"proof-{i}", self.review_wt, guide=guide, again=again)
         self.untouched(adm)

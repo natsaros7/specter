@@ -12,6 +12,26 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `docs/run-the-factory.md`, "Watch from any browser". Linux hosts with systemd and Docker.
 - `serve --repo owner/name` shows one repository only. Several addresses run side by side, each with its own logins.
 
+### Fixed, the final step no longer blames the code too soon (v510, #942, #943)
+
+- A proof's check that fails at the story's tip goes back to its author once, with its output, before a fix task is added: the check may be
+  wrong and not the story. A replaced check is named in the proof, and the final review decides whether the first failure was real.
+- A GitHub check that was skipped, cancelled or never started (no Actions budget left) is waited for like a missing one. Past
+  `organize.final.checks_wait_min` the PR stays a draft with one message. No agent is started for it.
+
+### Added, the build manager's seat (v520, #597)
+
+- A release the build manager decides on a halted task now reaches the task's rerun. The record is kept as `release-call.md`,
+  its sha256 goes in the reset row, and the next run checks both before the builder, fix, pass-list and inspector agents get it.
+  It settles only the two-way door it names and cannot lower the bar. Another seat's release still lets the rerun start fresh.
+- A task PR the order gate holds (a conflict or a red merge onto the current tip) names the build manager's rung, and the story's
+  hold list shows it.
+- The story's retro input lists the tasks that needed the Planner's fix round, as under-specified.
+- The build manager's card, the roster, `parallel.md`, `next-task.md` and `escalate.md` say what runs in code and what a session
+  still does by hand. The card's shell-blocks line is the coordinator's reading of the seat's bar, open to the maintainer's correction.
+- Waits for the first live batch on the pilot repository: whether order-gate holds come often enough for the gate to retry by itself,
+  whether the shared Maven volume or the memory cut costs fix rounds, and whether the under-specified list argues for a tier per task.
+
 ### Fixed, the App token can read checks (v510)
 
 - `app-token.sh <app-id> <installation-id> <key-item> <repo-name> checks` also asks for Checks: read, which `organize.final.checks` needs.

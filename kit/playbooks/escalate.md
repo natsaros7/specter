@@ -61,7 +61,8 @@ story end in code (`orchestrator/organize.py`, in the specter repo, not installe
 guards, cleanup and the digest); routed halts as before. In a specter-run with the platform on and the container
 runtime, after the claim and with nothing pushed, the build, inspection or operations manager seat answers a halt of its own rung: one
 dispatch on `runners.planner`, which ends in `release`, `board` or `maintainer` and a decision record. A `release` (two-way door only) posts
-the record on the plan issue and lets the next run start fresh, once per task; a second halt goes to the Board. A `maintainer` call
+the record on the plan issue, once per task: the build manager's record reaches the next run's builder, fix, pass-list and
+inspector agents, checked against its digest, and another seat's next run starts fresh; a second halt goes to the Board. A `maintainer` call
 posts held. A `board` call in a task run with a `## Question for the Board` convenes the five lenses, one dispatch each on
 `runners.planner`, once per task until a maintainer reset: a 4-of-5 call is posted on the plan issue with the meeting's USD and seconds
 and releases the task; the next run checks the record against its digest, gives it to the builder, fix, pass-list and inspector agents,
