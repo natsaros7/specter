@@ -15,7 +15,7 @@ STORY_DAY_S = 24 * 3600  # a lane neither live nor held shows for a day after it
 # the story lane's stages, in order (organize.py#stage); bar-merge and decision are the task loop's own waits
 STAGES = (("spec", "Spec"), ("spec-review", "Spec approval"), ("tasks", "Tasks"), ("close", "Close"), ("review", "Final review"),
           ("done", "Merged"))
-STAGE_OF = {"bar-merge": "tasks", "decision": "tasks"}
+STAGE_OF = {"bar-merge": "tasks", "decision": "tasks", "final": "close"}
 OWN = ("organize_stage", "organize_held")  # the events of a pass that worked this story, not one that skipped it
 
 

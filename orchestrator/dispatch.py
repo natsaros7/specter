@@ -101,7 +101,7 @@ class Dispatch:
         self.dispatches += 1
         self.retries += retry  # guard: ORCH_SELFTEST_ONLY=o3
         try:
-            if template == "inspector":
+            if template in ("inspector", "final-review"):
                 self.review_model = runner["model"]  # what ran, read by assemble.pr's `- reviewer:` line
             res = run_role(role, runner, prompt, cwd, report, self.cfg["timeout_s"], self.journal, box=self.box(role, name, cwd), logbase=logs)
         except (Halt, Stop):

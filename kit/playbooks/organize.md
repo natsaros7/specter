@@ -40,7 +40,7 @@ Code covers part of this playbook. `orchestrator/organize.py` (in the specter re
 `orch/<feature>/integration` at the bar, and a draft story PR is opened and filled (sections 3, 4, 6 and the cost) with the
 retro numbers posted as one comment. Story start and story end are the operations seat's, in code too: a floor preflight on
 every call, a card or spec naming only guarded paths refused before any spend, and at story end the ended runs cleaned up and
-one digest comment posted (on `organize.status_issue` when set, else on the card); routed halts as before. It stops there: the session acting in the seat runs the final review and marks the PR ready, and the
+one digest comment posted (on `organize.status_issue` when set, else on the card); routed halts as before. It stops there: the session acting in the seat runs the final review and marks the PR ready (with `organize.final`, code does), and the
 maintainer merges it. `tests/live/factory/line.py` (also in the specter repo, not installed)
 is the driver; the session or the maintainer starts it at each wait point (the pick, the spec merge, a cleared hold).
 

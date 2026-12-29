@@ -7,7 +7,7 @@ Marking a PR ready and running agent-written checks are trust questions: tasks 1
 | Where | What | Serves |
 |---|---|---|
 | `orchestrator/final.py` (new) | `Final`, mixed into the organizer: reads the bot's result comments at the tip, runs the first part that is missing, one part per pass | [REQ-V510-01] [REQ-V510-07] [REQ-V510-09] |
-| `orchestrator/proof.py` (new) | Dispatches the check's author (the inspector's runner, template `proof`), then runs the command | [REQ-V510-02] [REQ-V510-03] |
+| `orchestrator/proof.py`, `orchestrator/final_run.py` (new) | The check's author (the inspector's runner, template `proof`), then the command and its pictures | [REQ-V510-02] [REQ-V510-03] |
 | `orchestrator/organize.py` (`tip_stage`) | A filled story PR is stage `final` when the config has the key, else `review` as today | [REQ-V510-01] |
 | `orchestrator/review.py` | The tier, the runner choice, the screening and the verdict parser, used on the story's diff; no second parser | [REQ-V510-04] |
 | `orchestrator/platform_gh.py` | Two calls: read the check runs of a commit; set a PR ready or draft. Neither merges nor approves | [REQ-V510-05] [REQ-V510-07] |
@@ -19,19 +19,22 @@ continues where it stopped, and a new tip makes every result stale by itself.
 
 **Order.** Gates (today's), checks, proof, review, text, ready. The free parts come first; the review, the dearest, reads a story whose proof is known.
 
-**The proof command.** `<command> <repo dir> <base sha> <head sha> <check file> <out dir>`; exit 0 is failed before and passed after, 1 is not
-proven, anything else is a broken runner, which holds the story at the operations manager and uses no fix attempt. The clone it gets has no remote
+**The proof command.** `<command> <repo dir> <base sha> <head sha> <check file> <out dir>`; exit 0 is failed before and passed after, 1 is failed
+after, 3 is passed before (the author writes one more check), anything else is a broken runner, which holds the story at the operations manager and uses no fix attempt. The clone it gets has no remote
 and no credentials. The check file is agent text: the command must run it in a container without the host's home folder. Specter can clear the
 environment, but it cannot see inside the command, so the docs state this as the command's contract.
 
 **Pictures.** PNG files from the out folder, at most six and 2 MB each, go to `orch/<feature>/evidence`, a branch the bot may write under
 today's rulesets. Links name the commit and work for signed-in readers of a private repository.
 
-**A fix task.** The commit adds one line to `tasks.md` (`Fix: <finding>`, tracing the story's requirements) and one `### Task N` section with its `Touches` bullet to
+**The check's author** knows the project only from the code, so `organize.final.proof_guide` names a text file of the host that says how a check is
+written there.
+
+**A fix task.** The commit adds one line to `tasks.md` (`Final fix <n>: <kind of finding>`, tracing the story's requirements) and one `### Task N` section with its `Touches` bullet to
 `design.md`, taken from the finding's locations. The story PR is already filled then, so its close (the tip's gates, sections 3, 4, 6 and 8) must run again
 at the new tip: the filled marker gets the tip it was written for. A finding that names only guarded paths is not given to an agent: the PR stays a draft with the message.
 
-**The message** ([REQ-V510-08]) is one comment on the card, edited in place. Its first line is the outcome, its second what is not proven. The mention
+**The message** ([REQ-V510-08]) is one comment on the card for each tip that ends the step: an edited comment reaches no phone. Its first line is the outcome, its second what is not proven. The mention
 reaches the maintainer's phone through GitHub.
 
 **The rest of the PR text.** Section 2 and section 5 come from the review's answer (what was proven, where to look), screened as all agent text is.

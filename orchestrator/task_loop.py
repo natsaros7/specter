@@ -20,6 +20,7 @@ from resume import ESCALATED
 from workspace import OFFLINE_IDENT, bot_ident, lock, repo_key
 
 BOARD = escalation.BOARD
+FIX = re.compile(r"\*\*Final fix \d+: ")  # a task final.py added for a finding of the final step (v510)
 RELEASE = "then remove specter:escalated from this issue (a maintainer's removal releases the story)"
 
 
@@ -40,7 +41,9 @@ def names(item):
 
 
 def story_task(items):
-    """The story-PR task: the highest-numbered task, its line naming the story PR and its `after:` every other task; None when absent."""
+    """The story-PR task: the highest-numbered task, its line naming the story PR and its `after:` every other task; None when absent. The
+    final step's fix tasks (FIX) come after it and count for neither."""
+    items = [i for i in items if not FIX.search(i[2])]
     if not items:
         return None
     n, _, item = max(items)
@@ -153,6 +156,14 @@ class TaskLoop:
         diff = [(a, b) for a, b in zip(old_lines, new_lines) if a != b]
         if not new or len(old_lines) != len(new_lines) or len(diff) != len(todo) or any(b != a.replace(b"[ ]", b"[x]", 1) for a, b in diff):
             raise Held(s.n, f"the close tick of tasks {todo} would change more than their checkboxes", "unexpected", f"ask for a diagnosis, {RELEASE}")
+        head = self.spec_commit(s, f, ref, sha, {path: new}, f"chore(specs): tick {f} tasks {', '.join(map(str, todo))}, merged into {branch}",
+                                f"close tick of tasks {todo}", "the close tick", "tick these lines by a commit or PR into it")
+        self.journal.write("close_ticked", tasks=todo, head=head)
+
+    def spec_commit(self, s, f, ref, sha, files, msg, what_of, name, hand):
+        """The head after one bot commit of files ({path: bytes}) on the integration tip sha, pushed with no force; Held otherwise. The
+        sandbox lock is held from the move to the push. what_of, name, hand: how a hold names it, and what a person can do instead."""
+        branch = f"orch/{f}/integration"
         fd, why = lock(f"sandbox-{repo_key(self.sandbox)}", f"the sandbox {self.sandbox}")
         if why:
             raise Held(s.n, why, "infra", f"let that run end (or stop it), {RELEASE}")
@@ -161,24 +172,22 @@ class TaskLoop:
                 r = core._git(self.sandbox, *args)
                 if r.returncode:
                     raise Held(s.n, f"cannot move the sandbox to {sha[:12]}: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
-            (self.sandbox / path).write_bytes(new)
-            msg = f"chore(specs): tick {f} tasks {', '.join(map(str, todo))}, merged into {branch}"
-            for what, args in (("commit", (*(bot_ident(self.plat) or OFFLINE_IDENT), "commit", "-q", "-m", msg, "--", path)),
+            for path, new in files.items():
+                (self.sandbox / path).write_bytes(new)
+            for what, args in (("commit", (*(bot_ident(self.plat) or OFFLINE_IDENT), "commit", "-q", "-m", msg, "--", *files)),
                                ("branch", ("branch", "-f", branch, "HEAD"))):
                 r = core._git(self.sandbox, *args)
                 if r.returncode:
-                    raise Held(s.n, f"the close tick's git {what} failed: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
-            if build.blob(self.sandbox, "HEAD", path) != new:  # an eol or clean filter rewrote the checked bytes on commit
-                raise Held(s.n, f"the close tick's commit of {path} is not the checked bytes", "unexpected", f"ask for a diagnosis, {RELEASE}")
+                    raise Held(s.n, f"{name}'s git {what} failed: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
+            for path in [p for p, new in files.items() if build.blob(self.sandbox, "HEAD", p) != new]:  # an eol or clean filter rewrote the bytes
+                raise Held(s.n, f"{name}'s commit of {path} is not the checked bytes", "unexpected", f"ask for a diagnosis, {RELEASE}")
             try:
                 self.plat.push(self.sandbox, branch)
             except PlatformError as e:
-                raise Held(s.n, f"the close tick of tasks {todo} was refused: {e}", "infra", f"let the factory bot update {branch}, or tick "
-                           f"these lines by a commit or PR into it, {RELEASE}")
-            head = core._git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
+                raise Held(s.n, f"the {what_of} was refused: {e}", "infra", f"let the factory bot update {branch}, or {hand}, {RELEASE}")
+            return core._git(self.sandbox, "rev-parse", "HEAD").stdout.strip()
         finally:
             os.close(fd)
-        self.journal.write("close_ticked", tasks=todo, head=head)
 
     def child(self, s, f, n, batch=None):
         """(exit code, the child's journal or None, its last stderr line): one `specter_run.py task` run, its stdout on this stderr.
