@@ -136,7 +136,7 @@ work dir, never results); its dollar cost lands when it ends. **Stop the line** 
 story or run answers 404, a run that names no repository is left out, and so are the project queue and the containers' names. It has its
 own pid file and log, so it runs beside the page of them all, on a port of its own.
 
-`orchestrator/remote/` puts the control room at a web address, behind a GitHub sign-in and to look at only
+[`orchestrator/remote/`](remote/README.md) puts the control room at a web address, behind a GitHub sign-in and to look at only
 ([REQ-V530-01] to [REQ-V530-08]). `web.sh` runs on a web server, `factory.sh` on the factory host, both from one env file that
 `orchestrator/remote/settings.py#load` checks and never sources. The steps: [watch from any browser](../docs/run-the-factory.md#watch-from-any-browser).
 After a change there, run `tests/live/remote/run.sh` by hand.

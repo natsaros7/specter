@@ -184,6 +184,8 @@ already. The factory host needs Linux with systemd and Docker, and a control roo
 **More projects.** An address without `REPO` shows every repository of the factory. To give one project its own address and its own logins, make a
 second file with another `NAME`, `ADDRESS`, `ROOM_PORT` and `VIEW_PORT`, and with `REPO`. Each address needs its own OAuth app.
 
+What lands on each server, why, and the upkeep: [the web address](../orchestrator/remote/README.md).
+
 **Changes.** Each script is safe to repeat. After an edit to the file, run `setup` and `start` again. A sign-in lasts 7 days, and it can
 outlive a login's removal from `GITHUB_USERS`: run `login` again to end every session. `remove` on both hosts takes the address away and leaves the others.
 
