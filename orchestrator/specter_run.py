@@ -36,7 +36,8 @@ def plan(repo, feature, cfg):
     # the trust check agree on what is guarded.
     here = SimpleNamespace(base_wt=repo, sandbox=repo, base="HEAD", journal=SimpleNamespace(write=lambda *a, **k: None))
     try:
-        lines = by_hand(tasks_md, design, lambda paths: Workspace.guarded(here, paths), lambda paths: Workspace.held(here, paths, cfg["runtime"]))[0]
+        lines = by_hand(tasks_md, design, lambda paths: Workspace.guarded(here, paths), lambda paths: Workspace.held(here, paths, cfg["runtime"]),
+                        cfg.get("box_refuses", ()))[0]
     except Halt as e:
         lines = [f"guard check skipped: {e.reason}"]
     for line in lines:

@@ -179,6 +179,29 @@ class ByHandTest(unittest.TestCase):
                                  "Task 3 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
         self.assertEqual((buildable, hand), (3, 1))  # task 2 only runs its gate script: no line
 
+    def test_should_say_the_box_refuses_a_touches_path_and_count_the_task_by_hand(self):  # #894
+        design = "### Task 1\n- **Touches:** `scripts/load.sh`\n### Task 2\n- **Touches:** `docs/a.md`\n"
+        lines, buildable, hand = spec_station.by_hand(self.TASKS, design, lambda p: [], refuses=["*.sh"])
+        self.assertEqual(lines, ["Task 1 touches scripts/load.sh: a by-hand task (the box refuses those paths)"])
+        self.assertEqual((buildable, hand), (3, 1))  # task 2's text only runs a .sh: its Touches name none
+
+    def test_should_give_one_by_hand_line_when_a_held_path_is_also_refused_by_the_box(self):  # #894's own case: no "the factory builds it"
+        ws, design = base(self), "### Task 1\n- **Touches:** `scripts/load.sh`\n"
+        lines, _, hand = spec_station.by_hand(self.TASKS, design, lambda p: workspace.Workspace.guarded(ws, p),
+                                              lambda p: workspace.Workspace.held(ws, p, "container"), ["*.sh"])
+        self.assertEqual([l for l in lines if l.startswith("Task 1 ")], ["Task 1 touches scripts/load.sh: a by-hand task (the box refuses those paths)"])
+        self.assertEqual(hand, 2)  # task 1 by the box, task 3 by the guard
+
+    def test_should_say_by_hand_once_when_a_workflow_path_is_guarded_and_box_refused(self):
+        tasks, hit = "- [ ] 1 add CI `.github/workflows/ci.yml` — [REQ-F-01]\n", lambda p: [f for f in p if f.startswith(".github/workflows/")]
+        lines = spec_station.by_hand(tasks, "### Task 1\n- **Touches:** `.github/workflows/ci.yml`, `scripts/x.sh`\n", hit, refuses=["*.sh"])
+        self.assertEqual((len(lines[0]), lines[1:]), (2, (1, 1)), lines)
+        self.assertEqual(sum(l.count(".github/workflows/ci.yml") for l in lines[0]), 1, lines)
+
+    def test_should_count_a_workflow_task_by_hand_with_no_config_glob(self):
+        tasks = "- [ ] 1 ci — [R-1]\n- [ ] 2 the story PR · after: 1 — [R-2]\n"
+        self.assertEqual(spec_station.by_hand(tasks, "### Task 1\n- **Touches:** `.github/workflows/ci.yml`\n", lambda p: [])[1:], (1, 1))
+
     def test_should_give_no_line_for_a_held_word_in_host_runtime(self):
         self.assertEqual(self.lines("host")[0], ["Task 3 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
 
@@ -193,6 +216,19 @@ class ByHandTest(unittest.TestCase):
                               held=lambda p, rt: workspace.Workspace.held(ws, p, rt), journal=SimpleNamespace(write=lambda *a, **k: None))
         self.assertEqual(len(spec_station.SpecRun.guard_check(run, "g")), 2)  # two review lines, no AllGuarded
         run.cfg = {"runtime": "host"}
+        with self.assertRaises(spec_station.AllGuarded):
+            spec_station.SpecRun.guard_check(run, "g")
+
+    def test_should_open_no_spec_pr_when_the_config_says_the_box_refuses_every_tasks_touches(self):  # #894: guard_check reads the config
+        ws, d = base(self), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / ".specs/features/g").mkdir(parents=True)
+        (d / ".specs/features/g/tasks.md").write_text("- [ ] 1 a — [R-1]\n- [ ] 2 the story PR · after: 1 — [R-2]\n")
+        (d / ".specs/features/g/design.md").write_text("### Task 1\n- **Touches:** `tools/a.sh`\n")
+        run = SimpleNamespace(task_wt=d, guarded=lambda p: workspace.Workspace.guarded(ws, p), cfg={"runtime": "container"},
+                              held=lambda p, rt: workspace.Workspace.held(ws, p, rt), journal=SimpleNamespace(write=lambda *a, **k: None))
+        self.assertEqual(spec_station.SpecRun.guard_check(run, "g"), [])
+        run.cfg = {"runtime": "container", "box_refuses": ["*.sh"]}
         with self.assertRaises(spec_station.AllGuarded):
             spec_station.SpecRun.guard_check(run, "g")
 

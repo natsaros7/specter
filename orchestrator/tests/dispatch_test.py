@@ -229,6 +229,22 @@ class BoxPath(unittest.TestCase):
             p.prepare()
             self.assertEqual(p.steps, ["setup", "preflight", "check_gates", "jdk_prep", "node_prep", "cache_check"], touches)
 
+    def test_should_halt_box_path_before_any_dispatch_when_the_touches_name_a_path_the_config_says_the_box_refuses(self):  # #894
+        p = Prep("3 **Load.** Portable load script", "`scripts/load.sh`, `README.md`")
+        p.cfg = {"box_refuses": ["*.sh"]}
+        with self.assertRaises(Halt) as h:
+            p.prepare()
+        self.assertEqual((h.exception.kind, h.exception.cause), ("box-path", escalation.IMPOSSIBLE))
+        self.assertIn("`scripts/load.sh`", h.exception.reason)
+        self.assertEqual(p.steps, ["setup"])
+
+    def test_should_name_the_box_guard_when_the_writer_asks_after_a_refused_write_the_config_lists(self):  # #894
+        b = Built(["/work/task/scripts/load.sh"])
+        b.cfg = {"box_refuses": ["*.sh"]}
+        with self.assertRaises(Halt) as h:
+            b.build()
+        self.assertEqual((h.exception.kind, h.exception.cause), ("box-path", escalation.IMPOSSIBLE))
+
     def test_should_prepare_as_before_when_only_the_task_text_names_a_workflow(self):  # the split box-path's own action suggests
         p = Prep("2 **Script.** Add `scripts/ci.sh` · after: 1\n  Verify: `.github/workflows/ci.yml` calls it", "`scripts/ci.sh`")
         p.prepare()
@@ -256,7 +272,7 @@ class BoxPath(unittest.TestCase):
 class Prep(prepare.Prepare):
     """prepare() with its steps recorded and the task's line and Touches given."""
     def __init__(self, line, touches):
-        self.line, self.touches, self.steps, self.n = line, touches, [], 3
+        self.line, self.touches, self.steps, self.n, self.cfg = line, touches, [], 3, {}
 
     def task_line(self):
         return self.line
@@ -276,7 +292,7 @@ class Built(build.Build):
     REPORT = "### Decision needed\nThe box refused the write: land `.github/workflows/stack.yml` by hand?\n"
 
     def __init__(self, denied):
-        self.denied_after = denied
+        self.denied_after, self.cfg = denied, {}
 
     def dispatch(self, *a, **k):
         self.denied = self.denied_after
