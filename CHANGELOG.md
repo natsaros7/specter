@@ -5,6 +5,18 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, limits for an unattended factory (v500)
+
+- The story budget is checked before every agent run, not only between tasks, so it is passed by at most one run. A run that
+  reported no cost counts at its `--max-budget-usd`.
+- `organize.day_usd` and `organize.month_usd` limit the whole host. `specter:more-budget`, added by a maintainer, gives one story
+  `organize.more_usd` more.
+- **Changed:** at a limit the story waits (exit 3, one comment on its issue) and goes on by itself; it is no longer held at the Board.
+- A used-up Claude allowance pauses the host for 30, 60, then 120 minutes instead of failing a story.
+- `organize.pick_label` names the label a factory picks by; an issue with two pick labels is skipped.
+- `organize.control_issue` and `orchestrator/control.py`: `specter:stop` on one issue ends the running agent and keeps the factory
+  stopped until a maintainer removes it; a status comment there shows that it is alive and what it spent.
+
 ### Changed, the Board's seat on paper (v480 task 4, #371)
 
 - The roster, the Board card, the escalate playbook, the org chart, the ladder, the roadmap and the orchestrator README

@@ -1,4 +1,4 @@
-"""Onboard a repo for the factory (#753) in one idempotent command: the App can read it, the four labels, the four rulesets.
+"""Onboard a repo for the factory (#753) in one idempotent command: the App can read it, the labels, the four rulesets.
 
     python3 orchestrator/onboard.py <owner/repo> --config <config.json> [--dry-run]
 
@@ -17,6 +17,7 @@ from pathlib import Path
 
 import core
 import platform_gh
+import spend
 from organize import LABELS
 
 RULESETS = Path(__file__).resolve().parent / "rulesets"  # specter's own live rulesets, as the API takes them
@@ -45,7 +46,7 @@ def ensure(kind, name, have, dry, create):
     print(f"done {kind} {name}")
 
 
-def onboard(repo, plat, dry):
+def onboard(repo, plat, dry, pick=spend.PICK):
     hint = f"install the App on {repo}: https://github.com/apps/{platform_gh.Platform.login(plat['bot'])}/installations/new"
     try:
         with tempfile.TemporaryDirectory() as cwd:
@@ -57,7 +58,7 @@ def onboard(repo, plat, dry):
         return 1
     try:
         have = {x["name"] for x in json.loads(ok(gh("label", "list", "--repo", repo, "--json", "name", "--limit", "500"), "label list"))}
-        for name in LABELS:
+        for name in (pick, *LABELS[1:], spend.MORE):
             ensure("label", name, have, dry, lambda: gh("label", "create", name, "--repo", repo))
         have = {x["name"] for x in json.loads(ok(gh("api", f"repos/{repo}/rulesets?per_page=100"), "ruleset list"))}
         for f in sorted(RULESETS.glob("*.json")):
@@ -81,7 +82,9 @@ def main(argv=None):
         core.die("--config", f"cannot read it as JSON ({type(e).__name__})")
     plat = platform_gh.parse(raw.get("platform") if isinstance(raw, dict) else None, {}) or core.die("platform", "the config needs one")
     plat["repo"] == a.repo or core.die("platform.repo", f"is {plat['repo']}, not {a.repo}: the token_cmd mints for the config's repo")
-    return onboard(a.repo, plat, a.dry_run)
+    org = raw.get("organize")
+    pick = spend.limits({"pick_label": org["pick_label"]} if isinstance(org, dict) and "pick_label" in org else {}, {}, core.die)["pick_label"]
+    return onboard(a.repo, plat, a.dry_run, pick)
 
 
 if __name__ == "__main__":

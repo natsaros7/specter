@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import knobs
+import spend
 import toolchain
 from kitload import contract_fail, kit
 
@@ -126,14 +127,11 @@ def load_config(path, token=True):
     queue = raw.get("queue")
     if queue is not None and board_queue.queue_of(queue) is None:
         die("queue", 'must be {"owner": "<login>", "project": <number>}')
-    org = raw.get("organize") or {}
-    story_usd = org.get("story_usd", 15) if isinstance(org, dict) else None
-    if type(story_usd) not in (int, float) or not 1 <= story_usd <= 200:
-        die("organize.story_usd", "must be a number from 1 to 200 (USD per story)")
+    money = spend.limits(raw.get("organize"), runners, die)  # v500: organize.* limits, the pick label, the control issue
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
             "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "max_agents": agents, "queue": board_queue.queue_of(queue),
-            "story_usd": story_usd, "runners": runners, "passlist_model": pm, **images, "box_memory": box_memory, "box_cpus": box_cpus,
+            **money, "runners": runners, "passlist_model": pm, **images, "box_memory": box_memory, "box_cpus": box_cpus,
             "gate_cpus": gate_cpus, "gate_docker": gate_docker, "gate_cache": gate_cache, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
@@ -243,7 +241,7 @@ def run_role(role, runner, prompt, cwd, report, timeout_s, journal, grace_s=10, 
                 finally:
                     # session leader: pgid == pid; a failed exec is already reaped
                     pgid = getattr(proc, "pid", None) if getattr(proc, "returncode", 0) is None else None
-                journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s, model=runner["model"])
+                journal.write("dispatch", role=role, pid=proc.pid, pgid=pgid, timeout_s=timeout_s, model=runner["model"], cap_usd=spend.cap(runner["cmd"]))
                 try:
                     proc.wait(timeout=timeout_s)
                 except subprocess.TimeoutExpired:

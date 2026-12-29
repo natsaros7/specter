@@ -209,7 +209,7 @@ idempotent command, with the maintainer's own `gh` login (an admin of the repo):
 
 1. The config's `token_cmd` mints a token that can read the repo; the token is never printed. If the App is missing, it
    prints the install link and changes nothing.
-2. It creates any missing label of `organize.LABELS` (`specter:pick`, `specter:escalated`, `specter:follow-up`, `specter:stop`).
+2. It creates any missing label: `organize.pick_label` (`specter:pick`), `specter:escalated`, `specter:follow-up`, `specter:stop`, `specter:more-budget`.
 3. It creates any of the four rulesets in `orchestrator/rulesets/` that the repo lacks, matched by name. A ruleset with the
    same name is left alone, whatever its rules, and nothing is edited or deleted.
 
@@ -319,9 +319,16 @@ PR: the maintainer ticks it by a commit or PR into `orch/<feature>/integration`,
 shortcut: stop-label removal is not actor-checked, upgrade when a scheduled run exists
 ([O6 of the v090 design](../.specs/features/v090-orchestrator/design.md#open-questions-answered-2026-11-29)).
 
+## Limits and the factory's switch
+
+`dispatch.py` asks `spend.py` before every agent run whether the story's budget, the host's day or month limit or the Claude allowance is used
+up; each is a wait (exit 3), never a hold. `control.py --config <file>` is one pass for a timer: it reads `specter:stop` on
+`organize.control_issue`, ends the running organizer when it is set and keeps the status comment there. Exit: 0 may run, 1 GitHub not
+readable, 2 bad config, 3 stopped. Use: [An unattended factory](../docs/run-the-factory.md#an-unattended-factory).
+
 ## Organizer
 
-`organize.py --sandbox <dir> [--dry-run]` carries one card the maintainer labelled `specter:pick` (oldest first, one story at
+`organize.py --sandbox <dir> [--dry-run]` carries one card the maintainer labelled `specter:pick` (`organize.pick_label`; oldest first, one story at
 a time unless one is held) to a draft story PR. One call reads the story's stage, prints `story #<n>: stage <s>; next:
 <step>`, takes that step and exits; its state is the bot's marker comment and its journal, with no daemon. Each pass journals
 its pick order as `up_next` (each pick with its verdict from `pick_order.py`, those after the carried one `queued`) at no extra

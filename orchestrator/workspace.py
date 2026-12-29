@@ -166,6 +166,8 @@ def lock(name, what, wait=False):
         return None, f"cannot lock {what} ({path}): {e.strerror or e}"
     try:
         fcntl.flock(fd, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+        os.ftruncate(fd, 0)
+        os.write(fd, b"%d\n" % os.getpid())  # the holder, for control.py's stop
         return fd, None
     except OSError as e:
         os.close(fd)

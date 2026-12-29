@@ -9,11 +9,12 @@ import time
 from pathlib import Path
 
 import knobs
+import spend
 from halt import Halt
-from platform_gh import Stop
+from platform_gh import PlatformError, Stop
 from route import SEATS
-from core import run_role, stop_requested, task_items, touches
-from stream import read_stdout
+from core import STATE, run_role, stop_requested, task_items, touches
+from stream import last_result, read_stdout
 from workspace import named, read_report, report_from_result, tail_text
 
 # shortcut: tier from the claude-<family> id (core.MODEL, kit/docs/model-routing.md); add
@@ -67,6 +68,9 @@ class Dispatch:
         runner = runner or self.cfg["runners"][SEAT_RUNNER if role in READ_ONLY else role]
         if stop_requested():
             raise Halt(3, "STOP file present")
+        why = spend.refuse(self.cfg, STATE, spend.of_run(self)) or spend.waiting(STATE) or self.line_stopped()
+        if why:  # guard: ORCH_SELFTEST_ONLY=o3
+            raise Halt(3, why)  # [REQ-V500-04] a wait: no seat, no label; the organizer says so on the issue
         seat = role in READ_ONLY  # per run at most one seat and five lenses (route.py): outside the cap, on SEAT_RUNNER
         if not (seat or retry) and self.dispatches - self.retries >= self.cfg["max_dispatches"]:  # guard: ORCH_SELFTEST_ONLY=o3
             raise Halt(1, f"max_dispatches ({self.cfg['max_dispatches']}) reached before {role}", kind="budget-review" if role == "inspector"
@@ -111,6 +115,10 @@ class Dispatch:
         after = self.verify(role)
         if (role == "inspector" or seat or template == "reformat") and after["task"] != before["task"]:  # guard: ORCH_SELFTEST_ONLY=o22
             raise Halt(1, f"worker changed something outside its worktree ({role}: task worktree)", kind="tripwire")
+        if res["rc"] == 0:
+            spend.available(STATE)
+        elif spend.out_of_allowance(last_result(logs)):  # guard: ORCH_SELFTEST_ONLY=o3
+            raise Halt(3, spend.used_up(STATE))  # before the network retry, whose 429 rule would spend a second run on it
         if res["timed_out"]:
             raise Halt(1, f"timeout after {self.cfg['timeout_s']}s ({role})", kind="infra")
         if res["rc"] == 0 and not (report.is_file() and report.stat().st_size) and report_from_result(report, logs):  # guard: ORCH_SELFTEST_ONLY=o5c
@@ -121,6 +129,14 @@ class Dispatch:
             h.network = res["rc"] != 0 and any(NET_ERROR.search(tail_text(f"{logs}.{e}", 4000)) for e in ("stdout", "stderr"))
             raise h
         return read_report(report)
+
+    def line_stopped(self):
+        """[REQ-V500-08] Why the control issue lets no agent start, or None; an unreadable one starts none, and holds nothing."""
+        plat = getattr(self, "plat", None)
+        try:
+            return "specter:stop label on the control issue" if plat and plat.line_stopped() else None
+        except PlatformError as e:
+            return f"the control issue cannot be read: {e}"
 
     def card(self, role):
         """The role's brief at the base: roles/<role>.md, else the retired name's card; halts naming the new path when neither exists."""

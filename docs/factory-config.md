@@ -40,7 +40,12 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `platform.remote` | - | a URL or path, no leading dash | Where to push instead of `https://github.com/<repo>.git`. |
 | `platform.bot_user_id` | - | a positive integer | The bot's GitHub user id, so commits are attributed to `<bot>[bot]`; without it they are `specter-run@localhost`. |
 | `organize` | - | an object | Settings of `orchestrator/organize.py`. |
-| `organize.story_usd` | `15` | `1..200` | The USD budget of one story's task runs. |
+| `organize.story_usd` | `15` | `1..200` | The USD budget of one story, checked before every agent run of it, so it is passed by at most one run (`orchestrator/spend.py#refuse`). At the budget the story waits. |
+| `organize.day_usd` | - | a number from 1 to 1000 | The USD limit of one UTC day over every journal on this host, all repositories. Needs `--max-budget-usd` on every runner. |
+| `organize.month_usd` | - | a number from 1 to 10000 | The same for one UTC calendar month. |
+| `organize.more_usd` | `3` | `1..200` | What each `specter:more-budget` label a maintainer adds to a picked issue adds to that story's budget. |
+| `organize.pick_label` | `"specter:pick"` | a label that starts with `specter:pick` | The label this factory picks by; an issue that carries two such labels is skipped. |
+| `organize.control_issue` | - | an issue number | The issue whose `specter:stop` label stops every run, and where `orchestrator/control.py` keeps the status comment. |
 | `organize.status_issue` | - | an issue number | Where the story-end digest is posted; none means the picked card (`orchestrator/organize.py#main`). |
 
 ## Environment

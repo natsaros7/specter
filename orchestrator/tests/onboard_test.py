@@ -1,4 +1,4 @@
-"""onboard.py (#753, o13): the App check, the four labels and the four rulesets on a fake gh that keeps the repo's objects in
+"""onboard.py (#753, o13): the App check, the labels and the four rulesets on a fake gh that keeps the repo's objects in
 memory. Pure: no gh, no token command runs. Run: python3 onboard_test.py"""
 import contextlib
 import importlib.util
@@ -16,7 +16,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import onboard  # noqa: E402
 import platform_gh  # noqa: E402
 import record  # noqa: E402
-from organize import LABELS  # noqa: E402
+from organize import LABELS as REQUIRED  # noqa: E402
+
+LABELS = (*REQUIRED, "specter:more-budget")  # v500: created by onboard, not required by the organizer
 
 TOK = "tok-secret-753"
 RULESETS = {"main: PR and 1 approval", "bot writes only orch/*", "main: only admins update (O9)", "tags: admins only (O10)"}
@@ -54,11 +56,11 @@ class Repo:
         return [c for c, _ in self.calls if c[1:3] == ["label", "create"] or "POST" in c]
 
 
-def run(repo, *args, plat=PLAT):
+def run(repo, *args, plat=PLAT, organize=None):
     """(exit code, stdout) of onboard.main on a config file holding plat."""
     with tempfile.TemporaryDirectory() as d:
         cfg = Path(d) / "c.json"
-        cfg.write_text(json.dumps({"platform": plat}))
+        cfg.write_text(json.dumps({"platform": plat, **({"organize": organize} if organize else {})}))
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.object(onboard.subprocess, "run", repo.run), mock.patch.object(platform_gh.subprocess, "run", repo.run), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -81,14 +83,14 @@ class OnboardTest(unittest.TestCase):
         repo = Repo(LABELS, RULESETS)
         rc, out = run(repo)
         self.assertEqual(rc, 0, out)
-        self.assertEqual([l.split()[0] for l in out.splitlines()], ["ok"] * 9, out)
+        self.assertEqual([l.split()[0] for l in out.splitlines()], ["ok"] * 10, out)
         self.assertEqual(repo.writes(), [])
 
     def test_should_create_only_what_is_missing_then_find_it_all_on_a_rerun(self):
         repo = Repo(LABELS[:1], ["tags: admins only (O10)"])
         rc, out = run(repo)
         self.assertEqual(rc, 0, out)
-        self.assertEqual(sum(l.startswith("done ") for l in out.splitlines()), 6, out)
+        self.assertEqual(sum(l.startswith("done ") for l in out.splitlines()), 7, out)
         self.assertEqual((repo.labels, repo.rulesets), (set(LABELS), RULESETS))
         n = len(repo.writes())
         self.assertEqual(run(repo)[0], 0)
@@ -98,8 +100,14 @@ class OnboardTest(unittest.TestCase):
         repo = Repo()
         rc, out = run(repo, "--dry-run")
         self.assertEqual(rc, 0, out)
-        self.assertEqual(sum(l.startswith("would create ") for l in out.splitlines()), 8, out)
+        self.assertEqual(sum(l.startswith("would create ") for l in out.splitlines()), 9, out)
         self.assertEqual(repo.writes(), [])
+
+    def test_should_create_the_configured_pick_label_when_organize_names_one(self):  # [REQ-V500-07]
+        repo = Repo(LABELS[1:], RULESETS)
+        rc, out = run(repo, organize={"pick_label": "specter:pick-vps"})
+        self.assertEqual((rc, [c[3] for c in repo.writes()]), (0, ["specter:pick-vps"]), out)
+        self.assertEqual(run(Repo(), organize={"pick_label": "other"})[0], 2)
 
     def test_should_fail_with_the_install_hint_and_touch_nothing_when_the_app_is_not_installed(self):
         repo = Repo(installed=False)
