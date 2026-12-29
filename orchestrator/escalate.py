@@ -53,7 +53,7 @@ def escalate(run, h, journal, sandbox, feature, n, plat):
         board.write(journal.root)
     except Exception:  # noqa: BLE001 - the board must never change the exit
         pass
-    by = released and ("the Board: the next run gets its call" if call == BOARD_CALL else f"{run.own(h)}: the next run starts fresh")
+    by = released and released_by(run, h, call)
     print((f"released by {by}" if released else f"escalated: {h.reason}")
           + f"\nevidence kept in {run.work} (escalation.md)")
     return 1
@@ -117,3 +117,11 @@ class Escalate:
                      d.get("cause"))
         print(f"escalated: {d['msg']}; posted from {md.name}")
         return 1
+
+
+def released_by(run, h, call):
+    """Who released h and what the next run gets: the Board's call, the build manager's record ([REQ-V520-01]: route set it, and
+    release wrote it), or, for the other seats, a fresh start."""
+    if call == BOARD_CALL:
+        return "the Board: the next run gets its call"
+    return f"{run.own(h)}: " + ("the next run gets its record" if run.seat_record else "the next run starts fresh")

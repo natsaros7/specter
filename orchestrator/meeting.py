@@ -3,7 +3,8 @@ with a question convenes five lenses: one read-only dispatch each on runners.pla
 kit/scripts/convene.py, run as isolated children without the platform token. Named meeting, not convene: kitload puts kit/scripts
 first on sys.path, where the kit's convene.py would shadow a module of that name (follow_up.py's reason).
 A call to release goes out as a seat's release does, with board-call.md and its digest; the next run carries it into the prompts,
-and a halt after it goes to the maintainer (task 3).
+and a halt after it goes to the maintainer (task 3). The build manager's release is carried the same way, from release-call.md
+(v520), and a halt after it keeps the seat's bound: the Board.
 Bounds: one meeting per run (escalate runs once), one per task until a maintainer reset (route.Route.board_line), the five lenses one
 after another, so a meeting takes at most five times timeout_s."""
 import sys
@@ -18,6 +19,7 @@ from pathlib import Path
 import core
 import escalation
 from halt import Halt
+from route import RELEASE_FILE
 
 CONVENE = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "convene.py"  # the orchestrator's own copy, never the project's
 LENSES = ("planner", "build", "inspection", "operations", "maintainer")  # convene.py's order
@@ -35,6 +37,8 @@ NOTE_AGAIN = "- board: the Board called this task once since its last maintainer
 QUESTION_REFUSED = re.compile(r"^convene: the question file(?:'s first line| needs)", re.M)  # convene.py's refusals of the question's shape
 CALL_FILE = "board-call.md"  # in the run's kept work dir; its sha256 is in the reset row board
 CARRY = "The Board's call on this task (run {}, its digest checked; five lenses counted by convene.py, agents wrote its why lines):"
+CARRY_RELEASE = "The build manager's release on this task (run {}, its digest checked; a seat wrote it, unverified):"  # v520
+CARRIES = {"board": (CALL_FILE, CARRY, "the Board's call"), "release": (RELEASE_FILE, CARRY_RELEASE, "the build manager's release")}
 NOTE_HANDOFF = "- board: the Board's call is an option only a person can carry out, so it goes to the maintainer"
 NOTE_UP = "- board: the count sends it to the maintainer, with the options ranked"
 TITLE = "## The Board's {} (five lenses counted by convene.py, unverified)"
@@ -55,6 +59,7 @@ class Meeting:
     """Needs TaskRun's cfg, journal, work, outbox, inv, cost, reported, plat, at_base, dispatch_once and Route's tier_error, board_line
     and release."""
     board_call = ""  # the carried call, as the four task prompts get it ({board_call}); empty when there is none
+    carried = ""  # which carry board_call holds: "board" or "release" (CARRIES); second_halt reads it
 
     def convene(self, ans):
         """(rung, note, the Board's brief lines) for a seat's valid board call with a question. A call holds at the Board (task 3
@@ -125,40 +130,39 @@ class Meeting:
         """[REQ-V480-04] The Board's call released as a seat's is: the quoted record as board-call.md in the kept work dir, then
         route.Route.release under the marker `board`, with the reset row `board` naming this run and the file's sha256. False, so the
         caller posts it held, when the file cannot be written or the comment fails."""
-        data = ("\n".join(self.board_record) + "\n").encode("utf-8")
-        try:
-            (self.work / CALL_FILE).write_bytes(data)
-        except OSError as e:
-            try:
-                self.journal.write("release_failed", error=f"{CALL_FILE}: {e.strerror or type(e).__name__}")
-            except OSError:
-                pass
+        digest = self.keep_record(CALL_FILE, self.board_record)
+        if digest is None:
             return False
-        reset = {"row": "board", "run": self.journal.path.stem, "sha256": hashlib.sha256(data).hexdigest()}
+        reset = {"row": "board", "run": self.journal.path.stem, "sha256": digest}
         return self.release(h, cost, src, category, marker="board", said=NOTE_RELEASED, by=escalation.BOARD, reset=reset, **routed)
 
     def carry(self):
         """[REQ-V480-04] After the claim, before any dispatch: a live Board release's board-call.md, its digest checked, kept as the
         prompts' {board_call}. A missing file, a bad run id or a mismatch halts (tripwire): the factory never hands a builder a call
-        it cannot prove is the Board's."""
-        line = self.board_line()
+        it cannot prove is the Board's. [REQ-V520-01] Else a live build manager's release, from release-call.md, under its own label."""
+        line, kind = self.board_line(), "board"
+        if not line:
+            line, kind = self.release_line(), "release"
         if not line:
             return
+        name, label, what = CARRIES[kind]
         run, want = str(line.get("run") or ""), line.get("sha256")
         try:
-            data = (self.work.parent / run / CALL_FILE).read_bytes() if re.fullmatch(r"[\w-]+", run) else None
+            data = (self.work.parent / run / name).read_bytes() if re.fullmatch(r"[\w-]+", run) else None
         except OSError:
             data = None
         if data is None or hashlib.sha256(data).hexdigest() != want:
-            raise Halt(1, f"{CALL_FILE} of run {run[:80]} is missing or does not match its digest in the reset row: the Board's call is "
+            raise Halt(1, f"{name} of run {run[:80]} is missing or does not match its digest in the reset row: {what} is "
                        "not proven, so no agent gets it", kind="tripwire")
-        self.board_call = CARRY.format(run) + "\n" + escalation._fence(data.decode("utf-8", "replace").rstrip("\n"))
-        self.journal.write("board_carried", run=run)
+        self.board_call = label.format(run) + "\n" + escalation._fence(data.decode("utf-8", "replace").rstrip("\n"))
+        self.carried = kind
+        self.journal.write(f"{kind}_carried", run=run)
 
     def second_halt(self, h):
         """[REQ-V480-04] The routed rung and note of a halt in a run that carried the Board's call: the maintainer, with no seat and no
-        Board; {} when the run carried none (offline runs carry none) or the halt is already the maintainer's, with its own note."""
-        if not (self.plat and self.board_call) or escalation.rung(h.kind) == escalation.MAINTAINER:
+        Board; {} when the run carried none (offline runs carry none), carried the build manager's release (route keeps that bound:
+        the Board, [REQ-V520-01]) or the halt is already the maintainer's, with its own note."""
+        if not (self.plat and self.carried == "board") or escalation.rung(h.kind) == escalation.MAINTAINER:
             return {}
         try:
             self.journal.write("board_skipped", reason="the Board called this task once")

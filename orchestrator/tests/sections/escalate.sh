@@ -70,6 +70,7 @@ fi
 if sect o22 "escalation routing: a manager-rung halt dispatches its seat once, parsed strictly, record masked, held unless released"; then
 ut=$(python3 -B "$O/tests/route_test.py" 2>&1) || fail "o22: route_test.py failed: $ut"
 ut=$(python3 -B "$O/tests/meeting_test.py" 2>&1) || fail "o22: meeting_test.py failed (v480 the Board): $ut"
+ut=$(python3 -B "$O/tests/release_test.py" 2>&1) || fail "o22: release_test.py failed (v520 the build manager's release): $ut"
 S="$TMP/o22"; mkdir -p "$S"; cp "$F/gh" "$FB/gh"; GL="$HOME/gh.log"; printf '%s\n' tok-secret-o22 > "$HOME/tok.out"; rm -f "$HOME/tok.rc" "$HOME/gh.labels"
 # a: the parser, the dispatch conditions and the consult's failure paths, as unit calls (no run)
 python3 -I - "$O" <<'PY' || fail "o22a: parse_call, routable or consult"
@@ -265,11 +266,11 @@ held23() {  # one issue on the platform, labelled specter:escalated (held, as to
 # run23 <dir> <manager mode> [builder fake]: a platform run whose gate stays red, the fake seat answering in that mode
 run23() { fx "$1" 'echo "ERROR boom $N"; exit 1'; mkremote "$1"; cfg6 "${3:-gen.sh}" "$MG $2" passlist.sh; plat13; task14 "$1"; }  # gen.sh: no env dump
 UNL23='[[{"event":"unlabeled","label":{"name":"specter:escalated"},"created_at":"2026-01-02T00:00:09Z","actor":{"login":"nik"}}]]'
-if c23 a; then  # REQ-V180-06, -07: a release posts on the plan issue, unlabelled; the rerun starts fresh and meets the bound; a maintainer reset lifts it
-run23 "$S/rel" release; NR=$(note23 NOTE_RELEASED || true)
+if c23 a; then  # REQ-V180-06, -07, V520-01: a release posts on the plan issue, unlabelled; the rerun carries its record, meets the bound; a reset lifts it
+run23 "$S/rel" release; NR=$(note23 NOTE_CARRIED || true)
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qF 'released by build manager' && [ "$(disp build-manager)" = 1 ] \
   && ev23 manager_call '"call": "release"' '"valid": true' && ev23 released '"seat": "build-manager"' '"rung": "build manager"' \
-  && ev23 reset '"row": "release"' '"repo": "o/r"' \
+  && ev23 reset '"row": "release"' '"repo": "o/r"' '"sha256": ' \
   && printf '%s\n' "$jr" | awk '/"event": "escalated"}/ { e = NR } /"event": "released"}/ { r = NR } /"event": "reset"}/ { s = NR }
     END { exit !(e && r && s && e < r && r < s) }' \
   || fail "o23a: a release wanted exit 1, 'released by build manager', then released and a reset row release after escalated (rc=$rc): $out $jr"
@@ -282,13 +283,15 @@ run23 "$S/rel" release; NR=$(note23 NOTE_RELEASED || true)
     | grep -q '^- task 1: released by build manager (gates red after the cap) (run ' \
   || fail "o23a: a release wanted one marked plan-issue comment with the record, no issue or label, no Paths or secret: $(cat "$S/rel.md" 2>/dev/null)"
 rerun17 "$S/rel"; NO=$(note23 NOTE_ONCE || true)
-[ "$rc" = 1 ] && ev23 reconciled '"row": 15' && ! ev23 reset && [ "$(disp build-manager)" = 0 ] && ev23 manager_skipped '"reason": "released once"' \
+[ "$rc" = 1 ] && ev23 reconciled '"row": 15' && ev23 release_carried && ! ev23 reset && [ "$(disp build-manager)" = 0 ] \
+  && ev23 manager_skipped '"reason": "released once"' \
   && ev23 escalated '"kind": "gates"' && ! ev23 released && held23 && [ -n "$NO" ] && grep -qxF -- "- rung: board$SEAT23" "$S/iss.md" \
   && grep -qxF -- "$NO" "$S/iss.md" && [ "$(escs23)" = 1 ] \
-  || fail "o23a: the rerun wanted row 15 with nothing seeded, then its halt held at board with no seat dispatch (rc=$rc): $out $jr"
+  || fail "o23a: the rerun wanted row 15, the record carried, then its halt held at board with no seat dispatch (rc=$rc): $out $jr"
 python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.issues"; d=json.load(open(f)); d[0]["labels"]=[]; json.dump(d,open(f,"w"))'  # the maintainer
 python3 "$F/seed.py" events "$(jq15 issues 'd[0]["number"]')" "$UNL23"; rerun17 "$S/rel"  # ... clears the label: resume row 14
-[ "$rc" = 1 ] && ev23 reconciled '"row": 14' && ev23 reset '"row": 14' && [ "$(disp build-manager)" = 1 ] && ! ev23 manager_skipped \
+[ "$rc" = 1 ] && ev23 reconciled '"row": 14' && ev23 reset '"row": 14' && ! ev23 release_carried && [ "$(disp build-manager)" = 1 ] \
+  && ! ev23 manager_skipped \
   && ev23 released '"rung": "build manager"' && [ "$(escs23)" = 2 ] && [ "$(jq15 issues 'len(d)')" = 1 ] && nohold23 \
   || fail "o23a: a maintainer reset (row 14) wanted the seat dispatched again and a second release (rc=$rc): $out $jr"
 fi
@@ -353,8 +356,8 @@ fi
 if c23 g; then  # REQ-V480-06: a task's decision halt a seat can act on (the writer asks: cause spec) goes to the build manager, which releases it
 run23 "$S/dec" release decide.sh
 [ "$rc" = 1 ] && [ "$(disp build-manager)" = 1 ] && ev23 escalated '"kind": "decision"' && ev23 manager_call '"call": "release"' '"valid": true' \
-  && ev23 released '"seat": "build-manager"' '"rung": "build manager"' && ev23 reset '"row": "release"' && [ "$(escs23)" = 1 ] && nohold23 \
-  && printf '%s\n' "$out" | grep -qF 'released by build manager: the next run starts fresh' \
+  && ev23 released '"seat": "build-manager"' '"rung": "build manager"' && ev23 reset '"row": "release"' '"sha256": ' && [ "$(escs23)" = 1 ] \
+  && nohold23 && printf '%s\n' "$out" | grep -qF 'released by build manager: the next run gets its record' \
   || fail "o23g: a decision halt with cause spec wanted the build manager dispatched once and its release (rc=$rc): $out $jr"
 fi
 for f in prs issues comments nolabels failcreate failpost events remote; do rm -f "$HOME/gh.$f"; done; rm -f "$HOME/tok.out" "$GL"

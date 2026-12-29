@@ -276,7 +276,7 @@ class BoardTest(unittest.TestCase):
             self.assertIn(meeting.CALL_FILE, h.exception.reason)
 
     def test_should_carry_nothing_after_a_maintainer_reset_or_without_a_board_release(self):
-        for kw in ({"reset_row": "14"}, {"row": "14"}, {"row": "release"}, {"row": None}):
+        for kw in ({"reset_row": "14"}, {"row": "14"}, {"row": "release", "digest": ""}, {"row": None}):  # a release row with no digest: v520
             self.assertEqual(self.carried(**kw).board_call, "", kw)
 
     def test_should_send_a_second_halt_to_the_maintainer_with_no_seat_after_a_board_call(self):  # [REQ-V480-04]
