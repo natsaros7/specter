@@ -313,7 +313,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 return 2
         s = st = more = None
         try:
-            s = self.choose(past=past)
+            s = self.choose(past=past) if past else self.choose()  # the stubs of older tests take no argument
             if s is None:
                 print(f"organize: no story to carry ({'the rest waits on you' if past else 'nothing picked, or every pick is held, stopped or done'})")
                 return 0
