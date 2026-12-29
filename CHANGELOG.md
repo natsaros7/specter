@@ -12,6 +12,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   `docs/run-the-factory.md`, "Watch from any browser". Linux hosts with systemd and Docker.
 - `serve --repo owner/name` shows one repository only. Several addresses run side by side, each with its own logins.
 
+### Fixed, the final step no longer blames the code too soon (v510, #942, #943)
+
+- A proof's check that fails at the story's tip goes back to its author once, with its output, before a fix task is added: the check may be
+  wrong and not the story. A replaced check is named in the proof, and the final review decides whether the first failure was real.
+- A GitHub check that was skipped, cancelled or never started (no Actions budget left) is waited for like a missing one. Past
+  `organize.final.checks_wait_min` the PR stays a draft with one message. No agent is started for it.
+
 ### Added, the build manager's seat (v520, #597)
 
 - A release the build manager decides on a halted task now reaches the task's rerun. The record is kept as `release-call.md`,

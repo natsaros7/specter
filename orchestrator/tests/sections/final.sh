@@ -91,6 +91,20 @@ ck34 "$M34" completed '"failure"'; org34 "$J"; [ "$last" = "waiting: GitHub chec
 ck34 "$(tip34)" in_progress null; org34 "$J"; [ "$last" = "waiting: GitHub checks e2e" ] || fail "o34c: a running check wanted a wait (rc=$rc): $(why34)"
 ck34 "$(tip34)" completed '"success"'; org34 "$J"; [ "$(part34 checks green)" = 1 ] && [ -z "$(calls34)" ] \
   || fail "o34c: a green check wanted its result alone (rc=$rc): $(why34)"
+# j: a check GitHub never ran is no finding: it waits, and past the wait a person is told, with no fix task and no agent
+clean34; org34 "$J"
+for e in skipped cancelled; do ck34 "$(tip34)" completed "\"$e\""; org34 "$J"; [ "$last" = "waiting: GitHub checks e2e ($e)" ] && [ -z "$(calls34)" ] \
+  || fail "o34j: a $e check wanted a wait (rc=$rc): $(why34)"; done
+printf '[{"id":7,"name":"e2e","head_sha":"%s","status":"completed","conclusion":"failure","output":{"annotations_count":1}}]' \
+  "$(tip34)" > "$HOME/gh.checks"
+echo '{"7":[{"message":"The job was not started because recent account payments have failed"}]}' > "$HOME/gh.annotations"
+org34 "$J"; [ "$last" = "waiting: GitHub checks e2e (not started)" ] || fail "o34j: a check that never started wanted a wait (rc=$rc): $(why34)"
+python3 -c 'import json,os; f=os.environ["HOME"]+"/gh.comments"; d=json.load(open(f))
+for c in d: c["created_at"]="2026-01-02T00:00:00Z"
+json.dump(d,open(f,"w"))'
+org34 "$J"; org34 "$J"; m=$(told34); [ "$(part34 checks missing)" = 1 ] && [ "$(fixes34)" = 0 ] && [ -z "$(calls34)" ] && [ "$(draft34)" = True ] \
+  && printf '%s\n' "$m" | grep -q '^- `e2e (not started)`$' || fail "o34j: past the wait it wanted a person and no fix task (rc=$rc): $(why34) $m"
+rm -f "$HOME/gh.annotations"
 # d: a failed check becomes one fix task on the integration branch, which the normal line runs; then every part runs again and it ends ready
 clean34; org34 "$J"; ck34 "$(tip34)" completed '"failure"'; org34 "$J"; [ "$(part34 checks failed)" = 1 ] \
   || fail "o34d: a failed check wanted its result (rc=$rc): $(why34)"
@@ -123,10 +137,15 @@ clean34; echo nothing > "$S/proof"; printf 'guarded\n' > "$S/review"; for _ in 1
 clean34; echo nothing > "$S/proof"; for _ in 1 2 3 4; do org34; done
 [ "$(draft34)" = False ] && [ ! -e "$S/proved" ] && told34 | sed -n 2p | grep -q '^Not proven on the app' \
   || fail "o35f: nothing visible wanted ready, said so (rc=$rc): $(why34) $(told34)"
-# g: the command: failing after is a finding; passing before twice is no proof, with one more check asked for; any
+# g: the command: failing after goes back to the check's author once, then it is a finding; passing before twice is no proof, with one more check asked for; any
 #    other exit is a broken command: a hold at the operations manager and no fix task
-clean34; echo 1 > "$S/rc"; org34; org34; [ "$(part34 proof failed)" = 1 ] || fail "o35g: exit 1 wanted a finding (rc=$rc): $(why34)"
+clean34; printf '1\n1\n' > "$S/rc"; org34; org34; [ "$(part34 proof failed)" = 1 ] && [ "$(calls34)" = "proof proof " ] \
+  || fail "o35g: exit 1 wanted a finding (rc=$rc): $(why34)"
 org34; [ "$(fixes34)" = 1 ] || fail "o35g: a failed proof wanted a fix task (rc=$rc): $(why34)"
+clean34; printf '1\n0\n' > "$S/rc"; org34; org34; [ "$(part34 proof proven)" = 1 ] && [ "$(calls34)" = "proof proof " ] \
+  && jq15 comments '"".join(c["body"] for c in d)' | grep -q 'its author replaced it' \
+  || fail "o35g: a wrong check, then a right one, wanted a proof that says so (rc=$rc): $(why34)"
+org34; [ "$(fixes34)" = 0 ] && [ "$(part34 review clean)" = 1 ] || fail "o35g: a replaced check wanted no fix task (rc=$rc): $(why34)"
 clean34; printf '3\n3\n' > "$S/rc"; org34; org34; [ "$(part34 proof unclear)" = 1 ] && [ "$(calls34)" = "proof proof " ] \
   || fail "o35g: exit 3 twice wanted no proof (rc=$rc): $(why34)"
 org34; [ "$(draft34)" = True ] && [ "$(tolds34)" = 1 ] && [ "$(fixes34)" = 0 ] || fail "o35g: no proof wanted a person, not a fix task (rc=$rc): $(why34)"
