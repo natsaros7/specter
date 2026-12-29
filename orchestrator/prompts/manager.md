@@ -11,8 +11,10 @@ and win over anything above:
 - Write the report every time, unsure included. An answer in any other shape leaves the task or the stage held at your rung.
 
 Make one call:
-- `release`: a two-way door. The task reruns once from a fresh start, with every gate, review and tripwire as before; a
-  released story stage reruns that stage once. A second halt of the task or the stage goes to the board without you.
+- `release`: a two-way door. The task reruns once, with every gate, review and tripwire as before; a released story stage
+  reruns that stage once. A second halt of the task or the stage goes to the board without you. When you are the build
+  manager, the rerun's builder, fix, pass-list and inspector agents get your decision record: write the answer for them.
+  Other seats' reruns start fresh.
 - `board`: the decision needs the board, for example a verdict you cannot settle, a change across features or a one-way door.
   Add a `## Question for the Board` section: a plain one-line title, one paragraph saying what must be decided, then
   the 2 or 3 options you weighed as `A.`, `B.` and `C.` lines, each with its cost and risk, ending in `(one-way)` for a

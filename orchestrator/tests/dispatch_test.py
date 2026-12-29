@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import build  # noqa: E402
 import core  # noqa: E402
+import meeting  # noqa: E402
 import dispatch  # noqa: E402
 import escalation  # noqa: E402
 import passlist  # noqa: E402
@@ -146,7 +147,7 @@ class Budget(unittest.TestCase):
         r = self.line(cap=20)
         r.templates = {t: (Path(dispatch.__file__).parent / "prompts" / f"{t}.md").read_text() for t in ("builder", "planner-fix", "passlist", "inspector")}
         r.cfg["runners"]["builder"], r.guarded, r.held_brief = {"model": "m"}, lambda *a: [], lambda: ""
-        for call in ("THE-BOARD-CALL", ""):
+        for call in ("THE-BOARD-CALL", meeting.CARRY_RELEASE.format("r0") + "\nTHE-SEAT-RECORD", ""):  # [REQ-V520-01] the seat's label
             r.board_call = call
             for t in r.templates:
                 r.dispatch_once("builder", t, f"{t}-{len(call)}", None)

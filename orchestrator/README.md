@@ -239,7 +239,11 @@ agent text: the kind's default in the table below, or the one a `decision` site 
   masked, capped and marked unverified. An invalid report holds the item with a fixed note and no agent words.
 - **`release`** needs `Door: two-way` and a record that is not masked, withheld or cut. It posts the escalation (no Paths) and the record as one
   plan-issue comment with no `specter:escalated` label and no new issue, sets the plan row to `released by <rung> (<category>)`, journals
-  `released` and a `reset` row `release`. The next run starts fresh. If the post fails, the item is posted held.
+  `released` and a `reset` row `release`. The next run starts fresh, except after the build manager's release (v520): its quoted record and
+  `Decided by` line go first to `release-call.md` in the kept work dir, the reset row holds the run and the file's sha256, and the next run
+  carries the record into the builder, fix, pass-list and inspector prompts under its own label, as for the Board's call below; a missing
+  or edited file halts it as a tripwire before any dispatch. A withheld record writes no file. If the file or the post fails, the item is
+  posted held.
 - **Once per task.** A task is released at most once since its last reset whose row is not `release`. A later manager-rung halt goes to the Board
   with no dispatch (journal `manager_skipped`, `released once`). A maintainer clearing the label lifts the bound.
 - **`board` and `maintainer`** post held at that rung, except a task run's `board` call with a question, which convenes the Board (next

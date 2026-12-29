@@ -9,6 +9,7 @@ meeting until a maintainer reset (Route.board_line), and a run after the Board's
 (meeting.Meeting.second_halt)."""
 import sys
 sys.dont_write_bytecode = True
+import hashlib
 import json
 import re
 
@@ -28,6 +29,8 @@ NOTE_TRIP = "- manager: the seat changed something outside its outbox, so it goe
 NOTE_ONCE = "- manager: a seat released this task once since its last maintainer reset, so it goes to the Board"
 NOTE_STAGE_ONCE = "- manager: a seat released this story stage once, so it goes to the Board"  # StorySeat's: no reset lifts it
 NOTE_RELEASED = "- manager: the seat released this task: nothing holds it, the next run starts fresh"
+NOTE_CARRIED = "- manager: the build manager released this task: nothing holds it, the next run gets its record"  # v520
+RELEASE_FILE = "release-call.md"  # the build manager's record, in the run's kept work dir; its sha256 is on the reset row release
 HEAD = re.compile(r"#{1,6}[ \t]")
 BOARD_CALL = "board-call"  # route's call for a Board call the factory releases (meeting.Meeting.board_release), never a seat's word
 NO_SEAT = (escalation.ENVIRONMENT, escalation.IMPOSSIBLE, escalation.FACTORY)  # a decision halt's causes no seat can act on (v480)
@@ -99,6 +102,7 @@ class Route:
     once = NOTE_ONCE  # the note of a halt a seat released before: a story stage words it its own way
     convene = None  # meeting.Meeting's, mixed in before Route by a task run; a story seat has none, so it ignores the question
     board_record = None  # meeting.Meeting.convene sets it to the Board's quoted record when the call is one to release
+    seat_record = None  # [REQ-V520-01] route sets it to the build manager's quoted record and Decided by line on a release
 
     def own(self, h):
         """[REQ-V480-06]: the rung h starts at. In a task run a decision halt a seat can act on (its cause is not in NO_SEAT) starts at
@@ -165,6 +169,12 @@ class Route:
         line = history(self.journal, self.feature, self.n, self.plat.repo)[3]
         return line if line and line.get("row") == "board" and self.reset_row is None else None
 
+    def release_line(self):
+        """[REQ-V520-01]: the reset line of a live build manager's release (its row `release` with a run and a sha256), else None: a
+        release row written before v520, or by another seat or for a withheld record, holds no sha256 and carries nothing."""
+        line = history(self.journal, self.feature, self.n, self.plat.repo)[3]
+        return line if line and line.get("row") == "release" and line.get("sha256") and self.reset_row is None else None
+
     def route(self, h, brief):
         """(the seat's valid call or None, the brief's keyword arguments) for a routed halt. A task a seat released once goes to the
         Board with no dispatch ([REQ-V180-07]); a maintainer call also quotes its proposals ([REQ-V180-08]). A Board call to release
@@ -176,7 +186,9 @@ class Route:
         ans, at, note = self.consult(h, brief)
         if not ans:
             return None, {"at": at, "note": note, "decision": []}
-        dec = escalation.decision(ans["record"], f"Decided by: {SEATS[own]} (rung {own}), run {self.journal.path.stem}")
+        decided = f"Decided by: {SEATS[own]} (rung {own}), run {self.journal.path.stem}"
+        dec = escalation.decision(ans["record"], decided)
+        self.seat_record = ans["record"] + ["", decided] if ans["call"] == "release" and own == escalation.BUILD and ans["record"] else None
         if ans["call"] == "board" and ans["question"] and self.convene:
             if not self.board_line():
                 at, note, board = self.convene(ans)
@@ -190,11 +202,17 @@ class Route:
 
     def release(self, h, cost, src, category, marker="escalation", said=NOTE_RELEASED, by=None, reset=None, **routed):
         """[REQ-V180-06]: a valid release: the escalation without Paths and the seat's record as one bot comment on the plan issue (no
-        label, no issue), the plan row, then `released` and a `reset` row `release`, so the next run starts fresh. True once released;
-        False when the comment fails (journaled release_failed): the caller posts it held. A Stop passes through, as in the held post.
+        label, no issue), the plan row, then `released` and a `reset` row `release`, so the next run starts fresh; the build manager's
+        record goes first to release-call.md, its sha256 on the row, and the next run carries it ([REQ-V520-01]). True once released;
+        False when the record file or the comment fails (journaled release_failed): the caller posts it held. A Stop passes through, as in the held post.
         marker, said (the note, which replaces routed's), by and reset: the Board's, from meeting.Meeting.board_release ([REQ-V480-04]);
         the key is the same."""
         by, key = by or self.own(h), f"task={self.feature}/{self.n} run={self.journal.path.stem}"
+        if marker == "escalation" and self.seat_record:  # route sets it for the build manager only (design.md Q2 b)
+            digest = self.keep_record(RELEASE_FILE, self.seat_record)
+            if digest is None:
+                return False
+            said, reset = NOTE_CARRIED, {"row": "release", "run": self.journal.path.stem, "sha256": digest}
         try:
             text = self.post_body(h, cost, src, **{**routed, "note": said})
             self.plat.post_comment(self.plat.issue, marker, key, text)  # guard: ORCH_SELFTEST_ONLY=o23
@@ -215,3 +233,17 @@ class Route:
         except OSError:
             return False  # fail closed: with no reset line the caller posts it held as well, and the hold wins
         return True
+
+    def keep_record(self, name, lines):
+        """The record lines as name in the run's kept work dir, and the file's sha256 for the reset row; None, journaled release_failed,
+        when it cannot be written (the release then fails closed). The Board's call and the build manager's release ([REQ-V520-01])."""
+        data = ("\n".join(lines) + "\n").encode("utf-8")
+        try:
+            (self.work / name).write_bytes(data)
+        except OSError as e:
+            try:
+                self.journal.write("release_failed", error=f"{name}: {e.strerror or type(e).__name__}")
+            except OSError:
+                pass
+            return None
+        return hashlib.sha256(data).hexdigest()
