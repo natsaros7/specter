@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the App token can read checks (v510)
+
+- `app-token.sh <app-id> <installation-id> <key-item> <repo-name> checks` also asks for Checks: read, which `organize.final.checks` needs.
+  Without the last argument the token is as before.
+
 ### Fixed, a review note that quotes a pattern (#931)
 
 - A note such as "searched for `foo|bar` (advisory above)" no longer counts as a verdict row, which stopped a task after a clean review.

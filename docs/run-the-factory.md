@@ -47,7 +47,7 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    gates (#759).
 3. The factory's GitHub App, the bot. The maintainer creates it once, in the browser: Settings, Developer settings,
    GitHub Apps, New. Repository permissions: Contents, Pull requests and Issues, each read and write (the three
-   `orchestrator/app-token.sh` asks for). Uncheck Webhook. On the App's page, note the App ID (`<app id>` below) and
+   `orchestrator/app-token.sh` asks for; Checks, read-only, too for `organize.final.checks`). Uncheck Webhook. On the App's page, note the App ID (`<app id>` below) and
    generate a private key (`.pem`). On macOS, store it in the Keychain as `app-token.sh`'s header says, then delete the file.
    On Linux, keep it as a file only the factory's user reads, `install -d -m 700 ~/.specter-keys && install -m 600 <key>.pem
    ~/.specter-keys/factory-app.pem`,
