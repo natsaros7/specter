@@ -17,7 +17,8 @@ Deploy impact: kit. Projects get `kit/scripts/gate_report.py` and the wording of
 ## Tasks
 
 - [ ] 1 **The report.** One script that reads the journals and kept gate outputs and prints a table per repository · after: none — [REQ-V540-01] [REQ-V540-02] [REQ-V540-03] [REQ-V540-06]
-  Touches: `kit/scripts/gate_report.py` (new), `tests/gate_report_test.py` (new), `tests/sections/track.sh` (one section).
+  Touches: `kit/scripts/gate_report.py` (new), `tests/gate_report_test.py` (new), `tests/sections/track.sh` (section `33g`),
+  `tests/sections.order` (its id).
   Goal: the Organizer gets each gate's runs, reds, catches, flakes, held reds and time, with a hint, in one command
   Read: design.md The report, Hints never verdicts, Tests; `kit/scripts/gates.py#gate_rows` and `#execute`;
   `orchestrator/gaterun.py`, `orchestrator/record.py#keep` and `#mark_start` (what the journals hold);
@@ -40,8 +41,9 @@ Deploy impact: kit. Projects get `kit/scripts/gate_report.py` and the wording of
   Touches: `docs/retro/ledger.md` (`## Gate inspection 1`); issues on GitHub for each proposed change.
   Goal: the first inspection is on record, with the numbers it rested on and the Board's call
   Read: design.md The first inspection, Q4, Q5; `kit/playbooks/gate-inspection.md`; `kit/playbooks/escalate.md` step 4
-  Do: run `python3 kit/scripts/gate_report.py --specs .specs` and once per other repository with `--repo` and `--as`
-  (aliases only in public text); read each held red's escalation; write the recommendation; convene the Board with
-  `convene.py`; paste the tables, the recommendation and the call into the ledger; file one issue per proposed change
+  Do: run `python3 kit/scripts/gate_report.py` with one `--as OWNER/NAME=LABEL` per private repository (aliases only in
+  public text), then once with `--repo` for the scratch copy of specter, `--specs .specs` and its `--as`; read each held
+  red's escalation; write the recommendation; convene the Board with `convene.py` as design.md Q5 says; paste the tables,
+  the recommendation and the call into the ledger; file one issue per proposed change
   Verify: `grep -q "^## Gate inspection 1" docs/retro/ledger.md` exits 0; the Board's record is linked on #372; G1 and
   G4 through `gates.py --head --scope origin/main`

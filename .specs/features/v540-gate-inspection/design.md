@@ -26,19 +26,26 @@ call. Nothing about a gate changes here.
 
 `kit/scripts/gate_report.py`, stdlib, at most 300 lines (the hygiene budget for `kit/scripts/*.py` is 500).
 
-1. Read `<state>/journal/*.jsonl`, each capped. A task run is one journal with a `task_start`; its repository is that
-   event's `repo`. Journals with no `task_start` (organizer runs) carry no gate rounds and are counted in the footer only.
-   `--since` keeps a run whose `task_start` time is on or after the date; `--repo` keeps one repository.
-2. For each `gate` event, open the output it names under `<state>/runs/<id>/dispatch/` (the kept copy; the work folder's
-   copy is gone after cleanup), capped at the same `KEEP_MAX` bytes `orchestrator/record.py#keep` keeps. Parse the last
-   `### Gates` block: each `- <label>: pass|fail (...)` line and the `commit:` line. Parse each `<< <label>: exit <rc> in
-   <n>s` line for seconds. A round whose output is missing or has no block counts as a run of no row and goes to the
-   footer as unread.
-3. Per task, per gate id, walk the rounds in order: red then green at another commit is a catch; red then green at the
-   same commit a flake; red in the last round of a task that halted (an `escalated` event, or no `pushed`) a held red.
-4. Rows: with `--specs`, the current Gates table; else every id the outputs name, in first-seen order.
-5. Print one `### <repository or --as label>` heading and table per repository, then the footer. Every printed value has
-   control characters stripped and `|` escaped.
+1. Read `<state>/journal/*.jsonl`, each capped. A task run is one journal with a `task_start`; its group is that event's
+   `repo`, or local runs when it names none. Journals with no `task_start` (organizer runs) carry no gate rounds and are
+   counted in the footer only. `--since` keeps a run whose `task_start` `ts` (ISO, UTC) is on or after the date; `--repo`
+   keeps one group. Task runs with the same (repository, feature, `n`) are one task, ordered by `ts`.
+2. For each `gate` event (rounds in journal order; its `round` names `gate-<round>.out`), open the file of that basename
+   under `<state>/runs/<id>/dispatch/`, a regular file only (the kept copy; the work folder's copy is gone after cleanup),
+   capped at the `KEEP_MAX` bytes `orchestrator/record.py#keep` keeps. A round is unread when the file is missing, carries
+   keep's cut marker, or its last `### Gates` block does not end in `- verdict:`. Otherwise parse that block: each row
+   (requirements.md Terms: the shortest label that leaves `pass (`, `FAIL (exit <n>)`, `not run` or `skipped (out of
+   scope)`) and the `commit:` line. Seconds: the first `<< <label>: exit <rc> in <n>s` line per label, for a row that
+   ran. `kit/scripts/gates.py#execute` prints those as each row ends, and a red row's own output reaches stderr only
+   after them, so a line forged inside it comes later and is ignored. A kept `gate-<n>.out` with no `gate` event (a
+   timeout) is counted as unread.
+3. Per task, per gate id, walk the rounds of all its runs in order, and count at most one of each per task: a `FAIL` and
+   a later `pass` at another commit is a catch (also across a reset), at the same commit a flake; a `FAIL` in the task's
+   last round is held when that run's `escalated` event has kind `gates` or `gates-repeat`, and other otherwise.
+4. Rows: every gate id the group's outputs name, in first-seen order; with `--specs` (and `--repo`), that Gates table's
+   rows instead. `gates.py` is loaded by path after `sys.dont_write_bytecode = True`, and a table that raises gives exit 2.
+5. Print one `### <group or its --as label>` heading and table per group, then the footer. Every printed value has
+   control characters stripped and `|` escaped; no file path is printed.
 
 ### Hints, never verdicts ([REQ-V540-02])
 
@@ -62,23 +69,26 @@ row points to the report. The Organizer's card and its roster Seat today add the
 
 ### The first inspection ([REQ-V540-05])
 
-The session acting as Organizer runs the report over every journal, one table per repository (Q4), each under its alias,
-and writes a recommendation per gate of specter's own table, from the numbers and from reading each held red. The Board
+The session acting as Organizer runs the report once over every journal, with one `--as` per private repository so each
+group's heading is an alias (Q4), and once more with `--repo` for the scratch copy of specter and `--specs .specs`, so
+specter's current Gates table gives the rows. It writes a recommendation per gate of specter's own table, from the
+numbers and from reading each held red's escalation. The Board
 meets once on that table (Q5) with `convene.py`; its call, the numbers and the recommendation go into `docs/retro/ledger.md`
 as `## Gate inspection 1`, and every proposed change becomes an issue. A loosening or retirement is a later PR the
 maintainer merges.
 
 ### Everything else stays ([REQ-V540-06])
 
-No edit to `kit/scripts/gates.py`, `tests/gates.sh`, `tests/shard.sh`, `kit/scripts/guards.py`, `orchestrator/` or any
-Gates table. The new test runs from a new section in `tests/sections/track.sh` (101 lines today, budget 400); a new
+No edit to `kit/scripts/gates.py`, `tests/gates.sh`, `tests/shard.sh`, `kit/scripts/guards.py`, `orchestrator/` or
+specter's own Gates table. The new test runs from a new section `33g` in `tests/sections/track.sh` (101 lines today,
+budget 400), listed after `33f` in `tests/sections.order` (the selftest's `sect_ids` check fails an unlisted id); a new
 section id takes `tests/shard.sh`'s default weight, so the shard file is unchanged.
 
 ## Files each task touches
 
 | Task | Files |
 |---|---|
-| 1 | `kit/scripts/gate_report.py` (new), `tests/gate_report_test.py` (new), `tests/sections/track.sh` (one section) |
+| 1 | `kit/scripts/gate_report.py` (new), `tests/gate_report_test.py` (new), `tests/sections/track.sh` (one section), `tests/sections.order` (its id) |
 | 2 | `kit/playbooks/gate-inspection.md`, `kit/playbooks/rule-to-gate.md`, `kit/playbooks/organize.md`, `kit/roles/organizer.md`, `kit/roles/README.md` (Seat today), `kit/docs/org-chart.html` and `docs/img/org-chart.svg` (regenerated by `docs/design/docs_diagrams.py`), `docs/reference.md`, `kit/docs/upgrading.md`, `CHANGELOG.md` |
 | 3 | `docs/retro/ledger.md` (the inspection), issues on GitHub |
 
@@ -87,6 +97,7 @@ section id takes `tests/shard.sh`'s default weight, so the shard file is unchang
 ### Q1 Where does the per-gate data come from?
 - a: The journals and the kept gate outputs only — no new writer; runs by hand and by the pre-push hook stay invisible, and only 10 of 84 kept outputs print seconds.
 - b: Add a per-row gate log written on every run — full coverage; its natural writer is `kit/scripts/gates.py`, which other sessions own and this story leaves alone, and teeing the hook's stderr is a trust-path change.
+- c: Also read the `### Gates` block each merged PR's body carries (`kit/scripts/pr_body.py` fills it) — counts the runs a person or session made at the bar; green heads only, so no catches, and one GitHub read per PR.
 - recommended: a
 - discussion: reopen b when an inspection says "too few runs" for every gate twice running
 
@@ -97,25 +108,30 @@ section id takes `tests/shard.sh`'s default weight, so the shard file is unchang
 
 ### Q3 Does the report give verdicts?
 - a: Fixed verdicts from thresholds (10 runs, 2 held reds) — simple to read; one scale for a 1-second lint and a 60-second build, and a false positive cannot be told from a defect.
-- b: Hints only, with 10 runs as the one number; the Board judges — honest about what the data cannot see; more reading for the Organizer.
+- b: Hints only; 10 runs and 2 held reds are the only numbers, and they pick what to read, never a verdict; the Board judges — honest about what the data cannot see; more reading for the Organizer.
 - recommended: b
 
 ### Q4 Which tables does the first inspection cover?
-- a: Specter's own table only, from the runs on a scratch copy of specter — the only table with held reds to discuss; little timing.
+- a: Specter's own table only, from the runs on a scratch copy of specter — the table the factory ran most; leaves out the local runs' 4 held reds on a retired row; little timing.
 - b: Every repository's table, each under its alias; recommendations for specter's own table only, the pilot repository's rows as the cost baseline — shows all the factory ran; a longer ledger entry.
 - recommended: b
 
 ### Q5 How does the Board decide the first inspection?
-- a: One meeting on the Organizer's table: option A accepts every recommendation, the others name the gates they change — five agents; a lens that disagrees on one gate votes for the option that names it.
-- b: One meeting per gate of specter's table, as the playbook's "one call per gate" — five meetings, twenty-five agents, for a table the data says to keep.
-- recommended: a
+- a: One meeting on the Organizer's table: option A accepts every recommendation, B and C (`convene.py` takes 2 or 3) each name a gate to change; 4 of 5 votes is the call, less goes to the maintainer — five agents; a third gate to change cannot get its own option.
+- b: One meeting on the gates recommended to keep as they are, plus one meeting per gate recommended for a change — five agents when all are kept; each change gets its own call.
+- c: One meeting per gate of specter's table, as the playbook's "one call per gate" — five meetings, twenty-five agents, even for gates the data says to keep.
+- recommended: b
 
 ## Choices made here
 
-- Rows match on the gate id, so a reworded label still counts as the same gate.
+- Rows match on the gate id within one group, so a reworded label still counts as the same gate, and another
+  repository's `G1` never counts as specter's.
+- A task spans its resets: a red that a later run fixed is a catch, not a held red.
+- Only a halt of kind `gates` or `gates-repeat` makes a red held; an environment or operator stop is other, so it
+  never counts against the gate.
 - The kept copy under `runs/<id>/dispatch/` is read, never the work folder: cleanup removes the latter.
 - A round whose output is gone is counted as unread, not as green.
-- Private repository names never reach public text: `--as` heads their tables.
+- Private repository names never reach public text: `--as` heads their tables, and the footer prints counts, never paths.
 
 ## Trade-offs
 
@@ -133,12 +149,20 @@ post stay open for later inspections.
 
 ## Tests
 
-- `tests/gate_report_test.py` (task 1), run from a new section in `tests/sections/track.sh`: fixture journals and gate
-  outputs in a temp state folder for a catch, a flake, a held red, a round with no seconds, a cut output, a missing
-  output, a row that never ran, a reworded label, two repositories, `--as`, `--since`, a non-JSON line, a control
-  character and a `|` in a label; each hint; the footer; no file written; exit 2 on a missing state folder.
-- Mutants, each run on a copy: a catch counted at the same commit, a held red counted without a halt, the run threshold
-  off by one, `|` printed unescaped, `--as` ignored. Each turns a test red.
+- `tests/gate_report_test.py` (task 1), run from section `33g` of `tests/sections/track.sh`: fixture journals and gate
+  outputs in a temp state folder, written in the shape `kit/scripts/gates.py` prints (`pass (...)`, `FAIL (exit <n>)`,
+  `not run`, `skipped (out of scope)`, the `- verdict:` line). Cases: a catch; a catch across a reset (two journals, one
+  task); red, red, green counted as one catch; a flake; a held red (kind `gates`); an other red (kind `environment` and
+  no `escalated`); a label holding `: `; `not run` and `skipped` rows not counted as runs; a round with no seconds; a
+  missing output; a cut output; an oversized output read up to its cap; a forged `### Gates` block followed by text; a forged `<<` line in a red row's output; a
+  kept output with no `gate` event; a row that never ran (`--specs`); a reworded label; two repositories and local runs;
+  `--as`; `--since`; a non-JSON line, a control character and a `|` in a label; each hint; the footer, with no absolute
+  path in any printed line; the fixture folder and `kit/scripts/` unchanged after a run; exit 2 on a missing state
+  folder, on `--specs` without `--repo`, and on a Gates table that does not parse.
+- Mutants, each run on a copy: a catch counted at the same commit; a held red counted on an environment halt; a catch
+  counted twice for one task; the run threshold off by one; a `not run` row counted as a run; the label split at the
+  first `: `; `|` printed unescaped; `--as` ignored; the last `<<` line per label taken instead of the first. Each turns a
+  test red.
 
 ## Rollout / rollback
 
