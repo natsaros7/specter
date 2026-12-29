@@ -36,9 +36,9 @@ Config is `~/.specter-run/config.json` unless `--config` names another file; sta
   re-review after blockers reads `review-<round>.fix.patch`, the fix since the last review, with those blockers quoted; one it
   neither lists again nor closes is kept as an unconfirmed advisory, and an advisory already in `advisories.md` is not
   written again. Gate failures and review blockers spend the same two fix rounds after the build
-  (`orchestrator/dispatch.py#ROUNDS`: Builder, Builder, Planner); gates run again before every re-review. Two red rounds in a
-  row with the same failure (`escalation.fingerprint`) halt as `gates-repeat` instead of reaching the Planner, unless the red
-  gate is a spec check. A report in the wrong shape gets one `reformat` dispatch, a retry; a second slip halts `review-shape`
+  (`orchestrator/dispatch.py#ROUNDS`: Builder, Builder, Planner); gates run again before every re-review. The Planner's round
+  takes review blockers only: gates still red after the Builder's fix round halt as `gates` (as `gates-repeat` when the failure
+  is the same twice, `escalation.fingerprint`), unless the red gate is a spec check. A report in the wrong shape gets one `reformat` dispatch, a retry; a second slip halts `review-shape`
   or `unexpected`, and so does a reformatted table with fewer complete blockers than the report held.
   In the container runtime one task's gate container runs at a time on the host, however many lines run: a run holds
   `~/.specter-run/locks/gates.lock` around it (`gaterun.py#gate_lock`, v090 task 15), journals `gate_wait` (seconds waited),

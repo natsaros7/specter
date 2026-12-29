@@ -246,7 +246,7 @@ def _next(s):
     if k == "verify":
         return ("gates", r)
     if k == "gates":
-        return ("review", r) if s["state"] == "ok" else _next_round(r)
+        return ("review", r) if s["state"] == "ok" else None if FIX_ROLE.get(r + 1) else _next_round(r)  # red gates never reach the deep round
     if k == "review":
         return ("pr", None) if s["state"] != "bad" else _next_round(r)
     return None

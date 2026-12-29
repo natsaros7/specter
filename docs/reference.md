@@ -56,7 +56,7 @@ How to use them:
 - **Model profiles:** map *deep*, *standard* and *light* to three profiles.
 - **Claude Code:** gets the roles as native sub-agents automatically.
 
-The rules are simple: a red gate gets one retry at the same tier, two reds go to the deep fix round, then the Build manager, and nothing
+The rules are simple: a red gate gets one retry at the same tier, two reds go to the Build manager, review blockers left after the retry go to the deep fix round, and nothing
 escalates without a failed gate. Details: [`kit/docs/model-routing.md`](../kit/docs/model-routing.md) ·
 [`kit/docs/review-loop.md`](../kit/docs/review-loop.md). The story, a task run and where a human acts:
 [`docs/how-it-works.md`](how-it-works.md).

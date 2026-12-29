@@ -12,20 +12,22 @@ ls "$HOME"/hook-ran-* 2>/dev/null | grep -q . && fail "o4: a sandbox hook ran: $
 [ "$(disp inspector)" = 2 ] && [ "$(disp builder)" = 1 ] && [ "$(disp planner)" = 0 ] || fail "o4: green dispatch counts: $jr"
 [ "$before" = "$(snap "$S/green")" ] || fail "o4: green changed the sandbox's refs or tree"
 [ -z "$(ls -A "$W/work" 2>/dev/null)" ] && [ -z "$(git -c core.fsmonitor=false -C "$S/green" worktree list | sed 1d)" ] || fail "o4: green left worktrees or a work dir"
-# red three times: gen, gen, planner, then escalate with both outputs; worktrees kept as evidence
+# red twice: gen, gen, then escalate with both outputs and no deep round (it is kept for review blockers); worktrees kept as evidence
 fx "$S/red" 'echo RED-OUTPUT >&2; exit 1'; cfg4 edit.sh edit.sh passlist.sh
 task4 "$S/red"
-[ "$rc" = 1 ] && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 1 ] ||
-  fail "o4: red wanted exit 1 after gen, gen, planner (rc=$rc gen=$(disp builder) planner=$(disp planner)): $jr"
+[ "$rc" = 1 ] && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 0 ] && printf '%s\n' "$esc" | grep -qF "gates still red after 1 fix round" ||
+  fail "o4: red wanted exit 1 after gen, gen and no planner (rc=$rc gen=$(disp builder) planner=$(disp planner)): $jr"
 [ "$(printf '%s\n' "$esc" | grep -c 'gate.*\.out')" -ge 2 ] && printf '%s\n' "$esc" | grep -qi "gates" || fail "o4: red escalation must list both gate outputs: $esc"
-printf '%s\n' "$esc" | grep -qx -- "- round: 2" || fail "o4: red escalation must report fix round 2: $esc"
+printf '%s\n' "$esc" | grep -qx -- "- round: 1" || fail "o4: red escalation must report fix round 1: $esc"
 printf '%s\n' "$esc" | grep -q "task" && [ -d "$(sed -n 's/^worktree: //p' "$W"/work/*/escalation.md | head -n 1)" ] || fail "o4: escalation must name the kept task worktree: $esc"
 printf '%s\n' "$jr" | grep -q '"event": "gates_green"' && fail "o4: red must not reach gates_green"
 briefed "gates red after the cap" "fix the spec or the code in the sandbox"
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "RED-OUTPUT" || fail "o4: red evidence must quote the failing command's stderr: $esc"
 printf '%s\n' "$esc" | sed -n '/^## Evidence/,$p' | grep -qF "GATE FAILED: 1 check (exit 1)" || fail "o4: red evidence must carry the GATE FAILED line: $esc"
-# planner round gets the spec, diff and both outputs
-grep -q "RED-OUTPUT" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o4: planner prompt lacks the gate outputs"
+grep -q "RED-OUTPUT" "$W"/work/*/reports/builder-1.prompt.md || fail "o4: the fix round's prompt lacks the gate output"
+# the deep round's prompt: review blockers twice reach it
+fx "$S/blk" 'test -f edited.txt'; cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh blocker"; task4 "$S/blk"
+[ "$rc" = 1 ] && [ "$(disp planner)" = 1 ] || fail "o4: blockers twice wanted the planner's fix round (rc=$rc): $esc"
 # v160 tasks 3 and 10: both writer prompts honor a refused edit (it can be the account's managed rule) and keep modes (REQ-V160-04)
 for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder-0.prompt.md; do
   grep -qF "do not work around a refused edit" "$f" && grep -qF "Keep every file's mode" "$f" \
@@ -57,11 +59,11 @@ if sect o4b "task: the hygiene block and the role cards in the writer prompts"; 
 S="$TMP/o4b"; mkdir -p "$S"
 # hygiene block (v140 task 1): the base's counts for the task's Touches, and the tightenings hygiene asks for
 hyg() { # <dir> <spec-kit.json text, empty = none> <design.md Touches line, empty = none>
-  fx "$1" 'exit 1'  # red keeps the work dir, and the prompts in it
+  fx "$1" "${HYG_GATE:-exit 1}"  # red (or blockers to the end, HYG_GATE) keeps the work dir, and the prompts in it
   if [ -n "$2" ]; then printf '%s\n' "$2" > "$1/.specs/spec-kit.json"; else rm "$1/.specs/spec-kit.json"; fi
   [ -z "$3" ] || printf '\n### Task 1\n\n- **Touches:** %s\n' "$3" >> "$1/.specs/features/f/design.md"
   git -C "$1" add -A; git -C "$1" -c user.name=t -c user.email=t@t commit -q -m hygiene
-  cfg4 edit.sh edit.sh passlist.sh; task4 "$1"
+  if [ -n "${HYG_GATE:-}" ]; then cfg4 gen.sh edit.sh "/bin/sh $F/rv.sh blocker"; else cfg4 edit.sh edit.sh passlist.sh; fi; task4 "$1"
   gp=$(cat "$W"/work/*/reports/builder-0.prompt.md 2>/dev/null || true)
 }
 hyg "$S/hy1" '{"hygiene": {"long_lines": {"a.sh": 3, "b.sh": 9}, "pins": {"orch/x.py": 450}}}' '`a.sh` `orch/*.py`'
@@ -72,10 +74,10 @@ done
 printf '%s\n' "$gp" | grep -qF '`b.sh`' && fail "o4b: a key outside Touches must not be listed: $gp"
 printf '%s\n' "$gp" | grep -qF "Hygiene at the base" && ! printf '%s\n' "$gp" | sed -n '/^Task:/,$p' | grep -qF "Hygiene at the base" \
   || fail "o4b: the Hygiene block belongs with the rules, before Task:"
+grep -qF -- "--specs .specs" "$W"/work/*/reports/builder-1.prompt.md || fail "o4b: builder-1 lacks '--specs .specs' (hygiene.py in specter needs it)"
+( export HYG_GATE='test -f edited.txt'; hyg "$S/hy1p" '{"hygiene": {"long_lines": {"a.sh": 3}}}' '`a.sh`' )
 for f in "$W"/work/*/reports/planner-fix-2.prompt.md; do
   grep -qF "Hygiene at the base" "$f" && grep -qF "at or under 160 characters" "$f" || fail "o4b: planner-fix prompt lacks the hygiene block or line_chars"
-done
-for f in "$W"/work/*/reports/planner-fix-2.prompt.md "$W"/work/*/reports/builder-1.prompt.md; do
   grep -qF -- "--specs .specs" "$f" || fail "o4b: $f lacks '--specs .specs' (hygiene.py in specter needs it)"
 done
 hyg "$S/hy2" '{"hygiene": {"long_lines": {"a.sh": 3}}}' ''
@@ -117,7 +119,7 @@ SH
 # host runtime: no output cap, so 20 MB of red output still gets a fix round (REQ-V110-06; the cap is container-only, o6b)
 fx "$S/big" 'python3 -c "import sys; sys.stdout.buffer.write((b\"\xff\" + b\"x\" * 998 + b\"\n\") * 20000)"; echo BIG-END; exit 1'
 cfg4 "/bin/sh $S/bigdiff.sh" edit.sh passlist.sh; task4 "$S/big"
-[ "$rc" = 1 ] && [ "$(disp planner)" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "internal error" || fail "o4c: big output wanted the planner round and no internal error (rc=$rc): $esc"
+[ "$rc" = 1 ] && [ "$(disp builder)" = 2 ] && ! printf '%s\n' "$esc" | grep -qF "internal error" || fail "o4c: big output wanted the fix round and no internal error (rc=$rc): $esc"
 briefed "gates red after the cap" "fix the spec or the code in the sandbox"
 python3 - "$W" <<'PY' || fail "o4c: fix prompts must carry the last gate output's tail and a capped diff"
 import sys
@@ -126,11 +128,17 @@ rep = next(Path(sys.argv[1]).glob("work/*/reports"))
 def part(name, head, tail="\n\nWhen done, write a short report"):
     text = (rep / name).read_bytes()
     return text.split(head.encode(), 1)[1].rsplit(tail.encode(), 1)[0]
-for name, head in (("builder-1.prompt.md", "fix the root cause):\n"),
-                   ("planner-fix-2.prompt.md", "The last gate output (its tail when long) and any review feedback:\n")):
+for name, head in (("builder-1.prompt.md", "fix the root cause):\n"),):
     out = part(name, head)
     assert len(out) <= 64_000 and out.count(b"### Gates\n") == 1 and b"GATE FAILED: 1 check (exit 1)" in out and b"BIG-END" in out, (name, len(out), out[-300:])
-diff = part("planner-fix-2.prompt.md", "The change so far (git diff from the base):\n", "\n\nThe last gate output")
+PY
+# the deep round's prompt caps the diff: blockers twice reach it with the big change
+fx "$S/bigblk" 'test -f big.txt'; cfg4 "/bin/sh $S/bigdiff.sh" edit.sh "/bin/sh $F/rv.sh blocker"; task4 "$S/bigblk"
+python3 - "$W" <<'PY' || fail "o4c: the planner-fix prompt must carry a capped diff (rc=$rc): $esc"
+import sys
+from pathlib import Path
+text = (next(Path(sys.argv[1]).glob("work/*/reports")) / "planner-fix-2.prompt.md").read_bytes()
+diff = text.split(b"The change so far (git diff from the base):\n", 1)[1].rsplit(b"\n\nThe last gate output", 1)[0]
 mark = b"\n[diff cut at 200000 bytes]"
 assert diff.endswith(mark) and len(diff) - len(mark) <= 200_000 and b"big.txt" in diff, (len(diff), diff[-100:])
 PY
@@ -197,10 +205,10 @@ import specter_run; sys.exit(specter_run.main(sys.argv[2:]))' "$O" --config "$C.
 jr=$(cat "$W"/journal/*.jsonl 2>/dev/null || true); esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true)
 [ "$rc" = 1 ] && printf '%s\n' "$jr" | grep -F '"event": "escalated"' | grep -qF '"category"' && printf '%s\n' "$esc" | grep -qF "the brief failed (OSError)" || fail "o4d: a failing brief must not lose the journal line or escalation.md (rc=$rc): $out
 $jr"
-# a Spring-style line is no environment fault: the red gate still gets its fix rounds
+# a Spring-style line is no environment fault: the red gate still gets its fix round
 fx "$S/spring" 'echo "Failed to load ApplicationContext: bean context for OrderService not found"; exit 1'; cfg4 edit.sh edit.sh passlist.sh; task4 "$S/spring"
-[ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 1 ] ||
-  fail "o4d: a Spring context line must get fix rounds (rc=$rc gen=$(disp builder)): $esc"
+[ "$rc" = 1 ] && ! printf '%s\n' "$esc" | grep -qF "environment" && [ "$(disp builder)" = 2 ] && [ "$(disp planner)" = 0 ] ||
+  fail "o4d: a Spring context line must get its fix round (rc=$rc gen=$(disp builder)): $esc"
 # every real runtime fault wording matches, and ordinary test output does not; hostile or oversized usage JSON is skipped
 (cd "$O" && python3 -c '
 import sys

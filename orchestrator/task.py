@@ -103,6 +103,8 @@ class TaskRun(Workspace, Record, Dispatch, Reconcile, Prepare, PassList, Build, 
                 if seen == last and self.round < len(ROUNDS) - 1 and not escalation.spec_red(out):  # guard: ORCH_SELFTEST_ONLY=o4
                     raise Halt(1, f"gates red the same way after fix round {self.round}: another round would repeat it", kind="gates-repeat")
                 last = seen
+                if self.round == len(ROUNDS) - 2 and not escalation.spec_red(out):  # in 7 journaled runs the deep round never turned red gates green
+                    raise Halt(1, f"gates still red after {self.round} fix round: the deep round is kept for review blockers", kind="gates")
             if self.round == len(ROUNDS) - 1:
                 raise Halt(1, f"{why} after {self.round} fix rounds", kind="gates" if why == "gates still red" else "review")
             self.round += 1  # the shared counter: gate failures and review blockers both spend a fix round

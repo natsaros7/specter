@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, red gates no longer get the deep fix round
+
+- Gates still red after the Builder's fix round now halt as `gates` at once. The Planner's deep round is kept for review
+  blockers (and a red spec check, whose proposal is the maintainer's fix). In the run journals, all 7 deep rounds that started
+  from red gates ended red; both that started from review blockers went green.
+
 ### Added, onboarding refuses a repo whose CI could leak to a factory branch
 
 - `onboard.py` reads the repo's Actions settings before it creates anything. It passes when Actions are off, or when a CI run of
