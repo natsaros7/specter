@@ -39,7 +39,8 @@ case "$1 $2" in "pr list"|"pr create"|"pr edit"|"pr ready"|"pr view"|"issue crea
 # $HOME/gh.failpost: a comment POST whose body holds obj=escalation fails (the release comment, v180 o23); the plan comment still works
 import fcntl, json, os, re, subprocess, sys
 a, home = sys.argv[1:], os.environ["HOME"]
-fcntl.flock(open(home + "/gh.lock", "w"), fcntl.LOCK_EX)  # one call at a time: a batch's children read and write gh.prs at once (v490)
+lock = open(home + "/gh.lock", "w")  # named: an unnamed file closes at once and its flock goes with it
+fcntl.flock(lock, fcntl.LOCK_EX)  # one call at a time, held until exit: a batch's children read and write gh.prs at once (v490)
 db = home + "/gh.prs"
 prs = json.load(open(db)) if os.path.exists(db) else []
 opt = lambda n: a[a.index(n) + 1] if n in a else None

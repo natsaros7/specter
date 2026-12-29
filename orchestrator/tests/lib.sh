@@ -86,8 +86,10 @@ snap() { git -C "$1" for-each-ref | grep -v "refs/heads/orch/" || true; git -c c
 # Fake docker (o6, o7): records one record per call (a "--- <subcommand>" line, then one argv per line) in $FAKE_DOCKER_LOG,
 # default $LOG (the gates' docker client gets no test env); `run` executes what follows the image locally.
 # FAKE_DOCKER_HANG: the run hangs. FAKE_DOCKER_LIVE: `container inspect` says the box still runs. FAKE_DOCKER_KILLFAIL: `kill` fails.
-# The relay (v120): `run -d` writes the ready line to its --log path and notes it in $FAKE_DOCKER_LOG.relay (gone after a kill of
-# it); switch files: .egress-fail (run -d fails), .egress-noready (no ready line), .egress-down (inspect says it stopped),
+# The relay (v120): `run -d` writes the ready line to its --log path and notes it in $FAKE_DOCKER_LOG.relay and, per relay name,
+# in $FAKE_DOCKER_LOG.relay.<name>, which `container inspect` reads (v490: a batch's children run theirs at once; gone after a kill
+# of it). $FAKE_DOCKER_LOG.mem: what `docker info` prints (the VM's MemTotal for a batch's fit). Switch files: .egress-fail
+# (run -d fails), .egress-noready (no ready line), .egress-down (inspect says it stopped),
 # .egress-refused (each box run plants refused lines in the relay log), .egress-link (each box run turns that log into a symlink).
 FB="$TMP/fakebin"; LOG="$TMP/docker.log"; mkdir -p "$FB"
 { echo '#!/bin/sh'; echo "FAKE_DOCKER_LOG=\${FAKE_DOCKER_LOG:-$LOG}"; cat <<'SH'; } > "$FB/docker"

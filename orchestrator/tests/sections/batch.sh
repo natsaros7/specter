@@ -54,4 +54,5 @@ tick=$(git --git-dir="$R" log --format=%s refs/heads/orch/f/integration | grep -
 [ "$tick" = 1 ] && [ "$(ev close_ticked tasks)" = '[[1, 2]]' ] \
   && git --git-dir="$R" show refs/heads/orch/f/integration:.specs/features/f/tasks.md | grep -q '^- \[x\] 2 two' \
   || fail "batchrun c: wanted the close tick of tasks 1 and 2 (rc=$rc tick=$tick): $out $(tail -n 5 "$S/err")"
+rm -f "$LOG.mem"  # a later section's docker info reads nothing again
 fi

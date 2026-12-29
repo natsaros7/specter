@@ -9,12 +9,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - With `max_agents` above 1 the organizer runs a story's ready tasks at once when their design Touches do not overlap, up to
   three, as many as the Docker VM's memory holds. Each runs on its own copy of the sandbox at the integration tip; the loop
-  waits for all of them before it acts. At `max_agents: 1`, the default, nothing changes.
+  waits for all of them before it acts. At `max_agents: 1`, the default, tasks still run one at a time.
 - `· after: none` on a task line says it needs no earlier task, so it is ready at once. A task whose PR merged counts as done
   before its line is ticked.
 - **Changed:** above one agent a task PR carries no tick; the organizer ticks the merged tasks in one commit when the story closes.
 - Before the bar, a task PR built on an older integration tip has its merge onto the current tip gated in the gate container;
-  a conflict or a red gate holds that PR with one comment, and the task reruns on the new tip.
+  a conflict or a red gate labels that PR with one comment, and once a maintainer closes it, deletes its branch and removes the
+  label, the task reruns on the new tip.
 - Toolchain installs take a lock, one at a time, and story-end cleanup also removes the copies a failed task kept.
 
 ### Added, the final step without a session (v510)

@@ -13,7 +13,7 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
    to 3) a wave's ready tasks whose `Touches` are disjoint run at once, as many as the Docker VM's memory holds:
    - per feature, tasks run as one batch at a time;
    - one batch per repo;
-   - the bar merges one task PR at a time, in task order, each gated onto the integration tip first.
+   - the bar merges one task PR at a time, in task order; one built on an older tip has its merge onto the current tip gated first.
    Treat these as limits of today's code, not of the design: when they lift, widen the waves, and say so on the epic.
 4. **Keep the line fed.** The next ready task is always waiting for a free Builder. When a task blocks, the station stops its own item
    ([`escalate.md`](escalate.md)); you reorder so the rest of the line keeps running.
