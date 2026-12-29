@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """line.py (v210 task 3, decision Q3): the hand driver of the organizer. Runs orchestrator/organize.py until it exits with anything but
 4; on 4 it merges the task PR named on organize's last line with the unchanged merge bar, as the caller's gh login, from --clone.
+An exit 0 whose last line is `next-pick: --past <issues>` (a story only the maintainer moves) starts organize again past those.
 Usage: python3 tests/live/factory/line.py --config FILE --sandbox DIR --clone DIR
 --clone: a clone of platform.repo (its origin is platform.remote when set) at origin/<default branch> with a clean tree, neither
 the sandbox nor a worktree of it; checked before organize runs and again before each merge. organize gets the run's env names
@@ -26,6 +27,7 @@ from platform_gh import TOKEN_VARS  # noqa: E402
 
 LAST = re.compile(r"bar-merge: #(\d+) feature=([a-z0-9][a-z0-9-]*)")
 STORY = re.compile(r"story #(\d+): ")
+PAST = re.compile(r"next-pick: --past (\d+(?:,\d+)*)")  # organize's last line on exit 0: only the maintainer moves that story
 RUNG = "- rung: inspection manager (until the seat exists: the session acting in it)"
 
 
@@ -82,19 +84,25 @@ def drive(organize, merge, gh, clone, raw, sandbox, sleep=time.sleep, config=Non
     repo = plat["repo"]
     # track.py reads the board from its --config's "queue" key; without it, its default config names another board
     track = ["--config", str(config)] if "queue" in raw and config else ["--skip-track"]
+    past = ""  # the stories this start saw waiting on the maintainer: organize passes them by and carries the next pick
     while True:
         why = check_clone(clone, plat, sandbox)
         if why:
             print(f"line: --clone: {why}", file=sys.stderr)
             return 2
         with tempfile.TemporaryFile("w+") as out:
-            rc = subprocess.run(organize, env=env, stdout=out).returncode
+            rc = subprocess.run([*organize, *(("--past", past) if past else ())], env=env, stdout=out).returncode
             out.seek(0)
             text = out.read()
         sys.stdout.write(text)
+        lines = text.strip().splitlines()
+        more = PAST.fullmatch(lines[-1]) if rc == 0 and lines else None
+        if more and len(more[1]) > len(past):  # one more story named: the list only grows, so this ends
+            past = more[1]
+            continue
         if rc != 4:
             return rc
-        lines = text.strip().splitlines()
+        past = ""  # after a merge the waiting stories are read again: the maintainer may have moved one
         m, story = LAST.fullmatch(lines[-1] if lines else ""), next((x[1] for x in map(STORY.match, reversed(lines)) if x), None)
         v = subprocess.run([*gh, "pr", "view", m[1], "--repo", repo, "--json", "state,headRefName,baseRefName"], capture_output=True, text=True) if m else None
         try:

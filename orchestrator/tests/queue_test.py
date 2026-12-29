@@ -1,5 +1,6 @@
-"""The queue goes past a story that waits on the maintainer: a pick whose stage is `waiting: ...` (spec approval, a decision task, the
-story PR's review) no longer keeps the picks behind it queued. Fakes only: no platform, no agent. Run: python3 queue_test.py"""
+"""The queue goes past a story only the maintainer can move (spec approval, a decision task, the story PR's review, a closed spec
+PR): its pass ends with `next-pick: --past <issues>` and the driver's next pass carries the pick after it, so each story keeps its
+own pass and journal. Fakes only: no platform, no agent. Run: python3 queue_test.py"""
 import contextlib
 import io
 import sys
@@ -10,7 +11,10 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tests/live/factory"))
+import line as driver  # noqa: E402
 import organize  # noqa: E402
+import pick_order  # noqa: E402
 
 WAITS = {"spec-review": "waiting: spec approval", "decision": "waiting: decision task 2", "review": "waiting: final review"}
 
@@ -45,7 +49,7 @@ class Line(organize.Organizer):
     def stage(self, s):
         self.budgets[s.n] = self.cfg["story_usd"]
         st = self.stages[s.n]
-        return st, WAITS.get(st, "the task loop runs the next ready task")
+        return st, WAITS.get(st, "pick the issue again" if st == "stopped" else "the task loop runs the next ready task")
 
     def save(self, s):
         pass
@@ -60,10 +64,10 @@ class Line(organize.Organizer):
         self.did.append(("tasks", s.n))
         return 4
 
-    def go(self):
+    def go(self, *past):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            return self.run(), out.getvalue().splitlines()
+            return self.run(past), out.getvalue().splitlines()
 
     def picks(self):
         """(issue, why) rows of the pass's last up_next line."""
@@ -72,39 +76,80 @@ class Line(organize.Organizer):
 
 
 class QueueTest(unittest.TestCase):
-    def test_should_carry_the_next_pick_when_the_oldest_waits_on_the_maintainer(self):
-        for st in WAITS:
-            line = Line({1: st, 2: "tasks", 3: "tasks"})
+    def test_should_say_which_stages_only_the_maintainer_moves(self):
+        for st, step in (*WAITS.items(), ("stopped", "pick the issue again")):
+            self.assertTrue(pick_order.waits(st, step), st)
+        for st, step in (("tasks", "the task loop runs the next ready task"), ("tasks", "waiting: no task is ready"), ("final", "waiting: GitHub checks"),
+                         ("spec", "the spec station writes the spec"), ("close", "fill the story PR"), ("bar-merge", "bar-merge: #3 feature=f")):
+            self.assertFalse(pick_order.waits(st, step), (st, step))
+
+    def test_should_take_the_waiting_storys_own_step_then_name_it_for_the_driver(self):
+        for st, did in (("spec-review", []), ("decision", [("story_pr", 1), ("comment", 1)]), ("review", [("story_end", 1)]), ("stopped", [("comment", 1)])):
+            line = Line({1: st, 2: "tasks"})
             rc, out = line.go()
-            self.assertEqual((rc, ("tasks", 2) in line.did, ("tasks", 1) in line.did, ("tasks", 3) in line.did), (4, True, False, False), (st, out))
-            self.assertEqual(line.picks(), [(1, "waiting"), (2, "next"), (3, "queued")], st)
-            self.assertEqual([l.split(":")[0] for l in out], ["story #1", "story #2"], out)  # the driver reads the last story line
+            self.assertEqual((rc, line.did, out[-1]), (0, did, "next-pick: --past 1"), st)
+            self.assertEqual(line.picks(), [(1, "next"), (2, "queued")], st)  # this pass carried story 1: its journal is story 1's alone
 
-    def test_should_still_take_a_waiting_storys_own_step_before_going_on(self):
-        line = Line({1: "decision", 2: "review", 3: "tasks"})
-        line.go()
-        self.assertEqual(line.did, [("story_pr", 1), ("comment", 1), ("story_end", 2), ("story_pr", 3), ("tasks", 3)])
+    def test_should_carry_the_pick_after_the_ones_the_driver_names(self):
+        line = Line({1: "spec-review", 2: "review", 3: "tasks", 4: "tasks"})
+        rc, out = line.go(1)
+        self.assertEqual((rc, out[-1], line.picks()), (0, "next-pick: --past 1,2", [(1, "waiting"), (2, "next"), (3, "queued"), (4, "queued")]))
+        line = Line({1: "spec-review", 2: "review", 3: "tasks", 4: "tasks"})
+        rc, out = line.go(1, 2)
+        self.assertEqual((rc, line.did, line.picks()), (4, [("story_pr", 3), ("tasks", 3)], [(1, "waiting"), (2, "waiting"), (3, "next"), (4, "queued")]))
+        self.assertEqual([l for l in out if l.startswith(("story #", "next-pick"))], ["story #3: stage tasks; next: the task loop runs the next ready task"])
 
-    def test_should_exit_0_and_say_so_when_every_pick_waits(self):
+    def test_should_exit_0_with_no_next_pick_line_when_every_pick_waits(self):
         line = Line({1: "spec-review", 2: "review"})
-        rc, out = line.go()
-        self.assertEqual((rc, line.picks()), (0, [(1, "waiting"), (2, "waiting")]))
-        self.assertIn("the rest waits", out[-1])
+        rc, out = line.go(1, 2)
+        self.assertEqual((rc, out, line.did), (0, ["organize: no story to carry (the rest waits on you)"], []))
 
-    def test_should_give_each_story_its_own_budget_not_the_sum(self):
-        line = Line({1: "spec-review", 2: "review", 3: "tasks"}, cfg={"story_usd": 5})
-        line.go()
-        self.assertEqual(line.budgets, {1: 5, 2: 5, 3: 5})
-
-    def test_should_walk_on_without_a_step_when_dry_run(self):
-        line = Line({1: "spec-review", 2: "tasks"}, dry=True)
+    def test_should_name_the_story_and_write_nothing_when_dry_run(self):
+        line = Line({1: "decision", 2: "tasks"}, dry=True)
         rc, out = line.go()
-        self.assertEqual((rc, line.did, len(out)), (0, [], 2), out)
+        self.assertEqual((rc, line.did, out[-1]), (0, [], "next-pick: --past 1"))
 
     def test_should_carry_the_oldest_pick_as_before_when_it_does_not_wait(self):
         line = Line({1: "tasks", 2: "spec-review"})
-        rc, _ = line.go()
+        rc, out = line.go()
         self.assertEqual((rc, line.did, line.picks()), (4, [("story_pr", 1), ("tasks", 1)], [(1, "next"), (2, "queued")]))
+        self.assertFalse([l for l in out if l.startswith("next-pick")])
+
+
+class DriverTest(unittest.TestCase):
+    """line.drive on a scripted organize: (exit code, stdout) per start, in order; every start's argv is kept."""
+    def drive(self, *script):
+        runs, script = [], list(script)
+
+        def run(cmd, **kw):
+            if cmd[0] == "organize":
+                runs.append(cmd[1:])
+                rc, text = script.pop(0)
+                kw["stdout"].write(text)
+                return SimpleNamespace(returncode=rc)
+            if cmd[:3] == ["gh", "pr", "view"]:
+                return SimpleNamespace(returncode=0, stdout='{"state": "OPEN", "headRefName": "orch/f/task-1", "baseRefName": "orch/f/integration"}')
+            return SimpleNamespace(returncode=0)  # the merge bar
+        with mock.patch.object(driver.subprocess, "run", run), mock.patch.object(driver, "check_clone", lambda *a: None), \
+                contextlib.redirect_stdout(io.StringIO()):
+            rc = driver.drive(["organize"], ["merge"], ["gh"], Path("."), {"platform": {"repo": "o/r"}}, Path("."), sleep=lambda s: None)
+        return rc, runs
+
+    def test_should_start_organize_again_past_the_story_it_named(self):
+        rc, runs = self.drive((0, "story #1: stage spec-review; next: waiting: spec approval\nnext-pick: --past 1\n"),
+                              (0, "story #2: stage review; next: waiting: final review\nnext-pick: --past 1,2\n"),
+                              (0, "organize: no story to carry (the rest waits on you)\n"))
+        self.assertEqual((rc, runs), (0, [[], ["--past", "1"], ["--past", "1,2"]]))
+
+    def test_should_look_at_the_waiting_stories_again_after_a_merge(self):  # the maintainer may have approved one meanwhile
+        rc, runs = self.drive((0, "next-pick: --past 1\n"), (4, "story #2: stage bar-merge; next: x\nbar-merge: #9 feature=f\n"),
+                              (0, "next-pick: --past 1\n"), (1, "story #2: held\n"))
+        self.assertEqual((rc, runs), (1, [[], ["--past", "1"], [], ["--past", "1"]]))
+
+    def test_should_stop_when_organize_names_no_new_story_or_a_line_that_is_not_its_own(self):
+        self.assertEqual(self.drive((0, "next-pick: --past 1\n"), (0, "next-pick: --past 1\n")), (0, [[], ["--past", "1"]]))
+        self.assertEqual(self.drive((0, "next-pick: --past 1; rm -rf x\n")), (0, [[]]))
+        self.assertEqual(self.drive((3, "next-pick: --past 1\n")), (3, [[]]))  # only an exit 0 goes on
 
 
 if __name__ == "__main__":

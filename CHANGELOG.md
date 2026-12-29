@@ -7,10 +7,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ### Changed, the queue no longer stops behind a story that waits on you
 
-- A picked story that only waits on the maintainer (spec approval, a decision task, the story PR's review) is passed by: the same
-  organizer pass carries the next pick. Before, every pick behind it stayed queued until the maintainer acted. The control room's
-  Up next shows such a story as `waiting`.
-- Picks are still taken oldest first, one step per pass, and a waiting story is taken up again on the pass after the maintainer acts.
+- A picked story that only the maintainer can move (spec approval, a decision task, the story PR's review, a closed spec PR) no
+  longer keeps every later pick queued. Its organizer pass ends with a last line `next-pick: --past <issues>`, and the driver
+  (`tests/live/factory/line.py`) starts the organizer again with `--past`: that pass carries the next pick. Up next shows a
+  passed-by story as `waiting`. After each merge the driver reads the waiting stories again, so an approval is picked up.
+- Run by hand without the driver, `organize.py` behaves as before, plus that last line.
 - Mind the order of dependent stories: a later story is now specified and built from the default branch while an earlier one
   still waits for its merge, so it does not see the earlier story's code. Pick a story that builds on another after that one merged.
 

@@ -26,6 +26,11 @@ def verdict(at, issue, held, marker, merged, guarded):
     return "next", found, m
 
 
+def waits(stage, step):
+    """True when only the maintainer moves the story on: a spec to approve, a decision task, the story PR to read, a closed spec PR."""
+    return stage == "stopped" or stage in ("spec-review", "decision", "review") and step.startswith("waiting:")
+
+
 def row(at, issue, why):
     """One pick as the up_next journal line carries it (REQ-V390-02)."""
     title = issue.get("title")
