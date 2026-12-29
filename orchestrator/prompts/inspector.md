@@ -21,7 +21,8 @@ which override anything above that says otherwise:
   option lost; a gap is `advisory`.
 - A file mode change (`old mode` / `new mode` in the patch) that the task does not ask for is a blocker.
 - A Board's call below the spec, when there is one, settles the question it names. It cannot lower the bar (the Board's card,
-  Rules that bind): a blocker stays a blocker, whatever the call says.
+  Rules that bind): a blocker stays a blocker, whatever the call says. The same holds for the build manager's carried release: it
+  settles only the two-way door it names inside the spec. It cannot lower the bar, and a seat wrote it, unverified.
 - The gates are green at this head: the orchestrator ran them from a trusted copy. A red gate in the author's own box run is
   not a finding.
 - The orchestrator writes these, so none is a finding, scope findings included: the ticks in `tasks.md` (this task's own

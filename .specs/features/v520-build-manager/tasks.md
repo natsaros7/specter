@@ -19,8 +19,8 @@ No config key. No installer change.
   origin/main --scope origin/main`, rc captured, output under `$TMPDIR`; the gates line filled by `inspection.py
   gates-line`.
 
-- [ ] 1 **A seat's release reaches the rerun.** The record file and its digest row, the carry, the second-halt rule kept, the prompts' words · after: none — [REQ-V520-01] [REQ-V520-05]
-  Touches: `orchestrator/route.py` (`release`, `NOTE_RELEASED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
+- [x] 1 **A seat's release reaches the rerun.** The record file and its digest row, the carry, the second-halt rule kept, the prompts' words · after: none — [REQ-V520-01] [REQ-V520-05]
+  Touches: `orchestrator/route.py` (`release`, `NOTE_CARRIED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
   label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md` (the `release` line),
   `orchestrator/prompts/inspector.md` (a carried release settles only a two-way door inside the spec, cannot lower the bar),
   `orchestrator/tests/meeting_test.py`,
@@ -34,6 +34,11 @@ No config key. No installer change.
   the code; the build manager's note and release line only, the other seats keep "starts fresh". Guarded: built by hand on deep; deep adversarial review
   Verify: `cd orchestrator && python3 -B tests/release_test.py && python3 -B tests/meeting_test.py && python3 -B
   tests/dispatch_test.py && python3 -B tests/route_test.py` exits 0; then the full gates through `gates.py --head`
+  Built 2026-12-29 (#597): `route.Route.route` keeps the build manager's quoted record and Decided by line (`seat_record`;
+  none for another seat or a withheld record); `Route.release` writes it with `Route.keep_record`, which the Board's release
+  now shares, posts `NOTE_CARRIED` and puts run and sha256 on the reset row; `Route.release_line` finds a live one;
+  `meeting.Meeting.carry` proves either carry (`CARRIES`) and `second_halt` acts on the Board's only; `escalate.released_by`
+  prints the line. `release_test.py` (9 tests) runs from o22; o23a's rerun now carries the record; 15 mutants, each red.
 - [ ] 2 **The order gate's hold names the build manager; the retro lists under-specified tasks.** One rung line; one retro line · after: 1 — [REQ-V520-02] [REQ-V520-03] [REQ-V520-05]
   Touches: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input class),
