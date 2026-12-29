@@ -60,12 +60,29 @@ class Settings(unittest.TestCase):
 class Checks(unittest.TestCase):  # [REQ-V510-05]
     def test_should_pass_only_on_a_success_at_the_tip(self):
         for runs, want in (([check()], ([], [])), ([check(conclusion="failure")], ([("e2e", "failure")], [])),
-                           ([check(conclusion="skipped")], ([("e2e", "skipped")], [])), ([check(status="queued", conclusion=None)], ([], ["e2e"])),
+                           ([check(conclusion="timed_out")], ([("e2e", "timed_out")], [])), ([check(status="queued", conclusion=None)], ([], ["e2e"])),
                            ([], ([], ["e2e"])), ([check(sha=OLD)], ([], ["e2e"])), ([check("unit")], ([], ["e2e"])),
                            ([check(), check(status="in_progress", conclusion=None)], ([], ["e2e"])),
-                           ([check(), check(conclusion="cancelled")], ([("e2e", "cancelled")], []))):
+                           ([check(conclusion="cancelled"), check(conclusion="failure")], ([("e2e", "failure")], []))):
             with self.subTest(runs=runs):
                 self.assertEqual(final.read_checks(["e2e"], runs, TIP), want)
+
+    def test_should_wait_for_a_check_that_never_ran_instead_of_blaming_the_story(self):
+        for end in ("skipped", "cancelled", "startup_failure", "stale", "action_required", "neutral", "not started", None):
+            with self.subTest(end=end):
+                self.assertEqual(final.read_checks(["e2e"], [check(conclusion=end)], TIP), ([], [f"e2e ({end})"]))
+                self.assertEqual(final.read_checks(["e2e"], [check(), check(conclusion=end)], TIP), ([], [f"e2e ({end})"]))
+
+    def test_should_know_a_failed_run_that_github_never_started(self):
+        p = platform_gh.Platform.__new__(platform_gh.Platform)
+        run, never = {"id": 7, "output": {"annotations_count": 1}}, "The job was not started because recent account payments have failed"
+        for said, want in ((never, True), ("Process completed with exit code 1.", False), (None, False)):
+            with self.subTest(said=said), mock.patch.object(p, "_list", create=True, return_value=[{"message": said}]) as read:
+                self.assertEqual(p.never_started(run), want)
+                read.assert_called_once_with("check-runs/7/annotations?per_page=100")
+        with mock.patch.object(p, "_list", create=True) as read:
+            self.assertFalse(p.never_started({"id": 7}))
+            read.assert_not_called()
 
     def test_should_end_a_wait_whose_start_cannot_be_read(self):
         now = datetime(2026, 12, 29, 10, 0, tzinfo=timezone.utc)
@@ -86,12 +103,13 @@ class Checks(unittest.TestCase):  # [REQ-V510-05]
         p.repo, p.dir = "o/r", Path("/")
         with mock.patch.object(p, "_go", create=True) as go, mock.patch.object(p, "_env", create=True):
             p.api("GET", f"commits/{TIP}/check-runs?per_page=100", write=False)
-            self.assertEqual(go.call_count, 1)
+            p.api("GET", "check-runs/7/annotations?per_page=100", write=False)
+            self.assertEqual(go.call_count, 2)
             for method, path in (("POST", f"commits/{TIP}/check-runs"), ("PATCH", f"commits/{TIP}/check-runs"), ("GET", f"commits/{TIP}"),
-                                 ("GET", "commits/main/check-runs")):
+                                 ("GET", "commits/main/check-runs"), ("PATCH", "check-runs/7/annotations"), ("POST", "check-runs/7/rerequest")):
                 with self.subTest(method=method, path=path), self.assertRaises(platform_gh.PlatformError):
                     p.api(method, path)
-            self.assertEqual(go.call_count, 1)
+            self.assertEqual(go.call_count, 2)
 
 
 class Results(unittest.TestCase):
@@ -151,10 +169,13 @@ class Command(unittest.TestCase):
     def test_should_tell_proof_failing_after_passing_before_and_a_broken_runner_apart(self):
         self.assertEqual(self.prove("0")[:2], ("proven", ""))
         (self.d / "check-1").unlink()
-        self.assertEqual(self.prove("1")[:2], ("failed", "said 1\n"))
-        (self.d / "check-1").unlink()
+        self.assertEqual(self.prove("1", "1")[:2], ("failed", "said 1\n"))
+        for n in (1, 2):
+            (self.d / f"check-{n}").unlink()
         self.assertEqual(self.prove("3", "0")[:2], ("proven", ""))
-        self.assertEqual(self.asked[-1], (2, "said 3\n"))  # the second author reads what the first check said
+        self.assertEqual(self.asked[-1], (2, ("before", "said 3\n", "one")))  # the second author reads the first check and what it said
+        for n in (1, 2):
+            (self.d / f"check-{n}").unlink()
         for code in ("2", "4", "127"):
             with self.subTest(code=code), self.assertRaisesRegex(proof.Broken, f"exited {code}"):
                 self.prove(code)
@@ -162,6 +183,16 @@ class Command(unittest.TestCase):
     def test_should_give_up_after_two_checks_that_already_pass_before(self):
         self.assertEqual(self.prove("3", "3")[:2], ("unclear", "said 3\n"))
         self.assertEqual(len(self.asked), 2)
+
+    def test_should_doubt_a_failed_check_once_before_it_blames_the_story(self):
+        self.assertEqual(self.prove("1", "0")[:2], ("proven", "said 1\n"))  # the reviewer reads what the replaced check said
+        self.assertEqual(self.asked, [(1, None), (2, ("failed", "said 1\n", "one"))])
+
+    def test_should_not_let_a_failed_check_go_as_nothing_visible(self):
+        self.assertEqual(self.prove("1", answers=[("check", "one"), ("invisible", "a build file")])[:2], ("failed", "said 1\n"))
+
+    def test_should_call_a_failed_and_then_a_passing_before_check_no_proof(self):
+        self.assertEqual(self.prove("1", "3")[:2], ("unclear", "said 3\n"))
 
     def test_should_run_no_command_when_nothing_is_visible(self):
         self.assertEqual(self.prove("0", answers=[("invisible", "a build file")]), ("invisible", "a build file", None))

@@ -138,8 +138,8 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | C05 | C |  | Retro input comment | script |  | `orchestrator/story_pr.py#retro_input` | K42, K48 | exit 1 (platform error) |
 | C06 | C |  | FILLED marker, gh pr edit | script |  | `orchestrator/story_pr.py#close` | K48 | held `infra` (gh pr edit failed) |
 | C07 | C |  | Story end: cleanup and digest | script |  | `orchestrator/operations.py#story_end`, `orchestrator/operations.py#cleanup` | K48, K42 | - |
-| C08 | C |  | With `organize.final`: the named GitHub checks at the tip | script |  | `orchestrator/final.py#read_checks` | K85 | exit 0 (waits, up to the configured minutes); to C12 (a failed check); draft (it never finished) |
-| C09 | C |  | The proof: one check by an agent that built nothing, run before and after | agent | inspector | `orchestrator/proof.py#prove`, `orchestrator/final_run.py#FinalRun` | K86 | to C12 (it fails at the tip); draft (it proves nothing twice); held `infra` (the command broke) |
+| C08 | C |  | With `organize.final`: the named GitHub checks at the tip | script |  | `orchestrator/final.py#read_checks` | K85 | exit 0 (waits, up to the configured minutes); to C12 (a check that ran and failed); draft (it never ran or never finished) |
+| C09 | C |  | The proof: one check by an agent that built nothing, run before and after | agent | inspector | `orchestrator/proof.py#prove`, `orchestrator/final_run.py#FinalRun` | K86 | to C12 (a second check fails at the tip); draft (neither of two proves anything); held `infra` (the command broke) |
 | C10 | C |  | Review of the whole story; its parts of the PR text | agent | inspector | `orchestrator/final_run.py#FinalRun` | K87 | to C12 (a blocker); held `review-shape` |
 | C11 | C |  | Story PR ready, or left a draft; one comment on the card | script |  | `orchestrator/final.py#Final` | K88 | - |
 | C12 | C |  | A fix task for a finding, at most two | script |  | `orchestrator/final.py#Final` | K89 | to the task loop; draft (two made, or guarded files alone) |
