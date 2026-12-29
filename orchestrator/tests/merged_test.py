@@ -258,6 +258,16 @@ class CloseTickTest(unittest.TestCase):
         with self.assertRaises(Held) as e:
             self.loop.close_tick(SimpleNamespace(n=7), "f")
         self.assertEqual((e.exception.kind, self.remote()), ("unexpected", self.tip))
+        local = git(self.sb, "rev-parse", "--verify", "-q", "refs/heads/orch/f/integration").stdout.strip()
+        self.assertIn(local, ("", self.tip))  # the refused commit moved no local branch either
+
+    def test_should_hold_when_a_tick_changes_a_line_end(self):
+        self.retip(TASKS.replace("\n", "\r\n").encode())
+        self.loop.plat = Plat([row(1)], self.bare)
+        with mock.patch.object(task_loop.build, "tick", side_effect=lambda t, n: t.replace("- [ ] 1 a — [REQ-F-01]\r\n", "- [x] 1 a — [REQ-F-01]\n")):
+            with self.assertRaises(Held) as e:
+                self.loop.close_tick(SimpleNamespace(n=7), "f")
+        self.assertEqual((e.exception.kind, self.remote()), ("unexpected", self.tip))
 
     def test_should_commit_on_the_tip_from_a_sandbox_left_at_an_older_commit(self):
         self.retip(TASKS.encode())

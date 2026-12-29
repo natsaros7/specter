@@ -57,7 +57,7 @@ key. No installer change.
   a `--batch <journal>-<n>` id for every child above one agent, `workspace.bot_ident` (shared with `task.commit_ident`),
   and `batch.form` without `tasks_md`. merged_test 22 (in section `batch`); batch_test, route_test's run_tasks harness
   and the unreadable-word cases of task 1's review (#332) updated. `core.py` stays at 400 lines.
-- [ ] 3 **The merge order gated before the bar.** `bar_merge`: ancestor check, merge-tree and commit-tree, `tip_run` under the gate lock, a held PR on conflict or red · after: 2 — [REQ-V490-03] [REQ-V490-06]
+- [x] 3 **The merge order gated before the bar.** `bar_merge`: ancestor check, merge-tree and commit-tree, `tip_run` under the gate lock, a held PR on conflict or red · after: 2 — [REQ-V490-03] [REQ-V490-06]
   Touches: `orchestrator/task_loop.py` (a new `bar_merge`), `orchestrator/organize.py` (the `bar-merge` branch),
   `orchestrator/operations.py` (`tip_run` under the gate lock; `Halt` to `Stop` or `Held`), `orchestrator/gaterun.py`
   (`gate_lock` callable with a journal), a new `orchestrator/tests/order_gate_test.py`,
@@ -68,6 +68,12 @@ key. No installer change.
   Do: red first: the ancestor case, a green moved tip, a conflict and a red merge, a released PR over a moved tip at
   `max_agents: 1`, the gate lock wait and a STOP during it fail; then the code
   Verify: `cd orchestrator && python3 tests/order_gate_test.py` exits 0; then the full gates
+  Built 2026-12-28 (#332): `TaskLoop.bar_merge` (both callers: the organizer's `bar-merge` stage, then `run_tasks` when
+  nothing passed, and a child's exit 0) and `TaskLoop.order_gate` (merge-tree, commit-tree with the factory's identity,
+  a ref under `refs/specter/order/`, `tip_run`); `gaterun.gate_lock(journal)` as a module function, taken by `tip_run`
+  (`Halt(3)` to `Stop`, any other to `Held` infra; `TipGatesTest` takes it under a temp STATE). order_gate_test 13 (in
+  section `batch`); task 2's two re-review advisories folded in (the close tick checks its blob before `branch -f`; a
+  red test for `keepends`). `organize.py` 393 lines, `operations.py` 391.
 - [ ] 4 **The batch in the task loop.** Form, fit, clones, N children at once, collect, signals; the toolchain lock; kept clones cleaned at story end · after: 3 — [REQ-V490-04] [REQ-V490-06]
   Touches: `orchestrator/task_loop.py` (`run_tasks`, `child`, a batch spawn and collect; split to a new module if it
   passes 400 lines), `orchestrator/toolchain.py` (`prep`, `prep_node` under the toolchain lock; its `shortcut:`),

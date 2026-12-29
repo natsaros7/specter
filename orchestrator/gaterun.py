@@ -69,6 +69,26 @@ def verdict(rc, out, container=True):
     return rc
 
 
+def gate_lock(journal):
+    """The fd that holds STATE/locks/gates.lock: one gate container at a time on this host (REQ-V090-07), however many lines run:
+    a task's gates, the story tip's and the order gate's (v490, through Operations.tip_run). STOP is read before the wait and again
+    once the lock is held, so a STOP set during the wait starts no gate. gate_wait journals the seconds waited, in journal."""
+    if stop_requested():
+        raise Halt(3, "STOP file present")
+    t = time.monotonic()
+    fd, why = lock("gates.lock", "the gate lock", wait=True)
+    if why:
+        raise Halt(1, why, kind="infra")
+    try:
+        journal.write("gate_wait", seconds=round(time.monotonic() - t, 1))
+        if stop_requested():
+            raise Halt(3, "STOP file present")
+    except BaseException:  # a failed journal write or the STOP: the lock goes with it
+        os.close(fd)
+        raise
+    return fd
+
+
 class Gates:
     """Hands the line the gate rc and its output file."""
     jdk = None  # the base's .sdkmanrc java id, once Prepare.jdk_prep installed it (container runtime)
@@ -99,7 +119,7 @@ class Gates:
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], self.base_wt, dest, c["timeout_s"],
                                cache=c.get("gate_cache"), scope=self.base if gatebox.takes_scope(self.base_wt) else None,  # v265
                                jdk=self.jdk, node=self.node, docker=bool(c.get("gate_docker")))
-            fd = self.gate_lock()
+            fd = gate_lock(self.journal)
             try:
                 with gatebox.sidecar(name, c, env):
                     rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)  # timeout_s counts from here, after the wait
@@ -114,26 +134,6 @@ class Gates:
             if out.exists():
                 self.outputs.append(out)
             raise Halt(1, f"gate container: {e}", kind="gate-limit" if "export grew" in str(e) else "infra")
-
-    def gate_lock(self):
-        """The fd that holds STATE/locks/gates.lock: one task gate container at a time on this host (REQ-V090-07), however many
-        lines run; the story tip's gate run joins it in v090 task 16. STOP is read before the wait and again once the lock is
-        held, so a STOP set during the wait starts no gate.
-        gate_wait journals the seconds waited."""
-        if stop_requested():
-            raise Halt(3, "STOP file present")
-        t = time.monotonic()
-        fd, why = lock("gates.lock", "the gate lock", wait=True)
-        if why:
-            raise Halt(1, why, kind="infra")
-        try:
-            self.journal.write("gate_wait", seconds=round(time.monotonic() - t, 1))
-            if stop_requested():
-                raise Halt(3, "STOP file present")
-        except BaseException:  # a failed journal write or the STOP: the lock goes with it
-            os.close(fd)
-            raise
-        return fd
 
     def gates_host(self, out, env):
         """gates.py from the base (trusted) against the task worktree, on the host; None on timeout."""

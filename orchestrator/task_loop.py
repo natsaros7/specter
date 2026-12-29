@@ -109,11 +109,11 @@ class TaskLoop:
             # v490: above one agent every child is in a batch, a batch of one included, so its PR carries no tick (build.may_tick)
             rc, run, err = self.child(s, f, n, batch=f"{self.journal.path.stem}-{n}" if self.cfg.get("max_agents", 1) > 1 else None)
             if rc == 0:
-                p = self.waiting(f)
-                if not p:
+                if not self.waiting(f):
                     raise Held(s.n, f"task {n} exited 0 but no open task PR waits for the bar", "unexpected", f"ask for a diagnosis, {RELEASE}")
-                print(f"bar-merge: #{p['number']} feature={f}")
-                return 4
+                if self.bar_merge(s, f):  # v490: the merge order gated before the bar; a held PR is listed by the next pass
+                    return 4
+                continue
             if rc == 3:
                 self.budget(s, f)  # stopped at a limit: say so on the issue
                 raise Stop(f"task {n} stopped")
@@ -124,6 +124,55 @@ class TaskLoop:
                 again.add(n)
                 continue
             held[n], ran[n] = None, run
+
+    def bar_merge(self, s, f):
+        """[REQ-V490-03] 4 once a waiting task PR (open, no draft, no label), in task order, merges green onto the integration tip:
+        its `bar-merge` line printed. The tip an ancestor of its head: no gate, the PR's own Gates block ran on that tree. Otherwise
+        the merge is gated (order_gate); a conflict or red labels the PR with one escalation comment and the next one is tried.
+        None: no waiting PR passed."""
+        for n, p in sorted(self.task_prs(f).items()):
+            if p.get("isDraft") or ESCALATED in names(p):
+                continue
+            head, tip = self.plat.fetch(f"refs/heads/orch/{f}/task-{n}"), self.tip(s, f)[1]
+            a = head and core._git(self.plat.owned(), "merge-base", "--is-ancestor", tip, head).returncode
+            if a not in (0, 1):
+                raise Held(s.n, f"cannot compare task {n}'s head with the tip {tip[:12]}", "infra", f"ask for a diagnosis, {RELEASE}")
+            why = a and self.order_gate(s, f, n, tip, head)
+            if not why:
+                # shortcut: a push to the integration branch from outside the line between this gate and the bar's merge lands an
+                # ungated tree, which the story tip gate at close catches; print the gated tip here and have line.py refuse a moved base
+                print(f"bar-merge: #{p['number']} feature={f}")
+                return 4
+            key = f"task={f}/{n} run={self.journal.path.stem}"  # hold_line's key: the holds comment names this comment
+            if not self.plat.find_comment(p["number"], "escalation", key):  # first: a failed post leaves no label, the next pass posts
+                self.plat.post_comment(p["number"], "escalation", key, self.screen(s, why))
+            self.plat.add_label(p["number"], ESCALATED)
+            self.journal.write("order_held", n=n, pr=p["number"], tip=tip)
+        return None
+
+    def order_gate(self, s, f, n, tip, head):
+        """None when the merge of head onto tip is green, else the escalation text. The merge is a local commit (merge-tree, then
+        commit-tree with the factory's identity) kept under refs/specter/order/ and never pushed, gated as the story tip is: tip_run
+        at the trusted default tip, under the gate lock. A conflict runs no gate."""
+        owned = self.plat.owned()
+        with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, _):
+            m = core._git(owned, "merge-tree", "--write-tree", tip, head)  # both resolve (the ancestor check read them): 1 is a conflict
+            if m.returncode == 1:
+                what, lines = "conflicts with it: no gate ran", [escalation.clean(l, 200) for l in m.stdout.splitlines() if l.startswith("CONFLICT")][:15]
+            else:
+                c = m.returncode or core._git(owned, *(bot_ident(self.plat) or OFFLINE_IDENT), "commit-tree", m.stdout.split()[0], "-p", tip,
+                                              "-p", head, "-m", f"order gate: task {n} onto {tip[:12]}")
+                if m.returncode or c.returncode or core._git(owned, "update-ref", f"refs/specter/order/{n}", c.stdout.strip()).returncode:
+                    raise Held(s.n, f"the order gate of task {n} could not build its merge: {(m.stderr or c.stderr).strip()[-200:]}", "infra",
+                               f"fix the cause named in the reason, {RELEASE}")
+                rc, text = self.tip_run(s, c.stdout.strip(), base)
+                if rc == 0:
+                    return None
+                what, lines = "is red (the default branch's Gates)", escalation.evidence(text)
+        return (f"The merge of this PR onto orch/{f}/integration at {tip} {what}. v490's order gate runs before the bar, so this PR "
+                f"does not merge.\n\n" + escalation._fence("\n".join(lines) or "(no detail)") + "\n\n"
+                + escalation.RUNG.format(escalation.rung("decision"), "") + "\n\nTo do: close this PR, delete its branch and remove the label; "
+                "the next run reruns the task on the new tip.")
 
     def move(self, s, ref, sha):
         """The sandbox detached at sha, fetched from the owned clone (no credential): the tip v200's start check requires. Under the
@@ -176,11 +225,12 @@ class TaskLoop:
                 (self.sandbox / path).write_bytes(new)
             for what, args in (("commit", (*(bot_ident(self.plat) or OFFLINE_IDENT), "commit", "-q", "-m", msg, "--", *files)),
                                ("branch", ("branch", "-f", branch, "HEAD"))):
-                r = core._git(self.sandbox, *args)
+                bad = what == "branch" and [p for p, new in files.items() if build.blob(self.sandbox, "HEAD", p) != new]
+                if bad:  # an eol or clean filter rewrote the bytes
+                    raise Held(s.n, f"{name}'s commit of {bad[0]} is not the checked bytes", "unexpected", f"ask for a diagnosis, {RELEASE}")
+                r = core._git(self.sandbox, *args)  # the check before the branch moves: a refused commit leaves no ref behind
                 if r.returncode:
                     raise Held(s.n, f"{name}'s git {what} failed: {r.stderr.strip()}", "infra", f"clean the sandbox, {RELEASE}")
-            for path in [p for p, new in files.items() if build.blob(self.sandbox, "HEAD", p) != new]:  # an eol or clean filter rewrote the bytes
-                raise Held(s.n, f"{name}'s commit of {path} is not the checked bytes", "unexpected", f"ask for a diagnosis, {RELEASE}")
             try:
                 self.plat.push(self.sandbox, branch)
             except PlatformError as e:

@@ -21,10 +21,10 @@ import escalation
 import gatebox
 import knobs
 import toolchain
-from gaterun import REFILL, cache_miss, env_fault, one_block
+from gaterun import REFILL, cache_miss, env_fault, gate_lock, one_block
 from halt import Halt
 from kitload import kit
-from platform_gh import PlatformError
+from platform_gh import PlatformError, Stop
 from scan import pr_text, tilde
 from task_loop import RELEASE, Held, story_task
 from workspace import Workspace, lock, repo_key
@@ -226,8 +226,15 @@ class Operations:
             gatebox.export(self.plat.owned(), tip, dest)
             cmd = gatebox.argv(name, c["gate_image"] or c["box_image"], c["box_memory"], c["gate_cpus"], base, dest, c["timeout_s"],
                                cache=c.get("gate_cache"), jdk=jdk, node=node, docker=bool(c.get("gate_docker")))  # v420: the project's cache
-            with gatebox.sidecar(name, c, env):
-                rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+            try:  # v490: the gate lock, as a task's gates take it, so an order gate, a story tip and a task's gates run one at a time
+                fd = gate_lock(self.journal)
+            except Halt as h:
+                raise Stop(h.reason) if h.code == 3 else hold(f"the gate lock: {h.reason}", "infra")
+            try:
+                with gatebox.sidecar(name, c, env):
+                    rc = gatebox.run(cmd, name, out, dest, c["timeout_s"], env)
+            finally:
+                os.close(fd)
             used = gatebox.disk_use(dest)
         except ValueError as e:
             raise Held(s.n, f"gates at the story tip: {e}", "decision", f"fix it on the default branch, {RELEASE}", cause=escalation.IMPOSSIBLE)

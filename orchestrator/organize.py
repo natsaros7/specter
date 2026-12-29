@@ -337,9 +337,8 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 text = (f"Waiting on {step[len('waiting: '):]}: a maintainer ticks it by a commit or PR into orch/{s.m['feature']}/integration "
                         f"(v200's rule); the next run goes on.\n\n{escalation.RUNG.format(BOARD, escalation.SEAT)}")
                 self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
-            elif st == "bar-merge":
-                print(step)
-                return 4
+            elif st == "bar-merge":  # v490: the order gate prints the line; with no waiting PR passed, the task loop goes on
+                return self.bar_merge(s, s.m["feature"]) or self.run_tasks(s, s.m["feature"])
             elif st in ("tasks", "final"):  # final: v510, between close and review
                 return (self.run_tasks if st == "tasks" else self.final)(s, s.m["feature"])
             elif st == "close":
