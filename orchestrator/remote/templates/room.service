@@ -1,0 +1,12 @@
+[Unit]
+Description=Specter's control room for $REPO
+
+[Service]
+User=$FACTORY_USER
+ExecStart=/usr/bin/python3 $SPECTER_DIR/orchestrator/specter_run.py serve --port $ROOM_PORT --repo $REPO
+Restart=always
+RestartSec=10
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

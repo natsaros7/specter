@@ -1,0 +1,29 @@
+# Caddy for the control room's addresses, on a web server that has no proxy yet. All addresses there share it.
+name: control-room-proxy
+
+services:
+  proxy:
+    # v2.11.9
+    image: caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    container_name: control-room-proxy
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - data:/data
+      - $SITES_DIR:$SITES_MOUNT:ro
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+configs:
+  caddyfile:
+    content: |
+      import $SITES_MOUNT/*.caddy
+
+volumes:
+  data:
+    name: control-room-proxy-data

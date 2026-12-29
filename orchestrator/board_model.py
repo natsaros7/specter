@@ -351,7 +351,8 @@ def summarize(runs, now, prs, escalated, stories=(), costs=(), states=None):
     return board_stations.place(b, states or {}, now)
 
 
-def collect(state, now):
+def collect(state, now, repo=None):
+    """repo: the board of that repository only (REQ-V530-05), cut before anything is counted; None: every repository's."""
     state, runs, org = Path(state), [], []
     for p in sorted((state / "journal").glob("*.jsonl"), reverse=True)[:MAX_FILES]:  # newest first: run ids start with their time
         try:
@@ -360,12 +361,14 @@ def collect(state, now):
                 raise ValueError("no line of it parses")  # a journal gone bad stays visible; an empty file has nothing to show
             if ev and all(e.get("event") in FILL for e in ev):
                 continue  # REQ-V470-05: the cache command's own journal: no agent, no task
+            if repo and not board_story.of_repo(ev, repo):
+                continue
             if any(e.get("event") in board_story.ORG for e in ev) and not any(e.get("event") == "task_start" for e in ev):
                 org.append((p.stem, ev))  # REQ-V370-02: the organizer's, a story lane
             elif ev and len(runs) < MAX_RUNS:  # past them, the organizer's journals still count: a story may wait longer than 50 runs
                 runs.append(brief_task(build_run(p.stem, ev, now), state))
         except Exception as err:  # noqa: BLE001 - journal text is untrusted; the other runs must still render
-            runs += [unreadable_run(p.stem, err)] if len(runs) < MAX_RUNS else []
+            runs += [unreadable_run(p.stem, err)] if len(runs) < MAX_RUNS and not repo else []  # whose it is, nobody can say
     escalated = lambda r: bool(r["work"]) and (Path(r["work"]) / "escalation.md").is_file()
     try:
         stories = board_story.build_stories(org, shown(runs))
@@ -376,6 +379,6 @@ def collect(state, now):
     except Exception:  # noqa: BLE001 - and the pick order
         nexts = []
     costs = [(ts(e.get("ts")), c) for _, ev in org for e in ev if e.get("event") == "usage" and (c := num(e.get("total_cost_usd"))) is not None]
-    prs, fetched = board_prs.waiting(state, runs, now)
+    prs, fetched = board_prs.waiting(state, runs, now, repo)
     return {**summarize(runs, now, prs, escalated, stories, costs, board_prs.states(state)), "prs_fetched": fetched, "models": load_models(state),
             "up_next": nexts}

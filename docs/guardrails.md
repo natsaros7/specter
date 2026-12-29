@@ -175,6 +175,8 @@ worker-influenced code that `verify` only checks afterwards.
 | A scanner that does not load withholds the report and escalates | a broken scanner passing everything | `orchestrator/record.py#NOSCAN` | G6 o11 (missing scanner) | tested | |
 | A task run's advisories stay in its PR's Review table and the story files one follow-up issue at close, so the PR body `ready.py` checked never changes | a body edit after the readiness check | `orchestrator/follow_up.py#Inspection` | G6 o15 (`orchestrator/tests/inspection_test.py`) | tested | |
 | The orchestrator reads back labels, PR and event metadata, and only its own marked comments, by bot author | another login's comment steering the run | `orchestrator/platform_gh.py#_find`; `orchestrator/resume.py#ours` | G6 o16 b | tested | |
+| The control room's web address: every path needs a GitHub login the env file names, a filter on the factory host passes only `GET` and `HEAD` of `/` and `/v`, and the tunnel's key can leave one socket on the web server | a stranger reading a story, STOP pressed from outside, the web server reaching more of the factory host than that filter | `orchestrator/remote/settings.py#load`, `orchestrator/remote/web.sh`, `orchestrator/remote/factory.sh` | G6 o8 (`orchestrator/tests/remote_test.py`), live (`tests/live/remote/run.sh`, 57 of 57 on 2026-12-29) | tested | off until set up; the live run uses a stand-in for GitHub; whoever controls a named GitHub account gets in |
+| `serve --repo` cuts the model to one repository before it renders | a project's people reading another project's stories | `orchestrator/board_model.py#collect`, `orchestrator/board_live.py#make_server` | G6 o8 (`orchestrator/tests/one_repo_test.py`) | tested | |
 
 ## 9. Resume and human release
 

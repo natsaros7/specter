@@ -1,0 +1,19 @@
+[Unit]
+Description=Outgoing tunnel for $ADDRESS
+After=network-online.target $UNIT-view.service
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=$ROOM_USER
+ExecStart=/usr/bin/ssh -F none -4 -N -i $KEY_DIR/key -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$KEY_DIR/known_hosts -o GlobalKnownHostsFile=/dev/null -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -R $BASE/tunnel/room.sock:127.0.0.1:$VIEW_PORT $ROOM_USER@$WEB_HOST
+Restart=always
+RestartSec=20
+MemoryMax=32M
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
