@@ -67,6 +67,11 @@ class Build:
             if refused := box_refused(getattr(self, "denied", []), rooted=True, extra=self.cfg.get("box_refuses", ())):
                 raise Halt(1, f"the box refused the {role}'s write under {', '.join(f'`{g}`' for g in refused)} and the {role} asks "
                               "for a decision: a human lands this file", kind="box-path")
+            wt = os.path.abspath(self.task_wt) + os.sep  # a refusal no glob lists yet (an account's managed rule): the same cause
+            if mine := sorted({q[len(wt):] for q in map(os.path.normpath, getattr(self, "denied", [])) if q.startswith(wt)}):
+                raise Halt(1, f"the box refused the {role}'s write to {', '.join(f'`{f}`' for f in mine)} and the {role} asks for a decision: "
+                              "a human lands this file. No glob lists it: add one to `box_refuses` in the run's config and the next "
+                              "such task stops before any dispatch", kind="box-path")
             raise Halt(1, f"the {role} asks for a decision (its report's Decision needed section)", kind="decision", cause=escalation.SPEC)
         if not behaviour(self.last_report):  # after the trust check (a planted path trips first) and before the gates: one reformat
             self.last_report = self.dispatch(role, "reformat", f"{template}-{self.round}-reformat", None, True, shape=SHAPE,

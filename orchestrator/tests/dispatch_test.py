@@ -264,9 +264,20 @@ class BoxPath(unittest.TestCase):
         text = escalation.brief("f", 3, h.reason, h.kind, 0, 2, "$0.22", "/sb", None, [], Built.REPORT)
         self.assertIn("land `.github/workflows/stack.yml` by hand?", text)  # the writer's question and draft reach the maintainer
 
-    def test_should_keep_a_spec_decision_when_the_refused_write_is_elsewhere(self):
-        h = self.built(["/work/task/src/A.java"])
+    def test_should_keep_a_spec_decision_when_the_refused_write_is_outside_the_task(self):
+        h = self.built(["/work/other/src/A.java", "/etc/hosts"])
         self.assertEqual((h.kind, h.cause), ("decision", escalation.SPEC))
+
+    def test_should_name_the_refused_file_and_the_config_key_when_no_glob_knows_it(self):  # an account rule nobody listed yet
+        b = Built(["/work/task/scripts/load.sh", "/work/task/./scripts/load.sh", "/etc/hosts"])
+        b.task_wt = Path("/work/task")
+        with self.assertRaises(Halt) as h:
+            b.build()
+        self.assertEqual((h.exception.kind, h.exception.cause), ("box-path", escalation.IMPOSSIBLE))
+        self.assertIn("`scripts/load.sh`", h.exception.reason)
+        self.assertIn("`box_refuses`", h.exception.reason)
+        self.assertNotIn("/etc/hosts", h.exception.reason)
+        self.assertEqual(h.exception.reason.count("scripts/load.sh"), 1)
 
 
 class Prep(prepare.Prepare):

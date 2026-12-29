@@ -20,6 +20,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   edits, for example). A task whose Touches name one is called a by-hand task on the spec PR and by `plan`, and its run halts
   `box-path` before any agent starts. Empty by default. A CI workflow file, which every box refuses, gets the same line; a spec
   whose tasks all touch such files now stops at the spec step with no spec PR, where before each task halted in its run.
+- A write the box refuses inside the task, at a path no glob lists yet, is filed as the box's refusal and not as a spec question.
+  The message names the file and says to add a glob to `box_refuses`. Before, it went up the ladder as a decision about the spec.
 
 ### Added, the control room from any browser (v530)
 
