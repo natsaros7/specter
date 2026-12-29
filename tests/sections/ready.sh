@@ -74,6 +74,9 @@ assert ok["problems"] == [] and ok["advisories"] == ["a.txt:1"], ok
 B = "| blocker | src/a.c:42 | \"q\" | t | c | x |"
 for s in ["1. " + B, "- " + B, "> " + B, "  " + B, B[2:], B.replace("| blocker", "| P1 blocker")]:
     assert ready.check_review(T + s + "\n", "abc1234")["problems"], s
+assert ready.check_review(T + "Grepped for `foo|bar`: only a.txt:1 (advisory above).\n", "abc1234")["problems"] == []  # a quoted pattern (#931)
+for s in [B.replace("blocker", "`blocker`"), "`" + B + "`", "| `a` | blocker | `b` |"]:
+    assert ready.check_review(T + s + "\n", "abc1234")["problems"], s
 d = ready.check_review(T + B.replace("blocker", "_blocker_") + "\n", "abc1234")
 assert d["blockers"] == ["src/a.c:42"] and "open blocker at src/a.c:42" in d["problems"], d
 for h in ["#### Found in round 2\n" + T[T.index("| Severity"):], "#2 is the last round:\n"]:  # only a level 1-3 heading ends the block (#218)
