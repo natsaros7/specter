@@ -123,10 +123,10 @@ stop32; ctl32; wait "$bg" || true
   || fail "o32g: specter:stop wanted exit 3, the status and the box killed (rc=$crc): $cout $(body32 control status)"
 i=0; while ps -A -o args | grep -v grep | grep -q "organize.py --config $C.4" && [ "$i" -lt 100 ]; do sleep 0.1; i=$((i + 1)); done
 [ "$i" -lt 100 ] || fail "o32g: the organizer outlived specter:stop"
-ctl=109; org32 "$S/t" "$PT"; [ "$rc" = 3 ] && [ "$kids" = 0 ] || fail "o32g: a stopped line wanted no child (rc=$rc kids=$kids): $out"
+ctl=109; keepj=1; org32 "$S/t" "$PT"; [ "$rc" = 3 ] && [ "$kids" = 0 ] || fail "o32g: a stopped line wanted no child (rc=$rc kids=$kids): $out"
 stop32 mallory; org32 "$S/t" "$PT"; [ "$rc" = 3 ] && [ "$kids" = 0 ] || fail "o32g: another login lifted the stop (rc=$rc): $out"
 stop32 nik; touch "$W/STOP"; ctl32; [ "$crc" = 3 ] && [ -e "$W/STOP" ] || fail "o32g: the STOP file must stay and stop (rc=$crc): $cout"
-rm -f "$W/STOP"; org32 "$S/t" "$PT"; ctl=
+rm -f "$W/STOP"; org32 "$S/t" "$PT"; ctl=; keepj=  # the ended run's journal is still there: its task starts afresh
 [ "$rc" = 4 ] && [ "$kids" = 1 ] || fail "o32g: a maintainer's removal wanted task 1 run (rc=$rc kids=$kids): $out $err"
 # j: [REQ-V255-12] a spec that fails spec_lint at the tip the child runs at: the child exits 2 naming the failed precondition, and
 #    the story is held at board with that line

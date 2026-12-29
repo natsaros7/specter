@@ -202,6 +202,7 @@ issue carries `specter:stop`, no agent starts and nothing is written to the plat
 organizer with its agent. Anyone who can label can stop; only a maintainer's removal of the label lifts it. `control.py` keeps one
 comment there: the last check, running, waiting or stopped, and today's and this month's spend. A last check older than about 15
 minutes means the host or the timer is down. It ends only runs of the organizer: a task started by hand stops at its next agent run.
+The issue is read in `platform.repo`, so on a host with several repositories each config names its own.
 Two factories on one repository each need their own `organize.pick_label`.
 
 ## When something goes wrong

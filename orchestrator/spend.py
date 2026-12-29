@@ -163,8 +163,8 @@ def out_of_allowance(last):
 
 def more(events, since, human):
     """How many times a maintainer added MORE after the pick; human: organize.Organizer.human."""
-    return sum(e.get("event") == "labeled" and (e.get("label") or {}).get("name") == MORE and (e.get("created_at") or "") > since and human(e)
-               for e in events)  # guard: ORCH_SELFTEST_ONLY=o30
+    ours = [e for e in events if e.get("event") == "labeled" and (e.get("label") or {}).get("name") == MORE and (e.get("created_at") or "") > since]
+    return sum(map(human, ours))  # guard: ORCH_SELFTEST_ONLY=o3
 
 
 def of_run(run):

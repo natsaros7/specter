@@ -185,7 +185,7 @@ class TaskLoop:
         batch: the id passed as `--batch` (v490: every child above one agent)."""
         cli = Path(__file__).with_name("specter_run.py").resolve()
         argv = [sys.executable, str(cli), "--config", self.cfg["path"], "task", f, str(n), "--sandbox", str(self.sandbox), "--plan", str(s.n),
-                *(("--batch", batch) if batch else ()), "--budget", str(self.cfg.get("story_usd", 15))]
+                "--budget", str(self.cfg.get("story_usd", 15)), *(("--batch", batch) if batch else ())]
         t0 = time.monotonic()
         p = subprocess.Popen(argv, cwd=self.sandbox, stdout=sys.stderr, stderr=subprocess.PIPE, text=True,  # noqa: env - the env line.py allow-lists
                              errors="replace")
