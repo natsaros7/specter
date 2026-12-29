@@ -31,7 +31,7 @@ push34() { git -C "$S/t" add -A; git -C "$S/t" -c user.name=t -c user.email=t@t 
   git -C "$S/t" push -qf "$RT" HEAD:refs/heads/orch/f/integration; git -C "$S/t" checkout -q --detach "$M34"; }
 # org34 [final json]: one pass, the journals kept; sets rc, out, err, last
 org34() { PLAT=$PT; cfg6 "/usr/bin/env python3 $F/taskgen.py" edit.sh "/usr/bin/env python3 $F/finalist.py $S"; plat13
-  python3 -c 'import json,sys; c=json.load(open(sys.argv[1])); 
+  python3 -c 'import json,sys; c=json.load(open(sys.argv[1]))
 c["organize"]={"story_usd": int(sys.argv[4] or 15), "final": {"proof": [sys.argv[2]], **json.loads(sys.argv[3] or "{}")}}
 json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$S/prove.sh" "${1:-}" "${usd34:-}"
   _p=$PATH; export PATH="$FB:$PATH" CLAUDE_CODE_OAUTH_TOKEN=tok-box-secret FAKE_DOCKER_LOG="$LOG"

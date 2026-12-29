@@ -249,7 +249,7 @@ class Final:
         n, before = max(i[0] for i in items) + 1, sum(bool(FIX.search(i[2])) for i in items)
         if result in ("missing", "unclear"):  # no code of the story can start a check, or make the default branch fail
             return self.end(s, f, pr, tip, f"{part}: a person has to look at this one", got)
-        if before >= MAX_FIXES:  # guard: ORCH_SELFTEST_ONLY=o34
+        if before >= MAX_FIXES:  # guard: ORCH_SELFTEST_ONLY=o35
             return self.end(s, f, pr, tip, f"{part}: still a finding after {before} fix tasks", got)
         paths = self.fix_paths(f, tip, said if part == "review" else "")
         if not paths:
@@ -322,13 +322,14 @@ class Final:
             self.plat.set_ready(pr["number"], not why)
         kind, said = got.get("proof") or ("", "The proof did not run.")
         first = re.search(r"\*\*In one line:?\*\*:?[ \t]*(.+)", pr["body"] or "")
-        fixes = [i[2] for i in core.task_items(self.tip(s, f)[2]) if FIX.search(i[2])]
+        bare = lambda line: re.sub(r"^- \[.\] |[*]{2}", "", line).split(" · ")[0]
+        fixes = [bare(i[2]) for i in core.task_items(self.tip(s, f)[2]) if FIX.search(i[2])]
         spent, link = sum(map(self.cost, self.journals(s, f))), f"{self.plat.host}/{self.plat.repo}/pull/{pr['number']}"
         lines = [f"**Not ready, the story PR stays a draft.** {why}" if why else "**Ready: the story PR waits for your merge.**",
                  "Not proven on the app." if kind != "proven" else "Proven on the app, before and after.", "",
                  *([f"What it does: {first[1].strip()}", ""] if first else []), said, "",
                  *([got[p][1] + "\n" for p in ("checks", "review") if p in got and got[p][0] not in GOOD[p]] if why else []),
-                 f"- fixes made along the way: {len(fixes)}", *[f"  - {re.sub(r'^- \[.\] |[*]{2}', '', x).split(' · ')[0]}" for x in fixes],
+                 f"- fixes made along the way: {len(fixes)}", *[f"  - {x}" for x in fixes],
                  f"- cost of the story: {spent:.2f} USD (Claude Code's estimate)", f"- the PR: {link}"]
         text = tilde(self.screen(s, "\n".join(lines)), os.environ.get("HOME", ""))
         text += "\n\n" + " ".join(f"@{m}" for m in self.plat.maintainers)

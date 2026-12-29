@@ -3,6 +3,7 @@ fix, the review's model, and every condition for ready. Git runs in temp reposit
 import contextlib
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -181,7 +182,9 @@ class Command(unittest.TestCase):
         prog = self.d / "h.sh"
         prog.write_text(f"#!/bin/sh\nsleep 60 & echo $! > {self.d}/child; wait\n")
         prog.chmod(0o755)
+        began = time.monotonic()
         self.assertIsNone(proof.run([str(prog)], self.d / "o", self.d, 1))
+        self.assertLess(time.monotonic() - began, 30)  # ended, not waited for
         child = int((self.d / "child").read_text())
         for _ in range(50):  # reaped by init, or a zombie of this container's pid 1
             state = Path(f"/proc/{child}/stat")
@@ -337,6 +340,18 @@ class Ready(unittest.TestCase):
     def test_should_do_nothing_at_a_tip_that_moved(self):
         self.assertEqual(self.run_final(moved=True), [])
         self.assertEqual(self.run_final(head=OLD), [])
+
+    def test_should_hold_when_provenance_cannot_tell(self):
+        o = final.Final()
+        o.main_tree = lambda: contextlib.nullcontext((Path("/w"), "sha"))
+        o.plat = SimpleNamespace(repo="o/r", _env=lambda git: {})
+        for code, want in ((0, ""), (1, "it said"), (2, None), (-9, None)):
+            done = subprocess.CompletedProcess([], code, "it", "\nsaid")
+            with self.subTest(code=code), mock.patch.object(final.subprocess, "run", return_value=done):
+                if want is None:
+                    self.assertRaises(Held, o.provenance, SimpleNamespace(n=7), 5)
+                else:
+                    self.assertEqual(o.provenance(SimpleNamespace(n=7), 5), want)
 
     def test_should_hold_on_red_gates_and_on_a_closed_pr(self):
         for kw in ({"gates": Held(7, "red", "gates", "x")}, {"state": "CLOSED"}):
