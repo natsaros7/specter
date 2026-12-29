@@ -1,0 +1,58 @@
+# v520 Build manager — Tasks
+
+Deploy impact: kit and orchestrator. Projects get the build manager's card, the roster row and the wording of
+`parallel.md`, `next-task.md` and `escalate.md` on upgrade. Specter's factory carries the build manager's release into
+the task's rerun, names the build manager on the order gate's hold, and lists under-specified tasks in the retro input.
+No config key. No installer change.
+
+## ▶ Resume here (2026-12-29)
+
+- **Goal.** #597 seat 3: the build manager's work reaches the line. Batches, the fix-round cap and routed halts already
+  run in code (design.md "Done already"); this story closes the three gaps in requirements.md's Why.
+- **How.** One PR per task to `main`, through the bar (`main_bar.py`), as specter builds now. Tasks 1 and 2 touch
+  `orchestrator/*`, which is guarded: built by hand on deep, reviewed deep and adversarially, briefed by
+  `inspection.py brief`. Task 3 edits `kit/playbooks/parallel.md`, a trust-layer file: built by hand on deep, reviewed
+  deep, named first under "Where to look". One task at a time: tasks 1 and 2 share `orchestrator/README.md`.
+- **Decisions.** Q1 to Q4 in design.md are open; the coordinator picks them on the maintainer's delegation, except an
+  option that changes the trust layer (Q1 b or c, Q3 b), which is the maintainer's. The REQs follow the recommendations.
+- **Gates.** Every task: its own check below, then `python3 kit/scripts/gates.py --specs .specs --head <sha> --base
+  origin/main --scope origin/main`, rc captured, output under `$TMPDIR`; the gates line filled by `inspection.py
+  gates-line`.
+
+- [ ] 1 **A seat's release reaches the rerun.** The record file and its digest row, the carry, the second-halt rule kept, the prompts' words · after: none — [REQ-V520-01] [REQ-V520-05]
+  Touches: `orchestrator/route.py` (`release`, `NOTE_RELEASED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
+  label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md` (the `release` line),
+  `orchestrator/prompts/inspector.md` (a carried release cannot lower the bar), `orchestrator/tests/meeting_test.py`,
+  `orchestrator/tests/dispatch_test.py`, `orchestrator/README.md` (the `release` bullet).
+  Goal: a rerun after the build manager's release gives its builder, fix, pass-list and inspector agents the seat's record
+  Read: design.md A seat's release reaches the rerun, Q2; `orchestrator/route.py#release`, `#route`, `#released_once`;
+  `orchestrator/meeting.py#board_release`, `#carry`, `#second_halt`; `orchestrator/resume.py#history`
+  Do: red first: the release file and row, the carry and its label, the digest refusal, the pre-change row, both resets,
+  and both second-halt cases fail; then the code. Guarded: built by hand on deep; deep adversarial review
+  Verify: `cd orchestrator && python3 -B tests/meeting_test.py && python3 -B tests/dispatch_test.py && python3 -B
+  tests/route_test.py` exits 0; `meeting_test.py` stays within 400 lines; then the full gates through `gates.py --head`
+- [ ] 2 **The order gate's hold names the build manager; the retro lists under-specified tasks.** One rung line; one retro line · after: 1 — [REQ-V520-02] [REQ-V520-03] [REQ-V520-05]
+  Touches: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
+  `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input class),
+  `orchestrator/README.md` (the order gate's hold and the retro input).
+  Goal: a batch hold says the build manager decides it, and the retro hears which task needed the Planner's fix round
+  Read: design.md The order gate's hold names the build manager, The retro hears which task was under-specified, Q1;
+  `orchestrator/task_loop.py#order_gate`, `#hold_line`; `orchestrator/story_pr.py#retro_input`; `orchestrator/core.py#run_role`
+  Do: red first: the rung line on a conflict and a red merge, `hold_line`'s rung, and the four retro cases fail; then the
+  code. Guarded: built by hand on deep; deep adversarial review
+  Verify: `cd orchestrator && python3 -B tests/order_gate_test.py && python3 -B tests/inspection_test.py` exits 0; then
+  the full gates through `gates.py --head`
+- [ ] 3 **Docs and proof.** The seat's line in the roster and the card, the playbooks, the org chart, the operating model page, CHANGELOG · after: 1, 2 — [REQ-V520-04]
+  Touches: `kit/roles/README.md` (Seat today), `kit/roles/build-manager.md` (seat line; shell blocks per Q3),
+  `kit/playbooks/parallel.md`, `kit/playbooks/next-task.md` (the "Until the code for that seat lands" line),
+  `kit/playbooks/escalate.md` (Until the code lands), `docs/img/org-chart.svg` and `kit/docs/org-chart.html` (regenerated
+  by `docs/design/docs_diagrams.py`), `docs/design/src/factory-operating-model.html`,
+  `docs/design/factory-operating-model.html`, `docs/overview/deck/specter-overview.html` (one sentence), `CHANGELOG.md`.
+  Goal: the docs say what the seat does in code and by hand, and what waits for the first live batch
+  Read: design.md Spec and doc impact, Rollout, Proof; `kit/playbooks/parallel.md` (Changing this file);
+  `docs/design/docs_diagrams.py` (the roster it reads)
+  Do: docs only, from the code tasks 1 and 2 merged; trust-layer file `parallel.md`: built by hand on deep, deep review,
+  first under "Where to look"; the final PR quotes one carried record from task 1's fixture and #597's seat row is
+  updated by the coordinator after the merge
+  Verify: `sh tests/gates.sh --only G4` exits 0; `! grep -q "routed halts only" kit/roles/README.md
+  kit/roles/build-manager.md` exits 0; then the full gates through `gates.py --head`
