@@ -47,7 +47,7 @@ Orchestrator entities (one run = one task):
   - `kind: "preflight"|"passlist"|"build"|"fix"|"verify"|"gates"|"review"|"pr"|"escalated"|"stopped"`, `label: str`
   - `role: "planner"|"generator"|"reviewer"|None` (None = Gates & tools, the scripted line), `round: int|None`, `state: "live"|"ok"|"bad"|"todo"`, `note: str`
   - `start`, `seconds`, `cost`, `tokens`, `rc` (numbers or None), `gates: [(name, "ok"|"bad"|"todo")]|None`, `events`, `paths`
-- **Iteration** (fix round) **exists**: `round: int` 0 to 2 (0 Builder, 1 Builder fix, 2 Planner fix); red gates and review
+- **Iteration** (fix round) **exists**: `round: int` 0 to 2 (0 Builder, 1 Builder fix, 2 Planner fix, reached by review blockers only); red gates and review
   blockers spend the same counter (`task.py#ROUNDS`).
 - **Dispatch** (one agent run) **exists**: roles `planner`/`generator`/`reviewer`, shown as Planner/Builder/Inspector, Gates & tools = the
   orchestrator (`board_view.py#AGENT`); files `passlist`, `generator-N`, `planner-fix-N`, `review-N` (`core.py#run_role`).

@@ -31,7 +31,7 @@ A task run ends at a pushed branch with a PR, or at a halt. Every check and wher
 - **Assemble.** Builds the PR text from the gate output, the review, the risk tier and the readiness verdict, and screens it for text aimed at agents.
 - **Publish.** Pushes `orch/<feature>/task-<n>` and opens the PR on the platform.
 
-Gates run after every build, and review runs only when they are green. A red gate or a review blocker spends one fix round, and a task gets two: the Builder's retry, then the Planner's. Every station writes to the journal (one JSON line per event), the board and the plan comment. The models per station are in [`orchestrator/config.example.json`](../orchestrator/config.example.json), the tiers in [`model-routing.md`](../kit/docs/model-routing.md).
+Gates run after every build, and review runs only when they are green. A red gate or a review blocker spends one fix round, and a task gets two: the Builder's retry, then the Planner's for review blockers (gates still red after the retry halt). Every station writes to the journal (one JSON line per event), the board and the plan comment. The models per station are in [`orchestrator/config.example.json`](../orchestrator/config.example.json), the tiers in [`model-routing.md`](../kit/docs/model-routing.md).
 
 ## When a run stops
 
@@ -39,7 +39,7 @@ Exit codes of `specter-run`: 0 done, 1 escalated, 2 bad input, 3 stopped. The or
 
 A halt has a kind, a cause and a rung; each kind maps to one rung in `orchestrator/escalation.py#KINDS`. [The rung table](../orchestrator/README.md#routing-by-rung-v180-routepy-story-holds-and-factory-defects-v280) says which seat answers each and what a release does.
 
-- **Two fix rounds spent.** A red gate after round 2 goes to the Build manager, and a complete review blocker to the Inspection manager, each with both rounds' outputs. No agent retries it until the manager acts. The same failure twice in a row skips the Planner's round (`gates-repeat`).
+- **Fix rounds spent.** A gate still red after the Builder's retry (or after round 2) goes to the Build manager, and a complete review blocker to the Inspection manager, each with both rounds' outputs. No agent retries it until the manager acts. The same failure twice in a row is named `gates-repeat`.
 - **A disputed finding.** It goes to the Inspection manager, and the Board settles it if it stays disputed.
 - **An unplanned edit to a guarded path.** A tripwire: a hard stop for that task, released only by the Maintainer. A factory defect asks no seat and is filed as its own issue.
 - **A gate script or toolchain pin the task names.** One (`scripts/`, `mvnw`, `.sdkmanrc`) that the task names, and no Gates row names, is built in the container runtime: gates and review as usual, then a draft PR that waits for the Maintainer (`maintainer-review`).
