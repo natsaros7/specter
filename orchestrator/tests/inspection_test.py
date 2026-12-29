@@ -193,7 +193,7 @@ class RetroInputTest(unittest.TestCase):
 
     def test_should_list_a_task_whose_run_reached_the_planners_fix_round(self):
         text = self.text(self.run_of(1, "builder", "inspector", "builder", "planner"), self.run_of(2, "builder", "builder"),
-                         self.run_of(3, "builder", "build-manager", "board"), self.run_of(4, "builder"), self.run_of(4, "planner"))
+                         self.run_of(3, "builder", "build-manager", "board"), self.run_of(4, "planner"), self.run_of(4, "builder"))
         self.assertIn("|\n\n- under-specified (needed the Planner's fix round): tasks 1, 4\n- lead time", text)
 
     def test_should_say_none_when_no_task_reached_it(self):  # a seat's or a lens's dispatch on runners.planner is not the fix round

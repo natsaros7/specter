@@ -54,7 +54,7 @@ No config key. No installer change.
   `story_pr.py#retro_input` adds the under-specified line below its table (a `dispatch` with role `planner` in any of the
   task's runs). order_gate_test checks both holds' rung and `hold_line`; inspection_test gains `RetroInputTest` (2 tests,
   the first of `retro_input`); 6 mutants, each red. Task 1's review advisory folded in: release_test checks manager.md.
-- [ ] 3 **Docs and proof.** The seat's line in the roster and the card, the playbooks, the org chart, the operating model page, CHANGELOG · after: 1, 2 — [REQ-V520-04]
+- [x] 3 **Docs and proof.** The seat's line in the roster and the card, the playbooks, the org chart, the operating model page, CHANGELOG · after: 1, 2 — [REQ-V520-04]
   Touches: `kit/roles/README.md` (Seat today), `kit/roles/build-manager.md` (seat line; shell blocks per Q3, marked as the coordinator's reading),
   `kit/playbooks/parallel.md`, `kit/playbooks/next-task.md` (the "Until the code for that seat lands" line),
   `kit/playbooks/escalate.md` (Until the code lands), `docs/img/org-chart.svg` and `kit/docs/org-chart.html` (regenerated
@@ -69,3 +69,7 @@ No config key. No installer change.
   Verify: `sh tests/gates.sh --only G4` exits 0; `grep -q "open to the maintainer's correction" kit/roles/build-manager.md`
   exits 0; `! grep -q "routed halts only" kit/roles/README.md
   kit/roles/build-manager.md` exits 0; then the full gates through `gates.py --head`
+  Built 2026-12-29 (#597): the roster, the card (seat line; the shell-blocks line marked as the coordinator's reading),
+  `next-task.md`, `escalate.md`, the guardrails prompt row, the operating model page, the deck sentence and CHANGELOG; the
+  org chart regenerated. The `parallel.md` line is the Board's record (5 of 5 for A, on #597). Task 2's review advisory
+  folded in: `RetroInputTest` puts task 4's planner run first, so a mutant reading only a task's last run goes red.
