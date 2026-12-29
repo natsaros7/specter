@@ -160,7 +160,7 @@ at the integration branch's tip once it exists (`orchestrator/prepare.py#prechec
 ## After a run
 
 - **The story PR.** The organizer opens and fills a draft story PR from the integration branch to the default branch. The agent reviews it
-  and marks it ready; the maintainer merges it. The merge bar refuses a PR into the default branch, and the rulesets let only
+  and marks it ready (with `organize.final` the factory does both, below); the maintainer merges it. The merge bar refuses a PR into the default branch, and the rulesets let only
   admins update the default branch. `main_bar.py`, the one-command bar into the default branch, runs the Gates rows where
   it runs, so it is not for the story PR: the factory gates the story's tip in the gate container
   (`orchestrator/operations.py#tip_gates`).
@@ -204,6 +204,17 @@ comment there: the last check, running, waiting or stopped, and today's and this
 minutes means the host or the timer is down. It ends only runs of the organizer: a task started by hand stops at its next agent run.
 The issue is read in `platform.repo`, so on a host with several repositories each config names its own.
 Two factories on one repository each need their own `organize.pick_label`.
+
+**The final step.** With `organize.final` the organizer goes on after the story PR is filled, one part per start: the named GitHub checks,
+the proof, the review of the whole story by another model than the builder's, then it marks the PR ready and posts one comment on the card that
+mentions the maintainers. The maintainer still merges. A finding the factory can fix becomes a task on the story, at most two; after that, and for
+a finding in guarded files or a check that never started, the PR stays a draft and the comment says why. A commit after ready makes it a
+draft again and the step starts over. Each part leaves one comment on the story PR, so a reboot or a limit loses nothing.
+
+The proof command is yours: `organize.final.proof` in [the config reference](factory-config.md). It gets a clone without a remote, and an
+environment without the GitHub or Claude token. **The check it runs is written by an agent, so run it in a container that does not mount the
+host's home folder**; specter cannot see inside your command. Pictures go to the branch `orch/<feature>/evidence`: the comment and the PR link
+them, so deleting that branch breaks the pictures.
 
 ## When something goes wrong
 

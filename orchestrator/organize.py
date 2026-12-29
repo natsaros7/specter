@@ -21,6 +21,7 @@ from pathlib import Path
 import escalation
 import core
 import spend
+from final import Final
 from follow_up import Inspection
 import pick_order
 from halt import Halt
@@ -31,7 +32,7 @@ from record import FOLLOW_UP
 from resume import ESCALATED, Resume, latest
 from route import NOTE_FAILED, SEATS
 from spec_review import SpecReview
-from story_pr import FILLED, StoryPR
+from story_pr import StoryPR
 from task_loop import BOARD, RELEASE, Held, TaskLoop, names, story_task
 from workspace import lock, repo_key
 
@@ -48,7 +49,7 @@ class Story:
         self.review = None  # the spec PR review that sends the spec back (spec_review.sent_back)
 
 
-class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
+class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
     human = Resume.human  # resume's actor rule (reads self.plat): a listed maintainer, not the bot, not a bot account; no actor fails closed
 
     def __init__(self, plat, journal, dry, cfg, sandbox=None):
@@ -178,17 +179,15 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
         return self.tip_stage(s, f)
 
     def tip_stage(self, s, f):
-        """review, close, decision, bar-merge or tasks, from tasks.md at the integration tip."""
+        """after_tasks (close, final, review), decision, bar-merge or tasks, from tasks.md at the integration tip."""
         items, merged = core.task_items(self.tip(s, f)[2]), {n for n, _ in self.merged(f)}  # v490: merged counts as done
         last = story_task(items)
         if items and all(t or n in merged for n, t, _ in items if n != last):
-            done = s.m.get("story_pr") and FILLED in ((self.pr(f"orch/{f}/integration", s.m["story_pr"], "number,body") or {}).get("body") or "")
-            return ("review", "waiting: final review") if done else ("close", "fill the story PR and post the retro input")
+            return self.after_tasks(s, f)
         dec = next((n for n, t, item in items if not t and "DECISION" in item), None)
         if dec is not None:
             return "decision", f"waiting: decision task {dec}"
-        p = self.waiting(f)
-        if p:
+        if p := self.waiting(f):
             return "bar-merge", f"bar-merge: #{p['number']} feature={f}"
         return "tasks", "the task loop runs the next ready task"
 
@@ -340,8 +339,8 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection):
                 self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
             elif st == "bar-merge":  # v490: the order gate prints the line; with no waiting PR passed, the task loop goes on
                 return self.bar_merge(s, s.m["feature"]) or self.run_tasks(s, s.m["feature"])
-            elif st == "tasks":
-                return self.run_tasks(s, s.m["feature"])
+            elif st in ("tasks", "final"):  # final: v510, between close and review
+                return (self.run_tasks if st == "tasks" else self.final)(s, s.m["feature"])
             elif st == "close":
                 self.close(s, s.m["feature"])
             elif st == "review":

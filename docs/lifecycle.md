@@ -138,7 +138,12 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | C05 | C |  | Retro input comment | script |  | `orchestrator/story_pr.py#retro_input` | K42, K48 | exit 1 (platform error) |
 | C06 | C |  | FILLED marker, gh pr edit | script |  | `orchestrator/story_pr.py#close` | K48 | held `infra` (gh pr edit failed) |
 | C07 | C |  | Story end: cleanup and digest | script |  | `orchestrator/operations.py#story_end`, `orchestrator/operations.py#cleanup` | K48, K42 | - |
-| H01 | H |  | Final review; pr_body.py fill; mark ready | human |  | GitHub, `orchestrator/operations.py#story_end` | K74 | - |
+| C08 | C |  | With `organize.final`: the named GitHub checks at the tip | script |  | `orchestrator/final.py#read_checks` | K85 | exit 0 (waits, up to the configured minutes); to C12 (a failed check); draft (it never finished) |
+| C09 | C |  | The proof: one check by an agent that built nothing, run before and after | agent | inspector | `orchestrator/proof.py#prove`, `orchestrator/final_run.py#FinalRun` | K86 | to C12 (it fails at the tip); draft (it proves nothing twice); held `infra` (the command broke) |
+| C10 | C |  | Review of the whole story; its parts of the PR text | agent | inspector | `orchestrator/final_run.py#FinalRun` | K87 | to C12 (a blocker); held `review-shape` |
+| C11 | C |  | Story PR ready, or left a draft; one comment on the card | script |  | `orchestrator/final.py#Final` | K88 | - |
+| C12 | C |  | A fix task for a finding, at most two | script |  | `orchestrator/final.py#Final` | K89 | to the task loop; draft (two made, or guarded files alone) |
+| H01 | H |  | Without `organize.final`: final review; pr_body.py fill; mark ready | human |  | GitHub, `orchestrator/operations.py#story_end` | K74 | - |
 | H02 | H |  | Maintainer merges the story PR into the default branch | human |  | GitHub | K74 | - |
 | H03 | H |  | Next organize skips the story as done and names the cleanup the bot never does (close the card, delete its orch branches) | script |  | `orchestrator/organize.py#choose` | - | - |
 | H04 | H |  | Evidence after merge (by hand) | human |  | `kit/scripts/tiers.py#evidence` | K76 | - |
@@ -231,3 +236,8 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 | K82 | revision containment | the change from the spec branch's head is a non-empty edit (` M` or `M `) of the feature's three spec files only | script | `orchestrator/spec_station.py#accept_revision` |
 | K83 | JDK toolchain | the root .sdkmanrc names a valid java id; it installs into the specter-jdk volume within its bound | script | `orchestrator/toolchain.py#jdk`, `orchestrator/toolchain.py#prep` |
 | K84 | box paths | the task's design Touches name no path the box never writes (`orchestrator/workspace.py#BOX_REFUSES`: `.github/workflows` and what is under it) | script | `orchestrator/prepare.py#box_paths` |
+| K85 | GitHub checks | every name in `organize.final.checks` has a check run at the story's tip, all of them completed with success | script | `orchestrator/final.py#read_checks` |
+| K86 | proof | the check fails at the default branch's tip and passes at the story's | script | `orchestrator/proof.py#prove` |
+| K87 | whole-story review | a complete verdict table with no blocker, on another model than the builder's, at the depth the tier asks for | agent | `orchestrator/final_run.py#FinalRun`, `orchestrator/review.py#parse_review` |
+| K88 | ready at the tip | checks, proof, review and gates all name the current tip, pr_body.py check and provenance.py pass; a later commit makes a draft again | script | `orchestrator/final.py#Final` |
+| K89 | fix limit | at most two fix tasks in a story, none on guarded files alone | script | `orchestrator/final.py#Final` |

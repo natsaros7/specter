@@ -31,7 +31,8 @@ base commit (the rules, the Gates table, the autonomy profile and the kit script
 working tree or the PR), the run configuration (by default under `~/.specter-run/`, outside the repository, where a PR does not reach it), the maintainer's logins
 listed in `platform.maintainers`, and the platform's own refusals once they have been checked live. Verdicts come from
 kit scripts run as programs from a trusted worktree of the base, never from agent text. The orchestrator opens PRs; it
-never approves or merges. A task PR reaches its story's integration branch only through the merge bar
+never approves or merges. It marks a story PR ready only with `organize.final` set, and only at a commit whose gates, checks, proof and review
+all name it (`orchestrator/final.py#Final`). A task PR reaches its story's integration branch only through the merge bar
 (`kit/scripts/merge_bar.py`), a script and never an agent, which merges when provenance holds at the head; the driver
 (`tests/live/factory/line.py`) or the session running the story calls it. Only the Maintainer merges the final story PR
 into `main` (#343, #368).
