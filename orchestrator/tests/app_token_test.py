@@ -45,7 +45,7 @@ class AppToken(unittest.TestCase):
             (self.bin / name).write_text(body)
             os.chmod(self.bin / name, 0o755)
 
-    def run_it(self, system="Linux", item=ITEM, stub=None, **env):
+    def run_it(self, system="Linux", item=ITEM, stub=None, more=(), **env):
         """stub: {name: script} put first on PATH, for a tool the script asks about the file (id, ls)."""
         first = self.d / "first"
         shutil.rmtree(first, ignore_errors=True)
@@ -56,7 +56,7 @@ class AppToken(unittest.TestCase):
             os.chmod(first / name, 0o755)
         e = {"PATH": f"{first}:{self.bin}:/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin", "LOG": str(self.log), "FAKE_UNAME": system,
              "HOME": str(self.d), **env}
-        return subprocess.run(["sh", str(SCRIPT), "123", "456", item, "repo"], env=e, capture_output=True, text=True)
+        return subprocess.run(["sh", str(SCRIPT), "123", "456", item, "repo", *more], env=e, capture_output=True, text=True)
 
     def assert_signed(self, r, keychain=False):
         self.assertEqual((r.returncode, r.stdout), (0, "ghs_stub\n"), r.stderr)
@@ -83,6 +83,16 @@ class AppToken(unittest.TestCase):
     def test_should_sign_with_a_600_file_named_by_the_env_variable(self):
         ls = '#!/bin/sh\n[ "$1" = -led ] && { echo "-rw------- 1 u g 1 Dec 28 key.pem"; exit 0; }\nexec /bin/ls "$@"\n'  # BSD -e, any host
         self.assert_signed(self.run_it("Darwin", stub={"ls": ls}, SPECTER_APP_KEY_FILE=str(self.key)))  # the file wins over the Keychain
+
+    def test_should_ask_for_checks_only_when_told_to(self):  # v510: organize.final.checks
+        env = {"SPECTER_APP_KEY_FILE": str(self.key)}
+        three = '"permissions":{"contents":"write","pull_requests":"write","issues":"write"'
+        self.assert_signed(self.run_it(**env))
+        self.assertIn(three + "}}", (self.log / "argv").read_text())
+        self.assert_signed(self.run_it(more=("checks",), **env))
+        self.assertIn(three + ',"checks":"read"}}', (self.log / "argv").read_text())
+        for more in (("actions",), ("",), ("checks", "x")):
+            self.assert_refused(self.run_it(more=more, **env), "usage")
 
     def test_should_sign_with_a_400_file(self):
         os.chmod(self.key, 0o400)

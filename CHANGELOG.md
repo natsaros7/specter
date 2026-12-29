@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the App token can read checks (v510)
+
+- `app-token.sh <app-id> <installation-id> <key-item> <repo-name> checks` also asks for Checks: read, which `organize.final.checks` needs.
+  Without the last argument the token is as before.
+
 ### Added, parallel builders (v490, #332)
 
 - With `max_agents` above 1 the organizer runs a story's ready tasks at once when their design Touches do not overlap, up to
