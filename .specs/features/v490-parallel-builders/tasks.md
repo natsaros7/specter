@@ -90,9 +90,9 @@ key. No installer change.
   Built 2026-12-29 (#332): a new `orchestrator/batch_run.py` (`BatchRun`, mixed into `TaskLoop`: `batch_of`, `fit`,
   `run_batch`, `batch_dirs`); `TaskLoop.child_argv` and `run_of` shared by `child` and the batch; `run_tasks` acts on every
   exit of a pass together. Fit counts one 1 GiB install, since the toolchain lock (`toolchain._install`,
-  `STATE/locks/toolchain.lock`) runs one at a time (#332 advisory; design.md's Fit says so). batch_loop_test 13 (in section
+  `STATE/locks/toolchain.lock`) runs one at a time (#332 advisory; design.md's Fit says so). batch_loop_test 14 (in section
   `batch`); 26 mutants, each red. Task 3's re-review advisories folded in: the conflict-line cap's red test, its two
-  `shortcut:` comments, the line count above. `task_loop.py` 317 lines, `operations.py` 391.
+  `shortcut:` comments, the line count above. `task_loop.py` 328 lines, `operations.py` 398, after the review's advisories.
 - [x] 5 **Docs and proof.** The docs, v090's superseded tasks, CHANGELOG, and one selftest case end to end · after: 1, 4 — [REQ-V490-05]
   Touches: `kit/playbooks/organize.md`, `README.md` (the orchestrator's one-task line), `docs/run-the-factory.md` (the
   ready rule), `docs/reference.md` (the platform `after:` grammar), `.specs/features/v090-orchestrator/tasks.md` (tasks

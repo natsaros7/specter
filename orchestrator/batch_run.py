@@ -93,6 +93,7 @@ class BatchRun:
                     pass
                 finally:
                     p.kill()  # a no-op once it exited
+                    p.wait()  # reaped either way: none left behind as a zombie
             raise
         out, wall = {}, round(time.monotonic() - t0)
         for n, p in procs.items():

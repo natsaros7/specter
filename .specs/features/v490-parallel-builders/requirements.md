@@ -1,6 +1,6 @@
 # v490 Parallel builders: up to three tasks of one story at once — Requirements
 
-Status: Approved 2026-12-28 (picks (a) to (c) by the coordinator on the maintainer's order of 2026-12-26, #332)
+Status: Done 2026-12-29 (task PRs #925, #926, #927 and #933 to main; picks (a) to (c) by the coordinator on the maintainer's order of 2026-12-26, #332)
 The maintainer's words on #332: "2. as you suggest". The three picks are the coordinating session's (design.md Decisions).
 Tracker: #332 (slice 2 of parallel builders), part of #343, milestone 0.15.0.
 Supersedes v090 tasks 16 to 21 (the `batch` command, its queue and its tick PR) for the factory's line; v090 tasks 14

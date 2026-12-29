@@ -137,8 +137,8 @@ A waiting PR goes to `bar_merge` first. Then:
   docker sidecar; the gate lock runs one at a time). `MemTotal` comes from one `docker info` read per pass, in the factory's Docker
   environment. A failed read leaves one member. The cut is journaled as `batch_cut` (members, MemTotal).
 - **One member.** It runs as today: `move`, then `child(s, f, n)` on the sandbox, with `--batch` when `max_agents` is above 1.
-- **Two or more.** Journal `batch_start` (feature, members, tip, worst case = members × `max_dispatches`). Under the sandbox
-  lock, `move` to the tip, then make one clone per member at `STATE/work/batch-<id>/<n>/`. Each is a
+- **Two or more.** Journal `batch_start` (feature, members, tip, worst case = members × `max_dispatches`). `move` to the
+  tip (under the sandbox lock, as `move` takes it), then under the sandbox lock again make one clone per member at `STATE/work/batch-<id>/<n>/`. Each is a
   `git clone --local --no-checkout` of the sandbox, then `git checkout -q --detach <tip>` in it (without that step every
   file reads as deleted and precheck refuses the tree), both with git's safe config (no hook, template or filter of the
   operator's). Release the lock. Each clone has its own git common dir, so each child takes its

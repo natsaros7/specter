@@ -319,6 +319,7 @@ class Operations:
         listed = [Path(x[len("worktree "):]).resolve() for x in core._git(self.sandbox, "worktree", "list", "--porcelain").stdout.splitlines()
                   if x.startswith("worktree ")]
         work = self.journal.root / "work"
+        # shortcut: a SIGKILLed organizer's still-live child loses its kept clone here; skip a dir a live run works in when one is seen
         for run, d in [(r, work / r) for r in ended] + [(p.name, p) for p in self.batch_dirs(ended)]:  # and the clones its batches kept
             if not os.path.lexists(d):
                 continue

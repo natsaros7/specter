@@ -265,6 +265,7 @@ class TaskLoop(BatchRun):
                 pass
             finally:
                 p.kill()  # a no-op once it exited
+                p.wait()  # reaped either way: none left behind as a zombie
             raise
         sys.stderr.write(err)
         run = self.run_of(p.pid)

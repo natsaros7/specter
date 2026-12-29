@@ -134,6 +134,12 @@ class RunBatchTest(Base):
         self.assertEqual(sorted(kw["n"] for kw in tasks), [1, 2])
         self.assertTrue(all(kw["batch"] == start["id"] and kw["run"] for kw in tasks))
 
+    def test_should_give_a_second_batch_of_one_run_its_own_id_and_home(self):
+        self.run_batch()
+        self.run_batch()
+        ids = [kw["id"] for e, kw in self.events if e == "batch_start"]
+        self.assertEqual(ids, ["org-1-b1", "org-1-b2"])  # a reused id would find its home made and raise
+
     def test_should_terminate_every_child_on_a_signal_and_reraise(self):
         self.nap, seen, hit = 30, [], []
         real, real_wait = subprocess.Popen, subprocess.Popen.wait
@@ -195,6 +201,10 @@ class LoopTest(Base):
         rc, calls = self.loop({1: (0, None, "")}, mem=str(13 * GIB))
         self.assertEqual((calls.batch, calls.child), ([], [(1, "org-1-1")]))
         self.assertIn(("batch_cut", {"members": [1, 2], "kept": [1], "mem_total": 13 * GIB}), self.events)
+
+    def test_should_run_one_child_when_docker_reports_no_memory_figure(self):
+        rc, calls = self.loop({1: (0, None, "")}, mem="unknown")  # the read is not a number: one member, never a crash
+        self.assertEqual((rc, calls.batch, calls.child), (4, [], [(1, "org-1-1")]))
 
     def test_should_run_todays_child_at_one_agent(self):
         rc, calls = self.loop({1: (0, None, "")}, max_agents=1)
