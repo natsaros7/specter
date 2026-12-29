@@ -8,7 +8,7 @@ names the seat's rung, and the story's retro input lists the tasks that needed t
 Trust: tasks 1 and 2 change `orchestrator/*`, which is guarded: built by hand on deep, reviewed deep and adversarially.
 Task 1 hands agent text (the seat's record) to the next run's prompts, so it reuses the Board's carry and its digest
 check unchanged in shape. Task 3 edits `kit/playbooks/parallel.md`, a trust-layer file by its own last section: built by
-hand on deep, reviewed deep, named first under "Where to look".
+hand on deep, reviewed deep, recorded by the Board, named first under "Where to look".
 
 ## Done already (cited, not re-specified)
 
@@ -42,18 +42,19 @@ under-specified flag ([REQ-V520-03]). Unclear, left as questions: shell anchors 
 ### A seat's release reaches the rerun ([REQ-V520-01])
 
 **The release.** `route.Route.release` posts a seat's release today with the reset row `{"row": "release"}`. For the
-build manager's seat (Q2), it first writes the posted record, the `decision` lines `route.Route.route` built (the quoted
-record and its `Decided by` line), to `release-call.md` in the run's kept work dir, and the reset row becomes
-`{"row": "release", "run": <run id>, "sha256": <digest>}`. A file that cannot be written fails the release closed, as
-`meeting.Meeting.board_release` does: the caller posts the item held. `released_once` reads only the row, so the
-once-per-task bound is unchanged.
+build manager's seat (Q2), it first writes the record: only the quoted decision lines and their `Decided by` line, as `board_release` writes the
+Board's record (not the brief's heading or its outbox pointer, a path the rerun's box cannot see), to `release-call.md`
+in the run's kept work dir, and the reset row becomes `{"row": "release", "run": <run id>, "sha256": <digest>}`. A file
+that cannot be written fails the release closed, as `meeting.Meeting.board_release` does: the caller posts the item
+held. `released_once` reads only the row, so the once-per-task bound is unchanged.
 
 **The rerun.** `meeting.Meeting.carry` reads a live Board release today. It also reads a live seat release: the reset line
 `released_once` checks, when it holds a sha256. The same checks apply (a run id of word characters, the file's digest
 against the row); the text goes into `board_call` under its own label, "The build manager's release on this task (run
 <id>, its digest checked; a seat wrote it, unverified)", and the journal gets `release_carried`. A missing file or a
-mismatch halts as a tripwire before any dispatch, held at the maintainer. A `release` row without a sha256 is one
-written before this change: it carries nothing and halts nothing.
+mismatch halts as a tripwire before any dispatch, held at the maintainer. A `release` row without a sha256 (written before this
+change, or by the inspection or operations seat, Q2) carries nothing and halts nothing.
+A Board call and a seat release are never live together: `orchestrator/resume.py#history` keeps one last reset line.
 
 **The second halt.** `meeting.Meeting.second_halt` sends a halt to the maintainer when the run carried the Board's call.
 It must read which carry it was, not only that the prompt field is set: after a seat's release the bound stays
@@ -61,15 +62,16 @@ It must read which carry it was, not only that the prompt field is set: after a 
 
 **The words.** `orchestrator/prompts/manager.md`'s `release` line says that in a task run the rerun's builder, fix,
 pass-list and inspector agents get the record, so the seat writes the answer for them; a story stage's release reruns
-the stage as before. `orchestrator/prompts/inspector.md` says a carried release, like the Board's call, cannot lower
-the bar. `route.py`'s `NOTE_RELEASED` and the release line `escalate.py` prints say the next run gets the record.
+the stage as before. `orchestrator/prompts/inspector.md` says a carried release, like the Board's call, settles only a two-way
+door inside the spec and cannot lower the bar. `route.py`'s `NOTE_RELEASED` and the release line `escalate.py` prints say the next run gets the record.
 
 ### The order gate's hold names the build manager ([REQ-V520-02])
 
 `order_gate` ends its escalation text with `escalation.RUNG.format(escalation.rung("decision"), "")`, which reads
 `board`. It becomes `escalation.RUNG.format(escalation.BUILD, escalation.SEAT)`: no seat is dispatched from the
 organizer's loop, so the suffix says the session acting in the seat does it. `hold_line` already reads a
-`<word> manager` rung. Nothing else in the hold changes (Q1).
+`<word> manager` rung. Nothing else in the hold changes (Q1): a person still closes the PR and deletes its branch from a
+listed maintainer's login, the only close `orchestrator/resume.py#closed_gone` takes as a reset.
 
 ### The retro hears which task was under-specified ([REQ-V520-03])
 
@@ -91,14 +93,15 @@ are. The Board's carry and second-halt rule act on a Board call as before; task 
 - Task 1: `orchestrator/route.py` (`release`, `NOTE_RELEASED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
   label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md`,
   `orchestrator/prompts/inspector.md`, `orchestrator/tests/meeting_test.py`, `orchestrator/tests/dispatch_test.py`,
-  `orchestrator/README.md` (the `release` bullet).
+  `orchestrator/tests/sections/escalate.sh` (o23g's release line; o22's line if meeting_test.py is split),
+  `orchestrator/tests/release_test.py` (only if split), `orchestrator/README.md` (the `release` bullet).
 - Task 2: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input case; o15 already runs
   the file), `orchestrator/README.md` (the order gate and the retro input).
 - Task 3: `kit/roles/README.md`, `kit/roles/build-manager.md`, `kit/playbooks/parallel.md`, `kit/playbooks/next-task.md`,
   `kit/playbooks/escalate.md`, `docs/design/docs_diagrams.py`'s outputs (`docs/img/org-chart.svg`, `kit/docs/org-chart.html`),
   `docs/design/src/factory-operating-model.html` and `docs/design/factory-operating-model.html`, `docs/overview/deck/specter-overview.html` (one
-  sentence), `CHANGELOG.md`.
+  sentence), `docs/guardrails.md` (the prompt row names carried records), `CHANGELOG.md`.
 
 ## What each step costs and saves
 
@@ -116,22 +119,28 @@ are. The Board's carry and second-halt rule act on a Board call as before; task 
 - c: The organizer dispatches the build manager's seat on the hold, whose release does what b does — the seat decides each retry; b's trust change plus a seat path for a task PR held by the organizer, the most code.
 - recommended: a
 - discussion: b once the first live batch shows order-gate holds; the maintainer's call, since b and c change the trust layer
+- decided: a 2026-12-29 coordinator (its pick, not the maintainer's words, #597); the trust layer stays as it is; b and c change resume's human-only rule, the maintainer's call, and nobody asked for it
 
 ### Q2 Whose releases are carried into the rerun?
 - a: Every task seat's (build, inspection, operations) — one rule, no condition; an inspection seat's release on a disputed blocker would reach the inspector, a trust question v270's seat never weighed.
 - b: The build manager's only — the seat this spec fills; one condition; the other two seats keep "the next run starts fresh" until their own need shows.
 - recommended: b
+- decided: b 2026-12-29 coordinator (its pick, not the maintainer's words, #597); an inspection seat's release reaching the inspector is unweighed trust. The inspector and pass list get the build
+  manager's record so they judge the rerun against its answer; their line keeps the bar (REQ-V520-01)
 
 ### Q3 What does "handles shell anchors" mean, and does the seat own it?
 - a: The session-era practice: builders who cannot write `*.sh` write exact blocks (old line, new line, why), and the dispatching session pastes them (v240 task 4's ANCHOR blocks; "Shell is the controller's" in v255 to v480). The card says a session acting in the seat pastes them; in the factory a `.sh` write stays a `box-path` stop to the maintainer, and #894 moves it before any spend — no code here; the factory keeps no shell path of its own.
 - b: The orchestrator applies a builder's exact block outside the box, then gates and review run as usual — the factory builds shell tasks; it writes past the box account's managed ask rule, which the maintainer chose to honour (#894, cause known since #307): only the maintainer can pick it.
 - c: Ask the maintainer what the bar meant before any spec of it — no guess in the card; the seat's docs say nothing about shell until then.
 - recommended: a
+- decided: a 2026-12-29 coordinator (its pick, not the maintainer's words, #597); the card marks it as the coordinator's reading, open to the maintainer's correction; the factory side stays
+  with #894; the coordinator tells the maintainer so he can override
 
 ### Q4 Does the seat pick a tier per task?
 - a: No: the ladder stays fixed by role, and REQ-V520-03's list collects the evidence; reopen when a story's retro lists most of its tasks as needing the Planner's round — no code; a hard task still spends two light rounds before the deep one.
 - b: A `tier: deep` mark on a task line, written by the spec station, starts that task's build on `runners.planner` — the bar's words; changes the task grammar, the spec prompt and the build round; every marked task pays deep rates from round 0.
 - recommended: a
+- decided: a 2026-12-29 coordinator (its pick, not the maintainer's words, #597); the retro list (REQ-V520-03) is the evidence for reopening it
 
 ## Choices made here
 
@@ -161,11 +170,13 @@ wrote are ignored. Q1 b and Q4 b stay open for the first live batch.
 - `orchestrator/tests/meeting_test.py` (task 1): the seat release's file and digest row, the carry and its label, the
   digest refusal, a pre-change row, the maintainer reset in this run and an earlier one, the second halt to the Board
   after a carried release and to the maintainer after a carried Board call. Kept under 400 lines; split into a new
-  `release_test.py`, run from the same section line, if it passes them.
+  `release_test.py`, run from o22's line in `orchestrator/tests/sections/escalate.sh`, if it passes them (the
+  G1 budget `orchestrator/*.py: 400` covers tests).
 - `orchestrator/tests/dispatch_test.py` (task 1): the four task prompts hold the carried release.
 - `orchestrator/tests/order_gate_test.py` (task 2): the rung line of a conflict and of a red merge; `hold_line` reads it.
 - `orchestrator/tests/inspection_test.py` (task 2): `retro_input` with fake journals, each case of [REQ-V520-03].
-- No new shell case: every new test file or class runs from a section line that exists.
+- No new shell case. One existing case changes: o23g's grep of the release line in
+  `orchestrator/tests/sections/escalate.sh` (task 1).
 
 ## Rollout / rollback
 
@@ -185,5 +196,5 @@ planted. The final PR quotes one carried record from `meeting_test.py`'s fixture
 `kit/roles/README.md` (Seat today), `kit/roles/build-manager.md` (seat line; shell blocks per Q3),
 `kit/playbooks/parallel.md` and `kit/playbooks/next-task.md` (the "Until the code for that seat lands" line),
 `kit/playbooks/escalate.md` (Until the code lands: a release's record reaches the rerun), `orchestrator/README.md`,
-`orchestrator/prompts/manager.md`, `orchestrator/prompts/inspector.md`, the org chart and its generator, the operating
+`orchestrator/prompts/manager.md`, `orchestrator/prompts/inspector.md`, the org chart (regenerated from the roster), `docs/guardrails.md`, the operating
 model page, the overview deck's seat sentence, `CHANGELOG.md`.
