@@ -142,6 +142,7 @@ def parse_review(text):
 
 class Review:
     """Hands the line the verdict: tier, complexity, rows, blockers as feedback, advisories.md."""
+    review_prompt = "inspector"  # final_run.py's is final-review (v510)
     review_runner, depth = None, STANDARD  # tier() picks them: the runner and the depth line of this run's reviews
     review_model = None  # dispatch_once sets it to the model each review dispatch ran: the Review block's claim
     reviewed, blocker_rows = None, []  # the head the last review read and its complete blockers: the next review's scope
@@ -149,7 +150,7 @@ class Review:
     def tier(self):
         """[REQ-V360-01] The risk tier of what the worker changed: the factory's own pass list and tasks.md tick, which build()
         checked this round, are left out, so a profile without a `.specs/` row does not rate every task critical (#781)."""
-        own, view = [p for p in (self.passlist, self.tasks_md) if p in self.changed(self.base)], self.head
+        own, view = self.factory_own(), self.head
         if own:  # guard: ORCH_SELFTEST_ONLY=o5
             view = self.tier_view(own)
         rng = f"{self.base}...{view}"
@@ -171,6 +172,10 @@ class Review:
             want = self.bumped(own) or want
         self.review_runner = self.pick_runner(want)
         self.depth = STANDARD if want != "deep" else DEEP if ON_DEEP in self.card("inspector") else DEEP_INLINE
+
+    def factory_own(self):
+        """The changed files the tier leaves out: this task's pass list and tasks.md."""
+        return [p for p in (self.passlist, self.tasks_md) if p in self.changed(self.base)]
 
     def bumped(self, own):
         """#656 P1: "standard" when the label is deep only because of pom.xml files whose diff changes nothing but dependency versions
@@ -301,6 +306,22 @@ class Review:
     def review(self):
         """Tier label, then the reviewer in a fresh detached worktree of the head. True when no complete blocker is left."""
         self.tier()
+        adm = self.fresh_wt()
+        patch = self.inputs / f"review-{self.round}.patch"
+        patch.write_text(self.patch(self.base))
+        genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
+        genreport.write_text(self.screened(genreport.name))
+        scope = self.scope()
+        quoted = self.blocker_rows if scope != FIRST else []
+        text = self.dispatch("inspector", self.review_prompt, f"review-{self.round}", self.review_wt, runner=self.review_runner, base=self.base,
+                             basewt=str(self.base_wt), patch=str(patch), genreport=str(genreport), author=ROUNDS[self.round][0],
+                             passlist=self.done, depth=self.depth, scope=scope)
+        self.untouched(adm)
+        clean, self.reviewed = self.verdict(text, quoted), self.head
+        return clean
+
+    def fresh_wt(self):
+        """The admin dir of a new detached worktree of the head at review_wt, which a box mounts read-only."""
         self.verify("before review")
         if self.review_wt.exists():
             _git(self.sandbox, "worktree", "remove", "--force", str(self.review_wt))
@@ -309,20 +330,12 @@ class Review:
         if not adm:
             raise Halt(1, f"cannot create the reviewer worktree: {r.stderr.strip()}", kind="infra")
         self.inv["gitdir"], self.inv["work"] = self.gitstate(), sorted(p.name for p in self.work.iterdir())  # our own worktree add
-        patch = self.inputs / f"review-{self.round}.patch"
-        patch.write_text(self.patch(self.base))
-        genreport = self.inputs / f"review-{self.round}.report.md"  # last_report came through read_report: regular file, capped
-        genreport.write_text(self.screened(genreport.name))
-        scope = self.scope()
-        quoted = self.blocker_rows if scope != FIRST else []
-        text = self.dispatch("inspector", "inspector", f"review-{self.round}", self.review_wt, runner=self.review_runner, base=self.base,
-                             basewt=str(self.base_wt), patch=str(patch), genreport=str(genreport), author=ROUNDS[self.round][0],
-                             passlist=self.done, depth=self.depth, scope=scope)
+        return adm
+
+    def untouched(self, adm):
         st = _git(self.review_wt, "status", "--porcelain", "--ignored", adm=adm)
         if st.returncode or st.stdout.strip():
             raise Halt(1, "reviewer edited code", kind="tripwire")
-        clean, self.reviewed = self.verdict(text, quoted), self.head
-        return clean
 
     def verdict(self, text, quoted=()):
         """The review report's verdict, with one reformat dispatch (a retry, in its outbox) for a shape fault: feedback from the complete

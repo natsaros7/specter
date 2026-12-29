@@ -38,6 +38,8 @@ def limits(org, runners, die):
     issue = out["control_issue"] = org.get("control_issue")
     if issue is not None and (type(issue) is not int or issue < 1):
         die("organize.control_issue", "must be an issue number")
+    import final  # here: it imports core, which imports this module
+    out["final"] = final.settings(org.get("final"), runners, die)
     return out
 
 

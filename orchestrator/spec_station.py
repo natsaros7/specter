@@ -121,10 +121,14 @@ class SpecRun(Workspace, Dispatch):
             raise AllGuarded(lines)
         return lines
 
+    def trunk(self):
+        """The commit base starts at: the default branch's tip (final_run.py: where the story left it)."""
+        return self.plat.fetch("HEAD")
+
     def setup(self, at=None):
         """The default branch's tip fetched into the platform's clone, two worktrees detached at it, the invariants recorded. at: the
         task worktree starts there instead (a revision: the spec branch's head)."""
-        self.base = self.plat.fetch("HEAD")
+        self.base = self.trunk()
         if not self.base:
             raise Halt(1, "the platform remote has no default branch", kind="infra")
         self.journal.write("run_setup", **run_setup(self.cfg))

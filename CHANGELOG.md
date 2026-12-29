@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the final step without a session (v510)
+
+- With `organize.final` the factory finishes a story by itself: it waits for the named GitHub checks, proves the change on the running app
+  before and after, has the whole story reviewed by another model than the builder's, marks the story PR ready and posts one
+  comment on the card. The maintainer still merges. Without the key it stops at the filled draft, as before.
+- A finding becomes a fix task on the story, at most two; then the PR stays a draft and the comment says why. A commit after ready makes
+  the PR a draft again and starts the step over.
+- The proof command is the host's own (`organize.final.proof`); it gets no GitHub and no Claude token.
+
 ### Added, limits for an unattended factory (v500)
 
 - The story budget is checked before every agent run, not only between tasks, so it is passed by at most one run. A run that

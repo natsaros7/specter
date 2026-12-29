@@ -35,6 +35,7 @@ DOC = "docs/factory-config.md"
 HEAD = "| Key | Default | Range | What |"
 MODELS = (("planner", "claude-opus-5-5"), ("builder", "claude-haiku-5-5"), ("inspector", "claude-sonnet-5-5"))
 MINIMAL = {"runners": {role: {"cmd": ["true"], "model": m} for role, m in MODELS}}
+FINAL = {"organize": {"final": {"proof": ["/bin/true"]}}}  # organize.final is off by default: its keys are read with it on
 RANGE = re.compile(r"(-?\d+)\.\.(-?\d+)")
 GONE = re.compile("dog" + "food", re.I)  # the retired scratch-copy name (#727), spelled apart so this file holds no hit
 
@@ -88,7 +89,7 @@ def load(cfg):
 
 
 def with_key(key, value):
-    cfg = copy.deepcopy(MINIMAL)
+    cfg = copy.deepcopy({**MINIMAL, **(FINAL if key.startswith("organize.final.") else {})})
     *outer, last = key.split(".")
     node = cfg
     for k in outer:
@@ -109,8 +110,11 @@ def check_defaults(table):
     for key, c in sorted(table.items()):
         if key == "runners" or ("." in key and not key.startswith("organize.")):
             continue  # shortcut: nested platform.* defaults are checked for presence only; upgrade when one gains a default.
-        got, cell = base.get(key.split(".")[-1]), c[1]
-        want = "-" if got is None else "`%s`" % json.dumps(got)
+        final = key.startswith("organize.final.")
+        got, cell = (load({**MINIMAL, **FINAL})["final"] if final else base).get(key.split(".")[-1]), c[1]
+        rest = {k: v for k, v in FINAL["organize"]["final"].items() if k != key.split(".")[-1]}
+        needed = final and load({**MINIMAL, "organize": {"final": rest}}) is None
+        want = "required" if needed else "-" if got is None else "`%s`" % json.dumps(got)
         if cell.startswith("= ") and base.get(cell[2:].strip("`")) == got:
             continue
         if cell != want:
