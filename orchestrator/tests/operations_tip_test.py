@@ -6,6 +6,7 @@ import subprocess
 import sys
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 sys.dont_write_bytecode = True
 from operations_test import BOX, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
@@ -14,6 +15,7 @@ import gatebox  # noqa: E402
 import gaterun  # noqa: E402
 import organize  # noqa: E402
 import core  # noqa: E402
+import workspace  # noqa: E402
 
 TIP_DOCKER = """#!/bin/sh
 echo "$*" >> "{d}/log"
@@ -31,6 +33,10 @@ class TipGatesTest(Base):
     """[REQ-V260-07] The default branch's Gates on a fresh export of the integration tip; the block on the story PR keyed by the tip."""
     def setUp(self):
         super().setUp()
+        # v490: tip_run takes the gate lock; under a temp STATE, STOP absent, a host run never waits on a live factory gate
+        for p in (mock.patch.object(workspace, "STATE", self.tmp / "state"), mock.patch.object(gaterun, "stop_requested", lambda: False)):
+            p.start()
+            self.addCleanup(p.stop)
         (self.d / "docker").write_text(TIP_DOCKER.format(d=self.d))
         self.clone = self.tmp / "clone"
         self.clone.mkdir()

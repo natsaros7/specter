@@ -34,6 +34,7 @@ class Plat:
     """The owned clone is the bare remote itself: fetch(ref) copies a ref under refs/specter/, as Platform.fetch does."""
     def __init__(self, bare, prs):
         self.bare, self.rows, self.labels, self.posted, self.repo, self.issue, self.bot_user_id, self.bot = bare, prs, [], [], "o/r", 7, None, "x"
+        self.order = []
 
     def owned(self):
         return self.bare
@@ -53,12 +54,14 @@ class Plat:
 
     def add_label(self, n, label):
         self.labels.append((n, label))
+        self.order.append("label")
 
     def find_comment(self, n, obj, key):
         return next(({"body": t} for m, o, k, t in self.posted if (m, o, k) == (n, obj, key)), None)
 
     def post_comment(self, n, obj, key, text, found=None):
         self.posted.append((n, obj, key, text))
+        self.order.append("comment")
 
     def check(self):
         pass
@@ -151,6 +154,23 @@ class OrderGateTest(unittest.TestCase):
         self.assertIn("conflicts", text)
         self.assertIn("- rung: board", text)
         self.assertIn("close this PR, delete its branch and remove the label; the next run reruns the task on the new tip", text)
+        self.assertIn("CONFLICT (content): Merge conflict in shared.txt", text)
+        self.assertEqual(self.o.plat.order, ["comment", "label"])  # a failed post leaves the PR unlabelled, so the next pass posts again
+
+    def test_should_cap_the_conflict_lines_of_the_comment(self):
+        git(self.w, "checkout", "-q", "t2")
+        self.commit("task 2 edits many", {f"f{i:02}.txt": "two\n" for i in range(20)})
+        self.push("orch/f/task-2")
+        git(self.w, "checkout", "-q", "integration")
+        self.move_tip({f"f{i:02}.txt": "three\n" for i in range(20)})
+        self.bar()
+        self.assertEqual(self.o.plat.posted[0][3].count("CONFLICT ("), 15)
+
+    def test_should_hold_infra_and_print_nothing_when_the_head_branch_is_gone(self):
+        self.o.plat.rows = [pr(6, 106)]  # no orch/f/task-6 on the remote
+        with self.assertRaises(Held) as e:
+            self.bar()
+        self.assertEqual((e.exception.kind, self.printed.getvalue()), ("infra", ""))
 
     def test_should_label_comment_and_print_nothing_on_a_red_merge(self):
         self.move_tip({"c.txt": "c\n"})
@@ -204,6 +224,18 @@ class OrderGateTest(unittest.TestCase):
                 self.assertEqual(self.o.run_tasks(SimpleNamespace(n=7), "f"), 4)
         gate.assert_called_once()
         self.assertNotIn("bar-merge", self.printed.getvalue())  # the gate prints the line, not the loop
+
+    def test_should_go_on_with_the_loop_when_the_order_gate_held_the_childs_pr(self):
+        self.o.budget, self.o.move, self.o.merged = (lambda s, f: None), (lambda *a: None), (lambda f: [])
+        self.o.hold_line = lambda f, n, p, run=None: f"- task {n}"
+        kids = []
+        self.o.child = lambda s, f, n, batch=None: kids.append(n) or (0, None, "")
+        held = {**pr(2, 102), "labels": [{"name": "specter:escalated"}]}
+        with mock.patch.object(organize.Organizer, "bar_merge", return_value=None), \
+                mock.patch.object(organize.Organizer, "waiting", return_value=pr(2, 102)), \
+                mock.patch.object(organize.Organizer, "task_prs", side_effect=[{}, {2: held}]), contextlib.redirect_stdout(self.printed):
+            self.assertEqual(self.o.run_tasks(SimpleNamespace(n=7), "f"), 1)  # the next pass holds it: no exit 4
+        self.assertEqual(kids, [2])
 
 
 class TipRunLockTest(unittest.TestCase):

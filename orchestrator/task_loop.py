@@ -134,12 +134,14 @@ class TaskLoop:
                 raise Held(s.n, f"cannot compare task {n}'s head with the tip {tip[:12]}", "infra", f"ask for a diagnosis, {RELEASE}")
             why = a and self.order_gate(s, f, n, tip, head)
             if not why:
+                # shortcut: a push to the integration branch from outside the line between this gate and the bar's merge lands an
+                # ungated tree, which the story tip gate at close catches; print the gated tip here and have line.py refuse a moved base
                 print(f"bar-merge: #{p['number']} feature={f}")
                 return 4
-            self.plat.add_label(p["number"], ESCALATED)
             key = f"task={f}/{n} run={self.journal.path.stem}"  # hold_line's key: the holds comment names this comment
-            if not self.plat.find_comment(p["number"], "escalation", key):
+            if not self.plat.find_comment(p["number"], "escalation", key):  # first: a failed post leaves no label, the next pass posts
                 self.plat.post_comment(p["number"], "escalation", key, self.screen(s, why))
+            self.plat.add_label(p["number"], ESCALATED)
             self.journal.write("order_held", n=n, pr=p["number"], tip=tip)
         return None
 
@@ -151,7 +153,7 @@ class TaskLoop:
         with self.main_tree(self.journal.root / "work" / self.journal.path.stem / "base") as (base, _):
             m = core._git(owned, "merge-tree", "--write-tree", tip, head)  # both resolve (the ancestor check read them): 1 is a conflict
             if m.returncode == 1:
-                what, lines = "conflicts with it: no gate ran", [l for l in m.stdout.splitlines() if l.startswith("CONFLICT")]
+                what, lines = "conflicts with it: no gate ran", [escalation.clean(l, 200) for l in m.stdout.splitlines() if l.startswith("CONFLICT")][:15]
             else:
                 c = m.returncode or core._git(owned, *(bot_ident(self.plat) or OFFLINE_IDENT), "commit-tree", m.stdout.split()[0], "-p", tip,
                                               "-p", head, "-m", f"order gate: task {n} onto {tip[:12]}")
