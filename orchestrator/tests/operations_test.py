@@ -159,7 +159,7 @@ class PreflightTest(Base):
     def test_should_make_no_docker_call_when_run_is_a_dry_run(self):
         (self.d / "nodocker").write_text("")
         o = self.seat(dry=True)
-        o.choose = lambda: None
+        o.choose = lambda waits=(): None
         self.assertEqual(o.run(), 0)
         self.assertEqual(self.calls(), [])
 

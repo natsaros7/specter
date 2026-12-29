@@ -199,7 +199,8 @@ class StoryEndTest(Base):
         self.have(BOX)
         o = organize.Organizer(self.plat, self.journal, False, {"box_image": BOX, "gate_image": None}, self.sb)
         s, ends = self.story(), []
-        o.choose, o.stage, o.story_end = (lambda: s), (lambda s: ("review", "waiting: final review")), (lambda s, f: ends.append(f))
+        o.choose = lambda waits=(): None if waits else s  # a story at review waits on the maintainer: the pass asks for the next pick
+        o.stage, o.story_end = (lambda s: ("review", "waiting: final review")), (lambda s, f: ends.append(f))
         self.assertEqual(o.run(), 0)
         self.assertEqual(ends, ["f"])
 

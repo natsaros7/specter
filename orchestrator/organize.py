@@ -97,12 +97,13 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
     def pr(self, head, num, fields="number,state"):
         return next((p for p in self.plat.prs(fields, "--head", head) if str(p["number"]) == num), None)
 
-    def choose(self, survey=False, waits=(), picks=None):
+    def choose(self, survey=False, waits=()):
         """The oldest valid pick whose story is neither held, stopped, done nor guarded (pick_order.verdict decides); a story released
         later is taken again in pick order. Journals the pass's pick order (up_next, REQ-V390-02): picks after the carried one are
-        queued, unread. survey: every pick gets its verdict, none is carried. waits: issues run() read as waiting, passed by; picks: picked()."""
+        queued, unread. survey: every pick gets its verdict, none is carried. waits: issues run() read as waiting, passed by."""
         rows, chosen, nexts = [], None, 0
-        for at, i, ev in self.picked() if picks is None else picks:
+        self.seen = getattr(self, "seen", None) or self.picked()  # read once a pass: run() comes back for the pick after a waiting one
+        for at, i, ev in self.seen:
             n = i["number"]
             if chosen or n in waits:
                 rows.append(pick_order.row(at, i, "queued" if chosen else "waiting"))
@@ -304,18 +305,17 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
             return 2
         if not self.dry:  # guard: ORCH_SELFTEST_ONLY=o30
-            # the floor, before any pick: a refusal writes nothing and exits 2 (REQ-V260-01)
-            try:
+            try:  # the floor, before any pick: a refusal writes nothing and exits 2 (REQ-V260-01)
                 self.preflight()
             except Refuse as r:
                 self.journal.write("preflight_refused", what=r.what, fix=r.fix)
                 print(f"preflight: {r.what}; fix: {r.fix}")
                 return 2
-        waits, usd, picks, on = [], self.cfg.get("story_usd", 15), self.picked(), None
+        waits, usd, on = [], self.cfg.get("story_usd", 15), None
         try:
             while on is None:  # a story that only waits on the maintainer keeps no pick behind it queued: the pass takes the next one
                 s = st = None
-                s = self.choose(waits=waits, picks=picks)
+                s = self.choose(waits=waits)
                 if s is None:
                     return print(f"organize: no story to carry ({'the rest waits' if waits else 'nothing picked, or each pick is held, stopped or done'})") or 0
                 self.plat.issue = s.n  # the stop label is read on the picked issue
