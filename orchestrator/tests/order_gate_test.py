@@ -194,7 +194,7 @@ class OrderGateTest(unittest.TestCase):
 
     def test_should_gate_a_released_pr_over_a_moved_tip_at_one_agent_from_the_organizers_bar_stage(self):
         self.move_tip({"c.txt": "c\n"})
-        s = SimpleNamespace(n=7, m={"feature": "f"}, found=None)
+        s = SimpleNamespace(n=7, m={"feature": "f"}, found=None, ev=[], at="")  # ev, at: the pick events spend.more reads
         self.o.plat.missing_labels = lambda labels: []
         for name, value in (("preflight", None), ("choose", s), ("stage", ("bar-merge", "bar-merge: #102 feature=f")), ("save", None),
                             ("story_pr", None)):
