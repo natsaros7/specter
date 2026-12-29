@@ -173,6 +173,12 @@ class ByHandTest(unittest.TestCase):
                                  "Task 3 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
         self.assertEqual((buildable, hand), (3, 1))  # task 2 only runs its gate script: no line
 
+    def test_should_say_the_box_refuses_a_touches_path_and_count_the_task_by_hand(self):  # #894
+        design = "### Task 1\n- **Touches:** `scripts/load.sh`\n### Task 2\n- **Touches:** `docs/a.md`\n"
+        lines, buildable, hand = spec_station.by_hand(self.TASKS, design, lambda p: [], refused=lambda p: [x for x in p if x.endswith(".sh")])
+        self.assertEqual(lines, ["Task 1 touches scripts/load.sh: a by-hand task (the box refuses those paths)"])
+        self.assertEqual((buildable, hand), (3, 1))  # task 2's text only runs a .sh: its Touches name none
+
     def test_should_give_no_line_for_a_held_word_in_host_runtime(self):
         self.assertEqual(self.lines("host")[0], ["Task 3 touches orchestrator/x.py: a by-hand task (the factory halts it on those paths)"])
 

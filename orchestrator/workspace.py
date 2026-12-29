@@ -29,14 +29,16 @@ from core import GATES_ENV_EXTRA, STATE, _git, _prune_state, child_env
 HELD = ["scripts/*", "mvnw", "mvnw.cmd", ".mvn/*", "*/mvnw", "*/mvnw.cmd", "*/.mvn/*", ".sdkmanrc", "*/.sdkmanrc", ".nvmrc", "*/.nvmrc"]
 GUARD_EXTRA = ["orchestrator/*", "tests/live/factory/line.py", ".specs/features/*/requirements.md", ".specs/features/*/tasks.md",
                *HELD]  # on top of tiers.py's GUARDED: the orchestrator, REQ/Status edits and ticks are not a worker's to make (build.py's tick_ok passes only the orchestrator's own tick, v200)
-# shortcut: CI workflows only, the one refusal seen on a real run (#830); add a glob when a box run refuses another path
+# CI workflows: refused on every account seen (#830). What one account's managed settings refuse besides (#894: `*.sh`) is the
+# config's `box_refuses`, since another account builds those paths.
 BOX_REFUSES = (".github/workflows", ".github/workflows/*")  # the box's agent asks a grant for these writes, which a headless run never gets
 REMOTE_MARK = "specter-run local remote"  # in the bare remote's description file: only a repo with it is ours to push into
 REPORT_MAX = 1_000_000
-def box_refused(paths, rooted=False):
-    """The BOX_REFUSES globs that paths hit: repo-relative Touches tokens, or with rooted the absolute paths of the box's denials."""
+def box_refused(paths, rooted=False, extra=()):
+    """The BOX_REFUSES and extra (the config's box_refuses) globs that paths hit: repo-relative Touches tokens, or with rooted the
+    absolute paths of the box's denials."""
     rel = [p[2:] if p.startswith("./") else p for p in paths if isinstance(p, str)]  # `./.github/...` is the same Touches path
-    return sorted({g for p in rel for g in BOX_REFUSES if fnmatchcase(p, ("*/" if rooted else "") + g)})
+    return sorted({g for p in rel for g in (*BOX_REFUSES, *extra) if fnmatchcase(p, ("*/" if rooted else "") + g)})
 
 
 def named(tasks_md, design_md, n, words=True):

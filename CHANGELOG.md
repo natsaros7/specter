@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a task the box's account cannot write stops before it costs anything (#894)
+
+- `box_refuses` in the factory config lists the globs this account's box refuses to write (a managed rule that asks before `*.sh`
+  edits, for example). A task whose Touches name one is called a by-hand task on the spec PR and by `plan`, and its run halts
+  `box-path` before any agent starts. Empty by default, so an account without such a rule builds as before.
+
 ### Added, the control room from any browser (v530)
 
 - `orchestrator/remote/`: one env file and two scripts give the control room a web address, behind a GitHub sign-in for the logins you

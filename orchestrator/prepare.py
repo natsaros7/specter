@@ -119,7 +119,7 @@ class Prepare:
     def box_paths(self):
         """#830: a task whose Touches (its declared writes) name a path the box never writes stops here, before any dispatch spends
         on it. Not its text: a Verify line may name a workflow it only reads; a write the Touches miss halts in build instead."""
-        hit = [p for p in dict.fromkeys(self.touched_paths()) if box_refused([p])]
+        hit = [p for p in dict.fromkeys(self.touched_paths()) if box_refused([p], extra=self.cfg.get("box_refuses", ()))]
         if hit:
             raise Halt(1, f"task {self.n} names {', '.join(f'`{p}`' for p in hit)}: the box never writes it (its agent asks for "
                           "a grant a headless run never gets), so a human lands this file", kind="box-path")

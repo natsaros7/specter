@@ -56,6 +56,18 @@ def runner(role, cmd_model=None, eq=False, model=None):
     return rs
 
 
+class BoxRefuses(unittest.TestCase):
+    """#894: the globs this account's box refuses to write, on top of the built-in workflow ones."""
+
+    def test_should_default_to_none_and_keep_a_list_of_globs(self):
+        self.assertEqual(load()[0]["box_refuses"], [])
+        self.assertEqual(load(box_refuses=["*.sh", "*.lock"])[0]["box_refuses"], ["*.sh", "*.lock"])
+
+    def test_should_refuse_anything_but_a_short_list_of_non_empty_strings(self):
+        for bad in ("*.sh", [""], [1], ["*"], ["a"] * 21):
+            self.assertIn("box_refuses", dies(box_refuses=bad), bad)
+
+
 class GateCpus(unittest.TestCase):
     def test_should_default_to_box_cpus_when_gate_cpus_is_unset(self):
         self.assertEqual(load(box_cpus=3)[0]["gate_cpus"], 3)

@@ -70,7 +70,7 @@ def load_config(path, token=True):
         die("file", "top level must be an object")
     warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "max_agents", "runners", "passlist_model", "gate_image",
                      "preflight", "gate_cpus", "gate_docker", "gate_cache", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow",
-                     "organize"))
+                     "organize", "box_refuses"))
     if isinstance(raw.get("runners"), dict):
         rs = raw["runners"] = dict(raw["runners"])
         for old, new in ALIASES.items():
@@ -119,6 +119,8 @@ def load_config(path, token=True):
     md, agents = raw.get("max_dispatches", 7), raw.get("max_agents", 1)
     type(md) is int and 1 <= md <= 7 or die("max_dispatches", "must be an integer from 1 to 7")
     type(agents) is int and 1 <= agents <= 3 or die("max_agents", "must be an integer from 1 to 3 (tasks of one feature at once)")
+    ok = isinstance(refuses := raw.get("box_refuses", []), list) and len(refuses) <= 20  # #894: this account's managed rules
+    ok and all(isinstance(g, str) and g.strip("*/ ") for g in refuses) or die("box_refuses", 'must be up to 20 globs like "*.sh", none matching every path')
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
@@ -131,7 +133,7 @@ def load_config(path, token=True):
     plat = platform_gh.parse(raw.get("platform"), runners)
     return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
             "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "max_agents": agents, "queue": board_queue.queue_of(queue),
-            **money, "runners": runners, "passlist_model": pm, **images, "box_memory": box_memory, "box_cpus": box_cpus,
+            **money, "runners": runners, "passlist_model": pm, **images, "box_memory": box_memory, "box_cpus": box_cpus, "box_refuses": refuses,
             "gate_cpus": gate_cpus, "gate_docker": gate_docker, "gate_cache": gate_cache, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
