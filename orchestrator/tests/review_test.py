@@ -79,6 +79,14 @@ class ParseReviewTest(unittest.TestCase):
     def test_should_halt_when_prose_names_a_severity_beside_a_pipe(self):
         self.assertIn("malformed review", halts(report(ROW, extra="\nnote: a | blocker\n")).reason)
 
+    def test_should_read_a_note_that_quotes_a_pattern_with_a_pipe(self):  # #931
+        self.assertEqual(len(review.parse_review(report(ROW, extra="\n- Grepped for `foo|bar`: only a:1 (advisory above).\n"))[1]), 1)
+
+    def test_should_halt_on_a_row_outside_the_table_whatever_is_in_backticks_and_name_it(self):
+        for row in ("| `blocker` | a | e | t | c | f |", "`| blocker | a | e | t | c | f |`", "| `a` | blocker | `b` |", "x `a|b` | advisory"):
+            with self.subTest(row=row):
+                self.assertIn(row[:40], halts(report(ROW, extra="\n" + row + "\n")).reason)
+
     def test_should_not_count_the_header_when_it_names_no_severity_word_alone(self):
         # the header holds "Severity", not "blocker" or "advisory": it must not read as a stray verdict row
         self.assertEqual(review.parse_review(report(ROW))[1][0][1][0], "blocker")

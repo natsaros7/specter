@@ -108,6 +108,13 @@ def complete_blockers(text):
     # `**Blocker**`, `_blocker_` count (no \b: `_` is a word character); a `| Blockers | 0 |` summary row and a `Non-blocker` (#701) do not
 
 
+def verdictish(line):
+    """True when a pipe and a severity word stand on the line. A code span that holds a pipe and no severity is a quoted pattern, such as
+    `foo|bar`, and its pipe does not count (#931); ready.py#verdictish is the same reader."""
+    word = re.compile("blocker|advisory", re.I)
+    return bool(word.search(line)) and "|" in re.sub(r"`[^`]*`", lambda m: m[0] if word.search(m[0]) else "", line)
+
+
 def parse_review(text):
     """(complexity or None, [(row line, 6 cells)]) of the verdict table in a review report; Halt on no table, a short
     row or an unknown severity. Cells split on unescaped `|` only, as gates.split_row does; `\\|` stays as written."""
@@ -119,9 +126,8 @@ def parse_review(text):
         raise Halt(1, "malformed review: the verdict table header appears more than once", kind="review-shape")
     start = heads[0]
     rows = []
-    for line in lines[start + 1:]:
-        if not line.strip().startswith("|"):
-            break
+    end = next((i for i, l in enumerate(lines) if i > start and not l.strip().startswith("|")), len(lines))
+    for line in lines[start + 1:end]:
         c = cells(line)
         if "-" in line and set("".join(c)) <= set("-: "):
             continue  # the |---| separator
@@ -133,9 +139,10 @@ def parse_review(text):
         rows.append(("| " + " | ".join(c) + " |", c))  # rebuilt, so pr.md and the feedback carry the clean severity
     # any line with a pipe and a severity word anywhere (no \b: `_advisory_` has no word boundary); every table row is one,
     # the header is not. Prose with both halts: fail closed beats chasing row shapes
-    every = [l for l in lines if "|" in l and re.search(r"blocker|advisory", l, re.I)]
+    every = [(i, l) for i, l in enumerate(lines) if verdictish(l)]
     if len(every) != len(rows):  # a verdict row anywhere else (second table, after a blank line, in a fence) would be lost
-        raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table", kind="review-shape")
+        raise Halt(1, f"malformed review: {len(every)} verdict rows in the report, {len(rows)} in the table; outside it: "
+                      + " / ".join(l.strip()[:80] for i, l in every if not start < i < end)[:300], kind="review-shape")
     m = re.search(r"^- complexity: *(\S+) *$", text, re.M | re.I)
     return (m.group(1).lower() if m else None), rows
 
