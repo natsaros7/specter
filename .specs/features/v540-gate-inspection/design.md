@@ -29,19 +29,22 @@ call. Nothing about a gate changes here.
 1. Read `<state>/journal/*.jsonl`, each capped. A task run is one journal with a `task_start`; its group is that event's
    `repo`, or local runs when it names none. Journals with no `task_start` (organizer runs) carry no gate rounds and are
    counted in the footer only. `--since` keeps a run whose `task_start` `ts` (ISO, UTC) is on or after the date; `--repo`
-   keeps one group. Task runs with the same (repository, feature, `n`) are one task, ordered by `ts`.
+   keeps one group. Task runs with the same (repository, feature, `n`) are one task, ordered by `ts`; a local run is a
+   task of its own.
 2. For each `gate` event (rounds in journal order; its `round` names `gate-<round>.out`), open the file of that basename
    under `<state>/runs/<id>/dispatch/`, a regular file only (the kept copy; the work folder's copy is gone after cleanup),
-   capped at the `KEEP_MAX` bytes `orchestrator/record.py#keep` keeps. A round is unread when the file is missing, carries
+   read up to `KEEP_MAX` bytes plus the length of the cut marker `orchestrator/record.py#keep` appends after them (a cap
+   of exactly `KEEP_MAX` would never see the marker). A round is unread when the file is missing, carries
    keep's cut marker, or its last `### Gates` block does not end in `- verdict:`. Otherwise parse that block: each row
    (requirements.md Terms: the shortest label that leaves `pass (`, `FAIL (exit <n>)`, `not run` or `skipped (out of
    scope)`) and the `commit:` line. Seconds: the first `<< <label>: exit <rc> in <n>s` line per label, for a row that
    ran. `kit/scripts/gates.py#execute` prints those as each row ends, and a red row's own output reaches stderr only
    after them, so a line forged inside it comes later and is ignored. A kept `gate-<n>.out` with no `gate` event (a
    timeout) is counted as unread.
-3. Per task, per gate id, walk the rounds of all its runs in order, and count at most one of each per task: a `FAIL` and
-   a later `pass` at another commit is a catch (also across a reset), at the same commit a flake; a `FAIL` in the task's
-   last round is held when that run's `escalated` event has kind `gates` or `gates-repeat`, and other otherwise.
+3. Per task, per gate id, walk the rounds of all its runs in order, and count at most one of each per task, as the
+   Terms say: a catch or a flake from a `FAIL` and a later `pass`; held when the gate's last result in the task's last
+   run is `FAIL` and that run halted on its gates (its `escalated` kind, or for an older journal with no kind its
+   reason); other for any other red. A gate `not run` in the last round keeps its last real result.
 4. Rows: every gate id the group's outputs name, in first-seen order; with `--specs` (and `--repo`), that Gates table's
    rows instead. `gates.py` is loaded by path after `sys.dont_write_bytecode = True`, and a table that raises gives exit 2.
 5. Print one `### <group or its --as label>` heading and table per group, then the footer. Every printed value has
@@ -112,7 +115,7 @@ section id takes `tests/shard.sh`'s default weight, so the shard file is unchang
 - recommended: b
 
 ### Q4 Which tables does the first inspection cover?
-- a: Specter's own table only, from the runs on a scratch copy of specter — the table the factory ran most; leaves out the local runs' 4 held reds on a retired row; little timing.
+- a: Specter's own table only, from the runs on a scratch copy of specter — the table the organizer acts on; leaves out the pilot repository's timing and the sandbox's acme-shaped table (42 rounds); little timing of its own.
 - b: Every repository's table, each under its alias; recommendations for specter's own table only, the pilot repository's rows as the cost baseline — shows all the factory ran; a longer ledger entry.
 - recommended: b
 
@@ -152,14 +155,17 @@ post stay open for later inspections.
 - `tests/gate_report_test.py` (task 1), run from section `33g` of `tests/sections/track.sh`: fixture journals and gate
   outputs in a temp state folder, written in the shape `kit/scripts/gates.py` prints (`pass (...)`, `FAIL (exit <n>)`,
   `not run`, `skipped (out of scope)`, the `- verdict:` line). Cases: a catch; a catch across a reset (two journals, one
-  task); red, red, green counted as one catch; a flake; a held red (kind `gates`); an other red (kind `environment` and
-  no `escalated`); a label holding `: `; `not run` and `skipped` rows not counted as runs; a round with no seconds; a
+  task); red, red, green counted as one catch; a flake; a held red (kind `gates`); a held red in an older journal (no kind, reason `gates still red after 2 fix rounds`);
+  an other red (kind `docker`, kind `decision`, and no `escalated`); a red on a run halted by `docker` then a green after
+  a reset, not a catch; two local runs of the same feature and task, two tasks; a gate red in the last run but `not run`
+  in its last round, held; a label holding `: `; `not run` and `skipped` rows not counted as runs; a round with no seconds; a
   missing output; a cut output; an oversized output read up to its cap; a forged `### Gates` block followed by text; a forged `<<` line in a red row's output; a
   kept output with no `gate` event; a row that never ran (`--specs`); a reworded label; two repositories and local runs;
-  `--as`; `--since`; a non-JSON line, a control character and a `|` in a label; each hint; the footer, with no absolute
+  `--as`, with no raw `OWNER/NAME` printed anywhere, footer included; `--since`; a non-JSON line, a control character and a `|` in a label; each hint; the footer, with no absolute
   path in any printed line; the fixture folder and `kit/scripts/` unchanged after a run; exit 2 on a missing state
   folder, on `--specs` without `--repo`, and on a Gates table that does not parse.
-- Mutants, each run on a copy: a catch counted at the same commit; a held red counted on an environment halt; a catch
+- Mutants, each run on a copy: a catch counted at the same commit; a held red counted on an environment halt; an older
+  journal's gate-cap halt ignored; local runs merged into one task; a catch
   counted twice for one task; the run threshold off by one; a `not run` row counted as a run; the label split at the
   first `: `; `|` printed unescaped; `--as` ignored; the last `<<` line per label taken instead of the first. Each turns a
   test red.
