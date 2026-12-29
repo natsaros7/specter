@@ -83,7 +83,8 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
      `organize.control_issue` (below, An unattended factory).
 2. From `<specter>`: `python3 orchestrator/onboard.py <owner>/<repo> --config <run>/config.json` (`--dry-run` first to see
    what it would create). It checks that the App can read the repository and prints the install link when it cannot (the agent
-   then installs the App, step 3 above, and runs it again), then creates any missing `specter:*` label and any of the four
+   then installs the App, step 3 above, and runs it again). It stops with a `FAIL actions` line when the repo's CI could hand a
+   factory branch a secret or a write token: change the settings it names and run it again. Then it creates any missing `specter:*` label and any of the four
    rulesets. It is idempotent. Details: [Onboard a repo](../orchestrator/README.md#onboard-a-repo-onboardpy).
 3. The agent turns on merge commits (`gh api -X PATCH repos/<owner>/<repo> -F allow_merge_commit=true`): the merge bar
    merges with a merge commit only.

@@ -1,4 +1,5 @@
-"""Onboard a repo for the factory (#753) in one idempotent command: the App can read it, the labels, the four rulesets.
+"""Onboard a repo for the factory (#753) in one idempotent command: the App can read it, its CI can leak nothing, the labels, the
+four rulesets.
 
     python3 orchestrator/onboard.py <owner/repo> --config <config.json> [--dry-run]
 
@@ -46,6 +47,28 @@ def ensure(kind, name, have, dry, create):
     print(f"done {kind} {name}")
 
 
+def actions(repo):
+    """What must change before CI may run a pushed `orch/*` branch, [] when nothing: the branch's build files run in any workflow the
+    repo already has, so the job must hold a read-only token and no secret. An environment's secrets count only when any branch can
+    use it. RuntimeError when a setting cannot be read."""
+    def get(path):
+        return json.loads(ok(gh("api", f"repos/{repo}/{path}"), f"read {path}"))
+    if not get("actions/permissions")["enabled"]:
+        return []
+    token = get("actions/permissions/workflow")
+    bad = ["set Workflow permissions to read-only"] * (token["default_workflow_permissions"] != "read")
+    bad += ["do not let Actions create and approve pull requests"] * bool(token["can_approve_pull_request_reviews"])
+    org = gh("api", f"repos/{repo}/actions/organization-secrets?per_page=1")
+    counts = {"repository": get("actions/secrets?per_page=1")["total_count"],  # a user's repo has no organization: 422
+              "organization": 0 if org.returncode and "HTTP 422" in org.stderr else json.loads(ok(org, "read organization secrets"))["total_count"]}
+    bad += [f"remove the {n} {kind} secret(s) Actions can read here, or move them to an environment only main can use"
+            for kind, n in counts.items() if n]
+    for env in get("environments?per_page=100").get("environments", []):
+        if env["deployment_branch_policy"] is None and get(f"environments/{env['name']}/secrets?per_page=1")["total_count"]:
+            bad.append(f"limit environment `{env['name']}` to its protected branches: it holds secrets and any branch can use it")
+    return bad
+
+
 def onboard(repo, plat, dry, pick=spend.PICK):
     hint = f"install the App on {repo}: https://github.com/apps/{platform_gh.Platform.login(plat['bot'])}/installations/new"
     try:
@@ -57,6 +80,10 @@ def onboard(repo, plat, dry, pick=spend.PICK):
         print(f"FAIL app: {e}; {hint}")
         return 1
     try:
+        if bad := actions(repo):  # before anything is created: a repo that fails this is not onboarded
+            print("FAIL actions: a pushed branch's CI run could reach a secret or a write token. In the repo's settings: " + "; ".join(bad))
+            return 1
+        print("ok actions: off, or a read-only token and no secret a branch can reach")
         have = {x["name"] for x in json.loads(ok(gh("label", "list", "--repo", repo, "--json", "name", "--limit", "500"), "label list"))}
         for name in (pick, *LABELS[1:], spend.MORE):
             ensure("label", name, have, dry, lambda: gh("label", "create", name, "--repo", repo))

@@ -219,12 +219,16 @@ idempotent command, with the maintainer's own `gh` login (an admin of the repo):
 
 1. The config's `token_cmd` mints a token that can read the repo; the token is never printed. If the App is missing, it
    prints the install link and changes nothing.
-2. It creates any missing label: `organize.pick_label` (`specter:pick`), `specter:escalated`, `specter:follow-up`, `specter:stop`, `specter:more-budget`.
-3. It creates any of the four rulesets in `orchestrator/rulesets/` that the repo lacks, matched by name. A ruleset with the
+2. It reads the repo's Actions settings and stops, creating nothing, when CI could hand a pushed `orch/*` branch a secret or a
+   write token. It passes when Actions are off, or when the workflow token is read-only, Actions may not approve pull requests,
+   Actions can read no repository or organization secret, and every environment that holds secrets is limited to chosen branches.
+   The `FAIL actions` line names each setting to change. It is read at onboarding only, not before each run.
+3. It creates any missing label: `organize.pick_label` (`specter:pick`), `specter:escalated`, `specter:follow-up`, `specter:stop`, `specter:more-budget`.
+4. It creates any of the four rulesets in `orchestrator/rulesets/` that the repo lacks, matched by name. A ruleset with the
    same name is left alone, whatever its rules, and nothing is edited or deleted.
 
 It prints one line per object: `ok` (already there), `done` (created) or `would create` (`--dry-run`). On a repo that has
-everything, that is 9 `ok` lines. Exit 0 all there, 1 a check or `gh` call failed, 2 bad input (the config's
+everything, that is 10 `ok` lines. Exit 0 all there, 1 a check or `gh` call failed, 2 bad input (the config's
 `platform.repo` must be the repo named).
 
 ### Routing by rung (v180, `route.py`; story holds and factory defects v280)

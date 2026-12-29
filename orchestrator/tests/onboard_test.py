@@ -27,8 +27,9 @@ PLAT = {"repo": "o/r", "token_cmd": ["/bin/mint"], "bot": "specter-bot[bot]", "m
 
 class Repo:
     """A fake gh and token command over one repo's labels and rulesets; calls records every argv and the env's GH_TOKEN."""
-    def __init__(self, labels=(), rulesets=(), installed=True, fail=None):
+    def __init__(self, labels=(), rulesets=(), installed=True, fail=None, actions=None):
         self.labels, self.rulesets, self.installed, self.fail, self.calls = set(labels), set(rulesets), installed, fail, []
+        self.actions = {"enabled": False, "token": "read", "approve": False, "secrets": 0, "org": None, "envs": {}, **(actions or {})}
 
     def run(self, cmd, **kw):
         cmd = list(cmd)
@@ -50,6 +51,21 @@ class Repo:
         if cmd[1:5] == ["api", "-X", "POST", "repos/o/r/rulesets"]:
             self.rulesets.add(json.loads(Path(cmd[cmd.index("--input") + 1]).read_text())["name"])
             return ok()
+        if cmd[1] == "api" and cmd[2].startswith("repos/o/r/"):
+            a, count = self.actions, lambda n: ok(json.dumps({"total_count": n}))
+            path = cmd[2][len("repos/o/r/"):].split("?")[0]
+            if path == "actions/permissions":
+                return ok(json.dumps({"enabled": a["enabled"]}))
+            if path == "actions/permissions/workflow":
+                return ok(json.dumps({"default_workflow_permissions": a["token"], "can_approve_pull_request_reviews": a["approve"]}))
+            if path == "actions/secrets":
+                return count(a["secrets"])
+            if path == "actions/organization-secrets":  # a user's repo answers 422
+                return count(a["org"]) if a["org"] is not None else subprocess.CompletedProcess(cmd, 1, "", "gh: Validation Failed (HTTP 422)")
+            if path == "environments":
+                return ok(json.dumps({"environments": [{"name": n, "deployment_branch_policy": pol} for n, (pol, _) in a["envs"].items()]}))
+            if path.startswith("environments/") and path.endswith("/secrets"):
+                return count(a["envs"][path.split("/")[1]][1])
         raise AssertionError(f"unexpected call {cmd}")
 
     def writes(self):
@@ -83,7 +99,7 @@ class OnboardTest(unittest.TestCase):
         repo = Repo(LABELS, RULESETS)
         rc, out = run(repo)
         self.assertEqual(rc, 0, out)
-        self.assertEqual([l.split()[0] for l in out.splitlines()], ["ok"] * 10, out)
+        self.assertEqual([l.split()[0] for l in out.splitlines()], ["ok"] * 11, out)
         self.assertEqual(repo.writes(), [])
 
     def test_should_create_only_what_is_missing_then_find_it_all_on_a_rerun(self):
@@ -115,6 +131,30 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual(rc, 1, out)
         self.assertIn("https://github.com/apps/specter-bot/installations/new", out)
         self.assertEqual([c for c, _ in repo.calls if c[1:2] == ["label"] or "rulesets" in " ".join(c)], [])
+
+    ON = {"enabled": True}
+    LOCKED = {"protected_branches": True, "custom_branch_policies": False}
+
+    def test_should_pass_when_ci_runs_with_a_read_only_token_and_no_secret_a_branch_can_reach(self):
+        for actions in ({}, self.ON, {**self.ON, "org": 0}, {**self.ON, "envs": {"prod": (self.LOCKED, 3), "docs": (None, 0)}}):
+            rc, out = run(Repo(LABELS, RULESETS, actions=actions))
+            self.assertEqual((rc, out.count("ok actions")), (0, 1), (actions, out))
+
+    def test_should_refuse_and_create_nothing_when_a_pushed_branch_could_reach_a_secret_or_a_write_token(self):
+        for bad, word in (({"token": "write"}, "read-only"), ({"approve": True}, "approve pull requests"), ({"secrets": 2}, "2 repository secret"),
+                          ({"org": 1}, "1 organization secret"), ({"envs": {"prod": (None, 1)}}, "`prod`")):
+            repo = Repo(actions={**self.ON, **bad})
+            rc, out = run(repo)
+            self.assertEqual(rc, 1, (bad, out))
+            self.assertIn("FAIL actions", out)
+            self.assertIn(word, out)
+            self.assertEqual(repo.writes(), [], bad)
+
+    def test_should_refuse_when_the_actions_settings_cannot_be_read(self):
+        rc, out = run(Repo(fail="actions/permissions"))
+        self.assertEqual((rc, "FAIL" in out), (1, True), out)
+        repo = Repo(actions=self.ON, fail="organization-secrets")  # a 403 is not the 422 of a user's repo
+        self.assertEqual((run(repo)[0], repo.writes()), (1, []))
 
     def test_should_never_print_or_pass_the_token_on_argv(self):
         repo = Repo()
