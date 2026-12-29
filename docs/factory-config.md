@@ -47,6 +47,11 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `organize.pick_label` | `"specter:pick"` | a label that starts with `specter:pick` | The label this factory picks by; an issue that carries two such labels is skipped. |
 | `organize.control_issue` | - | an issue number | The issue whose `specter:stop` label stops every run, and where `orchestrator/control.py` keeps the status comment. |
 | `organize.status_issue` | - | an issue number | Where the story-end digest is posted; none means the picked card (`orchestrator/organize.py#main`). |
+| `organize.final` | - | an object | Turns the final step on (`orchestrator/final.py`): the factory proves, reviews and marks a finished story's PR ready. None: it stops at the filled draft. |
+| `organize.final.proof` | required | a non-empty list of strings, the first an absolute path | The host's command that runs the check: `<command> <repo dir> <base sha> <head sha> <check file> <out dir>`. Its exit: 0 the check fails at the base and passes at the head, 1 it fails at the head, 3 it already passes at the base; anything else, or `timeout_s`, is a broken command. PNG files it leaves in the out dir become the story's pictures. |
+| `organize.final.proof_guide` | - | an absolute path | A text file that tells the check's author how a check for this project is written. None: a Playwright test that reads `BASE_URL`. |
+| `organize.final.checks` | `[]` | a list of names | GitHub check runs that must have succeeded at the story's tip. The App needs the permission Checks: read. |
+| `organize.final.checks_wait_min` | `60` | `1..1440` | Minutes after the story's own gates that a running or missing check is waited for. |
 
 ## Environment
 

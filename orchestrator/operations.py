@@ -126,6 +126,13 @@ class Operations:
         finally:
             core._git(owned, "worktree", "remove", "--force", str(wt))
 
+    def hard(self, wt, sha, paths):
+        """The paths the factory never builds, by the trust check of wt, a worktree of the default branch at sha: guarded and not soft."""
+        ns = SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal)
+        hits = Workspace.guarded(ns, sorted(paths))
+        soft = set(Workspace.held(ns, hits, self.cfg.get("runtime", "host")))  # [REQ-V450-06] built, its PR waits
+        return [h for h in hits if h not in soft]
+
     def card_guarded(self, issue):
         """[REQ-V260-03] True when the card names at least one path and every named path is hard ([REQ-V450-06]): one bot comment, edited in
         place, and the journal's organize_skip why=guarded; the caller moves on to the next pick. Trust check not runnable: False
@@ -139,10 +146,7 @@ class Operations:
             with self.main_tree() as (wt, sha):
                 # `route.py` beside `x/route.py` names it, unless a root `route.py` exists (then the root file may be the target)
                 paths -= {p for p in paths if "/" not in p and any(q.endswith("/" + p) for q in paths) and not os.path.exists(wt / p)}
-                ns = SimpleNamespace(base_wt=wt, sandbox=self.plat.owned(), base=sha, journal=self.journal)
-                hits = Workspace.guarded(ns, sorted(paths | ticked))
-                soft = set(Workspace.held(ns, hits, self.cfg.get("runtime", "host")))  # [REQ-V450-06] built, its PR waits
-                hits = [h for h in hits if h not in soft]
+                hits = self.hard(wt, sha, paths | ticked)
         except (Halt, PlatformError) as e:
             self.journal.write("card_guard_error", issue=n, error=str(getattr(e, "reason", e)))
             return False
@@ -381,8 +385,10 @@ class Operations:
         else:
             lines += [f"Digest (`track.py --status {' '.join(since)}`):", escalation._fence(status), "",
                       "Quiet past 45 minutes (`track.py --stale 45m`):", escalation._fence(stale or "none")]
-        lines += ["", f"- next: final review of #{pr}; command: python3 .specs/kit/scripts/pr_body.py fill --pr {pr} --repo {repo} "
-                      "--gates <the posted block, saved> --review <file>; default: it waits, nothing merges without you"]
+        lines += ["", f"- next: the final step of #{pr} (organize.final); its message comes on the card, and nothing merges without you"
+                  if self.cfg.get("final") else
+                  f"- next: final review of #{pr}; command: python3 .specs/kit/scripts/pr_body.py fill --pr {pr} --repo {repo} "
+                  "--gates <the posted block, saved> --review <file>; default: it waits, nothing merges without you"]
         text = tilde(self.screen(s, "\n".join(lines)), os.environ.get("HOME", ""))
         where, key = self.cfg.get("status_issue") or s.n, f"key={s.n}-digest"
         self.plat.post_comment(where, "organize", key, text, self.plat.find_comment(where, "organize", key))

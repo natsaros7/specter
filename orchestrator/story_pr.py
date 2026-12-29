@@ -18,6 +18,7 @@ from scan import pr_text
 from task_loop import RELEASE, Held
 
 FILLED = "<!-- specter:story-filled -->"  # added to the story PR body once its scripted sections are filled: the stage is then review
+AT = "<!-- specter:story-tip {} -->"  # beside FILLED when the final step is on (v510): the tip the sections were filled at
 SECTION = "<!-- story:section1 -->"  # spec_station.SECTION: around section 1's draft in the spec PR body
 LATER, SESSION = "- (filled once every task but the story-PR task is merged)", "- (the session writes this at the final review)"
 TITLES = {"3": "What changed, wave by wave", "4": "Decisions taken along the way", "6": "Risks and known limits", "8": "Cost and wall time"}
@@ -30,6 +31,13 @@ def five(story):
     placeholder, which check names until the session fills it."""
     parts = kit("pr_body").skeleton().split("\n\n### Evidence")[0]
     return re.sub(r"(?m)^(- \*\*For you:\*\*) <[^>\n]*>$", lambda m: m[1] + "\n\n" + "\n".join(story), parts, count=1).splitlines()
+
+
+def put(body, k, title, text):
+    """body with section k (`## <k>. ...`) replaced by text, added at the end when it has none."""
+    new = f"## {k}. {title}\n{text}\n\n"
+    body, hit = re.subn(rf"(?ms)^## {k}\. [^\n]*\n.*?(?=^## |^<!-- specter:bot |\Z)", lambda _: new, body, count=1)
+    return body + ("" if hit else f"\n\n{new}")
 
 
 def hours(a, b):
@@ -57,7 +65,7 @@ class StoryPR:
         once that branch is ahead of the default branch (after the spec merge, or a `Spec:` story's first task merge); else none."""
         integ = f"orch/{f}/integration"
         if s.m.get("story_pr"):
-            return
+            return self.redraft(f, s.m["story_pr"])  # v510: a story that goes on is not ready
         base = self.plat.default_branch()
         if not base:  # an empty remote: nothing for the integration branch to be ahead of
             return
@@ -128,19 +136,17 @@ class StoryPR:
                "4": records or ["- None: no release or hold on the picked issue"], "6": (cut or ["- None added"]) + [follow],
                "8": [f"- cost: {spent:.2f} USD (the local journals of this story's runs)",
                      f"- wall time: {hours(s.at, pr.get('createdAt'))} h from the pick to this PR"]}
-        body = pr.get("body") or ""
+        body = re.sub(r"(?m)^<!-- specter:story-(?:filled|tip \w+) -->\n?", "", pr.get("body") or "")  # a fill of an older tip (v510)
         for k, lines in new.items():
-            text = f"## {k}. {TITLES[k]}\n" + self.screen(s, "\n".join(lines)) + "\n\n"
-            body, hit = re.subn(rf"(?ms)^## {k}\. [^\n]*\n.*?(?=^## |^<!-- specter:bot |\Z)", lambda _: text, body, count=1)
-            body += "" if hit else f"\n\n{text}"
+            body = put(body, k, TITLES[k], self.screen(s, "\n".join(lines)))
         self.retro_input(s, f, pr, landed, spent)  # before the fill: FILLED is the commit marker (tip_stage), a crash must leave the retro to a rerun
         out = self.plat.dir / "story.md"
-        out.write_text(body.rstrip("\n") + f"\n{FILLED}\n")
+        out.write_text(body.rstrip("\n") + f"\n{FILLED}\n" + (AT.format(tip) + "\n" if self.cfg.get("final") else ""))
         r = self.plat.gh("pr", "edit", str(pr["number"]), "--body-file", str(out))
         if r.returncode:
             raise Held(s.n, f"gh pr edit of the story PR failed (exit {r.returncode})", "infra", f"rerun, {RELEASE}")
         self.story_end(s, f)  # after the fill: a failure here leaves stage review, which retries it (operations.py, REQ-V260-08)
-        print("waiting: final review")
+        print("the story PR is filled; the next pass starts the final step" if self.cfg.get("final") else "waiting: final review")
 
     def retro_input(self, s, f, pr, landed, spent):
         """One comment (edited in place) of numbers for the session's retro.md, read from the journals and the platform: no agent."""

@@ -1,6 +1,7 @@
 """Platform adapter (v090 slice 2, task 5): the bot token and the only gh and git calls that carry it.
 The token is minted on the host by `platform.token_cmd` and lives in this object's memory: never in os.environ, argv, a file,
-the journal or a box. A child gets an env of core.child_env plus the token alone. No call here approves, merges, closes or deletes."""
+the journal or a box. A child gets an env of core.child_env plus the token alone. No call here approves, merges, closes or deletes;
+set_ready turns a PR ready or into a draft, for final.py alone (v510)."""
 import json
 import re
 import shutil
@@ -139,13 +140,15 @@ class Platform:
 
     def api(self, method, path, *fields, write=True):
         """gh api METHOD repos/<repo>/<path>: the repo is pinned here and only the routes this code uses are open: GET, POST and PATCH
-        on issue lists, issue comments and the label list, and GET alone on an item's events, a PR's reviews and a review's line comments. No DELETE or PUT,
+        on issue lists, issue comments and the label list, and GET alone on an item's events, a PR's reviews, a review's line comments and a
+        commit's check runs. No DELETE or PUT,
         no PATCH of an issue itself (its body is never edited), and an encoded `..` matches no route. Task 5's source grep cannot see a
         method held in a variable, so this is the guard."""
         route = path.split("?")[0]
         ok = r"issues(/\d+/(comments|events)|/comments/\d+)?|labels|pulls/\d+/reviews(/\d+/comments)?"
+        ok += r"|commits/[0-9a-f]{40,64}/check-runs"  # a line of its own: o13's source check allows the one above as it is
         if method not in ("GET", "POST", "PATCH") or not re.fullmatch(ok, route) or method == "PATCH" and not route.startswith("issues/comments/") \
-                or method != "GET" and (route.endswith("/events") or route.startswith("pulls/")):
+                or method != "GET" and (route.endswith("/events") or route.startswith(("pulls/", "commits/"))):
             raise PlatformError(f"api {method} {route}: not a route this orchestrator uses")  # guard: ORCH_SELFTEST_ONLY=o16 O16_CASE=a
         full = f"repos/{self.repo}/{path}"
         return self._go(write, f"api {method} repos/{self.repo}/{route}", ["gh", "api", "-X", method, full, *fields], self.dir / "cwd", self._env())
@@ -207,6 +210,20 @@ class Platform:
     def create_issue(self, title, text, label, obj, key):
         """The new issue's URL."""
         return self._ok(self.gh("issue", "create", "--title", title, "--body-file", str(self._body(text, obj, key)), "--label", label), "issue create")
+
+    def check_runs(self, sha):
+        """Every check run GitHub holds for commit sha, the newest of each name and app: a read (the App's Checks: read)."""
+        r = self.api("GET", f"commits/{sha}/check-runs?per_page=100", "--paginate", "--slurp", write=False)
+        try:
+            if r.returncode:
+                raise ValueError
+            return [x for page in json.loads(r.stdout) for x in page["check_runs"]]
+        except (ValueError, TypeError, KeyError):
+            raise PlatformError(f"cannot read the check runs of {sha[:12]} (exit {r.returncode}): the App needs Checks: read")
+
+    def set_ready(self, number, ready):
+        """The PR marked ready, or turned back into a draft: never a merge, never an approval."""
+        self._ok(self.gh("pr", "ready", str(number), *(() if ready else ("--undo",))), "pr ready" if ready else "pr ready --undo")
 
     def add_label(self, number, label):
         self._ok(self.gh("issue", "edit", str(number), "--add-label", label), "label")
