@@ -206,6 +206,13 @@ class BoxPath(unittest.TestCase):
         self.assertEqual(tools["denials"], [{"tool": "Write", "file": "/work/task/.github/workflows/stack.yml"}, {"tool": "Bash", "cmd": "ls"}])
         self.assertEqual(r.denied, ["/work/task/.github/workflows/stack.yml"])
 
+    def test_should_not_keep_a_denied_read_as_a_refused_write(self):  # a Read deny rule (`**/*.key`) is no file the box could not land
+        r = Line()
+        r.cost, r.reported, r.cfg["runners"]["builder"]["cmd"] = 0, 0, []
+        read = {"tool_name": "Read", "tool_use_id": "t3", "tool_input": {"file_path": "/work/task/src/test/resources/server.key"}}
+        dispatch.Dispatch.usage(r, "builder", self.stdout(read, {**self.WRITE, "tool_name": "Edit"}))
+        self.assertEqual(r.denied, ["/work/task/.github/workflows/stack.yml"])
+
     def prep(self, line, touches=""):
         p = Prep(line, touches)
         with self.assertRaises(Halt) as h:
@@ -264,9 +271,19 @@ class BoxPath(unittest.TestCase):
         text = escalation.brief("f", 3, h.reason, h.kind, 0, 2, "$0.22", "/sb", None, [], Built.REPORT)
         self.assertIn("land `.github/workflows/stack.yml` by hand?", text)  # the writer's question and draft reach the maintainer
 
-    def test_should_keep_a_spec_decision_when_the_refused_write_is_elsewhere(self):
-        h = self.built(["/work/task/src/A.java"])
+    def test_should_keep_a_spec_decision_when_the_refused_write_is_outside_the_task(self):
+        h = self.built(["/work/other/src/A.java", "/work/task2/A.java", "/work/task", "/work/task/../x", "src/A.java", "/etc/hosts"])
         self.assertEqual((h.kind, h.cause), ("decision", escalation.SPEC))
+
+    def test_should_name_the_refused_file_and_the_config_key_when_no_glob_knows_it(self):  # an account rule nobody listed yet
+        b = Built(["/work/task/scripts/load.sh", "/work/task/./scripts/load.sh", "/etc/hosts"])
+        with self.assertRaises(Halt) as h:
+            b.build()
+        self.assertEqual((h.exception.kind, h.exception.cause), ("box-path", escalation.IMPOSSIBLE))
+        self.assertIn("`scripts/load.sh`", h.exception.reason)
+        self.assertIn("`box_refuses`", h.exception.reason)
+        self.assertNotIn("/etc/hosts", h.exception.reason)
+        self.assertEqual(h.exception.reason.count("scripts/load.sh"), 1)
 
 
 class Prep(prepare.Prepare):
@@ -288,7 +305,7 @@ class Prep(prepare.Prepare):
 
 class Built(build.Build):
     """build() round 0 whose builder report asks a decision; the dispatch's denied writes given."""
-    round, head, base, plat, feedback, outputs, done, task_wt, ident = 0, "h", "b", None, "", [], "", Path("."), ()
+    round, head, base, plat, feedback, outputs, done, task_wt, ident = 0, "h", "b", None, "", [], "", Path("/work/task"), ()
     REPORT = "### Decision needed\nThe box refused the write: land `.github/workflows/stack.yml` by hand?\n"
 
     def __init__(self, denied):
