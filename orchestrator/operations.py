@@ -285,10 +285,10 @@ class Operations:
         return True
 
     def cleanup(self, s, f):
-        """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes an ended run of this story's containers, networks, volumes and work
-        dir (and the sandbox worktrees in it), and the containers, networks and volumes of any story's or repo's dead run with no journal left
-        (orphan()); then the sandbox's orch/<f>/* branches but integration and a live run's, and its stale worktree registrations, under the
-        sandbox lock. The journals stay. A failure is a line."""
+        """[REQ-V260-08] (removed counts, kept lines, failed lines). Removes an ended run of this story's containers, networks, volumes,
+        work dir (and the sandbox worktrees in it) and kept batch clones, and the containers, networks and volumes of any story's or repo's dead
+        run with no journal left (orphan()); then the sandbox's orch/<f>/* branches but integration and a live run's, and its stale worktree
+        registrations, under the sandbox lock. The journals stay. A failure is a line."""
         ended, live, busy = self.story_runs(s, f)
         done, kept, failed = Counter(), [], []
 
@@ -314,8 +314,8 @@ class Operations:
                     gone(what, name, self.docker(*rm, name, timeout=60))
         listed = [Path(x[len("worktree "):]).resolve() for x in core._git(self.sandbox, "worktree", "list", "--porcelain").stdout.splitlines()
                   if x.startswith("worktree ")]
-        for run in ended:
-            d = self.journal.root / "work" / run
+        work = self.journal.root / "work"
+        for run, d in [(r, work / r) for r in ended] + [(p.name, p) for p in self.batch_dirs(ended)]:  # and the clones its batches kept
             if not os.path.lexists(d):
                 continue
             if d.is_symlink() or not d.is_dir():  # resolved, a link could reach another run's worktrees

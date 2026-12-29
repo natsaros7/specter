@@ -132,8 +132,9 @@ A waiting PR goes to `bar_merge` first. Then:
 - **Form.** `batch.form(ready, touches, cfg["max_agents"])`. Touches is `core.touches` on design.md at the tip
   (`git show <sha>:.specs/features/<f>/design.md`).
 - **Fit.** A batch of two or more is cut to the members that fit the Docker VM. The VM must hold
-  `members × (box_memory + 128 MiB + 1 GiB)` (each box, its egress relay and a toolchain install on a cache miss, which
-  runs at `--memory 1g`) plus `2 × box_memory` (a gate round: the gate container and its docker sidecar). `MemTotal` comes from one `docker info` read per pass, in the factory's Docker
+  `members × (box_memory + 128 MiB)` (each box and its egress relay) plus 1 GiB (a toolchain install on a cache miss, at
+  `--memory 1g`; the toolchain lock runs one at a time) plus `2 × box_memory` (a gate round: the gate container and its
+  docker sidecar; the gate lock runs one at a time). `MemTotal` comes from one `docker info` read per pass, in the factory's Docker
   environment. A failed read leaves one member. The cut is journaled as `batch_cut` (members, MemTotal).
 - **One member.** It runs as today: `move`, then `child(s, f, n)` on the sandbox, with `--batch` when `max_agents` is above 1.
 - **Two or more.** Journal `batch_start` (feature, members, tip, worst case = members × `max_dispatches`). Under the sandbox

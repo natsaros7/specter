@@ -9,6 +9,7 @@ into `specter-node`, for the gate only: no file, no Node.
 """
 import sys
 sys.dont_write_bytecode = True
+import os
 import re
 import subprocess
 import time
@@ -21,7 +22,6 @@ VOLUME = "specter-jdk"
 NODE_VOLUME = "specter-node"  # the .nvmrc Node (v420)
 INSTALL_S = 900  # one install's bound; the spike's miss took 20 s
 # A hit is a check in the volume; a miss removes any partial install, then marks the finished one last. The id is $1, never shell text.
-# shortcut: one install at a time (the orchestrator runs one task at a time), add a lock when runs go parallel
 SCRIPT = ('C=/opt/sdkman/candidates/java; if [ -e "$C/$1/.specter-ok" ]; then echo hit; exit 0; fi; rm -rf "$C/$1" && '
           '. /opt/sdkman/bin/sdkman-init.sh && sdk install java "$1" && touch "$C/$1/.specter-ok" && echo miss')
 PATH_FIRST = 'PATH="$JAVA_HOME/bin:$PATH"; export PATH; '
@@ -91,7 +91,19 @@ def prep_node(base, name, env, journal):
 
 
 def _install(what, name, vol, script, ident, env):
-    """(hit, seconds) of one install container on the default bridge (the only one with egress); RuntimeError on a failure or timeout."""
+    """(hit, seconds) of one install container on the default bridge (the only one with egress), under the toolchain lock (a batch's
+    members never fill one volume at once); RuntimeError on a failure, a timeout or a lock that cannot be taken."""
+    from workspace import lock  # here: workspace imports core, which imports this module
+    fd, why = lock("toolchain.lock", "the toolchain lock", wait=True)
+    if why:
+        raise RuntimeError(why)
+    try:
+        return _run(what, name, vol, script, ident, env)
+    finally:
+        os.close(fd)
+
+
+def _run(what, name, vol, script, ident, env):
     from core import _box_kill  # here: core imports this module
     cmd = ["docker", "run", "--rm", "--init", "--name", name, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--memory", "1g",
            "--pids-limit", "256", "-v", vol, IMAGE, "timeout", "-k", "10", str(INSTALL_S), "bash", "-c", script, "bash", ident]

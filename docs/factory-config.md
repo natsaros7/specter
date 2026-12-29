@@ -12,7 +12,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `container_allowed` | - | a string `<YYYY-MM-DD> <who>` with a real date | The recorded OK for the container runtime: when and who approved it. |
 | `timeout_s` | `2700` | `60..14400` | Seconds one agent dispatch or one gate run may take; in a box `timeout` also ends it at `timeout_s + 30`. |
 | `max_dispatches` | `7` | `1..7` | Agent runs per task: the pass list, the build round, two fix rounds and three reviews. Retries do not count. |
-| `max_agents` | `1` | `1..3` | Tasks of one feature that may run at once (v090 slice 3). `plan` prints the first batch, ready tasks whose Touches do not overlap; the task loop runs one task at a time still. Above 1, every task run gets `--batch` and its PR carries no tick; the organizer ticks merged tasks when the story closes (v490). |
+| `max_agents` | `1` | `1..3` | Tasks of one feature that may run at once (v090 slice 3). `plan` prints the first batch, ready tasks whose Touches do not overlap; the organizer's task loop runs that batch at once, each task on its own clone of the sandbox, cut to the members whose boxes, one toolchain install and one gate round fit the Docker VM's memory (`box_memory`). Above 1, every task run gets `--batch` and its PR carries no tick; the organizer ticks merged tasks when the story closes (v490). |
 | `runners` | required | `planner`, `builder` and `inspector` | One runner per role. The retired names `runners.generator` and `runners.reviewer` are read as `builder` and `inspector` for one release. |
 | `runners.planner` | required | an object | The last fix round and every manager seat; must be a deep model for a seat to run. |
 | `runners.builder` | required | an object | The build round and the first fix round. |
@@ -24,7 +24,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 | `runners.<role>.env_pass` | `[]` | a list of environment variable names | Variables the runner may inherit beyond `PATH`, `HOME`, `LANG` and `TERM`. With a platform it may not name a GitHub token variable. |
 | `box_image` | `"specter-box:0.2"` | an image reference, no leading dash | The agent box image (`orchestrator/container/Dockerfile`). |
 | `gate_image` | - | an image reference, no leading dash | The gate container's image; none means `box_image`. |
-| `box_memory` | `"4g"` | a string like `4g` or `512m` | Memory of each box and gate container. |
+| `box_memory` | `"4g"` | a string like `4g` or `512m` | Memory of each box and gate container; above `max_agents: 1` it also sets how many tasks of a batch fit the Docker VM. |
 | `box_cpus` | `2` | above 0, up to 64 | CPUs of each agent box. |
 | `gate_cpus` | = `box_cpus` | above 0, up to 64 | CPUs of each gate container. `tests/gates.sh` shards G3 and G6 only at 4 or more; more than the VM has makes `docker run` fail. |
 | `gate_docker` | `false` | `true` or `false` | Each gate run gets its own rootless Docker daemon in a sidecar (`orchestrator/gatebox.py#sidecar`), for Testcontainers and compose gates; Gates rows may then name `docker`. Needs `runtime: container` and a `gate_image` with the docker CLI (`specter-gate:0.2`). |
