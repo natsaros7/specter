@@ -9,7 +9,8 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - `box_refuses` in the factory config lists the globs this account's box refuses to write (a managed rule that asks before `*.sh`
   edits, for example). A task whose Touches name one is called a by-hand task on the spec PR and by `plan`, and its run halts
-  `box-path` before any agent starts. Empty by default, so an account without such a rule builds as before.
+  `box-path` before any agent starts. Empty by default. A CI workflow file, which every box refuses, gets the same line; a spec
+  whose tasks all touch such files now stops at the spec step with no spec PR, where before each task halted in its run.
 
 ### Added, the control room from any browser (v530)
 

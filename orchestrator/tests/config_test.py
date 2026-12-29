@@ -64,7 +64,7 @@ class BoxRefuses(unittest.TestCase):
         self.assertEqual(load(box_refuses=["*.sh", "*.lock"])[0]["box_refuses"], ["*.sh", "*.lock"])
 
     def test_should_refuse_anything_but_a_short_list_of_non_empty_strings(self):
-        for bad in ("*.sh", [""], [1], ["*"], ["a"] * 21):
+        for bad in ("*.sh", [""], [1], ["*"], ["**/*.sh"], ["a"] * 21):
             self.assertIn("box_refuses", dies(box_refuses=bad), bad)
 
 

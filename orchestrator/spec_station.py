@@ -50,22 +50,22 @@ def buildable(tasks_md):
     return [n for n, _, item in items if n != last and "DECISION" not in item]
 
 
-def by_hand(tasks_md, design_md, guarded, held=lambda paths: [], refused=lambda paths: []):
+def by_hand(tasks_md, design_md, guarded, held=lambda paths: [], refuses=()):
     """(lines, buildable task count, by-hand task count): one line per buildable task that names a guarded path, its paths those
     workspace.named reads (#754, #882); guarded is Workspace.guarded, held Workspace.held. [REQ-V450-05] A word counts only when
     it is held: a hard path inside a command is most often the gate script the task runs, so only a hard whole span is by-hand.
-    #894: refused gives the Touches paths the box never writes (prepare.box_paths halts on the same ones): by-hand too."""
+    #894: a Touches path the box never writes (refuses: the config's box_refuses; prepare.box_paths halts on the same ones) makes
+    the task by-hand, whatever the guard says of it."""
     want = {n: (named(tasks_md, design_md, n, words=False), named(tasks_md, design_md, n)) for n in buildable(tasks_md)}
     every = sorted({p for _, ps in want.values() for p in ps})  # every token: a symbol is never a guard hit
     hits = set(guarded(every)) if every else set()
     soft, lines, hand = set(held(sorted(hits))) if hits else set(), [], 0
     for n, (spans, ps) in sorted(want.items()):
         mine, hard = [p for p in ps if p in soft or (p in hits and p in spans)], any(p in hits and p not in soft for p in spans)
-        hand += hard
+        box = [p for p in re.findall(r"`([^`]+)`", touches(design_md, n) or "") if box_refused([p], extra=refuses)]
+        hand += hard or bool(box)
         lines += [f"Task {n} touches {', '.join(mine)}: " + ("a by-hand task (the factory halts it on those paths)" if hard or not set(mine) <= soft
-                                                              else "the factory builds it, and its PR waits for the maintainer's review")] if mine else []
-        box = refused(re.findall(r"`([^`]+)`", touches(design_md, n) or ""))
-        hand += bool(box) and not hard
+                  else "the factory builds it, and its PR waits for the maintainer's review")] if mine and (hard or not box) else []
         lines += [f"Task {n} touches {', '.join(box)}: a by-hand task (the box refuses those paths)"] if box else []
     return lines, len(want), hand
 
@@ -119,8 +119,7 @@ class SpecRun(Workspace, Dispatch):
         """[REQ-V260-04] The guarded-path lines for the spec PR; AllGuarded when every buildable task is by-hand ([REQ-V450-05]; before any push)."""
         dirp = self.task_wt / ".specs/features" / f
         lines, buildable, hand = by_hand((dirp / "tasks.md").read_text(), (dirp / "design.md").read_text(), self.guarded,
-                                         lambda paths: self.held(paths, self.cfg["runtime"]),
-                                         lambda paths: [p for p in paths if box_refused([p], extra=self.cfg.get("box_refuses", ()))])
+                                         lambda paths: self.held(paths, self.cfg["runtime"]), self.cfg.get("box_refuses", ()))
         if hand and hand == buildable:  # guard: ORCH_SELFTEST_ONLY=o31
             self.journal.write("spec_guarded", feature=f, tasks=len(lines))
             raise AllGuarded(lines)

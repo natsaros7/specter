@@ -120,7 +120,7 @@ def load_config(path, token=True):
     type(md) is int and 1 <= md <= 7 or die("max_dispatches", "must be an integer from 1 to 7")
     type(agents) is int and 1 <= agents <= 3 or die("max_agents", "must be an integer from 1 to 3 (tasks of one feature at once)")
     ok = isinstance(refuses := raw.get("box_refuses", []), list) and len(refuses) <= 20  # #894: this account's managed rules
-    ok and all(isinstance(g, str) and g.strip("*/ ") for g in refuses) or die("box_refuses", 'must be up to 20 globs like "*.sh", none matching every path')
+    ok and all(isinstance(g, str) and g.strip("*/ ") and g[:3] != "**/" for g in refuses) or die("box_refuses", 'up to 20 globs like "*.sh" (`*` crosses `/`)')
     pre = raw.get("preflight")
     if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
         die("preflight", "must be a non-empty list of strings (a command)")
