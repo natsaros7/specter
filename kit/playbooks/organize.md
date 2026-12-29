@@ -9,10 +9,11 @@ Keep the line fed and moving toward the approved goal, so the maintainer gets fi
    starts only when the maintainer says so ([`goal.md`](goal.md)).
 2. **Plan the waves.** Within a story, group tasks into waves by their `after:` links. Put two tasks in one wave only when their
    `Touches` are disjoint files. Record the waves in the epic's waves table.
-3. **Respect the current limits** of the orchestrator today (it runs one task at a time):
+3. **Respect the current limits** of the orchestrator today. It runs one task at a time by default; with `max_agents` (up
+   to 3) a wave's ready tasks whose `Touches` are disjoint run at once, as many as the Docker VM's memory holds:
    - per feature, tasks run as one batch at a time;
    - one batch per repo;
-   - one ready bot PR per repo.
+   - the bar merges one task PR at a time, in task order, each gated onto the integration tip first.
    Treat these as limits of today's code, not of the design: when they lift, widen the waves, and say so on the epic.
 4. **Keep the line fed.** The next ready task is always waiting for a free Builder. When a task blocks, the station stops its own item
    ([`escalate.md`](escalate.md)); you reorder so the rest of the line keeps running.

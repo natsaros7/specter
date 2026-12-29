@@ -94,19 +94,20 @@ FB="$TMP/fakebin"; LOG="$TMP/docker.log"; mkdir -p "$FB"
 { echo "--- $1"; printf '%s\n' "$@"; } >> "$FAKE_DOCKER_LOG"  # printf: dash's echo expands backslashes in an arg
 case $1 in
   kill) [ -z "${FAKE_DOCKER_KILLFAIL:-}" ] || { echo "Error: cannot kill" >&2; exit 1; }
-    case $2 in *-egress) rm -f "$FAKE_DOCKER_LOG.relay";; esac; exit 0;;
+    case $2 in *-egress) rm -f "$FAKE_DOCKER_LOG.relay" "$FAKE_DOCKER_LOG.relay.$2";; esac; exit 0;;
   container) [ -z "${FAKE_DOCKER_LIVE:-}" ] || { echo true; exit 0; }
     for n; do :; done
     case $n in *-egress)
       [ ! -e "$FAKE_DOCKER_LOG.egress-down" ] || { echo false; exit 0; }
-      [ ! -e "$FAKE_DOCKER_LOG.relay" ] || { echo true; exit 0; };;
+      [ ! -e "$FAKE_DOCKER_LOG.relay.$n" ] || { echo true; exit 0; };;  # per relay: a batch's children run theirs at once (v490)
     esac
     echo "Error: No such container" >&2; exit 1;;
   network) exit 0;;
+  info) [ ! -e "$FAKE_DOCKER_LOG.mem" ] || cat "$FAKE_DOCKER_LOG.mem"; exit 0;;  # the VM's MemTotal, for a batch's fit (v490)
   run) case $2 in -d)
       [ ! -e "$FAKE_DOCKER_LOG.egress-fail" ] || { echo "Error: cannot start the relay" >&2; exit 125; }
-      for a; do [ "${p:-}" != --log ] || elog=$a; p=$a; done
-      printf '%s\n' "$elog" > "$FAKE_DOCKER_LOG.relay"
+      for a; do [ "${p:-}" != --log ] || elog=$a; [ "${p:-}" != --name ] || rname=$a; p=$a; done
+      printf '%s\n' "$elog" > "$FAKE_DOCKER_LOG.relay"; printf '%s\n' "$elog" > "$FAKE_DOCKER_LOG.relay.$rname"
       [ -e "$FAKE_DOCKER_LOG.egress-noready" ] || printf '{"ts": "t", "verdict": "ready", "host": "", "port": "3128", "reason": "ready"}\n' >> "$elog"
       exit 0;;
     esac
