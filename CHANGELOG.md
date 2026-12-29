@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the queue no longer stops behind a story that waits on you
+
+- A picked story that only waits on the maintainer (spec approval, a decision task, the story PR's review) is passed by: the same
+  organizer pass carries the next pick. Before, every pick behind it stayed queued until the maintainer acted. The control room's
+  Up next shows such a story as `waiting`.
+- Picks are still taken oldest first, one step per pass, and a waiting story is taken up again on the pass after the maintainer acts.
+- Mind the order of dependent stories: a later story is now specified and built from the default branch while an earlier one
+  still waits for its merge, so it does not see the earlier story's code. Pick a story that builds on another after that one merged.
+
 ### Added, onboarding refuses a repo whose CI could leak to a factory branch
 
 - `onboard.py` reads the repo's Actions settings before it creates anything. It passes when Actions are off, or when a CI run of

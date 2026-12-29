@@ -6,8 +6,8 @@ only state is the bot's story marker comment on the picked issue and its journal
 the integration tip, until a task PR waits for the merge bar). From stage `tasks` on, task 4's draft story PR opens once the
 integration branch is ahead of the default branch; at `close` its scripted sections are filled and the retro input is posted,
 then the operations seat's story end (v260: cleanup and the digest), retried at `review` until the marker's `cleaned` names the tip.
-Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
-3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/factory/line.py merges it).
+Exit: 0 every pick waits on a person (each is passed by for the next pick) or nothing picked, 1 held or waiting on holds (or an unreadable
+list: nothing starts), 2 bad input, 3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (line.py merges it).
 --dry-run writes nothing to the platform or the remote. --survey journals every pick's verdict (up_next, REQ-V390-02) and carries none."""
 import sys
 sys.dont_write_bytecode = True
@@ -97,15 +97,15 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
     def pr(self, head, num, fields="number,state"):
         return next((p for p in self.plat.prs(fields, "--head", head) if str(p["number"]) == num), None)
 
-    def choose(self, survey=False):
+    def choose(self, survey=False, waits=(), picks=None):
         """The oldest valid pick whose story is neither held, stopped, done nor guarded (pick_order.verdict decides); a story released
         later is taken again in pick order. Journals the pass's pick order (up_next, REQ-V390-02): picks after the carried one are
-        queued, unread. survey: every pick gets its verdict and none is carried (organize.py --survey)."""
+        queued, unread. survey: every pick gets its verdict, none is carried. waits: issues run() read as waiting, passed by; picks: picked()."""
         rows, chosen, nexts = [], None, 0
-        for at, i, ev in self.picked():
+        for at, i, ev in self.picked() if picks is None else picks:
             n = i["number"]
-            if chosen:
-                rows.append(pick_order.row(at, i, "queued"))
+            if chosen or n in waits:
+                rows.append(pick_order.row(at, i, "queued" if chosen else "waiting"))
                 continue
             try:
                 why, found, m = pick_order.verdict(at, i, self.held(i, ev), lambda: self.marker(n),
@@ -311,49 +311,51 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 self.journal.write("preflight_refused", what=r.what, fix=r.fix)
                 print(f"preflight: {r.what}; fix: {r.fix}")
                 return 2
-        s = st = None
+        waits, usd, picks, on = [], self.cfg.get("story_usd", 15), self.picked(), None
         try:
-            s = self.choose()
-            if s is None:
-                print("organize: no story to carry (nothing picked, or every pick is held, stopped or done)")
-                return 0
-            self.plat.issue = s.n  # the stop label is read on the picked issue
-            self.cfg["story_usd"] = self.cfg.get("story_usd", 15) + spend.more(s.ev, s.at, self.human) * self.cfg.get("more_usd", 3)
-            self.plat.check()
-            st, step = self.stage(s)
-            self.save(s)
-            self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
-            print(f"story #{s.n}: stage {st}; next: {step}")
-            if self.dry:
-                return 0
-            if st in ("tasks", "bar-merge", "decision", "close"):
-                self.story_pr(s, s.m["feature"])
-            if st == "stopped":
-                key = f"key={s.n}-stopped"
-                self.plat.post_comment(s.n, "organize", key, "Spec PR closed unmerged: story stopped; pick again to restart (at the spec step).",
-                                       self.plat.find_comment(s.n, "organize", key))
-            elif st == "decision":
-                key = f"key={s.n}-decision"
-                text = (f"Waiting on {step[len('waiting: '):]}: a maintainer ticks it by a commit or PR into orch/{s.m['feature']}/integration "
-                        f"(v200's rule); the next run goes on.\n\n{escalation.RUNG.format(BOARD, escalation.SEAT)}")
-                self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
-            elif st == "bar-merge":  # v490: the order gate prints the line; with no waiting PR passed, the task loop goes on
-                return self.bar_merge(s, s.m["feature"]) or self.run_tasks(s, s.m["feature"])
-            elif st in ("tasks", "final"):  # final: v510, between close and review
-                return (self.run_tasks if st == "tasks" else self.final)(s, s.m["feature"])
-            elif st == "close":
-                self.close(s, s.m["feature"])
-            elif st == "review":
-                self.story_end(s, s.m["feature"])  # a no-op once the marker's cleaned is the tip (REQ-V260-08)
-            elif st in ("spec", "spec-revise"):
-                self.budget(s, "")
-                st, step = self.spec_step(s) if st == "spec" else self.revise_step(s)
-                self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
+            while on is None:  # a story that only waits on the maintainer keeps no pick behind it queued: the pass takes the next one
+                s = st = None
+                s = self.choose(waits=waits, picks=picks)
+                if s is None:
+                    return print(f"organize: no story to carry ({'the rest waits' if waits else 'nothing picked, or each pick is held, stopped or done'})") or 0
+                self.plat.issue = s.n  # the stop label is read on the picked issue
+                self.cfg["story_usd"] = usd + spend.more(s.ev, s.at, self.human) * self.cfg.get("more_usd", 3)
+                self.plat.check()
+                st, step = self.stage(s)
+                self.save(s)
+                self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
                 print(f"story #{s.n}: stage {st}; next: {step}")
+                on = None if st == "stopped" or step.startswith("waiting:") and st in ("spec-review", "decision", "review") else 0
+                waits += [s.n] * (on is None)
+                if self.dry:
+                    continue
+                if st in ("tasks", "bar-merge", "decision", "close"):
+                    self.story_pr(s, s.m["feature"])
+                if st == "stopped":
+                    key = f"key={s.n}-stopped"
+                    self.plat.post_comment(s.n, "organize", key, "Spec PR closed unmerged: story stopped; pick again to restart (at the spec step).",
+                                           self.plat.find_comment(s.n, "organize", key))
+                elif st == "decision":
+                    key = f"key={s.n}-decision"
+                    text = (f"Waiting on {step[len('waiting: '):]}: a maintainer ticks it by a commit or PR into orch/{s.m['feature']}/integration "
+                            f"(v200's rule); the next run goes on.\n\n{escalation.RUNG.format(BOARD, escalation.SEAT)}")
+                    self.plat.post_comment(s.n, "organize", key, text, self.plat.find_comment(s.n, "organize", key))
+                elif st == "bar-merge":  # v490: the order gate prints the line; with no waiting PR passed, the task loop goes on
+                    return self.bar_merge(s, s.m["feature"]) or self.run_tasks(s, s.m["feature"])
+                elif st in ("tasks", "final"):  # final: v510, between close and review
+                    return (self.run_tasks if st == "tasks" else self.final)(s, s.m["feature"])
+                elif st == "close":
+                    self.close(s, s.m["feature"])
+                elif st == "review":
+                    self.story_end(s, s.m["feature"])  # a no-op once the marker's cleaned is the tip (REQ-V260-08)
+                elif st in ("spec", "spec-revise"):
+                    self.budget(s, "")
+                    st, step = self.spec_step(s) if st == "spec" else self.revise_step(s)
+                    self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=False)
+                    print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
             return self.hold(h, st, s and s.m.get("feature"))
-        return 0
-
+        return on
 
 def main(argv=None):
     core._term_to_exit()  # a polite kill unwinds: the task child is stopped (TaskLoop.child) and plat.close() removes the temp dir

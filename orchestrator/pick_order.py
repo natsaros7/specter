@@ -5,7 +5,7 @@ import re
 
 SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
 TITLE_MAX = 120  # an issue title as journaled: untrusted text, cut; the board escapes it
-WHY = ("next", "queued", "held", "stopped", "done", "guarded")  # verdict() and row() words, the board's too
+WHY = ("next", "queued", "held", "stopped", "done", "guarded", "waiting")  # verdict() and row() words, the board's too
 
 
 def verdict(at, issue, held, marker, merged, guarded):

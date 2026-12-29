@@ -350,9 +350,9 @@ readable, 2 bad config, 3 stopped. Use: [An unattended factory](../docs/run-the-
 ## Organizer
 
 `organize.py --sandbox <dir> [--dry-run]` carries one card the maintainer labelled `specter:pick` (`organize.pick_label`; oldest first, one story at
-a time unless one is held) to a draft story PR. One call reads the story's stage, prints `story #<n>: stage <s>; next:
+a time; a story that is held or only waits on the maintainer is passed by, and the pass carries the next pick) to a draft story PR. One call reads the story's stage, prints `story #<n>: stage <s>; next:
 <step>`, takes that step and exits; its state is the bot's marker comment and its journal, with no daemon. Each pass journals
-its pick order as `up_next` (each pick with its verdict from `pick_order.py`, those after the carried one `queued`) at no extra
+its pick order as `up_next` (each pick with its verdict from `pick_order.py`, a passed-by one `waiting`, those after the carried one `queued`) at no extra
 platform call; `--survey` journals every pick's verdict and takes no step (a dry run, exit 0). The spec station
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
 within `organize.story_usd`, or above `max_agents: 1` the pass's batch at once (`batch_run.py`, v490: `plan`'s batch, cut to what the Docker
