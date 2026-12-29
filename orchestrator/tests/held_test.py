@@ -59,6 +59,12 @@ class HeldTest(unittest.TestCase):
     def test_should_keep_every_held_glob_in_guard_extra(self):
         self.assertTrue(set(workspace.HELD) < set(workspace.GUARD_EXTRA))  # the host refusal and the brief see the same globs
 
+    def test_should_guard_ci_workflow_and_action_files_when_a_shell_wrote_them(self):  # the box refuses only its Write and Edit tools
+        ws = base(self)
+        files = [".github/workflows/ci.yml", ".github/actions/setup/action.yml", "docs/workflows/ci.md", ".github/dependabot.yml"]
+        self.assertEqual(workspace.Workspace.guarded(ws, files), sorted(files[:2]))
+        self.assertEqual(workspace.Workspace.held(ws, files[:2], "container"), [])  # hard: naming one in a task does not let it through
+
     def test_should_leave_held_globs_out_when_asked(self):
         ws = base(self)
         self.assertEqual(workspace.Workspace.guarded(ws, self.FILES, held=False),
@@ -185,6 +191,12 @@ class ByHandTest(unittest.TestCase):
                                               lambda p: workspace.Workspace.held(ws, p, "container"), ["*.sh"])
         self.assertEqual([l for l in lines if l.startswith("Task 1 ")], ["Task 1 touches scripts/load.sh: a by-hand task (the box refuses those paths)"])
         self.assertEqual(hand, 2)  # task 1 by the box, task 3 by the guard
+
+    def test_should_say_by_hand_once_when_a_workflow_path_is_guarded_and_box_refused(self):
+        tasks, hit = "- [ ] 1 add CI `.github/workflows/ci.yml` — [REQ-F-01]\n", lambda p: [f for f in p if f.startswith(".github/workflows/")]
+        lines = spec_station.by_hand(tasks, "### Task 1\n- **Touches:** `.github/workflows/ci.yml`, `scripts/x.sh`\n", hit, refuses=["*.sh"])
+        self.assertEqual((len(lines[0]), lines[1:]), (2, (1, 1)), lines)
+        self.assertEqual(sum(l.count(".github/workflows/ci.yml") for l in lines[0]), 1, lines)
 
     def test_should_count_a_workflow_task_by_hand_with_no_config_glob(self):
         tasks = "- [ ] 1 ci — [R-1]\n- [ ] 2 the story PR · after: 1 — [R-2]\n"

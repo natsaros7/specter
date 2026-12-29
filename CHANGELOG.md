@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a builder's shell cannot add or edit a CI workflow
+
+- `.github/workflows/*` and `.github/actions/*` are guarded paths. The box already refused its Write and Edit tools there, but a
+  file made or changed with a shell command went unseen, and the pushed task branch carried it. The trust check now stops the task
+  before the push. A task that names such a file now shows as a by-hand task on the spec PR, and a spec whose tasks are all of
+  that kind stops at the spec step.
+- Not covered: a workflow the repository already has that runs on every push still runs the branch's own build files and tests.
+  Keep Actions off on a repository the factory pushes to (`docs/guardrails.md`).
+
 ### Fixed, a task the box's account cannot write stops before it costs anything (#894)
 
 - `box_refuses` in the factory config lists the globs this account's box refuses to write (a managed rule that asks before `*.sh`

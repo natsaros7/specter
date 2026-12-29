@@ -66,6 +66,7 @@ def by_hand(tasks_md, design_md, guarded, held=lambda paths: [], refuses=()):
         hand += hard or bool(box)
         lines += [f"Task {n} touches {', '.join(mine)}: " + ("a by-hand task (the factory halts it on those paths)" if hard or not set(mine) <= soft
                   else "the factory builds it, and its PR waits for the maintainer's review")] if mine and (hard or not box) else []
+        box = [p for p in box if not (hard and p in mine)]  # a hard guarded path's own line already says by-hand
         lines += [f"Task {n} touches {', '.join(box)}: a by-hand task (the box refuses those paths)"] if box else []
     return lines, len(want), hand
 
