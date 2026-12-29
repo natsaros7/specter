@@ -35,7 +35,8 @@ call. Nothing about a gate changes here.
    under `<state>/runs/<id>/dispatch/`, a regular file only (the kept copy; the work folder's copy is gone after cleanup),
    read up to `KEEP_MAX` bytes plus the length of the cut marker `orchestrator/record.py#keep` appends after them (a cap
    of exactly `KEEP_MAX` would never see the marker). A round is unread when the file is missing, carries
-   keep's cut marker, or its last `### Gates` block does not end in `- verdict:`. Otherwise parse that block: each row
+   keep's cut marker, or its last `### Gates` block does not end in `- verdict:`, or it is an environment round
+   (requirements.md Terms). Otherwise parse that block: each row
    (requirements.md Terms: the shortest label that leaves `pass (`, `FAIL (exit <n>)`, `not run` or `skipped (out of
    scope)`) and the `commit:` line. Seconds: the first `<< <label>: exit <rc> in <n>s` line per label, for a row that
    ran. `kit/scripts/gates.py#execute` prints those as each row ends, and a red row's own output reaches stderr only
@@ -115,7 +116,7 @@ section id takes `tests/shard.sh`'s default weight, so the shard file is unchang
 - recommended: b
 
 ### Q4 Which tables does the first inspection cover?
-- a: Specter's own table only, from the runs on a scratch copy of specter — the table the organizer acts on; leaves out the pilot repository's timing and the sandbox's acme-shaped table (42 rounds); little timing of its own.
+- a: Specter's own table only, from the runs on a scratch copy of specter — the table the organizer acts on; leaves out the pilot repository's timing and the sandbox's acme-shaped table (21 rounds); little timing of its own.
 - b: Every repository's table, each under its alias; recommendations for specter's own table only, the pilot repository's rows as the cost baseline — shows all the factory ran; a longer ledger entry.
 - recommended: b
 
@@ -130,8 +131,9 @@ section id takes `tests/shard.sh`'s default weight, so the shard file is unchang
 - Rows match on the gate id within one group, so a reworded label still counts as the same gate, and another
   repository's `G1` never counts as specter's.
 - A task spans its resets: a red that a later run fixed is a catch, not a held red.
-- Only a halt of kind `gates` or `gates-repeat` makes a red held; an environment or operator stop is other, so it
-  never counts against the gate.
+- A red is held only when its run halted on its gates (kind `gates` or `gates-repeat`, or an older journal's gate-cap
+  reason). A red left by any other stop is other, and an environment round is not read at all, so an infrastructure
+  fault never counts against the gate, and a red a later round fixed stays a catch whatever stopped the run.
 - The kept copy under `runs/<id>/dispatch/` is read, never the work folder: cleanup removes the latter.
 - A round whose output is gone is counted as unread, not as green.
 - Private repository names never reach public text: `--as` heads their tables, and the footer prints counts, never paths.
@@ -156,15 +158,17 @@ post stay open for later inspections.
   outputs in a temp state folder, written in the shape `kit/scripts/gates.py` prints (`pass (...)`, `FAIL (exit <n>)`,
   `not run`, `skipped (out of scope)`, the `- verdict:` line). Cases: a catch; a catch across a reset (two journals, one
   task); red, red, green counted as one catch; a flake; a held red (kind `gates`); a held red in an older journal (no kind, reason `gates still red after 2 fix rounds`);
-  an other red (kind `docker`, kind `decision`, and no `escalated`); a red on a run halted by `docker` then a green after
-  a reset, not a catch; two local runs of the same feature and task, two tasks; a gate red in the last run but `not run`
+  an other red (kind `docker`, kind `decision`, and no `escalated`); a red in an environment round (kind `docker`, same
+  round) then a green after a reset, not a catch; a red fixed in a later round of a run that then stopped for a decision,
+  still a catch; two local runs of the same feature and task, two tasks; a gate red in the last run but `not run`
   in its last round, held; a label holding `: `; `not run` and `skipped` rows not counted as runs; a round with no seconds; a
   missing output; a cut output; an oversized output read up to its cap; a forged `### Gates` block followed by text; a forged `<<` line in a red row's output; a
   kept output with no `gate` event; a row that never ran (`--specs`); a reworded label; two repositories and local runs;
   `--as`, with no raw `OWNER/NAME` printed anywhere, footer included; `--since`; a non-JSON line, a control character and a `|` in a label; each hint; the footer, with no absolute
   path in any printed line; the fixture folder and `kit/scripts/` unchanged after a run; exit 2 on a missing state
   folder, on `--specs` without `--repo`, and on a Gates table that does not parse.
-- Mutants, each run on a copy: a catch counted at the same commit; a held red counted on an environment halt; an older
+- Mutants, each run on a copy: a catch counted at the same commit; a held red counted on an environment halt; an
+  environment round read as red; a catch dropped because the run later stopped for a decision; an older
   journal's gate-cap halt ignored; local runs merged into one task; a catch
   counted twice for one task; the run threshold off by one; a `not run` row counted as a run; the label split at the
   first `: `; `|` printed unescaped; `--as` ignored; the last `<<` line per label taken instead of the first. Each turns a
