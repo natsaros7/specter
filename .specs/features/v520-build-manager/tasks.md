@@ -24,16 +24,16 @@ No config key. No installer change.
   label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md` (the `release` line),
   `orchestrator/prompts/inspector.md` (a carried release settles only a two-way door inside the spec, cannot lower the bar),
   `orchestrator/tests/meeting_test.py`,
-  `orchestrator/tests/dispatch_test.py`, `orchestrator/tests/sections/escalate.sh` (o23g's release line; o22's line if
-  meeting_test.py is split), `orchestrator/tests/release_test.py` (only if split), `orchestrator/README.md` (the `release` bullet).
+  `orchestrator/tests/dispatch_test.py`, `orchestrator/tests/sections/escalate.sh` (o22 runs release_test.py; o23a's and
+  o23g's release lines), `orchestrator/tests/release_test.py` (new: meeting_test.py has no room), `orchestrator/README.md` (the `release` bullet).
   Goal: a rerun after the build manager's release gives its builder, fix, pass-list and inspector agents the seat's record
   Read: design.md A seat's release reaches the rerun, Q2; `orchestrator/route.py#release`, `#route`, `#released_once`;
   `orchestrator/meeting.py#board_release`, `#carry`, `#second_halt`; `orchestrator/resume.py#history`
   Do: red first: the release file and row, the carry and its label, the digest refusal, the pre-change row, both resets,
   both second-halt cases, an inspection seat's release (no file, `NOTE_RELEASED`) and the inspector's bar line fail; then
   the code; the build manager's note and release line only, the other seats keep "starts fresh". Guarded: built by hand on deep; deep adversarial review
-  Verify: `cd orchestrator && python3 -B tests/meeting_test.py && python3 -B tests/dispatch_test.py && python3 -B
-  tests/route_test.py` exits 0; `meeting_test.py` stays within 400 lines; then the full gates through `gates.py --head`
+  Verify: `cd orchestrator && python3 -B tests/release_test.py && python3 -B tests/meeting_test.py && python3 -B
+  tests/dispatch_test.py && python3 -B tests/route_test.py` exits 0; then the full gates through `gates.py --head`
 - [ ] 2 **The order gate's hold names the build manager; the retro lists under-specified tasks.** One rung line; one retro line · after: 1 — [REQ-V520-02] [REQ-V520-03] [REQ-V520-05]
   Touches: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input class),

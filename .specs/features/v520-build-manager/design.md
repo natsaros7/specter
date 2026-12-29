@@ -26,7 +26,7 @@ hand on deep, reviewed deep, recorded by the Board, named first under "Where to 
 | The merge order of a batch | Each PR's merge onto a moved tip is gated before the bar | `orchestrator/task_loop.py#bar_merge`, `orchestrator/task_loop.py#order_gate` (v490) |
 
 Missing, and specced here: the release's reach ([REQ-V520-01]), the order gate's rung ([REQ-V520-02]), the
-under-specified flag ([REQ-V520-03]). Decided by the coordinator, open to reopening: shell anchors (Q3 a) and a tier picked per task (Q4).
+under-specified flag ([REQ-V520-03]). Decided by the coordinator, open to reopening: shell anchors (Q3 a) and a tier picked per task (Q4 a).
 
 ## Depends on (by name, not re-specified)
 
@@ -95,11 +95,11 @@ are. The Board's carry and second-halt rule act on a Board call as before; task 
 
 ## Files each task touches
 
-- Task 1: `orchestrator/route.py` (`release`, `NOTE_RELEASED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
+- Task 1: `orchestrator/route.py` (`release`, `NOTE_CARRIED`), `orchestrator/meeting.py` (`carry`, `second_halt`, the
   label), `orchestrator/escalate.py` (the release line), `orchestrator/prompts/manager.md`,
   `orchestrator/prompts/inspector.md`, `orchestrator/tests/meeting_test.py`, `orchestrator/tests/dispatch_test.py`,
-  `orchestrator/tests/sections/escalate.sh` (o23g's release line; o22's line if meeting_test.py is split),
-  `orchestrator/tests/release_test.py` (only if split), `orchestrator/README.md` (the `release` bullet).
+  `orchestrator/tests/sections/escalate.sh` (o22 runs release_test.py; o23a's and o23g's release lines),
+  `orchestrator/tests/release_test.py`, `orchestrator/README.md` (the `release` bullet).
 - Task 2: `orchestrator/task_loop.py` (`order_gate`), `orchestrator/story_pr.py` (`retro_input`),
   `orchestrator/tests/order_gate_test.py`, `orchestrator/tests/inspection_test.py` (a retro input case; o15 already runs
   the file), `orchestrator/README.md` (the order gate and the retro input).
@@ -170,12 +170,13 @@ wrote are ignored. Q1 b and Q4 b stay open for the first live batch.
 
 ## Tests
 
-- `orchestrator/tests/meeting_test.py` (task 1): the seat release's file and digest row, the carry and its label, the
-  digest refusal, a pre-change row, the maintainer reset in this run and an earlier one, the second halt to the Board
-  after a carried release and to the maintainer after a carried Board call; an inspection seat's release writes no file
-  and keeps `NOTE_RELEASED`; the inspector template holds the bar line. Kept under 400 lines; split into a new
-  `release_test.py`, run from o22's line in `orchestrator/tests/sections/escalate.sh`, if it passes them (the
-  G1 budget `orchestrator/*.py: 400` covers tests).
+- `orchestrator/tests/release_test.py` (task 1; `meeting_test.py` is at 318 of its 400 lines, the G1 budget
+  `orchestrator/*.py: 400` covers tests), run from o22's line in `orchestrator/tests/sections/escalate.sh`: the seat
+  release's file and digest row, the carry and its label, the digest refusal, a pre-change row, the maintainer reset in
+  this run and an earlier one, the second halt to the Board after a carried release and to the maintainer after a carried
+  Board call; an inspection seat's release writes no file, keeps `NOTE_RELEASED` and has `escalate.py` print "starts
+  fresh"; the inspector template's bar line names the build manager's carried release. `meeting_test.py` changes one
+  case: a release row with no digest carries nothing.
 - `orchestrator/tests/dispatch_test.py` (task 1): the four task prompts hold the carried release.
 - `orchestrator/tests/order_gate_test.py` (task 2): the rung line of a conflict and of a red merge; `hold_line` reads it.
 - `orchestrator/tests/inspection_test.py` (task 2): `retro_input` with fake journals, each case of [REQ-V520-03].
