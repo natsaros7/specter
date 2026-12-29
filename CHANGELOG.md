@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a review note that quotes a pattern (#931)
+
+- A note such as "searched for `foo|bar` (advisory above)" no longer counts as a verdict row, which stopped a task after a clean review.
+  A row outside the table still stops it, and the message now names the line, so the reviewer's second try can put it right.
+
 ### Added, the final step without a session (v510)
 
 - With `organize.final` the factory finishes a story by itself: it waits for the named GitHub checks, proves the change on the running app
