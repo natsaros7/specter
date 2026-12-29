@@ -1,5 +1,7 @@
 if sect o8 "board: the followed run as floor and trace, fix loop, escaping, refresh 5s live and 15s idle, demo, queue"; then
 ut=$(python3 -B "$O/tests/control_room_test.py" 2>&1) || fail "o8: control_room_test.py failed (v370 control room): $ut"
+ut=$(python3 -B "$O/tests/one_repo_test.py" 2>&1) || fail "o8: one_repo_test.py failed (v530 one repository): $ut"
+ut=$(python3 -B "$O/tests/remote_test.py" 2>&1) || fail "o8: remote_test.py failed (v530 control room at a web address): $ut"
 ut=$(python3 -B "$O/tests/control_room_view_test.py" 2>&1) || fail "o8: control_room_view_test.py failed (v370 control room view): $ut"
 ut=$(python3 -B "$O/tests/journey_test.py" 2>&1) || fail "o8: journey_test.py failed (v380 follow a task): $ut"
 ut=$(python3 -B "$O/tests/floor_test.py" 2>&1) || fail "o8: floor_test.py failed (v380 follow a task, the view): $ut"

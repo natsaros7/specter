@@ -1,0 +1,14 @@
+[Unit]
+Description=Read-only view of Specter's control room for $ADDRESS
+After=docker.service
+Requires=docker.service
+
+[Service]
+ExecStartPre=-/usr/bin/docker rm -f $UNIT-view
+ExecStart=/usr/bin/docker run --rm --name $UNIT-view --network host --read-only --cap-drop ALL --cap-add NET_BIND_SERVICE --security-opt no-new-privileges --user 65534:65534 --memory 64m --cpus 0.25 -v $KEY_DIR/view.Caddyfile:/etc/caddy/Caddyfile:ro caddy@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+ExecStop=/usr/bin/docker stop $UNIT-view
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

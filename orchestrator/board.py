@@ -45,7 +45,8 @@ def model(state_dir, now=None, config=None, run=None, story=None, served=False, 
     ((issue, repo)) its tasks' timelines without their tool calls; for a run asked for, or the static page, the followed run.
     repo: that repository's only, without the queue: a project board may hold any repository's items (REQ-V530-05)."""
     b = board_model.collect(state_dir, now or time.time(), repo)
-    b = {**b, **board_queue.parts(None if repo else board_queue.load(state_dir, config), bool(b["runs"])), "only": repo, "next_rail": board_next.block(b["up_next"], b["now"]),
+    b = {**b, **board_queue.parts(None if repo else board_queue.load(state_dir, config), bool(b["runs"])), "only": repo,
+         "next_rail": board_next.block(b["up_next"], b["now"]),
          "state": str(state_dir), "run": run}
     if story:
         s = lane(b, story)

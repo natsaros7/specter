@@ -1,0 +1,25 @@
+# On the factory host, between the control room and the tunnel: it can be watched, not steered.
+# Only the page and its version pass. STOP is a POST, so it never gets through.
+{
+	admin off
+	auto_https off
+	persist_config off
+}
+http://:$VIEW_PORT {
+	bind 127.0.0.1
+	@view {
+		method GET HEAD
+		path / /v
+	}
+	handle @view {
+		reverse_proxy 127.0.0.1:$ROOM_PORT {
+			# The control room answers to its loopback name only.
+			header_up Host 127.0.0.1:$ROOM_PORT
+			header_up -Cookie
+			header_up -X-Forwarded-*
+		}
+	}
+	handle {
+		respond "This view is read-only." 403
+	}
+}

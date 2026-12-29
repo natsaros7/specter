@@ -1,0 +1,42 @@
+# The login of $ADDRESS: a compose project and network of its own. web.sh sets ROOM_UID and ROOM_GID and writes login.env.
+# It runs as a user of its own, in the tunnel's group: it can call the tunnel's socket, and the tunnel can't replace the login's.
+name: $UNIT
+
+services:
+  login:
+    # v7.15.6
+    image: quay.io/oauth2-proxy/oauth2-proxy@sha256:c3415e8660af553f5e18f5d90db050614c02493c0ac6260ac59442f6d9b12048
+    container_name: $UNIT-login
+    restart: unless-stopped
+    user: "$${ROOM_UID:?}:$${ROOM_GID:?}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    env_file: [login.env]
+    command:
+      - --provider=github
+      # Only these GitHub logins get in. Email addresses decide nothing.
+$USER_FLAGS
+      - --email-domain=*
+      - --redirect-url=https://$ADDRESS/oauth2/callback
+      - --code-challenge-method=S256
+      - --cookie-name=__Host-$UNIT
+      - --cookie-secure=true
+      - --cookie-httponly=true
+      - --cookie-samesite=lax
+      - --cookie-expire=168h
+      - --session-cookie-minimal=true
+      - --reverse-proxy=true
+      - --http-address=unix:///run/login/login.sock,mode=0666
+      - --upstream=unix:///run/tunnel/room.sock
+      - --footer=-
+    volumes:
+      - $SITES_DIR/$NAME:/run/login
+      - $BASE/tunnel:/run/tunnel:ro
+    deploy:
+      resources:
+        limits:
+          memory: 64M
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: "2"}

@@ -13,7 +13,7 @@ the threat model and every guardrail: [`docs/guardrails.md`](../docs/guardrails.
 python3 orchestrator/specter_run.py [--config FILE] plan <feature>
 python3 orchestrator/specter_run.py [--config FILE] task <feature> <n> --sandbox <dir> [--plan <issue>]
 python3 orchestrator/specter_run.py board [--open] [--demo] [--refresh-queue]
-python3 orchestrator/specter_run.py serve [--port 8765] [--detach | --stop]
+python3 orchestrator/specter_run.py serve [--port 8765] [--repo owner/name] [--detach | --stop]
 python3 orchestrator/specter_run.py settle <run-id> --note <why>
 ```
 
@@ -131,6 +131,15 @@ The top line names the page's story or task, today's cost, Docker and its contai
 work dir, never results); its dollar cost lands when it ends. **Stop the line** writes
 `~/.specter-run/STOP`; **Clear STOP** removes it. Both need the page's per-start token, a loopback `Host` and a same-origin
 `Origin`; GET changes nothing. It binds 127.0.0.1 only.
+
+`serve --repo owner/name` shows that repository only ([REQ-V530-05]): its stories, runs, pull requests and costs. Another repository's
+story or run answers 404, a run that names no repository is left out, and so are the project queue and the containers' names. It has its
+own pid file and log, so it runs beside the page of them all, on a port of its own.
+
+`orchestrator/remote/` puts the control room at a web address, behind a GitHub sign-in and to look at only
+([REQ-V530-01] to [REQ-V530-08]). `web.sh` runs on a web server, `factory.sh` on the factory host, both from one env file that
+`orchestrator/remote/settings.py#load` checks and never sources. The steps: [watch from any browser](../docs/run-the-factory.md#watch-from-any-browser).
+After a change there, run `tests/live/remote/run.sh` by hand.
 
 Next: the [roadmap](../docs/roadmap.md), then [the overview](../docs/overview/README.md), whose Demo section shows the
 factory to an audience with this page.
