@@ -12,9 +12,11 @@ import sys
 sys.dont_write_bytecode = True
 import argparse
 import json
+import re
 import subprocess
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 import core
 import platform_gh
@@ -48,25 +50,39 @@ def ensure(kind, name, have, dry, create):
 
 
 def actions(repo):
-    """What must change before CI may run a pushed `orch/*` branch, [] when nothing: the branch's build files run in any workflow the
-    repo already has, so the job must hold a read-only token and no secret. An environment's secrets count only when any branch can
-    use it. RuntimeError when a setting cannot be read."""
-    def read(path):
-        return json.loads(ok(gh("api", f"repos/{repo}/{path}"), f"read {path}"))
+    """(what must change before CI may run a pushed `orch/*` branch, workflows to look at): the branch's build files run in any
+    workflow the repo already has, so the job must hold a read-only token and no secret. An environment's secrets count unless it
+    names its branches one by one and none is the factory's. RuntimeError when a setting cannot be read."""
+    def read(path, *more):
+        return json.loads(ok(gh("api", f"repos/{repo}/{path}", *more), f"read {path}"))
     if not read("actions/permissions")["enabled"]:
-        return []
+        return [], []
     token = read("actions/permissions/workflow")
     bad = ["set Workflow permissions to read-only"] * (token["default_workflow_permissions"] != "read")
     bad += ["do not let Actions create and approve pull requests"] * bool(token["can_approve_pull_request_reviews"])
-    org = gh("api", f"repos/{repo}/actions/organization-secrets?per_page=1")
-    counts = {"repository": read("actions/secrets?per_page=1")["total_count"],  # a user's repo has no organization: 422
-              "organization": 0 if org.returncode and "HTTP 422" in org.stderr else json.loads(ok(org, "read organization secrets"))["total_count"]}
+    org = ok(gh("api", f"repos/{repo}", "--jq", ".owner.type"), "read the owner").strip() == "Organization"  # a user's repo has none
+    counts = {"repository": read("actions/secrets?per_page=1")["total_count"],
+              "organization": read("actions/organization-secrets?per_page=1")["total_count"] if org else 0}
     bad += [f"remove the {n} {kind} secret(s) Actions can read here, or move them to an environment only main can use"
             for kind, n in counts.items() if n]
-    for env in read("environments?per_page=100").get("environments", []):
-        if env["deployment_branch_policy"] is None and read(f"environments/{env['name']}/secrets?per_page=1")["total_count"]:
-            bad.append(f"limit environment `{env['name']}` to its protected branches: it holds secrets and any branch can use it")
-    return bad
+    envs = read("environments?per_page=100")
+    bad += ["more than 100 environments: this check reads the first 100 only"] * (envs.get("total_count", 0) > len(envs["environments"]))
+    for env in envs["environments"]:
+        at, policy = f"environments/{quote(env['name'], safe='')}", env["deployment_branch_policy"] or {}
+        if not read(f"{at}/secrets?per_page=1")["total_count"]:
+            continue
+        # "protected branches only" is every branch on a repo that rulesets alone protect, which is how onboard sets a repo up
+        names = [b["name"] for b in read(f"{at}/deployment-branch-policies?per_page=100")["branch_policies"]] \
+            if policy.get("custom_branch_policies") else ["*"]
+        if any(set(n) & set("*?[") or n.startswith("orch/") for n in names):
+            bad.append(f"limit environment `{env['name']}` to branches named one by one (Selected branches, no pattern): it holds secrets")
+    # shortcut: a workflow's own `permissions:` can raise its token past the default and is only pointed at, not refused, since a
+    # release workflow on main needs one; refuse when a factory repo's CI runs such a job on pull requests.
+    flows = gh("api", f"repos/{repo}/contents/.github/workflows")
+    look = [f["name"] for f in (json.loads(ok(flows, "read the workflows")) if "HTTP 404" not in flows.stderr else [])
+            if f["type"] == "file" and re.search(r":\s*write\b|write-all", ok(gh("api", f"repos/{repo}/contents/.github/workflows/{quote(f['name'])}",
+                                                                           "-H", "Accept: application/vnd.github.raw"), f"read {f['name']}"))]
+    return bad, look
 
 
 def onboard(repo, plat, dry, pick=spend.PICK):
@@ -80,10 +96,14 @@ def onboard(repo, plat, dry, pick=spend.PICK):
         print(f"FAIL app: {e}; {hint}")
         return 1
     try:
-        if bad := actions(repo):  # before anything is created: a repo that fails this is not onboarded
+        bad, look = actions(repo)
+        if bad:  # before anything is created: a repo that fails this is not onboarded
             print("FAIL actions: a pushed branch's CI run could reach a secret or a write token. In the repo's settings: " + "; ".join(bad))
             return 1
         print("ok actions: off, or a read-only token and no secret a branch can reach")
+        if look:
+            print("look actions: " + ", ".join(f"`{n}`" for n in sorted(look)) + " give their own job a write or id-token permission: "
+                  "make sure none runs on `orch/*` pushes or on pull requests")
         have = {x["name"] for x in json.loads(ok(gh("label", "list", "--repo", repo, "--json", "name", "--limit", "500"), "label list"))}
         for name in (pick, *LABELS[1:], spend.MORE):
             ensure("label", name, have, dry, lambda: gh("label", "create", name, "--repo", repo))

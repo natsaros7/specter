@@ -29,7 +29,7 @@ class Repo:
     """A fake gh and token command over one repo's labels and rulesets; calls records every argv and the env's GH_TOKEN."""
     def __init__(self, labels=(), rulesets=(), installed=True, fail=None, actions=None):
         self.labels, self.rulesets, self.installed, self.fail, self.calls = set(labels), set(rulesets), installed, fail, []
-        self.actions = {"enabled": False, "token": "read", "approve": False, "secrets": 0, "org": None, "envs": {}, **(actions or {})}
+        self.actions = {"enabled": False, "token": "read", "approve": False, "secrets": 0, "org": None, "envs": {}, "workflows": {}, **(actions or {})}
 
     def run(self, cmd, **kw):
         cmd = list(cmd)
@@ -39,6 +39,8 @@ class Repo:
         ok = lambda out="": subprocess.CompletedProcess(cmd, 0, out, "")  # noqa: E731
         if self.fail and self.fail in " ".join(cmd):
             return subprocess.CompletedProcess(cmd, 1, "", "HTTP 403: Resource not accessible")
+        if cmd[1:3] == ["api", "repos/o/r"] and ".owner.type" in cmd:
+            return ok("User\n" if self.actions["org"] is None else "Organization\n")
         if cmd[1:3] == ["api", "repos/o/r"]:
             return ok("o/r\n") if self.installed else subprocess.CompletedProcess(cmd, 1, "", "HTTP 404: Not Found")
         if cmd[1:3] == ["label", "list"]:
@@ -60,12 +62,22 @@ class Repo:
                 return ok(json.dumps({"default_workflow_permissions": a["token"], "can_approve_pull_request_reviews": a["approve"]}))
             if path == "actions/secrets":
                 return count(a["secrets"])
-            if path == "actions/organization-secrets":  # a user's repo answers 422
+            if path == "actions/organization-secrets":  # asked only of an organization's repo: a user's answers 422
                 return count(a["org"]) if a["org"] is not None else subprocess.CompletedProcess(cmd, 1, "", "gh: Validation Failed (HTTP 422)")
             if path == "environments":
-                return ok(json.dumps({"environments": [{"name": n, "deployment_branch_policy": pol} for n, (pol, _) in a["envs"].items()]}))
-            if path.startswith("environments/") and path.endswith("/secrets"):
-                return count(a["envs"][path.split("/")[1]][1])
+                envs = [{"name": n, "deployment_branch_policy": {"protected_branches": e[0] is True, "custom_branch_policies": isinstance(e[0], list)}
+                         if e[0] is not None else None} for n, e in a["envs"].items()]
+                return ok(json.dumps({"total_count": a.get("env_total", len(envs)), "environments": envs}))
+            if path.startswith("environments/"):
+                name, leaf = path.split("/")[1:]
+                e = a["envs"][{"prod%2Feu": "prod/eu"}.get(name, name)]  # the name arrives URL-encoded
+                return count(e[1]) if leaf == "secrets" else ok(json.dumps({"branch_policies": [{"name": b, "type": "branch"} for b in e[0]]}))
+            if path == "contents/.github/workflows":
+                if not a["workflows"]:
+                    return subprocess.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)")
+                return ok(json.dumps([{"name": n, "type": "file"} for n in a["workflows"]]))
+            if path.startswith("contents/.github/workflows/"):
+                return ok(a["workflows"][path.rsplit("/", 1)[1]])
         raise AssertionError(f"unexpected call {cmd}")
 
     def writes(self):
@@ -133,16 +145,18 @@ class OnboardTest(unittest.TestCase):
         self.assertEqual([c for c, _ in repo.calls if c[1:2] == ["label"] or "rulesets" in " ".join(c)], [])
 
     ON = {"enabled": True}
-    LOCKED = {"protected_branches": True, "custom_branch_policies": False}
 
     def test_should_pass_when_ci_runs_with_a_read_only_token_and_no_secret_a_branch_can_reach(self):
-        for actions in ({}, self.ON, {**self.ON, "org": 0}, {**self.ON, "envs": {"prod": (self.LOCKED, 3), "docs": (None, 0)}}):
+        for actions in ({}, self.ON, {**self.ON, "org": 0}, {**self.ON, "envs": {"prod/eu": (["main", "release/1"], 3), "docs": (None, 0)}}):
             rc, out = run(Repo(LABELS, RULESETS, actions=actions))
             self.assertEqual((rc, out.count("ok actions")), (0, 1), (actions, out))
 
     def test_should_refuse_and_create_nothing_when_a_pushed_branch_could_reach_a_secret_or_a_write_token(self):
         for bad, word in (({"token": "write"}, "read-only"), ({"approve": True}, "approve pull requests"), ({"secrets": 2}, "2 repository secret"),
-                          ({"org": 1}, "1 organization secret"), ({"envs": {"prod": (None, 1)}}, "`prod`")):
+                          ({"org": 1}, "1 organization secret"), ({"envs": {"prod": (None, 1)}}, "`prod`"),
+                          ({"envs": {"prod": (True, 1)}}, "`prod`"),  # "protected branches only": every branch, when only rulesets protect
+                          ({"envs": {"prod": (["main", "orch/*"], 1)}}, "`prod`"), ({"envs": {"prod": (["*"], 1)}}, "`prod`"),
+                          ({"envs": {"prod": (["release/*"], 1)}}, "`prod`"), ({"env_total": 101}, "more than 100 environments")):
             repo = Repo(actions={**self.ON, **bad})
             rc, out = run(repo)
             self.assertEqual(rc, 1, (bad, out))
@@ -153,8 +167,17 @@ class OnboardTest(unittest.TestCase):
     def test_should_refuse_when_the_actions_settings_cannot_be_read(self):
         rc, out = run(Repo(fail="actions/permissions"))
         self.assertEqual((rc, "FAIL" in out), (1, True), out)
-        repo = Repo(actions=self.ON, fail="organization-secrets")  # a 403 is not the 422 of a user's repo
+        repo = Repo(actions={**self.ON, "org": 0}, fail="organization-secrets")  # an organization's repo must answer
         self.assertEqual((run(repo)[0], repo.writes()), (1, []))
+
+    def test_should_point_at_a_workflow_that_grants_itself_more_than_the_default_token(self):  # a look line, not a refusal
+        flows = {"ci.yml": "on: push\npermissions:\n  contents: read\n", "bot.yml": "on: pull_request\npermissions:\n  pull-requests: write\n",
+                 "aws.yml": "permissions:\n  id-token: write\n", "all.yml": "permissions: write-all\n"}
+        rc, out = run(Repo(LABELS, RULESETS, actions={**self.ON, "workflows": flows}))
+        look = [l for l in out.splitlines() if l.startswith("look actions")]
+        self.assertEqual((rc, len(look)), (0, 1), out)
+        self.assertEqual(["`all.yml`" in look[0], "`aws.yml`" in look[0], "`bot.yml`" in look[0], "`ci.yml`" in look[0]], [True, True, True, False])
+        self.assertNotIn("look actions", run(Repo(LABELS, RULESETS, actions=self.ON))[1])
 
     def test_should_never_print_or_pass_the_token_on_argv(self):
         repo = Repo()

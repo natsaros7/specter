@@ -9,8 +9,10 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 - `onboard.py` reads the repo's Actions settings before it creates anything. It passes when Actions are off, or when a CI run of
   a pushed `orch/*` branch gets a read-only token and no secret: the workflow token is read-only, Actions may not approve pull
-  requests, Actions can read no repository or organization secret, and an environment that holds secrets is limited to chosen
-  branches. Otherwise it stops with one `FAIL actions` line that names each setting to change. CI keeps working as a check.
+  requests, Actions can read no repository or organization secret, and an environment that holds secrets names its branches one
+  by one. Otherwise it stops with one `FAIL actions` line that names each setting to change. CI keeps working as a check.
+- Not refused, only pointed at with a `look actions` line: a workflow that gives its own job a write or id-token permission.
+  Check that none runs on `orch/*` pushes or on pull requests.
 - A repo onboarded before this is not re-checked until `onboard.py` runs on it again.
 
 ### Fixed, a builder's shell cannot add or edit a CI workflow

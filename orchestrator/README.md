@@ -221,8 +221,11 @@ idempotent command, with the maintainer's own `gh` login (an admin of the repo):
    prints the install link and changes nothing.
 2. It reads the repo's Actions settings and stops, creating nothing, when CI could hand a pushed `orch/*` branch a secret or a
    write token. It passes when Actions are off, or when the workflow token is read-only, Actions may not approve pull requests,
-   Actions can read no repository or organization secret, and every environment that holds secrets is limited to chosen branches.
-   The `FAIL actions` line names each setting to change. It is read at onboarding only, not before each run.
+   Actions can read no repository or organization secret, and every environment that holds secrets names its branches one by
+   one (no pattern, none under `orch/`; "protected branches only" does not count, since rulesets alone protect the repo).
+   The `FAIL actions` line names each setting to change. A `look actions` line names any workflow that gives its own job a
+   write or id-token permission: that is not refused, so check it never runs on `orch/*` pushes or pull requests. The settings
+   are read at onboarding only, not before each run.
 3. It creates any missing label: `organize.pick_label` (`specter:pick`), `specter:escalated`, `specter:follow-up`, `specter:stop`, `specter:more-budget`.
 4. It creates any of the four rulesets in `orchestrator/rulesets/` that the repo lacks, matched by name. A ruleset with the
    same name is left alone, whatever its rules, and nothing is edited or deleted.
