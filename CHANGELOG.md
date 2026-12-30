@@ -5,6 +5,11 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Removed, nine imports nothing used
+
+- Unused imports in `board_home.py`, `gatebox.py`, `operations.py`, `proof.py`, `task_loop.py` and four test files. No behaviour
+  changes. The names `task.py` imports for the selftest to read stay: they are re-exports, and its comment says so.
+
 ### Changed, orchestrator files no longer have a 400-line cap
 
 - `orchestrator/*.py` is off the `hygiene` budgets in `.specs/spec-kit.json` (maintainer's call). Five modules sat at 384 to 400

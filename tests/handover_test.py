@@ -1,6 +1,5 @@
 """handover.py's cases (v250 design.md "The handover"), run by G3 section 33c: a temporary clone with a bare origin and a
 fake gh holding the PR body in a file. One `ok <name>` or `FAIL <name>: <why>` line per case; exit 1 if any fails."""
-import json
 import os
 import subprocess
 import sys

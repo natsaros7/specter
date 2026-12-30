@@ -3,7 +3,6 @@
 integration tip, the story budget and the holds comment. Held and the story-PR task rule live here, so organize imports them."""
 import sys
 sys.dont_write_bytecode = True
-import json
 import os
 import re
 import subprocess

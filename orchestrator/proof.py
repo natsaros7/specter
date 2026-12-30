@@ -4,7 +4,6 @@ without the host's home folder: specter clears the environment, but cannot see i
 import sys
 sys.dont_write_bytecode = True
 import hashlib
-import os
 import re
 import shutil
 import signal
