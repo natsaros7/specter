@@ -5,11 +5,12 @@ usage: scoreboard.py <runs.tsv> --label <release> [--state <dir>] [--board <file
 
 <runs.tsv> is run.sh's output: goal, feature, task, exit code, seconds, run ids. The numbers come from the journals
 under <state> (~/.specter-run), read by report_table.py's `task`, so nobody types them. The board is
-docs/evals/scoreboard.md. Exit 0 added, 1 added and a goal got worse, 2 bad input or a task that did not run (nothing written).
+docs/evals/scoreboard.md. Exit 0 added, 1 added and a goal got worse, 2 bad input or a task that did not run (nothing
+written).
 
-Delivered means pushed with `ready.py` saying ready: no human checked the code. Worse, against the goal's last row: it was delivered and is not; it met its expected tier and human
-line (E5: its stop at the decision) and does not; its cost more than doubled. More fix rounds is a warning only: one run
-of an agent is one sample."""
+Delivered means pushed with `ready.py` saying ready: no human checked the code. Worse, against the goal's last row: it
+was delivered and is not; it met its expected tier and human line (E5: its stop at the decision) and does not; its cost
+more than doubled. More fix rounds is a warning only: one run of an agent is one sample."""
 import math
 import os
 import re
@@ -39,19 +40,22 @@ def goal_row(goal, runs, state):
     """One goal's cells from its task runs [(feature, n, rc, ids)]; ids is "decision" for a stop at a DECISION."""
     want = EXPECT[goal]
     if want == "stop":
-        return {"delivered": "n/a", "ok": len(runs) == 1 and runs[0][3] == "decision", "rounds": 0, "disp": 0, "cost": 0.0, "sec": 0.0}
+        stopped = len(runs) == 1 and runs[0][3] == "decision"
+        return {"delivered": "n/a", "ok": stopped, "rounds": 0, "disp": 0, "cost": 0.0, "sec": 0.0}
     tasks, last = [], {}
     for feature, n, rc, ids in runs:
         # only this task's own runs: the factory may have journalled other work while the eval ran
-        mine = [t for t in (rt.task(state, i) for i in (ids if isinstance(ids, list) else [])) if t["who"] == f"{rt.clean(feature)} {n}"]
+        mine = [t for t in map(lambda i: rt.task(state, i), ids if isinstance(ids, list) else []) if t["who"] == f"{rt.clean(feature)} {n}"]
         tasks += mine
         if mine:
             last[n] = (rc, mine[-1])
     done = [last.get(n) for n in range(1, len(want) + 1)]
-    return {"delivered": "yes" if all(d and d[0] == 0 and d[1]["pushed"] and d[1]["ready"].startswith("ready") for d in done) else "no",
+    ready = all(d and d[0] == 0 and d[1]["pushed"] and d[1]["ready"].startswith("ready") for d in done)
+    return {"delivered": "yes" if ready else "no",
             "ok": all(d is not None and d[1]["tier"] == w for d, w in zip(done, want)),
             "rounds": max((t["rounds"] for t in tasks), default=0), "disp": sum(t["disp"] for t in tasks),
-            "cost": math.fsum(min(max(c, 0.0), COST_CAP) for t in tasks for c in t["costs"]), "sec": sum(t["sec"] or 0 for t in tasks)}
+            "cost": math.fsum(min(max(c, 0.0), COST_CAP) for t in tasks for c in t["costs"]),
+            "sec": sum(t["sec"] or 0 for t in tasks)}
 
 
 def board_rows(text):
@@ -68,7 +72,8 @@ def board_rows(text):
 
 
 def main(argv):
-    args, opt = argv[1:], {"--label": None, "--state": os.path.expanduser("~/.specter-run"), "--board": BOARD, "--date": date.today().isoformat()}
+    args = argv[1:]
+    opt = {"--label": None, "--state": os.path.expanduser("~/.specter-run"), "--board": BOARD, "--date": date.today().isoformat()}
     for k in opt:
         if k in args:
             i = args.index(k)
@@ -89,7 +94,8 @@ def main(argv):
         ids = "decision" if c[5] == "decision" else [] if c[5] == "-" else c[5].split(",")
         if ids != "decision" and not all(rt.ID.fullmatch(i) for i in ids):
             die(f"bad run id in: {line!r}")
-        # exit 2 is bad input (no token, a bad config) and 3 a STOP: that run measured nothing, and its rows would be the next baseline
+        # exit 2 is bad input (no token, a bad config) and 3 a STOP: that run measured nothing, and its rows would be
+        # the next baseline
         if ids != "decision" and (c[3] in ("2", "3") or not ids):
             die(f"{c[0]} task {c[2]} did not run (exit {c[3]}, {len(ids)} journal(s)): fix the run and rerun; nothing written")
         runs.setdefault(c[0], []).append((c[1], int(c[2]), int(c[3]), ids))
