@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the box image's base is pinned by digest
+
+- `orchestrator/container/Dockerfile` takes `eclipse-temurin:21.0.13_9-jdk-noble` by its digest, as `gate.Dockerfile` and the
+  gate images already do, so two builds of `specter-box:0.2` start from the same base. The tag stays `0.2`: an image already
+  built keeps running, and the pin takes effect at the next `docker build` of the box.
+
 ### Changed, the config file is read by its own module
 
 - `load_config` and its runner checks moved from `orchestrator/core.py` to `orchestrator/config.py`, split into one function per
