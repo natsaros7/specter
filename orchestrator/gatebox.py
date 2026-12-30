@@ -20,7 +20,6 @@ import signal
 import subprocess
 import time
 from contextlib import contextmanager
-from pathlib import Path
 
 import toolchain
 from core import _box_kill, _git, _killpg

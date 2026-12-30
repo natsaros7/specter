@@ -16,7 +16,6 @@ import gaterun  # noqa: E402
 import workspace  # noqa: E402
 import ratchet  # noqa: E402
 import prepare  # noqa: E402
-import workspace  # noqa: E402
 from halt import Halt  # noqa: E402
 from types import SimpleNamespace  # noqa: E402
 

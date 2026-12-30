@@ -4,7 +4,7 @@ task and a pull request. board_model's dicts in, HTML out; every untrusted value
 import board_journey
 import board_lane
 import board_prs
-from board_floor import STATUS, clock, dur, esc, icon, money, n_of, tick
+from board_floor import STATUS, clock, dur, esc, icon, tick
 from board_gates import gate_id
 from board_model import MAX_RUNS
 from board_style import S

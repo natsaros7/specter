@@ -26,7 +26,7 @@ from halt import Halt
 from kitload import kit
 from platform_gh import PlatformError, Stop
 from scan import pr_text, tilde
-from task_loop import RELEASE, Held, story_task
+from task_loop import RELEASE, Held
 from workspace import Workspace, lock, repo_key
 
 DEFAULT_BOX = "specter-box:0.2"  # specter_run.load_config's default box_image; operations_test.py pins the two equal

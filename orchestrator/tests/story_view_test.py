@@ -4,7 +4,6 @@
 Journals shaped like url-shortener's story 44. Run: python3 story_view_test.py"""
 import http.client
 import json
-import os
 import re
 import subprocess
 import sys

@@ -13,7 +13,6 @@ sys.dont_write_bytecode = True
 from operations_test import BOX, GUARD, O, Base, Plat  # noqa: E402  (it puts the orchestrator on sys.path)
 import core  # noqa: E402
 import escalation  # noqa: E402
-import operations  # noqa: E402
 import organize  # noqa: E402
 import spec_station  # noqa: E402
 
