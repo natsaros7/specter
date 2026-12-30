@@ -66,6 +66,6 @@ It refuses a sandbox `sandbox.sh` did not make, uncommitted changes, a task that
 merge cleanly. Never tick a task without its merge: the orchestrator reads the tick as "merged" and would run task n+1 on
 a base that lacks task n. A task that escalated is never merged; the goal stops there.
 
-E5 does not get this far: its preconditions refuse the unticked DECISION, so `plan` and `task` exit 1 before any
+E5 does not get this far: its preconditions refuse the unticked DECISION, so `plan` exits 1 and `task` exits 2 before any
 dispatch, and stdout shows the question. For a scored second round, record the answer, delete option B and tick task 1
 in one commit by hand (a decision has no branch to merge), then run task 2.
