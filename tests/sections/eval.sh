@@ -145,7 +145,7 @@ e2=ord-152-duplicate-order-cancelled
 want=$(printf '%s\n' "E2 $e2 1 0 run-$e2-1" "E2 $e2 2 0 run-$e2-2" "E3 ord-155-clock-rule 1 1 run-ord-155-clock-rule-1" \
   "E5 ord-142-request-timestamp-validation 1 2 decision")
 [ "$(cut -f1-4,6 "$EH/out/runs.tsv" | tr '\t' ' ')" = "$want" ] || fail "31c: runs.tsv: $(cat "$EH/out/runs.tsv") // $out"
-# --container: the image's JDK, Maven's .tar.gz pinned, and one root commit for every sandbox (one gate_cache fill serves them)
+# --container: the image's JDK, the wrapper's own Maven pin, and one root commit for every sandbox (one gate_cache fill serves them)
 SBX="$KIT/examples/acme-shop/eval/sandbox.sh"
 for d in c1 c2; do HOME="$EH" sh "$SBX" "$EH/$d" --container >/dev/null 2>&1 || fail "31c: sandbox.sh --container ($d)"; done
 root() { git -C "$EH/$1" rev-list --max-parents=0 HEAD; }
@@ -153,7 +153,8 @@ root() { git -C "$EH/$1" rev-list --max-parents=0 HEAD; }
 git -C "$EH/c1" ls-tree -r --name-only "$(root c1)" | grep -qvE '(^|/)pom\.xml$|^\.mvn/|^mvnw(\.cmd)?$' \
   && fail "31c: the root commit holds more than the build files"
 [ ! -e "$EH/c1/.sdkmanrc" ] && [ -e "$EH/acme-eval/$(ls "$EH/acme-eval" | head -1)/E2/.sdkmanrc" ] || fail "31c: .sdkmanrc goes only with --container"
-grep -q '^distributionSha256Sum=80ffca22' "$EH/c1/.mvn/wrapper/maven-wrapper.properties" || fail "31c: --container pins Maven's .tar.gz"
+cmp -s "$EH/c1/.mvn/wrapper/maven-wrapper.properties" "$KIT/examples/acme-shop/.mvn/wrapper/maven-wrapper.properties" \
+  || fail "31c: the sandbox keeps the wrapper's own Maven pin"
 rc=0; sh "$RUN" --config "$EH/none.json" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: a missing config wants exit 2 (rc=$rc)"
 rc=0; sh "$RUN" --config "$EH/cfg.json" E9 >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: an unknown goal wants exit 2 (rc=$rc)"
 

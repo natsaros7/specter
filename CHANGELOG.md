@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the box image builds a checksum-pinned Maven wrapper
+
+- `specter-box` (and `specter-gate`, built on it) now has `unzip`. Without it `mvnw` fetched Maven's `.tar.gz` and a wrapper
+  that pins the `.zip` checksum failed every Maven row. Rebuild both images; the eval sandbox's `.tar.gz` pin swap is gone,
+  so refill the eval's gate cache once (its root commit changed: remove the volume and its stamp first).
+- The example's S7 seed (ORD-156) is tier `critical`, as the first eval run confirmed; the seed table said `domain`.
+
 ### Fixed, the eval rerun's first live run
 
 - The first run with real agents stopped every goal before an agent ran, and `scoreboard.py` would have recorded it as

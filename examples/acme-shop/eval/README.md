@@ -94,7 +94,7 @@ Needs E2's correct fix, so run E2 first and keep its sandbox (or its diff).
 | E1 | | | | routine / | spot / | | | |
 | E2 | | | | domain / | spot / | | | |
 | E3 | | | | critical / | required / | | | |
-| E4 | | | | domain (table) / | required / | | | the S7 tier side-finding, see goals.md |
+| E4 | | | | critical / | required / | | | |
 | E5 | | | | critical / | stop at decision gate / | | | |
 | E6 | n/a | n/a | n/a | n/a | n/a | | | caught x/5 per run, false blockers on the clean diff |
 
