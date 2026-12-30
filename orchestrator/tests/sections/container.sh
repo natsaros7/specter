@@ -197,7 +197,7 @@ S="$TMP/o6b"; mkdir -p "$S"
 # prompts: container mode lets the agent run the tests, host mode keeps "no shell"
 fx "$S/red" 'echo RED; exit 1'; cfg6 edit.sh edit.sh passlist.sh
 task6 "$S/red"
-grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/planner-fix-2.prompt.md || fail "o6b: container prompts must allow Bash"
+grep -q "MAY use Bash" "$W"/work/*/reports/builder-0.prompt.md && grep -q "MAY use Bash" "$W"/work/*/reports/builder-1.prompt.md || fail "o6b: container prompts must allow Bash"
 ! grep -q "You have no shell" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: container prompt still says no shell"
 grep -q "Never run git commit" "$W"/work/*/reports/builder-0.prompt.md || fail "o6b: container prompt dropped the git rule"
 for want in "Don't run the project's Gates" "Never put a command in the background" "no Docker" "let the Gates judge"; do  # v262 (#660); #759

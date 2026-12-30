@@ -631,7 +631,7 @@ def diagram_svg():
     t = D  # a GitHub-safe SVG cannot follow the page theme: dark set on its own panel
     ladder = [("bad", 180, 300, "Builder", "round 0 · gates red", 20, 15),
               ("bad", 340, 250, "Builder fix", "round 1 · gates red", 20, 15),
-              ("bad", 490, 200, "Planner fix", "round 2 · the cap", 20, 15),
+              ("bad", 490, 200, "Planner fix", "round 2 · blockers only", 20, 15),
               ("done", 640, 150, "Build manager", "release, Board or you", 20, 15)]
     p = [(s[1], s[2]) for s in ladder]
     busy = p + [(s[1] + 70, s[2] + 20) for s in ladder] + [(790, 110), (850, 116), (800, 310), (870, 316), (500, 350)]
@@ -673,7 +673,7 @@ def diagram_svg():
            f'aria-labelledby="specter-ladder-title specter-ladder-desc">\n'
            f'<title id="specter-ladder-title">When the fix rounds run out (#343)</title>\n'
            f'<desc id="specter-ladder-desc">A task fails at Gates in round 0 with the Builder, again in the Builder fix '
-           f'round 1, and in the Planner fix round 2, which is the cap. The task halts at the Build manager, who '
+           f'round 1. Gates still red then halt at the Build manager; the Planner fix round 2 takes review blockers only. The manager '
            f'releases it, calls the Board, or sends it to you with up to three options. Any round whose gates pass goes straight to its pull request.</desc>\n'
            f'<style>\n{S._style()}\n</style>\n'
            f'<rect x="0.5" y="0.5" width="959" height="439" rx="{T["radius"]}" fill="{t["sky"]}" stroke="{t["line"]}"/>\n'
