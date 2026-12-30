@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, G6 fails when a test file is run by no section
+
+- A `*_test.py` runs only because a selftest section names it, or a test that one names imports it. A new test file that nobody
+  named ran nowhere and every gate stayed green. The orchestrator's lint section now fails and prints the file's name. All 55 test
+  files of today are named; this changes nothing for them.
+
 ### Changed, red gates no longer get the deep fix round
 
 - Gates still red after the Builder's fix round now halt as `gates` at once. The Planner's deep round is kept for review

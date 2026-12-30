@@ -42,4 +42,18 @@ miss += ["re.sub of [bot] passed"] * (len(srclint.check("task.py", 're.sub(r"\\[
 sys.exit("\n".join(miss) or None)
 PY
 python3 -I "$O/srclint.py" || fail "lint: orchestrator/*.py breaks a rule above"
+# A *_test.py runs only because a section names it, or a test that one names imports it: a file nobody names never runs, and
+# every gate stays green. Prints the stems (and any more given) that no other file under the two tests folders names.
+unrun() { python3 -I - "$O" "$@" <<'PY'
+import sys
+from pathlib import Path
+dirs = [Path(sys.argv[1]) / "tests", Path(sys.argv[1]).parent / "tests"]
+text = {p: p.read_text(errors="replace") for d in dirs for p in d.rglob("*") if p.suffix in (".sh", ".py")}
+stems = [p.stem for d in dirs for p in sorted(d.glob("*_test.py"))] + sys.argv[2:]
+lost = [s for s in stems if not any(s in t for p, t in text.items() if p.stem != s)]
+sys.exit("\n".join(lost) or None)
+PY
+}
+unrun "nobody_runs_$$_test" 2>/dev/null && fail "lint: the unrun-test check misses a test file no section names"
+unrun || fail "lint: no section runs the test file(s) above: name each in its section, as the others are"
 fi
