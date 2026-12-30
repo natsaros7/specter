@@ -15,9 +15,11 @@ python3 examples/acme-shop/eval/scoreboard.py ~/acme-eval/<stamp>/runs.tsv --lab
 `run.sh` builds a fresh sandbox per goal, seeds its approved spec and runs each task offline (no `--plan`, so nothing
 reaches GitHub); E2's task 1 is merged by `merge-task.sh` so that task 2 has its base. `scoreboard.py` reads the numbers
 from the journals and appends one row per goal to [`docs/evals/scoreboard.md`](../../../docs/evals/scoreboard.md). It exits
-1, after writing the rows, when a goal is worse than in the release before: delivered then and not now, its expected
-tier and human line met then and not now, or its cost more than doubled. More fix rounds is a warning: one run is one
-sample. A second run of the same release needs its own label (`0.19.0-cards`). It costs real tokens, a few dollars by the
+1, after writing the rows, when a goal is worse than its last row there: delivered then and not now, its expected
+tier and human line met then and not now (E5: its stop at the DECISION), or its cost more than doubled. More fix rounds
+is a warning: one run is one sample. Delivered means pushed with `ready.py` saying ready; no human checked the code. A
+task that did not run (no token, a STOP) adds no row: fix the run and rerun. A second run of the same release needs its
+own label (`0.19.0-cards`), and may name only some goals (`run.sh ... E3`). It costs real tokens, a few dollars by the
 earlier reports, so it is not a gate. The procedure below is the same thing by hand, and E6 is still by hand.
 
 ## Run procedure

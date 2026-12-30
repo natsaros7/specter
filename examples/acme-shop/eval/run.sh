@@ -21,11 +21,14 @@ base=$HOME/acme-eval/$(date -u +%Y%m%dT%H%M%S)
 out=${out:-$base}; mkdir -p "$out" "$state/journal"; out=$(cd "$out" && pwd); : > "$out/runs.tsv"
 box=$(python3 -c 'import json,sys; print("--container" if json.load(open(sys.argv[1])).get("runtime") == "container" else "")' "$cfg")
 
-# task <goal> <feature> <n> <sandbox>: one task run; its journals are the ones that appear while it runs
+# task <goal> <feature> <n> <sandbox>: one task run; its journals are among the ones that appear while it runs
+# (scoreboard.py keeps those whose task_start names this feature and task)
 task() {
   ls "$state/journal" | sort > "$out/.before"; s=$(date +%s); rc=0
   (cd "$4" && orch --config "$cfg" task "$2" "$3" --sandbox "$4") > "$out/$1-task-$3.log" 2>&1 || rc=$?
   ids=$(ls "$state/journal" | sort | comm -13 "$out/.before" - | sed -n 's/\.jsonl$//p' | paste -sd, -)
+  # a task whose spec has an open DECISION stops before any dispatch (exit 2, no journal): E5's expected outcome
+  [ -n "$ids" ] || ! grep -q 'preconditions failed:.*DECISION' "$out/$1-task-$3.log" || ids=decision
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$rc" "$(( $(date +%s) - s ))" "${ids:--}" >> "$out/runs.tsv"
   echo "$1 $2 task $3: rc=$rc ${ids:-no run}"
 }
@@ -39,7 +42,10 @@ for g in ${goals:-E1 E2 E3 E4 E5}; do
     || { echo "run: $g sandbox setup failed, see $out/$g-setup.log" >&2; exit 1; }
   sb=$(cd "$sb" && pwd -P)
   task "$g" "$f" 1 "$sb"
-  if [ "$g" = E2 ] && [ "$rc" = 0 ] && sh "$here/merge-task.sh" "$sb" "$f" 1 >> "$out/$g-setup.log" 2>&1; then task "$g" "$f" 2 "$sb"; fi
+  if [ "$g" = E2 ] && [ "$rc" = 0 ]; then
+    if sh "$here/merge-task.sh" "$sb" "$f" 1 >> "$out/$g-setup.log" 2>&1; then task "$g" "$f" 2 "$sb"
+    else echo "run: E2 task 1 did not merge, task 2 not run, see $out/$g-setup.log" >&2; fi
+  fi
 done
 rm -f "$out/.before"
 echo "runs: $out/runs.tsv   sandboxes: $base"

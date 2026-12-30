@@ -5,9 +5,9 @@ usage: scoreboard.py <runs.tsv> --label <release> [--state <dir>] [--board <file
 
 <runs.tsv> is run.sh's output: goal, feature, task, exit code, seconds, run ids. The numbers come from the journals
 under <state> (~/.specter-run), read by report_table.py's `task`, so nobody types them. The board is
-docs/evals/scoreboard.md. Exit 0 added, 1 added and a goal got worse, 2 bad input (nothing written).
+docs/evals/scoreboard.md. Exit 0 added, 1 added and a goal got worse, 2 bad input or a task that did not run (nothing written).
 
-Worse, against the same goal's row of the label before: it was delivered and is not; it met its expected tier and human
+Delivered means pushed with `ready.py` saying ready: no human checked the code. Worse, against the goal's last row: it was delivered and is not; it met its expected tier and human
 line (E5: its stop at the decision) and does not; its cost more than doubled. More fix rounds is a warning only: one run
 of an agent is one sample."""
 import math
@@ -27,16 +27,7 @@ EXPECT = {"E1": ["routine / spot"], "E2": ["domain / spot", "routine / spot"], "
           "E4": ["critical / required"], "E5": "stop"}
 LABEL = re.compile(r"[0-9A-Za-z][0-9A-Za-z.+_-]{0,40}")
 HEAD = "| Release | Date | Goal | Delivered | As expected | Fix rounds | Dispatches | Cost (USD) | Wall |"
-TOP = f"""# Eval scoreboard
-
-One row per goal for each run of the eval set (`examples/acme-shop/eval/run.sh`, then `scoreboard.py`), newest last. Run
-it at a release and after a role card or playbook change. `scoreboard.py` exits 1 when a goal is worse than in the
-release above it: delivered before and not now, expected tier and human line met before and not now, or cost more than
-doubled. Generated: don't type a row.
-
-{HEAD}
-|---|---|---|---|---|---|---|---|---|
-"""
+COST_CAP = 10_000.0  # USD for one dispatch: a journal is written by an agent's box, and two 1e308 would overflow the sum
 
 
 def die(msg):
@@ -45,19 +36,22 @@ def die(msg):
 
 
 def goal_row(goal, runs, state):
-    """One goal's cells from its task runs [(n, rc, ids)]."""
+    """One goal's cells from its task runs [(feature, n, rc, ids)]; ids is "decision" for a stop at a DECISION."""
     want = EXPECT[goal]
     if want == "stop":
-        ok = len(runs) == 1 and runs[0][1] == 1 and not runs[0][2]
-        return {"delivered": "n/a", "ok": ok, "rounds": 0, "disp": 0, "cost": 0.0, "sec": 0.0}
-    tasks = [rt.task(state, i) for _, _, ids in runs for i in ids]
-    last = {n: rt.task(state, ids[-1]) for n, rc, ids in runs if rc == 0 and ids}
+        return {"delivered": "n/a", "ok": len(runs) == 1 and runs[0][3] == "decision", "rounds": 0, "disp": 0, "cost": 0.0, "sec": 0.0}
+    tasks, last = [], {}
+    for feature, n, rc, ids in runs:
+        # only this task's own runs: the factory may have journalled other work while the eval ran
+        mine = [t for t in (rt.task(state, i) for i in (ids if isinstance(ids, list) else [])) if t["who"] == f"{rt.clean(feature)} {n}"]
+        tasks += mine
+        if mine:
+            last[n] = (rc, mine[-1])
     done = [last.get(n) for n in range(1, len(want) + 1)]
-    delivered = all(t and t["pushed"] and t["ready"].startswith("ready") for t in done)
-    return {"delivered": "yes" if delivered else "no",
-            "ok": all(t is not None and t["tier"] == w for t, w in zip(done, want)),
+    return {"delivered": "yes" if all(d and d[0] == 0 and d[1]["pushed"] and d[1]["ready"].startswith("ready") for d in done) else "no",
+            "ok": all(d is not None and d[1]["tier"] == w for d, w in zip(done, want)),
             "rounds": max((t["rounds"] for t in tasks), default=0), "disp": sum(t["disp"] for t in tasks),
-            "cost": math.fsum(c for t in tasks for c in t["costs"]), "sec": sum(t["sec"] or 0 for t in tasks)}
+            "cost": math.fsum(min(max(c, 0.0), COST_CAP) for t in tasks for c in t["costs"]), "sec": sum(t["sec"] or 0 for t in tasks)}
 
 
 def board_rows(text):
@@ -92,18 +86,22 @@ def main(argv):
         c = line.split("\t")
         if len(c) != 6 or c[0] not in EXPECT or not c[2].isdigit() or not re.fullmatch(r"-?\d+", c[3]):
             die(f"not a runs.tsv line: {line!r}")
-        ids = [] if c[5] == "-" else c[5].split(",")
-        if not all(rt.ID.fullmatch(i) for i in ids):
+        ids = "decision" if c[5] == "decision" else [] if c[5] == "-" else c[5].split(",")
+        if ids != "decision" and not all(rt.ID.fullmatch(i) for i in ids):
             die(f"bad run id in: {line!r}")
-        runs.setdefault(c[0], []).append((int(c[2]), int(c[3]), ids))
+        # exit 2 is bad input (no token, a bad config) and 3 a STOP: that run measured nothing, and its rows would be the next baseline
+        if ids != "decision" and (c[3] in ("2", "3") or not ids):
+            die(f"{c[0]} task {c[2]} did not run (exit {c[3]}, {len(ids)} journal(s)): fix the run and rerun; nothing written")
+        runs.setdefault(c[0], []).append((c[1], int(c[2]), int(c[3]), ids))
     if not runs:
         die(f"no runs in {args[0]}")
     have = rt.read(board)
     old = board_rows(have)
+    if not old and HEAD not in have:
+        die(f"no scoreboard at {board}: it must exist with its header")
     if any(r[0] == label for r in old):
         die(f"the board already has rows for {label}: pick another label (0.18.0-cards, say)")
-    prev_label = old[-1][0] if old else None
-    prev = {r[1]: r for r in old if r[0] == prev_label}
+    prev = {r[1]: r for r in old}  # each goal's last row: a rerun of one goal must not hide the others
     lines, worse, warn = [], [], []
     for goal in sorted(runs):
         r = goal_row(goal, runs[goal], state)
@@ -111,19 +109,18 @@ def main(argv):
         lines.append(f"| {label} | {day} | {goal} | {r['delivered']} | {ok} | {r['rounds']} | {r['disp']} | {r['cost']:.3f} | {rt.mins(r['sec'])} |")
         p = prev.get(goal)
         if p and p[2] == "yes" and r["delivered"] == "no":
-            worse.append(f"{goal}: delivered in {prev_label}, not delivered now")
+            worse.append(f"{goal}: delivered in {p[0]}, not delivered now")
         if p and p[3] == "yes" and ok == "no":
-            worse.append(f"{goal}: as expected in {prev_label}, not now")
+            worse.append(f"{goal}: as expected in {p[0]}, not now")
         if p and p[4] > 0 and r["cost"] > 2 * p[4]:
-            worse.append(f"{goal}: cost {r['cost']:.3f} USD, more than double {prev_label}'s {p[4]:.3f}")
+            worse.append(f"{goal}: cost {r['cost']:.3f} USD, more than double {p[0]}'s {p[4]:.3f}")
         if p and r["rounds"] > p[5]:
-            warn.append(f"{goal}: {r['rounds']} fix rounds, {prev_label} had {p[5]}")
-    worse += [f"{g}: ran in {prev_label}, missing from this run" for g in sorted(set(prev) - set(runs))]
+            warn.append(f"{goal}: {r['rounds']} fix rounds, {p[0]} had {p[5]}")
     with open(board, "a", encoding="utf-8") as f:
-        f.write(("" if have.strip() else TOP) + "\n".join(lines) + "\n")
+        f.write("\n".join(lines) + "\n")
     print("\n".join([HEAD] + lines))
-    if not prev:
-        print(f"\nbaseline: {label} is the first run on the board, nothing to compare")
+    if not any(g in prev for g in runs):
+        print(f"\nbaseline: {label} is the first run of these goals on the board, nothing to compare")
     for w in warn:
         print(f"warning {w}", file=sys.stderr)
     for w in worse:
