@@ -5,6 +5,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the spec lint reads a table row one way
+
+- `spec_lint.py` split a table row with three hand-written copies of the split; the drift table's copy left a NUL character in
+  the id, severity and date cells of a row with an escaped pipe (`\|`), and unescaped only the Drift text. All three now call
+  `gates.split_row`, the reader `gates.py`, `tiers.py`, `ready.py` and `pr_body.py` already share, so an escaped pipe is a pipe
+  in every cell.
+
 ### Fixed, four small findings of the code review
 
 - A gate sidecar whose teardown left something behind raised its `left over ...` error over the error the gate run itself had
