@@ -29,7 +29,7 @@ MAX_ITEMS, MAX_TEXT, MAX_FILE = 500, 300, 5_000_000
 # --- config, gh, queue.json -------------------------------------------------------------------------------------------
 
 def queue_of(q):
-    """(owner, project) of a valid `queue` section, else None: the one rule; core.load_config refuses a bad section, the board hides its pane."""
+    """(owner, project) of a valid `queue` section, else None: the one rule; config.load_config refuses a bad section, the board hides its pane."""
     if not isinstance(q, dict) or not isinstance(q.get("owner"), str) or not OWNER.fullmatch(q["owner"]):
         return None
     p = q.get("project")
@@ -38,7 +38,7 @@ def queue_of(q):
 
 def config(state, path=None):
     """(owner, project) from the config file's "queue" key (path, else state/config.json), or None: read leniently, so a bad key
-    only hides the pane; core.load_config refuses it for a run."""
+    only hides the pane; config.load_config refuses it for a run."""
     try:
         q = json.loads((Path(path) if path else Path(state) / "config.json").read_text()).get("queue")
     except (OSError, ValueError, AttributeError, RecursionError):

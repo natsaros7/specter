@@ -27,7 +27,7 @@ default off). Projects running the factory: a diff that touches an `.sdkmanrc` i
   Goal: with `gate_docker: true` and a root `.sdkmanrc`, every gate run gets the repo's JDK and its own rootless daemon,
   and nothing of the sidecar survives the run; with the key off and no `.sdkmanrc`, the argv is today's
   Read: design.md JDK, Images, Docker for gates, Threat model, The spike, Q14 to Q17; `orchestrator/core.py#box_cmd`;
-  `orchestrator/core.py#load_config`; `orchestrator/core.py#_box_kill`; `orchestrator/egress.py#start`;
+  `orchestrator/config.py#load_config`; `orchestrator/core.py#_box_kill`; `orchestrator/egress.py#start`;
   `orchestrator/gatebox.py#argv`; `orchestrator/gatebox.py#PREP`; `orchestrator/gatebox.py#refusal`;
   `orchestrator/gaterun.py#Gates`; `orchestrator/operations.py#tip_run`; `orchestrator/operations.py#cleanup`;
   `orchestrator/prepare.py#check_gates`; `orchestrator/workspace.py#GUARD_EXTRA`

@@ -1,4 +1,4 @@
-"""core.load_config and core.box_cmd (o1): the gate box's CPU quota, the box's cache TTL, the example runners' tool lists and
+"""config.load_config and core.box_cmd (o1): the gate box's CPU quota, the box's cache TTL, the example runners' tool lists and
 the runner model check (v263). Pure: no run, no docker. Run: python3 config_test.py"""
 import contextlib
 import io
@@ -13,6 +13,7 @@ from unittest import mock
 sys.dont_write_bytecode = True
 ORCH = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ORCH))
+import config  # noqa: E402
 import core  # noqa: E402
 
 HOST = json.loads((ORCH / "config.example.json").read_text())
@@ -27,7 +28,7 @@ def load(**changes):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             try:
-                return core.load_config(str(p)), err.getvalue()
+                return config.load_config(str(p)), err.getvalue()
             except SystemExit as e:
                 return e.code, err.getvalue()
 
@@ -122,7 +123,7 @@ class AgentsToken(unittest.TestCase):
             os.environ.pop(core.BOX_TOKEN, None)
             (Path(d) / "c.json").write_text(json.dumps({**HOST, "runtime": "container", "container_allowed": "2026-12-25 t"}))
             try:
-                return core.load_config(str(Path(d) / "c.json"), **kw)["runtime"], err.getvalue()
+                return config.load_config(str(Path(d) / "c.json"), **kw)["runtime"], err.getvalue()
             except SystemExit as e:
                 return e.code, err.getvalue()
 

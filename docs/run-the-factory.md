@@ -66,7 +66,7 @@ checkout on `main` (`git pull --ff-only`; it drives every run, so it stays on `m
    the Keychain dialog; the maintainer allows it once), `CLAUDE_CODE_OAUTH_TOKEN=$(cat ~/.specter-keys/claude-token) python3
    ...` on Linux, the file written once by the maintainer, who pastes the token `claude setup-token` printed into
    `(umask 077; mkdir -p ~/.specter-keys; cat > ~/.specter-keys/claude-token)` and ends with Ctrl-D
-   (`orchestrator/core.py#load_config` exits 2 without it).
+   (`orchestrator/config.py#load_config` exits 2 without it).
 
 ## Onboard a repository ("onboard <repo>")
 

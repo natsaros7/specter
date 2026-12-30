@@ -147,7 +147,7 @@ class PreflightTest(Base):
         self.assertEqual([c for c in self.calls() if c.startswith("build")], [])
 
     def test_should_default_to_the_name_load_config_defaults_to(self):
-        self.assertIn(f'("box_image", "{operations.DEFAULT_BOX}")', (O / "core.py").read_text())
+        self.assertIn(f'("box_image", "{operations.DEFAULT_BOX}")', (O / "config.py").read_text())
 
     def test_should_exit_2_before_choosing_and_write_nothing_when_run_is_refused(self):
         (self.d / "nodocker").write_text("")

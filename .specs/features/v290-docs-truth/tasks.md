@@ -52,7 +52,7 @@ change in place. No installer change, no config key for the factory, no new gate
   Goal: the operator reads a short guide; every config key and default is written down, and G4 fails when the code and
   the page disagree
   Read: design.md Operator guide, config reference, docs check, Claims fixed (task 3 rows), Q6, Q7;
-  `orchestrator/core.py#load_config`; `orchestrator/core.py#warn_unknown`; `kit/scripts/readme_check.py#broken_links`;
+  `orchestrator/config.py#load_config`; `orchestrator/core.py#warn_unknown`; `kit/scripts/readme_check.py#broken_links`;
   v280 requirement 08 (its README text moves as is)
   Do: red first: `tests/docs_check.py` fails on today's tree (no `docs/factory-config.md`; `timeout_s` undocumented); then
   the page, the README split (claims 10, 11, the round wording, the docstring), the threat model into

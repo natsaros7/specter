@@ -21,7 +21,7 @@ the section that names it.
 | `orchestrator/toolchain.py#jdk`, `orchestrator/toolchain.py#prep`, `orchestrator/toolchain.py#mount` | The pin-read, install-once, mount-read-only pattern that Node copies |
 | `orchestrator/prepare.py#Prepare.jdk_prep`, `orchestrator/operations.py#Operations.tip_run` | The two places a run preps its toolchain before the first gate; they gain the Node prep and the stamp check |
 | `orchestrator/gaterun.py#env_fault`, `orchestrator/gaterun.py#ENV_FAULTS` | Gate output lines that make a red the host's fault; the cache-miss lines join them as their own list |
-| `orchestrator/core.py#load_config`, `orchestrator/core.py#box_cmd` | The config reader that gains the key; the box, which must never get the cache |
+| `orchestrator/config.py#load_config`, `orchestrator/core.py#box_cmd` | The config reader that gains the key; the box, which must never get the cache |
 | `orchestrator/operations.py#Operations.cleanup`, `orchestrator/operations.py#LEFT` | The sweep that removes a run's volumes by name; the key may never match it |
 | `orchestrator/platform_gh.py` `Platform.default_branch` (v410) | The default branch the fill reads by default |
 

@@ -22,7 +22,7 @@ maintainer's reserved list (`kit/roles/README.md`, note 5): they ship in the sto
 | `tests/org_check.py#parse_readme` and `#table` | The roster and a Markdown table reader, reused by the generator | task 2 |
 | `tests/org_check.py#check_aliases` | The retired-name scan; its file list gains `docs/*.md` | task 2 |
 | `docs/design/docs_diagrams.py#fill` and `#blocked` | Templates and token blocks, unchanged; `FILES` gains the views | task 2 |
-| `orchestrator/core.py#load_config` and `#warn_unknown` | Config defaults and the known-key lists the docs check reads | task 3 |
+| `orchestrator/config.py#load_config` and `#warn_unknown` | Config defaults and the known-key lists the docs check reads | task 3 |
 | `kit/scripts/readme_check.py#broken_links` | The relative-link check, reused for every checked doc | task 3 |
 | v280 (its requirements 01, 02 and 08) | The rung map with a cause per kind; its README, escalate.md and seats-sentence text | tasks 2, 3, 4 |
 | v266 (#682) | The Workspace object moves code the lifecycle table cites | task 2 (traced after it when it lands first; else its PR edits the table) |
@@ -85,7 +85,7 @@ rung table, every step). The audit's problem list does not move (Q4). Where each
 | kinds, categories, rungs, causes; "N halt kinds" | the rung map in `orchestrator/escalation.py` (v280's, with causes) |
 | who builds each round ("Builder rounds 0-1, Planner round 2") | the round list in `orchestrator/dispatch.py` |
 | a role's model ("Haiku", "Opus") | `orchestrator/config.example.json` `runners.<role>.model` |
-| the AI-run cap, the dispatch timeout | `orchestrator/core.py#load_config` on a minimal config |
+| the AI-run cap, the dispatch timeout | `orchestrator/config.py#load_config` on a minimal config |
 | roles, tiers, reporting lines, seat today (`org-chart.svg`, `ladder.svg`, and the roster block of `kit/docs/org-chart.html` between new `<!-- roster:start -->` / `<!-- roster:end -->` markers) | `tests/org_check.py#parse_readme` over `kit/roles/README.md` |
 | rung names on the ladder | the rung map |
 | human values on the trust-layer picture | the human tuple in `kit/scripts/tiers.py` (`fill()` gains one token); "at 0.8.0" goes |
