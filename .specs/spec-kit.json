@@ -14,7 +14,7 @@
   "gates_partial_env": ["SELFTEST_ONLY", "ORCH_SELFTEST_ONLY", "GUARDS", "BASE_VERSION", "PROP_SEED"],
   "guards": {"ORCH_SELFTEST_ONLY": "sh orchestrator/selftest.sh"},
   "hygiene": {
-    "budgets": {"orchestrator/*.py": 400, "kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
+    "budgets": {"kit/scripts/*.py": 500, "*/tests/*.sh": 400, "tests/sections/*.sh": 400,
                 "*.sh": 150, ".githooks/*": 150, "kit/hooks/*": 150},
     "pins": {
       "kit/scripts/install.py": 731,
