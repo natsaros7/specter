@@ -8,3 +8,8 @@ or cost more than doubled. Delivered means pushed with `ready.py` saying ready: 
 
 | Release | Date | Goal | Delivered | As expected | Fix rounds | Dispatches | Cost (USD) | Wall |
 |---|---|---|---|---|---|---|---|---|
+| 0.18.0 | 2026-12-30 | E1 | yes | yes | 0 | 3 | 0.104 | 2 min 4 s |
+| 0.18.0 | 2026-12-30 | E2 | yes | yes | 1 | 9 | 0.238 | 6 min 55 s |
+| 0.18.0 | 2026-12-30 | E3 | yes | yes | 0 | 3 | 0.256 | 2 min 38 s |
+| 0.18.0 | 2026-12-30 | E4 | yes | yes | 1 | 4 | 0.657 | 7 min 24 s |
+| 0.18.0 | 2026-12-30 | E5 | n/a | yes | 0 | 0 | 0.000 | 0 min 0 s |
