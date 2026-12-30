@@ -320,7 +320,7 @@ def _prune_state():
 
 
 def _lint(repo):
-    """spec_lint from a detached worktree of HEAD (never the working tree), removed afterwards."""
+    """spec_lint from a detached worktree of HEAD (never the working tree), removed afterwards: no box token in its env, and 120 s to answer."""
     base = STATE / "work" / f"plan-{os.getpid()}" / "base"
     base.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -330,14 +330,14 @@ def _lint(repo):
         script, why = base / ".specs/kit/scripts/spec_lint.py", contract_fail(base, repo)  # a kit we can't drive stops here
         if why or not script.is_file():
             return [why or "spec_lint: .specs/kit/scripts/spec_lint.py missing at HEAD"]
-        env = child_env()  # the repo's own spec_lint never sees the box token
-        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True, env=env)
+        r = subprocess.run([sys.executable, "-I", str(script), "--specs", ".specs"], cwd=base, capture_output=True, text=True, env=child_env(), timeout=120)
         lines = [l.strip() for l in (r.stdout + r.stderr).splitlines() if l.strip()]
         fl = [l for l in lines if "FAIL" in l] or lines[-1:]  # a crash has no FAIL line: name its last line
         return [f"spec_lint exit {r.returncode}: " + " | ".join(fl)] if r.returncode else []
+    except subprocess.TimeoutExpired:
+        return ["spec_lint: no answer in 120 s"]
     finally:
-        if base.exists():
-            _git(repo, "worktree", "remove", "--force", str(base))
+        _git(repo, "worktree", "remove", "--force", str(base))  # none there (the add failed): git says so and changes nothing
         shutil.rmtree(base.parent, ignore_errors=True)
         _prune_state()
 

@@ -133,6 +133,18 @@ class ContractTest(unittest.TestCase):
         self.assertEqual(len(fails), 1)
         self.assertIn("kit contract 0 at HEAD; this orchestrator drives 1 and 2: upgrade the kit", fails[0])
 
+    def test_should_fail_preflight_when_the_base_spec_lint_never_answers(self):
+        real = subprocess.run
+
+        def run(cmd, *a, **kw):
+            if str(cmd[-3]).endswith("spec_lint.py"):
+                raise subprocess.TimeoutExpired(cmd, kw["timeout"])  # no timeout given: the lint could hold the run for ever
+            return real(cmd, *a, **kw)
+        with mock.patch.object(core.subprocess, "run", run):
+            fails, _ = self.at(contract="2")
+        self.assertEqual(fails, ["spec_lint: no answer in 120 s"])
+        self.assertEqual(self.at(contract="2")[0], [])  # the worktree of the timed-out lint is gone: the next preflight runs
+
     def test_should_drive_the_sibling_kits_contract_as_its_newest(self):
         self.assertEqual(kitload.CONTRACTS[-1], int((self.ROOT / "kit/CONTRACT").read_text()))
 
