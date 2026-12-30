@@ -18,7 +18,8 @@ Once per host, and again when the example's poms change (`runtime: container`, a
 - a run config with `"gate_image": "specter-gate:0.2"` and `"gate_cache": "specter-acme-cache"`, and no `platform` section;
 - the gate cache, from any eval sandbox: `sh examples/acme-shop/eval/sandbox.sh ~/acme-eval/fill --container`, then in it
   `python3 <specter>/orchestrator/specter_run.py --config <run config> cache --ref HEAD`. Every sandbox has the same root commit (the
-  example's build files alone), so the one fill serves them all until a pom or the Maven wrapper changes.
+  example's build files alone), so the one fill serves them all until a pom or the Maven wrapper changes
+  (then remove the volume and its stamp, `~/.specter-run/caches/specter-acme-cache.json`, and fill again).
 
 `run.sh` builds a fresh sandbox per goal, seeds its approved spec and runs each task offline (no `--plan`, so nothing
 reaches GitHub); E2's task 1 is merged by `merge-task.sh` so that task 2 has its base. `scoreboard.py` reads the numbers

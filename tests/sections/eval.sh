@@ -146,6 +146,7 @@ want=$(printf '%s\n' "E2 $e2 1 0 run-$e2-1" "E2 $e2 2 0 run-$e2-2" "E3 ord-155-c
   "E5 ord-142-request-timestamp-validation 1 2 decision")
 [ "$(cut -f1-4,6 "$EH/out/runs.tsv" | tr '\t' ' ')" = "$want" ] || fail "31c: runs.tsv: $(cat "$EH/out/runs.tsv") // $out"
 # --container: the image's JDK, the wrapper's own Maven pin, and one root commit for every sandbox (one gate_cache fill serves them)
+grep -q ' unzip ' "$KIT/orchestrator/container/Dockerfile" || fail "31c: the box image needs unzip (mvnw's .zip checksum)"
 SBX="$KIT/examples/acme-shop/eval/sandbox.sh"
 for d in c1 c2; do HOME="$EH" sh "$SBX" "$EH/$d" --container >/dev/null 2>&1 || fail "31c: sandbox.sh --container ($d)"; done
 root() { git -C "$EH/$1" rev-list --max-parents=0 HEAD; }

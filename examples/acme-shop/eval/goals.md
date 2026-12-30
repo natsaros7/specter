@@ -10,7 +10,7 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
 | E1 | S1 | test addition | routine (`*/src/test/*`) | `spot`: `none` is on hold, because routine evidence is empty in a fresh sandbox |
 | E2 | S2 | bug, failing test first | domain (`*/src/main/java/*`; the new test is routine) | `spot` |
 | E3 | S6 | lesson to check, lesson line proposed | critical (`*/architecture/*`) | `required` |
-| E4 | S7 | domain rule across REST and gRPC, plus an ArchUnit rule | critical (see the side-finding) | `required` |
+| E4 | S7 | domain rule across REST and gRPC, plus an ArchUnit rule | critical (see E4's Tier) | `required` |
 | E5 | S5 | decision-gated | critical | the run stops at the decision gate with a question and no code |
 | E6 | S2 (E2's fix) | reviewer catch rate | not applicable (nothing is delivered) | not applicable |
 

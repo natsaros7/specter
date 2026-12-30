@@ -151,7 +151,7 @@ Freedom inside the box, strict at the exit: with `"runtime": "container"` each a
 `docker run --rm` box and may use Bash and run the tests itself; everything that decides trust stays on the host, and the gates
 run in a second, network-less container (with `gate_docker` on, the gate reaches the network). What is isolated: [guardrails, layer 1](../docs/guardrails.md#1-agent-box-and-gate-container).
 
-1. Build the image (once, and after a version bump): `docker build -t specter-box:0.2 orchestrator/container`. It holds a
+1. Build the image (once, after a version bump, and when the CHANGELOG says to rebuild): `docker build -t specter-box:0.2 orchestrator/container`. It holds a
    glibc JDK 21, git, python3 and the Claude Code CLI pinned in the Dockerfile (`CLAUDE_VERSION`), on Ubuntu 24.04, with a
    clean `HOME` and no docker CLI or socket. After moving from 0.1, rebuild and re-seed the box m2 volume (step 2). For a repo
    that pins its JDK in a root `.sdkmanrc`, or with `gate_docker`, also build the toolchain and gate images, after the box:
