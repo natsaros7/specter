@@ -306,11 +306,11 @@ def learning_loop():
 
 
 MILES = [  # name, tag, state; dates are from CHANGELOG.md and docs/retro/ledger.md
-    ("Releases", "0.6.0 to 0.17.0", "done"), ("Review scaling", "on main", "done"),
-    ("Orchestrator", "slice 1, R1-R3", "done"), ("Operating model", "v150 and seats, 0.13.0", "done"),
-    ("0.14.0", "card to story PR", "done"), ("0.15.0", "lean factory, real repo", "done"),
-    ("0.16.0", "watch the factory", "done"), ("0.17.0", "more repositories", "done"),
-    ("Next", "code story, seats, builders", "now"), ("1.0", "any repo", "todo")]
+    ("Releases", "0.6.0 to 0.18.0", "done"), ("Review scaling", "on main", "done"),
+    ("Orchestrator", "slice 1, model, seats, 0.13.0", "done"), ("0.14.0", "card to story PR", "done"),
+    ("0.15.0", "lean factory, real repo", "done"), ("0.16.0", "watch the factory", "done"),
+    ("0.17.0", "more repositories", "done"), ("0.18.0", "seats, parallel builders", "done"),
+    ("Next", "code story, gate inspection", "now"), ("1.0", "any repo", "todo")]
 STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many sessions by hand", ["before specter"], "faint"),
           ("3", "Memory, cron, workflows", ["shipped 0.6 to 0.8"], "done"),
           ("4", "Agent pipeline", ["built 0.9 to 0.15;", "human check by tier,", "the none setting is off"], "now"),
@@ -320,7 +320,7 @@ STAGES = [("1", "One session by hand", ["before specter"], "faint"), ("2", "Many
 def roadmap():
     W, H = 1260, 560
     version = (ROOT / "VERSION").read_text().strip()
-    b = head("Specter on the ladder, 2026-12-28", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
+    b = head("Specter on the ladder, 2026-12-30", ["The Kiro five-stage ladder (a vendor framework, self-reported), and what has landed on it.",
                                                    "Gold marks where specter stands; lilac marks the stage it has begun."])
     for i, (n, name, lines, col) in enumerate(STAGES):
         x, y = 32 + 244 * i, 120
@@ -341,11 +341,11 @@ def roadmap():
             b += tx(xs[i], y + 62 + 16 * j, esc(l), "mono", 12, "faint", "middle")
     b += f'<rect x="32" y="466" width="1196" height="64" rx="12" fill="{T["sky-2"]}" stroke="{T["line"]}"/>'
     b += tx(52, 494, "Next", "hand", 20, "ink")
-    for y, t in ((494, "0.17.0 (2026-12-28): the factory on more repos. Next, 0.18: a whole code story graded (#542), "
-                       "account rules in the box (#894), the seats, parallel builders (#332)."),
+    for y, t in ((494, "0.18.0 (2026-12-30): the seats and parallel builders. Next, 0.19: a whole code story graded (#542), "
+                       "the first live batch of parallel builders, gate inspection (#372), house rules (#844)."),
                  (514, "1.0: any repo, a whole code story on the maintainer's own repo, graded; a second user follows the README.")):
         b += tx(110, y, t, "sans", 13, "muted")
-    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-28",
+    return svg("rm", "Specter on the Kiro stage ladder, 2026-12-30",
                "Five stages. Specter shipped stage 3 in 0.6.0 to 0.8.0, built stage 4 in 0.9.0 to 0.15.0 with the no-human setting off, "
                "and has begun stage 5 with the orchestrator. In order on main: the releases, review scaling, orchestrator slice 1, "
                "R1 passed 2026-11-30, R2 passed 2026-12-02, R3 runs 1 to 3 by 2026-12-09, the operating model on 2026-12-04, "
@@ -354,8 +354,10 @@ def roadmap():
                "a whole card from spec to a merged story PR with no fix round, and the control room, the factory live at a local "
                "address, and 0.16.0 on 2026-12-25: the control room follows one task through the factory, live or replayed, and "
                "0.17.0 on 2026-12-28: the factory on more repositories (any default branch, a Linux host, offline gate caches, gate "
-               "scripts a task names) and faster gates. Next, 0.18: a whole code story on url-shortener graded by the maintainer, a "
-               "box that knows its account's rules, the remaining seats and parallel builders. 1.0 is any repo.", W, H, b)
+               "scripts a task names) and faster gates, and 0.18.0 on 2026-12-30: the seats and parallel builders (the Board in the "
+               "factory, the Build manager's release, the final step without a session, limits for an unattended host). Next, 0.19: "
+               "a whole code story on url-shortener graded by the maintainer, the first live batch of parallel builders, gate "
+               "inspection and a house rules view. 1.0 is any repo.", W, H, b)
 
 
 # ---------------------------------------------------------------- docs/img/roadmap-timeline.svg, burndown.svg
