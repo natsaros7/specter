@@ -42,9 +42,13 @@ The role cards and playbooks follow the factory: a red gate gets the Builder's o
 round is for review blockers; the Build manager's and the Board's cards say what runs in code.
 
 If the factory runs on your project (the orchestrator is not installed into projects, so this is on the factory's
-host): nothing is required. No run-config key was removed or changed its meaning, and a config written for 0.17.0
-loads as it is. Optional new keys are in `docs/factory-config.md`: `max_agents` above 1 for parallel builders,
-`organize.final`, `organize.day_usd` and `organize.month_usd`, `organize.control_issue`, `box_refuses`. `onboard.py` now
+host): a config written for 0.17.0 loads as it is, and no run-config key was removed. Two keys it may already hold act
+differently. `max_agents` (before, only `plan` read it): above 1 the organizer now builds a story's ready tasks at once,
+and a task PR carries no tick; leave it at 1, the default, to keep one task at a time. `organize.story_usd`: it is
+checked before every agent run, and at the limit the story waits (exit 3, one comment) and goes on by itself when there
+is budget, where before it was held at the Board. Optional new keys are in `docs/factory-config.md`: `organize.final`,
+`organize.day_usd` and `organize.month_usd`, `organize.more_usd`, `organize.pick_label`, `organize.control_issue`,
+`box_refuses`. `onboard.py` now
 checks a repository's Actions settings; a repository onboarded before is not checked until `onboard.py` runs on it again.
 
 ## 0.17.0

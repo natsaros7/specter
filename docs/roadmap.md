@@ -5,7 +5,7 @@ sets the goal and approves the spec, the factory builds it task by task, and the
 says what has shipped, what comes next and where it is all going. It is the one roadmap: the
 [milestones](https://github.com/natsaros7/specter/milestones) hold the issues, and this page holds the story.
 
-![Specter roadmap: the shipped releases, 0.17.0 now, then next and 1.0, and where each of the eight vision points stands](img/roadmap-timeline.svg)
+![Specter roadmap: the shipped releases, 0.18.0 now, then next and 1.0, and where each of the eight vision points stands](img/roadmap-timeline.svg)
 
 ![Burndown: open issues per milestone over time, for 0.14.0, 0.15.0, v1 and next](img/burndown.svg)
 
@@ -37,8 +37,9 @@ What 0.18.0 ships:
 - **A tighter box.** A task the box's account cannot write stops before any spend (#894), a builder's shell cannot add or
   edit a CI workflow, and onboarding refuses a repository whose CI could leak to a factory branch.
 
-Not yet proven by a live run: parallel builders on the pilot repository, the queue that passes a waiting story by, and
-the shorter fix rounds. They pass the selftests; the first live batch is the proof.
+Proven live so far: the Board ([its proof](evals/2026-12-28-v480-board-proof.md)). Not yet proven by a live run:
+parallel builders and the Build manager's release on the pilot repository, the queue that passes a waiting story by,
+and the shorter fix rounds. They pass the selftests; the first live batch is the proof.
 
 The factory never runs on specter itself. Specter is built by hand, and the factory's bugs come back as issues.
 
@@ -102,8 +103,8 @@ The maintainer set the operating model on 2026-12-04 (#343, picture in
 |---|---|---|
 | 1 | **Goal first.** The maintainer and the Planner talk the goal through until the feature is clear. | By hand. The spec station turns the agreed goal into a spec in code. |
 | 2 | **One story in the tracker.** Tickets with links, in one place, so anyone can follow the story. | In part: one story issue, its plan, its task PRs and, since 0.17, its one follow-up issue sit on GitHub. |
-| 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR, passes a story that waits on the maintainer by, and can build a story's tasks side by side. Waves and phases are by hand. |
-| 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats, and the Build manager's release reaches the rerun; most managers answer only halts. |
+| 3 | **An organizer sets the order** and carries the work to done. | In part: `organize.py` carries one picked card to a story PR, can build a story's tasks side by side, and with the driver the queue passes a story that waits on the maintainer by. Waves and phases are by hand. |
+| 4 | **Production doesn't stop.** Each station has a manager who decides against the end goal. | In part: routed halts reach the manager seats, and each manager does part of its seat in code ([the roster](../kit/roles/README.md)); unblocking is by hand. |
 | 5 | **An escalation ladder:** station manager, then a board, then the maintainer with up to three options. | In part: the ladder and its rungs are code; the Board meets on a seat's written question; the three-option brief is parked (#504). |
 | 6 | **A retro after every wave.** | By hand: [the retro ledger](retro/ledger.md). A retro gate is a parked follow-up (#508). |
 | 7 | **A recurring issue becomes a rule:** a scripted gate, so it can't happen again. | Yes, by hand: each bug the url-shortener runs found became a fix and a test, all four by 2026-12-22. |

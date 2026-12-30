@@ -18,9 +18,12 @@ control room opens on the stories (v470) and can be watched from any browser beh
 longer stops behind a story that waits on the maintainer, and gates still red after the Builder's fix round halt at once:
 the Planner's deep round is kept for review blockers. A task the box's account cannot write stops before it costs
 anything (#894), a builder's shell can no longer add or edit a CI workflow, and onboarding refuses a repository whose CI
-could leak to a factory branch. Specter's own gates now run on every pull request into `main`. Not yet proven by a live
-run: parallel builders on the pilot repository, the queue change and the fix-round change (selftests only). No config
-key was removed or changed its meaning; every new key is optional. The orchestrator is not installed into projects; an
+could leak to a factory branch. Specter's own gates now run on every pull request into `main`. Proven live so far: the Board
+(`docs/evals/2026-12-28-v480-board-proof.md`). Not yet proven by a live run: parallel builders and the Build manager's
+release on the pilot repository, the queue change and the fix-round change (selftests only). No config key was removed
+and every new key is optional. Two keys a 0.17.0 config may already hold act differently: `max_agents` above 1 now
+builds tasks at once (before, only `plan` read it), and at `organize.story_usd` a story waits and goes on by itself
+instead of being held at the Board. The orchestrator is not installed into projects; an
 upgrade brings the new kit (`kit/docs/upgrading.md`, 0.18.0).
 
 ### Changed, the box image's base is pinned by digest
