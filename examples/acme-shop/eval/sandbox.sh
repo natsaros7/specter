@@ -22,6 +22,19 @@ rm -rf "$dir"
 cp -R "$root/examples/acme-shop" "$dir"
 : > "$dir/.specter-eval-sandbox"
 rm -rf "$dir/target" "$dir"/*/target
+# --container: no root .sdkmanrc, so the box and the gate use the image's JDK 21. The example pins a Temurin id that sdkman
+# lists for macOS only; the run's toolchain install (Linux, in a container) cannot fetch it and the task stops before any agent.
+[ -z "${2-}" ] || rm -f "$dir/.sdkmanrc"
+# --container: the images have no unzip, so mvnw fetches Maven's .tar.gz, and the wrapper's pin is the .zip's. Pin the .tar.gz
+# instead (3.9.16; its sha512 matches the one Apache publishes), or every Maven row fails its checksum before it builds.
+zip256=5af3b743dd8b876b5c45da33b676251e5f1687712644abb4ee519ca56e1d89ce
+tgz256=80ffca22aed9e8b9713a232f3394fd81d7f20322df75efdb2b047dbd3e3a23bb
+if [ -n "${2-}" ]; then
+  w=$dir/.mvn/wrapper/maven-wrapper.properties
+  grep -q "apache-maven-3.9.16-bin.zip" "$w" && grep -q "^distributionSha256Sum=$zip256\$" "$w" \
+    || { echo "sandbox: the Maven wrapper's version or pin changed: update the .tar.gz pin in sandbox.sh" >&2; exit 1; }
+  sed -i.bak "s/^distributionSha256Sum=.*/distributionSha256Sum=$tgz256/" "$w" && rm "$w.bak"
+fi
 git -C "$dir" init -q
 "$root/install.sh" "$dir" >/dev/null
 rules=$dir/.specs/steering/spec-rules.md
@@ -31,6 +44,8 @@ n=$(grep '^| G[0-9b]* |' "$rules" | grep -cF "$to" || true)
 left=$(grep '^| G[0-9b]* |' "$rules" | grep -F './mvnw ' | grep -cvF "$to" || true)
 [ "$n" = 3 ] && [ "$left" = 0 ] || { echo "sandbox: expected 3 Maven Gates rows rewritten, got $n (left $left)" >&2; exit 1; }
 git -C "$dir" add -A
-git -C "$dir" -c user.name=specter-eval -c user.email=eval@example.invalid \
+# A fixed date: every sandbox of one specter commit then has the same root commit, so one filled gate_cache serves them all
+# (its stamp names the root; depcache.py refuses a cache filled from another repository).
+GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z git -C "$dir" -c user.name=specter-eval -c user.email=eval@example.invalid \
     commit -qm "chore: acme-shop eval sandbox from specter $(git -C "$root" rev-parse --short HEAD)"
 echo "sandbox ready: $dir (3 Maven Gates rows $how)"

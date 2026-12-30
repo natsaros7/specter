@@ -5,8 +5,8 @@ usage: scoreboard.py <runs.tsv> --label <release> [--state <dir>] [--board <file
 
 <runs.tsv> is run.sh's output: goal, feature, task, exit code, seconds, run ids. The numbers come from the journals
 under <state> (~/.specter-run), read by report_table.py's `task`, so nobody types them. The board is
-docs/evals/scoreboard.md. Exit 0 added, 1 added and a goal got worse, 2 bad input or a task that did not run (nothing
-written).
+docs/evals/scoreboard.md. Exit 0 added, 1 added and a goal got worse, 2 bad input or a task that did not run or stopped
+on a host fault (nothing written).
 
 Delivered means pushed with `ready.py` saying ready: no human checked the code. Worse, against the goal's last row: it
 was delivered and is not; it met its expected tier and human line (E5: its stop at the decision) and does not; its cost
@@ -49,6 +49,9 @@ def goal_row(goal, runs, state):
         tasks += mine
         if mine:
             last[n] = (rc, mine[-1])
+            # the factory's own word for a host fault (a missing image, a bad token): it measured nothing about the cards
+            if any(e.get("kind") == "infra" for e in mine[-1]["by"]("escalated")):
+                die(f"{goal} task {n} stopped on a host fault ({mine[-1]['outcome']}): fix the host and rerun; nothing written")
     done = [last.get(n) for n in range(1, len(want) + 1)]
     ready = all(d and d[0] == 0 and d[1]["pushed"] and d[1]["ready"].startswith("ready") for d in done)
     return {"delivered": "yes" if ready else "no",

@@ -100,6 +100,9 @@ j() { f="$ST/journal/$1.jsonl"; shift; printf '%s\n' '{"event":"task_start","fea
   '{"event":"tier","tier":{"tier":"critical","human":"required"}}' "$@" > "$f"; }
 j c1 '{"event":"usage","total_cost_usd":0.4}' '{"event":"escalated","category":"x","ts":"2026-01-01T00:01:00Z"}'
 j c2 '{"event":"usage","total_cost_usd":0.9}' '{"event":"commit","round":1}' '{"event":"escalated","category":"x","ts":"2026-01-01T00:01:00Z"}'
+j c0 '{"event":"dispatched"}' '{"event":"escalated","category":"infra fault","kind":"infra","ts":"2026-01-01T00:00:02Z"}'
+printf 'E3\tg\t1\t1\t2\tc0\n' > "$TMP/c0.tsv"; sb "$TMP/c0.tsv" --label 0.9.9
+[ "$rc" = 2 ] && [ "$(rows 0.9.9)" = 0 ] && has "stopped on a host fault" || fail "31b: an infra stop wants exit 2 and no row (rc=$rc): $out"
 j c3 '{"event":"usage","total_cost_usd":1e308}' '{"event":"usage","total_cost_usd":1e308}' '{"event":"usage","total_cost_usd":-5}'
 printf 'E3\tg\t1\t1\t60\tc1\n' > "$TMP/c1.tsv"; sb "$TMP/c1.tsv" --label 1.0.0; [ "$rc" = 0 ] || fail "31b: cost baseline (rc=$rc): $out"
 has "| 1.0.0 | 2026-01-02 | E3 | no | yes | 0 | 0 | 0.400 | 1 min 0 s |"  # escalated at review, but its tier was the expected one
@@ -132,6 +135,13 @@ e2=ord-152-duplicate-order-cancelled
 want=$(printf '%s\n' "E2 $e2 1 0 run-$e2-1" "E2 $e2 2 0 run-$e2-2" "E3 ord-155-clock-rule 1 1 run-ord-155-clock-rule-1" \
   "E5 ord-142-request-timestamp-validation 1 2 decision")
 [ "$(cut -f1-4,6 "$EH/out/runs.tsv" | tr '\t' ' ')" = "$want" ] || fail "31c: runs.tsv: $(cat "$EH/out/runs.tsv") // $out"
+# --container: the image's JDK, Maven's .tar.gz pinned, and one root commit for every sandbox (one gate_cache fill serves them)
+SBX="$KIT/examples/acme-shop/eval/sandbox.sh"
+for d in c1 c2; do HOME="$EH" sh "$SBX" "$EH/$d" --container >/dev/null 2>&1 || fail "31c: sandbox.sh --container ($d)"; done
+root() { git -C "$EH/$1" rev-list --max-parents=0 HEAD; }
+[ "$(root c1)" = "$(root c2)" ] || fail "31c: two sandboxes want one root commit"
+[ ! -e "$EH/c1/.sdkmanrc" ] && [ -e "$EH/acme-eval/$(ls "$EH/acme-eval" | head -1)/E2/.sdkmanrc" ] || fail "31c: .sdkmanrc goes only with --container"
+grep -q '^distributionSha256Sum=80ffca22' "$EH/c1/.mvn/wrapper/maven-wrapper.properties" || fail "31c: --container pins Maven's .tar.gz"
 rc=0; sh "$RUN" --config "$EH/none.json" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: a missing config wants exit 2 (rc=$rc)"
 rc=0; sh "$RUN" --config "$EH/cfg.json" E9 >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: an unknown goal wants exit 2 (rc=$rc)"
 

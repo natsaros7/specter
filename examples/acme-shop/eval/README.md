@@ -12,13 +12,22 @@ sh examples/acme-shop/eval/run.sh --config ~/.specter-run/<run config>.json     
 python3 examples/acme-shop/eval/scoreboard.py ~/acme-eval/<stamp>/runs.tsv --label "$(cat VERSION)"
 ```
 
+Once per host, and again when the example's poms change (`runtime: container`, as the factory runs):
+
+- the images: `specter-box`, then `specter-toolchain` and `specter-gate` ([orchestrator README](../../../orchestrator/README.md));
+- a run config with `"gate_image": "specter-gate:0.2"` and `"gate_cache": "specter-acme-cache"`, and no `platform` section;
+- the gate cache, from any eval sandbox: `sh examples/acme-shop/eval/sandbox.sh ~/acme-eval/fill --container`, then in it
+  `python3 <specter>/orchestrator/specter_run.py --config <run config> cache --ref HEAD`. Every sandbox of one specter
+  commit has the same root commit, so the one fill serves them all.
+
 `run.sh` builds a fresh sandbox per goal, seeds its approved spec and runs each task offline (no `--plan`, so nothing
 reaches GitHub); E2's task 1 is merged by `merge-task.sh` so that task 2 has its base. `scoreboard.py` reads the numbers
 from the journals and appends one row per goal to [`docs/evals/scoreboard.md`](../../../docs/evals/scoreboard.md). It exits
 1, after writing the rows, when a goal is worse than its last row there: delivered then and not now, its expected
 tier and human line met then and not now (E5: its stop at the DECISION), or its cost more than doubled. More fix rounds
 is a warning: one run is one sample. Delivered means pushed with `ready.py` saying ready; no human checked the code. A
-task that did not run (no token, a STOP) means nothing is written for the whole run: fix it and rerun. A second run of the same release needs its
+task that did not run (no token, a STOP) or stopped on a host fault (a missing image, a bad token) means nothing is
+written for the whole run: fix it and rerun. A second run of the same release needs its
 own label (`0.19.0-cards`), and may name only some goals (`run.sh ... E3`). It costs real tokens, a few dollars by the
 earlier reports, so it is not a gate. The procedure below is the same thing by hand, and E6 is still by hand.
 

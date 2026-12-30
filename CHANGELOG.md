@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, the eval rerun's first live run
+
+- The first run with real agents stopped every goal before an agent ran, and `scoreboard.py` would have recorded it as
+  "not delivered". It now writes nothing when a task escalated on a host fault (`kind: infra`).
+- `sandbox.sh --container` drops the example's `.sdkmanrc` (its Temurin id is not installable on Linux, so the run's
+  toolchain install failed) and pins Maven's `.tar.gz` (the images have no `unzip`, so `mvnw` fetches the `.tar.gz` and
+  the wrapper's `.zip` checksum failed every Maven row). Its commit has a fixed date, so one filled `gate_cache` serves
+  every sandbox. The eval README lists what a host needs once: the images, the config keys, the cache fill.
+- Open: a project that pins its Maven wrapper's `.zip` checksum cannot build in the box or the gate image (no `unzip`).
+
 ### Added, the eval rerun and its scoreboard
 
 - `examples/acme-shop/eval/run.sh` reruns the eval goals E1 to E5 offline, a fresh sandbox per goal, and
