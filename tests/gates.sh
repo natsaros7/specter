@@ -39,7 +39,6 @@ export GUARDS="${GUARDS:-}"
 
 if [ "$docker" = 1 ]; then
   # Host security scanners inspect every write on the bind mount, so the files go to the VM's own /tmp first.
-  # shortcut: the image tag is not pinned by digest, pin it when CI uses this.
   here=$(cd "$(dirname "$0")/.." && pwd)
   git -C "$here" rev-parse --git-dir >/dev/null 2>&1 || { echo "gates: --docker needs a git checkout" >&2; exit 2; }
   # Docker before any gate: the caller's DOCKER_HOST wins, then the factory Colima profile (#438), then the current context.
@@ -57,7 +56,10 @@ if [ "$docker" = 1 ]; then
   name=specter-gates-$$
   # G3 alone runs on the oldest Python the kit supports (3.8); every other gate, and a full run, on 3.12.
   # shortcut: a full --docker run (the pre-push path) stays on 3.12; `gates.py --head` runs one row per gate and is the run of record.
-  img=python:3.12; [ "$only" != G3 ] || img=python:3.8
+  # Pinned by digest (the multi-arch index), so a run of record is the same image on every machine. To move one:
+  # docker buildx imagetools inspect python:3.12
+  img=python:3.12@sha256:6a5147c10864953ec4f0bfb231392018cf6eef451f6226a1355f8009864d4a31
+  [ "$only" != G3 ] || img=python:3.8@sha256:d411270700143fa2683cc8264d9fa5d3279fd3b6afff62ae81ea2f9d070e390c
   set -- --rm -i --name "$name" --memory 2g -e SELFTEST_ONLY="${SELFTEST_ONLY:-}" -e ORCH_SELFTEST_ONLY="${ORCH_SELFTEST_ONLY:-}"
   set -- "$@" -e BASE_VERSION="$BASE_VERSION" -e PROP_SEED="$PROP_SEED" -e GATES_PAR=1 -e GUARDS="$GUARDS"
   if [ -z "$(git -C "$here" status --porcelain)" ]; then
@@ -113,8 +115,9 @@ gate() { # id command
   echo $rc > "$po/$1.rc"
 }
 # G1: every shell file by find, never git ls-files (the --docker copy has no .git). Names reach the loop as arguments, so a
-# space survives; one sh -n per file (sh -n a b checks only a), one loop per batch. Worktrees under .claude/ are other trees.
-gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path ./.claude/worktrees \) -prune -o -type f \( -name "*.sh" -o -path "./.githooks/*" -o -path "./kit/hooks/*" \) -exec sh -c "for f do sh -n \"\$f\" || exit 1; done; echo \$#" sh {} +) || exit 1
+# space survives; one sh -n per file (sh -n a b checks only a), bash -n for a bash shebang, one loop per batch. Worktrees under
+# .claude/ are other trees.
+gate G1 'n=$(find . \( -name .git -o -name target -o -name node_modules -o -path ./.claude/worktrees \) -prune -o -type f \( -name "*.sh" -o -path "./.githooks/*" -o -path "./kit/hooks/*" \) -exec sh -c "for f do case \$(head -n 1 \"\$f\") in *bash*) bash -n \"\$f\";; *) sh -n \"\$f\";; esac || exit 1; done; echo \$#" sh {} +) || exit 1
   s=0; for c in $n; do s=$((s + c)); done; [ "$s" -gt 0 ] || { echo "G1: no shell files found" >&2; exit 1; }
   echo "G1: $s shell files parse"; python3 kit/scripts/hygiene.py --specs .specs'
 gate G2 'd=$(mktemp -d) && trap "rm -rf \"\$d\"" EXIT && python3 kit/scripts/spec_view.py --specs examples/acme-shop/.specs --all --out-dir "$d" >/dev/null && python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs && o=$(python3 kit/scripts/spec_lint.py --specs examples/acme-shop/.specs --cites) && echo "$o" && case $o in *" of 0 citation"*) exit 1;; esac'

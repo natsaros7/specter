@@ -75,7 +75,7 @@ worker-influenced code that `verify` only checks afterwards.
 
 | Guardrail | What it stops | Where | Proven by | Status | Gap / shortcut |
 |---|---|---|---|---|---|
-| G1: every shell file parses (`sh -n`), then `hygiene.py` | a syntax error or a size regression landing | `tests/gates.sh` (G1) | G3 34b | tested | |
+| G1: every shell file parses (`sh -n`, `bash -n` for a bash shebang), then `hygiene.py` | a syntax error or a size regression landing | `tests/gates.sh` (G1) | G3 34b | tested | |
 | G2: the acme-shop example specs lint and their citations resolve; zero citations fails | a broken example or a citation check that counts nothing | `tests/gates.sh` (G2) | not traced | enforced | |
 | G3: the selftest; a set `SELFTEST_ONLY` prints `G3 PARTIAL` and exits 1 | a partial run reported as green | `tests/gates.sh`, `tests/selftest.sh` | not traced | enforced | |
 | G4: specter's own specs, citations, README checks, the AGENTS.md gate rows and the company-structure check (`tests/org_check.py`); a release must refresh `docs/overview/` | stale specs, README or overview shipping | `tests/gates.sh` (G4), `tests/readme_check.py`, `tests/agents_gates.py`, `tests/org_check.py` | G3 34c (covers the AGENTS.md rows only), G3 37 (org check) | tested | |

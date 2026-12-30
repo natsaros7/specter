@@ -5,6 +5,16 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, four small findings of the code review
+
+- A gate sidecar whose teardown left something behind raised its `left over ...` error over the error the gate run itself had
+  raised, so a halt reached the caller as a `RuntimeError`. The run's own error now wins and the leftovers go to stderr; with
+  no error in flight the leftovers are still the error.
+- G1 parses a file with a bash shebang with `bash -n` (`orchestrator/remote/*.sh`, `tests/live/remote/run.sh`); `sh -n`
+  cannot read bash syntax.
+- The `--docker` gate images (`python:3.12`, and `python:3.8` for G3 alone) are pinned by digest.
+- `orchestrator/README.md` says the orchestrator needs Python 3.9 or newer.
+
 ### Removed, nine imports nothing used
 
 - Unused imports in `board_home.py`, `gatebox.py`, `operations.py`, `proof.py`, `task_loop.py` and four test files. No behaviour
