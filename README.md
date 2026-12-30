@@ -82,8 +82,8 @@ the agent.
 
 Small changes (one file, no contract change) skip the spec and go straight to code. Each task runs as a Planner →
 Builder → Inspector loop: one agent plans, one writes the code and its failing test first, and an Inspector in a fresh
-context, on a different model, checks it against the spec. Fix rounds are capped at two; then the task goes to a
-manager's seat: Build for a red gate, Inspection for a review blocker (see Where it is going).
+context, on a different model, checks it against the spec. A red gate gets one fix round and a review blocker up to two;
+then the task goes to a manager's seat: Build for a red gate, Inspection for a review blocker (see Where it is going).
 
 ### The trust layer
 
