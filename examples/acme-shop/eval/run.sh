@@ -28,8 +28,8 @@ task() {
   (cd "$4" && orch --config "$cfg" task "$2" "$3" --sandbox "$4") > "$out/$1-task-$3.log" 2>&1 || rc=$?
   ids=$(ls "$state/journal" | sort | comm -13 "$out/.before" - | sed -n 's/\.jsonl$//p' | paste -sd, -)
   # a task whose spec has an open DECISION stops before any dispatch (exit 2, no journal of its own, whatever else
-  # was journalled meanwhile): E5's expected outcome
-  ! grep -q 'preconditions failed:.*DECISION' "$out/$1-task-$3.log" || ids=decision
+  # was journalled meanwhile): E5's expected outcome. Only exit 2: a task that ran may quote that line in its log
+  [ "$rc" != 2 ] || ! grep -q '^task: preconditions failed:.*DECISION' "$out/$1-task-$3.log" || ids=decision
   printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "$rc" "$(( $(date +%s) - s ))" "${ids:--}" >> "$out/runs.tsv"
   echo "$1 $2 task $3: rc=$rc ${ids:-no run}"
 }
@@ -45,7 +45,8 @@ for g in ${goals:-E1 E2 E3 E4 E5}; do
   task "$g" "$f" 1 "$sb"
   if [ "$g" = E2 ] && [ "$rc" = 0 ]; then
     if sh "$here/merge-task.sh" "$sb" "$f" 1 >> "$out/$g-setup.log" 2>&1; then task "$g" "$f" 2 "$sb"
-    else echo "run: E2 task 1 did not merge, a fault of this script and not of the factory: no score, see $out/$g-setup.log" >&2; exit 1; fi
+    else echo "run: E2 task 1 did not merge, a fault of this script and not of the factory: no score, see $out/$g-setup.log" >&2
+      printf 'E2\t%s\t2\t2\t0\t-\n' "$f" >> "$out/runs.tsv"; exit 1; fi  # a row scoreboard.py refuses
   fi
 done
 rm -f "$out/.before"

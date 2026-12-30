@@ -119,7 +119,7 @@ cat > "$EH/orch" <<'SH'
 case $4 in ord-142-*) echo '{}' > "$SPECTER_EVAL_STATE/journal/other-work.jsonl"  # another job journals meanwhile
   echo "task: preconditions failed: DECISION: task 1 is an unticked decision"; exit 2 ;; esac
 echo '{"event":"task_start"}' > "$SPECTER_EVAL_STATE/journal/run-$4-$5.jsonl"
-case $4 in ord-155-*) exit 1 ;; esac
+case $4 in ord-155-*) echo "escalated: gate said 'task: preconditions failed: DECISION'"; exit 1 ;; esac  # a task that ran quotes the line
 g() { git -C "$7" -c user.name=t -c user.email=t@example.invalid "$@"; }
 g checkout -q -b t && echo x > "$7/x-$5.txt" && g add -A && g commit -qm "task $5" && git init -q --bare "$7.git" 2>/dev/null
 g push -q "$7.git" "t:refs/heads/orch/$4/task-$5" && g checkout -q - && g branch -q -D t
