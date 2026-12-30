@@ -26,7 +26,7 @@ Read at `b9d9893` (specter `main`, 2026-12-20) and `natsaros7/url-shortener` at 
 
 - **One JDK for every project.** The box and the gate share `specter-box:0.2`, `FROM eclipse-temurin:21.0.13_9-jdk-noble`
   with "No docker CLI, no socket" (`orchestrator/container/Dockerfile`); both gate callers use `box_image` when
-  `gate_image` is unset (`orchestrator/core.py#load_config`, `orchestrator/gaterun.py#Gates`,
+  `gate_image` is unset (`orchestrator/config.py#load_config`, `orchestrator/gaterun.py#Gates`,
   `orchestrator/operations.py#tip_run`). url-shortener's `.sdkmanrc` holds `java=25.0.4-tem`; `--release 25` fails on
   JDK 21 (#728 body).
 - **The maintainer chose `.sdkmanrc`, provisioned by specter** (#728, 21:00Z, corrected in its latest comment): "use an

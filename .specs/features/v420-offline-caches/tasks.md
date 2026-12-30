@@ -24,7 +24,7 @@ become guarded.
   Done: `docs/evals/<date>-gate-dep-cache-spike.md`; design.md The spike with no `spike: pending`
 - [x] 3 **Key, mount, copy, guards; selftests moved.** Test first, then `load_config`, `argv(cache=)`, `PREP`, `GUARD_EXTRA`; `GATE_M2` and `runs_maven` gone · after: 2 — [REQ-V420-02] [REQ-V420-03] [REQ-V420-08] [REQ-V420-09] [REQ-V420-12]
   Goal: with the key a gate run mounts the configured cache read-only and copies both parts in; without it, today's argv minus the acme mount
-  Read: design.md The key and the mount, Guards, Migration; `orchestrator/gatebox.py#argv`; `orchestrator/core.py#load_config`
+  Read: design.md The key and the mount, Guards, Migration; `orchestrator/gatebox.py#argv`; `orchestrator/config.py#load_config`
   Gate: `sh tests/gates.sh --docker --only G6` exits 0
 - [x] 4 **Fill command, stamp check, cache misses.** Test first, then `orchestrator/depcache.py`, `gatebox.argv(fill=)`, `specter_run.py cache`, the stamp check in both gate callers, `CACHE_MISS`, the no-task-path test · after: 3 — [REQ-V420-04] [REQ-V420-07] [REQ-V420-13]
   Goal: one command fills, proves and stamps a cache from the default branch's tip or a `--ref`, through the gate's own `docker run`; a run refuses an unstamped cache and holds on a miss; no task-run path reaches the fill

@@ -14,6 +14,7 @@ import signal
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import config
 import core
 import spend
 from platform_gh import Platform, PlatformError
@@ -99,7 +100,7 @@ def pass_once(cfg, plat, root, now=None):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="control.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--config", type=Path, default=core.STATE / "config.json")
-    cfg = core.load_config(p.parse_args(argv).config, token=False)  # it dispatches no agent
+    cfg = config.load_config(p.parse_args(argv).config, token=False)  # it dispatches no agent
     if not cfg["control_issue"]:
         core.die("organize.control_issue", "control.py needs one")
     plat = None

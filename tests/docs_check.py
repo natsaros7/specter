@@ -4,7 +4,7 @@
 Usage: python3 tests/docs_check.py (G4). One stdlib process, Python 3.8+. One `docs: ...` line per finding; exit 1 on any.
   keys      every key a `warn_unknown` call or an `org.get("<key>")` call in orchestrator/*.py names has a row, and every
             row names one of them
-  defaults  a top-level or organize.* row's Default is `json.dumps` of what core.load_config returns without the key
+  defaults  a top-level or organize.* row's Default is `json.dumps` of what config.load_config returns without the key
             (`-` for none, `= <key>` for another key's value)
   ranges    a Range `a..b` loads at a and b and is refused at a-1 and b+1; any other Range is text
   links     readme_check.broken_links over each `cite_docs` file of .specs/spec-kit.json that exists
@@ -26,6 +26,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "orchestrator"), str(ROOT / "kit" / "scripts")]  # kit first: tests/ has its own readme_check.py
+import config  # noqa: E402
 import core  # noqa: E402
 import readme_check  # noqa: E402
 sys.path.insert(0, str(ROOT / "tests"))  # tests first for this one: kit/scripts/org_check.py is the installed stub
@@ -75,13 +76,13 @@ def rows(text):
 
 
 def load(cfg):
-    """core.load_config's result for cfg, or None when it refuses it (exit 2)."""
+    """config.load_config's result for cfg, or None when it refuses it (exit 2)."""
     fd, path = tempfile.mkstemp(suffix=".json")
     with os.fdopen(fd, "w") as f:
         json.dump(cfg, f)
     try:
         with contextlib.redirect_stderr(io.StringIO()):
-            return core.load_config(path)
+            return config.load_config(path)
     except SystemExit:
         return None
     finally:
@@ -106,7 +107,7 @@ def check_keys(table, keys):
 def check_defaults(table):
     base, out = load(MINIMAL), []
     if base is None:
-        return ["%s: core.load_config refuses the minimal config %s" % (DOC, json.dumps(MINIMAL))]
+        return ["%s: config.load_config refuses the minimal config %s" % (DOC, json.dumps(MINIMAL))]
     for key, c in sorted(table.items()):
         if key == "runners" or ("." in key and not key.startswith("organize.")):
             continue  # shortcut: nested platform.* defaults are checked for presence only; upgrade when one gains a default.
@@ -118,7 +119,7 @@ def check_defaults(table):
         if cell.startswith("= ") and base.get(cell[2:].strip("`")) == got:
             continue
         if cell != want:
-            out.append("%s: %s: default %s in the doc, %s from orchestrator/core.py#load_config" % (DOC, key, cell, want))
+            out.append("%s: %s: default %s in the doc, %s from orchestrator/config.py#load_config" % (DOC, key, cell, want))
     return out
 
 

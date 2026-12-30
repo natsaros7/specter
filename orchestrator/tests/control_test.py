@@ -141,7 +141,7 @@ class Pass(unittest.TestCase):
         self.assertIn("- state: waiting (the Claude allowance is used up; next try at ", p.comments[0]["body"])
 
     def test_should_end_nothing_and_exit_1_when_github_cannot_be_read(self):
-        with mock.patch.object(control.core, "load_config", lambda *a, **k: CFG), \
+        with mock.patch.object(control.config, "load_config", lambda *a, **k: CFG), \
                 mock.patch.object(control, "Switch", side_effect=platform_gh.PlatformError("x")), \
                 mock.patch.object(control.os, "kill", side_effect=AssertionError), contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(control.main([]), 1)

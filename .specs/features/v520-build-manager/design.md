@@ -15,7 +15,7 @@ hand on deep, reviewed deep, recorded by the Board, named first under "Where to 
 | Bar item or Owns line | What runs | Where |
 |---|---|---|
 | Splits a wave into disjoint-file batches | Ready tasks in number order whose Touches do not overlap, at most `max_agents`; a task with no path list runs alone | `orchestrator/batch.py#form` (v090 task 14) |
-| At most 3 builders per feature team | `max_agents` must be 1 to 3 | `orchestrator/core.py#load_config` |
+| At most 3 builders per feature team | `max_agents` must be 1 to 3 | `orchestrator/config.py#load_config` |
 | A batch the machine can hold | The batch cut to `docker info`'s memory, journaled `batch_cut` | `orchestrator/batch_run.py#fit`, `orchestrator/batch_run.py#batch_of` |
 | Assigning each ready task to a builder | One child per member on its own clone at the tip, every exit collected | `orchestrator/batch_run.py#run_batch`, `orchestrator/task_loop.py#run_tasks` (v490) |
 | Retries once, then escalates | Builder, Builder retry, Planner fix round; a second red round that fails the same way halts `gates-repeat` before the Planner's round | `orchestrator/dispatch.py#ROUNDS`, `orchestrator/task.py#to_green` |

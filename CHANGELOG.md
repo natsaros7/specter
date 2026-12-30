@@ -5,6 +5,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, the config file is read by its own module
+
+- `load_config` and its runner checks moved from `orchestrator/core.py` to `orchestrator/config.py`, split into one function per
+  group of keys (runners, limits, runtime, boxes) and written as plain `if` checks. `core.py` goes from 400 to 299 lines and
+  no longer imports four of its own importers inside a function. Same keys, defaults, ranges and messages; `die` and
+  `warn_unknown` stay in `core.py`, where the platform and spend checks already reach them.
+- With two bad keys in one file, the one reported first can differ: the limits (`timeout_s`, `max_dispatches`, `max_agents`,
+  `preflight`) are now checked before the runtime and box keys.
+- Docs and specs that cite `orchestrator/core.py#load_config` now cite `orchestrator/config.py#load_config`; the task-run
+  diagram and the task-flow page are regenerated.
+
 ### Added, the gates run on every pull request into main
 
 - `.github/workflows/gates.yml` runs `sh tests/gates.sh --docker` on a pull request into `main`: a read-only token, no secrets,

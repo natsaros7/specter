@@ -1,8 +1,8 @@
-"""core: the library under specter_run.py's CLI: config, journal, the agent runner, git, the child environment (child_env), and the spec
-reading (task_items, ready_tasks, touches, preconditions) over the sibling kit's parsers. Every orchestrator file imports it as `core`."""
+"""core: the library under specter_run.py's CLI: the config error helpers (config.py reads the file), journal, the agent runner, git,
+the child environment (child_env), and the spec reading (task_items, ready_tasks, touches, preconditions) over the sibling kit's
+parsers. Every orchestrator file imports it as `core`."""
 import sys
 sys.dont_write_bytecode = True
-import hashlib
 import json
 import os
 import re
@@ -20,10 +20,7 @@ import toolchain
 from kitload import contract_fail, kit
 
 STATE = Path.home() / ".specter-run"  # config, journal/, STOP; outside any repo
-MODEL = re.compile(r"claude-[a-z]+-[0-9]+-[0-9]+")
-ROLES = ("planner", "builder", "inspector")
 ALIASES = {"generator": "builder", "reviewer": "inspector"}  # retired runner names: accepted for one release
-ENV_NAME = re.compile(r"[A-Z_][A-Z0-9_]*")
 FEATURE = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
@@ -37,104 +34,6 @@ def warn_unknown(obj, known, prefix=""):
         if k not in known:
             print(f"config: warning: unknown key: {prefix}{k} (ignored)", file=sys.stderr)
 
-
-def _runner(runners, role):
-    r = runners.get(role) if isinstance(runners, dict) else None
-    if not isinstance(r, dict):
-        die(f"runners.{role}", "missing")
-    warn_unknown(r, ("cmd", "model", "report", "env_pass"), f"runners.{role}.")
-    cmd = r.get("cmd")
-    if not isinstance(cmd, list) or not cmd or not all(isinstance(a, str) for a in cmd):
-        die(f"runners.{role}.cmd", "must be a non-empty list of strings")
-    model = r.get("model")
-    if not isinstance(model, str) or not MODEL.fullmatch(model):
-        die(f"runners.{role}.model", "must be a full model id like claude-opus-5-5")
-    runs = [cmd[i + 1] for i, a in enumerate(cmd[:-1]) if a == "--model"] + [a[8:] for a in cmd if a.startswith("--model=")]
-    if any(m != model for m in runs):  # the PR's reviewer line and the family check read model: it must be what cmd runs
-        die(f"runners.{role}.model", f"must match the --model in cmd ({', '.join(runs)})")
-    env_pass = r.get("env_pass", [])
-    if not isinstance(env_pass, list) or not all(isinstance(n, str) and ENV_NAME.fullmatch(n) for n in env_pass):
-        die(f"runners.{role}.env_pass", "must be a list of environment variable names like API_KEY")
-    return {"cmd": cmd, "model": model, "report": "file", "env_pass": env_pass}
-
-
-def load_config(path, token=True):
-    try:
-        data = Path(path).read_bytes()
-        raw = json.loads(data)
-    except OSError as e:
-        die("file", f"cannot read {path}: {e.strerror}")
-    except ValueError as e:
-        die("file", f"bad JSON in {path}: {e}")
-    if not isinstance(raw, dict):
-        die("file", "top level must be an object")
-    warn_unknown(raw, ("runtime", "container_allowed", "timeout_s", "max_dispatches", "max_agents", "runners", "passlist_model", "gate_image",
-                     "preflight", "gate_cpus", "gate_docker", "gate_cache", "box_image", "box_memory", "box_cpus", "queue", "platform", "egress_allow",
-                     "organize", "box_refuses"))
-    if isinstance(raw.get("runners"), dict):
-        rs = raw["runners"] = dict(raw["runners"])
-        for old, new in ALIASES.items():
-            if old in rs:
-                new in rs and die(f"runners.{old} and runners.{new} both set", f"keep runners.{new}")
-                print(f"config: warning: runners.{old} is a retired name: use runners.{new}", file=sys.stderr)
-                rs[new] = rs.pop(old)
-        warn_unknown(rs, ROLES, "runners.")
-    runners = {role: _runner(raw.get("runners"), role) for role in ROLES}
-    runners["inspector"]["model"] != runners["builder"]["model"] or die("runners.inspector.model", "must differ from runners.builder.model")
-    pm = raw.get("passlist_model")  # #656 P2: only the pass list's model, for a trial; None: runners.inspector's
-    pm is None or isinstance(pm, str) and MODEL.fullmatch(pm) and pm != runners["builder"]["model"] or die("passlist_model", "a full id, not the builder's")
-    type(t := raw.get("timeout_s", 2700)) is int and 60 <= t <= 14400 or die("timeout_s", "must be an integer from 60 to 14400")
-    runtime = raw.get("runtime", "host")
-    if runtime not in ("host", "container"):
-        die("runtime", "must be host or container")
-    allowed = raw.get("container_allowed")
-    if allowed is not None:
-        try:
-            ok = bool(re.fullmatch(r"\d{4}-\d{2}-\d{2} \S.*", allowed)) and datetime.strptime(allowed[:10], "%Y-%m-%d")
-        except (TypeError, ValueError):
-            ok = False
-        if not ok:
-            die("container_allowed", 'must be a string "<YYYY-MM-DD> <who>" with a real date')
-    if runtime == "container":
-        if not allowed:
-            die("runtime", 'container needs "container_allowed": "<YYYY-MM-DD> <who>"')
-        if token and not os.environ.get(BOX_TOKEN):  # token=False: a pass that dispatches no agent (#835)
-            die("runtime", f"container needs {BOX_TOKEN} in the environment (see README, Container runtime)")
-    if runtime == "host":  # the container example's runners (Bash, no permission prompts) must not run on the host
-        for role, r in runners.items():
-            if any(word in a for a in r["cmd"] for word in BOX_ONLY):  # substrings: --allowedTools=Bash, "Read,Bash", --x=bypassPermissions
-                die(f"runners.{role}.cmd", "Bash and permission bypass are for runtime container only")
-    images = {k: raw.get(k, d) for k, d in (("box_image", "specter-box:0.2"), ("gate_image", None))}
-    for k, v in images.items():
-        if v is not None and not (isinstance(v, str) and re.fullmatch(r"[a-z0-9][\w./:@-]*", v, re.A)):  # a leading "-" would parse as a docker flag
-            die(k, "must be an image reference like specter-box:0.2 (no leading dash)")
-    box_memory = raw.get("box_memory", "4g")
-    if not isinstance(box_memory, str) or not re.fullmatch(r"[1-9]\d*[mg]", box_memory):
-        die("box_memory", 'must be a string like "4g" or "512m"')
-    gate_cpus = raw.get("gate_cpus", box_cpus := raw.get("box_cpus", 2))  # the gate box's own quota: G6 shards only at 4+ CPUs (tests/gates.sh)
-    for k, v in (("box_cpus", box_cpus), ("gate_cpus", gate_cpus)):
-        type(v) in (int, float) and 0 < v <= 64 or die(k, "must be a number above 0 and up to 64")
-    if type(gate_docker := raw.get("gate_docker", False)) is not bool or gate_docker and (runtime != "container" or not images["gate_image"]):
-        die("gate_docker", "must be true or false; true needs runtime container and a gate_image with the docker CLI (gate.Dockerfile)")
-    md, agents = raw.get("max_dispatches", 7), raw.get("max_agents", 1)
-    type(md) is int and 1 <= md <= 7 or die("max_dispatches", "must be an integer from 1 to 7")
-    type(agents) is int and 1 <= agents <= 3 or die("max_agents", "must be an integer from 1 to 3 (tasks of one feature at once)")
-    ok = isinstance(refuses := raw.get("box_refuses", []), list) and len(refuses) <= 20  # #894: this account's managed rules
-    ok and all(isinstance(g, str) and g.strip("*/ ") and g[:3] != "**/" for g in refuses) or die("box_refuses", 'up to 20 globs like "*.sh" (`*` crosses `/`)')
-    pre = raw.get("preflight")
-    if pre is not None and (not isinstance(pre, list) or not pre or not all(isinstance(a, str) for a in pre)):
-        die("preflight", "must be a non-empty list of strings (a command)")
-    import board_queue, platform_gh, egress, depcache  # here: they import this module
-    (gate_cache := raw.get("gate_cache")) is None or depcache.name_ok(gate_cache, runtime) or die("gate_cache", depcache.WANT)
-    queue = raw.get("queue")
-    if queue is not None and board_queue.queue_of(queue) is None:
-        die("queue", 'must be {"owner": "<login>", "project": <number>}')
-    money = spend.limits(raw.get("organize"), runners, die)  # v500: organize.* limits, the pick label, the control issue
-    plat = platform_gh.parse(raw.get("platform"), runners)
-    return {"runtime": runtime, "platform": plat, "path": os.path.abspath(path), "sha256": hashlib.sha256(data).hexdigest(), "preflight": pre,
-            "container_allowed": allowed, "timeout_s": t, "max_dispatches": md, "max_agents": agents, "queue": board_queue.queue_of(queue),
-            **money, "runners": runners, "passlist_model": pm, **images, "box_memory": box_memory, "box_cpus": box_cpus, "box_refuses": refuses,
-            "gate_cpus": gate_cpus, "gate_docker": gate_docker, "gate_cache": gate_cache, "egress_allow": egress.allow(raw.get("egress_allow", egress.DEFAULT))}
 
 # the board is rendered on these only (each render reads up to MAX_RUNS journals): the events that start a run or an agent
 # step, so a new run and a running agent show at once, and the events that close a step

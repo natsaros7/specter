@@ -14,7 +14,7 @@ and adversarially.
 ## Depends on (by name, not re-specified)
 
 - v090 task 14: `orchestrator/batch.py#form`, the Touches rule and `max_agents` (1 to 3, default 1) in
-  `orchestrator/core.py#load_config`.
+  `orchestrator/config.py#load_config`.
 - v090 task 15: `record.py#plan_comment` under its lock, `gaterun.py#gate_lock` (one gate container at a time on the
   host), `gaterun.verdict`, and `task --batch <id>` (journaled on `task_start`).
 - v200: the task PR into `orch/<feature>/integration`, its own tick (`orchestrator/build.py#write_tick`, `tick`), and

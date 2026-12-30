@@ -29,7 +29,7 @@ from scan import pr_text, tilde
 from task_loop import RELEASE, Held
 from workspace import Workspace, lock, repo_key
 
-DEFAULT_BOX = "specter-box:0.2"  # specter_run.load_config's default box_image; operations_test.py pins the two equal
+DEFAULT_BOX = "specter-box:0.2"  # config.load_config's default box_image; operations_test.py pins the two equal
 CONTAINER = Path(__file__).resolve().parent / "container"
 TRACK = Path(__file__).resolve().parent.parent / "kit" / "scripts" / "track.py"  # the orchestrator's own copy, never the project's
 RUN_ID = re.compile(r"\d{8}T\d{6}-(\d+)")  # core.Journal's run id as organize.py and specter_run.py name it: <UTC time>-<pid>

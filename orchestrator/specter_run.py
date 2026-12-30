@@ -11,7 +11,8 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import batch
-from core import STATE, Journal, _show, _term_to_exit, load_config, preconditions, ready_tasks, touches
+from config import load_config
+from core import STATE, Journal, _show, _term_to_exit, preconditions, ready_tasks, touches
 from halt import Halt
 from spec_station import by_hand
 from workspace import Workspace

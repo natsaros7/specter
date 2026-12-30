@@ -2,7 +2,7 @@
 docs/overview/task-flow.html, called from docs_diagrams.py. Every fact label is read at generation time, never typed here:
 steps, checks, stations and on-failure kinds from docs/lifecycle.md; kinds, categories, rungs and causes from the rung map
 (orchestrator/escalation.py); the round list and the seat runner from orchestrator/dispatch.py; models from
-orchestrator/config.example.json; the AI-run cap and the dispatch timeout from orchestrator/core.py's load_config.
+orchestrator/config.example.json; the AI-run cap and the dispatch timeout from orchestrator/config.py's load_config.
 A kind the rung map lacks, a check id used but not defined, or a script step with no `path#symbol` raises: `check` exits 1.
 """
 import ast
@@ -41,12 +41,12 @@ def const(rel, name):
 
 
 def limits(runners):
-    """(max_dispatches, timeout_s) as core.load_config defaults them for a config with only the example's runners."""
-    import core  # noqa: PLC0415 - imports the kit through kitload: only when a view is drawn
+    """(max_dispatches, timeout_s) as config.load_config defaults them for a config with only the example's runners."""
+    import config  # noqa: PLC0415 - imports the kit through kitload: only when a view is drawn
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "config.json"
         p.write_text(json.dumps({"runners": runners}))
-        c = core.load_config(p)
+        c = config.load_config(p)
     return c["max_dispatches"], c["timeout_s"]
 
 

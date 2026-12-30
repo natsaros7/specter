@@ -152,7 +152,7 @@ Every step and check with its details on hover: [task-flow.html](overview/task-f
 
 | Id | Check | Verifies | Actor | Where |
 |---|---|---|---|---|
-| K01 | config schema | runner model ids, inspector model != builder model, runtime, container_allowed, box token, host refuses Bash, max_dispatches 1..7, story_usd, gate_docker only with runtime container and a gate_image | script | `orchestrator/core.py#load_config` |
+| K01 | config schema | runner model ids, inspector model != builder model, runtime, container_allowed, box token, host refuses Bash, max_dispatches 1..7, story_usd, gate_docker only with runtime container and a gate_image | script | `orchestrator/config.py#load_config` |
 | K02 | platform start | container runtime, platform section, token_cmd one line exit 0, stop label not set | script | `orchestrator/platform_gh.py#start` |
 | K03 | sandbox clean git repo | sandbox is a git repo with a clean tree | script | `orchestrator/prepare.py#precheck` |
 | K04 | feature preconditions | kebab feature, requirements/tasks at HEAD, Status In progress, no sub-numbered ids, no unticked DECISION, the kit's contract at HEAD is one this orchestrator drives, full spec_lint | script | `orchestrator/core.py#preconditions`, `orchestrator/kitload.py#contract_fail` |

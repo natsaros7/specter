@@ -19,6 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "orchestrator"))
 import platform_gh  # noqa: E402
+import config  # noqa: E402
 import core as sr  # noqa: E402
 
 TODAY = date.today().isoformat()
@@ -57,7 +58,7 @@ def main():
     ap.add_argument("--config", required=True)
     had = sr.BOX_TOKEN in os.environ
     os.environ.setdefault(sr.BOX_TOKEN, "unused")  # load_config wants it for a container runtime; this script runs no box
-    cfg = sr.load_config(ap.parse_args().config)
+    cfg = config.load_config(ap.parse_args().config)
     if not had:
         del os.environ[sr.BOX_TOKEN]
     plat = platform_gh.Platform(cfg, 0, NoJournal())

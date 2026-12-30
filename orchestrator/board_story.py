@@ -20,7 +20,7 @@ OWN = ("organize_stage", "organize_held")  # the events of a pass that worked th
 
 
 def cap_of(config):
-    """organize.story_usd of a run's config file; 15 (core.load_config's default) when it cannot be read."""
+    """organize.story_usd of a run's config file; 15 (config.load_config's default) when it cannot be read."""
     try:
         v = json.loads(Path(config).read_text()).get("organize", {}).get("story_usd", 15)
     except (OSError, TypeError, ValueError, AttributeError, RecursionError):

@@ -19,6 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import escalation
+import config
 import core
 import spend
 from final import Final
@@ -364,7 +365,7 @@ def main(argv=None):
     p.add_argument("--past", default="", help="issues an earlier pass printed on its `next-pick:` line, comma-separated: passed by for the next pick")
     p.add_argument("--survey", action="store_true", help="journal every pick's verdict (up_next, for the board) and carry none; writes nothing")
     args = p.parse_args(argv)
-    cfg = core.load_config(args.config, token=not (args.dry_run or args.survey))  # neither dispatches an agent (REQ-V390-05)
+    cfg = config.load_config(args.config, token=not (args.dry_run or args.survey))  # neither dispatches an agent (REQ-V390-05)
     org = json.loads(Path(cfg["path"]).read_text()).get("organize")
     cfg["status_issue"] = org.get("status_issue") if isinstance(org, dict) else None  # where story_end posts its digest (v260)
     if cfg["status_issue"] is not None and (type(cfg["status_issue"]) is not int or cfg["status_issue"] < 1):

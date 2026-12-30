@@ -16,7 +16,7 @@ MIB = 1 << 20
 
 
 def mem_bytes(size):
-    """core.load_config's box_memory ("4g", "512m") in bytes."""
+    """config.load_config's box_memory ("4g", "512m") in bytes."""
     return int(size[:-1]) * (1024 if size[-1] == "g" else 1) * MIB
 
 

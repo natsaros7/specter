@@ -17,7 +17,7 @@ from core import STATE, run_role, stop_requested, task_items, touches
 from stream import last_result, read_stdout
 from workspace import named, read_report, report_from_result, tail_text
 
-# shortcut: tier from the claude-<family> id (core.MODEL, kit/docs/model-routing.md); add
+# shortcut: tier from the claude-<family> id (config.MODEL, kit/docs/model-routing.md); add
 # runners.<role>.tier when MODEL admits non-Claude runners
 FAMILY_TIER = {"opus": "deep", "sonnet": "standard", "haiku": "light"}
 TIER_RANK = {"light": 0, "standard": 1, "deep": 2}

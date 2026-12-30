@@ -2,7 +2,7 @@
 
 Every key `specter-run` reads from its config: JSON at `~/.specter-run/config.json`, or the file `--config` names.
 Start from `orchestrator/config.example.json` (host runtime) or `orchestrator/config.container.example.json` (container
-runtime and platform mode). `orchestrator/core.py#load_config` reads the file: an unknown key prints a warning and is
+runtime and platform mode). `orchestrator/config.py#load_config` reads the file: an unknown key prints a warning and is
 ignored, a bad value exits 2 naming the key. `tests/docs_check.py` (G4) fails when this table and the code disagree on
 a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` means none: the key is optional and off.
 
@@ -59,7 +59,7 @@ a key, a top-level or `organize.*` default, or a `a..b` range. A Default of `-` 
 Read from the operator's shell, never from the config:
 
 - `CLAUDE_CODE_OAUTH_TOKEN`: the model credential for `runtime: container`, passed to the box by name only;
-  `orchestrator/core.py#load_config` exits 2 when it is unset, except for `organize.py --survey` and `--dry-run`, which
+  `orchestrator/config.py#load_config` exits 2 when it is unset, except for `organize.py --survey` and `--dry-run`, which
   dispatch no agent.
 - `SPECTER_EGRESS_WAIT_S`: seconds a container task waits for the egress relay's ready line (default 10, range above 0 up to
   300); a bad value halts `infra` before anything is made (`orchestrator/egress.py#start`).

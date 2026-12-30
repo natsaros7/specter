@@ -14,7 +14,7 @@ The bar on #597 for this seat is: "Splits a wave into disjoint-file batches, pic
 handles shell anchors". Most of it is in code, as scripts that decide without the seat:
 
 - **Batches.** `orchestrator/batch.py#form` picks ready tasks whose Touches do not overlap, at most `max_agents`
-  (`orchestrator/core.py#load_config` keeps it from 1 to 3); `orchestrator/batch_run.py#batch_of` cuts the batch to the
+  (`orchestrator/config.py#load_config` keeps it from 1 to 3); `orchestrator/batch_run.py#batch_of` cuts the batch to the
   Docker VM's memory and `orchestrator/batch_run.py#run_batch` runs one child per member (v090 task 14, v490).
 - **Retry once, then escalate.** `orchestrator/task.py#to_green` runs the rounds of `orchestrator/dispatch.py#ROUNDS`
   (Builder, Builder, Planner) and halts `gates` after the cap, or `gates-repeat` when two red rounds fail the same way;
