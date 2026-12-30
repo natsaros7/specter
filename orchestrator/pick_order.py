@@ -5,7 +5,7 @@ import re
 
 SPEC_LINE = re.compile(r"^Spec:[ \t]*(\S+)[ \t\r]*$", re.M)
 TITLE_MAX = 120  # an issue title as journaled: untrusted text, cut; the board escapes it
-WHY = ("next", "queued", "held", "stopped", "done", "guarded")  # verdict() and row() words, the board's too
+WHY = ("next", "queued", "held", "stopped", "done", "guarded", "waiting")  # verdict() and row() words, the board's too
 
 
 def verdict(at, issue, held, marker, merged, guarded):
@@ -24,6 +24,23 @@ def verdict(at, issue, held, marker, merged, guarded):
     if not m.get("feature") and not SPEC_LINE.search(issue.get("body") or "") and guarded():  # guard: ORCH_SELFTEST_ONLY=o30
         return "guarded", found, m  # a card naming only guarded paths: no spec dispatch (REQ-V260-03)
     return "next", found, m
+
+
+def waits(stage, step):
+    """True when only the maintainer moves the story on: a spec to approve, a decision task, the story PR to read, a closed spec PR."""
+    return stage == "stopped" or stage in ("spec-review", "decision", "review") and step.startswith("waiting:")
+
+
+def onward(past, issue, stage, step):
+    """organize's exit 0: before it, the last line that sends the driver past this story when only the maintainer moves it."""
+    if waits(stage, step):
+        print(f"next-pick: --past {','.join(map(str, (*past, issue)))}")
+    return 0
+
+
+def past_of(text):
+    """--past's issue numbers; anything else in it is dropped."""
+    return tuple(int(n) for n in text.split(",") if n.isascii() and n.isdigit())
 
 
 def row(at, issue, why):
