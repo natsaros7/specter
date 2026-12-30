@@ -5,6 +5,14 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Changed, orchestrator files no longer have a 400-line cap
+
+- `orchestrator/*.py` is off the `hygiene` budgets in `.specs/spec-kit.json` (maintainer's call). Five modules sat at 384 to 400
+  lines, and the cap was met by making code denser: control flow as `x or die(...)` expressions, test classes moved to another
+  file "for the line budget", a 3-line fix that needed two unrelated lines removed to fit. A file's size is now a review
+  question. The 80-line function budget and the 160-character line ratchet still apply to these files, and nothing changes
+  for the kit scripts or the shell files.
+
 ### Added, G6 fails when a test file is run by no section
 
 - A `*_test.py` runs only because a selftest section names it, or a test that one names imports it. A new test file that nobody
