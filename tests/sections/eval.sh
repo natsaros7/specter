@@ -103,6 +103,9 @@ j c2 '{"event":"usage","total_cost_usd":0.9}' '{"event":"commit","round":1}' '{"
 j c0 '{"event":"dispatched"}' '{"event":"escalated","category":"infra fault","kind":"infra","ts":"2026-01-01T00:00:02Z"}'
 printf 'E3\tg\t1\t1\t2\tc0\n' > "$TMP/c0.tsv"; sb "$TMP/c0.tsv" --label 0.9.9
 [ "$rc" = 2 ] && [ "$(rows 0.9.9)" = 0 ] && has "stopped on a host fault" || fail "31b: an infra stop wants exit 2 and no row (rc=$rc): $out"
+j c4 '{"event":"usage","total_cost_usd":0.3}' '{"event":"escalated","category":"infra fault","kind":"infra","ts":"2026-01-01T00:01:00Z"}'
+printf 'E4\tg\t1\t1\t60\tc4\n' > "$TMP/c4.tsv"; sb "$TMP/c4.tsv" --label 0.9.8  # a timeout after paid work is a result
+[ "$rc" = 0 ] && has "| 0.9.8 | 2026-01-02 | E4 | no | yes | 0 | 0 | 0.300 |" || fail "31b: an infra stop after paid work is scored (rc=$rc): $out"
 j c3 '{"event":"usage","total_cost_usd":1e308}' '{"event":"usage","total_cost_usd":1e308}' '{"event":"usage","total_cost_usd":-5}'
 printf 'E3\tg\t1\t1\t60\tc1\n' > "$TMP/c1.tsv"; sb "$TMP/c1.tsv" --label 1.0.0; [ "$rc" = 0 ] || fail "31b: cost baseline (rc=$rc): $out"
 has "| 1.0.0 | 2026-01-02 | E3 | no | yes | 0 | 0 | 0.400 | 1 min 0 s |"  # escalated at review, but its tier was the expected one
@@ -140,6 +143,8 @@ SBX="$KIT/examples/acme-shop/eval/sandbox.sh"
 for d in c1 c2; do HOME="$EH" sh "$SBX" "$EH/$d" --container >/dev/null 2>&1 || fail "31c: sandbox.sh --container ($d)"; done
 root() { git -C "$EH/$1" rev-list --max-parents=0 HEAD; }
 [ "$(root c1)" = "$(root c2)" ] || fail "31c: two sandboxes want one root commit"
+git -C "$EH/c1" ls-tree -r --name-only "$(root c1)" | grep -qvE '(^|/)pom\.xml$|^\.mvn/|^mvnw(\.cmd)?$' \
+  && fail "31c: the root commit holds more than the build files"
 [ ! -e "$EH/c1/.sdkmanrc" ] && [ -e "$EH/acme-eval/$(ls "$EH/acme-eval" | head -1)/E2/.sdkmanrc" ] || fail "31c: .sdkmanrc goes only with --container"
 grep -q '^distributionSha256Sum=80ffca22' "$EH/c1/.mvn/wrapper/maven-wrapper.properties" || fail "31c: --container pins Maven's .tar.gz"
 rc=0; sh "$RUN" --config "$EH/none.json" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: a missing config wants exit 2 (rc=$rc)"

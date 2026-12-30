@@ -36,6 +36,11 @@ if [ -n "${2-}" ]; then
   sed -i.bak "s/^distributionSha256Sum=.*/distributionSha256Sum=$tgz256/" "$w" && rm "$w.bak"
 fi
 git -C "$dir" init -q
+g() { git -C "$dir" -c user.name=specter-eval -c user.email=eval@example.invalid "$@"; }
+# The root commit is the build files alone, at a fixed date: it changes only when they do. A gate_cache's stamp names the root
+# (depcache.py refuses a cache filled from another repository), so one fill serves every sandbox until the poms change.
+g add -- pom.xml '*/pom.xml' .mvn mvnw mvnw.cmd
+GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z g commit -qm "chore: acme-shop build files"
 "$root/install.sh" "$dir" >/dev/null
 rules=$dir/.specs/steering/spec-rules.md
 # Gates rows only: the prose above the table also names ./mvnw.
@@ -44,8 +49,5 @@ n=$(grep '^| G[0-9b]* |' "$rules" | grep -cF "$to" || true)
 left=$(grep '^| G[0-9b]* |' "$rules" | grep -F './mvnw ' | grep -cvF "$to" || true)
 [ "$n" = 3 ] && [ "$left" = 0 ] || { echo "sandbox: expected 3 Maven Gates rows rewritten, got $n (left $left)" >&2; exit 1; }
 git -C "$dir" add -A
-# A fixed date: every sandbox of one specter commit then has the same root commit, so one filled gate_cache serves them all
-# (its stamp names the root; depcache.py refuses a cache filled from another repository).
-GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z git -C "$dir" -c user.name=specter-eval -c user.email=eval@example.invalid \
-    commit -qm "chore: acme-shop eval sandbox from specter $(git -C "$root" rev-parse --short HEAD)"
+g commit -qm "chore: acme-shop eval sandbox from specter $(git -C "$root" rev-parse --short HEAD)"
 echo "sandbox ready: $dir (3 Maven Gates rows $how)"
