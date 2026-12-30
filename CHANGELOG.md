@@ -5,6 +5,24 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-30
+
+More of the factory in code: the seats, parallel builders and the limits an unattended factory needs. With `max_agents`
+above 1 the organizer builds a story's ready tasks side by side, up to three, each in its own box (v490, #332). The Board
+meets in the factory on a seat's written question, through the new kit script `convene.py` (v480, #371), and a release
+the Build manager decides reaches the task's rerun (v520, #597). With `organize.final` the factory finishes a story
+without a session: it waits for the named checks, proves the change on the running app, has the whole story reviewed and
+marks the story PR ready; the maintainer still merges (v510). An unattended host has limits: the story budget is checked
+before every agent run, a day and a month limit cover the whole host, and one `specter:stop` label stops it (v500). The
+control room opens on the stories (v470) and can be watched from any browser behind a GitHub sign-in (v530). The queue no
+longer stops behind a story that waits on the maintainer, and gates still red after the Builder's fix round halt at once:
+the Planner's deep round is kept for review blockers. A task the box's account cannot write stops before it costs
+anything (#894), a builder's shell can no longer add or edit a CI workflow, and onboarding refuses a repository whose CI
+could leak to a factory branch. Specter's own gates now run on every pull request into `main`. Not yet proven by a live
+run: parallel builders on the pilot repository, the queue change and the fix-round change (selftests only). No config
+key was removed or changed its meaning; every new key is optional. The orchestrator is not installed into projects; an
+upgrade brings the new kit (`kit/docs/upgrading.md`, 0.18.0).
+
 ### Changed, the config file is read by its own module
 
 - `load_config` and its runner checks moved from `orchestrator/core.py` to `orchestrator/config.py`, split into one function per
