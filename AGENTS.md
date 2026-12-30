@@ -54,5 +54,7 @@ The gates' display names: G1 Yoda, G2 Sherlock, G3 Culling Game, G4 Black Mirror
 | G6 | Orchestrator selftest | `sh tests/gates.sh --only G6` |
 
 A release also refreshes `docs/overview/`: the deck, the roadmap, and any screenshot whose output changed.
+A release, and a role card or playbook change, also reruns the eval set and adds its rows to `docs/evals/scoreboard.md`
+(`examples/acme-shop/eval/README.md`); a `WORSE` line is looked into before the tag.
 
 Don't invent features of the kit. If these files don't answer something, say so.

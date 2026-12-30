@@ -61,3 +61,53 @@ has "0.000 USD exact"
 has "Unreadable journals (no line parsed, or a run that failed to read): rt-u"
 
 fi
+if sect 31b "eval scoreboard.py: one row per goal from the journals, and exit 1 when a goal got worse"; then
+SB="$KIT/examples/acme-shop/eval/scoreboard.py"; FX="$KIT/examples/acme-shop/eval/fixtures/report-table"; B="$TMP/board.md"
+sb() { rc=0; out=$(python3 -I "$SB" "$@" --state "$FX" --board "$B" --date 2026-01-02 2>&1) || rc=$?; }
+has() { printf '%s\n' "$out" | grep -qF -- "$1" || fail "31b: want '$1' in: $out"; }
+printf 'E1\tf\t1\t1\t300\trt-c\nE2\tf\t1\t0\t192\trt-a\nE2\tf\t2\t0\t160\trt-b\nE5\tf\t1\t1\t6\t-\n' > "$TMP/r1.tsv"
+sb "$TMP/r1.tsv" --label 0.1.0; [ "$rc" = 0 ] || fail "31b: a first run is the baseline, exit 0 (rc=$rc): $out"
+has "| 0.1.0 | 2026-01-02 | E1 | no | no | 2 | 3 | 0.400 | 5 min 0 s |"
+has "| 0.1.0 | 2026-01-02 | E2 | yes | no | 0 | 6 | 0.801 | 5 min 52 s |"  # task 2 came out routine / none, not routine / spot
+has "| 0.1.0 | 2026-01-02 | E5 | n/a | yes | 0 | 0 | 0.000 | 0 min 0 s |"
+has "baseline: 0.1.0 is the first run on the board"
+grep -q '^# Eval scoreboard' "$B" && [ "$(grep -c '^| 0.1.0 ' "$B")" = 3 ] || fail "31b: the board wants its header and three rows: $(cat "$B")"
+sb "$TMP/r1.tsv" --label 0.1.0
+[ "$rc" = 2 ] && [ "$(grep -c '^| 0.1.0 ' "$B")" = 3 ] || fail "31b: a label already on the board wants exit 2 and no row (rc=$rc): $out"
+printf 'E1\tf\t1\t1\t300\trt-c\nE2\tf\t1\t0\t192\trt-a\nE5\tf\t1\t0\t6\t-\n' > "$TMP/r2.tsv"  # E2 stops after task 1; E5 did not stop
+sb "$TMP/r2.tsv" --label 0.2.0; [ "$rc" = 1 ] || fail "31b: a worse goal wants exit 1 (rc=$rc): $out"
+has "WORSE E2: delivered in 0.1.0, not delivered now"
+has "WORSE E5: as expected in 0.1.0, not now"
+printf '%s\n' "$out" | grep -q "WORSE E1" && fail "31b: E1 was not delivered before either, so it is not worse: $out"
+[ "$(grep -c '^| 0.2.0 ' "$B")" = 3 ] || fail "31b: a worse run is still recorded"
+printf 'E2\tf\t1\t0\t192\trt-a\nE2\tf\t2\t0\t160\trt-b\n' > "$TMP/r3.tsv"
+sb "$TMP/r3.tsv" --label 0.3.0; [ "$rc" = 1 ] || fail "31b: goals missing from a run want exit 1 (rc=$rc): $out"
+has "WORSE E1: ran in 0.2.0, missing from this run"
+printf 'E2\tf\t1\t0\t192\t../x\n' > "$TMP/r4.tsv"; sb "$TMP/r4.tsv" --label 0.4.0; [ "$rc" = 2 ] || fail "31b: a path-like run id wants exit 2 (rc=$rc)"
+sb "$TMP/r1.tsv" --label 'a|b'; [ "$rc" = 2 ] || fail "31b: a label with a pipe wants exit 2 (rc=$rc)"
+
+fi; if sect 31c "eval run.sh: a sandbox per goal, runs.tsv from the journals that appear, E2's second task only after the first"; then
+RUN="$KIT/examples/acme-shop/eval/run.sh"; EH="$TMP/evalhome"; mkdir -p "$EH/state/journal"; printf '{}\n' > "$EH/cfg.json"
+# a stand-in for specter_run.py: task <feature> <n> journals one run; ord-155 escalates (rc 1), ord-142 stops with no run
+cat > "$EH/orch" <<'SH'
+#!/bin/sh
+[ "$3" = task ] && [ "$6" = --sandbox ] && [ "$(pwd -P)" = "$7" ] && [ -f "$7/.specs/features/$4/requirements.md" ] || exit 2
+case $4 in ord-142-*) exit 1 ;; esac
+echo '{"event":"task_start"}' > "$SPECTER_EVAL_STATE/journal/run-$4-$5.jsonl"
+case $4 in ord-155-*) exit 1 ;; esac
+g() { git -C "$7" -c user.name=t -c user.email=t@example.invalid "$@"; }
+g checkout -q -b t && echo x > "$7/x-$5.txt" && g add -A && g commit -qm "task $5" && git init -q --bare "$7.git" 2>/dev/null
+g push -q "$7.git" "t:refs/heads/orch/$4/task-$5" && g checkout -q - && g branch -q -D t
+SH
+chmod +x "$EH/orch"
+rc=0; out=$(HOME="$EH" SPECTER_EVAL_STATE="$EH/state" SPECTER_EVAL_ORCH="$EH/orch" \
+  sh "$RUN" --config "$EH/cfg.json" --out "$EH/out" E2 E3 E5 2>&1) || rc=$?
+[ "$rc" = 0 ] || fail "31c: run.sh exit (rc=$rc): $out"
+e2=ord-152-duplicate-order-cancelled
+want=$(printf '%s\n' "E2 $e2 1 0 run-$e2-1" "E2 $e2 2 0 run-$e2-2" "E3 ord-155-clock-rule 1 1 run-ord-155-clock-rule-1" \
+  "E5 ord-142-request-timestamp-validation 1 1 -")
+[ "$(cut -f1-4,6 "$EH/out/runs.tsv" | tr '\t' ' ')" = "$want" ] || fail "31c: runs.tsv: $(cat "$EH/out/runs.tsv") // $out"
+rc=0; sh "$RUN" --config "$EH/none.json" >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: a missing config wants exit 2 (rc=$rc)"
+rc=0; sh "$RUN" --config "$EH/cfg.json" E9 >/dev/null 2>&1 || rc=$?; [ "$rc" = 2 ] || fail "31c: an unknown goal wants exit 2 (rc=$rc)"
+
+fi

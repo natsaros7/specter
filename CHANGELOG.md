@@ -5,6 +5,15 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Added, the eval rerun and its scoreboard
+
+- `examples/acme-shop/eval/run.sh` reruns the eval goals E1 to E5 offline, a fresh sandbox per goal, and
+  `scoreboard.py` adds one row per goal to `docs/evals/scoreboard.md` from the journals: delivered, expected tier and
+  human line met, fix rounds, dispatches, cost, wall. It exits 1 when a goal is worse than in the release before
+  (delivered then and not now, expectation met then and not now, cost more than doubled). The eval set existed since
+  0.7.0 and was last run on 2026-12-02; nothing compared two runs. The release recipe in `AGENTS.md` now names the
+  rerun. Not run live yet: the board has no row until the first run with real agents.
+
 ## [0.18.0] - 2026-12-30
 
 More of the factory in code: the seats, parallel builders and the limits an unattended factory needs. With `max_agents`
