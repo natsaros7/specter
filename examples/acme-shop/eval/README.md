@@ -18,7 +18,7 @@ from the journals and appends one row per goal to [`docs/evals/scoreboard.md`](.
 1, after writing the rows, when a goal is worse than its last row there: delivered then and not now, its expected
 tier and human line met then and not now (E5: its stop at the DECISION), or its cost more than doubled. More fix rounds
 is a warning: one run is one sample. Delivered means pushed with `ready.py` saying ready; no human checked the code. A
-task that did not run (no token, a STOP) adds no row: fix the run and rerun. A second run of the same release needs its
+task that did not run (no token, a STOP) means nothing is written for the whole run: fix it and rerun. A second run of the same release needs its
 own label (`0.19.0-cards`), and may name only some goals (`run.sh ... E3`). It costs real tokens, a few dollars by the
 earlier reports, so it is not a gate. The procedure below is the same thing by hand, and E6 is still by hand.
 

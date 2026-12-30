@@ -116,7 +116,8 @@ RUN="$KIT/examples/acme-shop/eval/run.sh"; EH="$TMP/evalhome"; mkdir -p "$EH/sta
 cat > "$EH/orch" <<'SH'
 #!/bin/sh
 [ "$3" = task ] && [ "$6" = --sandbox ] && [ "$(pwd -P)" = "$7" ] && [ -f "$7/.specs/features/$4/requirements.md" ] || exit 2
-case $4 in ord-142-*) echo "task: preconditions failed: DECISION: task 1 is an unticked decision"; exit 2 ;; esac
+case $4 in ord-142-*) echo '{}' > "$SPECTER_EVAL_STATE/journal/other-work.jsonl"  # another job journals meanwhile
+  echo "task: preconditions failed: DECISION: task 1 is an unticked decision"; exit 2 ;; esac
 echo '{"event":"task_start"}' > "$SPECTER_EVAL_STATE/journal/run-$4-$5.jsonl"
 case $4 in ord-155-*) exit 1 ;; esac
 g() { git -C "$7" -c user.name=t -c user.email=t@example.invalid "$@"; }
