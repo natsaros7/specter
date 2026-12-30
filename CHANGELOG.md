@@ -16,6 +16,13 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 - Docs and specs that cite `orchestrator/core.py#load_config` now cite `orchestrator/config.py#load_config`; the task-run
   diagram and the task-flow page are regenerated.
 
+### Added, the gates run on every pull request into main
+
+- `.github/workflows/gates.yml` runs `sh tests/gates.sh --docker` on a pull request into `main`: a read-only token, no secrets,
+  the checkout action pinned by commit. Until now only the local pre-push hook ran the gates, and `--no-verify` skipped it.
+- `.specs/steering/autonomy.md` and `docs/guardrails.md` no longer say `main` has no branch protection and no CI: the two
+  `main` rulesets and this check are listed, with the limit that an admin can bypass them.
+
 ### Fixed, the spec lint reads a table row one way
 
 - `spec_lint.py` split a table row with three hand-written copies of the split; the drift table's copy left a NUL character in

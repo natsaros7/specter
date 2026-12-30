@@ -16,12 +16,12 @@ the factory, inspected deep and adversarially, recorded by the Board, first unde
 a hard stop to the Maintainer. Today `ready.py` still asks for the human on every task PR (#335).
 
 ## Guardrails
-<!-- Only true rows. Branch protection is not set on main, and the Gates run in a local pre-push hook only (no CI). That row stays undeclared: a local hook is not platform enforcement. -->
+<!-- Only true rows. An admin can bypass both main rulesets, so they bind the factory's bot and every non-admin, not the maintainer. -->
 | Guardrail | Enforced by | Verified |
 |---|---|---|
-| No direct or force push to the default branch | <branch protection or ruleset> (not set on main) | <YYYY-MM-DD> |
-| Gates run before every push (local pre-push hook) | local hook only, `--no-verify` skips it; <required status checks> (not set, no CI) | 2026-11-25 |
-| An agent job triggered by untrusted text runs read-only, without secrets | no such job, checked `.github/` (absent) | 2026-11-24 |
+| No direct or force push to the default branch | rulesets "main: PR and 1 approval" and "main: only admins update (O9)"; admins bypass | 2026-12-30 |
+| Gates run on every pull request into main | `.github/workflows/gates.yml`, a required status check of "main: PR and 1 approval"; the local pre-push hook runs them earlier and `--no-verify` skips only that | 2026-12-30 |
+| An agent job triggered by untrusted text runs read-only, without secrets | no agent job; the one workflow (`.github/workflows/gates.yml`) has `contents: read` and the repo holds no Actions secret | 2026-12-30 |
 | Scheduled chores run from a clean clone | no chores, checked this profile has no Chores section | 2026-11-24 |
 
 ## Evidence
