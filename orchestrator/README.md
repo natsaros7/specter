@@ -3,7 +3,8 @@
 The operator guide to specter's factory. `specter_run.py` runs one task of a spec through the Planner, Builder and Inspector
 agents (Claude only, the Inspector on a different model than the Builder) and ends at a pushed branch with a PR, or at a halt
 with a brief. `organize.py` carries one picked story through its tasks to a draft story PR. Neither is installed: `install.sh`
-copies nothing from this folder. Roles: [`kit/roles/README.md`](../kit/roles/README.md); walk-through:
+copies nothing from this folder. It needs Python 3.9 or newer (the kit runs on 3.8; the gates run this folder on 3.12).
+Roles: [`kit/roles/README.md`](../kit/roles/README.md); walk-through:
 [`docs/how-it-works.md`](../docs/how-it-works.md); every config key: [`docs/factory-config.md`](../docs/factory-config.md);
 the threat model and every guardrail: [`docs/guardrails.md`](../docs/guardrails.md#threat-summary).
 

@@ -1,5 +1,7 @@
 """v320 (#728), o7: the JDK from the base's root .sdkmanrc, and gate_docker's rootless sidecar, through a fake docker (a recorder
 in place of subprocess.run). Pure: no task run. Run: python3 gate_runtime_test.py"""
+import contextlib
+import io
 import os
 import subprocess
 import sys
@@ -39,6 +41,20 @@ class GateDockerTest(unittest.TestCase):
             "-e", "HOME=/tmp", "-e", "MAVEN_OPTS=-Duser.home=/tmp", "-e", "JAVA_TOOL_OPTIONS=-Duser.home=/tmp", "-e", "GATES_PASS_OUTPUT=1",
             "-v", "/base:/base:ro", "-v", "/exp:/exp:ro", "-w", "/exp", "img", "timeout", "-k", "10", "90", "sh", "-c", gatebox.PREP, "sh",
             "python3", "-I", "-B", "/base/.specs/kit/scripts/gates.py", "--specs", ".specs", "--file", "/base/.specs/steering/spec-rules.md"])
+
+    def test_should_keep_the_bodys_own_error_when_the_teardown_also_leaves_something(self):
+        def docker(cmd, **kw):  # every removal fails; the rest answers 0
+            return subprocess.CompletedProcess(cmd, int(cmd[1] in ("rm", "volume", "network") and "rm" in cmd[1:3]), "", "busy")
+        said = io.StringIO()
+        with mock.patch.object(gatebox.subprocess, "run", docker), contextlib.redirect_stderr(said):
+            with self.assertRaises(Halt) as got:
+                with gatebox.sidecar("g", {"gate_docker": True, "box_memory": "4g", "gate_cpus": 6, "timeout_s": 60}, {}):
+                    raise Halt(1, "the gate's own halt")
+            self.assertEqual(got.exception.reason, "the gate's own halt")
+            self.assertIn("left over g, g-docker, g-tree, g-net", said.getvalue())
+            with self.assertRaisesRegex(RuntimeError, "left over g, g-docker, g-tree, g-net"):  # a clean body: the leftovers are the error
+                with gatebox.sidecar("g", {"gate_docker": True, "box_memory": "4g", "gate_cpus": 6, "timeout_s": 60}, {}):
+                    pass
 
     def test_should_run_the_gate_in_its_own_sidecar_and_tear_it_down_when_the_gate_ends_or_times_out(self):
         for why, gate_rc in (("exit", 1), ("timeout", None), ("error", RuntimeError("boom"))):

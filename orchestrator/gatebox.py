@@ -300,5 +300,8 @@ def sidecar(name, cfg, env):
                                       (net, ("network", "rm", net)))
                 if (r := dk(*args)).returncode and not re.search(r"no such|not found|already in progress", r.stderr, re.I)]
         if left:
-            raise RuntimeError(f"gate sidecar: left over {', '.join(left)}; remove by hand: docker rm -fv {side} {name}; "
-                               f"docker volume rm {vol}; docker network rm {net}")
+            text = (f"gate sidecar: left over {', '.join(left)}; remove by hand: docker rm -fv {side} {name}; "
+                    f"docker volume rm {vol}; docker network rm {net}")
+            if sys.exc_info()[1] is None:
+                raise RuntimeError(text)
+            print(text, file=sys.stderr)  # the body's own error (a halt, a stop) is the one the caller must see
