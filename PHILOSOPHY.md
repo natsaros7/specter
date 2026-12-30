@@ -58,7 +58,7 @@ guesses cost a lot later.
 ## 11. One task, one gate, one fresh reviewer
 
 Work goes one task at a time. Each task ends with the project's gate, and a reviewer that didn't write the code
-looks at the frozen diff. A task gets two fix rounds, the Builder's retry and then a deep one; after that it escalates
+looks at the frozen diff. A task gets the Builder's retry, and a deep fix round for review blockers only; after that it escalates
 (`kit/docs/review-loop.md`).
 
 ## 12. Decisions block code

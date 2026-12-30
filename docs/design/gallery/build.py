@@ -641,7 +641,7 @@ def diagram_svg():
         if all(abs(x - bx) > 80 or abs(y - by) > 28 for bx, by in busy):
             o.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{r}" fill="{t["ink"]}" opacity="{op:.2f}"/>')
     o.append(f'<text x="32" y="48" class="serif ink" font-size="26">When the fix rounds run out</text>'
-             f'<text x="32" y="72" class="sans muted" font-size="14">#343 · a red check gets up to two fix rounds; then the Build '
+             f'<text x="32" y="72" class="sans muted" font-size="14">#343 · a red check gets one fix round, a review blocker two; then a '
              f'manager decides; if it reaches you, at most three options</text>')
     for a in range(3):
         o.append(S.pen(S.ink_line(*p[a], *p[a + 1], 700 + a)))
@@ -782,7 +782,7 @@ def explainer():
         ("You review the spec page", "You open the spec page. You pick one option for each open question. You copy one line back.",
          "Look and click, then paste one line.", '<span class="b code">code</span> REQ-V230-07, v230 spec_view.py'),
         ("The factory builds each task", "The Builder writes the code in a box. Your project's own gates run, then the Inspector reviews. "
-         "A red check gets up to two fix rounds: the Builder's, then the Planner's.",
+         "A red check gets the Builder's fix round; a review blocker can also get the Planner's.",
          "One task at a time by default, in a box.", '<span class="b code">code</span> orchestrator/specter_run.py'),
         ("Task PRs merge at the bar", "A green task PR merges into the integration branch. A PR the bar refuses is held for a person.",
          "Green merges. Refused waits.", '<span class="b code">code</span> kit/scripts/merge_bar.py · #368 v200'),
@@ -796,7 +796,7 @@ def explainer():
 <h1 class="xt">A card becomes a story PR <svg class="ul" viewBox="0 0 520 14" aria-hidden="true">{penv(S.ink_line(4, 8, 512, 6, 77), "pen")}</svg></h1>
 <p class="lead">Scroll the steps. The stage on the left lights what each step talks about; the rest fades.</p>
 <div class="xgrid"><div class="stage panel">{stage}
-  <div class="note"><div class="hand">WIP limit</div><p>One story at a time reaches its story PR before the next one opens.</p></div></div>
+  <div class="note"><div class="hand">WIP limit</div><p>One story is built at a time. One that waits on you is passed by.</p></div></div>
   <div class="steps">{sx}</div></div>
 """
     js = """<script>
