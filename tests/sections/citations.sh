@@ -96,6 +96,11 @@ fi; if sect 5k "ragged drift rows, prose does not set status, hostile names, mis
 K="$TMP/ragged"; mkdir -p "$K/.specs/features/f-two"
 printf '| # | Sev | Drift |\n|---|---|---|\n| D1 | hi |\n| D2 |\n' > "$K/.specs/drift.md"
 out=$(L --specs "$K/.specs" 2>&1 || true); echo "$out" | grep -q "^spec-lint:" && ! echo "$out" | grep -q Traceback || fail "ragged table crashed lint"
+# one row reader for every table (gates.split_row): an escaped pipe is a pipe in any cell, not only in the Drift text
+printf '| # | Sev | Drift |\n|---|---|---|\n| D\\|1 | a\\|b | c\\|d |\n' > "$K/.specs/drift.md"
+got=$(PYTHONDONTWRITEBYTECODE=1 python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import spec_lint, pathlib
+r = spec_lint.drift_rows(pathlib.Path(sys.argv[2]), None)[0]; print(r["id"], r["sev"], r["text"])' "$KIT/kit/scripts" "$K/.specs")
+[ "$got" = "D|1 a|b c|d" ] || fail "5k: escaped pipes in a drift row read as '$got'"
 printf '# F\n\nTracker: none.\n\n## Notes\nThe old status: Done flag is gone; unblocked on Monday.\n[REQ-F-02] x\n' > "$K/.specs/features/f-two/requirements.md"
 printf 'REQ-F-02\n' > "$K/.specs/features/f-two/design.md"
 printf -- '- [x] 1 a [REQ-F-02]\n- [ ] 2 b [REQ-F-02]\n' > "$K/.specs/features/f-two/tasks.md"
