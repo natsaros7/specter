@@ -3,7 +3,7 @@
 # Pinned by digest (the multi-arch index). To move it: docker buildx imagetools inspect eclipse-temurin:<tag>
 FROM eclipse-temurin:21.0.13_9-jdk-noble@sha256:bc12ebd88ffa6dda0092940e179365b05aef8d813b867f9df5a1f168c9a44feb
 ARG CLAUDE_VERSION=2.1.332
-RUN apt-get update && apt-get install -y --no-install-recommends git python3 curl ca-certificates \
+RUN apt-get update && apt-get install -y --no-install-recommends git python3 curl ca-certificates unzip \
  && rm -rf /var/lib/apt/lists/* \
  && HOME=/tmp/ci curl -fsSL https://claude.ai/install.sh | HOME=/tmp/ci bash -s "$CLAUDE_VERSION" \
  && cp -L /tmp/ci/.local/bin/claude /usr/local/bin/claude && rm -rf /tmp/ci \

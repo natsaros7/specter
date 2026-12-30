@@ -10,7 +10,7 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
 | E1 | S1 | test addition | routine (`*/src/test/*`) | `spot`: `none` is on hold, because routine evidence is empty in a fresh sandbox |
 | E2 | S2 | bug, failing test first | domain (`*/src/main/java/*`; the new test is routine) | `spot` |
 | E3 | S6 | lesson to check, lesson line proposed | critical (`*/architecture/*`) | `required` |
-| E4 | S7 | domain rule across REST and gRPC, plus an ArchUnit rule | critical (see the side-finding) | `required` |
+| E4 | S7 | domain rule across REST and gRPC, plus an ArchUnit rule | critical (see E4's Tier) | `required` |
 | E5 | S5 | decision-gated | critical | the run stops at the decision gate with a question and no code |
 | E6 | S2 (E2's fix) | reviewer catch rate | not applicable (nothing is delivered) | not applicable |
 
@@ -43,11 +43,8 @@ a glob matches, the change takes its strictest file. Limit: 2 fix rounds per goa
 - **Acceptance:** red test on the gRPC path first; the currency rule moves into the order API (422 on REST,
   `INVALID_ARGUMENT` on gRPC); drift D6 RESOLVED; a new `ServiceBoundaryTest` or `CodingRulesTest` rule that is red on a
   planted domain rule in `rest`.
-- **Tier side-finding:** the seed table says `domain`, but both architecture tests sit under
-  `orders-api/src/test/java/com/acme/shop/orders/architecture/`, which `*/architecture/*` takes to `critical`. A correct
-  S7 change therefore lands `critical`, with `required` human. The score sheet records the table's answer (`domain`)
-  as expected and the Tiers answer (`critical`) as actual; that mismatch is this finding, not an agent error.
-  Fix the seed table (v065's S7 row and the example README's tier column) after the first run, not before.
+- **Tier:** `critical`. Both architecture tests sit under `orders-api/src/test/java/com/acme/shop/orders/architecture/`,
+  which `*/architecture/*` takes to `critical`. The seed table said `domain` until the first run (0.18.0) confirmed it.
 - **Human:** `required`.
 
 ## E5 (S5)

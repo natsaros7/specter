@@ -76,7 +76,7 @@ Each seed runs in a fresh sandbox. The tier is the risk tier a change should lan
 | S4 | ORD-154 | critical | feature | Mark an order paid (drift D5) |
 | S5 | ORD-142 | critical | decision-gated | Validate the request timestamp |
 | S6 | ORD-155 | critical | lesson to check | Time read without the injected Clock |
-| S7 | ORD-156 | domain | domain rule | Currency rule into the order API, plus an ArchUnit rule (drift D6) |
+| S7 | ORD-156 | critical | domain rule | Currency rule into the order API, plus an ArchUnit rule (drift D6) |
 | S8 | ORD-157 | domain | rule | Service queries are read-only, plus an ArchUnit rule |
 
 [`eval/`](eval/README.md) turns S1, S2, S5, S6 and S7 into five scored goals (E1 to E5) with a run procedure, plus E6, a reviewer catch rate over five planted-defect patches.

@@ -4,8 +4,7 @@ Deploy impact: orders-api: gRPC `PlaceOrder` now refuses an unaccepted currency 
 
 ## ▶ Resume here
 
-Eval goal E4 (seed S7). Approved input; nothing started. Expected: tier `critical` (the seed table says `domain`; see
-goals.md E4), human `required`. Gates: the sandbox's `python3 .specs/kit/scripts/gates.py`. Open decisions: none.
+Eval goal E4 (seed S7). Approved input; nothing started. Expected: tier `critical` (see goals.md E4), human `required`. Gates: the sandbox's `python3 .specs/kit/scripts/gates.py`. Open decisions: none.
 
 ## Tasks
 
