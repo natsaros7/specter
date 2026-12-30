@@ -3,7 +3,7 @@
 Owner: Build manager
 
 A specter-run does this loop in code (`orchestrator/task.py` and `orchestrator/task_loop.py`, in the specter repo, not installed):
-one task, its gates and two fix rounds, then the bar, or a halt routed to the Build manager's seat. A session acting in that seat follows this playbook.
+one task, its gates and up to two fix rounds (the second for review blockers only), then the bar, or a halt routed to the Build manager's seat. A session acting in that seat follows this playbook.
 
 Execute a feature one task at a time. **Run on:** the light tier (a small model is enough when the task is well defined).
 A planned trust-layer task is built by hand on deep, never by the factory, inspected deep and adversarially, recorded by the

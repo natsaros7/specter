@@ -31,7 +31,8 @@ Organizer.
   A specter-run lists those tasks in the story's retro input for you.
 - Shell blocks (the coordinator's reading of the seat's bar, open to the maintainer's correction): a builder that cannot
   write a shell file writes exact blocks (old line, new line, why), and the session acting in this seat pastes them. In a
-  factory run no code handles a shell block yet (#894): a writer that asks for a decision halts as a `decision` at this seat.
+  factory run no code pastes a shell block. A task whose Touches name a file the box's account refuses (CI workflows, and the
+  run config's `box_refuses`) stops before any agent as `box-path`, and a human lands that file (#894).
 
 ## Decides alone
 
