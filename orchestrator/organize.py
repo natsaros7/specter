@@ -6,8 +6,8 @@ only state is the bot's story marker comment on the picked issue and its journal
 the integration tip, until a task PR waits for the merge bar). From stage `tasks` on, task 4's draft story PR opens once the
 integration branch is ahead of the default branch; at `close` its scripted sections are filled and the retro input is posted,
 then the operations seat's story end (v260: cleanup and the digest), retried at `review` until the marker's `cleaned` names the tip.
-Exit: 0 waiting on a person or nothing picked, 1 held or waiting on holds (or an unreadable list: nothing starts), 2 bad input,
-3 stopped, 4 a task PR waits for the bar: the last stdout line is `bar-merge: #<pr> feature=<f>` (tests/live/factory/line.py merges it).
+Exit: 0 waiting on a person or nothing picked (`next-pick: --past <n>` last: the driver passes that story by), 1 held or waiting on holds (or an
+unreadable list: nothing starts), 2 bad input, 3 stopped, 4 a task PR waits for the bar: the last line is `bar-merge: #<pr> feature=<f>` (line.py merges it).
 --dry-run writes nothing to the platform or the remote. --survey journals every pick's verdict (up_next, REQ-V390-02) and carries none."""
 import sys
 sys.dont_write_bytecode = True
@@ -97,15 +97,15 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
     def pr(self, head, num, fields="number,state"):
         return next((p for p in self.plat.prs(fields, "--head", head) if str(p["number"]) == num), None)
 
-    def choose(self, survey=False):
+    def choose(self, survey=False, past=()):
         """The oldest valid pick whose story is neither held, stopped, done nor guarded (pick_order.verdict decides); a story released
         later is taken again in pick order. Journals the pass's pick order (up_next, REQ-V390-02): picks after the carried one are
-        queued, unread. survey: every pick gets its verdict and none is carried (organize.py --survey)."""
+        queued, unread. survey: every pick gets its verdict and none is carried (--survey). past: --past's issues, passed by unread."""
         rows, chosen, nexts = [], None, 0
         for at, i, ev in self.picked():
             n = i["number"]
-            if chosen:
-                rows.append(pick_order.row(at, i, "queued"))
+            if chosen or n in past:
+                rows.append(pick_order.row(at, i, "queued" if chosen else "waiting"))
                 continue
             try:
                 why, found, m = pick_order.verdict(at, i, self.held(i, ev), lambda: self.marker(n),
@@ -298,7 +298,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
         print("organize: pick order journaled (up_next)")
         return 0
 
-    def run(self):
+    def run(self, past=()):
         miss = self.plat.missing_labels((self.cfg.get("pick_label", PICK), *LABELS[1:]))
         if miss:
             print("organize: missing labels; create them:", *[f"  gh label create {n} --repo {self.plat.repo}" for n in miss], sep="\n")
@@ -311,11 +311,11 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 self.journal.write("preflight_refused", what=r.what, fix=r.fix)
                 print(f"preflight: {r.what}; fix: {r.fix}")
                 return 2
-        s = st = None
+        s = st = step = None
         try:
-            s = self.choose()
+            s = self.choose(past=past) if past else self.choose()  # the stubs of older tests take no argument
             if s is None:
-                print("organize: no story to carry (nothing picked, or every pick is held, stopped or done)")
+                print(f"organize: no story to carry (nothing picked, or every pick is {'passed by, ' * bool(past)}held, stopped or done)")
                 return 0
             self.plat.issue = s.n  # the stop label is read on the picked issue
             self.cfg["story_usd"] = self.cfg.get("story_usd", 15) + spend.more(s.ev, s.at, self.human) * self.cfg.get("more_usd", 3)
@@ -325,7 +325,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
             self.journal.write("organize_stage", issue=s.n, repo=self.plat.repo, stage=st, step=step, feature=s.m.get("feature"), dry_run=self.dry)
             print(f"story #{s.n}: stage {st}; next: {step}")
             if self.dry:
-                return 0
+                return pick_order.onward(past, s.n, st, step)
             if st in ("tasks", "bar-merge", "decision", "close"):
                 self.story_pr(s, s.m["feature"])
             if st == "stopped":
@@ -352,7 +352,7 @@ class Organizer(TaskLoop, StoryPR, Operations, SpecReview, Inspection, Final):
                 print(f"story #{s.n}: stage {st}; next: {step}")
         except Held as h:
             return self.hold(h, st, s and s.m.get("feature"))
-        return 0
+        return pick_order.onward(past, s.n, st, step)
 
 
 def main(argv=None):
@@ -361,6 +361,7 @@ def main(argv=None):
     p.add_argument("--config", type=Path, default=core.STATE / "config.json")
     p.add_argument("--sandbox", type=Path, required=True, help="the checkout the story's tasks run in (the task loop, v210 task 3)")
     p.add_argument("--dry-run", action="store_true", help="print the stage and the next step; write nothing to the platform or the remote")
+    p.add_argument("--past", default="", help="issues an earlier pass printed on its `next-pick:` line, comma-separated: passed by for the next pick")
     p.add_argument("--survey", action="store_true", help="journal every pick's verdict (up_next, for the board) and carry none; writes nothing")
     args = p.parse_args(argv)
     cfg = core.load_config(args.config, token=not (args.dry_run or args.survey))  # neither dispatches an agent (REQ-V390-05)
@@ -382,7 +383,7 @@ def main(argv=None):
         return 2
     try:
         org = Organizer(plat, journal, args.dry_run or args.survey, cfg, sandbox)
-        return org.survey() if args.survey else org.run()
+        return org.survey() if args.survey else org.run(pick_order.past_of(args.past))
     except Stop as e:
         journal.write("stopped", reason=str(e), round=0)
         print(f"stopped: {e}")

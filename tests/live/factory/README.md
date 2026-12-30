@@ -1,6 +1,6 @@
 # line.py: the organizer's hand driver
 
-`line.py` drives `orchestrator/organize.py` on one repository until the story waits on a person. How to onboard a repository,
+`line.py` drives `orchestrator/organize.py` on one repository until every picked story waits on a person. How to onboard a repository,
 write the config, prepare a story, release holds and stop a run: [`docs/run-the-factory.md`](../../../docs/run-the-factory.md).
 This page holds only what is specific to the driver, with that guide's placeholders: `<specter>`, `<run>` and the sandbox `<src>`.
 

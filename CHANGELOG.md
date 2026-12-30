@@ -11,6 +11,23 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   named ran nowhere and every gate stayed green. The orchestrator's lint section now fails and prints the file's name. All 55 test
   files of today are named; this changes nothing for them.
 
+### Fixed, a spec lint that hangs no longer holds a run
+
+- The preflight runs the project's own `spec_lint.py` from HEAD on the host. It was the one child process there with no time
+  limit, so a lint that never answered held the run, and the lock it had taken, until someone killed it. It now gets 120 seconds
+  (it answers in under one), and a run that hits the limit stops with `spec_lint: no answer in 120 s`, as any other lint failure does.
+
+### Changed, the queue no longer stops behind a story that waits on you
+
+- A picked story that only the maintainer can move (spec approval, a decision task, the story PR's review, a closed spec PR) no
+  longer keeps every later pick queued. Its organizer pass ends with a last line `next-pick: --past <issues>`, and the driver
+  (`tests/live/factory/line.py`) starts the organizer again with `--past`: that pass carries the next pick. Up next shows a
+  passed-by story as `waiting`. After each merge the driver reads the waiting stories again, so an approval is picked up.
+  That costs one more organizer start per waiting story after each merge (its preflight and pick reads, no agent).
+- Run by hand without the driver, `organize.py` behaves as before, plus that last line.
+- Mind the order of dependent stories: a later story is now specified and built from the default branch while an earlier one
+  still waits for its merge, so it does not see the earlier story's code. Pick a story that builds on another after that one merged.
+
 ### Added, onboarding refuses a repo whose CI could leak to a factory branch
 
 - `onboard.py` reads the repo's Actions settings before it creates anything. It passes when Actions are off, or when a CI run of

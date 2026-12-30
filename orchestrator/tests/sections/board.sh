@@ -6,6 +6,7 @@ ut=$(python3 -B "$O/tests/control_room_view_test.py" 2>&1) || fail "o8: control_
 ut=$(python3 -B "$O/tests/journey_test.py" 2>&1) || fail "o8: journey_test.py failed (v380 follow a task): $ut"
 ut=$(python3 -B "$O/tests/floor_test.py" 2>&1) || fail "o8: floor_test.py failed (v380 follow a task, the view): $ut"
 ut=$(python3 -B "$O/tests/up_next_test.py" 2>&1) || fail "o8: up_next_test.py failed (v390 up next): $ut"
+ut=$(python3 -B "$O/tests/queue_test.py" 2>&1) || fail "o8: queue_test.py failed (the queue passes a waiting story): $ut"
 ut=$(python3 -B "$O/tests/waiting_prs_test.py" 2>&1) || fail "o8: waiting_prs_test.py failed (v400 waiting PRs): $ut"
 ut=$(python3 -B "$O/tests/story_view_test.py" 2>&1) || fail "o8: story_view_test.py failed (v470 stories first): $ut"
 # tl: the followed run's timeline JSON on stdin, then a Python expression over it as t
