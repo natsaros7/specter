@@ -5,6 +5,12 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
 
 ## [Unreleased]
 
+### Fixed, a spec lint that hangs no longer holds a run
+
+- The preflight runs the project's own `spec_lint.py` from HEAD on the host. It was the one child process there with no time
+  limit, so a lint that never answered held the run, and the lock it had taken, until someone killed it. It now gets 120 seconds
+  (it answers in under one), and a run that hits the limit stops with `spec_lint: no answer in 120 s`, as any other lint failure does.
+
 ### Changed, the queue no longer stops behind a story that waits on you
 
 - A picked story that only the maintainer can move (spec approval, a decision task, the story PR's review, a closed spec PR) no
