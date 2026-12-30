@@ -1,0 +1,22 @@
+# The gates of AGENTS.md on every pull request into main, in the same pinned container the pre-push hook uses.
+# The job holds a read-only token and no secret (orchestrator/onboard.py#actions checks that for a factory repo), so a
+# pull request's own code can run here. Required on main by the ruleset "main: PR and 1 approval".
+name: gates
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: gates-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  gates:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0  # gates.sh reads the merge base with origin/main and the last release tag
+          persist-credentials: false
+      - run: sh tests/gates.sh --docker

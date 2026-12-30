@@ -67,7 +67,7 @@ Pull the main branch before asserting code facts. Cite `path:line`. Never assume
    | G1 | Shell syntax of every shell file, and hygiene | `sh tests/gates.sh --docker --only G1` | |
    | G2 | Example specs lint and citations | `sh tests/gates.sh --docker --only G2` | `examples/acme-shop/*` `kit/*` `tests/gates.sh` `.specs/spec-kit.json` |
    | G3 | Selftest | `sh tests/gates.sh --docker --only G3` | `tests/*` `kit/*` `orchestrator/*` `examples/*` `install.sh` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `VERSION` `.githooks/*` `.specs/README.md` `.specs/spec-kit.json` `.specs/steering/*` `.specs/features/*` `.specs/kit` `docs/reference.md` `*.py` `*.sh` |
-   | G4 | Specter's own specs and README | `sh tests/gates.sh --docker --only G4` | `.specs/*` `docs/*` `kit/*` `orchestrator/*` `tests/*` `examples/*` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `GO.md` `PHILOSOPHY.md` `SECURITY.md` `LICENSE` `VERSION` `install.sh` `.githooks/*` `*.py` `*.sh` |
+   | G4 | Specter's own specs and README | `sh tests/gates.sh --docker --only G4` | `.specs/*` `docs/*` `kit/*` `orchestrator/*` `tests/*` `examples/*` `README.md` `AGENTS.md` `CLAUDE.md` `CHANGELOG.md` `GO.md` `PHILOSOPHY.md` `SECURITY.md` `LICENSE` `VERSION` `install.sh` `.githooks/*` `.github/*` `*.py` `*.sh` |
    | G6 | Orchestrator selftest | `sh tests/gates.sh --docker --only G6` | `orchestrator/*` `kit/*` `tests/live/*` `examples/acme-shop/scripts/*` `examples/acme-shop/.specs/steering/*` `.specs/spec-kit.json` `*.py` `*.sh` |
 
 2. `tasks.md` fully ticked and `Status: Done <date> (<branch, commit or PR>)` set; affected `domains/` (and `system/`) docs updated in the same commit (§8).
