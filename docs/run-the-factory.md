@@ -148,7 +148,8 @@ Then start the driver, from `<specter>`:
 python3 tests/live/factory/line.py --config <run>/config.json --sandbox <src> --clone <clone>
 ```
 
-The driver runs until the story waits on a person or on a hold, and merges each task PR into `orch/<feature>/integration`
+The driver runs until every picked story waits on a person or one is on a hold (a story only the maintainer can move is passed
+by for the next pick: organize's last line `next-pick: --past <issues>`), and merges each task PR into `orch/<feature>/integration`
 (`orchestrator/prepare.py#integration`) at the bar. The agent starts it again at each wait point: after the pick, after the
 spec merge, after a released hold. A task that changed a gate script or toolchain pin it names (`scripts/`, `mvnw`,
 `.sdkmanrc`) ends on a draft task PR for the maintainer (`orchestrator/publish.py#hold`): the agent tells the maintainer,

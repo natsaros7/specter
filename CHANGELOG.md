@@ -11,6 +11,17 @@ The installed version is stamped into each project (`.specs/kit/VERSION`; a `spe
   blockers (and a red spec check, whose proposal is the maintainer's fix). In the run journals, all 7 deep rounds that started
   from red gates ended red; both that started from review blockers went green.
 
+### Changed, the queue no longer stops behind a story that waits on you
+
+- A picked story that only the maintainer can move (spec approval, a decision task, the story PR's review, a closed spec PR) no
+  longer keeps every later pick queued. Its organizer pass ends with a last line `next-pick: --past <issues>`, and the driver
+  (`tests/live/factory/line.py`) starts the organizer again with `--past`: that pass carries the next pick. Up next shows a
+  passed-by story as `waiting`. After each merge the driver reads the waiting stories again, so an approval is picked up.
+  That costs one more organizer start per waiting story after each merge (its preflight and pick reads, no agent).
+- Run by hand without the driver, `organize.py` behaves as before, plus that last line.
+- Mind the order of dependent stories: a later story is now specified and built from the default branch while an earlier one
+  still waits for its merge, so it does not see the earlier story's code. Pick a story that builds on another after that one merged.
+
 ### Added, onboarding refuses a repo whose CI could leak to a factory branch
 
 - `onboard.py` reads the repo's Actions settings before it creates anything. It passes when Actions are off, or when a CI run of

@@ -352,8 +352,11 @@ readable, 2 bad config, 3 stopped. Use: [An unattended factory](../docs/run-the-
 `organize.py --sandbox <dir> [--dry-run]` carries one card the maintainer labelled `specter:pick` (`organize.pick_label`; oldest first, one story at
 a time unless one is held) to a draft story PR. One call reads the story's stage, prints `story #<n>: stage <s>; next:
 <step>`, takes that step and exits; its state is the bot's marker comment and its journal, with no daemon. Each pass journals
-its pick order as `up_next` (each pick with its verdict from `pick_order.py`, those after the carried one `queued`) at no extra
-platform call; `--survey` journals every pick's verdict and takes no step (a dry run, exit 0). The spec station
+its pick order as `up_next` (each pick with its verdict from `pick_order.py`, one named by `--past` `waiting`, those after the carried one `queued`) at no extra
+platform call; `--survey` journals every pick's verdict and takes no step (a dry run, exit 0). A story only the maintainer can move
+(spec approval, a decision task, the story PR's review, a closed spec PR) ends its pass with a last line `next-pick: --past <issues>`;
+`line.py` then starts the organizer again with `--past`, which passes those stories by and carries the next pick. Each story keeps
+its own pass and journal. The spec station
 opens `orch/<feature>/spec` as a PR; the maintainer merges it; `task_loop.py` runs one `specter_run.py task` child at a time
 within `organize.story_usd`, or above `max_agents: 1` the pass's batch at once (`batch_run.py`, v490: `plan`'s batch, cut to what the Docker
 VM's memory holds, each member a child on its own clone of the sandbox at the tip under `<state>/work/batch-<id>/`; every exit is
