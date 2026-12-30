@@ -103,7 +103,14 @@ j c2 '{"event":"usage","total_cost_usd":0.9}' '{"event":"commit","round":1}' '{"
 j c0 '{"event":"dispatched"}' '{"event":"escalated","category":"infra fault","kind":"infra","ts":"2026-01-01T00:00:02Z"}'
 printf 'E3\tg\t1\t1\t2\tc0\n' > "$TMP/c0.tsv"; sb "$TMP/c0.tsv" --label 0.9.9
 [ "$rc" = 2 ] && [ "$(rows 0.9.9)" = 0 ] && has "stopped on a host fault" || fail "31b: an infra stop wants exit 2 and no row (rc=$rc): $out"
-j c4 '{"event":"usage","total_cost_usd":0.3}' '{"event":"escalated","category":"infra fault","kind":"infra","ts":"2026-01-01T00:01:00Z"}'
+TO='"reason":"timeout after 900s (builder)"'
+for k in '"kind":"docker"' '"kind":"preflight"' '"kind":"infra","reason":"gate cache miss"' "\"kind\":\"infra\",$TO"; do  # host faults
+  c='{"event":"usage","total_cost_usd":0.3}'; [ "$k" = "\"kind\":\"infra\",$TO" ] && c='{"event":"usage","total_cost_usd":0}'
+  j c5 "$c" "{\"event\":\"escalated\",\"category\":\"x\",$k,\"ts\":\"2026-01-01T00:01:00Z\"}"
+  printf 'E4\tg\t1\t1\t60\tc5\n' > "$TMP/c5.tsv"; sb "$TMP/c5.tsv" --label 0.9.7
+  [ "$rc" = 2 ] && has "stopped on a host fault" || fail "31b: a host fault ($k) must write nothing (rc=$rc): $out"
+done
+j c4 '{"event":"usage","total_cost_usd":0.3}' "{\"event\":\"escalated\",\"category\":\"infra fault\",\"kind\":\"infra\",$TO,\"ts\":\"2026-01-01T00:01:00Z\"}"
 printf 'E4\tg\t1\t1\t60\tc4\n' > "$TMP/c4.tsv"; sb "$TMP/c4.tsv" --label 0.9.8  # a timeout after paid work is a result
 [ "$rc" = 0 ] && has "| 0.9.8 | 2026-01-02 | E4 | no | yes | 0 | 0 | 0.300 |" || fail "31b: an infra stop after paid work is scored (rc=$rc): $out"
 j c3 '{"event":"usage","total_cost_usd":1e308}' '{"event":"usage","total_cost_usd":1e308}' '{"event":"usage","total_cost_usd":-5}'

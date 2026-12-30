@@ -40,7 +40,7 @@ g() { git -C "$dir" -c user.name=specter-eval -c user.email=eval@example.invalid
 # The root commit is the build files alone, at a fixed date: it changes only when they do. A gate_cache's stamp names the root
 # (depcache.py refuses a cache filled from another repository), so one fill serves every sandbox until the poms change.
 g add -- pom.xml '*/pom.xml' .mvn mvnw mvnw.cmd
-GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z g commit -qm "chore: acme-shop build files"
+( export GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z; g commit -qm "chore: acme-shop build files" )
 "$root/install.sh" "$dir" >/dev/null
 rules=$dir/.specs/steering/spec-rules.md
 # Gates rows only: the prose above the table also names ./mvnw.
