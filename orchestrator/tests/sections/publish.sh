@@ -203,7 +203,7 @@ assert tr.pr_number == 11 and not hasattr(tr, "follow_up") and "issue create" no
 p.close()' || fail "o16c: a task run with advisories wanted no follow-up issue and no link comment"
 fi
 if c16 d; then clean16  # a STOP planted after the last gate run, before the escalation posts: exit 3, nothing more written
-fx "$S/stop" "n=\$(cat '$HOME/gate.n' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$HOME/gate.n'; [ \$n -lt 3 ] || touch '$HOME/.specter-run/STOP'; echo 'ERROR boom' \$N; exit 1"
+fx "$S/stop" "n=\$(cat '$HOME/gate.n' 2>/dev/null || echo 0); n=\$((n+1)); echo \$n > '$HOME/gate.n'; [ \$n -lt 2 ] || touch '$HOME/.specter-run/STOP'; echo 'ERROR boom' \$N; exit 1"
 mkremote "$S/stop"; cfg6 edit.sh edit.sh passlist.sh; plat13; task14 "$S/stop" keep
 [ "$rc" = 3 ] && printf '%s\n' "$out" | grep -q '^stopped:' && printf '%s\n' "$jr" | grep -q '"event": "escalated"' && printf '%s\n' "$jr" | grep -q '"event": "stopped"' \
   && [ "$(jq15 comments 'len(d)')" = 1 ] && [ ! -e "$HOME/gh.issues" ] && ls "$W"/work/*/escalation.md >/dev/null 2>&1 \

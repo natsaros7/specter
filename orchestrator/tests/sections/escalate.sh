@@ -179,10 +179,10 @@ run22() {
 json.dump(c,open(sys.argv[1],"w"))' "$C.4" "$4"
   task14 "$1"; esc=$(cat "$W"/work/*/escalation.md 2>/dev/null || true)
 }
-# b: release with max_dispatches spent by the line (pass list + 3 rounds = 4): one seat dispatch outside the cap, costed, journaled as
+# b: release with max_dispatches spent by the line (pass list + 2 rounds = 3): one seat dispatch outside the cap, costed, journaled as
 # build-manager after the escalated line (kind, rung); the box mounts the base read-only and its outbox; the prompt has no Paths; released (o23)
-run22 "$S/rel" 'echo "ERROR boom $N"; exit 1' release 4; wk=$(ls -d "$W"/work/* 2>/dev/null || true)
-[ "$rc" = 1 ] && [ "$(disp build-manager)" = 1 ] && [ "$(printf '%s\n' "$jr" | grep -c '"event": "dispatch"}')" = 5 ] \
+run22 "$S/rel" 'echo "ERROR boom $N"; exit 1' release 3; wk=$(ls -d "$W"/work/* 2>/dev/null || true)
+[ "$rc" = 1 ] && [ "$(disp build-manager)" = 1 ] && [ "$(printf '%s\n' "$jr" | grep -c '"event": "dispatch"}')" = 4 ] \
   && ev22 escalated '"kind": "gates"' '"rung": "build manager"' && ev22 usage '"role": "build-manager"' '"total_cost_usd": 0.5' \
   && ev22 manager_call '"call": "release"' '"valid": true' '"rung": "build manager"' \
   && printf '%s\n' "$jr" | awk '/"event": "escalated"}/ { e = NR } /"role": "build-manager", "pid"/ { d = NR } END { exit !(e && d && e < d) }' \

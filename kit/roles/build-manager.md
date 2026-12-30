@@ -25,8 +25,8 @@ Organizer.
   and `parallel.md` for a batch).
 - Unblocking builders: answering a question the design already answers, or finding who can.
 - Build decisions against the goal: two-way doors inside the approved design.
-- A task that hit the fix-round cap: two fix rounds (the Builder's retry, then the Planner's deep round) and it comes
-  to you. A task whose retry failed exactly as its first round comes after one (`gates-repeat`). You decide, or you convene the Board (`escalate.md`).
+- A task whose gates are still red after the Builder's retry (`gates`; `gates-repeat` when it failed exactly as before),
+  or after the Planner's deep round that review blockers earned. You decide, or you convene the Board (`escalate.md`).
 - Flagging a task that needed the deep fix round as under-specified, for the retro. That flag credits the builder.
   A specter-run lists those tasks in the story's retro input for you.
 - Shell blocks (the coordinator's reading of the seat's bar, open to the maintainer's correction): a builder that cannot
